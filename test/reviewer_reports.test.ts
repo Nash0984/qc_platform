@@ -6,13 +6,13 @@
  * @module reviewer_reports.test
  * @see DO-4; X-16.35
  * @remarks
- * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Data handled: isolated test accounts and fabricated households only.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor and director.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {ReviewerReportService} from '../server/domain/reviewer_reports.js';
 import {q} from '../server/db/client.js';
 import {existsSync, readFileSync} from 'node:fs';
@@ -20,28 +20,34 @@ import {dirname, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string) =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  const S = cfg.workflow.stages,
-    k = cfg.workflow.stageKinds;
-  const reports = new ReviewerReportService(db, cfg, audit, () => '2026-06-30');
-  const r1 = seeded.ids['reviewer1@demo.example'];
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 6});
+  const ids = scenario.ids;
+  const P = (role: 'reviewerOne' | 'supervisor' | 'director') =>
+    e.auth.principalOf(ids[role], 2, new Date());
+  const S = e.cfg.workflow.stages,
+    k = e.cfg.workflow.stageKinds;
+  const reports = new ReviewerReportService(
+    e.db,
+    e.cfg,
+    e.audit,
+    () => '2026-06-30',
+  );
+  const r1 = ids.reviewerOne;
   // Two of reviewer1's cases get a known history: one submitted on time, then returned once and resubmitted; one still open and overdue.
   const mine = (
     await q<{id: string}>(
-      db,
+      e.db,
       'SELECT id FROM cases WHERE reviewer_id=$1 AND agency_id=$2 ORDER BY id LIMIT 2',
-      [r1, cfg.agencyId],
+      [r1, e.cfg.agencyId],
     )
   ).map(r => r.id);
   assert.equal(mine.length, 2);
-  await db.query(
+  await e.db.query(
     "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T12:00:00Z', stage=0 WHERE id=$1",
     [mine[1]],
   );
-  await db.query(
+  await e.db.query(
     "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T12:00:00Z', stage=$2 WHERE id=$1",
     [mine[0], S.indexOf(k.supervisory_review)],
   );
@@ -52,9 +58,9 @@ async function world() {
     how: string,
     at: string,
   ) =>
-    db.query(
+    e.db.query(
       "INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,$5,$6,$7)",
-      [cfg.agencyId, c, from, to, how, r1, at],
+      [e.cfg.agencyId, c, from, to, how, r1, at],
     );
   await ev(mine[0], S[0], k.field_work, 'normal', '2026-05-03T12:00:00Z');
   await ev(
@@ -78,12 +84,12 @@ async function world() {
     'normal',
     '2026-05-25T12:00:00Z',
   ); // after the due date
-  return {cfg, db, audit, reports, P, k, S, mine, r1};
+  return {...e, reports, P, k, S, mine, r1};
 }
 
 test('activity: counts, cycle time, time in stage, returns and overdue come from the history', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const r = await w.reports.activity(sup, '2026-05-01', '2026-05-31');
   const me = r.reviewers.find(x => x.reviewerId === w.r1)!;
   assert.equal(
@@ -106,7 +112,7 @@ test('activity: a reviewer sees nothing here; the period must be valid; the read
   const w = await world();
   await assert.rejects(
     w.reports.activity(
-      await w.P('reviewer1@demo.example'),
+      await w.P('reviewerOne'),
       '2026-05-01',
       '2026-05-31',
     ),
@@ -114,7 +120,7 @@ test('activity: a reviewer sees nothing here; the period must be valid; the read
   );
   await assert.rejects(
     w.reports.activity(
-      await w.P('supervisor@demo.example'),
+      await w.P('supervisor'),
       '2026-06-01',
       '2026-05-01',
     ),
@@ -123,7 +129,7 @@ test('activity: a reviewer sees nothing here; the period must be valid; the read
 });
 test('monthly: submitted, returned and the returned rate, and a CSV for export', async () => {
   const w = await world();
-  const dir = await w.P('director@demo.example');
+  const dir = await w.P('director');
   const m = await w.reports.monthly(dir, '2026-05-01', '2026-05-31');
   const may = m.months.find(x => x.month === '2026-05')!;
   assert.equal(may.returned, 1);
@@ -136,7 +142,7 @@ test('monthly: submitted, returned and the returned rate, and a CSV for export',
 test('error types: only the reviewer’s own supervisor, labelled for training; the director and reviewers are refused', async () => {
   const w = await world();
   const r = await w.reports.errorTypes(
-    await w.P('supervisor@demo.example'),
+    await w.P('supervisor'),
     '2026-05-01',
     '2026-05-31',
   );
@@ -144,7 +150,7 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
   assert.ok(r.reviewers.every(x => typeof x.reviews === 'number'));
   await assert.rejects(
     w.reports.errorTypes(
-      await w.P('director@demo.example'),
+      await w.P('director'),
       '2026-05-01',
       '2026-05-31',
     ),
@@ -152,7 +158,7 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
   );
   await assert.rejects(
     w.reports.errorTypes(
-      await w.P('reviewer1@demo.example'),
+      await w.P('reviewerOne'),
       '2026-05-01',
       '2026-05-31',
     ),
@@ -216,7 +222,7 @@ test('X-16.35: no per-person report reads extra-check or pre-approval flags or t
 
 test('activity: cycle days never go below zero when the saved assigned date is after the submit date', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   // A case assigned at 9 pm in New York before agency dates were used was saved with the next UTC day.
   await w.db.query("UPDATE cases SET assigned_date='2026-05-12' WHERE id=$1", [
     w.mine[0],
@@ -228,7 +234,7 @@ test('activity: cycle days never go below zero when the saved assigned date is a
 
 test("activity: a period and a late check use the agency's date, so 9 pm in New York is still that day", async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   assert.equal(
     w.cfg.accountManagement.workHours.timeZone,
     'America/New_York',

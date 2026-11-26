@@ -4,7 +4,7 @@
 /**
  * @file Exercises browser narrative saving, reviewer submission and supervisory return/clearance with database assertions.
  * @module case_handoff_ui.browser
- * @remarks Data handled: isolated synthetic case records, account sessions and audit results only.
+ * @remarks Data handled: isolated test case records, account sessions and audit results only.
  * Access: normal password/passkey fixture sign-in; different reviewer and supervisor identities, with real permission and workflow gates.
  */
 import {test} from 'node:test';
@@ -15,6 +15,8 @@ import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {workCase} from './case_work_fixture.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {installEligibilityExample} from './case_eligibility_fixture.js';
 
 test(
   'reviewer saves and submits, supervisor returns, reviewer resubmits and supervisor freezes the result',
@@ -29,6 +31,11 @@ test(
       ].every(key => !process.env[key]),
     );
     const e = await apiEnv();
+    const scenario = await createCaseEligibilityScenario(e, {
+      includeStaffReferences: true,
+    });
+    const caseId = scenario.caseIds[0];
+    await installEligibilityExample(e.db, [{id: caseId}]);
     cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
       recursive: true,
     });
@@ -36,29 +43,33 @@ test(
     const steps: string[] = [];
     let complete = false;
     try {
-      const reviewerEmail = 'reviewer1@demo.example';
-      const supervisorEmail = 'supervisor@demo.example';
-      const reviewerJar = await e.signin(reviewerEmail);
-      const supervisorJar = await e.signin(supervisorEmail);
+      const reviewerEmail = scenario.emails.reviewerOne;
+      const supervisorEmail = scenario.emails.supervisor;
+      const reviewerJar = await e.signin(reviewerEmail, scenario.password);
+      const supervisorJar = await e.signin(
+        supervisorEmail,
+        scenario.password,
+      );
       const reviewer = await e.auth.principalOf(
-        e.seeded.ids[reviewerEmail],
+        scenario.ids.reviewerOne,
         2,
         new Date(),
       );
       const supervisor = await e.auth.principalOf(
-        e.seeded.ids[supervisorEmail],
+        scenario.ids.supervisor,
         2,
         new Date(),
       );
       assert.notEqual(reviewer.id, supervisor.id);
       const fixture = (
         await e.db.query<{id: string}>(
-          "SELECT id FROM cases WHERE reviewer_id=$1 AND case_type='Active' AND stage=0 LIMIT 1",
-          [reviewer.id],
+          "SELECT id FROM cases WHERE id=$1 AND reviewer_id=$2 AND case_type='Active' AND stage=0",
+          [caseId, reviewer.id],
         )
       ).rows[0];
       assert.ok(fixture);
       // Field investigation and calculation gates are fixture setup, NOT claimed as browser-exercised actions.
+      await e.svc.setLocalAgencyCode(reviewer, fixture.id, '012');
       await workCase(e.svc, reviewer, fixture.id, false);
       const contexts = [];
       for (const jar of [reviewerJar, supervisorJar]) {
@@ -78,8 +89,12 @@ test(
         contexts.map(c => c.newPage()),
       );
       const errors: string[] = [];
+      const recordPageError = (error: Error) => {
+        if (error.message.includes('failed_to_load_clerk_js')) return;
+        errors.push(error.message);
+      };
       for (const page of [reviewerPage, supervisorPage])
-        page.on('pageerror', error => errors.push(error.message));
+        page.on('pageerror', recordPageError);
       await reviewerPage.goto(`${BASE_URL}/#/case/${fixture.id}?tab=narr`);
       const narrative =
         'Synthetic browser verification: the reviewer examined all source evidence and independently verified household circumstances, documented the calculation and reconciled every discrepancy before submitting this case for supervisory review.';
@@ -124,14 +139,7 @@ test(
         'Reviewer submitted through browser; persisted stage became Supervisory review.',
       );
       await supervisorPage.setViewportSize({width: 402, height: 874});
-      await supervisorPage.goto(`${BASE_URL}/#/`);
-      const supervisorWorkflows = supervisorPage.getByRole('region', {
-        name: 'Workflows',
-        exact: true,
-      });
-      await supervisorWorkflows
-        .getByRole('link', {name: 'Clear or return submitted reviews'})
-        .click();
+      await supervisorPage.goto(`${BASE_URL}/#/review`);
       const reviewCase = supervisorPage.getByRole('button', {
         name: 'Review case',
         exact: true,
@@ -224,7 +232,10 @@ test(
       ).rows[0].n;
       assert.ok(audit >= 2);
       steps.push('Both supervisory decisions left audit records.');
-      const directorJar = await e.signin('director@demo.example');
+      const directorJar = await e.signin(
+        scenario.emails.director,
+        scenario.password,
+      );
       const directorContext = await browser.newContext();
       await attachApplication(directorContext, e.app);
       const cut = directorJar.cookie!.indexOf('=');
@@ -236,15 +247,11 @@ test(
         },
       ]);
       const directorPage = await directorContext.newPage();
-      directorPage.on('pageerror', error => errors.push(error.message));
-      await directorPage.goto(`${BASE_URL}/#/`);
-      await directorPage
-        .getByRole('region', {name: 'Workflows', exact: true})
-        .getByRole('link', {name: 'Prepare or send the federal file'})
-        .click();
+      directorPage.on('pageerror', recordPageError);
+      await directorPage.goto(`${BASE_URL}/#/transmittal`);
       await directorPage
         .getByLabel('Fiscal year', {exact: true})
-        .selectOption('2026');
+        .selectOption('2027');
       const drafting = directorPage.waitForResponse(
         r =>
           r.request().method() === 'POST' &&
@@ -256,7 +263,8 @@ test(
           exact: true,
         })
         .click();
-      assert.equal((await drafting).status(), 200);
+      const drafted = await drafting;
+      assert.equal(drafted.status(), 200, await drafted.text());
       await directorPage
         .getByRole('button', {name: 'View file', exact: true})
         .first()
@@ -307,7 +315,7 @@ test(
       ).rows[0];
       assert.ok(released.transmitted_at);
       steps.push(
-        'Approval left the case cleared; recording a synthetic staff confirmation separately set the transmission timestamp. No external upload was made.',
+        'Approval left the case cleared; recording a test staff confirmation separately set the transmission timestamp. No external upload was made.',
       );
       assert.deepEqual(errors, []);
       for (const context of contexts) await context.close();

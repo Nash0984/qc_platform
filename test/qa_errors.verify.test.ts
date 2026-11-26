@@ -6,14 +6,15 @@
  * @module qa_errors.verify.test
  * @see X-2.3; X-2.4; X-2.5; X-2.7
  * @remarks
- * Data handled: synthetic test data only (demo users, fabricated case numbers and findings); nothing real.
+ * Data handled: isolated test accounts, fabricated case numbers and findings only.
  * Access: the tests run as supervisor, eligibility worker, eligibility supervisor and reviewer through the services under test.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {randomBytes} from 'node:crypto';
+import {apiEnv} from './support.js';
 import {startQaReview} from './qa_review_fixture.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {QaSamplingService} from '../server/domain/qa_sampling.js';
 import {QaReviewService} from '../server/domain/qa_reviews.js';
 import {QaErrorService} from '../server/domain/qa_errors.js';
@@ -35,19 +36,50 @@ const FINDING = {
 };
 
 /**
- * Four QA reviews are drawn and started. Worker DEMO-W1 (Victor Almeida, under DEMO-S1 Grace Lindqvist) has reviews A1 and A2 in office North.
- * Worker W9, who is on no staff record, has B1 and B2 in office South. A1 has two findings, B1 has one, A2 has none, and B2 is assigned but not worked.
+ * Four QA reviews are drawn and started. The explicitly created DEMO-W1 worker (under DEMO-S1) has A1 and A2 in North.
+ * Worker W9 has no staff record and has B1 and B2 in South. A1 has two findings, B1 has one, A2 has none, and B2 is assigned but not worked.
  */
 async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 4);
-  const P = (email: string) =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  const qa = new QaSamplingService(db, cfg, audit, () => KEY);
-  const reviews = new QaReviewService(db, cfg, audit, svc, () => KEY);
-  const errors = new QaErrorService(db, cfg, audit);
-  const reports = new QaReportService(db, cfg, audit);
-  const sup = await P('supervisor@demo.example');
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 4});
+  const workerId = await e.auth.createUser({
+    email: 'test-worker@example.test',
+    name: 'Test Eligibility Worker',
+    roles: ['iee_worker'],
+    staffRef: 'DEMO-W1',
+    viaIdp: true,
+    password: randomBytes(32).toString('base64url'),
+  });
+  const eligibilitySupervisorId = await e.auth.createUser({
+    email: 'test-eligibility-supervisor@example.test',
+    name: 'Test Eligibility Supervisor',
+    roles: ['iee_supervisor'],
+    staffRef: 'DEMO-S1',
+    viaIdp: true,
+    password: randomBytes(32).toString('base64url'),
+  });
+  await e.db.query(
+    'UPDATE users SET staff_manager_ref=$2 WHERE id=$1',
+    [workerId, 'DEMO-S1'],
+  );
+  const P = (
+    role: 'supervisor' | 'reviewerTwo' | 'worker' | 'eligibilitySupervisor',
+  ) => {
+    const id =
+      role === 'worker'
+        ? workerId
+        : role === 'eligibilitySupervisor'
+          ? eligibilitySupervisorId
+          : scenario.ids[role];
+    return e.auth.principalOf(id, 2, new Date());
+  };
+  const qa = new QaSamplingService(e.db, e.cfg, e.audit, () => KEY);
+  const reviews = new QaReviewService(e.db, e.cfg, e.audit, e.svc, () => KEY);
+  const errors = new QaErrorService(e.db, e.cfg, e.audit);
+  const reports = new QaReportService(e.db, e.cfg, e.audit);
+  const sup = await P('supervisor');
+  for (const cause of ['Policy', 'Process', 'Technology', 'Worker'])
+    await errors.addCause(sup, cause);
   await qa.setCount(sup, 2);
   const row = (caseNumber: string, workerRef: string, office: string) => ({
     caseNumber,
@@ -64,7 +96,17 @@ async function world() {
     ],
   });
   await qa.draw(sup, {period: MONTH, source: 'upload'});
-  const w = {P, qa, reviews, seeded, db, cfg};
+  const ids = {worker: workerId, eligibilitySupervisor: eligibilitySupervisorId};
+  const w = {
+    P,
+    qa,
+    reviews,
+    scenario,
+    reviewerId: scenario.ids.reviewerOne,
+    ids,
+    db: e.db,
+    cfg: e.cfg,
+  };
   const start: Record<string, {caseId: string; reviewId: string}> = {};
   for (const [ref, office] of [
     ['A1', 'North'],
@@ -73,16 +115,16 @@ async function world() {
     ['B2', 'South'],
   ])
     start[ref] = await startQaReview(w, MONTH, ref, office);
-  const cleared = stageMarks(cfg).cleared;
+  const cleared = stageMarks(e.cfg).cleared;
   const finish = async (ref: string, findings: number) => {
     const {data} = (await one<{data: string}>(
-      db,
+      e.db,
       'SELECT data FROM cases WHERE id=$1',
       [start[ref].caseId],
     ))!;
     const d = JSON.parse(data);
     d.findings = Array.from({length: findings}, () => ({...FINDING}));
-    await db.query('UPDATE cases SET stage=$2, data=$3 WHERE id=$1', [
+    await e.db.query('UPDATE cases SET stage=$2, data=$3 WHERE id=$1', [
       start[ref].caseId,
       cleared,
       JSON.stringify(d),
@@ -91,7 +133,7 @@ async function world() {
   await finish('A1', 2);
   await finish('A2', 0);
   await finish('B1', 1);
-  return {...w, audit, errors, reports, sup, start};
+  return {...w, audit: e.audit, errors, reports, sup, start};
 }
 type W = Awaited<ReturnType<typeof world>>;
 const causeId = async (w: W, name: string) =>
@@ -136,7 +178,7 @@ test('X-2.5: a State with no causes starts with policy, process, technology and 
     () => w.errors.addCause(w.sup, 'x'),
     (e: {name?: string; status?: number}) => e.name === 'ZodError',
   );
-  const rev2 = await w.P('reviewer2@demo.example');
+  const rev2 = await w.P('reviewerTwo');
   await assert.rejects(
     () => w.errors.addCause(rev2, 'Not allowed'),
     (e: {status?: number}) => e.status === 403,
@@ -230,7 +272,7 @@ test('X-2.3: error rates by office, unit, worker and month match the finished QA
     {key: 'W9', reviews: 1, withError: 1, errors: 1, rate: 1},
   ]);
   assert.deepEqual(rep.byUnit, [
-    {key: 'Dana Whitfield', reviews: 3, withError: 2, errors: 3, rate: 2 / 3},
+    {key: 'Test Supervisor', reviews: 3, withError: 2, errors: 3, rate: 2 / 3},
   ]);
   assert.deepEqual(rep.trend, [
     {key: MONTH, reviews: 3, withError: 2, errors: 3, rate: 2 / 3},
@@ -244,7 +286,7 @@ test('X-2.3: error rates by office, unit, worker and month match the finished QA
   assert.deepEqual(none.byOffice, []);
   // A reviewer cannot read the report.
   await assert.rejects(
-    async () => w.reports.report(await w.P('reviewer2@demo.example'), {}),
+    async () => w.reports.report(await w.P('reviewerTwo'), {}),
     (e: {status?: number}) => e.status === 403,
   );
 });
@@ -252,9 +294,9 @@ test('X-2.3: error rates by office, unit, worker and month match the finished QA
 test('X-2.4: a found error goes to the worker and supervisor with a due date and stays open until a correction is logged', async () => {
   const w = await world();
   const policy = await causeId(w, 'Policy');
-  const worker = await w.P('ieeworker@demo.example');
-  const boss = await w.P('ieesupervisor@demo.example');
-  const rev2 = await w.P('reviewer2@demo.example');
+  const worker = await w.P('worker');
+  const boss = await w.P('eligibilitySupervisor');
+  const rev2 = await w.P('reviewerTwo');
   const rec = await w.errors.record(w.sup, w.start.A1.reviewId, {
     findingIndex: 0,
     causeId: policy,
@@ -266,10 +308,10 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
   assert.equal(open[0].due, '2026-09-15');
   assert.equal(open[0].status, 'open');
   assert.equal(open[0].workerRef, 'DEMO-W1');
-  assert.equal(open[0].workerUserId, w.seeded.ids['ieeworker@demo.example']);
+  assert.equal(open[0].workerUserId, w.ids.worker);
   assert.equal(
     open[0].supervisorId,
-    w.seeded.ids['ieesupervisor@demo.example'],
+    w.ids.eligibilitySupervisor,
   );
   // The worker and the supervisor each see it; a person it was not sent to sees none.
   assert.equal((await w.errors.mine(worker)).length, 1);
@@ -304,7 +346,7 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
     'SELECT corrected_by FROM qa_errors WHERE id=$1',
     [rec.id],
   );
-  assert.equal(by!.corrected_by, w.seeded.ids['ieeworker@demo.example']);
+  assert.equal(by!.corrected_by, w.ids.worker);
   // A second correction is refused and the first text stays.
   await assert.rejects(
     () => w.errors.correct(boss, rec.id, 'A different correction text'),
@@ -320,7 +362,7 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
 test('X-2.7: management sees each open correction and plan by owner with its age, and closed work drops off', async () => {
   const w = await world();
   const policy = await causeId(w, 'Policy');
-  const worker = await w.P('ieeworker@demo.example');
+  const worker = await w.P('worker');
   const due = (ref: string, i: number, d: string) =>
     w.errors.record(w.sup, w.start[ref].reviewId, {
       findingIndex: i,
@@ -348,19 +390,19 @@ test('X-2.7: management sees each open correction and plan by owner with its age
     'Retrain North unit',
     'in_progress',
     null,
-    w.seeded.ids['ieeworker@demo.example'],
+    w.ids.worker,
     '2026-09-30',
   );
   await plan('p3', 'Old plan', 'closed', 'Someone', null, '2026-08-01');
 
   const v = await w.errors.accountability(w.sup, '2026-09-20');
   assert.deepEqual(v.corrections, [
-    {owner: 'Victor Almeida', open: 2, late: 1, oldestDays: 19},
+    {owner: 'Test Eligibility Worker', open: 2, late: 1, oldestDays: 19},
     {owner: 'W9', open: 1, late: 1, oldestDays: 19},
   ]);
   assert.deepEqual(
     v.plans.map(p => [p.id, p.owner, p.status, p.ageDays, p.late]),
-    [['p1', 'Victor Almeida', 'in_progress', 20, false]],
+    [['p1', 'Test Eligibility Worker', 'in_progress', 20, false]],
   );
   // Logging the late correction takes it off the late count.
   await w.errors.correct(
@@ -371,7 +413,7 @@ test('X-2.7: management sees each open correction and plan by owner with its age
   const after = await w.errors.accountability(w.sup, '2026-09-20');
   assert.deepEqual(after.corrections, [
     {owner: 'W9', open: 1, late: 1, oldestDays: 19},
-    {owner: 'Victor Almeida', open: 1, late: 0, oldestDays: 19},
+    {owner: 'Test Eligibility Worker', open: 1, late: 0, oldestDays: 19},
   ]);
   // An eligibility worker cannot read the view.
   await assert.rejects(

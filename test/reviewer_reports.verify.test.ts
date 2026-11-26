@@ -396,7 +396,6 @@ test("DO-4.3: only the reviewer's own supervisor reads the report; another super
     email: 'supervisor2@demo.example',
     name: 'Second Supervisor',
     password: 'Demo-Passphrase-2026!',
-    provisionedBy: 'seed',
     roles: ['qc_supervisor'],
     office: 'State QC Unit',
   });

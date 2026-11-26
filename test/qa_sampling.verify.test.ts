@@ -6,15 +6,16 @@
  * @module qa_sampling.verify.test
  * @see X-2.1; X-2.2
  * @remarks
- * Data handled: synthetic test data only (demo users, fabricated case numbers and households); nothing real.
+ * Data handled: isolated test accounts and fabricated case numbers and households only.
  * Access: the tests run as supervisor, reviewer and director through the services under test.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {apiEnv} from './support.js';
 import {workCase} from './case_work_fixture.js';
 import {startQaReview} from './qa_review_fixture.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {installEligibilityExample} from './case_eligibility_fixture.js';
 import {QaSamplingService} from '../server/domain/qa_sampling.js';
 import {QaReviewService} from '../server/domain/qa_reviews.js';
 import {q} from '../server/db/client.js';
@@ -24,13 +25,24 @@ const KEY = '55'.repeat(32);
 const MONTH = '2026-08';
 
 async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 12);
-  const P = (email: string) =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  const qa = new QaSamplingService(db, cfg, audit, () => KEY);
-  const reviews = new QaReviewService(db, cfg, audit, svc, () => KEY);
-  return {cfg, db, svc, seeded, P, qa, reviews};
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e, {
+    caseCount: 12,
+    localAgencyCode: '001',
+    includeStaffReferences: true,
+  });
+  const P = (role: 'supervisor' | 'director' | 'reviewerOne') =>
+    e.auth.principalOf(scenario.ids[role], 2, new Date());
+  const qa = new QaSamplingService(e.db, e.cfg, e.audit, () => KEY);
+  const reviews = new QaReviewService(e.db, e.cfg, e.audit, e.svc, () => KEY);
+  return {
+    ...e,
+    scenario,
+    P,
+    qa,
+    reviews,
+    reviewerId: scenario.ids.reviewerOne,
+  };
 }
 type W = Awaited<ReturnType<typeof world>>;
 const rows = (workerRef: string, ...nums: string[]) =>
@@ -45,7 +57,7 @@ async function seedQcSample(w: W, month: string, caseNumber: string) {
       month,
       `R-${caseNumber}`,
       caseNumber,
-      w.seeded.ids['supervisor@demo.example'],
+      w.scenario.ids.supervisor,
     ],
   );
 }
@@ -63,9 +75,9 @@ async function recordAuthorized(w: W, rev: Principal, caseId: string) {
 test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal transmittal', async () => {
   const w = await world();
   const {svc, db} = w;
-  const sup = await w.P('supervisor@demo.example');
-  const dir = await w.P('director@demo.example');
-  const rev1 = await w.P('reviewer1@demo.example');
+  const sup = await w.P('supervisor');
+  const dir = await w.P('director');
+  const rev1 = await w.P('reviewerOne');
   await seedQcSample(w, MONTH, 'QC7001');
 
   await w.qa.setCount(sup, 1);
@@ -94,6 +106,7 @@ test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal tra
 
   // One QC case and the QA case both reach supervisory review and are cleared.
   const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  await installEligibilityExample(w.db, [{id: mine[1].id}]);
   const qc = await workCase(svc, rev1, mine[1].id);
   await svc.clearance(sup, qc.summary.id, {decision: 'cleared'});
   await recordAuthorized(w, rev1, qaStart.caseId);
@@ -107,7 +120,7 @@ test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal tra
   // QC counts read one case, not two.
   assert.equal((await svc.analytics(sup)).cases, 1);
   // The Federal transmittal holds the QC case only.
-  const t = await svc.draftTransmittal(dir, 2026);
+  const t = await svc.draftTransmittal(dir, 2027);
   assert.equal(t.count, 1);
   const tx = await svc.getTransmittal(dir, t.id);
   assert.deepEqual(JSON.parse(tx.case_ids), [qc.summary.id]);
@@ -117,9 +130,9 @@ test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal tra
 test('X-2.1: a QA case cannot go past supervisory review or be sent to the Federal office, and a QC-sample case number cannot be a QA case', async () => {
   const w = await world();
   const {svc, db} = w;
-  const sup = await w.P('supervisor@demo.example');
-  const dir = await w.P('director@demo.example');
-  const rev1 = await w.P('reviewer1@demo.example');
+  const sup = await w.P('supervisor');
+  const dir = await w.P('director');
+  const rev1 = await w.P('reviewerOne');
   await w.qa.setCount(sup, 1);
   await w.qa.loadPool(sup, {period: MONTH, rows: rows('W1', 'QA9002')});
   await w.qa.draw(sup, {period: MONTH, source: 'upload'});
@@ -161,8 +174,8 @@ test('X-2.1: a QA case cannot go past supervisory review or be sent to the Feder
 
 test('X-2.2: the per-worker count sets how many reviews each worker gets, and a changed count changes the next draw only', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
-  const rev1 = await w.P('reviewer1@demo.example');
+  const sup = await w.P('supervisor');
+  const rev1 = await w.P('reviewerOne');
   const pool = (period: string) => ({
     period,
     rows: [
@@ -214,7 +227,7 @@ test('X-2.2: the per-worker count sets how many reviews each worker gets, and a 
 
 test('X-2.1: a case put in the QC sample after the upload, or sampled in another month, is never drawn or uploaded as a QA case', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   await w.qa.setCount(sup, 5);
   await w.qa.loadPool(sup, {
     period: MONTH,

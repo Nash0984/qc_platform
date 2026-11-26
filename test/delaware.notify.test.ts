@@ -6,14 +6,14 @@
  * @module delaware.notify.test
  * @see DE-5.2 to DE-5.6
  * @remarks
- * Data handled: synthetic test data only (fabricated phone numbers and contact preferences); checks that messages hold only the case reference, action and phone.
+ * Data handled: isolated test records (fabricated phone numbers and contact preferences); checks that messages hold only the case reference, action and phone.
  * Access: enforced by the application under test; the tests run as administrator and supervisor roles.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac, randomBytes} from 'node:crypto';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {NotificationService} from '../server/domain/notify/service.js';
 import {startBackground} from '../server/background.js';
 import {
@@ -62,29 +62,26 @@ const slow = new Slow();
 registerProvider(slow);
 
 async function world(provider = 'console') {
-  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+  const e = await apiEnv(c => {
     c.messageProvider = provider;
   });
-  const seeded = await seedDemo(db, cfg, auth, svc, 2);
-  const admin: Principal = await auth.principalOf(
-    seeded.ids['admin@demo.example'],
-    2,
-    new Date(),
-  );
-  const reviewer: Principal = await auth.principalOf(
-    seeded.ids['reviewer1@demo.example'],
-    2,
-    new Date(),
-  );
+  const admin = await createTestActor(e, {
+    name: 'Test notification administrator',
+    roles: ['system_admin'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
   console_.sent.length = 0;
   flaky.calls = 0;
   return {
-    n: new NotificationService(db, cfg, audit),
-    admin,
-    reviewer,
-    db,
-    cfg,
-    audit,
+    n: new NotificationService(e.db, e.cfg, e.audit),
+    admin: admin.principal,
+    reviewer: reviewer.principal,
+    db: e.db,
+    cfg: e.cfg,
+    audit: e.audit,
   };
 }
 const consent = (over: Record<string, unknown> = {}) => ({

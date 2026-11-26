@@ -13,13 +13,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {
   ModelMonitoringService,
   classifyMonth,
 } from '../server/domain/model_monitoring.js';
-import type {Principal} from '../server/policy/permissions.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
@@ -33,32 +34,15 @@ test('classifyMonth: thin, ok, warning and alert', () => {
 
 test('a bad month raises one alert for QA leads; a thin month is never judged; no permission is refused', async () => {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
-  const caseId = (
-    await e.db.query<{id: string}>('SELECT id FROM cases LIMIT 1')
-  ).rows[0].id;
-  const mk = async (id: string, role: string): Promise<Principal> => {
-    await e.db.query(
-      "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
-      [id, agency, `${id}@example.test`, id],
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
+  const agency = e.cfg.agencyId;
+  const caseId = scenario.caseIds[0];
+  const mk = (role: 'system_admin' | 'qc_director') =>
+    createTestActor(e, {name: `Test ${role}`, roles: [role]}).then(
+      actor => actor.principal,
     );
-    await e.db.query(
-      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
-      [id, role],
-    );
-    return {
-      id,
-      kind: 'human',
-      roles: [role],
-      aal: 2,
-      office: null,
-      mfaAt: new Date(),
-    };
-  };
-  const admin = await mk('adm-1', 'system_admin'),
-    director = await mk('dir-1', 'qc_director');
+  const admin = await mk('system_admin'),
+    director = await mk('qc_director');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
   const {id} = await settings.propose(admin, {
     enabled: true,
@@ -156,7 +140,13 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
   await seed('2026-09', 5, 0);
 
   const alerts = new AlertService(e.db, e.cfg, e.audit);
-  await alerts.installDefaults(admin);
+  await alerts.createRule(admin, {
+    name: 'Model accuracy monitoring',
+    trigger: 'model_accuracy',
+    threshold: null,
+    recipients: ['manager'],
+    channels: ['in_app'],
+  });
   const mon = new ModelMonitoringService(e.db, e.cfg, e.audit, alerts);
   await assert.rejects(
     () => mon.check({...director, roles: ['reviewer']}),

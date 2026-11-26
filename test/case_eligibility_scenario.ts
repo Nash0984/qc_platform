@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates only the staff and SNAP cases needed by eligibility replay tests.
+ * @file Creates explicitly requested staff and case records for isolated tests.
  * @module case_eligibility_scenario
  * @remarks
  * Data handled: generated credentials and fabricated households in a disposable test database.
@@ -22,7 +22,24 @@ async function loadPolicyFixtures(e: Environment) {
   );
 }
 
-export async function createCaseEligibilityScenario(e: Environment) {
+export async function createCaseEligibilityScenario(
+  e: Environment,
+  {
+    reviewerRole = 'qc_reviewer',
+    includeStaffReferences = false,
+    caseCount = 3,
+    sampleMonth = '2026-10',
+    localAgencyCode,
+  }: {
+    reviewerRole?: string;
+    includeStaffReferences?: boolean;
+    caseCount?: number;
+    sampleMonth?: string;
+    localAgencyCode?: string | null;
+  } = {},
+) {
+  if (!Number.isInteger(caseCount) || caseCount < 1)
+    throw new Error('A test scenario requires at least one case.');
   await loadPolicyFixtures(e);
   const password = randomBytes(32).toString('base64url');
   const identities = [
@@ -30,15 +47,17 @@ export async function createCaseEligibilityScenario(e: Environment) {
       key: 'reviewerOne',
       email: 'reviewer.one@example.test',
       name: 'Test Reviewer One',
-      roles: ['qc_reviewer'],
+      roles: [reviewerRole],
       office: 'Test County',
+      ...(includeStaffReferences ? {staffRef: 'REVIEWER-001'} : {}),
     },
     {
       key: 'reviewerTwo',
       email: 'reviewer.two@example.test',
       name: 'Test Reviewer Two',
-      roles: ['qc_reviewer'],
+      roles: [reviewerRole],
       office: 'Test County',
+      ...(includeStaffReferences ? {staffRef: 'REVIEWER-002'} : {}),
     },
     {
       key: 'supervisor',
@@ -46,6 +65,7 @@ export async function createCaseEligibilityScenario(e: Environment) {
       name: 'Test Supervisor',
       roles: ['qc_supervisor'],
       office: 'Test QC Unit',
+      ...(includeStaffReferences ? {staffRef: 'SUPERVISOR-001'} : {}),
     },
     {
       key: 'director',
@@ -74,6 +94,7 @@ export async function createCaseEligibilityScenario(e: Environment) {
       password,
       roles: [...person.roles],
       office: person.office,
+      ...('staffRef' in person ? {staffRef: person.staffRef} : {}),
       ...(person.key === 'reviewerOne' || person.key === 'reviewerTwo'
         ? {supervisorId: ids.supervisor}
         : {}),
@@ -89,20 +110,25 @@ export async function createCaseEligibilityScenario(e: Environment) {
   const adapter = await e.auth.principalOf(adapterId);
   const supervisor = await e.auth.principalOf(ids.supervisor, 2, new Date());
   const caseIds: string[] = [];
-  const caseReviewers = [ids.reviewerOne, ids.reviewerTwo, ids.reviewerOne];
+  const caseReviewers = Array.from(
+    {length: caseCount},
+    (_, index) => (index % 2 === 0 ? ids.reviewerOne : ids.reviewerTwo),
+  );
 
   for (let index = 0; index < caseReviewers.length; index++) {
     const id = await e.svc.intake(adapter, {
       reviewNo: String(990001 + index),
-      caseNumber: `TEST-ELIG-${index + 1}`,
+      caseNumber: `TST-ELIG-${index + 1}`,
       type: 'Active',
-      sampleMonth: '2026-10',
+      sampleMonth,
       office: 'Test County',
+      ...(localAgencyCode !== undefined ? {localAgencyCode} : {}),
       face: {
         head: `Test household ${index + 1}`,
         program: 'SNAP',
         hh: 1,
         participation: 'Participating',
+        address: `${100 + index} Test Avenue, Test City`,
       },
       ew: {
         hh: 1,
