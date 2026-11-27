@@ -70,7 +70,9 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
     if (!ProposedRuleSchema.safeParse(record).success)
       throw new Error(`${record.id} does not match the rule-change contract`);
     if (record.source.snippet && !record.source.snippetHash)
-      throw new Error(`${record.id} is missing its reviewed source excerpt hash`);
+      throw new Error(
+        `${record.id} is missing its reviewed source excerpt hash`,
+      );
     const key = [record.id, record.jurisdiction, record.effective.from].join(
       '|',
     );
@@ -99,5 +101,7 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     rules: reviewedMedicaidChipRules(),
   };
   writeFileSync(outputFile, `${JSON.stringify(bundle, null, 2)}\n`);
-  console.log(`Generated ${bundle.rules.length} Medicaid and CHIP renewal rules.`);
+  console.log(
+    `Generated ${bundle.rules.length} Medicaid and CHIP renewal rules.`,
+  );
 }

@@ -204,11 +204,7 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
       2,
       new Date(),
     );
-    const dir = await e.auth.principalOf(
-      scenario.ids.director,
-      2,
-      new Date(),
-    );
+    const dir = await e.auth.principalOf(scenario.ids.director, 2, new Date());
     const [caseId] = scenario.caseIds;
     assert.ok(caseId);
     await workCase(e.svc, rev, caseId);
