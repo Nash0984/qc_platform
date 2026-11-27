@@ -75,7 +75,9 @@ test('source-detail auth probes use syntactically valid occurrence identifiers',
 });
 
 test('every non-public route refuses a caller who has not signed in', async () => {
-  const {app} = await bootWorld();
+  const {app} = await bootWorld(undefined, undefined, () =>
+    Promise.resolve(null),
+  );
   const routes = registeredRoutes();
   assert.ok(
     routes.length > 120,
@@ -98,7 +100,9 @@ test('every non-public route refuses a caller who has not signed in', async () =
   );
 });
 test('a made-up API key does not open any route', async () => {
-  const {app} = await bootWorld();
+  const {app} = await bootWorld(undefined, undefined, () =>
+    Promise.resolve(null),
+  );
   const open: string[] = [];
   for (const r of registeredRoutes()) {
     const res = await app.inject({
@@ -124,7 +128,7 @@ test('every reply carries the security headers; HSTS is sent only over https', a
     process.env.CLERK_PUBLISHABLE_KEY,
   )?.frontendApi;
   const source = clerkHost ? ` https://${clerkHost}` : '';
-  const w = await bootWorld();
+  const w = await bootWorld(undefined, undefined, () => Promise.resolve(null));
   try {
     for (const url of ['/api/health', '/api/nope', '/']) {
       const r = await w.app.inject({method: 'GET', url});
