@@ -54,6 +54,7 @@ const MIGRATIONS = [
   '019_public_glossary_versions.sql',
   '020_remove_legacy_rule_import_metadata.sql',
   '021_public_glossary_tenant_isolation.sql',
+  '022_transmittal_review_reservations.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
