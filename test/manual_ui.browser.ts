@@ -176,7 +176,12 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
     await readerToggle.click();
     const readerDrawer = page.locator('#manual-reader');
     await readerDrawer.waitFor({state: 'visible'});
-    assert.equal(await readerToggle.getAttribute('aria-expanded'), 'true');
+    // The drawer is modal, so the page behind it is hidden from the role query.
+    // Read the trigger by its class while the drawer is open.
+    assert.equal(
+      await page.locator('.pm-reader-trigger').getAttribute('aria-expanded'),
+      'true',
+    );
     await readerDrawer.getByRole('button', {name: 'Close'}).click();
     await readerDrawer.waitFor({state: 'detached'});
     assert.equal(await readerToggle.getAttribute('aria-expanded'), 'false');
@@ -217,6 +222,9 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       .first()
       .waitFor();
     await page.getByText('Current edition', {exact: true}).waitFor();
+    // The drawer is modal, so close it before using the page behind it.
+    await readerDrawer.getByRole('button', {name: 'Close'}).click();
+    await readerDrawer.waitFor({state: 'detached'});
     const contextSummary = page.locator('.pc-composer-context > summary');
     await contextSummary.click();
     assert.ok(
@@ -224,6 +232,9 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       'date selection remains available in the optional context controls',
     );
     await contextSummary.click();
+    // The width checks below read the policy text, so open the drawer again.
+    await readerToggle.click();
+    await readerDrawer.waitFor({state: 'visible'});
     const suggestionPresentation = await page.evaluate<{
       borderWidth: string;
       minHeight: string;
@@ -262,6 +273,12 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       );
     }
     await page.setViewportSize({width: 1280, height: 900});
+    // The drawer slides in, so wait until it rests inside the viewport.
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const box = await page.locator('#manual-reader').boundingBox();
+      if (box && box.x >= 0 && box.x + box.width <= 1281) break;
+      await page.waitForTimeout(100);
+    }
     const desktopReader = await page.locator('#manual-reader').boundingBox();
     const desktopChat = await page
       .locator('#manual-conversation')
