@@ -148,8 +148,7 @@ function QueueConfiguration() {
                   .filter(([k]) => event.before?.[k] !== event.after[k])
                   .map(([k, label]) => (
                     <li key={k}>
-                      {label}:{' '}
-                      {event.before ? event.before[k] : 'Not set'} →{' '}
+                      {label}: {event.before ? event.before[k] : 'Not set'} →{' '}
                       {event.after[k]}
                     </li>
                   ))}

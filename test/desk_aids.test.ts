@@ -67,7 +67,13 @@ async function world() {
     },
   );
   const aids = new DeskAidService(e.db, e.cfg, e.audit, () => '2026-10-15');
-  return {e, aids, trainer: trainer.principal, reviewer: reviewer.principal, mod};
+  return {
+    e,
+    aids,
+    trainer: trainer.principal,
+    reviewer: reviewer.principal,
+    mod,
+  };
 }
 
 test('X-19.13: a desk aid prints the rule edition, the manual section and the training module that uses it', async () => {

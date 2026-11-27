@@ -159,13 +159,13 @@ test('a reviewer opens the next task and returns to the worklist across screen s
       });
       await workAreas.getByRole('link', {name: 'My tasks'}).waitFor();
       assert.equal(
-        await workAreas
-          .getByRole('link', {name: 'Supervisory review'})
-          .count(),
+        await workAreas.getByRole('link', {name: 'Supervisory review'}).count(),
         0,
       );
       assert.equal(
-        await workAreas.getByRole('link', {name: 'Federal upload file'}).count(),
+        await workAreas
+          .getByRole('link', {name: 'Federal upload file'})
+          .count(),
         0,
       );
       await workAreas.getByRole('link', {name: 'My tasks'}).click();

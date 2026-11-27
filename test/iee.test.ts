@@ -509,10 +509,7 @@ test('the extra check list reads the case record: facts the IEE supplied are use
       created_at: Date;
       stage_entered_at: Date;
       kind: string;
-    }>(
-      'SELECT * FROM cases WHERE id=$1',
-      [scenario.caseIds[0]],
-    )
+    }>('SELECT * FROM cases WHERE id=$1', [scenario.caseIds[0]])
   ).rows[0];
   const text =
     [
