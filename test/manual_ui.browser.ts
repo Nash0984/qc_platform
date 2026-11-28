@@ -12,7 +12,7 @@ import {randomUUID} from 'node:crypto';
 import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {chromium} from 'playwright-core';
+import {chromium, type Locator} from 'playwright-core';
 import {AlertService} from '../server/domain/alerts.js';
 import {ManualService} from '../server/domain/manual.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
@@ -28,6 +28,24 @@ TEST FIXTURE ONLY. ${first} No policy guidance or case decisions.
 1231 Synthetic calculation review
 TEST FIXTURE ONLY. This section exercises a linked engine expression only.
 `;
+
+/** The reader drawer slides in. Read its box once two reads 100 ms apart agree, so the test never measures it mid-slide. */
+async function settledBox(locator: Locator) {
+  let previous = await locator.boundingBox();
+  for (let attempt = 0; attempt < 50; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const box = await locator.boundingBox();
+    if (
+      previous &&
+      box &&
+      Math.abs(previous.x - box.x) < 0.5 &&
+      Math.abs(previous.width - box.width) < 0.5
+    )
+      return box;
+    previous = box;
+  }
+  return previous;
+}
 
 test('the living manual combines chat, sources, and rules in a responsive workspace', async () => {
   assert.ok(
@@ -273,13 +291,7 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       );
     }
     await page.setViewportSize({width: 1280, height: 900});
-    // The drawer slides in, so wait until it rests inside the viewport.
-    for (let attempt = 0; attempt < 50; attempt++) {
-      const box = await page.locator('#manual-reader').boundingBox();
-      if (box && box.x >= 0 && box.x + box.width <= 1281) break;
-      await page.waitForTimeout(100);
-    }
-    const desktopReader = await page.locator('#manual-reader').boundingBox();
+    const desktopReader = await settledBox(page.locator('#manual-reader'));
     const desktopChat = await page
       .locator('#manual-conversation')
       .boundingBox();
@@ -370,13 +382,7 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       /Older edition/,
       'the selected manual edition remains selected after closing and reopening the reader',
     );
-    // The drawer slides in, so wait until it rests inside the viewport.
-    for (let attempt = 0; attempt < 50; attempt++) {
-      const box = await readerDrawer.boundingBox();
-      if (box && box.x >= 0 && box.x + box.width <= 391) break;
-      await page.waitForTimeout(100);
-    }
-    const phoneReader = await readerDrawer.boundingBox();
+    const phoneReader = await settledBox(readerDrawer);
     assert.ok(
       phoneReader &&
         phoneReader.width >= 380 &&
