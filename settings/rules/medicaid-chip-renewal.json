@@ -414,11 +414,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:notice_days",
-        "fact:notice_basis",
-        "fact:notice_rights"
-      ],
+      "inputs": ["fact:notice_days", "fact:notice_basis", "fact:notice_rights"],
       "notes": "Checks the action date, reason, and review information, and flags notice sent after action. A match does not establish timeliness, accessibility, or jurisdiction-specific language requirements.",
       "source": {
         "citation": "42 CFR § 457.340(e)(1)(ii)(A)–(B)",
@@ -468,9 +464,7 @@
       "expr": {
         "fact": "coverage_continued"
       },
-      "inputs": [
-        "fact:coverage_continued"
-      ],
+      "inputs": ["fact:coverage_continued"],
       "notes": "Run only for standard notice and a request before the effective date, when no exception applies. Not a check of reinstatement, fair hearing filing limits, or a hearing decision.",
       "source": {
         "citation": "42 CFR § 431.230(a)",
@@ -509,9 +503,7 @@
       "expr": {
         "fact": "continuation_offered"
       },
-      "inputs": [
-        "fact:continuation_offered"
-      ],
+      "inputs": ["fact:continuation_offered"],
       "notes": "Uses the pre-amendment rule for an opportunity to continue enrollment pending suspension or termination review. Does not apply the 2024 amendment on untimely determinations or presume the enrollee accepted continuation. See CMS's November 18, 2025 bulletin on the statutory moratorium.",
       "source": {
         "citation": "42 CFR § 457.1170 (June 2, 2024 edition)",
@@ -794,10 +786,7 @@
       "effective": {
         "from": "2024-06-03"
       },
-      "inputs": [
-        "fact:state_medicaid_agency",
-        "fact:delegation_documented"
-      ],
+      "inputs": ["fact:state_medicaid_agency", "fact:delegation_documented"],
       "expr": {
         "op": "if",
         "args": [
@@ -845,9 +834,7 @@
       "effective": {
         "from": "2024-06-03"
       },
-      "inputs": [
-        "fact:independent_reviewer"
-      ],
+      "inputs": ["fact:independent_reviewer"],
       "expr": {
         "fact": "independent_reviewer"
       },
@@ -886,9 +873,7 @@
       "effective": {
         "from": "2024-06-03"
       },
-      "inputs": [
-        "fact:independent_reviewer"
-      ],
+      "inputs": ["fact:independent_reviewer"],
       "expr": {
         "fact": "independent_reviewer"
       },
@@ -938,9 +923,7 @@
       "effective": {
         "from": "2026-11-20"
       },
-      "inputs": [
-        "fact:referred_to_hearing_office"
-      ],
+      "inputs": ["fact:referred_to_hearing_office"],
       "expr": {
         "fact": "referred_to_hearing_office"
       },
@@ -1036,9 +1019,7 @@
         "snippet": "Infants under 2: less than or equal to 283% FPG",
         "snippetHash": "b335dd52d032178297af025a40f87b6eedbea9aed6552e263e9ee4c7f4052fd8"
       },
-      "inputs": [
-        "fact:countable_income_fpl_percent"
-      ],
+      "inputs": ["fact:countable_income_fpl_percent"],
       "expr": {
         "op": "le",
         "args": [
@@ -1106,9 +1087,7 @@
         "snippet": "Children 2 through 18: less than or equal to 275% FPG",
         "snippetHash": "e3102dab8d18730157ed7ef902459d7d8d9e56d30e752af8fc536c37d2fd5dab"
       },
-      "inputs": [
-        "fact:countable_income_fpl_percent"
-      ],
+      "inputs": ["fact:countable_income_fpl_percent"],
       "expr": {
         "op": "le",
         "args": [
@@ -1176,9 +1155,7 @@
         "snippet": "Pregnant people: less than or equal to 278% FPG",
         "snippetHash": "27ca7ca54f2e52dcb266ae3ad297a9e03e7a78d64beae690b6c42e5f1a310cab"
       },
-      "inputs": [
-        "fact:countable_income_fpl_percent"
-      ],
+      "inputs": ["fact:countable_income_fpl_percent"],
       "expr": {
         "op": "le",
         "args": [
@@ -1246,9 +1223,7 @@
         "snippet": "Children 19 and 20: less than or equal to133% FPG",
         "snippetHash": "272762b0bb0cf70e490486c87cab970177a7e497a60ee7d8aa51941761db3460"
       },
-      "inputs": [
-        "fact:countable_income_fpl_percent"
-      ],
+      "inputs": ["fact:countable_income_fpl_percent"],
       "expr": {
         "op": "le",
         "args": [
@@ -1316,9 +1291,7 @@
         "snippet": "Parent and caretaker relatives: less than or equal to 133% FPG",
         "snippetHash": "2be57fbc089bae56d5411344201ff97b1fab05afb811ade3d655e47d2d618a80"
       },
-      "inputs": [
-        "fact:countable_income_fpl_percent"
-      ],
+      "inputs": ["fact:countable_income_fpl_percent"],
       "expr": {
         "op": "le",
         "args": [
@@ -1386,9 +1359,7 @@
         "snippet": "Adults without children: less than or equal to 133% FPG",
         "snippetHash": "9466382df7c6d2da4389cd6f744032bd1bea3bffd303ae034d63e6e141153b9e"
       },
-      "inputs": [
-        "fact:countable_income_fpl_percent"
-      ],
+      "inputs": ["fact:countable_income_fpl_percent"],
       "expr": {
         "op": "le",
         "args": [
@@ -1434,9 +1405,7 @@
         "snippet": "Income amounts are based on 247 percent of the Federal Poverty Guidelines and are updated annually.",
         "snippetHash": "c17d544b330a2629afee4d2d03cd7ef594435e3b2466e257163694b73b28fcdf"
       },
-      "inputs": [
-        "fact:countable_income_fpl_percent"
-      ],
+      "inputs": ["fact:countable_income_fpl_percent"],
       "expr": {
         "op": "le",
         "args": [
@@ -1493,9 +1462,7 @@
         "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA.",
         "snippetHash": "b3fdb297ca5b7237dce2cc758552e340db028d41908037d83f273f36c9373eda"
       },
-      "inputs": [
-        "fact:countable_income_fpl_percent"
-      ],
+      "inputs": ["fact:countable_income_fpl_percent"],
       "expr": {
         "op": "le",
         "args": [
@@ -1519,9 +1486,7 @@
       "id": "chip.qc.renewal.review_path",
       "title": "Separate CHIP review process selected in the state plan",
       "notes": "Applies to separate CHIP only, not CHIP-funded Medicaid.",
-      "inputs": [
-        "fact:chip_review_path"
-      ],
+      "inputs": ["fact:chip_review_path"],
       "expr": {
         "op": "eq",
         "args": [
@@ -1589,10 +1554,7 @@
         "snippet": "The applicant can initiate an Informal Review by contacting the ALL Kids office by telephone, e-mail, or letter. This request must be made to ALL Kids within 60 days of the date of the decision with which the applicant is dissatisfied.",
         "snippetHash": "5fd0fd5f1febf7f2079990306df0cbd2c1ad1659f4e32f7ac992d68f424d11a6"
       },
-      "inputs": [
-        "fact:chip_review_path",
-        "fact:days_since_prior_decision"
-      ],
+      "inputs": ["fact:chip_review_path", "fact:days_since_prior_decision"],
       "expr": {
         "op": "and",
         "args": [

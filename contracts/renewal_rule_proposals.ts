@@ -42,26 +42,28 @@ export function percentageIncomeProposals<Source extends object>(
       ? `medicaid.qc.renewal.income.${data.groupBasis}`
       : 'chip.qc.renewal.income';
   return {
-    rules: data.groups.map(({code, label, maxPercent, snippet, snippetHash}) => ({
-      id: `${prefix}.${code}`,
-      jurisdiction: data.jurisdiction,
-      program: data.program,
-      title: `${label} — published ${data.program} income screen`,
-      status: 'active' as const,
-      kind: 'test' as const,
-      unit: 'bool' as const,
-      effective: data.effective,
-      notes: data.notes,
-      source: {...data.source, snippet, snippetHash},
-      inputs: ['fact:countable_income_fpl_percent'],
-      expr: {
-        op: 'le' as const,
-        args: [{fact: 'countable_income_fpl_percent'}, maxPercent] as [
-          {fact: string},
-          number,
-        ],
-      },
-    })),
+    rules: data.groups.map(
+      ({code, label, maxPercent, snippet, snippetHash}) => ({
+        id: `${prefix}.${code}`,
+        jurisdiction: data.jurisdiction,
+        program: data.program,
+        title: `${label} — published ${data.program} income screen`,
+        status: 'active' as const,
+        kind: 'test' as const,
+        unit: 'bool' as const,
+        effective: data.effective,
+        notes: data.notes,
+        source: {...data.source, snippet, snippetHash},
+        inputs: ['fact:countable_income_fpl_percent'],
+        expr: {
+          op: 'le' as const,
+          args: [{fact: 'countable_income_fpl_percent'}, maxPercent] as [
+            {fact: string},
+            number,
+          ],
+        },
+      }),
+    ),
   };
 }
 

@@ -164,7 +164,11 @@ test('X-19.2: loading a changed edition lists changed pages, the rules they touc
   assert.equal(cmp.raised, 0, 'a plain compare raises nothing');
   const row = cmp.impact.find(i => i.ruleId === 'qc.chosen_allot')!;
   assert.equal(row.section, '1220');
-  assert.equal(row.openCases, 4, 'the four cases created for this test are open');
+  assert.equal(
+    row.openCases,
+    4,
+    'the four cases created for this test are open',
+  );
   assert.ok(
     cmp.impact.every(i => i.section === '1220'),
     'the unchanged section 622 touches no rule',
@@ -189,10 +193,7 @@ test('X-19.2: loading a changed edition lists changed pages, the rules they touc
     'Handbook 310 test copy 2027: 1 section(s) changed, 1 added, 0 removed. ' +
       '1 rule(s) need review before use. Open Policy manual, Flags and changes.',
   );
-  assert.equal(
-    (await w.alerts.inbox(await w.P('reviewer'))).length,
-    0,
-  );
+  assert.equal((await w.alerts.inbox(await w.P('reviewer'))).length, 0);
 });
 
 test('X-19.4: a flag on a page with a case reference appears in the approval queue with its source page and case', async () => {

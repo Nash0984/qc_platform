@@ -145,7 +145,9 @@ test('every operation lists the error replies the gate sends, as shared replies'
 
 test('a request without a session gets the 401 the contract declares', async () => {
   const doc = await built;
-  const {app} = await bootWorld();
+  const {app} = await bootWorld(undefined, undefined, () =>
+    Promise.resolve(null),
+  );
   const declared = (doc.components.responses as SharedReplies).Unauthenticated
     .content['application/json'].example.error;
   let n = 0;
