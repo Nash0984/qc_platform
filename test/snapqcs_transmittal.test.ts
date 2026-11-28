@@ -10,7 +10,7 @@
  * Access: real application password/passkey sessions in an isolated test database.
  */
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import {z} from 'zod';
 import {
@@ -20,6 +20,7 @@ import {
 import {completeFns245, fns245Identification} from './fns245_fixture.js';
 import {apiEnv} from './support.js';
 import {workCase} from './case_work_fixture.js';
+import {stageMarks} from '../server/domain/stages.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 const options = {
@@ -98,8 +99,10 @@ test('the negative exporter rejects missing NSTR and completed findings, and omi
   );
 });
 
-test('an isolated signed-in transmittal can be withdrawn and redrafted without claiming federal receipt', async () => {
-  const e = await apiEnv();
+test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
+  const e = await apiEnv(c => {
+    c.workflow.returnedReopensAt = 'determination';
+  });
   const scenario = await createCaseEligibilityScenario(e, {
     caseCount: 1,
     sampleMonth: negative.sampleMonth,
@@ -191,11 +194,12 @@ test('an isolated signed-in transmittal can be withdrawn and redrafted without c
   await workCase(e.svc, reviewer, activeId);
   await e.svc.clearance(supervisor, activeId, {decision: 'cleared'});
 
-  async function draft(caseType: 'Active' | 'Negative') {
-    const result = await e.call(directorJar, 'POST', '/api/transmittals', {
-      fiscalYear: 2026,
+  const requestDraft = (caseType: 'Active' | 'Negative', fiscalYear = 2026) =>
+    e.call(directorJar, 'POST', '/api/transmittals', {
+      fiscalYear,
       caseType,
     });
+  function draftId(result: Awaited<ReturnType<typeof requestDraft>>) {
     assert.equal(result.status, 200, JSON.stringify(result.json));
     const payload = z
       .object({count: z.literal(1), id: z.string().uuid()})
@@ -233,9 +237,75 @@ test('an isolated signed-in transmittal can be withdrawn and redrafted without c
     ).status,
     400,
   );
-  const active = await draft('Active');
-  const first = await draft('Negative');
+  const active = draftId(await requestDraft('Active'));
+  const overlappingDrafts = async (year: number) => {
+    const draft = e.svc.draftTransmittal.bind(e.svc);
+    let release!: () => void;
+    const bothEntered = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let entered = 0;
+    // Session queries can stagger requests. Let both authenticated routes
+    // reach the service before running the unchanged database operations.
+    const overlap = t.mock.method(
+      e.svc,
+      'draftTransmittal',
+      async (...args: Parameters<typeof draft>) => {
+        if (++entered === 2) release();
+        await bothEntered;
+        return draft(...args);
+      },
+    );
+    try {
+      return await Promise.all([
+        requestDraft('Negative', year),
+        requestDraft('Negative', year),
+      ]);
+    } finally {
+      overlap.mock.restore();
+    }
+  };
+  const empty = await overlappingDrafts(2031);
+  for (const result of empty) {
+    assert.equal(result.status, 409);
+    assert.deepEqual(result.json, {
+      error: 'nothing_to_send',
+      message: 'No cleared negative cases for fiscal year 2031.',
+    });
+  }
+  const [winner, loser] = (await overlappingDrafts(2026)).sort(
+    (a, b) => a.status - b.status,
+  );
+  const first = draftId(winner);
+  assert.equal(loser.status, 409);
+  assert.deepEqual(loser.json, {
+    error: 'review_already_reserved',
+    message:
+      'The cleared negative reviews for fiscal year 2026 are already in an upload file.',
+    detail: [first],
+  });
+  const reservations = async () =>
+    (
+      await e.db.query<{transmittal_id: string; review_round: number}>(
+        'SELECT transmittal_id, review_round FROM transmittal_review_reservations WHERE agency_id=$1 AND case_id=$2',
+        [e.cfg.agencyId, id],
+      )
+    ).rows;
+  assert.deepEqual(await reservations(), [
+    {transmittal_id: first, review_round: 1},
+  ]);
+  const files = await e.call(directorJar, 'GET', '/api/transmittals');
+  assert.equal(files.status, 200);
+  assert.deepEqual(
+    z
+      .array(z.object({id: z.uuid()}))
+      .parse(files.json)
+      .map(t => t.id)
+      .sort(),
+    [active, first].sort(),
+  );
   const payload = await fetchFile(first);
+  assert.equal(payload.status, 'drafted');
   assert.match(payload.file, /^\$Negative\n900001\n/);
   assert.match((await fetchFile(active)).file, /^\$Active\n/);
   assert.equal(
@@ -248,22 +318,58 @@ test('an isolated signed-in transmittal can be withdrawn and redrafted without c
     'draft cannot be recorded sent',
   );
   assert.equal((await approve(first)).status, 200);
+  const duplicate = randomUUID();
+  // A file created before the migration has no reservation rows.
+  await e.db.query(
+    `INSERT INTO transmittals (id, agency_id, fiscal_year, case_type, review_count, case_ids, file_text, file_hash, created_by)
+     SELECT $2, agency_id, fiscal_year, case_type, review_count, case_ids, file_text, file_hash, created_by
+     FROM transmittals WHERE id=$1`,
+    [first, duplicate],
+  );
+  await assert.rejects(
+    e.db.query(
+      `INSERT INTO transmittal_review_reservations (agency_id, case_id, review_round, transmittal_id)
+       VALUES ($1,$2,1,$3)`,
+      [e.cfg.agencyId, id, duplicate],
+    ),
+    (err: {code?: string}) => err.code === '23505',
+  );
+  const approval = await approve(duplicate);
+  assert.equal(approval.status, 409);
+  assert.match(JSON.stringify(approval.json), /review_already_reserved/);
+  assert.equal((await fetchFile(first)).status, 'approved');
+  assert.equal((await fetchFile(duplicate)).status, 'drafted');
 
   const reopened = await e.svc.reopen(
     supervisor,
     id,
-    'Synthetic exercise: the file needs to be regenerated',
+    'The file needs to be regenerated',
   );
-  assert.deepEqual(reopened.withdrawn, [first]);
+  assert.deepEqual(reopened.withdrawn.sort(), [first, duplicate].sort());
+  assert.deepEqual(await reservations(), []);
   assert.equal((await fetchFile(first)).status, 'withdrawn');
   assert.equal((await recordSent(first, true)).status, 409);
   await e.svc.clearance(supervisor, id, {decision: 'cleared'});
-  const replacement = await draft('Negative');
+  const replacement = draftId(await requestDraft('Negative'));
   assert.notEqual(replacement, first);
+  assert.deepEqual(await reservations(), [
+    {transmittal_id: replacement, review_round: 2},
+  ]);
   assert.equal((await approve(replacement)).status, 200);
   assert.equal((await recordSent(replacement, false)).status, 400);
   assert.equal((await recordSent(replacement, true)).status, 200);
   assert.equal((await fetchFile(replacement)).status, 'released');
+  for (const result of await overlappingDrafts(2026)) {
+    assert.equal(result.status, 409);
+    const conflict = z
+      .object({error: z.string(), detail: z.array(z.uuid())})
+      .parse(result.json);
+    assert.equal(conflict.error, 'reviews_already_sent');
+    assert.deepEqual(conflict.detail, [replacement]);
+  }
+  assert.deepEqual(await reservations(), [
+    {transmittal_id: replacement, review_round: 2},
+  ]);
   assert.equal((await fetchFile(active)).status, 'drafted');
   const row = await e.db.query<{note: string}>(
     "SELECT detail::jsonb->>'note' AS note FROM audit_log WHERE resource_id=$1 AND action='transmittal.record_sent' AND outcome='success'",
@@ -272,4 +378,41 @@ test('an isolated signed-in transmittal can be withdrawn and redrafted without c
   assert.deepEqual(row.rows, [
     {note: 'Staff confirmed an external upload; not a federal acceptance'},
   ]);
+
+  // The Regional Office returns the sent review. Once it is cleared again it is
+  // a new review round, so the released file of the earlier round must not
+  // block it.
+  const returned = await e.call(
+    directorJar,
+    'POST',
+    `/api/cases/${id}/regional-outcomes`,
+    {
+      outcome: 'returned',
+      letterDate: '2026-10-01',
+      note: 'Returned for a correction, see the Regional letter',
+      elements: [311],
+    },
+  );
+  assert.equal(returned.status, 200, JSON.stringify(returned.json));
+  // Round 3: the review is redone, its result is frozen again and the case is
+  // cleared again. The test copies round 2 and moves the case to the cleared
+  // stage, as test/labelled_cases.verify.test.ts does.
+  await e.db.exec(
+    `CREATE TEMP TABLE next_round AS SELECT * FROM negative_case_results WHERE case_id='${id}' AND round=2;
+     UPDATE next_round SET round=3, frozen_at=now();
+     INSERT INTO negative_case_results SELECT * FROM next_round;
+     DROP TABLE next_round;`,
+  );
+  await e.db.query('UPDATE cases SET stage=$2 WHERE id=$1', [
+    id,
+    stageMarks(e.cfg).cleared,
+  ]);
+  const secondRound = draftId(await requestDraft('Negative'));
+  assert.notEqual(secondRound, replacement);
+  assert.equal((await fetchFile(replacement)).status, 'released');
+  assert.deepEqual(await reservations(), [
+    {transmittal_id: replacement, review_round: 2},
+    {transmittal_id: secondRound, review_round: 3},
+  ]);
+  assert.equal((await approve(secondRound)).status, 200);
 });

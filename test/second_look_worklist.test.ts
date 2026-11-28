@@ -120,10 +120,7 @@ async function world(n = 50, negatives = 2) {
       created_at: Date;
       stage_entered_at: Date;
       kind: string;
-    }>(
-      'SELECT * FROM cases WHERE id=$1',
-      [scenario.caseIds[0]],
-    )
+    }>('SELECT * FROM cases WHERE id=$1', [scenario.caseIds[0]])
   ).rows[0];
   const base = JSON.parse(t.data);
   for (let i = 0; i < n + negatives; i++) {

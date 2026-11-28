@@ -293,9 +293,7 @@ export function Transmit() {
       </Panel>
       {fail && (
         <Banner tone="bad">
-          <b>The upload file was not made.</b> {fail} Check that the fiscal year
-          has cleared cases, then try again. If it keeps happening, tell your
-          supervisor.
+          <b>The upload file was not made.</b> {fail}
         </Banner>
       )}
       <Panel className="mb-4">

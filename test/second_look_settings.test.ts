@@ -80,10 +80,7 @@ async function world() {
       created_at: Date;
       stage_entered_at: Date;
       kind: string;
-    }>(
-      'SELECT * FROM cases WHERE id=$1',
-      [scenario.caseIds[0]],
-    )
+    }>('SELECT * FROM cases WHERE id=$1', [scenario.caseIds[0]])
   ).rows[0];
   for (let i = 0; i < 6; i++)
     await e.db.query(
