@@ -370,6 +370,12 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       /Older edition/,
       'the selected manual edition remains selected after closing and reopening the reader',
     );
+    // The drawer slides in, so wait until it rests inside the viewport.
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const box = await readerDrawer.boundingBox();
+      if (box && box.x >= 0 && box.x + box.width <= 391) break;
+      await page.waitForTimeout(100);
+    }
     const phoneReader = await readerDrawer.boundingBox();
     assert.ok(
       phoneReader &&
@@ -648,15 +654,22 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
     await page
       .getByRole('heading', {name: 'Living policy manual'})
       .waitFor({timeout: 30_000});
-    await page.locator('.pm-book-card').waitFor({timeout: 30_000});
     assert.ok(
       await page.getByLabel('Your question').isVisible(),
       'the legacy chat address opens the same living manual experience',
     );
+    // The policy reader is a drawer that starts closed; open it to see the book.
+    await page.getByRole('button', {name: 'Open policy reader'}).click();
+    await page.locator('.pm-book-card').waitFor({timeout: 30_000});
     assert.ok(
       await page.locator('.pm-book-card').isVisible(),
       'the chat address also retains source and rule context',
     );
+    await page
+      .locator('#manual-reader')
+      .getByRole('button', {name: 'Close'})
+      .click();
+    await page.locator('#manual-reader').waitFor({state: 'detached'});
     await question.fill('What counts as an active case in the QC sample?');
     await question.press('Enter');
     const definitionTurn = conversation.locator('.pc-turn').last();
