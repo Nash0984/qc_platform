@@ -61,11 +61,11 @@
             "citation": "CMS CIB, November 26, 2024",
             "documentType": "memo",
             "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11262024.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Explains applying the renewal check to each beneficiary."
+            "roleExplanation": "Explains applying the renewal check to each beneficiary.",
+            "sha256": "sha256:5d7f8f32647d7b079e2a980b78dcfd1d8083185f0544443ee7dcb72833d9c11b"
           }
         ]
       }
@@ -142,11 +142,11 @@
             "citation": "CMS CIB, November 26, 2024",
             "documentType": "memo",
             "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11262024.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Explains individual-level ex parte renewal across both programs."
+            "roleExplanation": "Explains individual-level ex parte renewal across both programs.",
+            "sha256": "sha256:5d7f8f32647d7b079e2a980b78dcfd1d8083185f0544443ee7dcb72833d9c11b"
           }
         ]
       }
@@ -218,11 +218,11 @@
             "citation": "CMS CIB, December 20, 2024",
             "documentType": "memo",
             "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib-12202024.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Explains providing, prepopulating, and accepting renewal forms."
+            "roleExplanation": "Explains providing, prepopulating, and accepting renewal forms.",
+            "sha256": "sha256:ba87e9cf932b32c419c5f89d401ca8007b8e81b1ca7f4427a2f964b9a7305b7e"
           }
         ]
       }
@@ -529,11 +529,11 @@
             "citation": "CMS CIB, November 18, 2025, § 71102 and Appendix F",
             "documentType": "memo",
             "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11182025.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Explains non-enforcement of amendments with future compliance dates under the statutory moratorium."
+            "roleExplanation": "Explains non-enforcement of amendments with future compliance dates under the statutory moratorium.",
+            "sha256": "sha256:43c8eb89db2b02d07e60549fc73b881ce6af8d33330fbd96c240e2261e554fb8"
           }
         ]
       }
