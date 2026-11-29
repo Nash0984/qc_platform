@@ -8,16 +8,24 @@
       "unit": "bool",
       "status": "active",
       "title": "Review available data before Medicaid renewal contact",
-      "effective": {"from": "2024-11-26"},
+      "effective": {
+        "from": "2024-11-26"
+      },
       "expr": {
         "op": "and",
         "args": [
-          {"fact": "reliable_data_checked"},
+          {
+            "fact": "reliable_data_checked"
+          },
           {
             "op": "eq",
             "args": [
-              {"fact": "could_renew_from_data"},
-              {"fact": "renewed_without_contact"}
+              {
+                "fact": "could_renew_from_data"
+              },
+              {
+                "fact": "renewed_without_contact"
+              }
             ]
           }
         ]
@@ -34,19 +42,19 @@
         "snippetHash": "55c48254029b759d6fc540cc2c9c2cc281744e266c4a98a5e77791be5852b9b0",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr435-916",
             "citation": "42 CFR § 435.916(a)(2), (b)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Establishes the use of reliable available data for renewal."
+            "roleExplanation": "Establishes the use of reliable available data for renewal.",
+            "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           },
           {
             "identity": "cms-2024-11-26",
@@ -70,16 +78,24 @@
       "unit": "bool",
       "status": "active",
       "title": "Review available data before separate CHIP renewal contact",
-      "effective": {"from": "2024-11-26"},
+      "effective": {
+        "from": "2024-11-26"
+      },
       "expr": {
         "op": "and",
         "args": [
-          {"fact": "reliable_data_checked"},
+          {
+            "fact": "reliable_data_checked"
+          },
           {
             "op": "eq",
             "args": [
-              {"fact": "could_renew_from_data"},
-              {"fact": "renewed_without_contact"}
+              {
+                "fact": "could_renew_from_data"
+              },
+              {
+                "fact": "renewed_without_contact"
+              }
             ]
           }
         ]
@@ -96,30 +112,30 @@
         "snippetHash": "8eeb16442b25522d8d40511b5856268bd8d5ee59f487eb5a92622e71c6fd3c0e",
         "url": "https://www.ecfr.gov/current/title-42/section-457.343",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr457-343",
             "citation": "42 CFR § 457.343",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-457.343",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Applies Medicaid renewal procedures with separate CHIP verification and notice provisions."
+            "roleExplanation": "Applies Medicaid renewal procedures with separate CHIP verification and notice provisions.",
+            "sha256": "sha256:a0b4f8621de2acdb4d53d7bcfcf63c5da69d8170ff1e485d16026ec43abc5d04"
           },
           {
             "identity": "42cfr435-916",
             "citation": "42 CFR § 435.916(a)(2)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Specifies the available-information renewal requirement incorporated by CHIP."
+            "roleExplanation": "Specifies the available-information renewal requirement incorporated by CHIP.",
+            "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           },
           {
             "identity": "cms-2024-11-26",
@@ -143,13 +159,32 @@
       "unit": "bool",
       "status": "active",
       "title": "MAGI Medicaid renewal form and response window",
-      "effective": {"from": "2024-12-20"},
+      "effective": {
+        "from": "2024-12-20"
+      },
       "expr": {
         "op": "and",
         "args": [
-          {"fact": "prepopulated"},
-          {"op": "ge", "args": [{"fact": "response_days"}, 30]},
-          {"op": "not", "args": [{"fact": "closed_before_due"}]}
+          {
+            "fact": "prepopulated"
+          },
+          {
+            "op": "ge",
+            "args": [
+              {
+                "fact": "response_days"
+              },
+              30
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "fact": "closed_before_due"
+              }
+            ]
+          }
         ]
       },
       "inputs": [
@@ -164,19 +199,19 @@
         "snippetHash": "5d988bffde0ee33044a0e59c7c9a87035537046320277a22fc57586d18487389",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr435-916",
             "citation": "42 CFR § 435.916(a)(3)(i)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires prepopulated forms and time to respond for MAGI renewals."
+            "roleExplanation": "Requires prepopulated forms and time to respond for MAGI renewals.",
+            "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           },
           {
             "identity": "cms-2024-12-20",
@@ -200,13 +235,32 @@
       "unit": "bool",
       "status": "active",
       "title": "Separate CHIP renewal form and response window",
-      "effective": {"from": "2024-12-20"},
+      "effective": {
+        "from": "2024-12-20"
+      },
       "expr": {
         "op": "and",
         "args": [
-          {"fact": "prepopulated"},
-          {"op": "ge", "args": [{"fact": "response_days"}, 30]},
-          {"op": "not", "args": [{"fact": "closed_before_due"}]}
+          {
+            "fact": "prepopulated"
+          },
+          {
+            "op": "ge",
+            "args": [
+              {
+                "fact": "response_days"
+              },
+              30
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "fact": "closed_before_due"
+              }
+            ]
+          }
         ]
       },
       "inputs": [
@@ -221,30 +275,30 @@
         "snippetHash": "5d988bffde0ee33044a0e59c7c9a87035537046320277a22fc57586d18487389",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr457-343",
             "citation": "42 CFR § 457.343",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-457.343",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Incorporates the Medicaid renewal form procedures for separate CHIP."
+            "roleExplanation": "Incorporates the Medicaid renewal form procedures for separate CHIP.",
+            "sha256": "sha256:a0b4f8621de2acdb4d53d7bcfcf63c5da69d8170ff1e485d16026ec43abc5d04"
           },
           {
             "identity": "42cfr435-916",
             "citation": "42 CFR § 435.916(a)(3)(i)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Specifies the form and response period incorporated for CHIP."
+            "roleExplanation": "Specifies the form and response period incorporated for CHIP.",
+            "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           }
         ]
       }
@@ -257,15 +311,33 @@
       "unit": "bool",
       "status": "active",
       "title": "Standard Medicaid termination notice",
-      "effective": {"from": "2024-11-26"},
+      "effective": {
+        "from": "2024-11-26"
+      },
       "expr": {
         "op": "and",
         "args": [
-          {"op": "ge", "args": [{"fact": "notice_days"}, 10]},
-          {"fact": "notice_basis"},
-          {"fact": "notice_rights"},
-          {"fact": "notice_authority"},
-          {"fact": "notice_continuation"}
+          {
+            "op": "ge",
+            "args": [
+              {
+                "fact": "notice_days"
+              },
+              10
+            ]
+          },
+          {
+            "fact": "notice_basis"
+          },
+          {
+            "fact": "notice_rights"
+          },
+          {
+            "fact": "notice_authority"
+          },
+          {
+            "fact": "notice_continuation"
+          }
         ]
       },
       "inputs": [
@@ -282,30 +354,30 @@
         "snippetHash": "3893b4492cea9ecea04d90a5152c66197abe3debc9a9f048940e1772026d9264",
         "url": "https://www.ecfr.gov/current/title-42/section-431.211",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr431-211",
             "citation": "42 CFR § 431.211",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-431.211",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Sets minimum advance days for the ordinary notice path."
+            "roleExplanation": "Sets minimum advance days for the ordinary notice path.",
+            "sha256": "sha256:5081cca1d6303c748172534f15b64d3ebac7e0425e818c649a770f7c306afd54"
           },
           {
             "identity": "42cfr431-210",
             "citation": "42 CFR § 431.210",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-431.210",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "defines_procedure",
-            "roleExplanation": "Defines the required content of a Medicaid adverse action notice."
+            "roleExplanation": "Defines the required content of a Medicaid adverse action notice.",
+            "sha256": "sha256:8bc59aa2d06efed8cc580ed1d8f7b09e8149e30cfab51db3053c88f30fce9a70"
           }
         ]
       }
@@ -318,13 +390,27 @@
       "unit": "bool",
       "status": "active",
       "title": "Separate CHIP termination notice content",
-      "effective": {"from": "2024-11-26"},
+      "effective": {
+        "from": "2024-11-26"
+      },
       "expr": {
         "op": "and",
         "args": [
-          {"op": "ge", "args": [{"fact": "notice_days"}, 0]},
-          {"fact": "notice_basis"},
-          {"fact": "notice_rights"}
+          {
+            "op": "ge",
+            "args": [
+              {
+                "fact": "notice_days"
+              },
+              0
+            ]
+          },
+          {
+            "fact": "notice_basis"
+          },
+          {
+            "fact": "notice_rights"
+          }
         ]
       },
       "inputs": ["fact:notice_days", "fact:notice_basis", "fact:notice_rights"],
@@ -335,30 +421,30 @@
         "snippetHash": "ae9706e9279daf0138af3e6b700d65a16751e42486b300a6e00dc96ba6e357e9",
         "url": "https://www.ecfr.gov/current/title-42/section-457.340",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr457-340",
             "citation": "42 CFR § 457.340(e)(1)(ii)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-457.340",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires a separate CHIP notice with the basis, date, and review rights."
+            "roleExplanation": "Requires a separate CHIP notice with the basis, date, and review rights.",
+            "sha256": "sha256:3c735aed99ef43bb0c505f0a8472b846e3f710912e1df51cce0ec01f58c173fd"
           },
           {
             "identity": "42cfr457-1180",
             "citation": "42 CFR § 457.1180",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-457.1180",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "defines_procedure",
-            "roleExplanation": "Defines information about the right to a separate CHIP review."
+            "roleExplanation": "Defines information about the right to a separate CHIP review.",
+            "sha256": "sha256:99c45c15224816ac31d623d60a7de5f92de4716ed9b7353d8b27893dbfd7cdeb"
           }
         ]
       }
@@ -371,8 +457,12 @@
       "unit": "bool",
       "status": "active",
       "title": "Medicaid coverage while a pre-action hearing is pending",
-      "effective": {"from": "2024-11-26"},
-      "expr": {"fact": "coverage_continued"},
+      "effective": {
+        "from": "2024-11-26"
+      },
+      "expr": {
+        "fact": "coverage_continued"
+      },
       "inputs": ["fact:coverage_continued"],
       "notes": "Run only for standard notice and a request before the effective date, when no exception applies. Not a check of reinstatement, fair hearing filing limits, or a hearing decision.",
       "source": {
@@ -381,19 +471,19 @@
         "snippetHash": "488ab1564f29141ac88eb450e9cdfaa6e8624acf9609c47c925592707d98cdd1",
         "url": "https://www.ecfr.gov/current/title-42/section-431.230",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr431-230",
             "citation": "42 CFR § 431.230(a)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-431.230",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires continued services for the specified pre-action hearing path, with exceptions."
+            "roleExplanation": "Requires continued services for the specified pre-action hearing path, with exceptions.",
+            "sha256": "sha256:5090524a94924aa0a8c4e501cfb393c507d6b6f40fe0b43566df6cbc2d65a8b9"
           }
         ]
       }
@@ -406,8 +496,12 @@
       "unit": "bool",
       "status": "active",
       "title": "Separate CHIP option to continue enrollment while termination review is pending",
-      "effective": {"from": "2024-11-26"},
-      "expr": {"fact": "continuation_offered"},
+      "effective": {
+        "from": "2024-11-26"
+      },
+      "expr": {
+        "fact": "continuation_offered"
+      },
       "inputs": ["fact:continuation_offered"],
       "notes": "Uses the pre-amendment rule for an opportunity to continue enrollment pending suspension or termination review. Does not apply the 2024 amendment on untimely determinations or presume the enrollee accepted continuation. See CMS's November 18, 2025 bulletin on the statutory moratorium.",
       "source": {
@@ -416,19 +510,19 @@
         "snippetHash": "4cac2c1b4ee5758f7d71449b3722440da282e16b6fcc046260d86ffc80c88cb7",
         "url": "https://www.ecfr.gov/on/2024-06-02/title-42/chapter-IV/subchapter-D/part-457/subpart-K/section-457.1170",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr457-1170-2024-06-02",
             "citation": "42 CFR § 457.1170 (June 2, 2024 edition)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-02/title-42/chapter-IV/subchapter-D/part-457/subpart-K/section-457.1170",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires the opportunity for continued enrollment pending termination review."
+            "roleExplanation": "Requires the opportunity for continued enrollment pending termination review.",
+            "sha256": "sha256:e5b4661dd150e6ec83cc1fbfc880f4e74597844264ab7e2996974547a46b85e2"
           },
           {
             "identity": "cms-2025-11-18",
@@ -452,7 +546,10 @@
       "unit": "json",
       "status": "active",
       "title": "Alabama Medicaid children’s maximum monthly income, whole dollars",
-      "effective": {"from": "2026-02-01", "to": "2026-12-31"},
+      "effective": {
+        "from": "2026-02-01",
+        "to": "2026-12-31"
+      },
       "value": {
         "1": 1942,
         "2": 2633,
@@ -506,15 +603,22 @@
       "unit": "bool",
       "status": "active",
       "title": "Alabama Medicaid children’s published income screen",
-      "effective": {"from": "2026-02-01", "to": "2026-12-31"},
+      "effective": {
+        "from": "2026-02-01",
+        "to": "2026-12-31"
+      },
       "expr": {
         "op": "le",
         "args": [
-          {"fact": "monthly_income_dollars"},
+          {
+            "fact": "monthly_income_dollars"
+          },
           {
             "op": "lookup",
             "table": "medicaid.qc.renewal.limit.children",
-            "key": {"fact": "household_size"}
+            "key": {
+              "fact": "household_size"
+            }
           }
         ]
       },
@@ -555,7 +659,10 @@
       "unit": "json",
       "status": "active",
       "title": "Alabama ALL Kids maximum monthly income, whole dollars",
-      "effective": {"from": "2026-02-01", "to": "2026-12-31"},
+      "effective": {
+        "from": "2026-02-01",
+        "to": "2026-12-31"
+      },
       "value": {
         "1": 4217,
         "2": 5717,
@@ -573,19 +680,19 @@
         "snippetHash": "6fb6aba36311bf545bb51cf75b89ecc77a00566893beb08e2564d0bdd387223c",
         "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "al-all-kids-2026",
             "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
             "documentType": "manual",
             "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Publishes the upper ends of Alabama’s ALL Kids income bands."
+            "roleExplanation": "Publishes the upper ends of Alabama’s ALL Kids income bands.",
+            "sha256": "sha256:a7a434d991b63159e2147b9fd93ded61b253e919ff6084ebb16f599f6588e596"
           }
         ]
       }
@@ -598,29 +705,40 @@
       "unit": "bool",
       "status": "active",
       "title": "Alabama ALL Kids published income screen",
-      "effective": {"from": "2026-02-01", "to": "2026-12-31"},
+      "effective": {
+        "from": "2026-02-01",
+        "to": "2026-12-31"
+      },
       "expr": {
         "op": "and",
         "args": [
           {
             "op": "gt",
             "args": [
-              {"fact": "monthly_income_dollars"},
+              {
+                "fact": "monthly_income_dollars"
+              },
               {
                 "op": "lookup",
                 "table": "medicaid.qc.renewal.limit.children",
-                "key": {"fact": "household_size"}
+                "key": {
+                  "fact": "household_size"
+                }
               }
             ]
           },
           {
             "op": "le",
             "args": [
-              {"fact": "monthly_income_dollars"},
+              {
+                "fact": "monthly_income_dollars"
+              },
               {
                 "op": "lookup",
                 "table": "chip.qc.renewal.limit.children",
-                "key": {"fact": "household_size"}
+                "key": {
+                  "fact": "household_size"
+                }
               }
             ]
           }
@@ -639,19 +757,19 @@
         "snippetHash": "6fb6aba36311bf545bb51cf75b89ecc77a00566893beb08e2564d0bdd387223c",
         "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "al-all-kids-2026",
             "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
             "documentType": "manual",
             "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Publishes distinct Medicaid and ALL Kids bands for the same family sizes."
+            "roleExplanation": "Publishes distinct Medicaid and ALL Kids bands for the same family sizes.",
+            "sha256": "sha256:a7a434d991b63159e2147b9fd93ded61b253e919ff6084ebb16f599f6588e596"
           }
         ]
       }

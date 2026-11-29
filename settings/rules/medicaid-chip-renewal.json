@@ -43,19 +43,19 @@
         "snippetHash": "55c48254029b759d6fc540cc2c9c2cc281744e266c4a98a5e77791be5852b9b0",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr435-916",
             "citation": "42 CFR § 435.916(a)(2), (b)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Establishes the use of reliable available data for renewal."
+            "roleExplanation": "Establishes the use of reliable available data for renewal.",
+            "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           },
           {
             "identity": "cms-2024-11-26",
@@ -113,30 +113,30 @@
         "snippetHash": "8eeb16442b25522d8d40511b5856268bd8d5ee59f487eb5a92622e71c6fd3c0e",
         "url": "https://www.ecfr.gov/current/title-42/section-457.343",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr457-343",
             "citation": "42 CFR § 457.343",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-457.343",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Applies Medicaid renewal procedures with separate CHIP verification and notice provisions."
+            "roleExplanation": "Applies Medicaid renewal procedures with separate CHIP verification and notice provisions.",
+            "sha256": "sha256:a0b4f8621de2acdb4d53d7bcfcf63c5da69d8170ff1e485d16026ec43abc5d04"
           },
           {
             "identity": "42cfr435-916",
             "citation": "42 CFR § 435.916(a)(2)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Specifies the available-information renewal requirement incorporated by CHIP."
+            "roleExplanation": "Specifies the available-information renewal requirement incorporated by CHIP.",
+            "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           },
           {
             "identity": "cms-2024-11-26",
@@ -200,19 +200,19 @@
         "snippetHash": "5d988bffde0ee33044a0e59c7c9a87035537046320277a22fc57586d18487389",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr435-916",
             "citation": "42 CFR § 435.916(a)(3)(i)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires prepopulated forms and time to respond for MAGI renewals."
+            "roleExplanation": "Requires prepopulated forms and time to respond for MAGI renewals.",
+            "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           },
           {
             "identity": "cms-2024-12-20",
@@ -276,30 +276,30 @@
         "snippetHash": "5d988bffde0ee33044a0e59c7c9a87035537046320277a22fc57586d18487389",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr457-343",
             "citation": "42 CFR § 457.343",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-457.343",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Incorporates the Medicaid renewal form procedures for separate CHIP."
+            "roleExplanation": "Incorporates the Medicaid renewal form procedures for separate CHIP.",
+            "sha256": "sha256:a0b4f8621de2acdb4d53d7bcfcf63c5da69d8170ff1e485d16026ec43abc5d04"
           },
           {
             "identity": "42cfr435-916",
             "citation": "42 CFR § 435.916(a)(3)(i)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Specifies the form and response period incorporated for CHIP."
+            "roleExplanation": "Specifies the form and response period incorporated for CHIP.",
+            "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           }
         ]
       }
@@ -355,30 +355,30 @@
         "snippetHash": "3893b4492cea9ecea04d90a5152c66197abe3debc9a9f048940e1772026d9264",
         "url": "https://www.ecfr.gov/current/title-42/section-431.211",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr431-211",
             "citation": "42 CFR § 431.211",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-431.211",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Sets minimum advance days for the ordinary notice path."
+            "roleExplanation": "Sets minimum advance days for the ordinary notice path.",
+            "sha256": "sha256:5081cca1d6303c748172534f15b64d3ebac7e0425e818c649a770f7c306afd54"
           },
           {
             "identity": "42cfr431-210",
             "citation": "42 CFR § 431.210",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-431.210",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "defines_procedure",
-            "roleExplanation": "Defines the required content of a Medicaid adverse action notice."
+            "roleExplanation": "Defines the required content of a Medicaid adverse action notice.",
+            "sha256": "sha256:8bc59aa2d06efed8cc580ed1d8f7b09e8149e30cfab51db3053c88f30fce9a70"
           }
         ]
       }
@@ -422,30 +422,30 @@
         "snippetHash": "ae9706e9279daf0138af3e6b700d65a16751e42486b300a6e00dc96ba6e357e9",
         "url": "https://www.ecfr.gov/current/title-42/section-457.340",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr457-340",
             "citation": "42 CFR § 457.340(e)(1)(ii)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-457.340",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires a separate CHIP notice with the basis, date, and review rights."
+            "roleExplanation": "Requires a separate CHIP notice with the basis, date, and review rights.",
+            "sha256": "sha256:3c735aed99ef43bb0c505f0a8472b846e3f710912e1df51cce0ec01f58c173fd"
           },
           {
             "identity": "42cfr457-1180",
             "citation": "42 CFR § 457.1180",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-457.1180",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "defines_procedure",
-            "roleExplanation": "Defines information about the right to a separate CHIP review."
+            "roleExplanation": "Defines information about the right to a separate CHIP review.",
+            "sha256": "sha256:99c45c15224816ac31d623d60a7de5f92de4716ed9b7353d8b27893dbfd7cdeb"
           }
         ]
       }
@@ -472,19 +472,19 @@
         "snippetHash": "488ab1564f29141ac88eb450e9cdfaa6e8624acf9609c47c925592707d98cdd1",
         "url": "https://www.ecfr.gov/current/title-42/section-431.230",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr431-230",
             "citation": "42 CFR § 431.230(a)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-431.230",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires continued services for the specified pre-action hearing path, with exceptions."
+            "roleExplanation": "Requires continued services for the specified pre-action hearing path, with exceptions.",
+            "sha256": "sha256:5090524a94924aa0a8c4e501cfb393c507d6b6f40fe0b43566df6cbc2d65a8b9"
           }
         ]
       }
@@ -511,19 +511,19 @@
         "snippetHash": "4cac2c1b4ee5758f7d71449b3722440da282e16b6fcc046260d86ffc80c88cb7",
         "url": "https://www.ecfr.gov/on/2024-06-02/title-42/chapter-IV/subchapter-D/part-457/subpart-K/section-457.1170",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "42cfr457-1170-2024-06-02",
             "citation": "42 CFR § 457.1170 (June 2, 2024 edition)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-02/title-42/chapter-IV/subchapter-D/part-457/subpart-K/section-457.1170",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires the opportunity for continued enrollment pending termination review."
+            "roleExplanation": "Requires the opportunity for continued enrollment pending termination review.",
+            "sha256": "sha256:e5b4661dd150e6ec83cc1fbfc880f4e74597844264ab7e2996974547a46b85e2"
           },
           {
             "identity": "cms-2025-11-18",
@@ -681,19 +681,19 @@
         "snippetHash": "6fb6aba36311bf545bb51cf75b89ecc77a00566893beb08e2564d0bdd387223c",
         "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "al-all-kids-2026",
             "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
             "documentType": "manual",
             "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Publishes the upper ends of Alabama’s ALL Kids income bands."
+            "roleExplanation": "Publishes the upper ends of Alabama’s ALL Kids income bands.",
+            "sha256": "sha256:a7a434d991b63159e2147b9fd93ded61b253e919ff6084ebb16f599f6588e596"
           }
         ]
       }
@@ -758,19 +758,19 @@
         "snippetHash": "6fb6aba36311bf545bb51cf75b89ecc77a00566893beb08e2564d0bdd387223c",
         "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "al-all-kids-2026",
             "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
             "documentType": "manual",
             "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Publishes distinct Medicaid and ALL Kids bands for the same family sizes."
+            "roleExplanation": "Publishes distinct Medicaid and ALL Kids bands for the same family sizes.",
+            "sha256": "sha256:a7a434d991b63159e2147b9fd93ded61b253e919ff6084ebb16f599f6588e596"
           }
         ]
       }
@@ -806,19 +806,19 @@
         "snippetHash": "8b5bf632820812ab3720232a92f72cdd4872b758d5433c6e3d024e644ea79bc0",
         "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.10",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "ecfr-431-10-2024-06-03",
             "citation": "42 CFR § 431.10(c), (d), (e)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.10",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires eligibility delegation and its scope to be set in the approved state plan and supported by an agreement; reserves policy authority to the state Medicaid agency."
+            "roleExplanation": "Requires eligibility delegation and its scope to be set in the approved state plan and supported by an agreement; reserves policy authority to the state Medicaid agency.",
+            "sha256": "sha256:9418fb0299b5882ddaa7bf915ca496dfb06ac43b4d43497ead9f9ad6ac2bcdce"
           }
         ]
       }
@@ -845,19 +845,19 @@
         "snippetHash": "900482ed3e69cf67c07b8f65bce3a48859551e3b50ce98ad672dfa86ef1f285a",
         "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.240",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "ecfr-431-240-2024-06-03",
             "citation": "42 CFR § 431.240(a)(3)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.240",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires an impartial hearing official without direct participation in the action under review."
+            "roleExplanation": "Requires an impartial hearing official without direct participation in the action under review.",
+            "sha256": "sha256:0dc4cf5e7c217a4612e0b7f2e40e586955989d00c2bb27fcbb3f5ffacb19c411"
           }
         ]
       }
@@ -884,30 +884,30 @@
         "snippetHash": "01bc40662f665302fb9be23f2aad9da9f2e0a1826298fac77b6c73f28d56cb00",
         "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1150",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "ecfr-457-1150-2024-06-03",
             "citation": "42 CFR § 457.1150(a)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1150",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires an impartial reviewer for program-specific eligibility or enrollment reviews."
+            "roleExplanation": "Requires an impartial reviewer for program-specific eligibility or enrollment reviews.",
+            "sha256": "sha256:23c83d460ca7e29bd33ad5c4a5846a8aab1146682cc4c9b47725e912af197453"
           },
           {
             "identity": "ecfr-457-1120-2024-06-03",
             "citation": "42 CFR § 457.1120(a)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1120",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Distinguishes the program-specific and statewide-standard review pathways."
+            "roleExplanation": "Distinguishes the program-specific and statewide-standard review pathways.",
+            "sha256": "sha256:5d0e9e7337ef350b60fbb999a393695a3544ee53e3c1bfc503fd30890cfb46ec"
           }
         ]
       }
@@ -934,30 +934,30 @@
         "snippetHash": "3ca54f32012b617526e6f3363a6e49e95856738d8369089d9bd68c6a7d5e8ac8",
         "url": "https://hcopub.dhs.state.mn.us/epm/1_3_1_1.htm",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "mn-epm-1-3-1-1",
             "citation": "Minnesota DHS Eligibility Policy Manual § 1.3.1.1",
             "documentType": "manual",
             "url": "https://hcopub.dhs.state.mn.us/epm/1_3_1_1.htm",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Assigns the responsibility for forwarding appeals to the servicing agency."
+            "roleExplanation": "Assigns the responsibility for forwarding appeals to the servicing agency.",
+            "sha256": "sha256:375d3ad97a257bd203a3383f16657290069f7d06cfe2b638d46b31eae696cc30"
           },
           {
             "identity": "mn-256b-05-2026",
             "citation": "Minn. Stat. § 256B.05, subd. 1 (2026)",
             "documentType": "statute",
             "url": "https://www.revisor.mn.gov/statutes/2026/cite/256B.05",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Provides that county agencies administer Medical Assistance under state supervision."
+            "roleExplanation": "Provides that county agencies administer Medical Assistance under state supervision.",
+            "sha256": "sha256:414322ead976e245072ea21ed7841801045637cfcc5628cb49d9efd094aaff3f"
           }
         ]
       }
@@ -979,41 +979,41 @@
         "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3 and DHS-3461A, July 2026–June 2027 MA income guideline edition",
         "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "mn-epm-2-2-3-3",
             "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3",
             "documentType": "manual",
             "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure."
+            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure.",
+            "sha256": "sha256:30e607f4219225228eb8186f0dee7e07485b1366c4adc343cf26766c356dca4d"
           },
           {
             "identity": "mn-dhs-3461a",
             "citation": "Minnesota DHS-3461A, MA income guidelines effective July 1, 2026 through June 30, 2027",
             "documentType": "manual",
             "url": "https://edocs.dhs.state.mn.us/lfserver/Public/DHS-3461A-ENG",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used."
+            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used.",
+            "sha256": "sha256:df0fbeff5cb01797bea934709cdbc40a4c51d38631a0d7a5b6801ebb653e514d"
           },
           {
             "identity": "42cfr435-603",
             "citation": "42 CFR § 435.603(d)(4)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.603",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage."
+            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage.",
+            "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
         "snippet": "Infants under 2: less than or equal to 283% FPG",
@@ -1047,41 +1047,41 @@
         "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3 and DHS-3461A, July 2026–June 2027 MA income guideline edition",
         "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "mn-epm-2-2-3-3",
             "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3",
             "documentType": "manual",
             "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure."
+            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure.",
+            "sha256": "sha256:30e607f4219225228eb8186f0dee7e07485b1366c4adc343cf26766c356dca4d"
           },
           {
             "identity": "mn-dhs-3461a",
             "citation": "Minnesota DHS-3461A, MA income guidelines effective July 1, 2026 through June 30, 2027",
             "documentType": "manual",
             "url": "https://edocs.dhs.state.mn.us/lfserver/Public/DHS-3461A-ENG",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used."
+            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used.",
+            "sha256": "sha256:df0fbeff5cb01797bea934709cdbc40a4c51d38631a0d7a5b6801ebb653e514d"
           },
           {
             "identity": "42cfr435-603",
             "citation": "42 CFR § 435.603(d)(4)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.603",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage."
+            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage.",
+            "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
         "snippet": "Children 2 through 18: less than or equal to 275% FPG",
@@ -1115,41 +1115,41 @@
         "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3 and DHS-3461A, July 2026–June 2027 MA income guideline edition",
         "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "mn-epm-2-2-3-3",
             "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3",
             "documentType": "manual",
             "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure."
+            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure.",
+            "sha256": "sha256:30e607f4219225228eb8186f0dee7e07485b1366c4adc343cf26766c356dca4d"
           },
           {
             "identity": "mn-dhs-3461a",
             "citation": "Minnesota DHS-3461A, MA income guidelines effective July 1, 2026 through June 30, 2027",
             "documentType": "manual",
             "url": "https://edocs.dhs.state.mn.us/lfserver/Public/DHS-3461A-ENG",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used."
+            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used.",
+            "sha256": "sha256:df0fbeff5cb01797bea934709cdbc40a4c51d38631a0d7a5b6801ebb653e514d"
           },
           {
             "identity": "42cfr435-603",
             "citation": "42 CFR § 435.603(d)(4)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.603",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage."
+            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage.",
+            "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
         "snippet": "Pregnant people: less than or equal to 278% FPG",
@@ -1183,41 +1183,41 @@
         "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3 and DHS-3461A, July 2026–June 2027 MA income guideline edition",
         "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "mn-epm-2-2-3-3",
             "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3",
             "documentType": "manual",
             "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure."
+            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure.",
+            "sha256": "sha256:30e607f4219225228eb8186f0dee7e07485b1366c4adc343cf26766c356dca4d"
           },
           {
             "identity": "mn-dhs-3461a",
             "citation": "Minnesota DHS-3461A, MA income guidelines effective July 1, 2026 through June 30, 2027",
             "documentType": "manual",
             "url": "https://edocs.dhs.state.mn.us/lfserver/Public/DHS-3461A-ENG",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used."
+            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used.",
+            "sha256": "sha256:df0fbeff5cb01797bea934709cdbc40a4c51d38631a0d7a5b6801ebb653e514d"
           },
           {
             "identity": "42cfr435-603",
             "citation": "42 CFR § 435.603(d)(4)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.603",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage."
+            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage.",
+            "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
         "snippet": "Children 19 and 20: less than or equal to133% FPG",
@@ -1251,41 +1251,41 @@
         "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3 and DHS-3461A, July 2026–June 2027 MA income guideline edition",
         "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "mn-epm-2-2-3-3",
             "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3",
             "documentType": "manual",
             "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure."
+            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure.",
+            "sha256": "sha256:30e607f4219225228eb8186f0dee7e07485b1366c4adc343cf26766c356dca4d"
           },
           {
             "identity": "mn-dhs-3461a",
             "citation": "Minnesota DHS-3461A, MA income guidelines effective July 1, 2026 through June 30, 2027",
             "documentType": "manual",
             "url": "https://edocs.dhs.state.mn.us/lfserver/Public/DHS-3461A-ENG",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used."
+            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used.",
+            "sha256": "sha256:df0fbeff5cb01797bea934709cdbc40a4c51d38631a0d7a5b6801ebb653e514d"
           },
           {
             "identity": "42cfr435-603",
             "citation": "42 CFR § 435.603(d)(4)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.603",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage."
+            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage.",
+            "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
         "snippet": "Parent and caretaker relatives: less than or equal to 133% FPG",
@@ -1319,41 +1319,41 @@
         "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3 and DHS-3461A, July 2026–June 2027 MA income guideline edition",
         "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "mn-epm-2-2-3-3",
             "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3",
             "documentType": "manual",
             "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure."
+            "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure.",
+            "sha256": "sha256:30e607f4219225228eb8186f0dee7e07485b1366c4adc343cf26766c356dca4d"
           },
           {
             "identity": "mn-dhs-3461a",
             "citation": "Minnesota DHS-3461A, MA income guidelines effective July 1, 2026 through June 30, 2027",
             "documentType": "manual",
             "url": "https://edocs.dhs.state.mn.us/lfserver/Public/DHS-3461A-ENG",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used."
+            "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used.",
+            "sha256": "sha256:df0fbeff5cb01797bea934709cdbc40a4c51d38631a0d7a5b6801ebb653e514d"
           },
           {
             "identity": "42cfr435-603",
             "citation": "42 CFR § 435.603(d)(4)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.603",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage."
+            "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage.",
+            "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
         "snippet": "Adults without children: less than or equal to 133% FPG",
@@ -1387,19 +1387,19 @@
         "citation": "Georgia Department of Community Health, PeachCare for Kids Eligibility Criteria",
         "url": "https://dch.georgia.gov/peachcare-kids/eligibility-criteria",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-21",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "ga-dch-peachcare-eligibility",
             "citation": "Georgia Department of Community Health, PeachCare for Kids Eligibility Criteria",
             "documentType": "guidance",
             "url": "https://dch.georgia.gov/peachcare-kids/eligibility-criteria",
-            "readOnline": true,
-            "retrievedAt": "2026-11-21",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "The administering agency states the 247% ceiling for PeachCare children and separately excludes Medicaid-eligible children."
+            "roleExplanation": "The administering agency states the 247% ceiling for PeachCare children and separately excludes Medicaid-eligible children.",
+            "sha256": "sha256:150b62e65ef8a141b5c2238eeeda78b151fb0e5b70936c932445194eaf3ebba6"
           }
         ],
         "snippet": "Income amounts are based on 247 percent of the Federal Poverty Guidelines and are updated annually.",
@@ -1433,19 +1433,19 @@
         "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.2.1.2 and CMS-approved MN-24-0026",
         "url": "https://hcopub.dhs.state.mn.us/epm/2_2_2_1_2.htm",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-21",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "mn-epm-2-2-2-1-2",
             "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.2.1.2, published February 6, 2026",
             "documentType": "manual",
             "url": "https://hcopub.dhs.state.mn.us/epm/2_2_2_1_2.htm",
-            "readOnline": true,
-            "retrievedAt": "2026-11-21",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Specifies the 278% income standard and no spenddown for the CHIP-funded pregnancy group."
+            "roleExplanation": "Specifies the 278% income standard and no spenddown for the CHIP-funded pregnancy group.",
+            "sha256": "sha256:01e3ecabe64fff2430c18b8f778cee0a50c5c6aadc5bb21de1a8a64168ea1bb2"
           },
           {
             "identity": "cms-mn-24-0026",

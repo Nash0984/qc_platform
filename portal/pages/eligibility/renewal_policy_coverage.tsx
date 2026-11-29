@@ -47,7 +47,7 @@ const chipIncomeBundles = [
   },
 ].map(source => ({
   ...source,
-  href: bundle(percentageIncomeProposals(source.data).rules),
+  href: bundle(percentageIncomeProposals<object>(source.data).rules),
 }));
 
 export function RenewalPolicyCoverage({

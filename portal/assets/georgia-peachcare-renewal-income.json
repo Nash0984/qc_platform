@@ -1,25 +1,28 @@
 {
   "jurisdiction": "GA",
   "program": "CHIP",
-  "effective": {"from": "2026-11-21", "to": "2026-12-31"},
+  "effective": {
+    "from": "2026-11-21",
+    "to": "2026-12-31"
+  },
   "notes": "Checks the published percentage ceiling only for an established Georgia PeachCare for Kids child group. It does not set the household's MAGI, use the undated dollar table from the web page, decide Medicaid eligibility, or test age, other coverage or continuous eligibility. The dates delimit this checked edition rather than establishing when Georgia first adopted the standard.",
   "source": {
     "citation": "Georgia Department of Community Health, PeachCare for Kids Eligibility Criteria",
     "url": "https://dch.georgia.gov/peachcare-kids/eligibility-criteria",
     "tier": 0,
-    "verifiedBy": "Replit Agent",
-    "verifiedAt": "2026-11-21",
+    "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+    "verifiedAt": "2026-11-29",
     "governing": [
       {
         "identity": "ga-dch-peachcare-eligibility",
         "citation": "Georgia Department of Community Health, PeachCare for Kids Eligibility Criteria",
         "documentType": "guidance",
         "url": "https://dch.georgia.gov/peachcare-kids/eligibility-criteria",
-        "readOnline": true,
-        "retrievedAt": "2026-11-21",
-        "reviewedBy": "Replit Agent",
+        "retrievedAt": "2026-11-29",
+        "reviewedBy": "Graham O'Neill, approved 2026-11-29",
         "role": "implements_requirement",
-        "roleExplanation": "The administering agency states the 247% ceiling for PeachCare children and separately excludes Medicaid-eligible children."
+        "roleExplanation": "The administering agency states the 247% ceiling for PeachCare children and separately excludes Medicaid-eligible children.",
+        "sha256": "sha256:150b62e65ef8a141b5c2238eeeda78b151fb0e5b70936c932445194eaf3ebba6"
       }
     ]
   },
