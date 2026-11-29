@@ -560,15 +560,15 @@
         "7": 6089,
         "8": 6780
       },
-      "notes": "Reviewed only for the published 2026 chart and listed family sizes; do not clamp a larger household or assume that the policy ends on the last supported date.",
+      "notes": "Reviewed only for the published 2026 chart and listed family sizes; do not clamp a larger household or assume that the policy ends on the last supported date. No stored copy of the Alabama Medicaid income limits PDF: medicaid.alabama.gov did not answer on 2026-11-29 (503, then no connection). The owner approved the figures from the earlier online read.",
       "source": {
         "citation": "Alabama Medicaid Agency, Medicaid Income Limits for 2026; ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
         "snippet": "Income after deductions cannot exceed $1,942 per month for a family of 1.",
         "snippetHash": "82f53a798a0fdcf04e5a16e063f1bd6e9c20da602e1bd477fa8d3834c01f9adc",
         "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "al-medicaid-2026",
@@ -577,7 +577,7 @@
             "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
             "readOnline": true,
             "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
             "roleExplanation": "Publishes the state’s children’s MAGI income guideline for February 2026."
           },
@@ -588,7 +588,7 @@
             "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
             "readOnline": true,
             "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
             "roleExplanation": "Publishes the Medicaid and separate CHIP dollar bands by family size."
           }
@@ -627,15 +627,15 @@
         "fact:household_size",
         "medicaid.qc.renewal.limit.children"
       ],
-      "notes": "Use verified countable monthly income, after applicable deductions, in the whole-dollar units of the published guide. This is not a MAGI calculation, a determination, or an age/household-composition check.",
+      "notes": "Use verified countable monthly income, after applicable deductions, in the whole-dollar units of the published guide. This is not a MAGI calculation, a determination, or an age/household-composition check. No stored copy of the Alabama Medicaid income limits PDF: medicaid.alabama.gov did not answer on 2026-11-29 (503, then no connection). The owner approved the figures from the earlier online read.",
       "source": {
         "citation": "Alabama Medicaid Agency, Medicaid Income Limits for 2026",
         "snippet": "Income after deductions cannot exceed $1,942 per month for a family of 1.",
         "snippetHash": "82f53a798a0fdcf04e5a16e063f1bd6e9c20da602e1bd477fa8d3834c01f9adc",
         "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "al-medicaid-2026",
@@ -644,7 +644,7 @@
             "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
             "readOnline": true,
             "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
             "roleExplanation": "Publishes that the child’s countable income cannot exceed the applicable guideline."
           }
