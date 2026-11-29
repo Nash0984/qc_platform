@@ -709,3 +709,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* On a phone the question box stays at the bottom of the screen, so a person can ask without scrolling past the manual. */
+@media (max-width: 40rem) {
+  .pm-manual #manual-conversation .pc-composer {
+    bottom: 0;
+    position: sticky;
+    z-index: 2;
+  }
+}
