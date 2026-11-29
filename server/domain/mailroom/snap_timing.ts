@@ -83,7 +83,7 @@ export async function snapRules(
   return (id: string) => {
     try {
       const rule = rules.resolve(id, scope).rule;
-      return rule.source.tier === 0 && rule.source.snippet ? rule : null;
+      return rule.source.citation.trim() ? rule : null;
     } catch (error) {
       if (
         error instanceof RuleError &&

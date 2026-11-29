@@ -250,6 +250,32 @@ test('the Alabama cutoff is exact for all eight published household sizes and ne
   assert.equal(blankFinding.incomeCriterionMet, true);
 });
 
+test('a rule below tier 0 still runs, and the result names its tier and approver', () => {
+  const approver = 'Test Approver, approved 2026-01-01';
+  const rules = new RuleSet(
+    renewalProposals.map(r => ({
+      ...r,
+      source: {...r.source, tier: 2 as const, verifiedBy: approver},
+    })),
+  );
+  const actual = resultFor(
+    reviewRenewal(rules, {
+      jurisdiction: 'AL',
+      renewalOn: '2026-02-01',
+      members: [medicaid],
+    }),
+    0,
+    'income',
+  );
+  assert.equal(actual.status, 'consistent');
+  assert.ok(actual.rules?.length);
+  assert.ok(
+    actual.rules?.every(
+      r => r.sourceTier === 2 && r.sourceApprovedBy === approver,
+    ),
+  );
+});
+
 test('each program follows its own notice and challenge path, with evidence scoped to the person', () => {
   const rules = new RuleSet(renewalProposals);
   const ended = {

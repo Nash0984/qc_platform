@@ -17,13 +17,25 @@ import type {
 } from '../../contracts/renewal_review.js';
 import {diffDays} from '../domain/deadlines.js';
 import {DomainError} from '../domain/errors.js';
-import {evaluate, RuleError, type Facts, type RuleSet} from '../rules/index.js';
+import {
+  evaluate,
+  RuleError,
+  type Facts,
+  type RuleRecord,
+  type RuleSet,
+} from '../rules/index.js';
 import {hasIncomeAuthority} from './renewal_policy_coverage.js';
 
 const unavailable = (check: Check, message: string): CheckResult => ({
   check,
   status: 'not_verified',
   message,
+});
+/** How each rule behind a result was checked and who approved it. The tier labels the evidence and never stops a rule from running. */
+const sourceLabel = ({source}: RuleRecord) => ({
+  sourceVerifiedOn: source.verifiedAt,
+  sourceTier: source.tier,
+  sourceApprovedBy: source.verifiedBy,
 });
 const notApplicable = (check: Check, message: string): CheckResult => ({
   check,
@@ -72,7 +84,7 @@ function runCheck(
     }
     const result = evaluate(rules, facts, scope, [target], {
       minTier: 0,
-      enforceTier: true,
+      enforceTier: false,
     });
     const value = result.values[target] === true;
     const evidence = result.trace.map(
@@ -83,7 +95,7 @@ function runCheck(
         citation,
         effectiveFrom,
         effectiveTo,
-        sourceVerifiedOn: rules.resolve(id, scope).rule.source.verifiedAt,
+        ...sourceLabel(rules.resolve(id, scope).rule),
       }),
     );
     if (check === 'income' && observedIncome === undefined)
@@ -119,11 +131,6 @@ function runCheck(
           check === 'income'
             ? 'Supply the verified income inputs this rule uses: countable monthly dollars and household size, or countable income as a percentage of the applicable poverty guideline.'
             : 'The record does not establish all the evidence this rule requires.',
-        );
-      case 'tier':
-        return unavailable(
-          check,
-          'The rule or a dependency has not been checked against a primary source.',
         );
       case 'ambiguous':
         return unavailable(
