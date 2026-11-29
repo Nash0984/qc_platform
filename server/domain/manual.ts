@@ -20,7 +20,7 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {loadRuleRecords, type RuleRecord} from '../rules/index.js';
-import {loadSourceManifest, SOURCES_DIR} from '../rules/sources.js';
+import {approverOf, loadSourceManifest, SOURCES_DIR} from '../rules/sources.js';
 import {
   splitDocument,
   passagesOf,
@@ -326,6 +326,7 @@ export class ManualService {
       effective: r.effective,
       status: r.status,
       tier: r.source.tier,
+      approvedBy: approverOf(r.source),
       citation: r.source.citation,
       jurisdiction: r.jurisdiction,
     };

@@ -21,7 +21,7 @@ import {
   useCheck,
 } from '@/components/app/form';
 import {place, showValue, span, type RuleEvaluation} from './rule_display';
-import {TierChip} from './tier_chip';
+import {ApprovalChip} from './approval_chip';
 import {parseFacts} from './parse_facts';
 
 /** What-if evaluation against the live rules, with the same trace the review screens use. Read-only. */
@@ -157,10 +157,10 @@ export function TryIt({ids}: {ids: string[]}) {
         )}
         {out && (
           <>
-            {out.trace.some(t => t.tier >= 2) && (
+            {out.trace.some(t => !t.verifiedBy?.trim()) && (
               <Banner tone="warn">
-                Some rules used here are not checked against a primary source
-                Marked below.
+                Some rules used here have no approver recorded. They are marked
+                below.
               </Banner>
             )}
             <Panel title="Result">
@@ -205,7 +205,7 @@ export function TryIt({ids}: {ids: string[]}) {
                       <span className="mono min-w-0 break-all text-xs text-muted-foreground">
                         {t.id}
                       </span>
-                      <TierChip tier={t.tier} />
+                      <ApprovalChip approver={t.verifiedBy} />
                       {(t.overrides?.length ?? 0) > 0 && (
                         <Chip tone="info">
                           Overrides {t.overrides!.map(place).join(', ')}

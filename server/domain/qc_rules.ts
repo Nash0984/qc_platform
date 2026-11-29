@@ -11,6 +11,7 @@
  */
 import type {Db} from '../db/client.js';
 import {evaluate} from '../rules/evaluate.js';
+import {approverOf} from '../rules/sources.js';
 import {loadRuleSet} from '../rules/store.js';
 import type {RuleSet} from '../rules/ruleset.js';
 import {
@@ -235,12 +236,12 @@ export class QcRules {
       rulesInForceOn,
     );
   }
-  /** How many numeric parameters are in force on a date, and how many of those are not yet checked against their source. */
+  /** How many numeric parameters are in force on a date, and how many of those have no approver recorded. */
   figureCounts(rulesInForceOn: string): {inForce: number; unchecked: number} {
     const all = Object.values(this.parametersInForce(rulesInForceOn));
     return {
       inForce: all.length,
-      unchecked: all.filter(x => !x.verified).length,
+      unchecked: all.filter(x => !x.verified).length, // no approver recorded
     };
   }
   dispositionDays(sampleMonth: string): number {
@@ -721,6 +722,7 @@ export class QcRules {
       unit: string;
       source: string;
       tier: number;
+      approvedBy: string | null;
       verified: boolean;
     }
   > {
@@ -737,7 +739,8 @@ export class QcRules {
             unit: rule.unit,
             source: rule.source.citation,
             tier: rule.source.tier,
-            verified: rule.source.tier <= 1,
+            approvedBy: approverOf(rule.source),
+            verified: approverOf(rule.source) !== null,
           },
         ]),
     );
