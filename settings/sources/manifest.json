@@ -383,6 +383,20 @@
       "note": "Page HTML converted to markdown text with a short script (Python html.unescape and regular expressions); the original HTML is not stored, so the digest is of this stored text. Lists 44 jurisdictions. Changes since the 2026-06-29 copy: Idaho and Indiana are no longer listed, the Virgin Islands limit is 200% (was 175%), and a note gives the SNAP asset limit as $3,000, or $4,750 with an elderly or disabled member."
     },
     {
+      "id": "md-dhs-at-26-05",
+      "title": "Maryland DHS Family Investment Administration Action Transmittal AT 26-05 (released 2025-10-03, effective 2025-10-01), SNAP Mass Changes for October 2025",
+      "documentType": "notice",
+      "jurisdiction": "MD",
+      "citation": "Maryland DHS Action Transmittal 26-05",
+      "url": "https://dhs.maryland.gov/documents/FIA/Action%20Transmittals-AT%20-%20Information%20Memo-IM/AT-IM2026/26-05%20AT%20SNAP%20Mass%20Changes%20for%20October%202025.pdf",
+      "retrievedAt": "2026-11-29",
+      "file": "md-dhs-at-26-05.txt",
+      "sha256": "sha256:075bfd7053dc4546f0c0187af19484f57f3f6fa1c498258399032e56dd045b1b",
+      "note": "Official Maryland DHS posting, 6 pages. Text extracted with pdftotext -layout.",
+      "raw": "raw/md-dhs-at-26-05.pdf",
+      "rawSha256": "sha256:ce7ac2760c3b42a5f1417a3789d475f27dffc50b27a7dd4da177a8ca06c35c9a"
+    },
+    {
       "id": "md-dhs-at-26-09",
       "title": "Maryland DHS Family Investment Administration Action Transmittal AT 26-09 (released 2025-10-16, effective 2025-11-01), H.R. 1 modifications to SNAP work requirements for ABAWDs",
       "documentType": "notice",
