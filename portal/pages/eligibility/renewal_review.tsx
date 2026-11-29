@@ -695,6 +695,8 @@ export function RenewalReview() {
                         {rule.effectiveTo && ` through ${rule.effectiveTo}`}
                         {rule.sourceVerifiedOn &&
                           ` · Source checked ${rule.sourceVerifiedOn}`}
+                        {rule.sourceApprovedBy &&
+                          ` · Approved by ${rule.sourceApprovedBy}`}
                       </p>
                     ))}
                   </li>

@@ -114,6 +114,8 @@ export interface RenewalCheckResult {
     effectiveFrom: string;
     effectiveTo?: string;
     sourceVerifiedOn?: string;
+    sourceTier?: number;
+    sourceApprovedBy?: string;
   }[];
 }
 
