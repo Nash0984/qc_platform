@@ -383,6 +383,20 @@
       "note": "Page HTML converted to markdown text with a short script (Python html.unescape and regular expressions); the original HTML is not stored, so the digest is of this stored text. Lists 44 jurisdictions. Changes since the 2026-06-29 copy: Idaho and Indiana are no longer listed, the Virgin Islands limit is 200% (was 175%), and a note gives the SNAP asset limit as $3,000, or $4,750 with an elderly or disabled member."
     },
     {
+      "id": "md-dhs-at-26-09",
+      "title": "Maryland DHS Family Investment Administration Action Transmittal AT 26-09 (released 2025-10-16, effective 2025-11-01), H.R. 1 modifications to SNAP work requirements for ABAWDs",
+      "documentType": "notice",
+      "jurisdiction": "MD",
+      "citation": "Maryland DHS Action Transmittal 26-09",
+      "url": "https://dhs.maryland.gov/documents/FIA/Action%20Transmittals-AT%20-%20Information%20Memo-IM/AT-IM2026/26-09%20AT%20H.R.%201%202025%20Modifications%20to%20SNAP%20Work%20Requirements%20for%20ABAWD%20combined%20new.pdf",
+      "retrievedAt": "2026-11-29",
+      "file": "md-dhs-at-26-09.txt",
+      "sha256": "sha256:07b5d1b433529141ab6d521989e60e1d7154fefc3ef376e19f166b10dbf58cc3",
+      "note": "Official Maryland DHS posting. Text extracted with pdftotext in reading order (no -layout): the layout mode scrambles the two column table of old and new rules.",
+      "raw": "raw/md-dhs-at-26-09.pdf",
+      "rawSha256": "sha256:80439565df74d9fe5d0e67029a8340eb7714ca241c9a6bf2cb981ded46ad1dd9"
+    },
+    {
       "id": "comar-07-03-17",
       "title": "COMAR 07.03.17 Food Supplement Program (all 61 regulations; latest amendment shown 2020-07-16)",
       "documentType": "regulation",

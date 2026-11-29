@@ -54,19 +54,19 @@
         "snippetHash": "f151ade25928fbe5b484a530c0398dd1aa55789c49f8d98d6b488f456bf06543",
         "tier": 0,
         "url": "https://dhs.maryland.gov/documents/FIA/Action%20Transmittals-AT%20-%20Information%20Memo-IM/AT-IM2026/26-09%20AT%20H.R.%201%202025%20Modifications%20to%20SNAP%20Work%20Requirements%20for%20ABAWD%20combined%20new.pdf",
-        "verifiedBy": "Replit Agent, checked against Maryland DHS AT 26-09",
-        "verifiedAt": "2026-11-10",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "md-dhs-at-26-09",
             "citation": "Maryland DHS Action Transmittal 26-09",
             "documentType": "notice",
             "url": "https://dhs.maryland.gov/documents/FIA/Action%20Transmittals-AT%20-%20Information%20Memo-IM/AT-IM2026/26-09%20AT%20H.R.%201%202025%20Modifications%20to%20SNAP%20Work%20Requirements%20for%20ABAWD%20combined%20new.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-10",
-            "reviewedBy": "Replit Agent, compared with official Maryland DHS transmittal",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State transmittal specifies the age exception recorded in this rule."
+            "roleExplanation": "The State transmittal specifies the age exception recorded in this rule.",
+            "sha256": "sha256:07b5d1b433529141ab6d521989e60e1d7154fefc3ef376e19f166b10dbf58cc3"
           }
         ]
       },
