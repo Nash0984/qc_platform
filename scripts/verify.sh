@@ -154,7 +154,7 @@ if [ "$part" = all ]; then
     echo "FAIL  coverage-check: diff-cover is not installed (npm run tools:python)"
     exit 1
   }
-  git fetch --quiet origin main 2>/dev/null || true
+  git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null || true
   step "coverage-check" 120 diff-cover coverage/lcov.info --compare-branch=origin/main --fail-under=90
 fi
 echo "verify: all steps passed"
