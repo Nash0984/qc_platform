@@ -12,7 +12,7 @@ Read 2026-10-10 from the Cornell LII mirror of the CFR (https://www.law.cornell.
 | Minimum benefit, (e)(2)(ii)(C) | Not in the initial month; 1-2 person households; 8 percent of the 1-person maximum, rounded to the nearest whole dollar | FY2026: 8% of $298 = $23.84, so $24. Matches JAWN's $24. JAWN's `benefit > 0` guard has no basis in this text. |
 
 ## Other facts confirmed or corrected
-- Earned income deduction is 273.9(d)(2): "Twenty percent of gross earned income". Not (d)(1). Fix citations in C-001.
+- Earned income deduction is 273.9(d)(2): "Twenty percent of gross earned income". Not (d)(1). Citations in C-001 fixed 2026-11-29 (`snap.param.earned_ded_pct` in `settings/rules/snap.json` and the recovered copy in `rules-006.json`).
 - Standard deduction is 273.9(d)(1): 8.31 percent of the monthly net income eligibility standard by household size, rounded up to the nearest whole dollar, with minimums adjusted yearly. QC hardcodes 198/219/244 in JAWN are not derived this way (C-002).
 - Excess shelter, 273.9(d)(6)(ii): shelter above 50 percent of income after all other deductions. Cap applies only when no elderly or disabled member (matches C-005).
 - SUA rounding, (d)(6)(iii)(B): rounded to the nearest whole dollar.
