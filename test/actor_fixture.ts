@@ -9,8 +9,21 @@
  * Access: test code. Never called by application startup or shared environment setup.
  */
 import {randomBytes, randomUUID} from 'node:crypto';
+import {checkPasswordPolicy} from '../server/auth/crypto.js';
 import type {Principal} from '../server/policy/permissions.js';
 import type {apiEnv} from './support.js';
+
+/**
+ * A random password that the password policy accepts. A plain random draw occasionally contains
+ * a banned word such as "snap", and one rejected account then failed a whole test file.
+ */
+function randomPassword(email: string): string {
+  for (;;) {
+    const candidate = `${randomBytes(24).toString('base64url')}Aa9!`;
+    if (checkPasswordPolicy(candidate, email, 1, true).length === 0)
+      return candidate;
+  }
+}
 
 type TestEnvironment = Pick<Awaited<ReturnType<typeof apiEnv>>, 'auth'> &
   Partial<Pick<Awaited<ReturnType<typeof apiEnv>>, 'signin'>>;
@@ -52,7 +65,7 @@ export async function createTestActor(
     );
   }
   const password = usesLocalPassword
-    ? (requestedPassword ?? `${randomBytes(24).toString('base64url')}Aa9!`)
+    ? (requestedPassword ?? randomPassword(email))
     : null;
   const id = await env.auth.createUser({
     ...account,
