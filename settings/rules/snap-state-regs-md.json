@@ -24,15 +24,15 @@
             "citation": "COMAR 07.03.17",
             "documentType": "regulation",
             "url": "https://regs.maryland.gov/us/md/exec/comar/07.03.17",
-            "sha256": "sha256:07b5d1b433529141ab6d521989e60e1d7154fefc3ef376e19f166b10dbf58cc3",
-            "retrievedAt": "2026-11-29",
-            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
+            "sha256": "sha256:9ca1480ca67fbc4663aab47aef5aed0dbc8fa797b2e853afb319a224ae3eff0d",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regs.maryland.gov 2026-10-12",
             "role": "establishes_requirement",
             "roleExplanation": "The Maryland regulation states the age band of the able-bodied adult time limit as written in the 2010 amendment"
           }
         ],
-        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
-        "verifiedAt": "2026-11-29"
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regs.maryland.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Inert record of what COMAR 07.03.17.23 prints (last amended 2010-11-15). Federal law since P.L. 119-21 covers ages 18 to 64 (effective 2025-07-04, FNS implementation memo 2025-10-03); Maryland DHS applies it from 2025-11-01 (AT 26-09). The current value is in the 2025-11-01 rule of the same id. "
     },
