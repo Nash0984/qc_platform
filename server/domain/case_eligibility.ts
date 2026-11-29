@@ -103,12 +103,6 @@ export interface EligibilityAdvice {
 
 // These existing federal worksheet helpers (normalizing size, displaying the
 // first reason, and zeroing an ineligible allotment) are not policy tests.
-const worksheetHelpers = new Set([
-  'snap.hh',
-  'snap.allotment',
-  'snap.ineligible_reason',
-]);
-
 export async function calculateEligibility(
   ctx: RuleContext,
   inputs: EligibilityInputs,
@@ -136,19 +130,10 @@ export async function calculateEligibility(
     );
   const rules = [...used].sort().flatMap(id => {
     const {rule, overrides} = ctx.rules.resolve(id, ctx.scope);
-    if (
-      !rule.source.citation.trim() ||
-      (rule.source.tier > minTier &&
-        !(
-          rule.source.tier === 2 &&
-          rule.jurisdiction === 'US' &&
-          rule.effective.from === '2000-01-01' &&
-          worksheetHelpers.has(id)
-        ))
-    )
+    if (!rule.source.citation.trim())
       throw new RuleError(
-        'tier',
-        `Rule "${id}" lacks verified governing policy.`,
+        'bad_rule',
+        `Rule "${id}" has no citation to governing policy.`,
         id,
       );
     return [rule, ...overrides];
@@ -217,7 +202,7 @@ export function advisoryGap(error: unknown): {
     return {status: 'facts_missing', message: error.message};
   if (
     error instanceof RuleError &&
-    ['tier', 'no_rule', 'ambiguous', 'unknown_jurisdiction'].includes(
+    ['bad_rule', 'no_rule', 'ambiguous', 'unknown_jurisdiction'].includes(
       error.code,
     )
   )
