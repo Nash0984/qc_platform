@@ -1,24 +1,26 @@
 {
   "jurisdiction": "AL",
-  "effective": {"from": "2025-06-03"},
+  "effective": {
+    "from": "2025-06-03"
+  },
   "reviewPath": "program_specific",
   "source": {
     "citation": "CMS-approved Alabama CHIP State Plan, AL-25-0033-NPP / AL-25-0033-NPPR, § 12.1",
     "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
     "tier": 0,
-    "verifiedBy": "Replit Agent",
-    "verifiedAt": "2026-11-21",
+    "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+    "verifiedAt": "2026-11-29",
     "governing": [
       {
         "identity": "cms-chip-al-25-0033-npp-section-12-1",
         "citation": "AL-25-0033-NPP / AL-25-0033-NPPR, Alabama CHIP State Plan § 12.1, pp. 12–13",
         "documentType": "state_plan",
         "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
-        "readOnline": true,
-        "retrievedAt": "2026-11-21",
-        "reviewedBy": "Replit Agent",
+        "retrievedAt": "2026-11-29",
+        "reviewedBy": "Graham O'Neill, approved 2026-11-29",
         "role": "implements_requirement",
-        "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests."
+        "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests.",
+        "sha256": "sha256:80446b5ca7c675b576a52ae84edbbbf84d57fd2816db90661b6b02f78bd1ac0d"
       }
     ]
   },

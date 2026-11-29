@@ -8,14 +8,20 @@
       "unit": "bool",
       "status": "active",
       "title": "Medicaid eligibility decision made by state agency or under documented delegation",
-      "effective": {"from": "2024-06-03"},
+      "effective": {
+        "from": "2024-06-03"
+      },
       "inputs": ["fact:state_medicaid_agency", "fact:delegation_documented"],
       "expr": {
         "op": "if",
         "args": [
-          {"fact": "state_medicaid_agency"},
+          {
+            "fact": "state_medicaid_agency"
+          },
           true,
-          {"fact": "delegation_documented"}
+          {
+            "fact": "delegation_documented"
+          }
         ]
       },
       "notes": "Partial evidence check: a recorded delegation must be supported by the approved state plan and written agreement for this agency and eligibility group. Does not establish that the delegation satisfies all federal conditions, does not cover hearing delegation, and does not authorize a local agency to issue Medicaid policy. June 3, 2024 is the start of this encoded edition, not the first day of federal delegation authority.",
@@ -25,19 +31,19 @@
         "snippetHash": "8b5bf632820812ab3720232a92f72cdd4872b758d5433c6e3d024e644ea79bc0",
         "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.10",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "ecfr-431-10-2024-06-03",
             "citation": "42 CFR § 431.10(c), (d), (e)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.10",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires eligibility delegation and its scope to be set in the approved state plan and supported by an agreement; reserves policy authority to the state Medicaid agency."
+            "roleExplanation": "Requires eligibility delegation and its scope to be set in the approved state plan and supported by an agreement; reserves policy authority to the state Medicaid agency.",
+            "sha256": "sha256:9418fb0299b5882ddaa7bf915ca496dfb06ac43b4d43497ead9f9ad6ac2bcdce"
           }
         ]
       }
@@ -50,9 +56,13 @@
       "unit": "bool",
       "status": "active",
       "title": "Medicaid fair hearing conducted by an impartial official",
-      "effective": {"from": "2024-06-03"},
+      "effective": {
+        "from": "2024-06-03"
+      },
       "inputs": ["fact:independent_reviewer"],
-      "expr": {"fact": "independent_reviewer"},
+      "expr": {
+        "fact": "independent_reviewer"
+      },
       "notes": "Checks independence only, not the hearing official’s appointment, delegation, hearing procedures, timing, or merits. This encoded edition starts June 3, 2024; the requirement predates that date.",
       "source": {
         "citation": "42 CFR § 431.240(a)(3), June 3, 2024 edition",
@@ -60,19 +70,19 @@
         "snippetHash": "900482ed3e69cf67c07b8f65bce3a48859551e3b50ce98ad672dfa86ef1f285a",
         "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.240",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "ecfr-431-240-2024-06-03",
             "citation": "42 CFR § 431.240(a)(3)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.240",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires an impartial hearing official without direct participation in the action under review."
+            "roleExplanation": "Requires an impartial hearing official without direct participation in the action under review.",
+            "sha256": "sha256:0dc4cf5e7c217a4612e0b7f2e40e586955989d00c2bb27fcbb3f5ffacb19c411"
           }
         ]
       }
@@ -85,9 +95,13 @@
       "unit": "bool",
       "status": "active",
       "title": "Separate CHIP program-specific eligibility review conducted by an impartial reviewer",
-      "effective": {"from": "2024-06-03"},
+      "effective": {
+        "from": "2024-06-03"
+      },
       "inputs": ["fact:independent_reviewer"],
-      "expr": {"fact": "independent_reviewer"},
+      "expr": {
+        "fact": "independent_reviewer"
+      },
       "notes": "Applies only when the separate CHIP plan uses the program-specific review option. Does not apply this standard to statewide-standard review; that process requires its own governing authority. This encoded edition starts June 3, 2024; the requirement predates that date.",
       "source": {
         "citation": "42 CFR §§ 457.1120(a)(1), 457.1140(a), and 457.1150(a), June 3, 2024 edition",
@@ -95,30 +109,30 @@
         "snippetHash": "01bc40662f665302fb9be23f2aad9da9f2e0a1826298fac77b6c73f28d56cb00",
         "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1150",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-20",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "ecfr-457-1150-2024-06-03",
             "citation": "42 CFR § 457.1150(a)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1150",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Requires an impartial reviewer for program-specific eligibility or enrollment reviews."
+            "roleExplanation": "Requires an impartial reviewer for program-specific eligibility or enrollment reviews.",
+            "sha256": "sha256:23c83d460ca7e29bd33ad5c4a5846a8aab1146682cc4c9b47725e912af197453"
           },
           {
             "identity": "ecfr-457-1120-2024-06-03",
             "citation": "42 CFR § 457.1120(a)",
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1120",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Distinguishes the program-specific and statewide-standard review pathways."
+            "roleExplanation": "Distinguishes the program-specific and statewide-standard review pathways.",
+            "sha256": "sha256:5d0e9e7337ef350b60fbb999a393695a3544ee53e3c1bfc503fd30890cfb46ec"
           }
         ]
       }

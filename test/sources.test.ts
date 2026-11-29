@@ -108,10 +108,11 @@ test('a governing source read online needs its address and reviewer but no store
   assert.ok(r, 'at least one rule is verified from an online read');
   assert.deepEqual(governingProblems(r.source.governing), []);
   assert.deepEqual(ruleSourceProblems([r]), []);
+  const at = r.source.governing!.findIndex(g => g.readOnline);
   const unmarked = structuredClone(r.source.governing!);
-  delete unmarked[0].readOnline;
+  delete unmarked[at].readOnline;
   assert.match(governingProblems(unmarked).join(' '), /sha256 digest/);
   const noUrl = structuredClone(r.source.governing!);
-  noUrl[0].url = 'http://example.test/x';
+  noUrl[at].url = 'http://example.test/x';
   assert.match(governingProblems(noUrl).join(' '), /https/);
 });
