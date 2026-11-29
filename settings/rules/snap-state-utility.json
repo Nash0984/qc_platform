@@ -15,8 +15,8 @@
       },
       "source": {
         "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
-        "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Rest of State $877 $355 $32",
-        "snippetHash": "d011e33c844705404e3088944305dc8470098601a0cf52639c4227ba28000164",
+        "snippet": "Rest of State $877 $355 $32",
+        "snippetHash": "2c2f3782c5af0e154503597d8635c158e6c92b79fb240e7756f817f0bced4b89",
         "tier": 0,
         "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
         "governing": [
@@ -24,16 +24,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Includes water, sewer and trash. In NYC ABEL this is the Combined Heat/Utility/Phone SUA. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
@@ -52,8 +52,8 @@
       },
       "source": {
         "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
-        "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Rest of State $877 $355 $32",
-        "snippetHash": "d011e33c844705404e3088944305dc8470098601a0cf52639c4227ba28000164",
+        "snippet": "Rest of State $877 $355 $32",
+        "snippetHash": "2c2f3782c5af0e154503597d8635c158e6c92b79fb240e7756f817f0bced4b89",
         "tier": 0,
         "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
         "governing": [
@@ -61,16 +61,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
@@ -89,8 +89,8 @@
       },
       "source": {
         "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
-        "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Rest of State $877 $355 $32",
-        "snippetHash": "d011e33c844705404e3088944305dc8470098601a0cf52639c4227ba28000164",
+        "snippet": "Rest of State $877 $355 $32",
+        "snippetHash": "2c2f3782c5af0e154503597d8635c158e6c92b79fb240e7756f817f0bced4b89",
         "tier": 0,
         "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
         "governing": [
@@ -98,16 +98,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
@@ -126,8 +126,8 @@
       },
       "source": {
         "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
-        "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Nassau & Suffolk $988 $388 $32",
-        "snippetHash": "0efd2fd6aeab816fe656ad6dabb834ddfbebe51321ac6f7c4c3dc568baee0b1a",
+        "snippet": "Nassau & Suffolk $988 $388 $32",
+        "snippetHash": "65ac8b9019e5c23c647095491baab12d77d887c0a5b555b88d20953d2e2b3280",
         "tier": 0,
         "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
         "governing": [
@@ -135,16 +135,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Includes water, sewer and trash. In NYC ABEL this is the Combined Heat/Utility/Phone SUA. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
@@ -163,8 +163,8 @@
       },
       "source": {
         "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
-        "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Nassau & Suffolk $988 $388 $32",
-        "snippetHash": "0efd2fd6aeab816fe656ad6dabb834ddfbebe51321ac6f7c4c3dc568baee0b1a",
+        "snippet": "Nassau & Suffolk $988 $388 $32",
+        "snippetHash": "65ac8b9019e5c23c647095491baab12d77d887c0a5b555b88d20953d2e2b3280",
         "tier": 0,
         "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
         "governing": [
@@ -172,16 +172,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
@@ -200,8 +200,8 @@
       },
       "source": {
         "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
-        "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Nassau & Suffolk $988 $388 $32",
-        "snippetHash": "0efd2fd6aeab816fe656ad6dabb834ddfbebe51321ac6f7c4c3dc568baee0b1a",
+        "snippet": "Nassau & Suffolk $988 $388 $32",
+        "snippetHash": "65ac8b9019e5c23c647095491baab12d77d887c0a5b555b88d20953d2e2b3280",
         "tier": 0,
         "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
         "governing": [
@@ -209,16 +209,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
@@ -247,16 +247,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Includes water, sewer and trash. In NYC ABEL this is the Combined Heat/Utility/Phone SUA. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
@@ -285,16 +285,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
@@ -323,16 +323,16 @@
             "identity": "ny-otda-gis-25dc059",
             "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
             "documentType": "notice",
-            "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29"
       },
       "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
