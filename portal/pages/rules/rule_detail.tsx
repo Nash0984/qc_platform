@@ -24,13 +24,13 @@ import {
   HASH,
   KIND_WORDS,
   STATUS_WORDS,
-  TIER,
+  approval,
   UNIT_WORDS,
   place,
   showValue,
   span,
 } from './rule_display';
-import {TierChip} from './tier_chip';
+import {ApprovalChip} from './approval_chip';
 import type {RuleVersion} from './rule_display';
 
 function Version({
@@ -58,10 +58,10 @@ function Version({
         ) : (
           <Chip>Not in force today</Chip>
         )}
-        <TierChip tier={v.source.tier} />
+        <ApprovalChip approver={v.source.verifiedBy} />
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
-        {TIER[v.source.tier].long}
+        {approval(v.source.verifiedBy).long}
       </p>
 
       <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
@@ -214,12 +214,15 @@ export function RuleDetail({
         <div className="space-y-3 px-4 pb-6">
           {loading && <Loading />}
           {error && <ErrorBox e={error} />}
-          {data && data.versions.some(v => v.source.tier >= 2 && v.inForce) && (
-            <Banner tone="warn">
-              A version in force is not checked against a primary source. Do not
-              rely on it for a finding.
-            </Banner>
-          )}
+          {data &&
+            data.versions.some(
+              v => !v.source.verifiedBy?.trim() && v.inForce,
+            ) && (
+              <Banner tone="warn">
+                A version in force has no approver recorded. Ask the owner to
+                approve it before you rely on it for a finding.
+              </Banner>
+            )}
           {data?.versions.map(v => (
             <Version
               key={`${v.jurisdiction}|${v.effective.from}|${v.status}`}

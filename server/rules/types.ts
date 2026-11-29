@@ -138,6 +138,8 @@ export interface TraceEntry {
   reads: Record<string, unknown>;
   citation: string;
   tier: Tier;
+  /** Who checked this rule, in their own words, when the record names them. */
+  verifiedBy?: string;
   belowTier: boolean;
   overrides?: {jurisdiction: string}[];
 }

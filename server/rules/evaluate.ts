@@ -152,6 +152,7 @@ export function evaluate(
         reads: seen,
         citation: rule.source.citation,
         tier: rule.source.tier,
+        verifiedBy: rule.source.verifiedBy,
         belowTier: below,
         overrides: overrides.map(o => ({
           jurisdiction: o.jurisdiction,

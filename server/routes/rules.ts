@@ -24,6 +24,7 @@ import {
   currentJurisdictions,
 } from '../rules/index.js';
 import {solve} from '../rules/solve.js';
+import {approverOf} from '../rules/sources.js';
 import {summarizeRuleCoverage} from '../rules/coverage.js';
 import {
   buildRulesInventory,
@@ -71,6 +72,7 @@ export function summarize(records: RuleRecord[], rulesInForceOn: string) {
     kind: r.kind,
     status: r.status,
     tier: r.source.tier,
+    approvedBy: approverOf(r.source),
     unit: r.unit,
     from: r.effective.from,
     to: r.effective.to ?? null,
@@ -89,7 +91,7 @@ export function summarize(records: RuleRecord[], rulesInForceOn: string) {
       total: rows.filter(x => x.tier === t).length,
       inForce: live.filter(x => x.tier === t).length,
     })),
-    unchecked: live.filter(x => x.tier >= 2).length,
+    noApprover: live.filter(x => !x.approvedBy).length,
     lintProblems: rows.reduce((n, x) => n + x.problems, 0),
     overlaps: overlaps(set),
     hashMismatch: rows.filter(x => x.hash === 'mismatch').length,

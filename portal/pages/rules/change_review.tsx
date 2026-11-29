@@ -28,7 +28,6 @@ import {
   CHANGE_TONE,
   place,
   STATUS_WORDS,
-  TIER,
   type RuleChangeDetail,
 } from './rule_display';
 import {fmtLong} from '@/lib/terms';
@@ -180,10 +179,9 @@ export function ChangeReview({
                   </blockquote>
                 )}
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {TIER[c.proposed.source.tier]?.short ?? 'Not checked'}
                   {c.proposed.source.verifiedBy
-                    ? `, checked by ${c.proposed.source.verifiedBy} on ${c.proposed.source.verifiedAt ? fmtD(c.proposed.source.verifiedAt) : 'an unknown date'}`
-                    : ''}
+                    ? `Checked by ${c.proposed.source.verifiedBy} on ${c.proposed.source.verifiedAt ? fmtD(c.proposed.source.verifiedAt) : 'an unknown date'}`
+                    : 'No approver recorded'}
                 </p>
               </section>
               {c.status === 'proposed' &&

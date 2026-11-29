@@ -252,6 +252,7 @@ interface ManualRule {
   title: string;
   kind: string;
   tier: string | number;
+  approvedBy?: string | null;
   value?: unknown;
   expr?: unknown;
   citation?: string | null;
@@ -929,8 +930,12 @@ function Section({
                     </div>
                   )}
                   <div>
-                    <dt className="sr-only">Evidence level</dt>
-                    <dd>Evidence {r.tier}</dd>
+                    <dt className="sr-only">Approved by</dt>
+                    <dd>
+                      {r.approvedBy
+                        ? `Approved by ${r.approvedBy}`
+                        : 'No approver recorded'}
+                    </dd>
                   </div>
                 </dl>
               </li>

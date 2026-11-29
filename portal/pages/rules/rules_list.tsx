@@ -33,7 +33,7 @@ import {
   type Health,
   type RuleRow,
 } from './rule_display';
-import {TierChip} from './tier_chip';
+import {ApprovalChip} from './approval_chip';
 
 const PAGE = 25;
 
@@ -163,10 +163,10 @@ export function RulesList({
           note={`${health.total} versions in all`}
         />
         <Stat
-          label="In force, not checked against the source"
-          value={health.unchecked}
-          tone={health.unchecked ? 'warn' : 'ok'}
-          note="Shown as Not checked or Citation only"
+          label="In force, no approver recorded"
+          value={health.noApprover}
+          tone={health.noApprover ? 'warn' : 'ok'}
+          note="Open the rule to see who approved it"
         />
         <Stat
           label="Problems"
@@ -286,7 +286,7 @@ export function RulesList({
                   </TableCell>
                   <TableCell className="text-sm">{span(r)}</TableCell>
                   <TableCell>
-                    <TierChip tier={r.tier} />
+                    <ApprovalChip approver={r.approvedBy} />
                   </TableCell>
                   <TableCell>
                     <Status r={r} />

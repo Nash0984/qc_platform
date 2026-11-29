@@ -41,6 +41,7 @@ interface RuleEditions {
     inForce: boolean;
     status: string;
     tier: number;
+    approvedBy: string | null;
     problems: number;
     hash: string;
   }[];
@@ -222,7 +223,10 @@ function RuleSection() {
                     </summary>
                     <p className="mb-2 text-sm">
                       {rule.inForce ? 'In force' : 'Not in force'} ·{' '}
-                      {label(rule.status)} · Source tier {rule.tier}
+                      {label(rule.status)} ·{' '}
+                      {rule.approvedBy
+                        ? `Approved by ${rule.approvedBy}`
+                        : 'No approver recorded'}
                     </p>
                     <p className="mb-2 text-sm">
                       <strong>Effective:</strong> {fmtD(rule.from)}
