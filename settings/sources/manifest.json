@@ -383,6 +383,20 @@
       "note": "Page HTML converted to markdown text with a short script (Python html.unescape and regular expressions); the original HTML is not stored, so the digest is of this stored text. Lists 44 jurisdictions. Changes since the 2026-06-29 copy: Idaho and Indiana are no longer listed, the Virgin Islands limit is 200% (was 175%), and a note gives the SNAP asset limit as $3,000, or $4,750 with an elderly or disabled member."
     },
     {
+      "id": "ny-otda-gis-25dc059",
+      "title": "New York OTDA GIS 25 DC059 (effective 2025-10-01), Upstate and NYC SNAP Standards for FFY 2026",
+      "documentType": "notice",
+      "jurisdiction": "NY",
+      "citation": "NY OTDA GIS 25 DC059",
+      "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+      "retrievedAt": "2026-11-29",
+      "file": "ny-otda-gis-25dc059.txt",
+      "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b",
+      "note": "OTDA General Information System release. The official address is https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf, which did not answer from this environment on 2026-11-29 (earlier: HTTP 503). The stored copy is the Warren County posting of the same notice; its PDF sha256 matches the copy read on 2026-11-28. Text extracted with pdftotext -layout. The text shows Effective Date: October 1, 2025 and no issue date.",
+      "raw": "raw/ny-otda-gis-25dc059.pdf",
+      "rawSha256": "sha256:d630abfeef59f12bdd15e8ce7d293c2b7e74bdef8815d59b014b750ad583ff32"
+    },
+    {
       "id": "md-dhs-at-26-05",
       "title": "Maryland DHS Family Investment Administration Action Transmittal AT 26-05 (released 2025-10-03, effective 2025-10-01), SNAP Mass Changes for October 2025",
       "documentType": "notice",
