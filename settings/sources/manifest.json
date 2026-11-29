@@ -721,6 +721,20 @@
       "rawSha256": "sha256:981b7bd8ee6a8a1fa501081d4e33b56953bd75d60b964124ee7f6d81664d759d"
     },
     {
+      "id": "ks-dcf-fy2025-qc-plan",
+      "title": "Kansas DCF Food Assistance QC Active and Negative Action Case Sampling Plan, FFY2025 (header: Updated 07/01/2024)",
+      "documentType": "state-plan",
+      "jurisdiction": "KS",
+      "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025",
+      "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+      "retrievedAt": "2026-11-29",
+      "file": "ks-dcf-fy2025-qc-plan.txt",
+      "sha256": "sha256:2165cd38a80fad8fc3a0c0cc66147142723182c5534b6982145af91d52365964",
+      "note": "Official Kansas DCF posting, 7 pages. PDF metadata: created 2025-09-23, modified 2025-12-26; the header still reads Updated 07/01/2024. The DCF page lists no later plan. Text extracted with pdftotext -layout.",
+      "raw": "raw/ks-dcf-fy2025-qc-plan.pdf",
+      "rawSha256": "sha256:8e231b949e195ef129feceb5fdb1b6de9cb45ee3d708db63b7f18de1e62f0ce9"
+    },
+    {
       "id": "us-medicaid-work-requirement-pl-119-21-sec-71119",
       "title": "Public Law 119-21, section 71119: Medicaid community engagement requirement (adds 42 U.S.C. 1396a(xx))",
       "documentType": "statute",
