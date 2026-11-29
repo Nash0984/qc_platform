@@ -62,11 +62,11 @@
             "citation": "CMS CIB, November 26, 2024",
             "documentType": "memo",
             "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11262024.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Explains applying the renewal check to each beneficiary."
+            "roleExplanation": "Explains applying the renewal check to each beneficiary.",
+            "sha256": "sha256:5d7f8f32647d7b079e2a980b78dcfd1d8083185f0544443ee7dcb72833d9c11b"
           }
         ]
       }
@@ -143,11 +143,11 @@
             "citation": "CMS CIB, November 26, 2024",
             "documentType": "memo",
             "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11262024.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Explains individual-level ex parte renewal across both programs."
+            "roleExplanation": "Explains individual-level ex parte renewal across both programs.",
+            "sha256": "sha256:5d7f8f32647d7b079e2a980b78dcfd1d8083185f0544443ee7dcb72833d9c11b"
           }
         ]
       }
@@ -219,11 +219,11 @@
             "citation": "CMS CIB, December 20, 2024",
             "documentType": "memo",
             "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib-12202024.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Explains providing, prepopulating, and accepting renewal forms."
+            "roleExplanation": "Explains providing, prepopulating, and accepting renewal forms.",
+            "sha256": "sha256:ba87e9cf932b32c419c5f89d401ca8007b8e81b1ca7f4427a2f964b9a7305b7e"
           }
         ]
       }
@@ -530,11 +530,11 @@
             "citation": "CMS CIB, November 18, 2025, § 71102 and Appendix F",
             "documentType": "memo",
             "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11182025.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-20",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "interprets_requirement",
-            "roleExplanation": "Explains non-enforcement of amendments with future compliance dates under the statutory moratorium."
+            "roleExplanation": "Explains non-enforcement of amendments with future compliance dates under the statutory moratorium.",
+            "sha256": "sha256:43c8eb89db2b02d07e60549fc73b881ce6af8d33330fbd96c240e2261e554fb8"
           }
         ]
       }
@@ -1452,11 +1452,11 @@
             "citation": "CMS-approved Minnesota CHIP State Plan Amendment MN-24-0026",
             "documentType": "state_plan_amendment",
             "url": "https://www.medicaid.gov/CHIP/Downloads/MN-24-0026.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-21",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "establishes_requirement",
-            "roleExplanation": "Identifies the population as Minnesota's separate CHIP from-conception-to-end-of-pregnancy group and establishes its continuous eligibility protections; does not establish the income figure."
+            "roleExplanation": "Identifies the population as Minnesota's separate CHIP from-conception-to-end-of-pregnancy group and establishes its continuous eligibility protections; does not establish the income figure.",
+            "sha256": "sha256:9b0e0613fa2baecb2a0b534f8dcdcf501a07e6f67eb40018c3468265d9254da2"
           }
         ],
         "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA.",
@@ -1500,19 +1500,19 @@
         "citation": "CMS-approved Alabama CHIP State Plan, AL-25-0033-NPP / AL-25-0033-NPPR, § 12.1",
         "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-21",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "cms-chip-al-25-0033-npp-section-12-1",
             "citation": "AL-25-0033-NPP / AL-25-0033-NPPR, Alabama CHIP State Plan § 12.1, pp. 12–13",
             "documentType": "state_plan",
             "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-21",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests."
+            "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests.",
+            "sha256": "sha256:80446b5ca7c675b576a52ae84edbbbf84d57fd2816db90661b6b02f78bd1ac0d"
           }
         ],
         "snippet": "Alabama’s review process meets the requirements of the Program Specific Review as outlined in CFR.457.1120 – 457.1180. The review process for children enrolled in a CHIP Medicaid expansion is the same as the review process for children enrolled in other Medicaid full service children’s programs.",
@@ -1536,19 +1536,19 @@
         "citation": "CMS-approved Alabama CHIP State Plan, AL-25-0033-NPP / AL-25-0033-NPPR, § 12.1",
         "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-21",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "cms-chip-al-25-0033-npp-section-12-1",
             "citation": "AL-25-0033-NPP / AL-25-0033-NPPR, Alabama CHIP State Plan § 12.1, pp. 12–13",
             "documentType": "state_plan",
             "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-21",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests."
+            "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests.",
+            "sha256": "sha256:80446b5ca7c675b576a52ae84edbbbf84d57fd2816db90661b6b02f78bd1ac0d"
           }
         ],
         "snippet": "The applicant can initiate an Informal Review by contacting the ALL Kids office by telephone, e-mail, or letter. This request must be made to ALL Kids within 60 days of the date of the decision with which the applicant is dissatisfied.",
@@ -1605,19 +1605,19 @@
         "citation": "CMS-approved Alabama CHIP State Plan, AL-25-0033-NPP / AL-25-0033-NPPR, § 12.1",
         "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-21",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "cms-chip-al-25-0033-npp-section-12-1",
             "citation": "AL-25-0033-NPP / AL-25-0033-NPPR, Alabama CHIP State Plan § 12.1, pp. 12–13",
             "documentType": "state_plan",
             "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-21",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests."
+            "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests.",
+            "sha256": "sha256:80446b5ca7c675b576a52ae84edbbbf84d57fd2816db90661b6b02f78bd1ac0d"
           }
         ],
         "snippet": "A written request for Administrative Review must be received within ten days of the final decision from the Informal Review.",
@@ -1681,19 +1681,19 @@
         "citation": "CMS-approved Alabama CHIP State Plan, AL-25-0033-NPP / AL-25-0033-NPPR, § 12.1",
         "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
         "tier": 0,
-        "verifiedBy": "Replit Agent",
-        "verifiedAt": "2026-11-21",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29",
+        "verifiedAt": "2026-11-29",
         "governing": [
           {
             "identity": "cms-chip-al-25-0033-npp-section-12-1",
             "citation": "AL-25-0033-NPP / AL-25-0033-NPPR, Alabama CHIP State Plan § 12.1, pp. 12–13",
             "documentType": "state_plan",
             "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-11-21",
-            "reviewedBy": "Replit Agent",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29",
             "role": "implements_requirement",
-            "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests."
+            "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests.",
+            "sha256": "sha256:80446b5ca7c675b576a52ae84edbbbf84d57fd2816db90661b6b02f78bd1ac0d"
           }
         ],
         "snippet": "To be considered by the State Health Officer or designee, a written request for a Formal Review must be submitted to the ALL Kids office within ten days of the final decision of the Administrative Review Committee.",
