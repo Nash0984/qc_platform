@@ -372,6 +372,17 @@
       "note": "Page text as returned by a fetch tool (markdown); original HTML not stored, so the digest is of this stored text. Lists 46 BBCE jurisdictions with the gross income limit of the TANF/MOE program as a percent of the poverty guideline."
     },
     {
+      "id": "fna-snap-bbce-2026-11-18",
+      "title": "FNA Broad-Based Categorical Eligibility chart (page updated 2026-11-18)",
+      "documentType": "notice",
+      "citation": "FNA SNAP BBCE state chart (page updated 2026-11-18)",
+      "url": "https://www.fna.usda.gov/snap/broad-based-categorical-eligibility",
+      "retrievedAt": "2026-11-29",
+      "file": "fna-snap-bbce-2026-11-18.txt",
+      "sha256": "sha256:4cb8ea31cd4c969e5aa6a62d20fd55ad13360b23f2ba93cdcbc79a0db7ddc715",
+      "note": "Page HTML converted to markdown text with a short script (Python html.unescape and regular expressions); the original HTML is not stored, so the digest is of this stored text. Lists 44 jurisdictions. Changes since the 2026-06-29 copy: Idaho and Indiana are no longer listed, the Virgin Islands limit is 200% (was 175%), and a note gives the SNAP asset limit as $3,000, or $4,750 with an elderly or disabled member."
+    },
+    {
       "id": "comar-07-03-17",
       "title": "COMAR 07.03.17 Food Supplement Program (all 61 regulations; latest amendment shown 2020-07-16)",
       "documentType": "regulation",
