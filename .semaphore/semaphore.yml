@@ -81,5 +81,6 @@ blocks:
             - artifact pull workflow part-1.lcov
             - artifact pull workflow part-2.lcov
             - artifact pull workflow part-3.lcov
-            - git fetch --quiet origin main
+            - '[ "$(git rev-parse --is-shallow-repository)" = true ] && git fetch --quiet --unshallow || true'
+            - git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
             - .venv/bin/diff-cover part-1.lcov part-2.lcov part-3.lcov --compare-branch=origin/main --fail-under=90
