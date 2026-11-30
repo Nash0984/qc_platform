@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the audit log stays one unbroken chain when two servers write to it at the same time: every entry is kept, none is lost to a collision, and the verifier finds the chain intact.
+ * @file Proves the audit log stays one unbroken chain when two servers write to it at the same time: every entry is kept, none is lost to a collision, and the verifier finds the chain intact. Also proves a failed write reaches the caller and a failing export listener is counted and reported without stopping the write.
  * @module audit.chain.test
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -11,7 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {q} from '../server/db/client.js';
+import {q, type Db} from '../server/db/client.js';
 import {Audit} from '../server/audit/chain.js';
 import {openTestDb} from './support.js';
 
@@ -111,4 +111,77 @@ test('DE-6.2: a row altered outside the app is found, and so is a deleted or reo
   const gap = await a.verify();
   assert.equal(gap.ok, false, 'a deleted row is detected');
   assert.equal(Number(gap.brokenAtSeq), Number(seqs[4]));
+});
+
+/** A database whose next transaction fails on demand, standing in for a lost connection or a full disk. */
+function failingDb(db: Db) {
+  const state = {fail: false};
+  const wrapped: Db = {
+    query: (sql, params) => db.query(sql, params),
+    exec: sql => db.exec(sql),
+    close: () => db.close(),
+    transaction: fn => {
+      if (state.fail) return Promise.reject(new Error('disk full'));
+      return db.transaction(fn);
+    },
+  };
+  return {wrapped, state};
+}
+
+test('guard (passes on old code too): a failed audit write reaches the caller, and the next write still goes through', async () => {
+  const db = await openTestDb();
+  const {wrapped, state} = failingDb(db);
+  const a = new Audit(wrapped, 'write-fails');
+  state.fail = true;
+  await assert.rejects(
+    a.append({action: 'probe', outcome: 'success'}),
+    /disk full/,
+    'the caller sees the failed write, so a route cannot report success without an audit row',
+  );
+  state.fail = false;
+  await a.append({action: 'probe', outcome: 'success'});
+  assert.deepEqual(await a.verify(), {ok: true, checked: 1});
+});
+
+test('a listener that throws never stops the write, and the failure is counted and reported', async () => {
+  const db = await openTestDb();
+  const reported: {err: unknown; entry: {action: string; outcome: string}}[] =
+    [];
+  const a = new Audit(db, 'listener-fails', false, (err, entry) =>
+    reported.push({err, entry}),
+  );
+  const seen: string[] = [];
+  a.subscribe(() => {
+    throw new Error('collector buffer broke');
+  });
+  a.subscribe(r => seen.push(r.action));
+  await a.append({
+    actorId: 'u1',
+    action: 'auth.login',
+    outcome: 'failure',
+    detail: {clientName: 'Maria Secret'},
+  });
+  assert.deepEqual(await a.verify(), {ok: true, checked: 1}, 'entry written');
+  assert.deepEqual(seen, ['auth.login'], 'later listeners still run');
+  assert.equal(a.listenerFailures, 1);
+  assert.equal(reported.length, 1, 'the callback fired once');
+  assert.match(String((reported[0].err as Error).message), /buffer broke/);
+  assert.deepEqual(
+    reported[0].entry,
+    {action: 'auth.login', outcome: 'failure'},
+    'the report names the action and outcome, never the actor or the detail',
+  );
+});
+
+test('a callback that throws does not stop the write or hide the count', async () => {
+  const db = await openTestDb();
+  const a = new Audit(db, 'callback-fails', false, () => {
+    throw new Error('logger broke');
+  });
+  a.subscribe(() => {
+    throw new Error('listener broke');
+  });
+  await a.append({action: 'probe', outcome: 'success'});
+  assert.equal(a.listenerFailures, 1);
+  assert.equal((await a.verify()).ok, true);
 });
