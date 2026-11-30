@@ -273,7 +273,7 @@ Found by read-only discovery for `docs/agent_engineering.md`. None checked by ru
 Each item was checked in the code on 2026-11-30 (main `99926984`). The source of each requirement is in `docs/COMPETITOR_PARITY.md`.
 
 - [P2] No second-level review stage. Handbook 154.6 and Delaware RFI 3.3.5 ask for second-party review that does not target only error cases. `server/domain/cases.ts` has seven stages (assignment to released) and `server/config.ts:648` (`DQ-1`) only lets one grade read another's cases. Add the stage or setting, and a report of second-level reviews.
-- [P2] No 10 day clock for giving case records to the Regional Office on request (7 CFR 275.21(b)(3)). `server/domain/regional.ts` records outcomes only. Add a request record, a due date and an alert.
+- [Closed 2026-11-30: `server/domain/regional_record_requests.ts` records each request, its due date from rule `qc.report.records_to_regional_office_days`, and the answer, with an alert before it is late] No 10 day clock for giving case records to the Regional Office on request (7 CFR 275.21(b)(3)).
 - [P2] `server/domain/cases.ts` near line 2617: the FNS-380-1 record leaves sections 1 and 3 to 5 (household, members, income) empty. `server/export/snapqcs.ts:44-55` builds 12 fields. Fill the sections from the case, then verify the layout with a SNAP-QCS test upload.
 - [P2] `server/domain/cases.ts` near line 2540 (`draftLetter`): the text is a placeholder and `sent` is false, though `server/domain/letters.ts` and `server/domain/notify/` exist. Check whether the comment is stale and wire the case letter to the letter templates.
 - [P3] No monthly score over all active cases (SAS in Nevada). `server/domain/second_look_service.ts` scores only cases loaded for QC review, and `server/domain/pre_approval.ts` runs on an extract that a person starts. Decide whether a scheduled run is in scope.
@@ -286,3 +286,7 @@ Each item was checked in the code on 2026-11-30 (main `99926984`). The source of
 - [P6] No accessibility audit and no automated scan of the portal (Delaware asked about it, and `docs/COPY_STANDARD.md` sets WCAG 2.2 AA). Add an axe run over the portal pages and keep the report.
 - [P7] No hosting setup, FedRAMP or GovRAMP package, or disaster recovery plan. Delaware's request asks for test and production regions.
 - [P7] Open source reads for the next refresh: FNS Policy Memo 26-06, the FY2025 state error rate file, Louisiana's 2016 QC RFP, Mississippi RFPs 4545, 4488 and 4459, and Federal Register notice 2023-20023. The pages refused automated access on 2026-11-30.
+
+## Found while adding the Regional Office records request clock (2026-11-30)
+
+- [P4] docs/DATABASE.md:95: says there is one file, schema.sql, edited in place, but 23 numbered files exist and the server stops when an applied file changes (server/db/client.ts MigrationChangedError). Say that new tables and changes go in a numbered file. Found 2026-11-30.
