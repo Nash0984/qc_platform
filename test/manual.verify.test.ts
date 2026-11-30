@@ -111,7 +111,7 @@ test('X-19.1: a rule that cites Handbook 310 as s.1170 or s.621.3 is listed on t
   const b = await load(
     w,
     '2026-s',
-    '1170 Medical deductions\nThe medical deduction threshold.\n621 Variances\nVariance rules.\n621.3 Variance amounts\nHow a variance is counted.\n1231 Comparison\nThe comparison step.\n',
+    '1170 Medical deductions\nThe medical deduction threshold.\n621 Variances\nVariance rules.\n621.3 Variance amounts\nHow a variance is counted.\n1220 Comparison\nThe comparison step.\n',
   );
   const book = await w.svc.book(w.policy, b.id);
   const on = (section: string) =>
@@ -120,8 +120,11 @@ test('X-19.1: a rule that cites Handbook 310 as s.1170 or s.621.3 is listed on t
     on('1170').includes('snap.param.medical_threshold'),
     'cites "FNS Handbook 310 s.1170, element 365"',
   );
-  assert.ok(on('621.3').includes('qc.diff'), 'cites "s.621.3, s.1231"');
-  assert.ok(on('1231').includes('qc.diff'));
+  assert.ok(
+    on('621.3').includes('qc.diff'),
+    'cites "s.621.2, s.621.3, s.1220"',
+  );
+  assert.ok(on('1220').includes('qc.diff'));
   assert.ok(!on('621').includes('qc.diff'), 's.621.3 is not section 621');
   // The page matcher itself: a section after a letter and a dot is found; one inside a longer number is not.
   const pages = ['1170', '621', '621.3', '170'].map(section => ({
@@ -134,7 +137,7 @@ test('X-19.1: a rule that cites Handbook 310 as s.1170 or s.621.3 is listed on t
   }));
   const hits = (c: string) => citedPages(c, pages).map(p => p.section);
   assert.deepEqual(hits('FNS Handbook 310 s.1170, element 365'), ['1170']);
-  assert.deepEqual(hits('Handbook 310 s.621.3, s.1231'), ['621.3']);
+  assert.deepEqual(hits('Handbook 310 s.621.3, s.1220'), ['621.3']);
   assert.deepEqual(hits('Section 11170 and 1.621 and 2621.3'), []);
 });
 
@@ -191,7 +194,7 @@ test('X-19.2: loading a changed edition lists changed pages, the rules they touc
   assert.equal(
     mine[0].message,
     'Handbook 310 test copy 2027: 1 section(s) changed, 1 added, 0 removed. ' +
-      '1 rule(s) need review before use. Open Policy manual, Flags and changes.',
+      '2 rule(s) need review before use. Open Policy manual, Flags and changes.',
   );
   assert.equal((await w.alerts.inbox(await w.P('reviewer'))).length, 0);
 });

@@ -8,10 +8,10 @@
  * Data handled: generated credentials and fabricated households in a disposable test database.
  * Access: test-only fixture; never used by application startup or deployment.
  */
-import {randomBytes} from 'node:crypto';
 import {readRuleFiles} from '../server/rules/store.js';
 import {apiEnv} from './support.js';
 import {installRuleFixture} from './rule_fixture.js';
+import {randomPassword} from './actor_fixture.js';
 
 type Environment = Pick<
   Awaited<ReturnType<typeof apiEnv>>,
@@ -53,7 +53,7 @@ async function createScenarioRecords(
     throw new Error(
       'A test scenario authorization must be non-negative cents.',
     );
-  const password = randomBytes(32).toString('base64url');
+  const password = randomPassword('reviewer.one@example.test');
   const identities = [
     {
       key: 'reviewerOne',
