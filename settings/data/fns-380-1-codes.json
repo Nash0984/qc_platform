@@ -513,7 +513,7 @@
  "caseClassification": {
   "1": "Included in error rate calculation",
   "2": "Excluded from error rate calculation",
-  "3": "Excluded as designated by FNS (e.g. demo project)"
+  "3": "Excluded from error rate calculation, as designated by FNS (e.g. demo project)"
  },
  "errorFinding": {
   "2": "Overissuance",

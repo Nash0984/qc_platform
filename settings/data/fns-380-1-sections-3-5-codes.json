@@ -1,0 +1,329 @@
+{
+  "source": {
+    "document": "FNS-380-1 Quality Control Review Schedule (05-19), OMB 0584-0299",
+    "file": "settings/sources/fns-380-1-with-instructions.txt",
+    "note": "Each list is copied from the instructions in that file. `line` is the line where the item's instructions start. test/fns_380_1_schedule.test.ts checks every list and line against the file. Item 11 (case classification) is in fns-380-1-codes.json."
+  },
+  "limits": {
+    "members": {
+      "value": 16,
+      "line": 1298,
+      "text": "You may currently enter information on up to 16 individuals on the automated system"
+    },
+    "incomeMembers": {
+      "value": 10,
+      "line": 1563,
+      "text": "up to four sources of income for up to ten household members"
+    },
+    "incomeSources": {
+      "value": 4,
+      "line": 1563,
+      "text": "up to four sources of income for up to ten household members"
+    }
+  },
+  "values": {
+    "uncertifiedMonths": {
+      "value": 98,
+      "line": 1078,
+      "text": "enter the code 98"
+    },
+    "ageCap": {
+      "value": 98,
+      "line": 1366,
+      "text": "For persons 98 and older enter 98"
+    },
+    "resourceOver": {
+      "value": 99998,
+      "line": 1162,
+      "text": "For amounts greater than $99,998 enter the code 99998"
+    },
+    "resourceUnknown": {
+      "value": 99999,
+      "line": 1164,
+      "text": "enter the code 99999"
+    }
+  },
+  "items": {
+    "actionType": {
+      "item": "21",
+      "line": 1061,
+      "codes": {
+        "1": "Certification",
+        "2": "Recertification"
+      }
+    },
+    "allotmentAdjustment": {
+      "item": "23",
+      "line": 1081,
+      "codes": {
+        "1": "No adjustment",
+        "2": "Prorated benefit",
+        "3": "Other adjustment"
+      }
+    },
+    "expeditedService": {
+      "item": "26",
+      "line": 1113,
+      "codes": {
+        "1": "Entitled to expedited service and received benefits within the Federal timeframe.",
+        "2": "Entitled to expedited service but did not receive benefits within the Federal timeframe.",
+        "3": "Not entitled to expedited service.",
+        "4": "Not applicable- recertification action"
+      }
+    },
+    "authorizedRepresentative": {
+      "item": "27",
+      "line": 1125,
+      "codes": {
+        "1": "Yes",
+        "2": "No"
+      }
+    },
+    "categoricalEligibility": {
+      "item": "28",
+      "line": 1133,
+      "codes": {
+        "1": "Yes, traditional categorical eligibility conferred through SSI, TANF cash assistance, or general assistance (GA)",
+        "2": "Yes, categorical eligibility (including BBCE) conferred through any non-cash or in-kind TANF/MOE benefit",
+        "3": "No"
+      }
+    },
+    "reportingRequirement": {
+      "item": "29",
+      "line": 1142,
+      "codes": {
+        "1": "Change Reporting",
+        "3": "Simplified Reporting (no periodic report required)",
+        "4": "Simplified Reporting (periodic report required)",
+        "5": "Quarterly Reporting",
+        "6": "Monthly Reporting",
+        "7": "Transitional benefits",
+        "9": "Other"
+      }
+    },
+    "vehicle": {
+      "item": "32(a)",
+      "line": 1172,
+      "codes": {
+        "1": "No vehicles",
+        "2": "Vehicle exempt because used for producing income, as a home, to transport a physically disabled member, for long distance travel (other than commuting), or to carry fuel or water.",
+        "3": "Vehicle exempt because inaccessible resource (equity value is $1,500 or less)",
+        "4": "Vehicle exempt due to categorical eligibility",
+        "5": "Vehicle excluded under State TANF standard (vehicle of non-categorically eligible household members only)",
+        "6": "Vehicle is registered and is attributable to an adult household member or is used by a person under 18 for employment or education (subject to fair market value only)",
+        "7": "Vehicle not registered (equity test only)",
+        "8": "Vehicle is not excluded and is not included in code 6 (subject to fair market value or equity test, whichever is greater)"
+      }
+    },
+    "secondVehicle": {
+      "item": "32(b)",
+      "line": 1189,
+      "note": "Item 32(b) takes codes 2 through 8 of item 32(a). The list is built from item 32(a), so it is not copied here.",
+      "fromVehicleCodeAtLeast": 2
+    },
+    "homeless": {
+      "item": "42",
+      "line": 1241,
+      "codes": {
+        "1": "Not homeless",
+        "2": "Homeless, not receiving standard homeless shelter deduction",
+        "3": "Homeless, receiving standard homeless shelter deduction",
+        "4": "Homeless, applying actual expenses toward excess shelter deduction"
+      }
+    },
+    "suaUsage": {
+      "item": "44(a)",
+      "line": 1256,
+      "codes": {
+        "1": "No utilities and no LIHEAP",
+        "2": "Uses actual expenses",
+        "3": "Uses HCSUA based on LIHEAP of more than $20",
+        "4": "Uses HCSUA and does not receive LIHEAP",
+        "5": "Uses lower standard",
+        "6": "Uses phone only standard",
+        "7": "Uses individual standards",
+        "9": "Other"
+      }
+    },
+    "suaProration": {
+      "item": "44(b)",
+      "line": 1280,
+      "codes": {
+        "1": "Not prorated",
+        "2": "Prorated"
+      }
+    },
+    "participation": {
+      "item": "47",
+      "line": 1318,
+      "codes": {
+        "1": "Eligible member of SNAP case under review and entitled to receive benefits",
+        "2": "Ineligible member - Ineligible non-citizen and is participating in a State-funded SNAP Program.",
+        "3": "Ineligible member - Ineligible non-citizen and is not participating in a State funded SNAP",
+        "5": "Ineligible member - Not paying/cooperating with Child Support agency",
+        "6": "Ineligible member - Striker",
+        "7": "Ineligible member - Student that does not meet exemptions",
+        "8": "Ineligible member - Disqualified for intentional program violation",
+        "9": "Ineligible member - Due to disqualification for failure to meet work requirements (work registration, E&T, acceptance of employment, employment status/job availability, voluntary quit/reducing work effort, workfare/comparable and workfare).",
+        "10": "Ineligible member - ABAWD time limit exhausted and the ABAWD is ineligible to participate due to failure to meet the work requirement at 7 CFR 273.24(a)(1).",
+        "11": "Ineligible member - Fleeing felon or parole and probation violator",
+        "12": "Ineligible member - Convicted drug felon",
+        "13": "Ineligible member - Social Security Number disqualified",
+        "14": "Ineligible member - Prisoner in detention center",
+        "15": "Ineligible member - Foster care",
+        "99": "Unknown"
+      }
+    },
+    "citizenship": {
+      "item": "52",
+      "line": 1426,
+      "codes": {
+        "1": "U.S. born citizen",
+        "2": "Naturalized Citizen",
+        "3": "Legal permanent resident with 40 quarters, military service, five years legal United States residency, disability, or under 18 years of age.",
+        "4": "Person admitted as refugee, granted asylum or given a stay of deportation.",
+        "5": "Other eligible non-citizen",
+        "6": "Non-citizen legally in US who does not meet one of the above codes and who is not receiving SNAP but whose income and resources must be considered in determining benefits",
+        "7": "Other ineligible legal non-citizen (e.g. visitor, tourist, student, diplomat)",
+        "8": "Undocumented non-citizen",
+        "10": "Non-citizen, status unknown",
+        "99": "Unknown"
+      }
+    },
+    "education": {
+      "item": "53",
+      "line": 1444,
+      "codes": {
+        "0": "None",
+        "1": "Grade 1",
+        "2": "Grade 2",
+        "3": "Grade 3",
+        "4": "Grade 4",
+        "5": "Grade 5",
+        "6": "Grade 6",
+        "7": "Grade 7",
+        "8": "Grade 8",
+        "9": "Grade 9",
+        "10": "Grade 10",
+        "11": "Grade 11",
+        "12": "High school diploma or GED*",
+        "13": "Post secondary education (e.g. technical education or some college)",
+        "14": "College graduate or post-graduate degree",
+        "99": "Unknown"
+      }
+    },
+    "employmentStatus": {
+      "item": "54, first box",
+      "line": 1466,
+      "codes": {
+        "1": "Not in labor force and not looking for work",
+        "2": "Unemployed and looking for work",
+        "3": "Active duty military",
+        "4": "Migrant farm laborer",
+        "5": "Non-migrant farm laborer",
+        "6": "Self-employed, farming",
+        "7": "Self-employed, non-farming",
+        "8": "Employed by other"
+      }
+    },
+    "employmentHours": {
+      "item": "54, second box",
+      "line": 1466,
+      "codes": {
+        "1": "Not employed",
+        "2": "1-19 hours per week",
+        "3": "20-29 hours per week",
+        "4": "30-39 hours per week",
+        "5": "40+ hours per week",
+        "6": "On medical or parental leave"
+      }
+    },
+    "workRegistration": {
+      "item": "55",
+      "line": 1494,
+      "codes": {
+        "0": "Not required - (younger than 16, a 16 or 17-year-old high school student, or 60+years old)",
+        "1": "Work Registrant",
+        "2": "Federal exemption, physically or mentally unfit for employment",
+        "3": "Federal exemption, care of a child under 6 or an incapacitated person",
+        "4": "Federal exemption, working and/or earning the equivalent of 30 hours per week",
+        "5": "Federal exemption, other",
+        "6": "Federal exemption, complying with work requirement under Title IV of the Social Security Act",
+        "7": "Federal exemption, applied for or receiving unemployment compensation",
+        "8": "Federal exemption, regular participant in a drug addiction or alcoholic treatment and rehabilitation program",
+        "9": "Federal exemption, student enrolled at least half-time in any recognized school, training program, or institution of higher education"
+      }
+    },
+    "employmentTraining": {
+      "item": "56",
+      "line": 1510,
+      "codes": {
+        "0": "Not participating in any employment and training activity",
+        "1": "Participating in non-SNAP E&T activity (such as TANF)",
+        "2": "Participating in a SNAP job search/job search training as a mandatory participant",
+        "3": "Participating in a SNAP job search/job search training as a voluntary participant",
+        "4": "Participating in a SNAP E&T workfare/work experience as a mandatory participant",
+        "5": "Participating in a SNAP E&T workfare/work experience as a voluntary participant",
+        "6": "Participating in a SNAP E&T education/training (basic education, remedial education, career/technical education, or other postsecondary) as a mandatory participant",
+        "7": "Participating in a SNAP E&T education/training (Basic education, remedial education, career/technical education, or other postsecondary) as a voluntary participant",
+        "8": "Participating in other SNAP E&T component as a mandatory participant",
+        "9": "Participating in other SNAP E&T component as a voluntary participant"
+      }
+    },
+    "abawd": {
+      "item": "57",
+      "line": 1529,
+      "codes": {
+        "1": "Ineligible household member (ABAWD has exhausted time-limited months)",
+        "2": "ABAWD meeting work requirement at 7 CFR 273.24(a)(1); includes good cause situations",
+        "3": "ABAWD in waived area",
+        "4": "ABAWD exempt for one month based on discretionary exemption",
+        "5": "ABAWD receiving a time-limited month and is not meeting work requirement",
+        "6": "Not an ABAWD (meets Veteran exception)",
+        "7": "Not an ABAWD (meets exception for homeless individuals)",
+        "8": "Not an ABAWD (meets exception for individuals aged 24 or younger and in foster care on their 18th birthday or higher age if the State offers extended foster care to a higher age)",
+        "9": "Not an ABAWD (meets another exemption listed at 7 CFR 273.24(c))"
+      }
+    },
+    "incomeType": {
+      "item": "60, 62, 64 and 66",
+      "line": 1572,
+      "codes": {
+        "11": "Wages and salaries",
+        "12": "Self-employment",
+        "13": "Rental Income when managing the property for an average of at least 20 hours a week",
+        "14": "Other earned income",
+        "16": "Wage supplementation - enter earnings that are above cash assistance and/or SNAP amount",
+        "15": "Energy Assistance income",
+        "31": "Retirement, Survivors, and Disability Insurance (RSDI) benefits",
+        "32": "Veterans benefits",
+        "33": "SSI",
+        "34": "Unemployment Compensation",
+        "35": "Workmen's Compensation",
+        "36": "Other government benefits (no other option applicable)",
+        "37": "Foster care income",
+        "42": "Contribution",
+        "43": "Deemed income",
+        "44": "State general assistance or other State-funded welfare (don't include TANF here)",
+        "45": "Educational grants/scholarships/loans",
+        "46": "Other (no other option applicable)",
+        "47": "TANF",
+        "48": "State only diversion payment",
+        "49": "Interest income",
+        "50": "Court ordered child support payment received from absent parent or responsible person",
+        "51": "Annuities",
+        "52": "Pensions",
+        "53": "Old Age benefits",
+        "54": "Survivor's benefits",
+        "55": "Striker benefits",
+        "56": "Rental income when not managing the property for an average of at least 20 hours a week",
+        "57": "Alimony",
+        "58": "Government - sponsored royalties",
+        "59": "Government - sponsored dividends",
+        "60": "Government - sponsored interest",
+        "61": "Trust funds monies",
+        "99": "Unknown"
+      }
+    }
+  }
+}
