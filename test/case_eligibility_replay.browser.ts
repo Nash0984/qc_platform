@@ -85,7 +85,7 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
       await page.setViewportSize({width, height});
       await page.goto(`${BASE_URL}/#/`);
       await page
-        .getByRole('heading', {name: 'Your work areas', exact: true})
+        .getByRole('heading', {name: 'More pages', exact: true})
         .waitFor();
       if (width === 1280) {
         await page

@@ -154,7 +154,7 @@ test('a reviewer opens the next task and returns to the worklist across screen s
         .getByRole('button', {name: 'Back to Home', exact: true})
         .click();
       const workAreas = page.getByRole('region', {
-        name: 'Your work areas',
+        name: 'More pages',
         exact: true,
       });
       await workAreas.getByRole('link', {name: 'My tasks'}).waitFor();
