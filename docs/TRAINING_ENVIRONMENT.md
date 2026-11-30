@@ -4,7 +4,7 @@ description: 'Shows how to start a training deployment that holds only fictional
 
 # Training environment
 
-A training deployment is isolated from other agency databases. The repository no longer creates training accounts, cases, rule rows, or default settings automatically. Configure the database and test identities explicitly before starting the application.
+A training deployment is isolated from other agency databases. The repository no longer creates training accounts, cases, rule rows, or default settings automatically. Configure the database and test identities explicitly before starting the application. The one exception is the sample case loader for a public sandbox, described in [Public sandbox with sample cases](#public-sandbox-with-sample-cases).
 
 ## Start a training deployment
 
@@ -13,13 +13,13 @@ A training deployment is isolated from other agency databases. The repository no
 Create an isolated database and apply the schema migrations with `npm run db:migrate`. Startup does not populate application data.
 {% endstep %}
 {% step %}
-Create the intended administrator or test identities through the supported account-provisioning path. There are no shared demo credentials.
+Create the intended administrator or test identities through the supported account-provisioning path. There are no shared demo credentials, unless you run the sample case loader.
 {% endstep %}
 {% step %}
 Run `npm run training:start`. The server runs on the `training` settings folder and the `data/training-pgdata` database. It listens on `127.0.0.1` port 3000 unless you set `HOST` or `PORT`.
 {% endstep %}
 {% step %}
-Open the server address and sign in using the account and local sign-in method explicitly configured for training. No shared account or password is created.
+Open the server address and sign in using the account and local sign-in method explicitly configured for training. No shared account or password is created, unless you run the sample case loader.
 {% endstep %}
 {% endstepper %}
 
@@ -77,3 +77,80 @@ Run the server with `QCP_STATE` set to the new folder name and `QCP_DB_DIR` set 
 {% hint style="info" %}
 `test/ops.verify.test.ts` loads the `training` settings and checks the environment and the scan. No test starts the server with `npm run training:start`.
 {% endhint %}
+
+## Public sandbox with sample cases
+
+`npm run sandbox:load` fills a training database with invented cases, so a visitor sees a working QC unit. It is for a public demonstration site. The passwords below are public on purpose. They guard invented data only.
+
+### Sign in
+
+| Sign-in                         | Role                         | Password                    |
+| ------------------------------- | ---------------------------- | --------------------------- |
+| `qc_supervisor@example.invalid` | QC manager (`qc_supervisor`) | `Open-Sandbox-Visitor-2026` |
+| `qc_director@example.invalid`   | QC director (`qc_director`)  | `Open-Sandbox-Visitor-2026` |
+
+The password is the constant `DEMO_PASSWORD` in `scripts/load_sample_cases.ts`. It is the only place that holds it. After the password, the site asks each visitor to register a passkey, because the agency sign-in rules still apply.
+
+Four reviewers work in the manager's unit. They have a random password that nobody keeps, so nobody can sign in as them. A service account named "Sample case extract" delivers the cases, as the eligibility system extract would. It cannot sign in.
+
+### What the sample data holds
+
+- Nine finished months of reviews, 27 to 38 cases a month, with a different error rate each month. The error rate forecast (`/api/reports/error-rate-forecast`) returns a forecast from them.
+- Errors on earned income (element 311), shelter costs (363) and household composition (150), each with a dollar amount. Some are over the error tolerance and some are under it. The tolerance comes from the rule records, not from the loader.
+- Twelve open cases in the QC manager's unit: four unassigned, five assigned and three returned to a reviewer.
+- Case numbers start with `SYN-` and every email ends in `@example.invalid`. `GET /api/ops/identifier-scan` reports clean after the load. The households are invented.
+- Only the federal SNAP rule records in `settings/rules`, with their citations. No state files and no new rules.
+
+Reviews older than the open months are written already finished. Running each one through every stage would take about a second a case. The open cases and the returned cases run through the real case service.
+
+### Roles and what they cannot do
+
+The sandbox uses four existing roles from `settings/policy/base.json`: `qc_supervisor`, `qc_director`, `qc_reviewer` and the delivery role `service_adapter`. None of them can manage user accounts, grant roles or read or verify the audit log. A test (`test/sample_case_loader.test.ts`) lists the permissions of each role and fails if one appears that it does not expect.
+
+- The QC manager can still manage letter languages, hearing options, document retention schedules and training modules for the agency.
+- The QC director holds five configuration and access permissions: `config:read`, `param:propose`, `access:read`, `access:approve` and `breakglass:approve`. They let the director read settings, propose a parameter change, and approve access requests. The `qc_director` role is a privileged role in `settings/policy/base.json`.
+
+The role `policy_staff` is not loaded. It can write, and it holds `config:read` and `param:propose`. Nobody here holds the software owner, system administrator or security roles.
+
+### Corrective actions
+
+The director has two open corrective action plans on element 311, the element with the most errors. One waits for approval and one is a draft. Nobody approves a plan they wrote, so the plans stay open.
+
+### Extra check list
+
+The loader asks the real monthly run to start. The run needs an approved list that is turned on, and that approval needs a back-test on labelled cases. Invented cases cannot supply that evidence, so the run is refused and the list stays empty. The loader writes no Extra check list rows by hand.
+
+### Safety limits
+
+- The loader refuses to run unless the settings folder is the training agency and the environment is `training`. It also refuses when `NODE_ENV` is `production`.
+- It sends no mail or text. It starts no notification provider, drafts no upload file for the Federal office and records no send. Leave `SMTP_URL`, `SMS_GATEWAY_URL` and the other `NOTIFY_` settings unset on the host.
+- It needs an empty database or one it already filled. A database with users or cases from an earlier run that stopped part way is refused. Remove the database folder and start again.
+- A second run finds the planned cases and changes nothing.
+
+### Start it on a small host
+
+Use the start command `npm run sandbox:load && npm run training:start`. The first part builds the data. The second part starts the server on it. Two steps in one command keep the server code free of sandbox code, and the load runs again on each restart because the embedded database folder is empty then.
+
+Settings for the host:
+
+| Setting       | Value                                                                    |
+| ------------- | ------------------------------------------------------------------------ |
+| Build command | `npm ci && pnpm --dir portal install --frozen-lockfile && npm run build` |
+| Start command | `npm run sandbox:load && npm run training:start`                         |
+| `HOST`        | `0.0.0.0`                                                                |
+| `BASE_URL`    | the public https address of the site                                     |
+| `NODE_ENV`    | `development` (not `production`)                                         |
+
+Letter PDFs are off for the training agency (`letters.pdfEnabled` is `false` in `settings/agencies/training/deployment.json`). The letters page then says "Letter PDFs are turned off for this agency. The letter text is still on the screen."
+
+### Memory
+
+Measured on 2026-11-30 with the data loaded (Node 26.13.1, resident memory of the server process):
+
+| Setup                                        | Memory            |
+| -------------------------------------------- | ----------------- |
+| Server on the embedded database (PGlite)     | 548 MB            |
+| Server on a Postgres server (`DATABASE_URL`) | 295 MB            |
+| Chromium for letter PDFs, after one PDF      | about 300 MB more |
+
+A host with a 512 MB limit fits the server only on a Postgres server, with letter PDFs off. The embedded database alone is over 512 MB. With a Postgres server the sample cases stay between restarts, so the second run changes nothing. Set `QCP_DATA_KEY` to 64 hex characters in that case, so a restart does not make a new data key.

@@ -22,6 +22,8 @@ Every open work item for qc_platform: defects found outside the file being chang
 - [Closed 2026-11-09: mapExtract reads every mapping column through `cell()`, an own-property read, with a test] `server/iee/mapping.ts:132`, `:144`, `:149`, `:155-157`, `:173`: each reads a row by a column name from the mapping (`r[m.caseKeyCol]`, `r[rule.col]` and the rest). Rows are plain objects, so a mapping column missing from the file layout, such as `constructor`, reads an inherited function and `.trim()` throws. Fix: check each mapping column against the layout's columns in `mappingSchema`, or read with `Object.hasOwn`. Found 2026-11-08.
 - [Closed 2026-11-02: lock holds zod 4.6.7 and ip-address 10.7.5] `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reported `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5).
 
+- [P7] `server/db/client.ts:256`: the embedded database (PGlite 0.5) holds about 537 MB resident with the sample cases loaded and about 700 MB while it creates a new data folder, so a 512 MB host runs the server only on a Postgres server (`DATABASE_URL`, 295 MB). Decide the sandbox host before launch. Found 2026-11-30.
+
 ## Docs and copy
 
 - [P4] `docs/NIST_800_53_MAP.md`: 9 control titles differ from the OSCAL 5.2.0 catalog (AC-11, AT-2, AU-6, CP-10, IA-2, IA-8, SC-5 shortened; AU-10 and CA-8 are not in the Moderate baseline).
