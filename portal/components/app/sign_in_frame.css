@@ -34,7 +34,7 @@
     repeating-linear-gradient(
       135deg,
       transparent 0 30px,
-      rgb(255 255 255 / 4%) 30px 31px
+      color-mix(in srgb, var(--rail-fg) 4%, transparent) 30px 31px
     );
 }
 
@@ -62,7 +62,8 @@
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   background: var(--background);
-  box-shadow: 0 1.5rem 4rem rgb(22 46 81 / 8%);
+  box-shadow: 0 1.5rem 4rem
+    color-mix(in srgb, var(--color-brand-ink) 8%, transparent);
 }
 
 .auth-frame__content h1 {
