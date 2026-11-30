@@ -21,7 +21,8 @@
     "reuse",
     "openssl",
     "nix",
-    "tesseract"
+    "tesseract",
+    "pg_config"
   ],
   "ignoreIssues": {
     "portal/components/ui/**": ["exports"]
