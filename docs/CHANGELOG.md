@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-30 Optional second-party review
+
+- Added `workflow.secondPartyReview` (off by default; FNS Handbook 310 section 154.6 makes the review optional). An agency covers every case or a fixed percent. A draw from the case id and the agency seed picks the cases as they enter Determination, so no finding, disposition or error amount can reach it.
+- A chosen case needs a second-party review record before it goes to supervisory review. The reviewer holds the new permission `case:second_party_review` (QC supervisor and State QC director), is not the case reviewer, and cannot clear the case. A change is applied to the case after the Determination checks and the evaluator and Z3 agreement run again, and is written to the review record, the case history and the audit log.
+- New tables `second_party_selections` and `second_party_reviews` (migration 024), routes under `/api/cases/:id/second-party-review`, `GET /api/reports/second-party-reviews`, and a case page panel. The report sets the error split of reviewed cases beside the split of all cases and names no reviewer.
+
 ## 2026-11-11 BGL rule normalization adapted under Apache-2.0
 
 - Added a typed adaptation of Better Government Lab `snap_qc` v2.7.0 rule canonicalization and wired it into the existing candidate trainer. Candidates are scored after threshold rounding; binary predicates are normalized without dynamic rule-string evaluation.

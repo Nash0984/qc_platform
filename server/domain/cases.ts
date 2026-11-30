@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Runs sampled case intake, review, supervisory clearance, frozen results, transmittals, reopening and QC analytics.
+ * @file Runs sampled case intake, review, supervisory clearance, frozen results, transmittals, reopening and QC analytics. When the agency turns on the optional second-party review, it makes the draw as a case enters Determination, holds a chosen case at the reporting stage until its review is recorded, applies the changes that review records after the Determination checks and the evaluator and Z3 agreement run again, and refuses to let the second-party reviewer clear the case.
  * @module domain/cases
- * @see Handbook 310 ss.130, 332, 621.3, 622, 1231, 1350.2; 7 CFR 275.11(c)(1), 275.12(d)(2), 275.12(f), 275.12(g), 275.13(e); FNS-245 item 10(a); FNS-380-1 item 7; REP-18.
+ * @see Handbook 310 ss.130, 154.6, 332, 621.3, 622, 1231, 1350.2; 7 CFR 275.11(c)(1), 275.12(d)(2), 275.12(f), 275.12(g), 275.13(e); FNS-245 item 10(a); FNS-380-1 item 7; REP-18.
  * @remarks
  * Data handled: household name, address, income and expenses; staff references; case findings and frozen reporting answers. FNS-245 edits are audited without copying their narrative into the log. Files and cleared inputs are hashed.
- * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend; `case:clear` or `case:return` for supervisory decisions; `hitl:queue:unit` for the unit queue; `case:reopen` with HG-3 and SOD-8 to reopen. Agency scope and per-case policy govern reads and writes (`case:read:grade` is read-only). `transmit:create` or `case:read:all` to read transmittals; HG-2, HG-3 and HG-5 for decisions; `finding:read:own` or `finding:read:team` for released findings.
+ * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend; `case:clear` or `case:return` for supervisory decisions; the second-party review itself needs `case:second_party_review` and is checked in its own service; `hitl:queue:unit` for the unit queue; `case:reopen` with HG-3 and SOD-8 to reopen. Agency scope and per-case policy govern reads and writes (`case:read:grade` is read-only). `transmit:create` or `case:read:all` to read transmittals; HG-2, HG-3 and HG-5 for decisions; `finding:read:own` or `finding:read:team` for released findings.
  */
 import {randomUUID, createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 import {z} from 'zod';
 import type {Db, Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
@@ -81,6 +82,7 @@ import {
 import {DomainError} from './errors.js';
 import type {FieldChange} from './rule_changes.js';
 import {kindAt, stageMarks, type StageMarks} from './stages.js';
+import {secondPartyDecision} from './second_party_selection.js';
 import {currentWageFact} from './documents/evidence_rules.js';
 import {proposalDigest} from './rule_changes.js';
 export {DomainError};
@@ -798,7 +800,7 @@ export class CaseService {
     const dec = this.policy.canReadCase(p, this.ref(r), REVIEW);
     if (!dec.allow) return this.deny(p, 'case.events', id, dec.reason);
     return q<{
-      kind: 'stage' | 'assignment' | 'regional_office';
+      kind: 'stage' | 'assignment' | 'regional_office' | 'second_party_review';
       from: string | null;
       to: string;
       how: 'normal' | 'skip' | 'return' | 'system' | 'reopen';
@@ -2412,6 +2414,11 @@ export class CaseService {
         id,
         'A QA review ends at supervisory review and is never sent to the Federal office',
       );
+    // FNS Handbook 310 s.154.6: the second-party draw is made on entering Determination, from the case id alone. A selected case needs its second-party review before supervisory review.
+    if (r.kind === 'qc' && kindAt(this.marks, next) === 'determination')
+      await secondPartyDecision(this.db, this.cfg, id);
+    if (r.kind === 'qc' && kindAt(this.marks, next) === 'supervisory_review')
+      await this.requireSecondPartyReview(id);
     const set: Record<string, unknown> & {stage: number} = {stage: next};
     let task: unknown[] | null = null;
     if (kindAt(this.marks, next) === 'supervisory_review') {
@@ -2472,6 +2479,188 @@ export class CaseService {
       outcome: 'success',
       detail: {to: this.cfg.workflow.stages[set.stage]},
     });
+  }
+
+  /** A case chosen for a second-party review (FNS Handbook 310 s.154.6) needs at least one second-party review record before it goes to supervisory review. With the review off nothing is read or written. */
+  private async requireSecondPartyReview(id: string) {
+    const d = await secondPartyDecision(this.db, this.cfg, id);
+    if (!d?.selected) return;
+    const done = await one(
+      this.db,
+      'SELECT 1 AS done FROM second_party_reviews WHERE case_id=$1 AND agency_id=$2 LIMIT 1',
+      [id, this.cfg.agencyId],
+    );
+    if (!done)
+      throw new DomainError(
+        'second_party_review_needed',
+        'This case was chosen for a second-party review. A second-party reviewer must record that review before the case goes to supervisory review.',
+        409,
+      );
+  }
+
+  /** The items a second-party reviewer may change: the substantive parts of the review and the FNS-380-1 item 7 disposition. Task lists, document lists and the reviewer's own acceptance flags stay with the first reviewer. */
+  static readonly SECOND_PARTY_ITEMS = [
+    'disposition',
+    'results',
+    'findings',
+    'narrE',
+    'narrF',
+    'negativeReview',
+    'sq',
+    'cmp2',
+    'authorized',
+  ] as const;
+
+  /**
+   * Applies the changes a second-party reviewer recorded to the review (Handbook 310 s.154.6: substantive changes are represented in the QC review record).
+   * Each change names an item and the value it has now (`from`), which must match the stored value, and the new value (`to`). The same checks as an ordinary edit run on the new value, then the
+   * Determination and file assembly checks run again, and for an active case the evaluator and Z3 are asked again and must agree. If any check fails, nothing is written.
+   * `record` runs in the same transaction as the case save, so the review record and the changed case commit together.
+   */
+  async reviseAtSecondParty(
+    p: Principal,
+    id: string,
+    expectedVersion: number,
+    changes: {item: string; from: unknown; to: unknown}[],
+    record: (tx: Queryable, versionAfter: number) => Promise<void>,
+  ): Promise<number> {
+    const r = await this.row(id);
+    const s = this.shape(r);
+    if (kindAt(this.marks, s.stage) !== 'file_assembly')
+      throw new DomainError(
+        'wrong_stage',
+        'A second-party review is recorded while the case is in the reporting stage. Refresh the page to see its stage.',
+        409,
+      );
+    if (s.version !== expectedVersion)
+      throw new DomainError(
+        'conflict',
+        'This case was changed by someone else. Reload and try again.',
+        409,
+      );
+    const items = new Set<string>();
+    const patch: Record<string, unknown> = {};
+    let disposition: string | undefined;
+    for (const c of changes) {
+      if (
+        !(CaseService.SECOND_PARTY_ITEMS as readonly string[]).includes(c.item)
+      )
+        throw new DomainError(
+          'bad_item',
+          `The item "${c.item}" cannot be changed in a second-party review. Choose one of: ${CaseService.SECOND_PARTY_ITEMS.join(', ')}.`,
+          400,
+        );
+      if (items.has(c.item))
+        throw new DomainError(
+          'duplicate_item',
+          `List the item "${c.item}" once, with its current value and its new value.`,
+          400,
+        );
+      items.add(c.item);
+      const now =
+        c.item === 'disposition'
+          ? s.disposition
+          : s.data[c.item as keyof CaseData];
+      if (!isDeepStrictEqual(now ?? null, c.from ?? null))
+        throw new DomainError(
+          'stale_change',
+          `The old value you gave for "${c.item}" is not the value on the case now. Reload the case and list the change again.`,
+          409,
+        );
+      if (c.item === 'disposition') {
+        this.checkDisposition(r, c.to);
+        disposition = c.to as string;
+      } else patch[c.item] = c.to;
+    }
+    const ok = PATCH_SCHEMA.safeParse(patch);
+    if (!ok.success)
+      throw new DomainError(
+        'bad_value',
+        ok.error.issues.some(i => i.code === 'custom')
+          ? ok.error.issues
+              .filter(i => i.code === 'custom')
+              .map(i => i.message)
+              .join(' ')
+          : 'A new value has the wrong type or shape: ' +
+              ok.error.issues.map(i => i.path.join('.')).join(', '),
+        400,
+      );
+    if (
+      s.data.wageEvidenceReviewId &&
+      ok.data.sq &&
+      ok.data.sq.earned !== s.data.sq.earned
+    )
+      throw new DomainError(
+        'evidence_attached',
+        'The wage figure is tied to a recorded evidence decision. Record a new decision and apply it from Documents and income.',
+        409,
+      );
+    const next: CaseShape = {
+      ...s,
+      disposition: disposition ?? s.disposition,
+      data: {...s.data, ...ok.data},
+    };
+    // Same rule as an ordinary edit (Handbook 310 s.622): a change in the excluded variances needs the computation sheet accepted again.
+    if (
+      s.case_type === 'Active' &&
+      next.data.cmp2 &&
+      s.data.compReviewed &&
+      excludedKey(next.data.findings) !== excludedKey(s.data.findings)
+    )
+      next.data.compReviewed = false;
+    // The checks Determination ran, and the evaluator and Z3 agreement, run again on the changed case.
+    const V =
+      s.case_type === 'Negative' ? null : (await this.decided(next)).result;
+    if (V) this.requireTolerance(V, next.sample_month);
+    const open = [
+      ...this.determinationItems(next, V),
+      ...fileAssemblyItems(next.data),
+    ].filter(i => !i.ok);
+    if (open.length)
+      throw new DomainError(
+        'checks_failed',
+        'The change would leave the review incomplete, so nothing was saved. Fix the items listed, or ask the supervisor to return the case to the reviewer.',
+        409,
+        open,
+      );
+    this.hist(
+      next.data,
+      p,
+      `Second-party review changed: ${changes.map(c => (c.item === 'disposition' ? DISPOSITION_LABEL : fieldLabel(c.item))).join(', ')}`,
+    );
+    const after = await this.db.transaction(async tx => {
+      const v = await this.save(
+        id,
+        next.data,
+        disposition === undefined ? {} : {disposition},
+        expectedVersion,
+        tx,
+      );
+      await record(tx, v);
+      return v;
+    });
+    await this.notify(id);
+    return after;
+  }
+
+  /**
+   * For each case id given, whether the review was found in error, counted as the payment error rate counts it (item 8 of 4, or an amount over the tolerance; 7 CFR 275.12(f)).
+   * Only a complete Active review that has reached supervisory review has a result; every other id is missing from the answer, and a null means FNA has not published the tolerance.
+   * Run by the report service, which has checked access; it returns no more than a yes or no for each case.
+   */
+  async foundInError(ids: string[]): Promise<Map<string, boolean | null>> {
+    const out = new Map<string, boolean | null>();
+    if (!ids.length) return out;
+    const rows = await q<CaseRow>(
+      this.db,
+      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.id = ANY($2::text[]) AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$3 AND c.disposition=$4`,
+      [this.cfg.agencyId, ids, this.marks.supervisory_review, DISP_COMPLETE],
+    );
+    for (const row of rows) {
+      const f = this.reviewFacts(this.shape(row));
+      out.set(row.id, f.rated ? f.over + f.under > 0 : null);
+    }
+    return out;
   }
 
   // ---------- contact log and draft letters (Handbook field investigation) ----------
@@ -2802,6 +2991,26 @@ export class CaseService {
         dec.reason,
         dec.needsStepUp ? 401 : 403,
       );
+    }
+    // FNS Handbook 310 s.154.6 review: the person who recorded the second-party review of this case does not also clear it.
+    const second = await one(
+      this.db,
+      'SELECT 1 AS yes FROM second_party_reviews WHERE case_id=$1 AND agency_id=$2 AND reviewer_id=$3 LIMIT 1',
+      [id, this.cfg.agencyId, p.id],
+    );
+    if (second) {
+      const why =
+        'You recorded the second-party review of this case, so another supervisor must clear it or return it.';
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'case.clearance',
+        resourceType: 'case',
+        resourceId: id,
+        outcome: 'deny',
+        detail: {reason: why, rule: 'second-party-reviewer-is-not-clearer'},
+      });
+      throw new DomainError('forbidden', why, 403);
     }
     const s = this.shape(r);
     const cl = this.cfg.workflow.supervisoryReview;

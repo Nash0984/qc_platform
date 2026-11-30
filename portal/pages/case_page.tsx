@@ -12,7 +12,7 @@
  * @see QC PM 09-02
  * @remarks
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
- * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; reopening a cleared, unreleased case needs case:reopen with step-up and a reason; the regional panel needs regional:record. The server enforces these.
+ * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; reopening a cleared, unreleased case needs case:reopen with step-up and a reason; the regional panel needs regional:record; recording a second-party review needs case:second_party_review. The server enforces these.
  */
 import {
   allowedNatures,
@@ -93,6 +93,7 @@ import {cn} from '@/lib/utils';
 import {merge3} from '@/lib/save_merge';
 import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
 import RegionalRecordRequests from '@/components/app/case/regional_record_requests';
+import SecondPartyReview from '@/components/app/case/second_party_review';
 import {LanguagePanel} from '@/pages/case_language';
 import {PeoplePanel} from '@/pages/people';
 import {SecondLookCasePanel} from '@/pages/second_look_case_panel';
@@ -1414,6 +1415,7 @@ export default function CasePage({
             <RegionalPanel id={id} released={s.stage >= marks().released} />
           )}
           <RegionalRecordRequests id={id} />
+          <SecondPartyReview id={id} />
         </TabsContent>
 
         <TabsContent value="field" className="space-y-4">
