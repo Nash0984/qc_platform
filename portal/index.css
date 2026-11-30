@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
  * SPDX-License-Identifier: LicenseRef-Proprietary
  *
- * @file The web app's global styles: the USWDS stylesheet and Tailwind in one cascade order, Tailwind's color, size and motion names, and the color tokens every screen uses: raw USWDS values, their meanings, and fixed workspace chrome colors (docs/DESIGN_TOKENS.md, docs/CONVENTIONS.md). Tailwind's default color palette is off.
+ * @file The web app's global styles: the USWDS stylesheet and Tailwind in one cascade order, Tailwind's color, size and motion names, and the color tokens every screen uses: raw USWDS values, their meanings, and fixed workspace chrome colors, here as the QC Standard first-paint values (docs/DESIGN_TOKENS.md, docs/CONVENTIONS.md). Tailwind's default color palette is off.
  * @module index
  * @remarks
  * Data handled: none.
@@ -96,7 +96,10 @@
 }
 
 @layer base {
-  /* Colors are U.S. Web Design System (USWDS) theme and state tokens; see docs/DESIGN_TOKENS.md for the mapping. */
+  /* Colors are U.S. Web Design System (USWDS) theme and state tokens; see docs/DESIGN_TOKENS.md for the mapping.
+     These are the QC Standard values, kept here so the first paint is themed before a theme file loads. The same values
+     are in portal/design-systems/qc-standard.css, which is the theme file; every theme defines the tokens in
+     THEME_TOKENS (shared/design_systems.ts), and test/design_theme_contract.test.ts fails when the two copies differ. */
   :root {
     /* LAYER 1 - raw USWDS values. A state that re-brands the product changes only this layer, then every pair in
        docs/DESIGN_TOKENS.md is checked again. */
@@ -472,7 +475,7 @@
   }
   /* Hint text in fields: the muted text color, 9.6:1 on white (WCAG 2.1 SC 1.4.3 asks 4.5:1). Tailwind 4's preflight would mix it to half the text color. */
   ::placeholder {
-    color: var(--color-muted-foreground);
+    color: var(--color-text-muted);
     opacity: 1;
   }
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
