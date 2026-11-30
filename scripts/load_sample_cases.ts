@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fills the public sandbox with invented sample cases on each start: the SNAP rule records from settings/rules, four public demo sign-ins (QC manager, QC director, QC reviewer and policy staff) and three more reviewers nobody can sign in as, nine months of finished reviews, open work in the QC manager's unit, two open corrective action plans, and a check of the Extra check list run. It refuses to run for any agency but the training one, and in production.
+ * @file Fills the public sandbox with invented sample cases on each start: the SNAP rule records from settings/rules, four public demo sign-ins (QC manager, QC director, QC reviewer and policy staff) and three more reviewers nobody can sign in as, nine months of finished reviews, open work in the QC manager's unit, two open corrective action plans, and a check of the Extra check list run, then records the rows it made as the state a scheduled reset restores. It refuses to run for any agency but the training one, and in production.
  * @module scripts/load_sample_cases
  * @see docs/TRAINING_ENVIRONMENT.md; 7 CFR 275.12; 7 CFR 275.23
  * @remarks
- * Data handled: invented households (a head-of-household label, a street address, income and shelter amounts) in the training database only. It sends no mail or text, drafts no upload file and loads no real data. The demo password is public by design.
- * Access: sets up the database as the migration login (DATABASE_URL_DIRECT, when set) and loads under the database login in DATABASE_URL, the agency's app login on hosted Postgres; it acts through the case, sample, corrective action and sign-in services as the demo QC manager, the demo QC director, the demo QC reviewer and a loader service account (permissions used: intake:write, case:assign, case:clear, case:return, sample:manage, ca:write).
+ * Data handled: invented households (a head-of-household label, a street address, income and shelter amounts) in the training database only. It sends no mail or text, drafts no upload file and loads no real data. It also copies the sample users (with their password hashes), cases and related rows into sample_reset_rows. The demo password is public by design.
+ * Access: sets up the database as the migration login (DATABASE_URL_DIRECT, when set) and loads under the database login in DATABASE_URL, the agency's app login on hosted Postgres; it acts through the case, sample, corrective action and sign-in services as the demo QC manager, the demo QC director, the demo QC reviewer and a loader service account (permissions used: intake:write, case:assign, case:clear, case:return, sample:manage, ca:write). With --record-current it only records the sample rows now in the database, and refuses when any other user exists.
  */
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -34,6 +34,10 @@ import {scanForProductionIdentifiers} from '../server/domain/ops.js';
 import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
 import type {Principal} from '../server/policy/permissions.js';
 import type {QcRules} from '../server/domain/qc_rules.js';
+import {
+  recordSampleRows,
+  type SampleIdentity,
+} from '../server/domain/sample_reset.js';
 import {SampleService} from '../server/domain/sample_service.js';
 import {agencySecondLookDir} from '../server/domain/second_look_rules.js';
 import {
@@ -91,6 +95,22 @@ const COUNTY_OFFICES = [
 ];
 const LOADER_ACCOUNT = 'sandbox_loader@example.invalid';
 const LOADER_JOB = 'job:sandbox_load';
+
+/** Every account the loader makes, and the only roles they hold. The scheduled reset records these and nothing else. */
+export const SAMPLE_IDENTITY: SampleIdentity = {
+  emails: [
+    ...DEMO_SIGN_INS.map(s => s.email),
+    ...REVIEWERS.map(r => r.email),
+    LOADER_ACCOUNT,
+  ],
+  roles: [
+    ...new Set([
+      ...DEMO_SIGN_INS.flatMap(s => s.roles),
+      'qc_reviewer',
+      'service_adapter',
+    ]),
+  ],
+};
 
 /** Finished sample months, oldest first: how many cases each had and how many of them had an error above the tolerance or a smaller variance below it. The rates differ from month to month so the forecast has something to learn from. */
 const MONTH_PLAN = [
@@ -692,6 +712,8 @@ export async function loadSampleCases(
   }
   await openCorrectiveActions(w, directorId, managerP, today);
   const secondLook = await tryExtraCheckRun(w, months.at(-1)!);
+  // The rows now in place are the state a scheduled reset restores (docs/TRAINING_ENVIRONMENT.md, "Scheduled reset").
+  await recordSampleRows(w.db, w.cfg.agencyId, SAMPLE_IDENTITY);
   return summarize(w, false, secondLook);
 }
 
@@ -744,6 +766,13 @@ async function main() {
       logger: false,
     });
     try {
+      if (process.argv.includes('--record-current')) {
+        const r = await recordSampleRows(db, cfg.agencyId, SAMPLE_IDENTITY);
+        console.log(
+          `Recorded ${r.rows} sample rows as the state a scheduled reset restores.`,
+        );
+        return;
+      }
       const s = await loadSampleCases({db, cfg, auth, svc, qc, audit});
       console.log(
         s.alreadyLoaded

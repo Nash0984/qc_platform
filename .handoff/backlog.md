@@ -23,6 +23,8 @@ Every open work item for qc_platform: defects found outside the file being chang
 - [Closed 2026-11-02: lock holds zod 4.6.7 and ip-address 10.7.5] `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reported `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5).
 
 - [P7] `server/db/client.ts:256`: the embedded database (PGlite 0.5) holds about 537 MB resident with the sample cases loaded and about 700 MB while it creates a new data folder, so a 512 MB host runs the server only on a Postgres server (`DATABASE_URL`, 295 MB). Decide the sandbox host before launch. Found 2026-11-30.
+- [P7] `server/domain/sample_reset.ts` (`restore`): a visitor who clears or releases an open sample case locks it (`cases_protect_findings`, `server/db/schema.sql:468`), so the scheduled reset cannot reopen it and open work shrinks over time. Add a top-up that loads replacement open cases with new review numbers, or rebuild the sandbox database. Found 2026-11-30.
+- [P7] `server/domain/sample_reset.ts` (`restore`): rows that point at a sample case or user without a foreign key (soft ids such as alert case ids) are not removed by the reset. Found 2026-11-30.
 
 ## Docs and copy
 
@@ -327,6 +329,8 @@ The owner wants one design system on every screen: USWDS 3 as the one component 
 
 - [P4] scripts/db_login.ts:84 (`if (!found)`): an existing login keeps its password; the script has no way to rotate it (no ALTER ROLE path), so a rotation on Neon needs the console or a manual ALTER ROLE with a plaintext password. Found 2026-11-30.
 - [P4] test/hosted_postgres_setup.test.ts: runs only on a throwaway server it starts (QCP_PG_BIN or pg_config). Semaphore jobs use TEST_DATABASE_URL, so the test is skipped there unless the image has the Postgres programs. Decide whether CI installs them. Found 2026-11-30.
+- [P3] test/case_eligibility_replay.browser.ts:143: the 'Calculate SNAP eligibility' button is not visible after 'Open case chat to calculate'; fails on origin/main too. Found 2026-11-30.
+- [P3] test/rbac_ui.browser.ts:511: iee_supervisor and iee_worker pages pre-approval and my-findings show no h1 within 12 s (4 failures in a 15-minute run on this branch; Home fallback is unchanged for these roles; not run on origin/main). Found 2026-11-30.
 - [P2] test/case_eligibility_replay.browser.ts:143: the browser test fails at "the case calculation action is visible without expanding optional context" (Calculate SNAP eligibility button not visible) with and without the menu change, Chromium 1243. Found 2026-11-30.
 
 - [P3] shared/contrast.ts:12 (DARK_TEXT_DENOMINATOR 0.0505): the dark-text side of textToneOnAccent divides by 0.0505, which treats the dark text as luminance 0.0005 (black). #1b1b1b has luminance 0.0110, so the choice favors dark text too early on mid-tone accents. Moved unchanged from components/app/shell.tsx; fix with the brand.accent contrast step. Found 2026-11-30.

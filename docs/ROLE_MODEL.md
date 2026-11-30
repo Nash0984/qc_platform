@@ -159,6 +159,8 @@ Four roles set a menu today: `qc_director`, `qc_supervisor`, `qc_reviewer` and `
 - **No access is granted.** `/api/auth/me` returns `menu` beside `pages`. It cuts `main` down to pages the person can already open. A key the person cannot open is dropped.
 - **Two roles.** The first role in the person's role order that has a `menu` decides. With no such role, `menu` is `null`.
 - **Unknown keys.** A key in `main` that is not a page stops the server at start. The message names the role and the key.
+- **Start pages built.** `reviewer` has its page: next step, "My cases" (the reviewer's open cases, returned ones flagged with the supervisor's comment) and "More pages". Code: `portal/components/app/start/reviewer_start.tsx`. `director`, `manager` and `policy` still show the Home page until their pages land.
+- **Tests.** `test/role_menu.test.ts`, `test/reviewer_start.test.ts`.
 - **Menu.** `portal/lib/menu_groups.ts` builds the side menu and the Ctrl+K list. Home and the `main` pages come first with no heading. Every other page is under one group, "More", with its old group names as sub-headings. "More" opens by itself when the open page is inside it. Software-owner pages stay in "Owner workspace". A role without `menu` keeps the old groups. Home keeps a "More pages" list of every page the person may open.
 - **Tests.** `test/role_menu.test.ts` and `test/menu_groups.test.ts`.
 
