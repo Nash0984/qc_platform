@@ -88,6 +88,8 @@ const REGIONAL: Record<string, string> = {
   approved: 'Regional Office approved the review',
   returned: 'Regional Office returned the case',
   disagreement: 'Regional Office disagreed with the finding',
+  records_requested: 'Regional Office asked for case records',
+  records_supplied: 'Agency sent case records to the Regional Office',
 };
 
 /** Case history: every stage move, assignment and Regional Office outcome (who, when, why), with the work log entries that have no matching move, in one dated list. */
