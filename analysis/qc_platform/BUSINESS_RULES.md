@@ -699,7 +699,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.report.records_to_regional_office_days`. Source text: "within 10 days of receipt of a request for such information"
 - Citation: 7 CFR 275.21(b)(3).
 - Source: record `qc.report.records_to_regional_office_days` (`settings/rules/snap-qc-procedure.json:2308`).
-- Test: none.
+- Test: `test/regional_record_requests.test.ts` checks the due date against this record, and that a missing record is refused.
 
 ### REP-13 A case still pending this many days after the sample month ends requires an immediate pending-case report
 

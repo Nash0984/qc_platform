@@ -1669,6 +1669,217 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
+    "/api/cases/{id}/regional-record-requests": {
+      "get": {
+        "operationId": "cases.listRegionalRecordRequests",
+        "summary": "List the Regional Office's requests for case records, with each due date and days left",
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {"type": "string"},
+                      "receivedDate": {
+                        "type": "string",
+                        "description": "The day the agency got the request."
+                      },
+                      "requestText": {
+                        "type": "string",
+                        "description": "What the Regional Office asked for."
+                      },
+                      "notes": {"type": ["string", "null"]},
+                      "dueDate": {
+                        "type": "string",
+                        "description": "The received date plus the days the rule gives."
+                      },
+                      "daysLeft": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Days from today to the due date for an open request, or from the day the records were sent for an answered one. Negative when late."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": ["open", "supplied", "supplied_late", "overdue"]
+                      },
+                      "suppliedDate": {"type": ["string", "null"]},
+                      "suppliedNote": {"type": ["string", "null"]},
+                      "recordedBy": {"type": "string"},
+                      "recordedAt": {"type": "string"},
+                      "answeredBy": {"type": ["string", "null"]},
+                      "answeredAt": {"type": ["string", "null"]}
+                    },
+                    "required": [
+                      "id",
+                      "receivedDate",
+                      "requestText",
+                      "notes",
+                      "dueDate",
+                      "daysLeft",
+                      "status",
+                      "suppliedDate",
+                      "suppliedNote",
+                      "recordedBy",
+                      "recordedAt",
+                      "answeredBy",
+                      "answeredAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      },
+      "post": {
+        "operationId": "cases.recordRegionalRecordRequest",
+        "summary": "Record a Regional Office request for case records; the due date follows from the rule",
+        "tags": ["cases"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "receivedDate": {
+                    "description": "The day the agency got the request (YYYY-MM-DD). Not in the future.",
+                    "type": "string"
+                  },
+                  "requestText": {
+                    "description": "What the Regional Office asked for, 5 to 2000 characters.",
+                    "type": "string"
+                  },
+                  "notes": {
+                    "description": "Optional notes, up to 2000 characters.",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string"},
+                    "dueDate": {"type": "string"}
+                  },
+                  "required": ["id", "dueDate"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/cases/{id}/regional-record-requests/{requestId}/answer": {
+      "post": {
+        "operationId": "cases.answerRegionalRecordRequest",
+        "summary": "Record that the records were sent to the Regional Office; a request takes one answer",
+        "tags": ["cases"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "suppliedDate": {
+                    "description": "The day the records were sent (YYYY-MM-DD). Not before the received date and not in the future.",
+                    "type": "string"
+                  },
+                  "suppliedNote": {
+                    "description": "What was sent and how, 5 to 2000 characters.",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "requestId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["open", "supplied", "supplied_late", "overdue"]
+                    }
+                  },
+                  "required": ["status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
     "/api/break-glass": {
       "get": {
         "tags": ["admin"],
