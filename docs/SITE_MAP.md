@@ -2252,17 +2252,12 @@ Principal kind: **human**. 35 screen entries.
 
 ### Policy staff (`policy_staff`)
 
-Principal kind: **human**. 16 screen entries.
+Principal kind: **human**. 13 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
-
-**Casework**
-
-- Letters: `/#/letters`
-- Language access: `/#/language-access`
 
 **Quality control**
 
@@ -2275,9 +2270,8 @@ Principal kind: **human**. 16 screen entries.
 
 **Policy and guidance**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 

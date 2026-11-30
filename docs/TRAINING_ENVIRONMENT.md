@@ -84,14 +84,16 @@ Run the server with `QCP_STATE` set to the new folder name and `QCP_DB_DIR` set 
 
 ### Sign in
 
-| Sign-in                         | Role                         | Password                    |
-| ------------------------------- | ---------------------------- | --------------------------- |
-| `qc_supervisor@example.invalid` | QC manager (`qc_supervisor`) | `Open-Sandbox-Visitor-2026` |
-| `qc_director@example.invalid`   | QC director (`qc_director`)  | `Open-Sandbox-Visitor-2026` |
+| Sign-in                         | Role                          | Password                    |
+| ------------------------------- | ----------------------------- | --------------------------- |
+| `qc_supervisor@example.invalid` | QC manager (`qc_supervisor`)  | `Open-Sandbox-Visitor-2026` |
+| `qc_director@example.invalid`   | QC director (`qc_director`)   | `Open-Sandbox-Visitor-2026` |
+| `qc_reviewer@example.invalid`   | QC reviewer (`qc_reviewer`)   | `Open-Sandbox-Visitor-2026` |
+| `policy_staff@example.invalid`  | Policy staff (`policy_staff`) | `Open-Sandbox-Visitor-2026` |
 
 The password is the constant `DEMO_PASSWORD` in `scripts/load_sample_cases.ts`. It is the only place that holds it. After the password, the site asks each visitor to register a passkey, because the agency sign-in rules still apply.
 
-Four reviewers work in the manager's unit. They have a random password that nobody keeps, so nobody can sign in as them. A service account named "Sample case extract" delivers the cases, as the eligibility system extract would. It cannot sign in.
+Four reviewers work in the manager's unit. One is the public QC reviewer above. The other three have a random password that nobody keeps, so nobody can sign in as them. A service account named "Sample case extract" delivers the cases, as the eligibility system extract would. It cannot sign in.
 
 ### What the sample data holds
 
@@ -105,12 +107,15 @@ Reviews older than the open months are written already finished. Running each on
 
 ### Roles and what they cannot do
 
-The sandbox uses four existing roles from `settings/policy/base.json`: `qc_supervisor`, `qc_director`, `qc_reviewer` and the delivery role `service_adapter`. None of them can manage user accounts, grant roles or read or verify the audit log. A test (`test/sample_case_loader.test.ts`) lists the permissions of each role and fails if one appears that it does not expect.
+The sandbox uses five roles from `settings/policy/base.json`: `qc_supervisor`, `qc_director`, `qc_reviewer`, `policy_staff` and the delivery role `service_adapter`. None of them can manage user accounts, grant roles or read or verify the audit log. None can change settings. Only the director can read settings and propose a parameter change, and a proposal changes nothing until someone else approves it. A test (`test/sample_case_loader.test.ts`) lists the permissions of each role and fails if one appears that it does not expect.
 
 - The QC manager can still manage letter languages, hearing options, document retention schedules and training modules for the agency.
 - The QC director holds five configuration and access permissions: `config:read`, `param:propose`, `access:read`, `access:approve` and `breakglass:approve`. They let the director read settings, propose a parameter change, and approve access requests. The `qc_director` role is a privileged role in `settings/policy/base.json`.
 
-The role `policy_staff` is not loaded. It can write, and it holds `config:read` and `param:propose`. Nobody here holds the software owner, system administrator or security roles.
+- The QC reviewer works the cases assigned to them: reading, field work, findings, notes and documents, and the Extra check list review. The sign-in owns assigned cases, returned cases and some finished reviews, so a visitor sees real work. The reviewer cannot clear, return, reassign or reopen a case, and holds no user, settings, access, audit log or operations permission.
+- Policy staff is read only in this agency. The role in `settings/policy/base.json` can also propose a parameter change and write letters, training and corrective action plans. The file `settings/agencies/training/policy.json` replaces that list with four reads: state analytics, corrective action plans, the Extra check list and the results of the allotment recompute. Policy staff here cannot propose, write, manage or create anything, and cannot read settings. Other agencies keep the full role. The role name and the sign-in id stay `policy_staff`.
+
+Nobody here holds the software owner, system administrator or security roles.
 
 ### Corrective actions
 
