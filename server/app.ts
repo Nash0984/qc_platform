@@ -260,7 +260,10 @@ async function createCoreServices(d: Deps) {
     d.db,
     d.cfg.agencyId,
     d.cfg.softwareOwnership.soloApproval,
+    (err, entry) => app.log.error({err, entry}, 'audit export listener failed'),
   );
+  d.db.onRollbackFailure = err =>
+    app.log.error({err}, 'database rollback failed after another error');
   await new WhiteLabelService(d.db, d.cfg, audit).applySavedSettings();
   // Every refused outbound call made with this app's outboundHosts list is audited (NIST AU-2, AU-12, SC-7), from a request or a scheduled job alike. Another app in the same process audits its own.
   const stopOutboundAudit = onOutboundRefused(d.cfg.outboundHosts, ({host}) => {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock (npm run db:migrate runs them at deploy), in production only checks that every file ran and none changed, and refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
+ * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock (npm run db:migrate runs them at deploy), in production only checks that every file ran and none changed, and refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface. A failed ROLLBACK is added to the error that caused it (a pooled connection is closed) instead of being hidden.
  * @module db/client
  * @remarks
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
@@ -27,6 +27,8 @@ export interface Db extends Queryable {
   exec(sql: string): Promise<unknown>;
   transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T>;
   close(): Promise<void>;
+  /** Set by the server so a failed ROLLBACK goes to the app log. Without it the failure goes to console.error (SQLSTATE only). */
+  onRollbackFailure?: (failure: unknown) => void;
 }
 
 /** The schema files, in order. Before launch the first file is the whole schema and is edited in place; every database is then rebuilt from it. After launch, changes go in new numbered files and an applied file is never edited. */
@@ -217,9 +219,54 @@ async function runFiles(c: MigrationRunner): Promise<void> {
       );
       await c.exec('COMMIT');
     } catch (e) {
-      await c.exec('ROLLBACK').catch(() => {});
+      // Closing is not needed here: `runMigrations` ends its pool after this throws, and `openLocalDb` closes the embedded database.
+      await rollbackAfter(e, () => c.exec('ROLLBACK'));
       throw e;
     }
+  }
+}
+/**
+ * Runs `rollback` after `original` was thrown and keeps `original` as the error the caller sees.
+ * When the rollback itself fails, the failure is added as the `cause` of `original`, so a log shows both and the app's error logger (logErr) hides database message text in it.
+ * When it cannot be added (the error already has a cause, is frozen, or is not an Error), the failure goes to `report`, or to console.error with its SQLSTATE only when no `report` is given.
+ * Returns true when the rollback failed, so a caller can discard the connection. This function closes nothing itself.
+ */
+export async function rollbackAfter(
+  original: unknown,
+  rollback: () => Promise<unknown>,
+  report?: (failure: unknown) => void,
+): Promise<boolean> {
+  try {
+    await rollback();
+    return false;
+  } catch (failure) {
+    if (!addCause(original, failure)) {
+      try {
+        if (report) report(failure);
+        else
+          console.error(
+            'database: ROLLBACK failed after another error:',
+            (failure as {code?: unknown} | null)?.code ??
+              (failure instanceof Error ? failure.name : typeof failure),
+          );
+      } catch {
+        // A failing report must not replace the original error the caller is about to get.
+      }
+    }
+    return true;
+  }
+}
+/** Sets `cause` on `original` to a note that wraps the rollback failure. False when it cannot (not an Error, already has a cause, or frozen). */
+function addCause(original: unknown, failure: unknown): boolean {
+  if (!(original instanceof Error) || original.cause !== undefined)
+    return false;
+  try {
+    original.cause = new Error('The rollback after this error also failed.', {
+      cause: failure,
+    });
+    return true;
+  } catch {
+    return false;
   }
 }
 /** Thrown in production when a schema file has not run in this database. Run `npm run db:migrate` first. */
@@ -297,7 +344,9 @@ const types = {
   },
 };
 
-class PgDb implements Db {
+/** Exported so a test can give it a pool whose connection fails on ROLLBACK. */
+export class PgDb implements Db {
+  onRollbackFailure?: (failure: unknown) => void;
   constructor(private readonly pool: pg.Pool) {}
   async query<T = Record<string, unknown>>(
     sql: string,
@@ -320,16 +369,22 @@ class PgDb implements Db {
         return {rows: r.rows as R[], affectedRows: r.rowCount ?? 0};
       },
     };
+    // A connection whose ROLLBACK failed may still hold the open transaction, so it is closed instead of going back to the pool (node-postgres: release(true) destroys the client).
+    let discard = false;
     try {
       await c.query('BEGIN');
       const out = await fn(tx);
       await c.query('COMMIT');
       return out;
     } catch (e) {
-      await c.query('ROLLBACK').catch(() => {});
+      discard = await rollbackAfter(
+        e,
+        () => c.query('ROLLBACK'),
+        f => this.onRollbackFailure?.(f),
+      );
       throw e;
     } finally {
-      c.release();
+      c.release(discard);
     }
   }
   private closing?: Promise<void>;
