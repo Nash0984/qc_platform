@@ -92,6 +92,7 @@ import {
 import {cn} from '@/lib/utils';
 import {merge3} from '@/lib/save_merge';
 import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
+import RegionalRecordRequests from '@/components/app/case/regional_record_requests';
 import {LanguagePanel} from '@/pages/case_language';
 import {PeoplePanel} from '@/pages/people';
 import {SecondLookCasePanel} from '@/pages/second_look_case_panel';
@@ -1412,6 +1413,7 @@ export default function CasePage({
             has('case:read:state')) && (
             <RegionalPanel id={id} released={s.stage >= marks().released} />
           )}
+          <RegionalRecordRequests id={id} />
         </TabsContent>
 
         <TabsContent value="field" className="space-y-4">
