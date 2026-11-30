@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Landing page: the user's next step (first a case a supervisor returned, with the comment), the open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due, and for the role that decides gate HG-14 (from the settings) the privileged role requests that wait.
+ * @file Landing page: for a role whose settings name a start page (menu.start), that start page, else the user's next step (first a case a supervisor returned, with the comment), the open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due, and for the role that decides gate HG-14 (from the settings) the privileged role requests that wait.
  * @module pages/home
  * @remarks
  * Data handled: The user's first name, household head names in the due-next list, and a supervisor's return comment.
- * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
+ * Access: Any signed-in user; the start page kind comes from /api/auth/me and adds no permission (the reviewer page is in components/app/start); the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
  */
 import {
   dueSoonDays,
@@ -14,7 +14,6 @@ import {
   has,
   hasAny,
   fmtD,
-  daysLeft,
   isOpen,
   isLate,
   isDueSoon,
@@ -22,7 +21,7 @@ import {
   type Case,
   type HitlTask,
 } from '@/lib/api';
-import {TERMS, supervisoryReviewStage, inSentence, plural} from '@/lib/terms';
+import {supervisoryReviewStage, inSentence, plural} from '@/lib/terms';
 import {Button} from '@/components/ui/button';
 import {useApi} from '@/lib/hooks';
 import {
@@ -41,11 +40,10 @@ import {RoleWorkAreas} from '@/components/app/role_work_areas';
 import {RoleResponsibilities} from '@/components/app/role_responsibilities';
 import {useEffect, useState} from 'react';
 import {deadlineNotes, type Note} from '@/pages/notifications';
-import {
-  prioritizeReviewerTasks,
-  reviewerTaskAction,
-  type ReviewerTask,
-} from '@/lib/reviewer_tasks';
+import type {ReviewerTask} from '@/lib/reviewer_tasks';
+import {NextStepCard} from '@/components/app/start/next_step';
+import {nextStep} from '@/lib/next_step';
+import {ReviewerStart} from '@/components/app/start/reviewer_start';
 
 interface OwnerAccessSummary {
   changes: {status: string}[];
@@ -55,7 +53,17 @@ interface OwnerRoleGrant {
   id: string;
 }
 
+/** The start page kinds that have their own page. The others fall back to the Home below until their page lands. */
 export default function Home({go}: {go: (t: string) => void}) {
+  switch (S.me?.menu?.start) {
+    case 'reviewer':
+      return <ReviewerStart go={go} />;
+    default:
+      return <TodayHome go={go} />;
+  }
+}
+
+function TodayHome({go}: {go: (t: string) => void}) {
   const {data, error, loading} = useApi<Case[]>(
     canCases() ? '/api/cases' : null,
   );
@@ -117,95 +125,16 @@ export default function Home({go}: {go: (t: string) => void}) {
   const late = open.filter(isLate).length;
   const soon = open.filter(isDueSoon).length;
   const waiting = supervisoryReviewQueue(tasks.data ?? [], data ?? []).length;
-  const mine = open
-    .filter(c => c.reviewerId === S.me!.user!.id)
-    .sort((a, b) => a.due.localeCompare(b.due));
-  const step = nextStep();
-  function nextStep(): {
-    text: string;
-    why: string;
-    label: string;
-    to: string;
-  } | null {
-    const back = mine.find(c => c.returnComment);
-    if (has('case:work:assigned') && back)
-      return {
-        text: `A supervisor returned ${back.head} to you`,
-        why: `${back.reviewNo}. The supervisor wrote: "${back.returnComment}" Make the changes, then send it to ${inSentence(supervisoryReviewStage())} again.`,
-        label: 'Open the case',
-        to: `/case/${back.id}?from=workspace`,
-      };
-    const task = prioritizeReviewerTasks(work.data ?? [])[0];
-    if (task) {
-      const d = daysLeft(task.due);
-      const action = reviewerTaskAction(task);
-      return {
-        text: `${task.label} — ${task.head}`,
-        why: `${task.reviewNo}. ${task.status}. ${task.dueFrom === 'task' ? 'Task' : 'Case'} due ${fmtD(task.due)}. ${d < 0 ? `${plural(-d, 'day')} overdue.` : d === 0 ? 'Due today.' : `Due in ${plural(d, 'day')}.`}`,
-        label: action.label,
-        to: `${action.to}&from=workspace`,
-      };
-    }
-    if (has('case:work:assigned') && mine[0]) {
-      const d = daysLeft(mine[0].due);
-      return {
-        text: `Continue ${mine[0].head}`,
-        why: `${mine[0].reviewNo} is at ${mine[0].stageName}. ${d < 0 ? `It is ${plural(-d, 'day')} past the limit.` : d === 0 ? 'It is due today.' : `It is due in ${plural(d, 'day')}.`}`,
-        label: 'Open the case',
-        to: `/case/${mine[0].id}?from=workspace`,
-      };
-    }
-    const asks = grants.data?.length ?? 0;
-    if (asks)
-      return {
-        text:
-          isOwner && !S.me?.softwareOwner?.soloApproval
-            ? `${asks} privileged role ${asks === 1 ? 'request awaits' : 'requests await'} independent approval`
-            : `${asks} privileged role ${asks === 1 ? 'request is' : 'requests are'} waiting for your decision`,
-        why:
-          isOwner && !S.me?.softwareOwner?.soloApproval
-            ? 'You can review request status. The required independent approver must decide; solo approval is not enabled.'
-            : 'An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.',
-        label: 'Open security notices',
-        to: '/security-notices',
-      };
-    if (has('case:clear') && waiting)
-      return {
-        text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${inSentence(supervisoryReviewStage())}`,
-        why: `A supervisor must clear each case before it goes in the ${TERMS.uploadFile}.`,
-        label: `Open ${inSentence(supervisoryReviewStage())}`,
-        to: '/review',
-      };
-    if (late)
-      return {
-        text: `${late} ${late === 1 ? 'case is' : 'cases are'} past the ${S.ref!.dispositionDays}-day limit`,
-        why: 'Late cases are counted against timeliness.',
-        label: 'See late cases',
-        to: '/timeliness',
-      };
-    if (hasAny('sample:manage'))
-      return {
-        text: 'Check the QA reviews',
-        why: 'QA reviews check cases that were not drawn for the QC sample.',
-        label: 'Open QA reviews',
-        to: '/qa-reviews',
-      };
-    if (canRules && changes.data?.length)
-      return {
-        text: `${changes.data.length} rule ${changes.data.length === 1 ? 'change is' : 'changes are'} waiting for a decision`,
-        why: 'Each change needs a reason and a source before it takes effect.',
-        label: 'Open rule changes',
-        to: '/rules',
-      };
-    if (canCases() && soon)
-      return {
-        text: `${soon} ${soon === 1 ? 'case is' : 'cases are'} due within ${plural(dueSoonDays(), 'day')}`,
-        why: 'Start with the earliest due date.',
-        label: 'See open cases',
-        to: '/cases',
-      };
-    return null;
-  }
+  const step = nextStep({
+    open,
+    work: work.data ?? [],
+    roleRequests: grants.data?.length ?? 0,
+    isOwner,
+    waiting,
+    canRules,
+    canCases: canCases(),
+    ruleChanges: changes.data?.length ?? 0,
+  });
   return (
     <>
       <PageHead
@@ -226,22 +155,7 @@ export default function Home({go}: {go: (t: string) => void}) {
           onNavigate={go}
         />
       )}
-      {step ? (
-        <section aria-labelledby="next-step" className="usa-summary-box mb-6">
-          <div className="usa-summary-box__body">
-            <h2 id="next-step" className="usa-summary-box__heading">
-              Your next step
-            </h2>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="m-0 font-medium">{step.text}</p>
-                <p className="m-0 text-sm text-muted-foreground">{step.why}</p>
-              </div>
-              <Button onClick={() => go(step.to)}>{step.label}</Button>
-            </div>
-          </div>
-        </section>
-      ) : null}
+      <NextStepCard step={step} go={go} />
       <RoleResponsibilities
         roleIds={S.me?.user?.roles}
         definitions={how.data?.roles}
