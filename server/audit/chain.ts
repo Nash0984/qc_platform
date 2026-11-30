@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Append-only audit log in which every row commits to the previous one by SHA-256, with a verifier that recomputes the chain.
+ * @file Append-only audit log in which every row commits to the previous one by SHA-256, with a verifier that recomputes the chain. A failed audit write reaches the caller as a rejection; a failed export listener never stops the write, but is counted and reported through an optional callback.
  * @module audit/chain
  * @see DE-6.2 (docs/TEST_MAP.md)
  * @remarks
@@ -75,12 +75,24 @@ export class Audit {
     rid: string;
     outcome: string;
   }) => void)[] = [];
+  private listenerFailureCount = 0;
+  /**
+   * @param onListenerError Called with the thrown value and the entry's action and outcome when an export listener throws after the entry is written. The server logs it. It never receives the actor or the detail.
+   */
   constructor(
     private db: Db,
     private agencyId: string,
     private soloOwnerMode = false,
+    private onListenerError?: (
+      err: unknown,
+      entry: {action: string; outcome: string},
+    ) => void,
   ) {}
-  /** Called after each entry is safely written. A listener that throws never affects the audit write. */
+  /** How many times an export listener has thrown since this instance started. A non-zero value means a SIEM or alert feed missed an entry that the log itself holds. */
+  get listenerFailures(): number {
+    return this.listenerFailureCount;
+  }
+  /** Called after each entry is safely written. A listener that throws never affects the audit write; the failure is counted (`listenerFailures`) and reported to `onListenerError`. */
   subscribe(
     fn: (r: {
       ts: string;
@@ -159,8 +171,17 @@ export class Audit {
         for (const l of this.listeners) {
           try {
             l(rec);
-          } catch {
-            /* exporting must never break auditing */
+          } catch (err) {
+            // Exporting must never break auditing, but a missed export is counted and reported.
+            this.listenerFailureCount++;
+            try {
+              this.onListenerError?.(err, {
+                action: rec.action,
+                outcome: rec.outcome,
+              });
+            } catch {
+              // The report itself failed; the count above still records the miss.
+            }
           }
         }
       },
@@ -178,6 +199,7 @@ export class Audit {
     };
     // Appends from this process queue up, so a burst holds one connection at a time instead of many waiting on the lock.
     const next: Promise<void> = this.chain.then(run, run);
+    // Only the queue ignores a failed write, so the next append still runs. The caller gets `next` itself and sees the rejection (test/audit.chain.test.ts).
     this.chain = next.catch(() => undefined);
     return next;
   }
