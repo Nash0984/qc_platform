@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Home-page links to the screens the signed-in human may open, grouped by the server's page registry.
+ * @file Home-page links to the screens the signed-in human may open, grouped by the server's page registry. For a role with a short menu the section is titled "More pages".
  * @module components/app/role_work_areas
  * @remarks
  * Data handled: role-authorized screen names and paths only; no case data.
@@ -15,9 +15,12 @@ import {roleWorkAreas} from '@/lib/role_work_areas';
 export function RoleWorkAreas({
   kind,
   pages,
+  shortMenu = false,
 }: {
   kind?: string;
   pages?: Me['pages'];
+  /** The role has a short menu: this list is its "More pages" section. */
+  shortMenu?: boolean;
 }) {
   const areas = roleWorkAreas(kind, pages);
   if (!areas.length) return null;
@@ -25,11 +28,12 @@ export function RoleWorkAreas({
   return (
     <section aria-labelledby="role-work-areas-heading" className="mb-6">
       <h2 id="role-work-areas-heading" className="mb-1 text-xl font-bold">
-        Your work areas
+        {shortMenu ? 'More pages' : 'Your work areas'}
       </h2>
       <p className="mb-3 text-sm text-muted-foreground">
-        These links match the pages available to your account. Your next step,
-        when shown above, points to work that needs attention now.
+        {shortMenu
+          ? 'Every page you can open, by area. The side menu shows your main tasks first.'
+          : 'These links match the pages available to your account. Your next step, when shown above, points to work that needs attention now.'}
       </p>
       <nav aria-label="Available work areas">
         <ul className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
