@@ -4,7 +4,7 @@ description: 'The color, type and shared-part rules the web app follows, with co
 
 # Design tokens
 
-The default design is QC Standard. Its tokens live in `portal/index.css`. It uses the U.S. Web Design System (USWDS) 3.14.0 precompiled CSS and Public Sans. A dark theme is not built.
+The default design is QC Standard. Its theme file is `portal/design-systems/qc-standard.css`. `portal/index.css` keeps the same values, so the first paint is themed before the theme file loads. It uses the U.S. Web Design System (USWDS) 3.14.0 precompiled CSS and Public Sans. A dark theme is not built.
 
 ## Installing an agency-selectable design
 
@@ -25,6 +25,17 @@ The tokens have two layers, and a third group of fixed colors.
 The older shadcn-style names point at layer 2, so existing classes keep working. The names are `--primary`, `--foreground`, `--muted-foreground`, `--ok`, `--warn`, `--bad`, `--info`, `--rail`, `--ring`, `--input` and `--border`. The `@theme inline` block in `portal/index.css` maps each one to a Tailwind color name, and Tailwind 4 adds the opacity for classes such as `bg-primary/10`.
 
 To change what a color means, change the layer 2 token. Components stay the same.
+
+## Theme contract
+
+Each design system is a theme: one file, `portal/design-systems/<id>.css`, that defines every token in `THEME_TOKENS` (`shared/design_systems.ts`). The list holds the two font names, `--radius`, the layer 1 values, the layer 2 meanings and the layer 2b fixed colors. A theme that leaves one out would show QC Standard's value in that spot, so the build fails and names the theme and the missing tokens. To add a theme:
+
+1. Add the ID, name and description to `shared/design_systems.ts`.
+2. Copy `portal/design-systems/qc-standard.css` to `portal/design-systems/<id>.css`. Change the selector to `:root[data-design-system='<id>']` and the header to describe the new theme.
+3. Change the values. Keep every token. Add rules for shared parts below the token block only if the design needs them.
+4. Run `node --import tsx --test test/design_theme_contract.test.ts` and `npm run build`. The test checks that every token is defined and that these pairs pass WCAG 2.2 AA: text on surface, muted text on surface and on the subtle surface, link on surface, text on the action color (rest and hover), and focus ring on surface (3 to 1).
+
+A pair that fails today goes in `KNOWN_GAPS` in the test with its ratio. That list may only get shorter. It is empty now. When you add a token, add it to `THEME_TOKENS`, `portal/index.css` and every theme file; the test fails until all three agree.
 
 ## Type
 
