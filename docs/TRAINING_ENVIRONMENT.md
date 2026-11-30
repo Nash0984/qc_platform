@@ -1,5 +1,5 @@
 ---
-description: 'Shows how to start a training deployment that holds only synthetic data, and the checks that keep it apart from real cases.'
+description: 'Shows how to start a training deployment that holds only fictional data, and the checks that keep it apart from real cases.'
 ---
 
 # Training environment
@@ -41,7 +41,7 @@ flowchart TD
 - On the first start, the server records the environment and the agency id in the database table `deployment_marker`. A later start with a different environment or agency id fails with a message that names both. The check is `assertDeployment` in `server/domain/ops.ts`.
 - The same check fails the start if the users, cases or audit log hold rows for another agency.
 - A production deployment refuses `auth.localSignIn` set to `demo`. `server/config.ts` holds this check.
-- Every page shows a banner that begins "Training environment. Synthetic cases only." The banner is in `portal/components/app/shell.tsx`.
+- Every page shows a banner that reads "Training environment" and "Fictional cases only". A test deployment reads "Test environment" and the same second line. The banner is in `portal/components/app/shell.tsx`.
 - The list of open decisions shows an item "Live system". The note says the system is set up for training and not for live work (`server/domain/deployment.ts`).
 
 ## Scan for real data

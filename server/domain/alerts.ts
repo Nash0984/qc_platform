@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate fair-hearing and arbitration deadline rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and the daily summary email. Emails go through the deployment's one message sender with staff subject lines; household rules (consent, quiet hours, STOP) never apply to them. All actions are logged.
+ * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate fair-hearing, arbitration deadline and Regional Office records request rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and the daily summary email. Emails go through the deployment's one message sender with staff subject lines; household rules (consent, quiet hours, STOP) never apply to them. All actions are logged.
  * @module domain/alerts
  * @see DE-3; DE-3.2; DE-3.3; DE-3.4; X-18.2; X-18.3; X-19.2
  * @remarks
@@ -43,6 +43,7 @@ const Trigger = z.enum([
   'training_refresher',
   'model_accuracy',
   'dispute_arbitration_due',
+  'regional_records_due',
 ]);
 /** Who an alert goes to. `decider` is anyone who can decide a rule change (the directors); it is used for policy manual changes. For a corrective action plan, `owner` is the plan's owner and `supervisor` is the owner's supervisor; for an office, `supervisor` means the office's plan writers. */
 const Recipient = z.enum([
@@ -64,6 +65,7 @@ const NEEDS_THRESHOLD: readonly string[] = [
   'hearing_compliance_due',
   'qa_correction_due',
   'dispute_arbitration_due',
+  'regional_records_due',
 ];
 const isOfficeTrigger = (t: string) =>
   t === 'office_case_error_rate' || t === 'office_dollar_error_rate';
@@ -248,7 +250,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -503,7 +506,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number;
       recipients: string[];
       channels: string[];
@@ -562,6 +566,7 @@ export class AlertService {
     created += await this.evaluatePlans(today);
     created += await this.evaluateHearings(today);
     created += await this.evaluateDisputes(today);
+    created += await this.evaluateRegionalRecords(today);
     created += await this.evaluateQaCorrections(today);
     created += await this.evaluateOffices();
     // Close alerts for cases that have been transmitted: the reason no longer applies.
@@ -600,7 +605,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -684,7 +690,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number;
       recipients: string[];
       channels: string[];
@@ -763,7 +770,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -814,7 +822,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number;
       recipients: string[];
       channels: string[];
@@ -938,6 +947,51 @@ export class AlertService {
     return n;
   }
 
+  /** The case reviewer (or the people the rule names) is told when a Regional Office request for case records is near its due date or late. The rule's threshold is the days before the due date. One alert covers a case: it names the soonest open request and how many are open. It resolves when the case has no open request. */
+  private async evaluateRegionalRecords(today: string): Promise<number> {
+    const rules = await q<RuleToRaise & {threshold: number}>(
+      this.db,
+      "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger='regional_records_due'",
+      [this.cfg.agencyId],
+    );
+    let n = 0;
+    if (rules.length) {
+      const rows = await q<{
+        id: string;
+        review_no: string;
+        reviewer_id: string | null;
+        office: string;
+        due: string;
+        open: number;
+      }>(
+        this.db,
+        "SELECT c.id, c.review_no, c.reviewer_id, c.office, to_char(min(r.due_date),'YYYY-MM-DD') AS due, count(*)::int AS open FROM regional_record_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.supplied_date IS NULL GROUP BY c.id, c.review_no, c.reviewer_id, c.office",
+        [this.cfg.agencyId],
+      );
+      for (const rule of rules)
+        for (const c of rows) {
+          const left = diffDays(c.due, today);
+          if (left > rule.threshold) continue;
+          const what =
+            c.open > 1
+              ? `${c.open} Regional Office requests for case records on case ${c.review_no} are open. The first`
+              : `The Regional Office request for case records on case ${c.review_no}`;
+          n += await this.open(
+            rule,
+            c,
+            left < 0
+              ? `${what} was due ${-left} day(s) ago.`
+              : `${what} is due in ${left} day(s).`,
+          );
+        }
+    }
+    await this.db.query(
+      "UPDATE alerts a SET status='resolved', resolved_at=now() FROM alert_rules r WHERE a.rule_id=r.id AND r.trigger='regional_records_due' AND a.subject_kind='case' AND a.agency_id=$1 AND a.resolved_at IS NULL AND NOT EXISTS (SELECT 1 FROM regional_record_requests q WHERE q.agency_id=a.agency_id AND q.case_id=a.case_id AND q.supplied_date IS NULL)",
+      [this.cfg.agencyId],
+    );
+    return n;
+  }
+
   /** Draws up a draft corrective action plan for an office that is over a line, unless it already has a live plan for that rule.
    *  The draft has no owner and no due date: the State's people set those, and the plan is theirs to submit. */
   private async draftPlan(
@@ -1006,7 +1060,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number;
       recipients: string[];
       channels: string[];
@@ -1095,7 +1150,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -1144,7 +1200,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -1199,7 +1256,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -1252,7 +1310,8 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
-        | 'dispute_arbitration_due';
+        | 'dispute_arbitration_due'
+        | 'regional_records_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
