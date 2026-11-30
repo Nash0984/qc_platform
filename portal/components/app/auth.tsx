@@ -518,7 +518,7 @@ export function Auth({onDone}: {onDone: () => void}) {
               alt="QR code for your authenticator app"
               width={176}
               height={176}
-              className="rounded-md border bg-white p-2"
+              className="rounded-md border bg-paper p-2"
             />
             <details className="mt-2 text-sm text-muted-foreground">
               <summary className="min-h-11 cursor-pointer py-2">

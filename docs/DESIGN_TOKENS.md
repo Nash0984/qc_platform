@@ -10,16 +10,17 @@ The default design is QC Standard. Its tokens live in `portal/index.css`. It use
 
 1. Add a stable ID, display name and description to `shared/design_systems.ts`.
 2. Add `portal/design-systems/<id>.css`. Scope selectors to `:root[data-design-system='<id>']`; map the design to the tokens below, including `--design-font-body` and `--design-font-heading` when needed. The package can also style shared components, page layouts, and the public and sign-in frames. Bundle any licensed assets locally. Do not add unscoped selectors or change access, validation, or workflow controls.
-3. Build the app and verify the package at phone, tablet and desktop widths, including visible keyboard focus, readable alert and form states, and contrast in both signed-in and signed-out views. Add the package to the build before letting tenants choose it.
+3. Build the app and verify the package at phone, tablet and desktop widths, including visible keyboard focus, readable alert and form states, and contrast in both signed-in and signed-out views. Set every layer 2b token in the package. Add the package to the build before letting tenants choose it.
 
 An authorized administrator chooses a package in **Administration → Jurisdiction configuration → Design system**. The browser loads only the selected or previewed package. An unsaved preview follows the administrator across staff pages in that browser tab and shows a persistent notice; ending the preview restores the saved package. Public and sign-in pages continue to show the saved package. Saving updates the agency's database and audit log, and other visitors see that saved design the next time they load the app. The agency's identity and existing permission and policy settings stay independent. Harbor is the bundled reference package, not an import from another project.
 
 ## Token layers
 
-The tokens have two layers.
+The tokens have two layers, and a third group of fixed colors.
 
 1. **Layer 1, raw values** (`--uswds-*`). These are USWDS hex values. Nothing in the web app uses them directly.
 2. **Layer 2, meaning** (`--color-*`). They name the job of a color: surface, text, action, error, warning, success, info, focus, border, navigation states, featured surfaces, and page headers. Components use these shared roles rather than keeping their own brand palettes.
+3. **Layer 2b, fixed colors** (`--color-paper`, `--color-scrim`, `--color-rail-*`, `--color-brand-ink` and the others listed in `portal/index.css`). They color the workspace side rail, overlays, the brand block and the page fade. An agency accent color does not change them. Every design package must set each one. Tailwind's own color palette is off, so these tokens and layer 2 are the only color names.
 
 The older shadcn-style names point at layer 2, so existing classes keep working. The names are `--primary`, `--foreground`, `--muted-foreground`, `--ok`, `--warn`, `--bad`, `--info`, `--rail`, `--ring`, `--input` and `--border`. The `@theme inline` block in `portal/index.css` maps each one to a Tailwind color name, and Tailwind 4 adds the opacity for classes such as `bg-primary/10`.
 
