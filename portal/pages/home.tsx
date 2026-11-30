@@ -267,7 +267,11 @@ export default function Home({go}: {go: (t: string) => void}) {
           )}
         </div>
       )}
-      <RoleWorkAreas kind={S.me?.user?.kind} pages={S.me?.pages} />
+      <RoleWorkAreas
+        kind={S.me?.user?.kind}
+        pages={S.me?.pages}
+        shortMenu={!!S.me?.menu}
+      />
       <div className="grid gap-4">
         {seesDeadlines && (
           <Panel
