@@ -18,7 +18,7 @@
         "snippet": "All cases (100 percent) selected in a sample month must be disposed of and the findings released to FNA within 115 days of the end of the sample month.",
         "snippetHash": "d67f349dc3d494d55b4ed4c38580386c58c685a8a1295a8b1a812a81e136b79c",
         "tier": 0,
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -28,7 +28,7 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Days after the end of the sample month to dispose of a review)"
           }
@@ -53,7 +53,7 @@
         "snippet": "A State agency must request arbitration within 20 calendar days of receipt of the regional findings letter. The first day of the 20-day period begins on the day after the day the State agency receives the findings.",
         "snippetHash": "acd0a324d11081cd878220d29edb24e5a4a679ed02652564ec67e4e9be59d0b5",
         "tier": 0,
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -63,7 +63,7 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Days to request arbitration of a regional findings letter)"
           }
@@ -128,7 +128,7 @@
         "snippet": "Juneteenth National Independence Day, June 19. Independence Day, July 4. Labor Day, the first Monday in September. Columbus Day, the second Monday in October.",
         "snippetHash": "c9c5b82d74a58365265e9ab04b7b132898669b81b7f1e94626f17d4e07875a59",
         "tier": 0,
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -138,7 +138,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/5/6103",
             "sha256": "sha256:1012187caad462f84b5efbd15c6b2730b0f0a9e35ba5f4f12c2defda0a3bcfd0",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "5 U.S.C. 6103, Holidays states the requirement recorded in this rule (Federal legal public holidays used to extend a deadline)"
           }
@@ -163,7 +163,7 @@
         "snippet": "These nature codes may be used in any element: Nature code (97) - Change was not required to be reported by the household or acted upon by the State agency based on timeframes and reporting requirements. Nature code (98) - Transcription or computation errors. Nature code (99) - Use this nature code when 97,98, or none of the listed nature codes under an element apply to the error being recorded.",
         "snippetHash": "018e1f78b8ca1d2a8a5332e304c3f7b0412bbf3cfb004edae9750803c9332ef8",
         "tier": 0,
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -173,7 +173,7 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380-1 Quality Control Review Schedule with instructions sets the procedure recorded in this rule (Nature codes valid with any element)"
           }
@@ -207,13 +207,13 @@
             "documentType": "memo",
             "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
             "retrievedAt": "2026-11-08",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule",
             "sha256": "sha256:76be3ef5148bca0ced113e1bb3d96d5ef928840de97ce45ea63f70b33510e427"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
       "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
@@ -244,13 +244,13 @@
             "documentType": "memo",
             "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-alien-eligibility.pdf",
             "retrievedAt": "2026-11-08",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS implementation memo states the end of the quality control exclusion period recorded in this rule",
             "sha256": "sha256:ffbe500f544fe1a55b83c999b1ac0f073b2cdf88464dae25eff4e903818f854f"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
       "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect; a State that put it in effect after this date gets no exclusion (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
@@ -330,12 +330,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "N is the average monthly reviewable caseload during the annual review period. The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
@@ -415,12 +415,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Requires the sampling-plan statement in 275.11(a)(2)(iii). The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
@@ -500,12 +500,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "N is the average monthly negative caseload. The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
@@ -585,12 +585,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Requires the sampling-plan statement in 275.11(a)(2)(iv). The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
@@ -620,12 +620,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Below 20 percent, FNS does not penalize a State that does not adjust its sample size."
@@ -655,12 +655,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -690,12 +690,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Extends automatically if FNS extends the 275.21(b)(2) disposition time frame."
@@ -725,12 +725,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -760,12 +760,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Reviewer must still check whether the household has merely failed rather than refused. Pinpoint paragraph not confirmed; section-level cite."
@@ -795,12 +795,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
@@ -830,12 +830,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Also 30 days from the appeal decision where the following-year liability is not reduced to $0. Pinpoint paragraph not confirmed; section-level cite."
@@ -865,12 +865,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
@@ -900,12 +900,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "The variance exclusion check reads it: the window for qc.variance_excl.new_provision_120_days ends this many days after the required implementation date, or after the State's early start date when the agency setting qcVarianceExclusion.earlyImplementation records the State's written notice to the FNA Regional Office before it started (7 CFR 275.12(d)(2)(vii)(A) and (D))."
@@ -935,12 +935,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -988,12 +988,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. Without conclusive documentation (a list of attempts and why they failed) nothing is excluded."
@@ -1064,7 +1064,7 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           },
@@ -1075,12 +1075,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "graham.oneill@gmail.com, decided 2026-11-08 to follow s.753.2 for a household that applied after the 15th",
+            "reviewedBy": "Graham O'Neill, decided 2026-11-08 to follow s.753.2 for a household that applied after the 15th",
             "role": "defines_procedure",
             "roleExplanation": "Handbook 310 s.753.2 extends the exclusion to the second month's issuance when the household applied after the 15th and was entitled to expedited service and waived verification for both months"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. A residency deficiency, basis-of-issuance computation mistake, participant identification mistake or incorrect expedited income accounting is still included. 7 CFR 275.12(d)(2)(ii) limits the exclusion to the first month; Handbook 310 s.753.2 also applies it to the second month when the household applied after the 15th and got waived verification for both months. The owner decided on 2026-11-08 to follow s.753.2 for that case only."
@@ -1138,12 +1138,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. If the change was reported and the State did not act under 273.12(c) or 273.21(j), the variance is included."
@@ -1192,12 +1192,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. If the household later gives the verification and the State does not redetermine benefits under 273.12(c), the variance is included."
@@ -1241,12 +1241,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. An appropriate Federal source verifies income it pays directly, expenses it bills directly, or circumstances it defines. Timely means the most current information available at the worker's action."
@@ -1294,12 +1294,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis."
@@ -1347,12 +1347,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis."
@@ -1414,12 +1414,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the start: the required date, or the earlier State date when (vii)(A) applies ((vii)(A), (D)). A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days. The exclusion lasts only \"until the case is required to be recertified or acted upon for some other reason\" (7 CFR 275.12(d)(2)(vii)); v.recertified_or_acted_on_since is yes when that happened before the sample month."
@@ -1463,12 +1463,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. Written Federal policy includes regulations, notices, handbooks, category three and four Policy Interpretation Response System memoranda, regional memoranda issued under them, and FNS letters commenting on the State manual."
@@ -1512,12 +1512,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis."
@@ -1547,12 +1547,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -1582,12 +1582,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -1617,12 +1617,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -1652,12 +1652,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -1701,12 +1701,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Contact with the household or a collateral is permitted only when the record cannot verify the action. Unverifiable for the specific reason given means invalid."
@@ -1762,12 +1762,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Needs the alien name, alien status, and either the ASVI Query Verification Number or the annotated INS Form G-845. Value true means the variance is excluded."
@@ -1825,12 +1825,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Late processing alone does not make a case not completed unless FNS approved in advance."
@@ -1874,12 +1874,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "These are in addition to the 275.11(f)(2) reasons."
@@ -1936,12 +1936,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Findings on 380-1 must be substantiated by information recorded on 380."
@@ -1971,12 +1971,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "More frequent if a regular review reveals serious ME deficiencies."
@@ -2006,12 +2006,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2041,12 +2041,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Failure lets FNS select a lower federal subsample. Same 10-day rule in 275.3(d)(3)(i)(A)."
@@ -2076,12 +2076,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Caseload (N) is the State's minimum active sample size per 275.11(b)(1), per (d)(1)(i)(E)."
@@ -2111,12 +2111,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Same floor of 150 in option (iii) at 275.3(d)(1)(i)(B)."
@@ -2151,12 +2151,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2194,12 +2194,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2237,12 +2237,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Regulation leaves N = 500 unaddressed (gap between 'Under 500' and '501 to'); implement as the floor and flag for FNS clarification."
@@ -2272,12 +2272,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Individual household information is safeguarded per FNS disclosure policy."
@@ -2329,12 +2329,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Forms are FNS-380, FNS-380-1 and FNS-245."
@@ -2364,12 +2364,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2399,12 +2399,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Report gives the reason, progress to date and the completion date. Extended with any FNS extension of (b)(2)."
@@ -2453,12 +2453,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Many overdue cases can lead FNS to find the QC system inefficient or ineffective and suspend or disallow federal administrative funds under 7 CFR 276.4."
@@ -2506,12 +2506,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2544,12 +2544,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Technical changes to results after reporting need FNS approval on State request."
@@ -2590,12 +2590,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2625,12 +2625,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Corrections of individual-case errors are not part of the corrective action plan."
@@ -2660,12 +2660,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2695,12 +2695,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2795,12 +2795,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Also covers deficiencies from FNS reviews, GAO or USDA audits or reports on major changes (except isolated cases as indicated by FNS), and underissuances, improper denials, suspensions or terminations caused by State rules, practices or procedures (275.16(b)(3),(5))."
@@ -2830,12 +2830,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2865,12 +2865,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2918,12 +2918,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -2991,12 +2991,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Plan is open-ended and stays in effect until deficiencies are substantially reduced or eliminated. Inclusion of a deficiency in the plan does not prevent an FNS warning under Part 276 (275.17(d))."
@@ -3026,12 +3026,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Removing a deficiency needs written notice to the State agency with documented reasons, and is subject to State agency and FNS review and validation."
@@ -3066,12 +3066,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -3125,12 +3125,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -3164,12 +3164,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Size uses the most current active monthly caseload when the schedule is developed. FNS may require additional on-site reviews for serious problems that could cause substantial dollar or service loss."
@@ -3199,12 +3199,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Approval needs a written request with a justification that less-frequently reviewed areas perform adequately and have few or corrected problems. Until FNS approves, the standard frequency applies."
@@ -3234,12 +3234,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "FNS notifies the minimum program areas at least 90 days before the review year (qc.fns_notice_target_areas_days) and adds national target areas mid-year only for deficiencies of national scope."
@@ -3292,12 +3292,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "FNS has final authority over approval and changes. The request lists geographic coverage, participation (persons and households), certification offices, issuance units, allotment dollars and other relevant information."
@@ -3351,12 +3351,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -3412,12 +3412,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Non-discrimination review indication is optional. Plans are kept in order and given to FNS on request."
@@ -3473,12 +3473,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Findings go promptly to the State office for analysis and corrective action planning."
