@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Code lists (FNS-380-1 and FNS-245), the 7 CFR 275.12(d)(2) variance exclusions with their questions, the item M(b) codes with "00" (not applicable), the 7 CFR 275.13(c)(2) SAVE questions and the 7 CFR 275.13(e)(1) reasons a negative review is not complete, the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
+ * @file Code lists (FNS-380-1, including its household schedule items, and FNS-245), the 7 CFR 275.12(d)(2) variance exclusions with their questions, the item M(b) codes with "00" (not applicable), the 7 CFR 275.13(c)(2) SAVE questions and the 7 CFR 275.13(e)(1) reasons a negative review is not complete, the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
  * @module routes/reference
  * @remarks
  * Data handled: Settings and code lists only; no case or personal data.
@@ -24,6 +24,9 @@ import {
   FIND,
   NAT,
   OCC,
+  SCHEDULE_LIMITS,
+  SCHEDULE_LISTS,
+  SCHEDULE_VALUES,
 } from '../domain/codes.js';
 import {
   NOT_COMPLETE_REASONS,
@@ -87,6 +90,27 @@ export function registerReferenceRoutes(h: Hub): void {
                 .describe(
                   'The two reasons 7 CFR 275.13(e)(1) allows for a negative review that is not complete, by code.',
                 ),
+              SCHEDULE: z
+                .object({
+                  lists: z
+                    .record(z.string(), z.record(z.string(), z.string()))
+                    .describe(
+                      'The FNS-380-1 code lists of the household schedule (items 11 and 21 to 60), by list name, then code.',
+                    ),
+                  limits: z
+                    .record(z.string(), z.number())
+                    .describe(
+                      'The most household members section 4 takes, the most people section 5 takes, and the most income sources each has.',
+                    ),
+                  values: z
+                    .record(z.string(), z.number())
+                    .describe(
+                      'The form values the schedule uses: months for a household not certified, the oldest age, and the resource codes for an amount over $99,998 and an unknown amount.',
+                    ),
+                })
+                .describe(
+                  'The FNS-380-1 household schedule: items 11 and 20 to 67.',
+                ),
             })
             .loose(),
         },
@@ -123,6 +147,11 @@ export function registerReferenceRoutes(h: Hub): void {
       ),
       SAVE_EXCLUSION: SAVE_EXCLUSION_QUESTIONS,
       NOT_COMPLETE_REASONS,
+      SCHEDULE: {
+        lists: SCHEDULE_LISTS,
+        limits: SCHEDULE_LIMITS,
+        values: SCHEDULE_VALUES,
+      },
     }),
   );
 
