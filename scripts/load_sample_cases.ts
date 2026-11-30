@@ -7,7 +7,7 @@
  * @see docs/TRAINING_ENVIRONMENT.md; 7 CFR 275.12; 7 CFR 275.23
  * @remarks
  * Data handled: invented households (a head-of-household label, a street address, income and shelter amounts) in the training database only. It sends no mail or text, drafts no upload file and loads no real data. The demo password is public by design.
- * Access: runs under the database login of the operator who starts the sandbox; it acts through the case, sample, corrective action and sign-in services as the demo QC manager, the demo QC director, the demo QC reviewer and a loader service account (permissions used: intake:write, case:assign, case:clear, case:return, sample:manage, ca:write).
+ * Access: sets up the database as the migration login (DATABASE_URL_DIRECT, when set) and loads under the database login in DATABASE_URL, the agency's app login on hosted Postgres; it acts through the case, sample, corrective action and sign-in services as the demo QC manager, the demo QC director, the demo QC reviewer and a loader service account (permissions used: intake:write, case:assign, case:clear, case:return, sample:manage, ca:write).
  */
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -17,7 +17,7 @@ import type {AuthService} from '../server/auth/service.js';
 import type {Audit} from '../server/audit/chain.js';
 import {loadStateConfig, type AgencyConfig} from '../server/config.js';
 import {configureAgencyDatabase} from '../server/configure_agency.js';
-import {one, openDbFromEnv, type Db} from '../server/db/client.js';
+import {one, openDbFromEnv, openPgDb, type Db} from '../server/db/client.js';
 import {
   calc,
   variance,
@@ -695,13 +695,44 @@ export async function loadSampleCases(
   return summarize(w, false, secondLook);
 }
 
+/**
+ * Opens the database the loader writes to, after setting it up.
+ * On hosted Postgres the two logins do different work. The migration login (DATABASE_URL_DIRECT) owns no table, so it makes the schema and writes the agency settings and nothing else. The app login (DATABASE_URL) holds the table rights, so it loads the cases, as the running server would.
+ * With no DATABASE_URL_DIRECT (the embedded database, or one login that does both) a single connection does both, as before.
+ */
+async function openSandboxDb(
+  env: NodeJS.ProcessEnv,
+  cfg: AgencyConfig,
+): Promise<Db> {
+  if (env.DATABASE_URL && env.DATABASE_URL_DIRECT) {
+    const setup = await openPgDb({
+      url: env.DATABASE_URL_DIRECT,
+      max: 1,
+      production: false,
+    });
+    try {
+      await configureAgencyDatabase(setup, cfg);
+    } finally {
+      await setup.close();
+    }
+    return openDbFromEnv(env, {production: false});
+  }
+  const db = await openDbFromEnv(env, {production: false});
+  try {
+    await configureAgencyDatabase(db, cfg);
+  } catch (e) {
+    await db.close();
+    throw e;
+  }
+  return db;
+}
+
 /** Starts the application's services on the configured database, loads the sample cases and closes. */
 async function main() {
   const cfg = loadStateConfig();
   assertSandboxAllowed(cfg);
-  const db = await openDbFromEnv(process.env, {production: false});
+  const db = await openSandboxDb(process.env, cfg);
   try {
-    await configureAgencyDatabase(db, cfg);
     const key = loadDataKey(cfg.environment);
     const {app, auth, svc, qc, audit} = await buildApp({
       db,
