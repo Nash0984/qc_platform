@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fills the public sandbox with invented sample cases on each start: the SNAP rule records from settings/rules, two public demo sign-ins (QC manager and QC director) and four reviewers nobody can sign in as, nine months of finished reviews, open work in the QC manager's unit, two open corrective action plans, and a check of the Extra check list run. It refuses to run for any agency but the training one, and in production.
+ * @file Fills the public sandbox with invented sample cases on each start: the SNAP rule records from settings/rules, four public demo sign-ins (QC manager, QC director, QC reviewer and policy staff) and three more reviewers nobody can sign in as, nine months of finished reviews, open work in the QC manager's unit, two open corrective action plans, and a check of the Extra check list run. It refuses to run for any agency but the training one, and in production.
  * @module scripts/load_sample_cases
  * @see docs/TRAINING_ENVIRONMENT.md; 7 CFR 275.12; 7 CFR 275.23
  * @remarks
  * Data handled: invented households (a head-of-household label, a street address, income and shelter amounts) in the training database only. It sends no mail or text, drafts no upload file and loads no real data. The demo password is public by design.
- * Access: runs under the database login of the operator who starts the sandbox; it acts through the case, sample, corrective action and sign-in services as the demo QC manager, the demo QC director and a loader service account (permissions used: intake:write, case:assign, case:clear, case:return, sample:manage, ca:write).
+ * Access: runs under the database login of the operator who starts the sandbox; it acts through the case, sample, corrective action and sign-in services as the demo QC manager, the demo QC director, the demo QC reviewer and a loader service account (permissions used: intake:write, case:assign, case:clear, case:return, sample:manage, ca:write).
  */
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -53,7 +53,7 @@ import {installRuleFixture} from '../test/rule_fixture.js';
  */
 export const DEMO_PASSWORD = 'Open-Sandbox-Visitor-2026';
 
-/** The sign-ins that the public may use. Each holds one existing role from settings/policy/base.json; none can change settings, users, the audit log or permissions. */
+/** The sign-ins that the public may use. Each holds one role from the training agency's policy (settings/policy/base.json, with policy_staff narrowed to read only in settings/agencies/training/policy.json); none can change settings, users, the audit log or permissions. Keep the manager first and the director second: the loader finds them by position. */
 export const DEMO_SIGN_INS = [
   {
     email: 'qc_supervisor@example.invalid',
@@ -65,11 +65,20 @@ export const DEMO_SIGN_INS = [
     name: 'Demo QC director',
     roles: ['qc_director'],
   },
+  {
+    email: 'qc_reviewer@example.invalid',
+    name: 'Demo QC reviewer',
+    roles: ['qc_reviewer'],
+  },
+  {
+    email: 'policy_staff@example.invalid',
+    name: 'Demo policy staff',
+    roles: ['policy_staff'],
+  },
 ] as const;
 
-/** The reviewers in the manager's unit. They get a random password that nobody keeps, so nobody can sign in as them. */
+/** The other reviewers in the manager's unit. They get a random password that nobody keeps, so nobody can sign in as them. The fourth reviewer is the public QC reviewer sign-in in DEMO_SIGN_INS. */
 const REVIEWERS = [
-  {email: 'reviewer_one@example.invalid', name: 'Sample reviewer one'},
   {email: 'reviewer_two@example.invalid', name: 'Sample reviewer two'},
   {email: 'reviewer_three@example.invalid', name: 'Sample reviewer three'},
   {email: 'reviewer_four@example.invalid', name: 'Sample reviewer four'},
@@ -565,7 +574,18 @@ export async function loadSampleCases(
     password: DEMO_PASSWORD,
     office: UNIT_OFFICE,
   });
+  // The public QC reviewer comes first, so it owns the assigned and returned open cases and a share of the finished reviews.
   const reviewerIds: string[] = [];
+  const reviewerPublic = DEMO_SIGN_INS[2];
+  reviewerIds.push(
+    await w.auth.createUser({
+      ...reviewerPublic,
+      roles: [...reviewerPublic.roles],
+      password: DEMO_PASSWORD,
+      office: UNIT_OFFICE,
+      supervisorId,
+    }),
+  );
   for (const r of REVIEWERS) {
     reviewerIds.push(
       await w.auth.createUser({
@@ -581,6 +601,13 @@ export async function loadSampleCases(
   const directorId = await w.auth.createUser({
     ...DEMO_SIGN_INS[1],
     roles: [...DEMO_SIGN_INS[1].roles],
+    password: DEMO_PASSWORD,
+    office: UNIT_OFFICE,
+  });
+  const policyPublic = DEMO_SIGN_INS[3];
+  await w.auth.createUser({
+    ...policyPublic,
+    roles: [...policyPublic.roles],
     password: DEMO_PASSWORD,
     office: UNIT_OFFICE,
   });
