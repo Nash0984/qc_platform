@@ -6,20 +6,24 @@
  * @module configure_agency
  * @remarks
  * Data handled: database-login agency mapping, deployment marker, and workflow stage positions only; no users, cases, policy rules, or other business records.
- * Access: trusted operator using the database migration login.
+ * Access: trusted operator using the database migration login, which takes qcp_owner for the length of one transaction (NIST AC-6).
  */
 import type {AgencyConfig} from './config.js';
-import type {Db} from './db/client.js';
+import {setOwnerRole, type Db} from './db/client.js';
 import {configureMigrationAgency} from './db/agency.js';
 import {configureDeploymentMarker} from './domain/ops.js';
 import {configureWorkflowMarks} from './domain/stages.js';
 
-/** Apply only explicit operational configuration, atomically and idempotently. */
+/**
+ * Apply only explicit operational configuration, atomically and idempotently.
+ * The writes run as qcp_owner (SET LOCAL ROLE, as migrations do): the migration login on a hosted database is no superuser and owns no table.
+ */
 export async function configureAgencyDatabase(
   db: Db,
   cfg: AgencyConfig,
 ): Promise<void> {
   await db.transaction(async tx => {
+    await setOwnerRole(tx);
     await configureMigrationAgency(tx, cfg.agencyId);
     await configureWorkflowMarks(tx, cfg);
     await configureDeploymentMarker(tx, cfg);
