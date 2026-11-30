@@ -38,7 +38,7 @@ import {
 import {canCases} from '@/components/app/shell';
 import {RoleWorkAreas} from '@/components/app/role_work_areas';
 import {RoleResponsibilities} from '@/components/app/role_responsibilities';
-import {NextStepCard} from '@/components/app/start/next_step';
+import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
 import {nextStep} from '@/lib/next_step';
 import type {ReviewerTask} from '@/lib/reviewer_tasks';
 import {firstCases, isReturned, myOpenCases} from '@/lib/reviewer_start';
@@ -70,16 +70,20 @@ export function ReviewerStart({go}: {go: (to: string) => void}) {
   const {shown, more} = firstCases(mine);
   const late = mine.filter(isLate).length;
   const soon = mine.filter(isDueSoon).length;
-  const step = nextStep({
-    open: mine,
-    work: work.data ?? [],
-    roleRequests: 0,
-    isOwner: false,
-    waiting: supervisoryReviewQueue(tasks.data ?? [], cases.data ?? []).length,
-    canRules,
-    canCases: canCases(),
-    ruleChanges: changes.data?.length ?? 0,
-  });
+  const step = nextStep(
+    {
+      open: mine,
+      work: work.data ?? [],
+      roleRequests: 0,
+      isOwner: false,
+      waiting: supervisoryReviewQueue(tasks.data ?? [], cases.data ?? [])
+        .length,
+      canRules,
+      canCases: canCases(),
+      ruleChanges: changes.data?.length ?? 0,
+    },
+    nextStepEnv(),
+  );
   return (
     <>
       <PageHead
@@ -154,12 +158,7 @@ export function ReviewerStart({go}: {go: (to: string) => void}) {
         roleIds={S.me?.user?.roles}
         definitions={how.data?.roles}
       />
-      <RoleWorkAreas
-        kind={S.me?.user?.kind}
-        pages={S.me?.pages}
-        heading="More pages"
-        intro="Every page your account can open."
-      />
+      <RoleWorkAreas kind={S.me?.user?.kind} pages={S.me?.pages} shortMenu />
     </>
   );
 }

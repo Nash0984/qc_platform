@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Page frame: side navigation grouped by task, environment notice, the hourly State sign-in check notice, account notices, header, footer, and the badge counts for open, late, review and unread items.
+ * @file Page frame: side navigation (the role's main tasks first and the other pages under "More", or groups by task for a role with no short menu), environment notice, the hourly State sign-in check notice, account notices, header, footer, and the badge counts for open, late, review and unread items.
  * @module components/app/shell
  * @remarks
  * Data handled: Shows the signed-in user's name and roles. Counts come from the case list and the decision queue; no case details are shown here.
- * Access: Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
+ * Access: The menu order comes from the role's `menu` in /api/auth/me and only orders pages the server already lists; it grants nothing. Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
  */
 import {toast} from 'sonner';
 import {useEffect, useState, type ReactNode} from 'react';
@@ -33,7 +33,15 @@ import {
   DESIGN_SYSTEMS,
   type DesignSystemId,
 } from '../../../shared/design_systems.js';
+import {textToneOnAccent} from '../../../shared/contrast.js';
 import {loadNotes, unreadCount} from '@/pages/notifications';
+import {
+  activeEntry,
+  menuBlocks,
+  isActivePath,
+  type MenuBlock,
+  type MenuEntry,
+} from '@/lib/menu_groups';
 import {JumpTo} from '@/components/app/jump_to';
 import {AccountNotices} from '@/components/app/account_notices';
 import {RecheckSignIn} from '@/components/app/recheck_sign_in';
@@ -82,12 +90,6 @@ import {
 } from 'lucide-react';
 import './workspace.css';
 
-interface Item {
-  to: string;
-  label: string;
-  icon: ReactNode;
-  badge?: number;
-}
 export const canCases = () => canOpen('cases');
 
 function DesignSystemPreviewNotice() {
@@ -175,73 +177,28 @@ const ICONS: Record<string, ReactNode> = {
   account: <User size={16} />,
 };
 
-/** Menu badge counts by page key. */
-const badgeFor = (
-  key: string,
-  counts: Record<string, number>,
-): number | undefined =>
-  (
-    ({
-      cases: counts.open,
-      review: counts.review,
-      notifications: counts.unread,
-      timeliness: counts.late,
-    }) as Record<string, number | undefined>
-  )[key];
-
-/** The menu: the pages the server says this user may open, grouped as the server's page registry orders them. */
-export function navGroups(
-  counts: Record<string, number>,
-): {group: string; items: Item[]}[] {
-  const out: {group: string; items: Item[]}[] = [];
-  const ownerPages = new Set([
-    'accounts',
-    'audit',
-    'access',
-    'security-notices',
-    'access-reviews',
-    'emergency',
-    'ops',
-  ]);
-  const isOwner = S.me?.softwareOwner?.enabled === true;
-  for (const p of S.me?.pages ?? []) {
-    if (!p.group) continue;
-    // Keep legacy chat access without advertising a second policy product.
-    if (p.key === 'chat' && canOpen('manual')) continue;
-    const group =
-      isOwner && ownerPages.has(p.key) ? 'Owner workspace' : p.group;
-    let g = out.find(x => x.group === group);
-    if (!g) out.push((g = {group, items: []}));
-    g.items.push({
-      to: '/' + p.key,
-      label:
-        p.key === 'manual' || p.key === 'chat'
-          ? 'Living policy manual'
-          : p.label,
-      icon: ICONS[p.key],
-      badge: badgeFor(p.key, counts),
-    });
-  }
-  return out;
-}
-
-/** Readable text color on the State's accent color: white or near-black, whichever has more contrast. */
-function onAccent(hex: string): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return '#ffffff';
-  const [r, g, b] = [0, 2, 4].map(i => {
-    const v = parseInt(m[1].slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+/** The menu for the signed-in user. Built by menuBlocks() from the pages and the role's short menu in /api/auth/me. */
+export const navBlocks = (counts: Record<string, number>): MenuBlock[] =>
+  menuBlocks({
+    pages: S.me?.pages ?? [],
+    menu: S.me?.menu ?? null,
+    softwareOwner: S.me?.softwareOwner?.enabled === true,
+    counts,
   });
-  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0505 ? '#ffffff' : '#1b1b1b';
-}
+
+/** The menu icon of a page. */
+export const navIcon = (key: string): ReactNode => ICONS[key];
 
 /** State brand block at the top of the menu: the State's logo or a two-letter mark, the agency name and the product name, on the State's accent color. */
 function BrandMark() {
   const b: Partial<NonNullable<typeof S.pub>['brand']> = S.pub?.brand ?? {};
-  const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent! : '#162e51';
-  const fg = onAccent(bg);
+  const accent = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent! : null;
+  const bg = accent ?? 'var(--color-brand-ink)';
+  // Text on the State's accent color: the theme's light or dark text color, whichever reads better (shared/contrast.ts).
+  const fg =
+    !accent || textToneOnAccent(accent) === 'light'
+      ? 'var(--color-on-brand-light)'
+      : 'var(--color-on-brand-dark)';
   const initials = String(b.agency ?? b.product ?? '')
     .split(/\s+/)
     .filter(Boolean)
@@ -258,7 +215,7 @@ function BrandMark() {
         <img
           src={b.logoUrl}
           alt=""
-          className="h-10 w-10 shrink-0 rounded bg-white object-contain p-1"
+          className="h-10 w-10 shrink-0 rounded bg-paper object-contain p-1"
         />
       ) : (
         <span
@@ -327,16 +284,12 @@ export function Shell({
     setMenu(false);
     setExpandedGroups(null);
   }
-  const active = (to: string) =>
-    to === '/'
-      ? route === '/'
-      : route === to ||
-        route.startsWith(to + '/') ||
-        (to === '/cases' && route.startsWith('/case/'));
-  const groups = navGroups(counts);
-  const currentGroup = groups.find(g =>
-    g.items.some(item => active(item.to)),
-  )?.group;
+  const active = (to: string) => isActivePath(to, route);
+  const blocks = navBlocks(counts);
+  const current = activeEntry(blocks, route);
+  // The registry group names the page in the header and breadcrumb; the block is what opens.
+  const currentGroup = current?.entry.group;
+  const currentBlock = current?.block.group ?? undefined;
   // The menu scrolls inside its own column; wait for the active group's disclosure to open.
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -352,20 +305,47 @@ export function Shell({
   }, [route, menu]);
   const toggleGroup = (group: string) =>
     setExpandedGroups(current => {
-      const expanded = current ?? (currentGroup ? [currentGroup] : []);
+      const expanded = current ?? (currentBlock ? [currentBlock] : []);
       return expanded.includes(group)
         ? expanded.filter(name => name !== group)
         : [...expanded, group];
     });
+  const navLinks = (items: MenuEntry[]) =>
+    items.map(x => (
+      <li key={x.to}>
+        <a
+          href={'#' + x.to}
+          onClick={e => {
+            e.preventDefault();
+            go(x.to);
+          }}
+          className="workspace-nav-link flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm"
+          aria-current={active(x.to) ? 'page' : undefined}
+        >
+          <span aria-hidden="true" className="shrink-0">
+            {navIcon(x.key) ?? <ChevronRight size={16} />}
+          </span>
+          <span className="min-w-0 flex-1">{x.label}</span>
+          {!!x.badge && <span className="workspace-nav-count">{x.badge}</span>}
+        </a>
+      </li>
+    ));
   const navBody = (surface: 'desktop' | 'mobile') => (
     <div className="workspace-nav-scroll flex-1 overflow-y-auto px-3 pb-4">
-      {groups.map(g => {
+      {blocks.map(g => {
+        // The main tasks have no heading and are always shown.
+        if (g.group === null)
+          return (
+            <ul key="main-tasks" className="mt-2 space-y-0.5">
+              {navLinks(g.items)}
+            </ul>
+          );
         const sectionId = `${surface}-nav-${g.group
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')}`;
         const expanded =
           expandedGroups === null
-            ? g.group === currentGroup
+            ? g.group === currentBlock
             : expandedGroups.includes(g.group);
         return (
           <section
@@ -379,7 +359,7 @@ export function Shell({
                 type="button"
                 aria-expanded={expanded}
                 aria-controls={`${sectionId}-links`}
-                onClick={() => toggleGroup(g.group)}
+                onClick={() => toggleGroup(g.group!)}
                 className="workspace-nav-group flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm font-semibold"
               >
                 <span>{g.group}</span>
@@ -393,33 +373,26 @@ export function Shell({
                 />
               </button>
             </h2>
-            <ul
-              id={`${sectionId}-links`}
-              className="space-y-0.5"
-              hidden={!expanded}
-            >
-              {g.items.map(x => (
-                <li key={x.to}>
-                  <a
-                    href={'#' + x.to}
-                    onClick={e => {
-                      e.preventDefault();
-                      go(x.to);
-                    }}
-                    className="workspace-nav-link flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm"
-                    aria-current={active(x.to) ? 'page' : undefined}
-                  >
-                    <span aria-hidden="true" className="shrink-0">
-                      {x.icon ?? <ChevronRight size={16} />}
-                    </span>
-                    <span className="min-w-0 flex-1">{x.label}</span>
-                    {!!x.badge && (
-                      <span className="workspace-nav-count">{x.badge}</span>
-                    )}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            {g.subgroups ? (
+              <div id={`${sectionId}-links`} hidden={!expanded}>
+                {g.subgroups.map(sub => (
+                  <div key={sub.group}>
+                    <h3 className="workspace-nav-muted m-0 px-2.5 pt-3 pb-1 text-xs font-semibold">
+                      {sub.group}
+                    </h3>
+                    <ul className="space-y-0.5">{navLinks(sub.items)}</ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ul
+                id={`${sectionId}-links`}
+                className="space-y-0.5"
+                hidden={!expanded}
+              >
+                {navLinks(g.items)}
+              </ul>
+            )}
           </section>
         );
       })}

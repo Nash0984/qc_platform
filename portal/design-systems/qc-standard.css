@@ -1,0 +1,105 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * @file QC Standard design theme: the default colors, fonts and corner radius of the staff workspace, the public benefits glossary and the sign-in screens, as one value for every token in THEME_TOKENS (shared/design_systems.ts). It applies when the page sets data-design-system to qc-standard.
+ * @module design-systems/qc-standard
+ * @see docs/DESIGN_TOKENS.md
+ * @remarks
+ * Data handled: none
+ * Access: none. Styles only.
+ */
+/*
+ * QC Standard, the default theme and the model for a new one: copy this file, change the values, keep every token.
+ * The same values stay in portal/index.css as the first-paint fallback; test/design_theme_contract.test.ts fails
+ * when the two differ. Import globally; opt in with <html data-design-system="qc-standard">.
+ */
+
+:root[data-design-system='qc-standard'] {
+  /* Type and shape. */
+  --design-font-body:
+    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+  --design-font-heading: var(--design-font-body);
+  --radius: 0.25rem;
+
+  /* Layer 1, raw U.S. Web Design System (USWDS) values. */
+  --uswds-white: #fff;
+  --uswds-ink: #1b1b1b;
+  --uswds-base-darker: #454545;
+  --uswds-base-dark: #565c65;
+  --uswds-base-lightest: #f0f0f0;
+  --uswds-base-lighter: #dfe1e2;
+  --uswds-border: #c6cace;
+  --uswds-primary: #005ea2;
+  --uswds-primary-dark: #1a4480;
+  --uswds-primary-darker: #162e51;
+  --uswds-primary-lighter: #d9e8f6;
+  --uswds-focus: #2672de;
+  --uswds-error: #b50909;
+  --uswds-error-bg: #f4e3db;
+  --uswds-warning: #5c4809;
+  --uswds-warning-bg: #faf3d1;
+  --uswds-success: #216e1f;
+  --uswds-success-bg: #ecf3ec;
+  --uswds-info: #2e6276;
+  --uswds-info-bg: #e7f6f8;
+
+  /* Layer 2, meaning. */
+  --color-surface: var(--uswds-white);
+  --color-surface-subtle: var(--uswds-base-lightest);
+  --color-text: var(--uswds-ink);
+  --color-text-muted: var(--uswds-base-darker);
+  --color-border: var(--uswds-border);
+  --color-border-input: var(--uswds-base-dark);
+  --color-action: var(--uswds-primary);
+  --color-action-hover: var(--uswds-primary-dark);
+  --color-action-on: var(--uswds-white);
+  --color-action-soft: var(--uswds-primary-lighter);
+  --color-action-soft-text: var(--uswds-primary-darker);
+  --color-focus: var(--uswds-focus);
+  --color-error: var(--uswds-error);
+  --color-error-bg: var(--uswds-error-bg);
+  --color-warning: var(--uswds-warning);
+  --color-warning-bg: var(--uswds-warning-bg);
+  --color-success: var(--uswds-success);
+  --color-success-bg: var(--uswds-success-bg);
+  --color-info: var(--uswds-info);
+  --color-info-bg: var(--uswds-info-bg);
+  --color-nav-footer: var(--uswds-primary-darker);
+  --color-nav-footer-text: var(--uswds-white);
+  --color-nav-muted: var(--uswds-base-lighter);
+  --color-nav-hover: var(--uswds-primary-dark);
+  --color-nav-hover-text: var(--uswds-white);
+  --color-nav-active: var(--uswds-primary-lighter);
+  --color-nav-active-text: var(--uswds-primary-darker);
+  --color-nav-border: var(--uswds-base-dark);
+  --color-nav-count: var(--uswds-primary-lighter);
+  --color-nav-count-text: var(--uswds-primary-darker);
+  --color-featured-surface: var(--color-nav-footer);
+  --color-featured-text: var(--color-nav-footer-text);
+  --color-header-surface: var(--color-surface);
+  --color-header-text: var(--color-text);
+
+  /* Layer 2b, fixed colors for the workspace chrome, overlays and brand block. */
+  --color-paper: #fff;
+  --color-scrim: #000;
+  --color-code-block: oklch(98.4% 0.003 247.858);
+  --color-on-brand-light: #fff;
+  --color-on-brand-dark: #1b1b1b;
+  --color-brand-ink: #162e51;
+  --color-workspace-top: #eaf1f8;
+  --color-workspace-bottom: #f4f7fa;
+  --color-featured-end: #194875;
+  --color-featured-border: #244568;
+  --color-featured-subtitle: #e1edf8;
+  --color-rail-focus: #9ed0fc;
+  --color-rail-hover: #244568;
+  --color-rail-scroll: #83a2c5;
+  --color-rail-muted: #c5d7eb;
+  --color-rail-border: #587899;
+  --color-rail-current: #d9e8f6;
+  --color-rail-current-bar: #5da9e7;
+  --color-rail-current-text: #162e51;
+  --color-rail-current-focus: #005ea2;
+  --color-note-border: #bf9f51;
+}

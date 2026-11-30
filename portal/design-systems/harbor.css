@@ -42,7 +42,29 @@
   --uswds-info: #23566b;
   --uswds-info-bg: #e1eef0;
 
+  /* Layer 2, meaning. Harbor takes these from its layer 1 values, as QC Standard does. */
+  --color-surface: var(--uswds-white);
+  --color-surface-subtle: var(--uswds-base-lightest);
+  --color-text: var(--uswds-ink);
+  --color-text-muted: var(--uswds-base-darker);
+  --color-border: var(--uswds-border);
+  --color-border-input: var(--uswds-base-dark);
+  --color-action: var(--uswds-primary);
+  --color-action-hover: var(--uswds-primary-dark);
+  --color-action-on: var(--uswds-white);
+  --color-action-soft: var(--uswds-primary-lighter);
+  --color-action-soft-text: var(--uswds-primary-darker);
+  --color-focus: var(--uswds-focus);
+  --color-error: var(--uswds-error);
+  --color-error-bg: var(--uswds-error-bg);
+  --color-warning: var(--uswds-warning);
+  --color-warning-bg: var(--uswds-warning-bg);
+  --color-success: var(--uswds-success);
+  --color-success-bg: var(--uswds-success-bg);
+  --color-info: var(--uswds-info);
+  --color-info-bg: var(--uswds-info-bg);
   --color-nav-footer: #17383b;
+  --color-nav-footer-text: var(--uswds-white);
   --color-nav-muted: #d2e0d9;
   --color-nav-hover: #285453;
   --color-nav-hover-text: #f7f5ef;
@@ -55,6 +77,29 @@
   --color-featured-text: #f7f5ef;
   --color-header-surface: #fbfaf6;
   --color-header-text: #173e3c;
+
+  /* Fixed workspace chrome, overlay and brand-block colors (docs/CONVENTIONS.md, Tokens). Harbor sets every one. */
+  --color-paper: #ffffff;
+  --color-scrim: #0b1d1e;
+  --color-code-block: #eef3ef;
+  --color-on-brand-light: #ffffff;
+  --color-on-brand-dark: #1b1b1b;
+  --color-brand-ink: #173e3c;
+  --color-workspace-top: #e6eee9;
+  --color-workspace-bottom: #eff4f0;
+  --color-rail-focus: #b9dcd2;
+  --color-rail-hover: #285453;
+  --color-rail-scroll: #7fa39b;
+  --color-rail-muted: #d2e0d9;
+  --color-rail-border: #698582;
+  --color-rail-current: #d2e7df;
+  --color-rail-current-bar: #93400f;
+  --color-rail-current-text: #173e3c;
+  --color-rail-current-focus: #93400f;
+  --color-note-border: #b08d3f;
+  --color-featured-end: #1f4d4a;
+  --color-featured-border: #285453;
+  --color-featured-subtitle: #d2e0d9;
   --radius: 0.5rem;
 }
 

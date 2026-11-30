@@ -9,28 +9,49 @@
  * Access: none - pure computation over lists the caller already read. Each step needs the permission named in its branch (case:work:assigned, case:clear, sample:manage); the server checks every list.
  */
 import {
-  dueSoonDays,
-  S,
-  has,
-  hasAny,
-  fmtD,
-  daysLeft,
-  isLate,
-  isDueSoon,
-  marks,
-  type Case,
-} from './api';
-import {TERMS, supervisoryReviewStage, inSentence, plural} from './terms';
-import {
   prioritizeReviewerTasks,
   reviewerTaskAction,
   type ReviewerTask,
-} from './reviewer_tasks';
-import {isReturned, myOpenCases} from './reviewer_start';
+} from './reviewer_tasks.js';
+import {isReturned, myOpenCases} from './reviewer_start.js';
+
+/** The case fields the next step reads. The portal's `Case` fits this. */
+export interface NextStepCase {
+  id: string;
+  reviewNo: string;
+  head: string;
+  stage: number;
+  stageName: string;
+  due: string;
+  reviewerId?: string;
+  returnComment?: string | null;
+}
+
+/** Values and helpers the caller reads from the signed-in session and the agency settings. This file imports none of them, so it runs in node tests. */
+export interface NextStepEnv {
+  userId: string;
+  /** Stage number from which a case counts as cleared. */
+  clearedStage: number;
+  has: (permission: string) => boolean;
+  hasAny: (...permissions: string[]) => boolean;
+  fmtD: (iso: string) => string;
+  /** Whole days from today to a YYYY-MM-DD date. Negative when late. */
+  daysLeft: (iso: string) => number;
+  /** Days before the due date that count as due soon. */
+  dueSoonDays: number;
+  dispositionDays: number;
+  /** The software owner may approve their own role requests. */
+  soloApproval: boolean;
+  /** The supervisory review stage name, in the middle of a sentence. */
+  reviewStage: string;
+  /** The name of the Federal upload file. */
+  uploadFile: string;
+  plural: (n: number, one: string, many?: string) => string;
+}
 
 export interface NextStepData {
   /** The person's open cases (not cleared). */
-  open: Case[];
+  open: NextStepCase[];
   /** The person's reviewer tasks from /api/my-tasks. */
   work: ReviewerTask[];
   /** Privileged role requests waiting for this person (gate HG-14). */
@@ -52,16 +73,20 @@ export interface Step {
   to: string;
 }
 
-export function nextStep(d: NextStepData): Step | null {
+export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
   const {open, work, roleRequests: asks, isOwner, waiting, canRules} = d;
-  const mine = myOpenCases(open, S.me!.user!.id, marks().cleared);
-  const late = open.filter(isLate).length;
-  const soon = open.filter(isDueSoon).length;
+  const {has, hasAny, fmtD, daysLeft, plural} = env;
+  const mine = myOpenCases(open, env.userId, env.clearedStage);
+  const late = open.filter(c => daysLeft(c.due) < 0).length;
+  const soon = open.filter(c => {
+    const days = daysLeft(c.due);
+    return days >= 0 && days <= env.dueSoonDays;
+  }).length;
   const back = mine.find(isReturned);
   if (has('case:work:assigned') && back)
     return {
       text: `A supervisor returned ${back.head} to you`,
-      why: `${back.reviewNo}. The supervisor wrote: "${back.returnComment}" Make the changes, then send it to ${inSentence(supervisoryReviewStage())} again.`,
+      why: `${back.reviewNo}. The supervisor wrote: "${back.returnComment}" Make the changes, then send it to ${env.reviewStage} again.`,
       label: 'Open the case',
       to: `/case/${back.id}?from=workspace`,
     };
@@ -88,11 +113,11 @@ export function nextStep(d: NextStepData): Step | null {
   if (asks)
     return {
       text:
-        isOwner && !S.me?.softwareOwner?.soloApproval
+        isOwner && !env.soloApproval
           ? `${asks} privileged role ${asks === 1 ? 'request awaits' : 'requests await'} independent approval`
           : `${asks} privileged role ${asks === 1 ? 'request is' : 'requests are'} waiting for your decision`,
       why:
-        isOwner && !S.me?.softwareOwner?.soloApproval
+        isOwner && !env.soloApproval
           ? 'You can review request status. The required independent approver must decide; solo approval is not enabled.'
           : 'An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.',
       label: 'Open security notices',
@@ -100,14 +125,14 @@ export function nextStep(d: NextStepData): Step | null {
     };
   if (has('case:clear') && waiting)
     return {
-      text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${inSentence(supervisoryReviewStage())}`,
-      why: `A supervisor must clear each case before it goes in the ${TERMS.uploadFile}.`,
-      label: `Open ${inSentence(supervisoryReviewStage())}`,
+      text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${env.reviewStage}`,
+      why: `A supervisor must clear each case before it goes in the ${env.uploadFile}.`,
+      label: `Open ${env.reviewStage}`,
       to: '/review',
     };
   if (late)
     return {
-      text: `${late} ${late === 1 ? 'case is' : 'cases are'} past the ${S.ref!.dispositionDays}-day limit`,
+      text: `${late} ${late === 1 ? 'case is' : 'cases are'} past the ${env.dispositionDays}-day limit`,
       why: 'Late cases are counted against timeliness.',
       label: 'See late cases',
       to: '/timeliness',
@@ -128,7 +153,7 @@ export function nextStep(d: NextStepData): Step | null {
     };
   if (d.canCases && soon)
     return {
-      text: `${soon} ${soon === 1 ? 'case is' : 'cases are'} due within ${plural(dueSoonDays(), 'day')}`,
+      text: `${soon} ${soon === 1 ? 'case is' : 'cases are'} due within ${plural(env.dueSoonDays, 'day')}`,
       why: 'Start with the earliest due date.',
       label: 'See open cases',
       to: '/cases',

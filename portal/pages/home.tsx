@@ -41,7 +41,7 @@ import {RoleResponsibilities} from '@/components/app/role_responsibilities';
 import {useEffect, useState} from 'react';
 import {deadlineNotes, type Note} from '@/pages/notifications';
 import type {ReviewerTask} from '@/lib/reviewer_tasks';
-import {NextStepCard} from '@/components/app/start/next_step';
+import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
 import {nextStep} from '@/lib/next_step';
 import {ReviewerStart} from '@/components/app/start/reviewer_start';
 
@@ -125,16 +125,19 @@ function TodayHome({go}: {go: (t: string) => void}) {
   const late = open.filter(isLate).length;
   const soon = open.filter(isDueSoon).length;
   const waiting = supervisoryReviewQueue(tasks.data ?? [], data ?? []).length;
-  const step = nextStep({
-    open,
-    work: work.data ?? [],
-    roleRequests: grants.data?.length ?? 0,
-    isOwner,
-    waiting,
-    canRules,
-    canCases: canCases(),
-    ruleChanges: changes.data?.length ?? 0,
-  });
+  const step = nextStep(
+    {
+      open,
+      work: work.data ?? [],
+      roleRequests: grants.data?.length ?? 0,
+      isOwner,
+      waiting,
+      canRules,
+      canCases: canCases(),
+      ruleChanges: changes.data?.length ?? 0,
+    },
+    nextStepEnv(),
+  );
   return (
     <>
       <PageHead
@@ -181,7 +184,11 @@ function TodayHome({go}: {go: (t: string) => void}) {
           )}
         </div>
       )}
-      <RoleWorkAreas kind={S.me?.user?.kind} pages={S.me?.pages} />
+      <RoleWorkAreas
+        kind={S.me?.user?.kind}
+        pages={S.me?.pages}
+        shortMenu={!!S.me?.menu}
+      />
       <div className="grid gap-4">
         {seesDeadlines && (
           <Panel

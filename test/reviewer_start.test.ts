@@ -16,8 +16,11 @@ import {
   myOpenCases,
   type StartCase,
 } from '../portal/lib/reviewer_start.js';
-import {S, type Case} from '../portal/lib/api.js';
-import {nextStep} from '../portal/lib/next_step.js';
+import {
+  nextStep,
+  type NextStepCase,
+  type NextStepEnv,
+} from '../portal/lib/next_step.js';
 
 const CLEARED = 5;
 const make = (
@@ -78,13 +81,24 @@ test('the first ten are shown and the rest are counted', () => {
   assert.deepEqual(firstCases([]), {shown: [], more: 0});
 });
 
-const signIn = () => {
-  S.me = {
-    user: {id: 'me', name: 'Test Reviewer', roles: ['qc_reviewer']},
-    permissions: ['case:work:assigned', 'case:read:assigned'],
-  } as unknown as typeof S.me;
-  S.ref = {dispositionDays: 115, dueSoonDays: 14} as unknown as typeof S.ref;
+const env: NextStepEnv = {
+  userId: 'me',
+  clearedStage: CLEARED,
+  has: p => ['case:work:assigned', 'case:read:assigned'].includes(p),
+  hasAny: (...p) => p.some(x => x === 'case:work:assigned'),
+  fmtD: iso => iso,
+  daysLeft: iso => daysUntil(iso, '2026-11-30'),
+  dueSoonDays: 14,
+  dispositionDays: 115,
+  soloApproval: false,
+  reviewStage: 'supervisory review',
+  uploadFile: 'Federal upload file',
+  plural: (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`,
 };
+const daysUntil = (due: string, today: string): number =>
+  Math.round(
+    (+new Date(`${due}T00:00:00Z`) - +new Date(`${today}T00:00:00Z`)) / 864e5,
+  );
 const open = (id: string, due: string, extra: Record<string, unknown> = {}) =>
   ({
     id,
@@ -96,7 +110,7 @@ const open = (id: string, due: string, extra: Record<string, unknown> = {}) =>
     due,
     reviewerId: 'me',
     ...extra,
-  }) as unknown as Case;
+  }) as NextStepCase;
 const base = {
   work: [],
   roleRequests: 0,
@@ -108,36 +122,43 @@ const base = {
 };
 
 test('next step ignores a case returned to another reviewer', () => {
-  signIn();
-  const step = nextStep({
-    ...base,
-    open: [
-      open('theirs', '2099-01-01', {
-        reviewerId: 'someone',
-        returnComment: 'Fix the wages.',
-      }),
-      open('mine', '2099-02-01'),
-    ],
-  });
+  const step = nextStep(
+    {
+      ...base,
+      open: [
+        open('theirs', '2099-01-01', {
+          reviewerId: 'someone',
+          returnComment: 'Fix the wages.',
+        }),
+        open('mine', '2099-02-01'),
+      ],
+    },
+    env,
+  );
   assert.equal(step?.text, 'Continue Head mine');
 });
 
 test('next step does not treat a blank return comment as returned', () => {
-  signIn();
-  const step = nextStep({
-    ...base,
-    open: [
-      open('blank', '2099-01-01', {returnComment: '   '}),
-      open('later', '2099-02-01'),
-    ],
-  });
+  const step = nextStep(
+    {
+      ...base,
+      open: [
+        open('blank', '2099-01-01', {returnComment: '   '}),
+        open('later', '2099-02-01'),
+      ],
+    },
+    env,
+  );
   assert.equal(step?.text, 'Continue Head blank');
-  const returned = nextStep({
-    ...base,
-    open: [
-      open('first', '2099-01-01'),
-      open('back', '2099-02-01', {returnComment: 'Add the stub.'}),
-    ],
-  });
+  const returned = nextStep(
+    {
+      ...base,
+      open: [
+        open('first', '2099-01-01'),
+        open('back', '2099-02-01', {returnComment: 'Add the stub.'}),
+      ],
+    },
+    env,
+  );
   assert.equal(returned?.text, 'A supervisor returned Head back to you');
 });

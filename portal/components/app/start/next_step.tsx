@@ -2,14 +2,34 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The summary box that shows one next step and its button, used by Home and the start pages.
+ * @file The summary box that shows one next step and its button, and the session values the next-step logic reads, used by Home and the start pages.
  * @module components/app/start/next_step
  * @remarks
  * Data handled: the step text built by lib/next_step (a household head name, review number and a supervisor's return comment).
- * Access: any signed-in user; it shows what the caller passes and checks no permission.
+ * Access: any signed-in user; it reads the session and agency settings the portal already holds and checks no permission.
  */
 import {Button} from '@/components/ui/button';
-import type {Step} from '@/lib/next_step';
+import {S, has, hasAny, fmtD, daysLeft, dueSoonDays, marks} from '@/lib/api';
+import {TERMS, supervisoryReviewStage, inSentence, plural} from '@/lib/terms';
+import type {NextStepEnv, Step} from '@/lib/next_step';
+
+/** The signed-in session and agency settings that lib/next_step reads, taken from the portal's own helpers. */
+export function nextStepEnv(): NextStepEnv {
+  return {
+    userId: S.me!.user!.id,
+    clearedStage: marks().cleared,
+    has,
+    hasAny,
+    fmtD,
+    daysLeft,
+    dueSoonDays: dueSoonDays(),
+    dispositionDays: S.ref!.dispositionDays,
+    soloApproval: S.me?.softwareOwner?.soloApproval === true,
+    reviewStage: inSentence(supervisoryReviewStage()),
+    uploadFile: TERMS.uploadFile,
+    plural,
+  };
+}
 
 /** The summary box with one step and its button. Shows nothing when there is no step. */
 export function NextStepCard({
