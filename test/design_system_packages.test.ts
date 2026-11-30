@@ -11,23 +11,16 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {contrastRatio} from '../shared/contrast.js';
 import {
   DEFAULT_DESIGN_SYSTEM,
   DESIGN_SYSTEMS,
 } from '../shared/design_systems.js';
 
-const luminance = (hex: string) => {
-  const rgb = [1, 3, 5].map(
-    offset => parseInt(hex.slice(offset, offset + 2), 16) / 255,
-  );
-  const [r, g, b] = rgb.map(v =>
-    v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
-  );
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
 const contrast = (a: string, b: string) => {
-  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
-  return (light + 0.05) / (dark + 0.05);
+  const ratio = contrastRatio(a, b);
+  assert.ok(ratio !== null, `${a} and ${b} are six-digit hex colors`);
+  return ratio;
 };
 
 test('each installed design has isolated styles and readable base, navigation, alert, and focus colors', () => {
