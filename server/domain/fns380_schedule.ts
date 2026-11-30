@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The FNS-380-1 household schedule a reviewer enters on an active case: section 1 item 11, section 3 (items 20 to 45), section 4 (up to 16 household members, items 46 to 58) and section 5 (income by member, items 59 to 67). It checks each entry against the code lists and rules in the form instructions (leave blank when not applicable, fill every box with 9 when an amount is unknown, no zero for no information), lists what is missing or does not fit, and builds the case record preview keys. Items 6, 33, 48, 50, 51 and 68 to 76 are not collected.
+ * @file The FNS-380-1 household schedule a reviewer enters on an active case: section 1 item 11, section 3 (items 20 to 45), section 4 (up to 16 household members, items 46 to 58) and section 5 (income by member, items 59 to 67). It checks each entry against the code lists and rules in the form instructions (leave blank when not applicable, fill every box with 9 when an amount is unknown, no zero for no information), lists what is missing or does not fit, and builds the case record preview keys. Items 48, 50 and 51 (relationship to the head of household, sex, race) are entered by the reviewer only, are never filled in or inferred, and are not read by any score or model. Items 6, 33 and 68 to 76 are not collected.
  * @module domain/fns380_schedule
  * @see FNS-380-1 items 7, 8, 11, 20 to 61 (settings/sources/fns-380-1-with-instructions.txt)
  * @remarks
- * Data handled: household characteristics by coded answer (citizenship status, employment status, age in years, income and resource amounts, deductions, certification dates). Members are identified by a person number only. No name, SSN, date of birth or address. Values are never written to the audit log; the case service records the field name only.
+ * Data handled: household characteristics by coded answer (relationship to the head of household, sex, race, citizenship status, employment status, age in years, income and resource amounts, deductions, certification dates). Members are identified by a person number only. No name, SSN, date of birth or address. Values are never written to the audit log; the case service records the field name only.
  * Access: none - pure computation; the case service checks who may save the schedule.
  */
 import {z} from 'zod';
@@ -43,6 +43,10 @@ const NO_ADJUSTMENT = '1';
 const NO_UTILITIES = '1';
 /** Item 47 code 1: an eligible member entitled to benefits. */
 const ELIGIBLE_MEMBER = '1';
+/** Item 47 code 99, unknown: the member is not yet known to be disqualified or ineligible, so item 48 is not forced (line 1318). */
+const PARTICIPATION_UNKNOWN = '99';
+/** Item 48 code 1, head of household. The head is person 1 (items 46 and 48, lines 1313 and 1353). */
+const HEAD_OF_HOUSEHOLD = '1';
 /** Item 47 code 10 (ABAWD time limit used up) and item 57 code 1: the form asks for both (item 57, line 1529). */
 const ABAWD_NOT_ELIGIBLE_PARTICIPATION = '10';
 const ABAWD_EXHAUSTED = '1';
@@ -57,7 +61,10 @@ const REQUIRED_MEMBER_ITEMS: readonly [number, number] = [46, 53];
 export interface ScheduleMember {
   personNumber: number;
   participation?: string;
+  relationship?: string;
   age?: number;
+  sex?: string;
+  race?: string;
   citizenship?: string;
   education?: string;
   employmentStatus?: string;
@@ -180,7 +187,7 @@ function leaf(f: ScheduleField & {noZero?: boolean}): z.ZodType {
   }
 }
 
-/** Item 58 takes no zero (the note before item 46, line 1305). */
+/** Item 58 takes no zero (the note before item 46, line 1309). */
 const NO_ZERO: readonly string[] = ['dependentCareCost'];
 const fieldShape = (fields: Record<string, ScheduleField>, required = '') =>
   Object.fromEntries(
@@ -236,6 +243,18 @@ function crossChecks(s: Schedule, say: Check): void {
     say('Each person in section 4 needs a different person number (item 46).');
   if (members.length && !numbers.includes(HEAD_PERSON))
     say(`Number the head of the household as person ${HEAD_PERSON} (item 46).`);
+  for (const m of members) {
+    if (m.relationship === undefined) continue;
+    const head = m.personNumber === HEAD_PERSON;
+    if (m.relationship === HEAD_OF_HOUSEHOLD && !head)
+      say(
+        `Person ${m.personNumber}: item 48 code ${HEAD_OF_HOUSEHOLD}, head of household, is for person ${HEAD_PERSON} only.`,
+      );
+    if (head && m.relationship !== HEAD_OF_HOUSEHOLD)
+      say(
+        `Person ${HEAD_PERSON} is the head of the household, so item 48 for person ${HEAD_PERSON} is code ${HEAD_OF_HOUSEHOLD}.`,
+      );
+  }
   for (const m of members)
     if (
       m.abawd === ABAWD_EXHAUSTED &&
@@ -353,6 +372,27 @@ export function scheduleProblems(
               `${why} enter item ${f.item} (${f.label}) for person ${m.personNumber}.`,
             );
     }
+  }
+  // Item 48: once any member has a value, one member (person 1) must hold code 1. A disqualified or ineligible member must have a value (line 1302), unless item 7 already asks for every item 46 to 53 above.
+  if (!sectionsSkipped(ctx.item8) && s.householdMembers !== 0) {
+    if (
+      members.some(m => m.relationship !== undefined) &&
+      !members.some(m => m.relationship === HEAD_OF_HOUSEHOLD)
+    )
+      out.push(
+        `Item 48: enter code ${HEAD_OF_HOUSEHOLD}, head of household, for person ${HEAD_PERSON}.`,
+      );
+    if (!notComplete)
+      for (const m of members)
+        if (
+          m.relationship === undefined &&
+          m.participation !== undefined &&
+          m.participation !== ELIGIBLE_MEMBER &&
+          m.participation !== PARTICIPATION_UNKNOWN
+        )
+          out.push(
+            `Person ${m.personNumber} is disqualified or ineligible (item 47 code ${m.participation}), so enter item 48 (${MEMBER_FIELDS.relationship.label}).`,
+          );
   }
   const eligible = members.filter(
     m => m.participation === ELIGIBLE_MEMBER,
