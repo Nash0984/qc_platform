@@ -44,7 +44,7 @@ export function SignInFrame({
           className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover opacity-30"
         />
         <div className="relative flex items-center gap-3 text-sm font-semibold">
-          <span className="grid size-10 shrink-0 place-items-center rounded-md border border-white/30 bg-white/10">
+          <span className="grid size-10 shrink-0 place-items-center rounded-md border border-rail-fg/30 bg-rail-fg/10">
             {logoUrl ? (
               <img
                 src={logoUrl}
@@ -71,7 +71,7 @@ export function SignInFrame({
             Staff workspace · Activity is recorded.
           </p>
           <a
-            className="auth-frame__public-link hidden min-h-14 items-center gap-3 rounded-md border border-white/30 px-4 py-3 text-sm font-semibold text-white lg:flex"
+            className="auth-frame__public-link hidden min-h-14 items-center gap-3 rounded-md border border-rail-fg/30 px-4 py-3 text-sm font-semibold text-rail-fg lg:flex"
             href={PUBLIC_POLICY_GLOSSARY_PATH}
           >
             <BookOpen aria-hidden="true" className="size-5 shrink-0" />
