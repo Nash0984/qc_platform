@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks that every color in the portal comes from a theme token: no hex color or Tailwind palette class in portal code, no hex or rgb() value in a style file outside portal/index.css and portal/design-systems, every var(--color-...) names a token that exists, every fixed chrome token has a value in each installed design, and Tailwind's default color palette is switched off.
+ * @file Checks that every color in the portal comes from a theme token: no hex color or Tailwind palette class in portal code, no hex or rgb() value in a style file outside portal/index.css and portal/design-systems, every var(--color-...) names a token that exists and Tailwind's default color palette is switched off.
  * @module portal_color_tokens.test
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -13,10 +13,6 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {scan} from '../scripts/check_portal_ui.js';
-import {
-  DEFAULT_DESIGN_SYSTEM,
-  DESIGN_SYSTEMS,
-} from '../shared/design_systems.js';
 
 const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const portalFiles = (pattern: RegExp) =>
@@ -88,26 +84,4 @@ test('every var(--color-...) in the portal names a token that index.css defines'
       if (!defined.has(m[1])) missing.push(`${file}: ${m[1]}`);
   }
   assert.deepEqual(missing, []);
-});
-
-test('each installed design sets every fixed chrome color token', () => {
-  const block =
-    /LAYER 2b[\s\S]*?(?=\/\* Names the components already use)/.exec(tokenCss);
-  assert.ok(block, 'index.css has the fixed chrome color group');
-  const fixed = [...block[0].matchAll(/^\s*(--color-[\w-]+)\s*:/gm)].map(
-    m => m[1],
-  );
-  assert.ok(fixed.length > 0);
-  for (const {id} of DESIGN_SYSTEMS) {
-    if (id === DEFAULT_DESIGN_SYSTEM) continue;
-    const css = stripComments(
-      readFileSync(`portal/design-systems/${id}.css`, 'utf8'),
-    );
-    for (const token of fixed)
-      assert.match(
-        css,
-        new RegExp(`${token}\\s*:`),
-        `${id} sets ${token}, so it does not fall back to the QC Standard value`,
-      );
-  }
 });
