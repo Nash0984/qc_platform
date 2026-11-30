@@ -2,19 +2,20 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Resets the sample data of a training or test deployment: the sample case loader records the rows it made, and the reset puts each recorded row back, removes what visitors added around those rows, and records the time and result. It never deletes a sample case or user, because case history, the sample list and other append-only tables point at them. A case a visitor cleared or sent to the Federal office is protected by the database and stays as it is; the result counts those cases.
+ * @file Resets the sample data of a training or test deployment. The sample case loader records only the rows it made: its sample users, their roles, the SYN- cases, and the clearances, review tasks and corrective action plans of those. A reset writes each recorded row back, removes what visitors added to those users and cases (sessions, second-factor records, API keys, clearances, review tasks, plan events and letters without a saved PDF), and records the time and result. It never deletes a sample case or user, because case history and the sample list point at them. A case a visitor cleared or sent to the Federal office is locked by the database, so the reset leaves that case and the rows that point at it, and counts it.
  * @module domain/sample_reset
- * @see docs/TRAINING_ENVIRONMENT.md; PostgreSQL 16 documentation, "pg_try_advisory_xact_lock" and "INSERT ... ON CONFLICT"
+ * @see docs/TRAINING_ENVIRONMENT.md; PostgreSQL 16 documentation, "pg_try_advisory_xact_lock", "UPDATE" and "jsonb_populate_recordset"
  * @remarks
- * Data handled: copies of invented sample users (including password hashes and second-factor state), cases and related rows, kept in sample_reset_rows, plus the time and counts of each reset. Nothing leaves the database. A reset removes visitors' sessions, second-factor records, letters and other rows that point at a sample case or user.
- * Access: runs as the system from the server's timer or `npm run sandbox:reset`, with the app login. It refuses unless the deployment is training or test and the agency setting sampleReset.enabled is on. Users and rows the loader did not make, the audit log, rule records, agency settings and migrations are not touched. Each run adds one audit entry, sample_data.reset, with counts only.
+ * Data handled: copies of the invented sample users (with password hashes and second-factor state), sample cases and their clearances, review tasks and corrective action plans, kept in sample_reset_rows, plus the time, setting values and counts of each reset. Users and cases the loader did not make are never copied. A reset removes visitors' sessions, passkeys, authenticator secrets and API keys for sample users, and rows visitors added to sample cases. Nothing leaves the database.
+ * Access: runs as the system from the server's timer or `npm run sandbox:reset`, with the app login; the recording and the reset time are written only by the database functions sample_reset_record and sample_reset_finish, and every recorded row is checked against the recorded sample emails and roles before a reset changes anything. It refuses unless the deployment is training or test and the agency setting sampleReset.enabled is on. Users and cases the loader did not make, the owner account, the audit log, rule records, agency settings and migrations are not touched. Each run adds one audit entry, sample_data.reset, with the setting values and counts only. The 503 notice covers this server only.
  */
 import type {FastifyInstance} from 'fastify';
 import type {Audit} from '../audit/chain.js';
 import type {AgencyConfig} from '../config.js';
 import {one, q, type Db, type Queryable} from '../db/client.js';
+import {stageMarks} from './stages.js';
 
-/** The tables the sample case loader writes rows to that a visitor can change, parents first. The loader also writes the audit log, case history, the sample list and rule records; those are append-only or are kept as they are. */
+/** The tables the reset restores, parents first. */
 export const SAMPLE_TABLES = [
   'users',
   'user_roles',
@@ -25,29 +26,43 @@ export const SAMPLE_TABLES = [
   'corrective_action_events',
 ] as const;
 
-/** Raised when a reset is asked for where it must not run. */
+/** Who the loader makes: the only accounts a recording may hold. */
+export interface SampleIdentity {
+  /** Every sample sign-in and service account email. All end in @example.invalid. */
+  emails: readonly string[];
+  /** The only roles the sample accounts may hold. */
+  roles: readonly string[];
+}
+
+/** Raised when a reset or a recording is asked for where it must not run. */
 export class SampleResetRefused extends Error {}
 
 /** What one call to the reset did. */
 export interface ResetOutcome {
   ran: boolean;
-  /** Why nothing ran: the setting is off or nothing was recorded are errors; these are normal. */
+  /** Why nothing ran. These are normal; a refusal throws instead. */
   reason?: 'not_due' | 'busy' | 'nothing_recorded';
   restored?: number;
   removed?: number;
   /** Cases a visitor cleared or sent to the Federal office. The database keeps those fixed. */
   lockedCases?: number;
-  /** Tables the database will not delete from: append-only history such as case_events, and tables the app login has no delete right on. Rows visitors added there stay. */
+  /** Deletes the database refused, such as letters that other records point at. Rows stay. */
   kept?: {table: string; error: string}[];
   at?: string;
 }
 
 const NOTICE =
   'The sample data is being reset. This takes under a minute. Try again in a minute.';
-const LOCK_PREFIX = 'sample_reset:';
+/** The advisory lock name prefix. The lock is held for the agency id after it. */
+export const LOCK_PREFIX = 'sample_reset:';
 const FIFTEEN_MIN = 15 * 60_000;
+const HEALTH = '/api/health';
 
-/** The latest quarter hour at or before `now` that is `hour`:00 in `timeZone`, or undefined when the last two days hold none. */
+/**
+ * The first moment of the latest day, up to now, when the clock in `timeZone` reached `hour`:00.
+ * On a day that skips the hour (spring forward) that is the first moment after the gap. On a day that repeats it (fall back) it is the first pass.
+ * It reads the zone through Intl in 15-minute steps, which fits every zone's offset.
+ */
 export function latestHourStart(
   now: Date,
   timeZone: string,
@@ -55,19 +70,25 @@ export function latestHourStart(
 ): Date | undefined {
   const f = new Intl.DateTimeFormat('en-GB', {
     timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
   });
-  const base = Math.floor(now.getTime() / FIFTEEN_MIN) * FIFTEEN_MIN;
-  for (let k = 0; k < 192; k++) {
-    const t = new Date(base - k * FIFTEEN_MIN);
+  const end = Math.floor(now.getTime() / FIFTEEN_MIN) * FIFTEEN_MIN;
+  const first = new Map<string, number>();
+  for (let t = end - 50 * 3_600_000; t <= end; t += FIFTEEN_MIN) {
     const p = Object.fromEntries(
-      f.formatToParts(t).map(x => [x.type, x.value]),
+      f.formatToParts(new Date(t)).map(x => [x.type, x.value]),
     );
-    if (Number(p.hour) === hour && Number(p.minute) === 0) return t;
+    const day = `${p.year}-${p.month}-${p.day}`;
+    if (!first.has(day) && Number(p.hour) * 60 + Number(p.minute) >= hour * 60)
+      first.set(day, t);
   }
-  return undefined;
+  const latest = Math.max(...first.values());
+  return Number.isFinite(latest) ? new Date(latest) : undefined;
 }
 
 /** Whether a reset is due: the last one is `intervalHours` old, or the reset hour has come since it. */
@@ -88,14 +109,10 @@ const ident = (n: string) => `"${n.replace(/"/g, '""')}"`;
 interface Meta {
   pk: string[];
   cols: string[];
-  hasAgency: boolean;
 }
-const metaCache = new Map<string, Meta>();
 
-/** Primary key and column names of a public table, read from the catalog. */
+/** Primary key and column names of a public table, read from the catalog each time, so a column added by a later migration is seen. */
 async function tableMeta(tx: Queryable, table: string): Promise<Meta> {
-  const hit = metaCache.get(table);
-  if (hit) return hit;
   const pk = await q<{a: string}>(
     tx,
     `SELECT a.attname AS a FROM pg_index i
@@ -110,81 +127,136 @@ async function tableMeta(tx: Queryable, table: string): Promise<Meta> {
       WHERE table_schema = 'public' AND table_name = $1 ORDER BY ordinal_position`,
     [table],
   );
-  const m = {
-    pk: pk.map(r => r.a),
-    cols: cols.map(r => r.c),
-    hasAgency: cols.some(r => r.c === 'agency_id'),
-  };
-  if (!m.pk.length)
+  if (!pk.length)
     throw new Error(`Table ${table} has no primary key to record rows by.`);
-  metaCache.set(table, m);
-  return m;
+  return {pk: pk.map(r => r.a), cols: cols.map(r => r.c)};
 }
 const keyExpr = (m: Meta, alias = 't') =>
   `jsonb_build_array(${m.pk.map(c => `${alias}.${ident(c)}`).join(', ')})::text`;
+const firstId = (rowKey: string) => (JSON.parse(rowKey) as string[])[0];
 
 /**
- * Records the sample rows now in the tables the loader writes to, as the state a reset restores.
- * Run it once, right after the loader finishes on an empty database. It refuses a second time, because a recorded state is never replaced.
+ * Records the sample rows the loader just made, as the state a reset restores.
+ * The database function sample_reset_record does the work as the table owner, so the app login cannot write a recorded row itself.
+ * It records only the loader's accounts, the SYN- cases and their child rows, so it never copies another user's password hash.
+ * It refuses when the agency holds any other user (the owner account, for one), when a sample account holds a role outside `id.roles`, when a sample account came from SCIM or an identity provider, when no sample user exists, or when a state is already recorded. A recorded state is never replaced.
  */
 export async function recordSampleRows(
   db: Db,
   agencyId: string,
-  now = new Date(),
+  id: SampleIdentity,
 ): Promise<{rows: number}> {
-  return db.transaction(async tx => {
-    if (
-      await one(tx, 'SELECT 1 FROM sample_reset_state WHERE agency_id=$1', [
-        agencyId,
-      ])
-    )
-      throw new SampleResetRefused(
-        'The sample rows are already recorded for this agency. A recorded state is not replaced.',
-      );
-    let rows = 0;
-    for (const table of SAMPLE_TABLES) {
-      const m = await tableMeta(tx, table);
-      const r = await tx.query(
-        `INSERT INTO sample_reset_rows (agency_id, table_name, row_key, row_data)
-         SELECT $1, $2, ${keyExpr(m)}, to_jsonb(t.*) FROM ${ident(table)} t
-          ${m.hasAgency ? 'WHERE t.agency_id = $1' : ''}`,
-        [agencyId, table],
-      );
-      rows += r.affectedRows ?? 0;
-    }
-    await tx.query(
-      'INSERT INTO sample_reset_state (agency_id, recorded_at, last_reset_at) VALUES ($1, $2, $2)',
-      [agencyId, now],
+  if (id.emails.some(e => !e.endsWith('@example.invalid')))
+    throw new SampleResetRefused(
+      'Every sample email must end in @example.invalid.',
     );
-    return {rows};
-  });
+  try {
+    const r = await one<{n: number}>(
+      db,
+      'SELECT sample_reset_record($1, $2::text[], $3::text[]) AS n',
+      [agencyId, [...id.emails], [...id.roles]],
+    );
+    return {rows: r!.n};
+  } catch (e) {
+    // The function raises its refusals with the default error code.
+    if ((e as {code?: string}).code === 'P0001')
+      throw new SampleResetRefused((e as Error).message);
+    throw e;
+  }
 }
 
-/** Sample tables and keys, as recorded. */
-async function recorded(tx: Queryable, agencyId: string) {
-  const rows = await q<{
+/** The recorded rows a reset trusts: a row that does not belong to the sample accounts and cases stops the whole reset before it changes anything. */
+function checkRecorded(
+  rows: {
     table_name: string;
     row_key: string;
-    row_data: unknown;
-  }>(
-    tx,
-    'SELECT table_name, row_key, row_data FROM sample_reset_rows WHERE agency_id=$1 ORDER BY table_name, row_key',
-    [agencyId],
-  );
-  const by = new Map<string, {key: string; data: unknown}[]>();
+    row_data: Record<string, unknown>;
+  }[],
+  agencyId: string,
+  state: {sample_emails: string[]; sample_roles: string[]},
+): void {
+  const bad = (r: {table_name: string; row_key: string}, why: string) => {
+    throw new SampleResetRefused(
+      `The recording is not trusted: ${r.table_name} row ${r.row_key} ${why}. Nothing was reset. Purge the recording and record again.`,
+    );
+  };
+  const ids = (table: string) =>
+    new Set(
+      rows.filter(r => r.table_name === table).map(r => firstId(r.row_key)),
+    );
+  const users = ids('users');
+  const cases = ids('cases');
+  const actions = ids('corrective_actions');
   for (const r of rows) {
-    const list = by.get(r.table_name) ?? [];
-    list.push({key: r.row_key, data: r.row_data});
-    by.set(r.table_name, list);
+    const d = r.row_data;
+    // Postgres writes a key as ["a", "b"]; compare it as parsed JSON.
+    const own = JSON.stringify(JSON.parse(r.row_key));
+    const key = (...parts: unknown[]) => JSON.stringify(parts);
+    switch (r.table_name) {
+      case 'users':
+        if (
+          own !== key(d.id) ||
+          d.agency_id !== agencyId ||
+          typeof d.email !== 'string' ||
+          !d.email.endsWith('@example.invalid') ||
+          !state.sample_emails.includes(d.email) ||
+          !['admin', 'seed'].includes(String(d.provisioned_by))
+        )
+          bad(r, 'is not a sample account');
+        break;
+      case 'user_roles':
+        if (
+          own !== key(d.user_id, d.role_id) ||
+          !users.has(String(d.user_id)) ||
+          !state.sample_roles.includes(String(d.role_id))
+        )
+          bad(r, 'is not a role of a sample account');
+        break;
+      case 'cases':
+        if (
+          own !== key(d.id) ||
+          d.agency_id !== agencyId ||
+          !String(d.case_number).startsWith('SYN-')
+        )
+          bad(r, 'is not a sample case');
+        break;
+      case 'clearances':
+      case 'hitl_tasks':
+        if (
+          own !== key(d.id) ||
+          d.agency_id !== agencyId ||
+          !cases.has(String(d.case_id))
+        )
+          bad(r, 'does not belong to a sample case');
+        break;
+      case 'corrective_actions':
+        if (
+          own !== key(d.id) ||
+          d.agency_id !== agencyId ||
+          d.case_id !== null ||
+          !users.has(String(d.created_by))
+        )
+          bad(r, 'is not a sample plan');
+        break;
+      case 'corrective_action_events':
+        if (
+          own !== key(d.id) ||
+          d.agency_id !== agencyId ||
+          !actions.has(String(d.action_id))
+        )
+          bad(r, 'does not belong to a sample plan');
+        break;
+      default:
+        bad(r, 'is in a table the reset does not restore');
+    }
   }
-  return by;
 }
 
 /** Runs one statement under a savepoint, so a refusal by the database undoes only that statement. */
 async function attempt<T>(
   tx: Queryable,
   fn: () => Promise<T>,
-): Promise<{ok: true; value: T} | {ok: false; code: string; message: string}> {
+): Promise<{ok: true; value: T} | {ok: false; message: string}> {
   await tx.query('SAVEPOINT sample_reset_step');
   try {
     const value = await fn();
@@ -193,12 +265,7 @@ async function attempt<T>(
   } catch (e) {
     await tx.query('ROLLBACK TO SAVEPOINT sample_reset_step');
     await tx.query('RELEASE SAVEPOINT sample_reset_step');
-    const err = e as {code?: string; message?: string};
-    return {
-      ok: false,
-      code: err.code ?? '',
-      message: err.message ?? String(e),
-    };
+    return {ok: false, message: (e as Error).message};
   }
 }
 
@@ -225,11 +292,11 @@ export class SampleResetService {
       );
     if (this.cfg.environment !== 'training' && this.cfg.environment !== 'test')
       throw new SampleResetRefused(
-        `The sample data reset runs only in a training or test deployment, not "${String(this.cfg.environment)}".`,
+        `The sample data reset runs only in a training or test deployment. This one is "${String(this.cfg.environment)}".`,
       );
     if (!this.cfg.sampleReset.enabled)
       throw new SampleResetRefused(
-        'The sample data reset is off for this agency. Set sampleReset.enabled to true in its deployment settings.',
+        'The sample data reset is off for this agency. To turn it on, set sampleReset.enabled to true in its deployment settings.',
       );
   }
 
@@ -253,10 +320,19 @@ export class SampleResetService {
     );
   }
 
-  /** Answers a visitor’s request with a plain message while this server resets, instead of an error page. Web pages and files still load. */
+  /**
+   * Answers a visitor's API request with a plain message while this server resets, instead of an error page. Web pages, files and /api/health still load.
+   * The notice covers this server only. Another server on the same database keeps serving, and its writes wait on row locks until the reset commits.
+   */
   registerNotice(app: FastifyInstance): void {
     app.addHook('onRequest', async (req, reply) => {
-      if (!this.active || !req.url.startsWith('/api/')) return;
+      if (
+        !this.active ||
+        !req.url.startsWith('/api/') ||
+        req.url === HEALTH ||
+        req.url.startsWith(`${HEALTH}?`)
+      )
+        return;
       return reply
         .code(503)
         .header('Retry-After', '60')
@@ -309,7 +385,7 @@ export class SampleResetService {
         if (!lock?.ok) return {ran: false, reason: 'busy'};
         const st = await one<{last_reset_at: Date}>(
           tx,
-          'SELECT last_reset_at FROM sample_reset_state WHERE agency_id=$1 FOR UPDATE',
+          'SELECT last_reset_at FROM sample_reset_state WHERE agency_id=$1',
           [agencyId],
         );
         if (!st) return {ran: false, reason: 'nothing_recorded'};
@@ -324,10 +400,10 @@ export class SampleResetService {
         )
           return {ran: false, reason: 'not_due'};
         const result = await this.restore(tx, now);
-        await tx.query(
-          'UPDATE sample_reset_state SET last_reset_at=$2, resets=resets+1, last_result=$3::jsonb WHERE agency_id=$1',
-          [agencyId, now, JSON.stringify(result)],
-        );
+        await tx.query('SELECT sample_reset_finish($1, $2::jsonb)', [
+          agencyId,
+          JSON.stringify(result),
+        ]);
         notify = await this.audit.appendIn(tx, {
           actorId: null,
           action: 'sample_data.reset',
@@ -335,6 +411,8 @@ export class SampleResetService {
           resourceId: agencyId,
           outcome: 'success',
           detail: {
+            setting: this.cfg.sampleReset,
+            forced: force,
             restored: result.restored,
             removed: result.removed,
             lockedCases: result.lockedCases,
@@ -353,98 +431,148 @@ export class SampleResetService {
   /** The work of one reset, inside the caller's transaction. */
   private async restore(tx: Queryable, now: Date): Promise<ResetOutcome> {
     const agencyId = this.cfg.agencyId;
-    const by = await recorded(tx, agencyId);
-    const ids = (table: string) =>
-      (by.get(table) ?? []).map(r => (JSON.parse(r.key) as string[])[0]);
-    const caseIds = ids('cases');
-    const userIds = ids('users');
-
-    // 1. Remove what visitors added around the sample cases and users. A table the database protects keeps its rows and is listed.
-    const fks = await q<{tbl: string; col: string; parent: string}>(
+    const recordedRows = await q<{
+      table_name: string;
+      row_key: string;
+      row_data: Record<string, unknown>;
+    }>(
       tx,
-      `SELECT cl.relname AS tbl, a.attname AS col, pc.relname AS parent
-         FROM pg_constraint c
-         JOIN pg_class cl ON cl.oid = c.conrelid
-         JOIN pg_class pc ON pc.oid = c.confrelid
-         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-        WHERE c.contype = 'f' AND array_length(c.conkey, 1) = 1
-          AND c.connamespace = 'public'::regnamespace
-          AND pc.relname IN ('cases', 'users')
-          AND cl.relname NOT IN ('cases', 'users')
-        ORDER BY 1, 2`,
+      'SELECT table_name, row_key, row_data FROM sample_reset_rows WHERE agency_id=$1 ORDER BY table_name, row_key',
+      [agencyId],
     );
-    const byTable = new Map<string, {col: string; parent: string}[]>();
-    for (const f of fks) {
-      const l = byTable.get(f.tbl) ?? [];
-      l.push({col: f.col, parent: f.parent});
-      byTable.set(f.tbl, l);
+    const state = await one<{sample_emails: string[]; sample_roles: string[]}>(
+      tx,
+      'SELECT sample_emails, sample_roles FROM sample_reset_state WHERE agency_id=$1',
+      [agencyId],
+    );
+    // Check every recorded row before anything changes. A bad row stops the whole reset.
+    checkRecorded(recordedRows, agencyId, state!);
+    const by = new Map<string, typeof recordedRows>();
+    for (const r of recordedRows) {
+      const list = by.get(r.table_name) ?? [];
+      list.push(r);
+      by.set(r.table_name, list);
     }
-    let removed = 0;
-    let pending = [...byTable.keys()];
-    const errors = new Map<string, string>();
-    // A table refused for a foreign key may wait on rows another table removes, so it is tried again while the list shrinks. Any other refusal is final.
-    while (pending.length) {
-      const retry: string[] = [];
-      for (const table of pending) {
-        const m = await tableMeta(tx, table);
-        const where = byTable
-          .get(table)!
-          .map(
-            f =>
-              `t.${ident(f.col)}::text = ANY($${f.parent === 'cases' ? 1 : 2}::text[])`,
-          )
-          .join(' OR ');
-        const own = by.get(table);
-        const r = await attempt(tx, () =>
-          tx.query(
-            `DELETE FROM ${ident(table)} t WHERE (${where}) AND cardinality($1::text[]) >= 0 AND cardinality($2::text[]) >= 0${own ? ` AND ${keyExpr(m)} <> ALL($3::text[])` : ''}`,
-            own ? [caseIds, userIds, own.map(x => x.key)] : [caseIds, userIds],
-          ),
-        );
-        if (r.ok) {
-          removed += r.value.affectedRows ?? 0;
-          errors.delete(table);
-        } else {
-          errors.set(table, r.message);
-          if (r.code === '23503') retry.push(table);
-        }
-      }
-      if (retry.length === pending.length) break;
-      pending = retry;
-    }
-    const kept = [...errors].map(([table, error]) => ({table, error}));
+    const idsOf = (table: string) =>
+      (by.get(table) ?? []).map(r => firstId(r.row_key));
+    const keysOf = (table: string) => (by.get(table) ?? []).map(r => r.row_key);
+    const userIds = idsOf('users');
+    const caseIds = idsOf('cases');
+    const actionIds = idsOf('corrective_actions');
+    const cleared = stageMarks(this.cfg).cleared;
 
-    // 2. Put every recorded row back. A row that already matches is not touched, so protected cases that no visitor changed raise nothing.
-    let restored = 0;
-    let lockedCases = 0;
-    for (const table of SAMPLE_TABLES) {
+    // Cases a visitor cleared or released: the database fixes them, so nothing that points at them is touched.
+    const locked = new Set(
+      (
+        await q<{id: string}>(
+          tx,
+          `SELECT t.id FROM cases t JOIN sample_reset_rows r
+              ON r.agency_id = $1 AND r.table_name = 'cases' AND r.row_key = jsonb_build_array(t.id)::text
+            WHERE (r.row_data->>'stage')::int < $2 AND t.stage >= $2`,
+          [agencyId, cleared],
+        )
+      ).map(r => r.id),
+    );
+    const openCaseIds = caseIds.filter(id => !locked.has(id));
+
+    // 1. Remove what visitors added to sample users and to sample cases that are not locked. Nothing else is deleted.
+    let removed = 0;
+    const errors = new Map<string, string>();
+    const del = async (table: string, where: string, params: unknown[]) => {
+      const r = await attempt(tx, () =>
+        tx.query(`DELETE FROM ${ident(table)} t WHERE ${where}`, params),
+      );
+      if (r.ok) removed += r.value.affectedRows ?? 0;
+      else errors.set(table, r.message);
+    };
+    for (const table of [
+      'sessions',
+      'totp_secrets',
+      'webauthn_credentials',
+      'api_keys',
+    ])
+      await del(table, 't.user_id = ANY($1::text[])', [userIds]);
+    const notRecorded = async (
+      table: string,
+      column: string,
+      ids: string[],
+    ) => {
       const m = await tableMeta(tx, table);
-      const rest = m.cols.filter(c => !m.pk.includes(c));
-      const set = rest.length
-        ? `DO UPDATE SET ${rest.map(c => `${ident(c)} = EXCLUDED.${ident(c)}`).join(', ')} WHERE to_jsonb(${ident(table)}.*) IS DISTINCT FROM $1::jsonb`
-        : 'DO NOTHING';
-      const sql = `INSERT INTO ${ident(table)} SELECT (jsonb_populate_record(NULL::${ident(table)}, $1::jsonb)).* ON CONFLICT (${m.pk.map(ident).join(', ')}) ${set}`;
-      for (const row of by.get(table) ?? []) {
-        const data = JSON.stringify(row.data);
-        // Twice: a stage change sets stage_entered_at to now, and the second pass puts the recorded time back.
-        for (let again = 0; again < 2; again++) {
-          const r = await attempt(tx, () => tx.query(sql, [data]));
-          if (r.ok) {
-            if (!again) restored += r.value.affectedRows ?? 0;
-          } else if (table === 'cases' && r.code === '23514') {
-            if (!again) lockedCases++;
-            break;
-          } else throw new Error(`Reset of ${table} failed: ${r.message}`);
-        }
-      }
+      await del(
+        table,
+        `t.${ident(column)} = ANY($1::text[]) AND ${keyExpr(m)} <> ALL($2::text[])`,
+        [ids, keysOf(table)],
+      );
+    };
+    await notRecorded('clearances', 'case_id', openCaseIds);
+    await notRecorded('hitl_tasks', 'case_id', openCaseIds);
+    await notRecorded('user_roles', 'user_id', userIds);
+    await notRecorded('corrective_action_events', 'action_id', actionIds);
+    // A letter with a saved PDF stays: letter_pdfs is append-only and points at it.
+    await del(
+      'letters',
+      't.case_id = ANY($1::text[]) AND NOT EXISTS (SELECT 1 FROM letter_pdfs p WHERE p.letter_id = t.id)',
+      [openCaseIds],
+    );
+
+    // 2. Write every recorded row back, in two statements a table. Only recorded columns are written, so a column added later keeps its value.
+    let restored = 0;
+    for (const table of SAMPLE_TABLES) {
+      // A locked case and every row that points at it stay as the visitor left them.
+      const rows = (by.get(table) ?? []).filter(r => {
+        if (table === 'cases') return !locked.has(firstId(r.row_key));
+        const caseId = r.row_data.case_id;
+        return !(typeof caseId === 'string' && locked.has(caseId));
+      });
+      if (!rows.length) continue;
+      const m = await tableMeta(tx, table);
+      const recordedKeys = new Set(Object.keys(rows[0].row_data));
+      const cols = m.cols.filter(c => recordedKeys.has(c));
+      const rest = cols.filter(c => !m.pk.includes(c));
+      const json = JSON.stringify(rows.map(r => r.row_data));
+      const from = `jsonb_populate_recordset(NULL::${ident(table)}, $1::jsonb) d`;
+      const ins = await tx.query(
+        `INSERT INTO ${ident(table)} (${cols.map(ident).join(', ')})
+         SELECT ${cols.map(c => `d.${ident(c)}`).join(', ')} FROM ${from}
+          WHERE NOT EXISTS (SELECT 1 FROM ${ident(table)} x WHERE ${m.pk.map(c => `x.${ident(c)} = d.${ident(c)}`).join(' AND ')})`,
+        [json],
+      );
+      restored += ins.affectedRows ?? 0;
+      if (!rest.length) continue;
+      const upd = await tx.query(
+        `UPDATE ${ident(table)} t SET ${rest.map(c => `${ident(c)} = d.${ident(c)}`).join(', ')}
+           FROM ${from}
+          WHERE ${m.pk.map(c => `t.${ident(c)} = d.${ident(c)}`).join(' AND ')}
+            AND (${rest.map(c => `t.${ident(c)}::text`).join(', ')}) IS DISTINCT FROM (${rest.map(c => `d.${ident(c)}::text`).join(', ')})`,
+        [json],
+      );
+      restored += upd.affectedRows ?? 0;
+      // A stage change makes the database set stage_entered_at to now. A second statement, with the stage already right, puts the recorded time back.
+      if (table === 'cases' && rest.includes('stage_entered_at'))
+        await tx.query(
+          `UPDATE cases t SET stage_entered_at = d.stage_entered_at FROM ${from}
+            WHERE t.id = d.id AND t.stage_entered_at IS DISTINCT FROM d.stage_entered_at`,
+          [json],
+        );
     }
     return {
       ran: true,
       restored,
       removed,
-      lockedCases,
-      kept,
+      lockedCases: locked.size,
+      kept: [...errors].map(([table, error]) => ({table, error})),
       at: now.toISOString(),
     };
   }
+}
+
+/** Starts the catch-up timer: one check now, so a host that wakes after the due hour resets before visitors arrive, then one every five minutes. `safe` skips a tick while the last one runs. Returns the timer. */
+export function startSampleResetTimer(
+  svc: SampleResetService,
+  safe: (label: string, f: () => Promise<unknown>) => () => void,
+  everyMs = 5 * 60_000,
+): NodeJS.Timeout {
+  const tick = safe('sample data reset', () => svc.runIfDue());
+  tick();
+  return setInterval(tick, everyMs);
 }

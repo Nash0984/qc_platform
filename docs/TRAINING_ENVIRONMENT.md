@@ -190,50 +190,69 @@ Before step 1, the host's administrator makes a migration login that can make ro
 
 `test/hosted_postgres_setup.test.ts` runs steps 1 to 4 on a throwaway Postgres server, as a login with no superuser rights. It starts the server from `QCP_PG_BIN`, or from `pg_config --bindir`, and skips when neither is found.
 
-### Nightly reset
+### Scheduled reset
 
-A nightly reset puts the sample data back, so one visitor's changes do not reach the next. **It is off by default, and it is off in every settings file in the repository, including the training agency.** Turn it on later by adding this block to `settings/agencies/training/deployment.json`:
+A scheduled reset puts the sample data back, so one visitor's changes do not reach the next. **It is off by default, and it is off in every settings file in the repository, including the training agency.** To turn it on later, add this block to `settings/agencies/training/deployment.json`:
 
 ```json
 "sampleReset": {"enabled": true, "intervalHours": 24, "atHour": 3}
 ```
 
-The settings are:
-
 | Setting                     | Meaning                                                                                                                   | Default |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `sampleReset.enabled`       | Turns the reset on. A production deployment refuses `true`.                                                               | `false` |
-| `sampleReset.intervalHours` | Reset when the last reset is this many hours old.                                                                         | `24`    |
+| `sampleReset.intervalHours` | Reset when the last reset is this many hours old. The block above uses 24.                                                | `24`    |
 | `sampleReset.atHour`        | Also reset once this hour (0 to 23) has come since the last reset. The hour is in `accountManagement.workHours.timeZone`. | none    |
 
-The example above resets every 24 hours, and also once hour 3 (3 a.m. in the agency time zone) has come since the last reset.
+With the block above, the data resets every 24 hours, and also once 3 a.m. has come since the last reset. On a day when the clock skips the hour, the reset runs when the clock first passes it. On a day when the clock repeats the hour, it runs on the first pass only. Change `intervalHours` for any other schedule.
 
 **What it keeps.** The reset does not touch:
 
-- the software owner account, and any other user the loader did not create
-- the audit log, which stays in its hash chain and gains one entry, `sample_data.reset`, with counts only
-- the rule records, the agency settings and the migrations
+- the software owner account, and any other user the loader did not make
 - cases a visitor added
+- the audit log, which stays in its hash chain and gains one entry per reset, `sample_data.reset`, with the setting values and counts
+- the rule records, the agency settings and the migrations
 
-**What it puts back.** When the loader finishes, it records every sample user, sign-in role, case, clearance, review task and corrective action plan row in the tables `sample_reset_rows` and `sample_reset_state`. A reset writes each recorded row back to that state. This includes the public password, the second factor, and the other settings of the four public sign-ins. It also removes the rows that visitors added around those cases and users, such as sessions, passkeys, letters and notes.
+**What it puts back.** When the loader finishes, it records only the rows it made, in the tables `sample_reset_rows` and `sample_reset_state`:
 
-**What it cannot remove.** The database refuses to delete some rows, and the reset does not get around that:
+- its eight accounts and their roles
+- the cases whose number starts with `SYN-`
+- the clearances and review tasks of those cases (a locked case keeps its own, see below)
+- the two corrective action plans and their events
+
+Only two database functions write the recording. `sample_reset_record` records once, only when no user other than the sample accounts exists, and only for plain `@example.invalid` emails and roles that are not owner, administrator or security roles. `sample_reset_finish` stores the database clock and the result of a reset and adds one to the count, which stops at 1,000,000 and never fails. The caller cannot name a time. A person who can run SQL with the app login can still call it to move the last reset time to now, which delays the next due reset. The app login cannot insert, change or delete a row in either table. Both functions run as the owner role with a fixed search path. The recording never holds another user's password hash. Before a reset changes anything, it checks every recorded row against the recorded list of sample emails and roles. One bad row stops the whole reset with "The recording is not trusted", and nothing changes. A reset writes each recorded row back. This includes the public password, the second factor and the other settings of the four public sign-ins. It writes only the columns that were recorded, so a column added later keeps its value.
+
+**What it removes.** A reset removes only these rows:
+
+- sessions, passkeys, authenticator secrets and API keys of the sample accounts
+- roles that visitors added to a sample account
+- clearances and review tasks that visitors added to a sample case
+- plan events that visitors added to a sample plan
+- letters on a sample case that have no saved PDF
+
+**What it leaves.**
 
 - Case history (`case_events`) and the sample list (`sample_list`) are append-only. A visitor's stage moves and assignments stay in the history. The sample cases themselves are never deleted, because these tables point to them.
-- A case that a visitor cleared or sent to the Federal office is locked by the database. The reset counts it in `lockedCases` and leaves it. The finished sample months are already locked, so visitors cannot change them.
+- A letter with a saved PDF stays. The table of PDFs is append-only.
+- A case that a visitor cleared or sent to the Federal office is locked by the database. The reset leaves that case and every row that points to it, and counts it in `lockedCases`. The finished sample months are already locked, so visitors cannot change them.
 
 If visitors clear open cases, the open work shrinks until you rebuild the database. The last result is in `sample_reset_state.last_result`.
 
-**How it catches up on a sleeping host.** Render free has no scheduled jobs, and the service sleeps after about 15 minutes idle. The server checks whether a reset is due when it starts, and again every five minutes. The time of the last reset is in the database table `sample_reset_state`. A service that wakes after the due hour resets first, then serves visitors. A visitor who arrives during the reset, which takes under a minute, sees "The sample data is being reset. This takes under a minute. Try again in a minute." Pages and files still load. When two servers check at once, a database lock lets one of them reset.
+**How it catches up on a sleeping host.** Render says a free web service that gets no inbound traffic for 15 minutes spins down (render.com/docs/free, read 2026-11-30). That page lists no scheduled jobs for free services. So the server checks whether a reset is due when it starts, and again every five minutes. The time of the last reset is in `sample_reset_state`. A service that wakes after the due time resets first, then serves visitors.
+
+A visitor who arrives during a reset sees "The sample data is being reset. This takes under a minute. Try again in a minute." Pages, files and `/api/health` still load. This message comes from the server that runs the reset. If two servers share one database, the other server keeps serving, and its writes wait until the reset ends. A database lock lets only one server reset at a time.
 
 **Turn it on.**
 
-1. Set `QCP_SCHEDULER=1` on the host. The timer runs only with it. It also starts the other background timers that the server runs with that setting.
-2. Run `npm run db:migrate` as the migration login. Migration 025 adds the two tables.
-3. A database loaded before this feature has no recorded state. Run `npm run sandbox:load -- --record-current` once, with the same settings as the loader. It records the rows now in the database as the state to restore, so do it only while the sample data is clean. It refuses a second time.
-4. A database that the loader fills after this feature records its state on its own.
+1. Add the `sampleReset` block above to the training settings.
+2. Set `QCP_SCHEDULER=1` on the host. The timer runs only with it. It also starts the other background timers that the server runs with that setting.
+3. Run `npm run db:migrate` as the migration login. Migration 025 adds the two tables.
+4. A database that the loader fills after this change records its state on its own.
+5. A database loaded before this change has no recording. Run `npm run sandbox:load -- --record-current` once, before anyone creates the owner account. It refuses when any user other than the loader's accounts exists, and when a state is already recorded. If the owner account already exists, load a new database instead.
 
-**If it fails.** The server writes "sample data reset failed" to its log and tries again in five minutes. A failed reset undoes itself, so the data stays as it was. To run one by hand, use `npm run sandbox:reset` with the same settings as the loader. It resets now, whether or not one is due, and prints the counts. It refuses in production, outside a training or test deployment, and when `sampleReset.enabled` is off. Output that lists a table with "Kept rows" is normal for `case_events` and `sample_list`.
+**Remove the recording.** `sample_reset_rows` holds the password hashes of the sample accounts only. The app login cannot change or delete it. To purge it, connect as the migration login, run `SET ROLE qcp_owner`, then delete the rows of `sample_reset_rows` and `sample_reset_state`. Row security does not bind the owner role on these two tables, and a test runs this exact purge. No superuser is needed. The reset then does nothing until a new recording, which needs a new database because the recording refuses when the owner account exists.
+
+**If it fails.** The server writes "sample data reset failed" to its log and tries again in five minutes. A failed reset undoes itself, so the data stays as it was. To run one by hand, use `npm run sandbox:reset` with the same settings as the loader. It resets now, whether or not one is due, and prints the counts. It refuses in production, outside a training or test deployment, and when `sampleReset.enabled` is off. A "Kept rows" line means the database refused to delete those rows, and they stay.
 
 ### Memory
 

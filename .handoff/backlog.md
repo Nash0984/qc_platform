@@ -23,7 +23,7 @@ Every open work item for qc_platform: defects found outside the file being chang
 - [Closed 2026-11-02: lock holds zod 4.6.7 and ip-address 10.7.5] `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reported `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5).
 
 - [P7] `server/db/client.ts:256`: the embedded database (PGlite 0.5) holds about 537 MB resident with the sample cases loaded and about 700 MB while it creates a new data folder, so a 512 MB host runs the server only on a Postgres server (`DATABASE_URL`, 295 MB). Decide the sandbox host before launch. Found 2026-11-30.
-- [P7] `server/domain/sample_reset.ts` (`restore`): a visitor who clears or releases an open sample case locks it (`cases_protect_findings`, `server/db/schema.sql:468`), so the nightly reset cannot reopen it and open work shrinks over time. Add a top-up that loads replacement open cases with new review numbers, or rebuild the sandbox database. Found 2026-11-30.
+- [P7] `server/domain/sample_reset.ts` (`restore`): a visitor who clears or releases an open sample case locks it (`cases_protect_findings`, `server/db/schema.sql:468`), so the scheduled reset cannot reopen it and open work shrinks over time. Add a top-up that loads replacement open cases with new review numbers, or rebuild the sandbox database. Found 2026-11-30.
 - [P7] `server/domain/sample_reset.ts` (`restore`): rows that point at a sample case or user without a foreign key (soft ids such as alert case ids) are not removed by the reset. Found 2026-11-30.
 
 ## Docs and copy
