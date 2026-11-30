@@ -1,0 +1,164 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Checks the reviewer start page helpers: own open cases only, earliest due date first, returned flag, days left and the first ten.
+ * @module reviewer_start.test
+ * @remarks Data handled: invented case ids, dates and comments only.
+ * Access: pure computation test; no database or user records.
+ */
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {
+  START_CASE_LIMIT,
+  firstCases,
+  isReturned,
+  myOpenCases,
+  type StartCase,
+} from '../portal/lib/reviewer_start.js';
+import {
+  nextStep,
+  type NextStepCase,
+  type NextStepEnv,
+} from '../portal/lib/next_step.js';
+
+const CLEARED = 5;
+const make = (
+  id: string,
+  due: string,
+  extra: Partial<StartCase> = {},
+): StartCase => ({id, stage: 2, due, reviewerId: 'me', ...extra});
+
+test('own open cases only, earliest due date first', () => {
+  const list = myOpenCases(
+    [
+      make('late', '2026-03-10'),
+      make('cleared', '2026-01-01', {stage: CLEARED}),
+      make('other', '2026-01-02', {reviewerId: 'someone'}),
+      make('unassigned', '2026-01-03', {reviewerId: undefined}),
+      make('soon', '2026-02-01'),
+    ],
+    'me',
+    CLEARED,
+  );
+  assert.deepEqual(
+    list.map(c => c.id),
+    ['soon', 'late'],
+  );
+});
+
+test('no signed-in id gives no cases', () => {
+  assert.deepEqual(
+    myOpenCases([make('a', '2026-01-01')], undefined, CLEARED),
+    [],
+  );
+});
+
+test('sorting does not change the input list', () => {
+  const input = [make('b', '2026-02-02'), make('a', '2026-01-01')];
+  myOpenCases(input, 'me', CLEARED);
+  assert.deepEqual(
+    input.map(c => c.id),
+    ['b', 'a'],
+  );
+});
+
+test('a case is returned only with a comment that has text', () => {
+  assert.equal(isReturned({returnComment: 'Fix the income line.'}), true);
+  assert.equal(isReturned({returnComment: ''}), false);
+  assert.equal(isReturned({returnComment: '   '}), false);
+  assert.equal(isReturned({returnComment: null}), false);
+  assert.equal(isReturned({}), false);
+});
+
+test('the first ten are shown and the rest are counted', () => {
+  const twelve = Array.from({length: 12}, (_, i) => i);
+  const {shown, more} = firstCases(twelve);
+  assert.equal(START_CASE_LIMIT, 10);
+  assert.equal(shown.length, 10);
+  assert.equal(more, 2);
+  assert.deepEqual(firstCases([1, 2, 3]), {shown: [1, 2, 3], more: 0});
+  assert.deepEqual(firstCases([]), {shown: [], more: 0});
+});
+
+const env: NextStepEnv = {
+  userId: 'me',
+  clearedStage: CLEARED,
+  has: p => ['case:work:assigned', 'case:read:assigned'].includes(p),
+  hasAny: (...p) => p.some(x => x === 'case:work:assigned'),
+  fmtD: iso => iso,
+  daysLeft: iso => daysUntil(iso, '2026-11-30'),
+  dueSoonDays: 14,
+  dispositionDays: 115,
+  soloApproval: false,
+  reviewStage: 'supervisory review',
+  uploadFile: 'Federal upload file',
+  plural: (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`,
+};
+const daysUntil = (due: string, today: string): number =>
+  Math.round(
+    (+new Date(`${due}T00:00:00Z`) - +new Date(`${today}T00:00:00Z`)) / 864e5,
+  );
+const open = (id: string, due: string, extra: Record<string, unknown> = {}) =>
+  ({
+    id,
+    head: `Head ${id}`,
+    reviewNo: `R-${id}`,
+    office: 'Test',
+    stage: 2,
+    stageName: 'Review',
+    due,
+    reviewerId: 'me',
+    ...extra,
+  }) as NextStepCase;
+const base = {
+  work: [],
+  roleRequests: 0,
+  isOwner: false,
+  waiting: 0,
+  canRules: false,
+  canCases: true,
+  ruleChanges: 0,
+};
+
+test('next step ignores a case returned to another reviewer', () => {
+  const step = nextStep(
+    {
+      ...base,
+      open: [
+        open('theirs', '2099-01-01', {
+          reviewerId: 'someone',
+          returnComment: 'Fix the wages.',
+        }),
+        open('mine', '2099-02-01'),
+      ],
+    },
+    env,
+  );
+  assert.equal(step?.text, 'Continue Head mine');
+});
+
+test('next step does not treat a blank return comment as returned', () => {
+  const step = nextStep(
+    {
+      ...base,
+      open: [
+        open('blank', '2099-01-01', {returnComment: '   '}),
+        open('later', '2099-02-01'),
+      ],
+    },
+    env,
+  );
+  assert.equal(step?.text, 'Continue Head blank');
+  const returned = nextStep(
+    {
+      ...base,
+      open: [
+        open('first', '2099-01-01'),
+        open('back', '2099-02-01', {returnComment: 'Add the stub.'}),
+      ],
+    },
+    env,
+  );
+  assert.equal(returned?.text, 'A supervisor returned Head back to you');
+});
