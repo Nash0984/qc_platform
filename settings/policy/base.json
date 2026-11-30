@@ -67,6 +67,7 @@
         "case:assign",
         "case:clear",
         "case:return",
+        "case:second_party_review",
         "case:reopen",
         "case:amend:unit",
         "dispute:respond",
@@ -153,6 +154,7 @@
         "training:verify",
         "ops:read",
         "case:move_stage",
+        "case:second_party_review",
         "regional:record",
         "ca:read",
         "ca:write",
@@ -716,6 +718,10 @@
       "scope": "all-cases",
       "amendmentsRequireRecord": true,
       "returnRequiresComment": true
+    },
+    "secondPartyReview": {
+      "enabled": false,
+      "coverage": "all"
     }
   },
   "grades": ["PCS I", "PCS II"],

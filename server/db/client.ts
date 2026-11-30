@@ -56,6 +56,7 @@ const MIGRATIONS = [
   '021_public_glossary_tenant_isolation.sql',
   '022_transmittal_review_reservations.sql',
   '023_regional_record_requests.sql',
+  '024_second_party_review.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
