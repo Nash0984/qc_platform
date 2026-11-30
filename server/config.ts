@@ -7,7 +7,7 @@
  * @see X-1.1 (named in this file); X-21.1; settings/policy/base.json; settings/agencies
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
- * Access: none - read at start-up. software:own is reserved to the unscoped human software-owner role. An agency's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the agency's grades and never lets a grade read itself. It checks that gate HG-14 (privileged role grant) exists and asks for a fresh second factor, that every role holding user:admin and the roles that decide gates HG-13 and HG-14 are in accountManagement.privilegedRoles, and that HG-14's role does not hold user:admin.
+ * Access: none - read at start-up. software:own is reserved to the unscoped human software-owner role. An agency's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that every page key in a role's `menu.main` is a real page, that `gradeReads` names only the agency's grades and never lets a grade read itself. It checks that gate HG-14 (privileged role grant) exists and asks for a fresh second factor, that every role holding user:admin and the roles that decide gates HG-13 and HG-14 are in accountManagement.privilegedRoles, and that HG-14's role does not hold user:admin.
  */
 import {deliveredJurisdictions} from './rules/jurisdictions.js';
 import {readFileSync} from 'node:fs';
@@ -15,6 +15,7 @@ import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
 import {stageProblems} from './domain/stages.js';
+import {PAGES} from './domain/page_registry.js';
 import {OutboundHost, hostAllowed} from './outbound.js';
 import {hostedProviderUrl} from './domain/llm/provider.js';
 import type {OidcProvider, SamlProvider} from './auth/federation.js';
@@ -89,6 +90,19 @@ const Role = z.object({
   /** IEE staff see only results about their own cases ('self') or their team's ('team'), and only after transmission. */
   staffScoped: z.enum(['self', 'team']).optional(),
   permissions: z.array(z.string()),
+  /**
+   * The start page and short menu for people in this role. `start` is the kind of start page; `main` lists page keys, main tasks first, and every other page the person may open goes under "More". It never grants access: the server drops any key the person cannot open. A role without `menu` keeps the full menu and Home.
+   */
+  menu: z
+    .object({
+      start: z.enum(['director', 'manager', 'reviewer', 'policy']),
+      main: z
+        .array(z.string().trim().min(1))
+        .refine(keys => new Set(keys).size === keys.length, {
+          message: 'main lists a page key twice',
+        }),
+    })
+    .optional(),
   duties: z.array(Duty),
 });
 const Gate = z.object({
@@ -889,6 +903,13 @@ export function validateInvariants(c: AgencyConfig): string[] {
         );
     }
   }
+  const pageKeys = new Set(PAGES.map(p => p.key));
+  for (const [id, r] of Object.entries(c.roles))
+    for (const key of r.menu?.main ?? [])
+      if (!pageKeys.has(key))
+        errs.push(
+          `role ${id} has menu.main with the page "${key}", which is not a page. Use a page key from the page list (server/domain/page_registry.ts), then start again.`,
+        );
   for (const [id, r] of Object.entries(c.roles))
     if (
       r.permissions.includes('case:read:grade') &&
