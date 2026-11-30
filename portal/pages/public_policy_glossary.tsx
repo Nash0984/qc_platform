@@ -95,7 +95,7 @@ export default function PublicPolicyGlossaryPage() {
                 className="h-9 max-w-40 shrink-0 object-contain"
               />
             ) : (
-              <span className="grid size-9 shrink-0 place-items-center rounded-sm border border-white/30 bg-white/10">
+              <span className="grid size-9 shrink-0 place-items-center rounded-sm border border-rail-fg/30 bg-rail-fg/10">
                 <BookOpen aria-hidden="true" className="size-4" />
               </span>
             )}
