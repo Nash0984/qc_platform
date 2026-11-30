@@ -19,7 +19,10 @@ import type {QaFlagService} from './domain/qa_flags.js';
 import type {TrainingService} from './domain/training.js';
 import type {PreApprovalService} from './domain/pre_approval.js';
 import type {AccountWatch} from './domain/account_watch.js';
-import type {SampleResetService} from './domain/sample_reset.js';
+import {
+  startSampleResetTimer,
+  type SampleResetService,
+} from './domain/sample_reset.js';
 import {startSecurityExport} from './audit/siem.js';
 import {todayYmd} from './domain/deadlines.js';
 
@@ -139,11 +142,9 @@ export function startBackground(
   app.addHook('onClose', async () => {
     staff.forEach(clearInterval);
   });
-  // The nightly reset of sample data runs only when the agency turned it on. It runs once at start, so a sleeping host that wakes after the due hour resets before visitors arrive, and then every five minutes. Servers that overlap take turns on a database lock.
+  // The scheduled reset of sample data runs only when the agency turned it on. It runs once at start, so a sleeping host that wakes after the due hour resets before visitors arrive, and then every five minutes. Servers that overlap take turns on a database lock.
   if (sampleReset && cfg.sampleReset.enabled) {
-    const tick = safe('sample data reset', () => sampleReset.runIfDue());
-    tick();
-    staff.push(setInterval(tick, 5 * 60_000)); // cleared with the other staff timers
+    staff.push(startSampleResetTimer(sampleReset, safe)); // cleared with the other staff timers
   }
   // Household notifications run only when the agency has set them up (consent, quiet hours, STOP).
   if (cfg.notifications) {

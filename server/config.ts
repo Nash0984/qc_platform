@@ -659,7 +659,7 @@ export const AgencyConfigSchema = z.object({
   solverTimeoutMs: z.number().int().positive().max(60_000).default(2_000),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(['production', 'test', 'training']).default('production'),
-  /** The nightly reset of sample data in a training or test deployment, so one visitor's changes do not reach the next. Off by default, and a production deployment cannot turn it on. enabled: restore the rows the sample case loader made (docs/TRAINING_ENVIRONMENT.md, "Nightly reset"). intervalHours: reset when the last reset is this many hours old, checked at start and every five minutes. atHour: also reset once the next hour of the day in accountManagement.workHours.timeZone has come since the last reset, 0 to 23; leave it out for no fixed hour. No federal rule sets this. */
+  /** The scheduled reset of sample data in a training or test deployment, so one visitor's changes do not reach the next. Off by default, and a production deployment cannot turn it on. enabled: restore the rows the sample case loader made (docs/TRAINING_ENVIRONMENT.md, "Scheduled reset"). intervalHours: reset when the last reset is this many hours old, checked at start and every five minutes. atHour: also reset once this hour of the day (0 to 23, in accountManagement.workHours.timeZone) has come since the last reset; leave it out for no fixed hour. No federal rule sets this. */
   sampleReset: z
     .object({
       enabled: z.boolean().default(false),
