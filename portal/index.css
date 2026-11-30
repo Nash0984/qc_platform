@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
  * SPDX-License-Identifier: LicenseRef-Proprietary
  *
- * @file The web app's global styles: the USWDS stylesheet and Tailwind in one cascade order, Tailwind's color, size and motion names, and the USWDS color tokens every screen uses (docs/DESIGN_TOKENS.md).
+ * @file The web app's global styles: the USWDS stylesheet and Tailwind in one cascade order, Tailwind's color, size and motion names, and the color tokens every screen uses: raw USWDS values, their meanings, and fixed workspace chrome colors, here as the QC Standard first-paint values (docs/DESIGN_TOKENS.md, docs/CONVENTIONS.md). Tailwind's default color palette is off.
  * @module index
  * @remarks
  * Data handled: none.
@@ -19,6 +19,13 @@
 @import 'tailwindcss/utilities.css' layer(utilities);
 @plugin 'tailwindcss-animate';
 @custom-variant dark (&:is(.dark *));
+
+/* Tailwind's own named color palette (slate, red, white, black and the rest) is removed, so a class such as bg-slate-50
+   or text-white no longer exists. Every color class names a token below or in the @theme inline block. Keep this block
+   before @theme inline: a later reset would clear the names defined above it. */
+@theme {
+  --color-*: initial;
+}
 
 /* Tailwind color, size and motion names. Each color points at a name in the :root block below, so a theme change
    happens there only; Tailwind adds the opacity for a modifier such as bg-primary/10 itself. */
@@ -52,6 +59,9 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-paper: var(--paper);
+  --color-scrim: var(--scrim);
+  --color-code-block: var(--code-block);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
@@ -86,7 +96,10 @@
 }
 
 @layer base {
-  /* Colors are U.S. Web Design System (USWDS) theme and state tokens; see docs/DESIGN_TOKENS.md for the mapping. */
+  /* Colors are U.S. Web Design System (USWDS) theme and state tokens; see docs/DESIGN_TOKENS.md for the mapping.
+     These are the QC Standard values, kept here so the first paint is themed before a theme file loads. The same values
+     are in portal/design-systems/qc-standard.css, which is the theme file; every theme defines the tokens in
+     THEME_TOKENS (shared/design_systems.ts), and test/design_theme_contract.test.ts fails when the two copies differ. */
   :root {
     /* LAYER 1 - raw USWDS values. A state that re-brands the product changes only this layer, then every pair in
        docs/DESIGN_TOKENS.md is checked again. */
@@ -147,6 +160,34 @@
     --color-header-surface: var(--color-surface);
     --color-header-text: var(--color-text);
 
+    /* LAYER 2b - fixed colors for the staff workspace chrome, overlays and brand block. They are not USWDS values and an
+       agency accent does not change them, so each theme sets its own (portal/design-systems/*.css must define every
+       one). A new color goes here with a plain name that says its job, then screens use var(--color-name) in CSS or
+       the matching utility class in TSX. */
+    --color-paper: #fff; /* surfaces that must stay white, such as a QR code and a logo tile */
+    --color-scrim: #000; /* behind dialogs and side sheets; the classes add the opacity */
+    --color-code-block: oklch(
+      98.4% 0.003 247.858
+    ); /* quoted source text and code blocks; the value Tailwind slate-50 had */
+    --color-on-brand-light: #fff; /* text on a dark brand block; shared/contrast.ts picks between the two */
+    --color-on-brand-dark: #1b1b1b; /* text on a light brand block */
+    --color-brand-ink: #162e51; /* deep brand blue: brand block fallback, shadows and the featured heading start */
+    --color-workspace-top: #eaf1f8; /* page background, top of the fade */
+    --color-workspace-bottom: #f4f7fa; /* page background, bottom of the fade */
+    --color-rail-focus: #9ed0fc; /* focus ring on the side rail */
+    --color-rail-hover: #244568; /* side rail item under the pointer */
+    --color-rail-scroll: #83a2c5; /* scroll bar thumb in the side rail */
+    --color-rail-muted: #c5d7eb; /* group headings in the side rail */
+    --color-rail-border: #587899; /* lines in the side rail */
+    --color-rail-current: #d9e8f6; /* side rail item for the open page */
+    --color-rail-current-bar: #5da9e7; /* bar at the edge of that item */
+    --color-rail-current-text: #162e51; /* text of that item and of the item count */
+    --color-rail-current-focus: #005ea2; /* focus ring on that item */
+    --color-note-border: #bf9f51; /* edge of the reference-data note */
+    --color-featured-end: #194875; /* featured page heading, end of the fade */
+    --color-featured-border: #244568; /* featured page heading edge */
+    --color-featured-subtitle: #e1edf8; /* subtitle on the featured page heading */
+
     /* Names the components already use (shadcn style); each one points at a layer 2 meaning. */
     --background: var(--color-surface);
     --foreground: var(--color-text);
@@ -179,6 +220,9 @@
     --info-soft: var(--color-info-bg);
     --rail: var(--color-nav-footer);
     --rail-fg: var(--color-nav-footer-text);
+    --paper: var(--color-paper);
+    --scrim: var(--color-scrim);
+    --code-block: var(--color-code-block);
     --design-font-body:
       'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
     --design-font-heading: var(--design-font-body);
@@ -431,7 +475,7 @@
   }
   /* Hint text in fields: the muted text color, 9.6:1 on white (WCAG 2.1 SC 1.4.3 asks 4.5:1). Tailwind 4's preflight would mix it to half the text color. */
   ::placeholder {
-    color: var(--color-muted-foreground);
+    color: var(--color-text-muted);
     opacity: 1;
   }
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */

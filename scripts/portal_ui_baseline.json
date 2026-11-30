@@ -10,13 +10,13 @@
       "portal/components/app/pager.tsx:73",
       "portal/components/app/pager.tsx:97",
       "portal/components/app/pager.tsx:111",
-      "portal/components/app/shell.tsx:120",
-      "portal/components/app/shell.tsx:377",
-      "portal/components/app/shell.tsx:469",
-      "portal/components/app/shell.tsx:503",
-      "portal/components/app/shell.tsx:525",
-      "portal/components/app/shell.tsx:578",
-      "portal/components/app/shell.tsx:693",
+      "portal/components/app/shell.tsx:121",
+      "portal/components/app/shell.tsx:371",
+      "portal/components/app/shell.tsx:463",
+      "portal/components/app/shell.tsx:497",
+      "portal/components/app/shell.tsx:519",
+      "portal/components/app/shell.tsx:572",
+      "portal/components/app/shell.tsx:687",
       "portal/main.tsx:47",
       "portal/pages/admin.tsx:340",
       "portal/pages/configuration/design_system_picker.tsx:112",
@@ -69,7 +69,7 @@
       "portal/components/app/clerk_auth.tsx:229",
       "portal/components/app/help_drawer.tsx:46",
       "portal/components/app/help_drawer.tsx:82",
-      "portal/components/app/shell.tsx:122",
+      "portal/components/app/shell.tsx:123",
       "portal/main.tsx:49",
       "portal/pages/admin.tsx:342",
       "portal/pages/configuration/design_system_picker.tsx:114",
@@ -148,7 +148,7 @@
       "portal/components/app/bits.tsx:23",
       "portal/components/app/error_boundary.tsx:35",
       "portal/components/app/owner_workspace.tsx:130",
-      "portal/components/app/shell.tsx:110",
+      "portal/components/app/shell.tsx:111",
       "portal/pages/case_page.tsx:1989",
       "portal/pages/manual.tsx:727",
       "portal/pages/manual.tsx:978",
@@ -304,63 +304,7 @@
       "portal/pages/training_hub.tsx:410"
     ]
   },
-  "hexInTsx": {
-    "count": 4,
-    "locations": [
-      "portal/components/app/shell.tsx:231",
-      "portal/components/app/shell.tsx:237",
-      "portal/components/app/shell.tsx:237",
-      "portal/components/app/shell.tsx:243"
-    ]
-  },
-  "namedPaletteClass": {
-    "count": 12,
-    "locations": [
-      "portal/components/app/auth.tsx:521",
-      "portal/components/app/shell.tsx:261",
-      "portal/components/app/sign_in_frame.tsx:47",
-      "portal/components/app/sign_in_frame.tsx:47",
-      "portal/components/app/sign_in_frame.tsx:74",
-      "portal/components/app/sign_in_frame.tsx:74",
-      "portal/components/ui/dialog.tsx:22",
-      "portal/components/ui/sheet.tsx:24",
-      "portal/pages/public_policy_glossary.tsx:98",
-      "portal/pages/public_policy_glossary.tsx:98",
-      "portal/pages/rules/source_inventory_asset_detail.tsx:95",
-      "portal/pages/rules/source_inventory_asset_detail.tsx:107"
-    ]
-  },
-  "colorLiteralInCss": {
-    "count": 28,
-    "locations": [
-      "portal/components/app/sign_in_frame.css:37",
-      "portal/components/app/sign_in_frame.css:65",
-      "portal/components/app/workspace.css:14",
-      "portal/components/app/workspace.css:14",
-      "portal/components/app/workspace.css:18",
-      "portal/components/app/workspace.css:32",
-      "portal/components/app/workspace.css:43",
-      "portal/components/app/workspace.css:48",
-      "portal/components/app/workspace.css:64",
-      "portal/components/app/workspace.css:69",
-      "portal/components/app/workspace.css:70",
-      "portal/components/app/workspace.css:71",
-      "portal/components/app/workspace.css:76",
-      "portal/components/app/workspace.css:81",
-      "portal/components/app/workspace.css:85",
-      "portal/components/app/workspace.css:87",
-      "portal/components/app/workspace.css:127",
-      "portal/components/app/workspace.css:136",
-      "portal/components/app/workspace.css:148",
-      "portal/components/app/workspace.css:148",
-      "portal/components/app/workspace.css:149",
-      "portal/components/app/workspace.css:150",
-      "portal/components/app/workspace.css:158",
-      "portal/components/app/workspace.css:162",
-      "portal/components/app/workspace.css:166",
-      "portal/pages/public_policy_glossary.css:56",
-      "portal/pages/public_policy_glossary.css:96",
-      "portal/pages/public_policy_glossary.css:118"
-    ]
-  }
+  "hexInTsx": {"count": 0},
+  "namedPaletteClass": {"count": 0},
+  "colorLiteralInCss": {"count": 0}
 }
