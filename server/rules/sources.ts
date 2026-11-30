@@ -14,6 +14,12 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {RuleRecord} from './types.js';
 
+/** Who approved a rule, in the words its record holds, or null when no person is named. */
+export function approverOf(source: RuleRecord['source']): string | null {
+  const name = source.verifiedBy?.trim() ?? '';
+  return name.length > 0 ? name : null;
+}
+
 export interface SourceDocument {
   id: string;
   title: string;
