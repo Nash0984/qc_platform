@@ -6,7 +6,7 @@
  * @module components/app/case/household_schedule
  * @see FNS-380-1 items 11, 20 to 61
  * @remarks
- * Data handled: age, employment, income, resources, citizenship status and deductions that the reviewer types, by person number. No name, SSN, date of birth or address. Nothing is kept in the browser; the server stores and audits the entry by field name.
+ * Data handled: relationship to the head of household, sex, race, age, employment, income, resources, citizenship status and deductions that the reviewer types or chooses, by person number. Items 48, 50 and 51 are never filled in by the page and are not used by the platform to score or rank cases. No name, SSN, date of birth or address. Nothing is kept in the browser; the server stores and audits the entry by field name.
  * Access: viewing needs a case read permission; saving needs the case work permission and being the assigned reviewer. The server enforces both.
  */
 import {useState} from 'react';
@@ -16,6 +16,7 @@ import {Banner, Panel} from '@/components/app/bits';
 import {S, money} from '@/lib/api';
 import {TERMS} from '@/lib/terms';
 import {
+  DEMOGRAPHICS_NOTE,
   HOUSEHOLD_FIELDS,
   INCOME_AMOUNT_LABEL,
   INCOME_SOURCE_FIELDS,
@@ -56,6 +57,13 @@ const HINTS: Record<string, string> = {
     'Enter only the part of the medical expenses over the standard medical deduction.',
   certificationMonths: 'Enter 98 for a household not certified for the month.',
   age: 'Enter 0 for a child under 1 year. Enter 98 for anyone 98 or older.',
+};
+/** Help shown under a code item that has a rule of its own. The reviewer chooses the code; the page never does. */
+const CODE_HINTS: Record<string, string> = {
+  relationship:
+    'Person 1 is the head of the household, code 1. Code 1 is for person 1 only. A disqualified or ineligible member needs this item.',
+  sex: 'Choose a code only from the case record. Leave blank if it is not there.',
+  race: 'Enter only what the application records. Codes 3 to 12 are for people who are not Hispanic or Latino. Codes 13 to 22 are for people who are. Leave blank if you have no information.',
 };
 /** The suggestion for an item from the QC figures: its words, the whole dollars or count, and the QC figure keys it comes from. */
 function suggestion(
@@ -112,7 +120,7 @@ function ItemField({
     return (
       <PickField
         label={label(f)}
-        hint={off ? HINTS[name] : undefined}
+        hint={off ? hint : CODE_HINTS[name]}
         placeholder="Not recorded"
         value={off || value === undefined ? '' : plain(value)}
         onChange={v => onChange(v === '' ? undefined : v)}
@@ -359,7 +367,12 @@ export default function HouseholdSchedule({
           The reviewer has not entered the household schedule yet.
         </p>
       )}
-      {!editable && hasDraft && <Recorded schedule={schedule ?? {}} />}
+      {!editable && hasDraft && (
+        <>
+          <p className="mb-3 text-sm">{DEMOGRAPHICS_NOTE}</p>
+          <Recorded schedule={schedule ?? {}} />
+        </>
+      )}
       {editable && (
         <form
           noValidate
@@ -396,6 +409,7 @@ export default function HouseholdSchedule({
             <legend className="text-base font-bold">
               Section 4: household members
             </legend>
+            <p className="text-sm">{DEMOGRAPHICS_NOTE}</p>
             {skipped && (
               <Banner tone="warn">
                 Item 8 is {item8}, so sections 4 and 5 are skipped.
