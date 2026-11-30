@@ -107,13 +107,17 @@ export function CaseHistory({
     const text =
       e.kind === 'regional_office'
         ? (REGIONAL[String(to)] ?? `Regional Office: ${to}`)
-        : e.kind === 'stage'
-          ? from
-            ? `Moved from ${from} to ${to}`
-            : `Started at ${to}`
-          : from
-            ? `Reviewer changed from ${from} to ${to}`
-            : `Assigned to ${to}`;
+        : e.kind === 'second_party_review'
+          ? to === 'changes'
+            ? 'Second-party review changed the review'
+            : 'Second-party review agreed with the findings'
+          : e.kind === 'stage'
+            ? from
+              ? `Moved from ${from} to ${to}`
+              : `Started at ${to}`
+            : from
+              ? `Reviewer changed from ${from} to ${to}`
+              : `Assigned to ${to}`;
     return {
       at: e.at,
       text,

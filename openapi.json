@@ -1917,6 +1917,383 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
+    "/api/cases/{id}/second-party-review": {
+      "get": {
+        "operationId": "cases.getSecondPartyReview",
+        "summary": "Read whether a case was chosen for a second-party review, and the review record",
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {"type": "boolean"},
+                    "decided": {"type": "boolean"},
+                    "selected": {"type": "boolean"},
+                    "coverage": {
+                      "anyOf": [
+                        {"type": "string", "enum": ["all", "percent"]},
+                        {"type": "null"}
+                      ]
+                    },
+                    "percent": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {"type": "null"}
+                      ]
+                    },
+                    "decidedAt": {"type": ["string", "null"]},
+                    "required": {
+                      "type": "boolean",
+                      "description": "True while the case is chosen and has no review yet."
+                    },
+                    "canRecord": {"type": "boolean"},
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type": "string"},
+                          "reviewerId": {"type": "string"},
+                          "reviewerName": {"type": ["string", "null"]},
+                          "outcome": {
+                            "type": "string",
+                            "enum": ["agrees", "changes"]
+                          },
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "item": {"type": "string"},
+                                "from": {},
+                                "to": {}
+                              },
+                              "required": ["item", "from", "to"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "reason": {"type": ["string", "null"]},
+                          "caseVersionBefore": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "caseVersionAfter": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "recordedAt": {"type": "string"}
+                        },
+                        "required": [
+                          "id",
+                          "reviewerId",
+                          "reviewerName",
+                          "outcome",
+                          "changes",
+                          "reason",
+                          "caseVersionBefore",
+                          "caseVersionAfter",
+                          "recordedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "decided",
+                    "selected",
+                    "coverage",
+                    "percent",
+                    "decidedAt",
+                    "required",
+                    "canRecord",
+                    "reviews"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      },
+      "post": {
+        "operationId": "cases.recordSecondPartyReview",
+        "summary": "Record the second-party review of a chosen case; a change is applied to the case and the review record",
+        "tags": ["cases"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "description": "\"agrees\" with the findings, or \"changes\" one or more items.",
+                    "type": "string",
+                    "enum": ["agrees", "changes"]
+                  },
+                  "changes": {
+                    "description": "Each changed item. Needed with \"changes\", empty with \"agrees\".",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "item": {
+                          "type": "string",
+                          "description": "The item changed: disposition, results, findings, narrE, narrF, negativeReview, sq, cmp2 or authorized."
+                        },
+                        "from": {"description": "The value on the case now."},
+                        "to": {"description": "The new value."}
+                      },
+                      "required": ["item", "from", "to"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "reason": {
+                    "description": "Why, 5 to 2000 characters. Needed with \"changes\".",
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "The case version the reviewer read. Needed with \"changes\".",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string"},
+                    "caseVersion": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["id", "caseVersion"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/reports/second-party-reviews": {
+      "get": {
+        "operationId": "reports.secondPartyReviews",
+        "summary": "Report cases chosen for second-party review, reviews done, changes, and the error split against all cases",
+        "tags": ["reports"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "description": "First day, year-month-day."
+          },
+          {
+            "schema": {"type": "string"},
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "description": "Last day, year-month-day."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "from": {"type": "string"},
+                    "to": {"type": "string"},
+                    "enabled": {"type": "boolean"},
+                    "coverage": {"type": "string", "enum": ["all", "percent"]},
+                    "percent": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {"type": "null"}
+                      ]
+                    },
+                    "cases": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Cases whose draw was made in the period."
+                    },
+                    "selected": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "selectedNotYetReviewed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "reviewsDone": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "reviewsThatChangedAFinding": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "errorSplit": {
+                      "type": "object",
+                      "properties": {
+                        "allCases": {
+                          "type": "object",
+                          "properties": {
+                            "inError": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "notInError": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "notYetRated": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Cases that have not reached supervisory review, so have no stored result."
+                            },
+                            "percentInError": {
+                              "description": "Percent of the rated cases found in error; null when none are rated.",
+                              "type": ["number", "null"]
+                            }
+                          },
+                          "required": [
+                            "inError",
+                            "notInError",
+                            "notYetRated",
+                            "percentInError"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "secondPartyReviewed": {
+                          "type": "object",
+                          "properties": {
+                            "inError": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "notInError": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "notYetRated": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Cases that have not reached supervisory review, so have no stored result."
+                            },
+                            "percentInError": {
+                              "description": "Percent of the rated cases found in error; null when none are rated.",
+                              "type": ["number", "null"]
+                            }
+                          },
+                          "required": [
+                            "inError",
+                            "notInError",
+                            "notYetRated",
+                            "percentInError"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["allCases", "secondPartyReviewed"],
+                      "additionalProperties": false
+                    },
+                    "limit": {"type": "string"}
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "enabled",
+                    "coverage",
+                    "percent",
+                    "cases",
+                    "selected",
+                    "selectedNotYetReviewed",
+                    "reviewsDone",
+                    "reviewsThatChangedAFinding",
+                    "errorSplit",
+                    "limit"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
     "/api/break-glass": {
       "get": {
         "tags": ["admin"],

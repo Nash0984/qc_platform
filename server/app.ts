@@ -103,6 +103,7 @@ import {registerWhiteLabelRoutes} from './routes/white_label.js';
 import {registerReferenceRoutes} from './routes/reference.js';
 import {registerCaseRoutes} from './routes/cases.js';
 import {registerDisputeRoutes} from './routes/disputes.js';
+import {registerSecondPartyReviewRoutes} from './routes/second_party_review.js';
 import {registerBreakGlassRoutes} from './routes/break_glass.js';
 import {registerTransmittalRoutes} from './routes/transmittals.js';
 import {registerAnalyticsRoutes} from './routes/analytics.js';
@@ -351,6 +352,7 @@ async function createCoreServices(d: Deps) {
   registerReferenceRoutes(hub);
   registerCaseRoutes(hub);
   registerDisputeRoutes(hub);
+  registerSecondPartyReviewRoutes(hub);
   registerBreakGlassRoutes(hub);
   registerTransmittalRoutes(hub);
   registerAnalyticsRoutes(hub);
