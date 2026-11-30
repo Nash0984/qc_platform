@@ -22,7 +22,7 @@ import {
 } from '../server/domain/letters_pdf.js';
 import {createServer} from 'node:http';
 import {readdirSync, readFileSync} from 'node:fs';
-import {AgencyConfigSchema} from '../server/config.js';
+import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {WhiteLabelService} from '../server/domain/white_label.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
@@ -394,6 +394,30 @@ test('X-13.3: a forced outage of the address check still allows the mailing, and
     3,
     'both letters mailed',
   );
+});
+
+test('letters.pdfEnabled is on by default and off for the training agency; with it off, a batch and an unsaved letter PDF are refused in plain words and the letter stays as text; a value that is not true or false is refused', async () => {
+  assert.equal(loadStateConfig('demo').letters?.pdfEnabled, true);
+  assert.equal(loadStateConfig('training').letters?.pdfEnabled, false);
+  const setting = AgencyConfigSchema.shape.letters.unwrap().shape.pdfEnabled;
+  assert.equal(setting.safeParse('no').success, false);
+  const w = await world(c => {
+    c.letters!.pdfEnabled = false;
+  });
+  await w.approve();
+  await w.setAddress(w.cases[0].id, ADDR_OK);
+  const run = await w.letters.generate(w.r1, {
+    items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
+    sentOn: LETTER_DAY,
+  });
+  const refused = (e: {code?: string; message?: string}) =>
+    e.code === 'pdf_off' &&
+    e.message ===
+      'Letter PDFs are turned off for this agency. The letter text is still on the screen.';
+  await assert.rejects(w.letters.createBatch(w.r1, run.letterIds), refused);
+  await assert.rejects(w.letters.letterPdf(w.r1, run.letterIds[0]), refused);
+  const rows = (await w.db.query('SELECT status FROM letters')).rows;
+  assert.ok(rows.length > 0 && rows.every(r => r.status !== 'batched'));
 });
 
 test('a batch and its print and mail-house files follow case access, and the address block has the head name and the date: a person who cannot read a case gets none of its letters, and each read is logged (CWE-639)', async () => {
