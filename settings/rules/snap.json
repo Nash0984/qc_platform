@@ -20,7 +20,7 @@
         "snippet": "Table 3: Maximum Excess Shelter Deductions 48 States & Virgin District of Alaska Guam Hawaii Islands Columbia $744 $1,189 $873 $1,003 $586",
         "tier": 0,
         "snippetHash": "39b10f93efa545f0ae33d2cc6d1dcf7a3c92d53ae8a534b5c0cfcbe9ad7a2087",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -30,7 +30,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:c037d4d6da50c1f3de9f6871b2c8864ab220714fbcd8d4b0da633798b99a0732",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP FY 2026 Maximum Allotments and Deductions publishes the figure recorded in this rule (Maximum excess shelter deduction (no elderly/disabled member))"
           }
@@ -57,7 +57,7 @@
         "snippet": "Table 3. Maximum Excess Shelter Deductions 48 States and District of Columbia Alaska Guam Hawaii Virgin Islands $769 $1,229 $903 $1,306 $606",
         "tier": 0,
         "snippetHash": "2ed4cfd0af90af48c2dbde451be535e2fff19eb81f4b49bcce39f2d9061b9916",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -67,7 +67,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Maximum excess shelter deduction (no elderly/disabled member))"
           }
@@ -103,12 +103,12 @@
             "url": "https://health.alaska.gov/media/x32nlcxn/fy2026-cola-memo.pdf",
             "readOnline": true,
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS memo sets the October 2025 cost-of-living figures recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
         "verifiedAt": "2026-10-12"
       },
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
@@ -132,7 +132,7 @@
         "snippet": "Table 1. Minimum Monthly Allotment Household Size 48 States and District of Columbia Alaska (Urban) Alaska (Rural 1) Alaska (Rural 2) Guam Hawaii Virgin Islands 1-2 $25 $31 $40 $49 $36 $40 $32",
         "tier": 0,
         "snippetHash": "db6aef1bbcafde2bc2f0c08c32b141ac884287e5b50a3d38bf059c83bfadbf6f",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -142,7 +142,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Minimum monthly allotment, households of 1-2)"
           }
@@ -169,7 +169,7 @@
         "snippet": "Table 4: Homeless Shelter Deduction 48 States & Virgin District of Alaska Guam Hawaii Islands Columbia $198.99 $198.99",
         "tier": 0,
         "snippetHash": "f833d23ad3afdf74d7a5693d7aab7da7e51e2fe049c316b7d8b9047a2a6f6819",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -179,7 +179,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:c037d4d6da50c1f3de9f6871b2c8864ab220714fbcd8d4b0da633798b99a0732",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP FY 2026 Maximum Allotments and Deductions publishes the figure recorded in this rule (Standard homeless shelter deduction)"
           }
@@ -206,7 +206,7 @@
         "snippet": "Table 4. Homeless Shelter Deduction 48 States and District of Columbia Alaska Guam Hawaii Virgin Islands $205.66 $205.66",
         "tier": 0,
         "snippetHash": "8e210b1d65080de252a63addbddc23272e12c13429be486f697195a8bc664705",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -216,7 +216,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Standard homeless shelter deduction)"
           }
@@ -250,7 +250,7 @@
         "snippet": "1 $209 $358 $420 $295 $184 2 $209 $358 $420 $295 $184 3 $209 $358 $420 $295 $185 4 $223 $358 $445 $295 $223 5 $261 $358 $522 $300 $261 6+ $299 $374 $598 $344 $299",
         "tier": 0,
         "snippetHash": "fef863a2d8a2a366564d34a5743b294d4f77947d63e778377fb9bca67d2c4279",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -260,7 +260,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:c037d4d6da50c1f3de9f6871b2c8864ab220714fbcd8d4b0da633798b99a0732",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP FY 2026 Maximum Allotments and Deductions publishes the figure recorded in this rule (Standard deduction by household size)"
           }
@@ -294,7 +294,7 @@
         "snippet": "Table 2. Standard Deductions Household Size 48 States and District of Columbia Alaska Guam Hawaii Virgin Islands 1 $217 $371 $435 $306 $191 2 $217 $371 $435 $306 $191 3 $217 $371 $435 $306 $191 4 $229 $371 $457 $306 $229 5 $268 $371 $536 $309 $268 6+ $308 $385 $614 $354 $308",
         "tier": 0,
         "snippetHash": "ab5f292b99e14ff07cfe7441acfc77aa841514ac078d40b108a0f4d343256d88",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -304,7 +304,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Standard deduction by household size)"
           }
@@ -340,7 +340,7 @@
         "snippet": "1 $298 $385 $491 $598 $439 $506 $383 2 $546 $707 $901 $1,097 $806 $929 $703 3 $785 $1,015 $1,295 $1,576 $1,157 $1,334 $1,009 4 $994 $1,285 $1,639 $1,995 $1,465 $1,689 $1,278 5 $1,183 $1,529 $1,950 $2,374 $1,743 $2,010 $1,521 6 $1,421 $1,838 $2,344 $2,853 $2,095 $2,415 $1,827 7 $1,571 $2,031 $2,590 $3,152 $2,315 $2,668 $2,019 8 $1,789 $2,314 $2,950 $3,591 $2,637 $3,040 $2,300 Each Additional $218 $282 $360 $438 $322 $371 $281",
         "tier": 0,
         "snippetHash": "bb752158f30c6ff545218cf8cf6cb09ac34f447b31a2cb89100b8f8f691422f3",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -350,7 +350,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:c037d4d6da50c1f3de9f6871b2c8864ab220714fbcd8d4b0da633798b99a0732",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP FY 2026 Maximum Allotments and Deductions publishes the figure recorded in this rule (Maximum allotment by household size)"
           }
@@ -386,7 +386,7 @@
         "snippet": "Table 1. Maximum Monthly Allotment Household Size 48 States and District of Columbia Alaska (Urban) Alaska (Rural 1) Alaska (Rural 2) Guam Hawaii Virgin Islands 1 $306 $392 $499 $608 $452 $496 $394 2 $562 $718 $916 $1,115 $829 $910 $723 3 $808 $1,032 $1,316 $1,602 $1,191 $1,307 $1,039 4 $1,023 $1,306 $1,666 $2,027 $1,507 $1,655 $1,315 5 $1,217 $1,555 $1,982 $2,413 $1,794 $1,969 $1,565 6 $1,463 $1,868 $2,382 $2,900 $2,156 $2,367 $1,880 7 $1,616 $2,064 $2,632 $3,204 $2,382 $2,615 $2,078 8 $1,841 $2,352 $2,999 $3,650 $2,714 $2,979 $2,367 9-17 $225 per additional person $287 per additional person $366 per additional person $446 per additional person $331 per additional person $364 per additional person $289 per additional person 18+ $3,887 $4,965 $6,331 $7,705 $5,729 $6,289 $4,997",
         "tier": 0,
         "snippetHash": "488cbef7736e2ae422d0532bbd71e05e7d65519d7f906cbdabd6cfbaa04f006c",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -396,7 +396,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Maximum allotment by household size)"
           }
@@ -423,7 +423,7 @@
         "snippet": "1 $298 $385 $491 $598 $439 $506 $383 2 $546 $707 $901 $1,097 $806 $929 $703 3 $785 $1,015 $1,295 $1,576 $1,157 $1,334 $1,009 4 $994 $1,285 $1,639 $1,995 $1,465 $1,689 $1,278 5 $1,183 $1,529 $1,950 $2,374 $1,743 $2,010 $1,521 6 $1,421 $1,838 $2,344 $2,853 $2,095 $2,415 $1,827 7 $1,571 $2,031 $2,590 $3,152 $2,315 $2,668 $2,019 8 $1,789 $2,314 $2,950 $3,591 $2,637 $3,040 $2,300 Each Additional $218 $282 $360 $438 $322 $371 $281",
         "tier": 0,
         "snippetHash": "bb752158f30c6ff545218cf8cf6cb09ac34f447b31a2cb89100b8f8f691422f3",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -433,7 +433,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:c037d4d6da50c1f3de9f6871b2c8864ab220714fbcd8d4b0da633798b99a0732",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP FY 2026 Maximum Allotments and Deductions publishes the figure recorded in this rule (Maximum allotment, each member above 8)"
           }
@@ -460,7 +460,7 @@
         "snippet": "Table 1. Maximum Monthly Allotment Household Size 48 States and District of Columbia Alaska (Urban) Alaska (Rural 1) Alaska (Rural 2) Guam Hawaii Virgin Islands 1 $306 $392 $499 $608 $452 $496 $394 2 $562 $718 $916 $1,115 $829 $910 $723 3 $808 $1,032 $1,316 $1,602 $1,191 $1,307 $1,039 4 $1,023 $1,306 $1,666 $2,027 $1,507 $1,655 $1,315 5 $1,217 $1,555 $1,982 $2,413 $1,794 $1,969 $1,565 6 $1,463 $1,868 $2,382 $2,900 $2,156 $2,367 $1,880 7 $1,616 $2,064 $2,632 $3,204 $2,382 $2,615 $2,078 8 $1,841 $2,352 $2,999 $3,650 $2,714 $2,979 $2,367 9-17 $225 per additional person $287 per additional person $366 per additional person $446 per additional person $331 per additional person $364 per additional person $289 per additional person 18+ $3,887 $4,965 $6,331 $7,705 $5,729 $6,289 $4,997",
         "tier": 0,
         "snippetHash": "488cbef7736e2ae422d0532bbd71e05e7d65519d7f906cbdabd6cfbaa04f006c",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -470,7 +470,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Maximum allotment, each member above 8)"
           }
@@ -553,12 +553,12 @@
             "url": "https://health.alaska.gov/media/x32nlcxn/fy2026-cola-memo.pdf",
             "readOnline": true,
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS memo sets the October 2025 cost-of-living figures recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
         "verifiedAt": "2026-10-12"
       },
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
@@ -591,7 +591,7 @@
         "snippet": "Table 2. Gross Monthly Income Limit (130% of Federal Poverty Level) Household Size 48 States, District of Columbia, Guam, Virgin Islands Alaska Hawaii 1 $1,729 $2,162 $1,989 2 $2,345 $2,931 $2,697 3 $2,960 $3,700 $3,404 4 $3,575 $4,469 $4,112 5 $4,191 $5,238 $4,819 6 $4,806 $6,008 $5,527 7 $5,421 $6,777 $6,234 8 $6,037 $7,546 $6,941 Each Additional Member $616 $770 $708",
         "tier": 0,
         "snippetHash": "b13b9352c378dae763ef544a77c098b2b7401856fae549306a330efc7dcffd6c",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -601,7 +601,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Gross monthly income limit (130% of poverty) by household size)"
           }
@@ -637,12 +637,12 @@
             "url": "https://health.alaska.gov/media/x32nlcxn/fy2026-cola-memo.pdf",
             "readOnline": true,
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS memo sets the October 2025 cost-of-living figures recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
         "verifiedAt": "2026-10-12"
       },
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
@@ -666,7 +666,7 @@
         "snippet": "Table 2. Gross Monthly Income Limit (130% of Federal Poverty Level) Household Size 48 States, District of Columbia, Guam, Virgin Islands Alaska Hawaii 1 $1,729 $2,162 $1,989 2 $2,345 $2,931 $2,697 3 $2,960 $3,700 $3,404 4 $3,575 $4,469 $4,112 5 $4,191 $5,238 $4,819 6 $4,806 $6,008 $5,527 7 $5,421 $6,777 $6,234 8 $6,037 $7,546 $6,941 Each Additional Member $616 $770 $708",
         "tier": 0,
         "snippetHash": "b13b9352c378dae763ef544a77c098b2b7401856fae549306a330efc7dcffd6c",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -676,7 +676,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Gross income limit, each member above 8)"
           }
@@ -721,12 +721,12 @@
             "url": "https://health.alaska.gov/media/x32nlcxn/fy2026-cola-memo.pdf",
             "readOnline": true,
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS memo sets the October 2025 cost-of-living figures recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
         "verifiedAt": "2026-10-12"
       },
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
@@ -759,7 +759,7 @@
         "snippet": "Table 1. Net Monthly Income Limit (100% of Federal Poverty Level) Household Size 48 States, District of Columbia, Guam, Virgin Islands Alaska Hawaii 1 $1,330 $1,663 $1,530 2 $1,804 $2,255 $2,075 3 $2,277 $2,846 $2,619 4 $2,750 $3,438 $3,163 5 $3,224 $4,030 $3,707 6 $3,697 $4,621 $4,251 7 $4,170 $5,213 $4,795 8 $4,644 $5,805 $5,340 Each Additional Member $474 $592 $545",
         "tier": 0,
         "snippetHash": "16c19f0fb468ce8f79067d57f34735a1bf6396c6834249dbb82e62e863e0d5c1",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -769,7 +769,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Net monthly income limit (100% of poverty) by household size)"
           }
@@ -805,12 +805,12 @@
             "url": "https://health.alaska.gov/media/x32nlcxn/fy2026-cola-memo.pdf",
             "readOnline": true,
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS memo sets the October 2025 cost-of-living figures recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read (no stored copy)",
         "verifiedAt": "2026-10-12"
       },
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
@@ -834,7 +834,7 @@
         "snippet": "Table 1. Net Monthly Income Limit (100% of Federal Poverty Level) Household Size 48 States, District of Columbia, Guam, Virgin Islands Alaska Hawaii 1 $1,330 $1,663 $1,530 2 $1,804 $2,255 $2,075 3 $2,277 $2,846 $2,619 4 $2,750 $3,438 $3,163 5 $3,224 $4,030 $3,707 6 $3,697 $4,621 $4,251 7 $4,170 $5,213 $4,795 8 $4,644 $5,805 $5,340 Each Additional Member $474 $592 $545",
         "tier": 0,
         "snippetHash": "16c19f0fb468ce8f79067d57f34735a1bf6396c6834249dbb82e62e863e0d5c1",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -844,7 +844,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Net income limit, each member above 8)"
           }
@@ -871,7 +871,7 @@
         "snippet": "Fiscal Year Threshold Amount Policy Memo 2026 $58 PM 25-04 2025 $57 PM 24-02",
         "tier": 0,
         "snippetHash": "7e34e9f77a2d4ea9ce4722144ab8da5153ef19bd7d953d52f83850e37bf642aa",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -881,7 +881,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -908,7 +908,7 @@
         "snippet": "Fiscal Year Threshold Amount Policy Memo 2026 $58 PM 25-04 2025 $57 PM 24-02",
         "tier": 0,
         "snippetHash": "7e34e9f77a2d4ea9ce4722144ab8da5153ef19bd7d953d52f83850e37bf642aa",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -918,7 +918,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -955,7 +955,7 @@
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)",
             "sha256": "sha256:5b9550b3340cb52d71a360dbf404bd1f730fabafc39fae196716759435d8882b",
-            "reviewedBy": "Claude, read of the FNA page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the FNA page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ]
       },
@@ -987,7 +987,7 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           },
@@ -998,12 +998,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the same quoted text is in the earliest eCFR version available (2016-12-22), checked 2026-10-11. The rate itself is older; earlier text is not stored."
@@ -1034,12 +1034,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Medical expense amount not deductible)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Tier 1: the quoted source was found in the uploaded primary text, but the start date is not yet verified from version history and the change has not been approved through the rule-change flow."
@@ -1070,7 +1070,7 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           },
@@ -1081,12 +1081,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the same quoted text is in the earliest eCFR version available (2016-12-22), checked 2026-10-11. The rate itself is older; earlier text is not stored."
@@ -1117,12 +1117,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the same quoted text is in the earliest eCFR version available (2016-12-22), checked 2026-10-11. The rate itself is older; earlier text is not stored."
@@ -1184,12 +1184,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 1: gross earned income)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1230,12 +1230,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 9: total gross income)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1274,12 +1274,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 10: gross income limit)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1341,12 +1341,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Gross income test failed)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1401,12 +1401,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 11: earned income deduction)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1447,12 +1447,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 12: income after earned income deduction)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1490,12 +1490,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 13: standard deduction)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1528,12 +1528,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 14: medical expenses reported)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1589,12 +1589,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 15: medical deduction)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1627,12 +1627,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 17: dependent care deduction)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1665,12 +1665,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 19: child support paid deduction)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1730,12 +1730,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 21: homeless shelter deduction)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1801,12 +1801,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 22: income after other deductions)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1874,12 +1874,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 24: total shelter costs)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1935,12 +1935,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 23: shelter threshold)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -1973,12 +1973,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 25: shelter threshold carried)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2025,12 +2025,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 26: excess shelter costs)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2063,12 +2063,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 27: shelter cap)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2120,12 +2120,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 29: shelter deduction allowed)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2154,12 +2154,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 CFR Part 273 states the requirement recorded in this rule (income rounding)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Each State uses either (A) whole-dollar rounding, half up, or (B) the rounding procedure of its TANF program, which may keep cents. Federal baseline is true: (A) is the procedure the regulation states, and (B) is the TANF alternative a State takes by a State rule with the same id set to false (cents kept). Line 11 and net income (line 30) follow this option; the regulation says 'each income and allotment calculation', and how far (A) reaches into intermediate lines is not modelled. Allotment rounding is handled separately and is the same under both options. Effective date follows the other long-standing 273.10 rules (2000-01-01) and has not been traced further."
@@ -2238,7 +2238,7 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 30: net income)"
           },
@@ -2249,12 +2249,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR 273.10(e)(1)(ii) lets a State round net income to whole dollars; applied here when the State option is on"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2293,12 +2293,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 31: net income limit)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2352,12 +2352,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Net income test failed)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2397,12 +2397,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 32: maximum allotment)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2454,12 +2454,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 32: maximum allotment)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "From FY2027 the FNA COLA page lists a flat figure for 18 or more. The cap is min(formula, flat figure): sizes 9 to 17 stay below it. Earlier months have no flat figure and use the record that ends 2026-09-30. A new rule version, because a database already seeded keeps the old record under its own key."
@@ -2501,12 +2501,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 33: household contribution)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2553,12 +2553,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 34 before minimum benefit)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2642,7 +2642,7 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households states the requirement recorded in this rule (Household is eligible)"
           },
@@ -2653,12 +2653,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Household is eligible)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -2687,12 +2687,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 CFR Part 273 states the requirement recorded in this rule (initial month minimum)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Applies in an initial month only. Effective date follows the other long-standing 273.10 rules (2000-01-01) and has not been traced to an earlier or later date. Proration of an initial month under 273.10(a)(1) is not modelled."
@@ -2805,7 +2805,7 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 34: allotment)"
           },
@@ -2816,12 +2816,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 CFR 273.10(e)(2)(ii)(B)-(C) set the initial-month and minimum-benefit conditions applied in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3013,12 +3013,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380-1 Quality Control Review Schedule with instructions sets the procedure recorded in this rule (Item 8 code)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3123,12 +3123,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380-1 Quality Control Review Schedule with instructions sets the procedure recorded in this rule (Variance amount)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3183,12 +3183,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Variance counts toward the error rate)"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3245,12 +3245,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison I difference)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3307,12 +3307,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison II difference)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3364,12 +3364,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison II is required)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3512,12 +3512,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380-1 Quality Control Review Schedule with instructions sets the procedure recorded in this rule (Item 71 allotment test code)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Selection follows Handbook 310 s.622.4: the figures with the least quantitative error, and Comparison I if both results are equal (s.1220). Comparison II when it is done and the household is ineligible on the budget-month facts is not covered by the Handbook text we hold, so it is left undetermined (0)."
@@ -3568,12 +3568,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Reviewer eligibility used for the variance)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3623,12 +3623,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Reviewer allotment used for the variance)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3681,7 +3681,7 @@
         "snippet": "Fiscal Year Threshold Amount Policy Memo 2026 $58 PM 25-04 2025 $57 PM 24-02 2024 $56 PM 23-04 2023 $54 PM 22-05 2022 $48 PM 21-01",
         "tier": 0,
         "snippetHash": "56f1c3303bb640a5280b26a5fb52cb589534ec5258303dcd46fc91d279a6761c",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3691,7 +3691,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -3718,7 +3718,7 @@
         "snippet": "Fiscal Year Threshold Amount Policy Memo 2026 $58 PM 25-04 2025 $57 PM 24-02 2024 $56 PM 23-04 2023 $54 PM 22-05 2022 $48 PM 21-01",
         "tier": 0,
         "snippetHash": "56f1c3303bb640a5280b26a5fb52cb589534ec5258303dcd46fc91d279a6761c",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3728,7 +3728,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -3755,7 +3755,7 @@
         "snippet": "Fiscal Year Threshold Amount Policy Memo 2026 $58 PM 25-04 2025 $57 PM 24-02 2024 $56 PM 23-04 2023 $54 PM 22-05 2022 $48 PM 21-01",
         "tier": 0,
         "snippetHash": "56f1c3303bb640a5280b26a5fb52cb589534ec5258303dcd46fc91d279a6761c",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3765,7 +3765,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -3792,7 +3792,7 @@
         "snippet": "2021 $39 PM 20-01",
         "tier": 0,
         "snippetHash": "86a3200007d89b0986aed8dfc9627dac168e7eae8a9e9834163bb080eed00bdc",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3802,7 +3802,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -3829,7 +3829,7 @@
         "snippet": "2020 $37 PM 19-04",
         "tier": 0,
         "snippetHash": "a9f78e8c6822ff45ea0d58333498f2e7036fbda04972645a47e79f61097814d0",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3839,7 +3839,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -3866,7 +3866,7 @@
         "snippet": "2019 $37 PM 18-04",
         "tier": 0,
         "snippetHash": "85a9e7df6b6295e2ee53c956a1619800d73db3cd3e8aa3da426e61f59478a9c3",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3876,7 +3876,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -3903,7 +3903,7 @@
         "snippet": "2018 $37 PM 17-04",
         "tier": 0,
         "snippetHash": "3222bde67ccd73feaf51fa9e7a976c512f3c87619179280f8af2fb1654cf95c0",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3913,7 +3913,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -3940,7 +3940,7 @@
         "snippet": "2017 $38 PM 16-04",
         "tier": 0,
         "snippetHash": "54311e81caf31bebddad81f61a93d216eeb46b859ca969490909a388434ff10a",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3950,7 +3950,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -3977,7 +3977,7 @@
         "snippet": "2016 $38 PM 16-01",
         "tier": 0,
         "snippetHash": "50b31bc213c865d0006a12c2334a197b4f4b7a1a0ed5083c5e053e831870bec8",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3987,7 +3987,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4014,7 +4014,7 @@
         "snippet": "2015 $38 PM 14-03",
         "tier": 0,
         "snippetHash": "ebe6170c443e251ed9f46c802f2033f045e858bac6780af4b412d694e097150a",
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4024,7 +4024,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4051,7 +4051,7 @@
         "snippet": "2014 $37 FR Notice 2013 $50",
         "tier": 0,
         "snippetHash": "bdeddb19cc84e9dd58a695c93bd9b01d9b4df40c4809ce50e5ab3f261fc27031",
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4061,7 +4061,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4088,7 +4088,7 @@
         "snippet": "2013 $50 2012 $50",
         "tier": 0,
         "snippetHash": "08076588950e683ad9e6a4dbe5c0ea33f004df9a0edce3d4bd1b905a33a2ba06",
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4098,7 +4098,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4125,7 +4125,7 @@
         "snippet": "2012 $50 2010-2011 $25",
         "tier": 0,
         "snippetHash": "f7698e89d1173403ddb75dc836fafa6c4d90a86d00fd278355222f64289cfaaf",
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4135,7 +4135,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4162,7 +4162,7 @@
         "snippet": "2010-2011 $25 2009 (6 months only) $50",
         "tier": 0,
         "snippetHash": "7d1096861a9ae5b17869766148611ef49a79ba93aab57346d8947d116cee942d",
-        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4172,7 +4172,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by Graham O'Neill 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4205,12 +4205,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Farm losses are prorated and offset first against other self-employment income, then against total earned and unearned income after the earned income deduction. Offsetting needs the engine to prorate; not encoded as a computation."
@@ -4240,12 +4240,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Income is averaged over the period the business has operated and the monthly amount projected for the coming year."
@@ -4275,12 +4275,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Applies to households that by contract (other than hourly or piecework) or self-employment earn their annual income in under a year."
@@ -4317,12 +4317,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Codes stand for the six items listed in (b)(2)(i)-(iv). Work-related personal expenses are covered by the 20 percent earned income deduction."
@@ -4352,12 +4352,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Even when only 50 percent is taxed federally."
@@ -4387,12 +4387,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Applies to benefit level, standard deduction, income standards and resource limits. The member's income and resources still count in full and all household deductions still apply (273.11(c)(1)(i)). For SSN, ABAWD and similar disqualifications only a pro rata share of income is counted (273.11(c)(2)); that needs division the engine does not have and is not encoded."
@@ -4422,12 +4422,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default 'all'; a State may choose 'all_but_pro_rata', and may count all income for the gross test while counting all but a pro rata share for the net test and benefit level. Categories listed in (c)(3)(i)(A)-(G) use (c)(3)(ii) instead. Sponsor income and resources are not counted (c)(3)(v)."
@@ -4457,12 +4457,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Cash payments from the nonhousehold member are income; vendor payments are excluded; shared expenses count only the household's own share."
@@ -4492,12 +4492,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Numeric form of the item already listed in snap.income.statutory_exclusions; amounts above $30 in the quarter count."
@@ -4527,12 +4527,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Numeric form of the item already listed in snap.income.statutory_exclusions. Start date follows the stored statute text, which does not prove an earlier date."
@@ -4562,12 +4562,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Requires standards with and without heating and cooling and an FNS finding of no added cost. Federal default false."
@@ -4597,12 +4597,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Applies only when snap.opt.sua_mandatory is false."
@@ -4632,12 +4632,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Applies to assistance under the Low-Income Home Energy Assistance Act of 1981."
@@ -4667,7 +4667,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+            "reviewedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by Graham O'Neill 2026-10-13",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           },
@@ -4678,12 +4678,12 @@
             "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2025/25-68.pdf",
             "sha256": "sha256:de611c9ce915b22be341aecb935384bf9583d46f3c45ce1c5ac786622f298a88",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+            "reviewedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by Graham O'Neill 2026-10-13",
             "role": "interprets_requirement",
             "roleExplanation": "California's letter quotes the amended statute and states FNS's implementation date of July 4, 2025, with a 120-day quality control hold-harmless ending November 1, 2025"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+        "verifiedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by Graham O'Neill 2026-10-13",
         "verifiedAt": "2026-10-13"
       },
       "notes": "Effective 2025-07-04, enactment of P.L. 119-21 (stored usc-7-2014 amendment note: 'Pub. L. 119-21, s. 10103(a), inserted \"with an elderly or disabled member\" after \"households\"', and the Code prints no delayed-effective-date note). FNS's memo of 2025-08-29 (WebFetch summary, not stored verbatim) says s. 10103 was effective upon enactment and gives States a 120-day quality control variance exclusion ending 2025-11-01; the stored CDSS ACL 25-68 repeats both dates. OPEN: store the FNS memo (usda.gov guidance document fns.SNAP-admin-energy-assistance-payments.pdf; the shell cannot fetch it) so the effective date rests on a stored primary. Before the amendment the LIHEAP route applied to any household (7 CFR 273.9(d)(6)(iii)). Households without an elderly or disabled member can still use the heating/cooling allowance on their own heating or cooling costs. No State in the stored sources has elected a separate allowance for these households under 7 U.S.C. 2014(e)(6)(C)(iv)(II)."
@@ -4713,12 +4713,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Added by P.L. 119-21 sec. 10104; effective 2025-07-04 per the FNS OBBB implementation memoranda, which are not stored. Check that State SUA tables exclude internet costs."
@@ -4748,12 +4748,12 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. snap.l21 applies the standard homeless deduction; this option and the household election to claim actual costs (D)(i)(III) are not modelled there."
@@ -4783,12 +4783,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Rounded up to the nearest whole dollar. Subject to the minimum deduction levels in (d)(1)(iii); published tables are in snap.param.std_ded."
@@ -4818,12 +4818,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -4881,12 +4881,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Persons on emergency SSI based on presumptive eligibility are eligible. Special diets are excluded from medical expenses."
@@ -4916,12 +4916,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -4965,12 +4965,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "The allotment used is the one in effect at initial certification; updating at recertification is required, earlier at State option. Attendant costs that fit both medical and dependent care are deducted once, under either, not both."
@@ -5008,12 +5008,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5043,12 +5043,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5078,12 +5078,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false (exclusion). Requires State plan of operation entry. Alimony is not included. Arrearage payments count."
@@ -5132,12 +5132,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "A State option (State plan entry). Household receiving it cannot also claim (d)(6)(ii) or (iii) costs, but may claim verified actual costs instead if higher."
@@ -5167,12 +5167,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5202,12 +5202,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5237,12 +5237,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5272,12 +5272,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5307,12 +5307,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5342,12 +5342,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "All other loans are excluded from income; deferred educational loans are excluded under (c)(3)(i)."
@@ -5380,12 +5380,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Includes loans from private individuals and commercial institutions. Educational loans with deferred repayment are excluded through (c)(3)(i)."
@@ -5433,12 +5433,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the reimbursement is excludable (up to actual expense). Reimbursements for rent, mortgage, personal clothing or food eaten at home are a gain or benefit."
@@ -5486,12 +5486,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Exclusion continues through semester and vacation breaks if enrollment will resume. If the child's earnings cannot be separated, total earnings are prorated equally among working members."
@@ -5524,12 +5524,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Counted as a resource under 273.8(c) in the month received unless another Federal law excludes it."
@@ -5573,12 +5573,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "When the payment covers household and nonhousehold beneficiaries and the portion is not identifiable, it is prorated evenly and the exclusion is the lesser of the pro rata share or the amount actually used."
@@ -5622,12 +5622,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Payments a court order or binding agreement directs to a third party rather than the household are excluded."
@@ -5660,12 +5660,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5711,12 +5711,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Also excluded: a one-time weatherization or emergency furnace repair payment applied for on an as-needed basis (a down payment plus final payment counts as one)."
@@ -5765,12 +5765,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Linked to snap.opt.child_support_deduction_instead_of_exclusion. The excluded earnings still count in gross earned income for the 20 percent earned income deduction."
@@ -5803,12 +5803,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -5838,12 +5838,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. State plan entry required. The use-based tests in (c)(3)(ii)-(iv) do not apply to income excluded this way."
@@ -5873,12 +5873,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. State plan entry required."
@@ -5908,12 +5908,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. Cannot exclude wages, self-employment gross income, SSA or SSI or TANF benefits, regular government payments, workers compensation, support or alimony received, pensions, disability or survivor benefits, or trust withdrawals."
@@ -5965,12 +5965,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -6000,12 +6000,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "4.3 expressed as 430 percent. State may instead use its PA conversion standard or the exact monthly figure. Also applies to expenses billed weekly or biweekly (273.10(d)(5))."
@@ -6035,12 +6035,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "2.15 expressed as 215 percent."
@@ -6070,12 +6070,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Not used when changes have occurred or can be anticipated; a longer or seasonal period may be used when income fluctuates."
@@ -6113,12 +6113,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "True means the income may be counted. Only the portion that can be anticipated with reasonable certainty counts."
@@ -6162,12 +6162,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "No dependent care deduction when a household member provides the care or compensation is in kind."
@@ -6205,12 +6205,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "True means deductible. The non-reimbursable part of a medical expense is deductible. Dependent care paid by JOBS or Transitional Child Care is not deductible."
@@ -6268,12 +6268,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Household may elect to average fluctuating or less-than-monthly expenses (273.10(d)(3))."
@@ -6303,12 +6303,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Expenses reported after the 12th month are deducted in one month or averaged over the remaining months, at the household option."
@@ -6352,12 +6352,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Applies if the household incurs the expenses. Restored benefits use the earlier of the SSI payment start, original application date or 1985-12-23 (later of those)."
@@ -6401,12 +6401,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -6436,12 +6436,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Legal formula; the published dollar amount is snap.param.min_benefit. No minimum during an initial month."
@@ -6471,12 +6471,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Option B prorates over the exact length of the calendar or fiscal month. Which option applies is a State choice; the engine has no division operator yet, so proration is not computed."
@@ -6506,12 +6506,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -6541,12 +6541,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -6576,12 +6576,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -6611,12 +6611,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -6646,12 +6646,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -6695,12 +6695,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Destitute households get expedited service and are budgeted using only income received between the first of the month and the date of application (273.10(e)(3)(iv)). Applies at initial application and recertification, first month only."
@@ -6730,12 +6730,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Separate poverty levels apply to Alaska and Hawaii; the 48-State level also applies to Guam and the Virgin Islands. Monthly tables (snap.param.gross_limit) are revised each October 1."
@@ -6765,12 +6765,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Households with an elderly or disabled member meet only the net test."
@@ -6800,12 +6800,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "For households above eight persons the per-person increment is converted the same way and rounded upward."
@@ -6835,12 +6835,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Otherwise rental income less the cost of doing business is unearned income (273.9(b)(2)(ii))."
@@ -6884,12 +6884,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Ownership of rental property is a self-employment enterprise either way."
@@ -6938,12 +6938,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -6989,12 +6989,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Other government vocational and rehabilitative training allowances count as earned income to the extent they are not a reimbursement. WIA is the pre-2014 name; successor programs are under WIOA."
@@ -7043,12 +7043,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Earnings include monies paid under the Act and monies paid by the employer."
@@ -7081,12 +7081,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -7135,12 +7135,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -7184,12 +7184,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Dividends the household may take as income or reinvest count in the month they become available."
@@ -7233,12 +7233,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Members disqualified for SSN refusal or as ineligible aliens: income is counted less a pro rata share for that individual (273.11(c))."
@@ -7271,12 +7271,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Deeming rules in 273.4(c)(2)."
@@ -7334,12 +7334,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -7372,12 +7372,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
@@ -7415,12 +7415,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Vendor payments are counted or excluded by type; PA vendor payments count unless for medical, child care, energy, migrant emergency, housing authority, or emergency and special assistance."
@@ -7480,12 +7480,12 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Emergency and special assistance must be over and above the normal PA grant or not normally part of it."

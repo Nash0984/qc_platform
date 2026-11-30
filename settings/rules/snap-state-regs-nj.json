@@ -26,12 +26,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "establishes_requirement",
             "roleExplanation": "The State manual prints its own resource limit"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored) and New Jersey households that are categorically eligible face no asset test (FNA BBCE chart). Effective date is the 2012-02-06 adoption of Subchapter 4 (operative 2012-03-07), not the 2022-11-16 chapter readoption. The federal indexed limit ($3,000 / $4,500 FFY2026; $3,000 / $4,750 FFY2027) is what applies to households not categorically eligible; no New Jersey statement of a different limit was found. "
@@ -62,12 +62,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "establishes_requirement",
             "roleExplanation": "The State manual prints its own resource limit for households with an elderly member"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "CONFLICT, not used by the engine (status draft); see the general-household rule. Effective date is the 2012-02-06 adoption of Subchapter 4 (operative 2012-03-07), not the 2022-11-16 chapter readoption. The federal indexed limit ($3,000 / $4,500 FFY2026; $3,000 / $4,750 FFY2027) is what applies to households not categorically eligible; no New Jersey statement of a different limit was found. "
@@ -98,12 +98,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "New Jersey assigns simplified-reporting households a 12-month period with a six-month interim contact"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). "
@@ -134,12 +134,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "New Jersey assigns elderly or disabled households with only unearned income a 24-month period"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). Excludes WFNJ recipients and households above 185 percent of the poverty level that are not required to meet a gross income test."
@@ -170,12 +170,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The manual sets the unearned-income change that triggers a report on the interim form"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). "
@@ -206,12 +206,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The manual sets the earned-income change that triggers a report on the interim form"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). "
@@ -242,12 +242,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The manual sets the days allowed to report a change"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). "
@@ -278,12 +278,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The manual sets the default minimum period, except for unstable households or those with an ABAWD"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). Households with unstable circumstances or an ABAWD member: generally no less than three months (6.21(a)2)."
@@ -314,12 +314,12 @@
             "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
             "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "The manual sets how each allowance is recomputed each year; it prints no dollar amounts"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). The dollar amounts are not in the chapter; the current New Jersey figures must come from the State notice (not yet located)."

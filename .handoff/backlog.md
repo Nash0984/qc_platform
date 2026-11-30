@@ -262,3 +262,8 @@ Found by read-only discovery for `docs/agent_engineering.md`. None checked by ru
 - [P2] `settings/rules/snap-state-bbce.json`: the 10 earlier jurisdictions (AZ, CA, DE, IL, ME, MD, NJ, NY, PA, VA) cite the 2026-06-29 copy `fna-snap-bbce`. The 2026-11-18 chart gives the same limits for all 10. Re-cite them to `fna-snap-bbce-2026-11-18` when someone signs them off again.
 - [P2] The 2026-11-18 chart drops Idaho and Indiana (both 130% on 2026-06-29) and raises the Virgin Islands from 175% to 200%. No installed rule covered those three before.
 - [P2] 264 SNAP candidates in `generated-artifacts/rules-inventory.json` are not installed. 98 should stay out: 83 restate the federal tests in 7 CFR 273.10(e) and 273.8(b) (with a $2,750 resource limit that is out of date), and the 15 `qc.bonus.*` records ended after fiscal year 2017 (P.L. 115-334 section 4013(d); owner removed them 2026-11-08). 166 need the state source read before they become rules. About half of the candidate BBCE percents disagree with the FNS chart (for example PA 160 against 200, OH 200 against 130).
+
+## Found while replacing the owner's email in rule records (2026-11-30)
+
+- [P4] `research/rules-mining/recovered-jawnarch/qc-platform/` (10 files) still holds the owner's personal email in captured `verifiedBy` and `reviewedBy` text, and so does `.handoff/handoff-qc-platform.md` line 27 as a contact line. The installed rule records no longer do (`settings/rules/`). The captures are copies of old database rows, so they were left as captured. Decide whether to scrub them too.
+- [P4] The Neon `qc-platform` project's `rule_records` rows were seeded before this change and still carry the email in `verifiedBy`. A seeded database keeps old rows; they need their own update.

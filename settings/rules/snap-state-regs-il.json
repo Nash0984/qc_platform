@@ -26,12 +26,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. Matches the FNA BBCE chart row for IL (165 for other households, held in snap-state-bbce.json)."
@@ -62,12 +62,12 @@
             "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
             "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from Cornell LII 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP requirement"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from Cornell LII 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": ""
@@ -98,12 +98,12 @@
             "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
             "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from Cornell LII 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP requirement"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from Cornell LII 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "The stored text splits the ordinal as '15 th' (HTML superscript)."
@@ -134,12 +134,12 @@
             "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
             "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from Cornell LII 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP requirement"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from Cornell LII 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": ""
@@ -170,12 +170,12 @@
             "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
             "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from Cornell LII 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP requirement"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from Cornell LII 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "The stored text splits the ordinal as '5 th' (HTML superscript)."
@@ -207,12 +207,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. Matches the federal FY2026 net income standard for one person."
@@ -245,7 +245,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "6fe0c41e5130b848551e5a011fabdce657de5b023b6d9b6201a33f0596f38a5c"
@@ -279,12 +279,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. Matches the federal FY2026 maximum allotment for one person."
@@ -317,7 +317,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "20281f62e54146a1076590c68736640f56cac71b5eedd014775770ba68c6029f"
@@ -351,12 +351,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. "
@@ -389,7 +389,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "3284607affdabcacd8d342b412f478e04751c3ab39a1ce8b06b205a6ea1a1a2f"
@@ -428,12 +428,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. Subsection (h) reduces this deduction by $4 a month for all SNAP households under the Standard Medical Deduction Demonstration Project."
@@ -471,7 +471,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "47d9c1a0fdf8a21c2aa532288bdf38b3c531b8f71e0bc8fd3f6a30af95336d9a"
@@ -505,12 +505,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. "
@@ -543,7 +543,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "d002ee9ed86f372e74f754417ef4f80564fcf46596eb8d479baa422324e1ddbd"
@@ -577,12 +577,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. The federal FY2026 figure is $198.99; Illinois rounds to $199."
@@ -615,7 +615,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "e776df09b359d6db0133040ffa4b0671d4eae8df9e74a23a99c1f4ab6f71a25c"
@@ -649,12 +649,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. Supersedes the unchecked tier-2 staging in research/rules-staging/state/IL."
@@ -687,7 +687,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "e4ac28a418cdea535021c2b8cd0930256b3043ab294d2de190db5e789bcb4058"
@@ -721,12 +721,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. "
@@ -759,7 +759,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "e4ac28a418cdea535021c2b8cd0930256b3043ab294d2de190db5e789bcb4058"
@@ -793,12 +793,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. The engine has no single-utility tier; this value is held for reference."
@@ -831,7 +831,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "e4ac28a418cdea535021c2b8cd0930256b3043ab294d2de190db5e789bcb4058"
@@ -865,12 +865,12 @@
             "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
             "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from ilga.gov (JCAR) 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. "
@@ -903,7 +903,7 @@
             "retrievedAt": "2026-10-19",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The IDHS manual release sets the amount for October 2026 issuances recorded in this rule",
-            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+            "reviewedBy": "Claude, read of the IDHS manual release page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
           }
         ],
         "snippetHash": "e4ac28a418cdea535021c2b8cd0930256b3043ab294d2de190db5e789bcb4058"
