@@ -30,6 +30,11 @@ export interface Me {
   permissions?: string[];
   softwareOwner?: {enabled: boolean; soloApproval: boolean};
   pages?: PageView[];
+  /** The role's start page kind and main menu page keys, or null when the role has no short menu. */
+  menu?: {
+    start: 'director' | 'manager' | 'reviewer' | 'policy';
+    main: string[];
+  } | null;
   stepUpValid?: boolean;
   /** The person signed in with a password an administrator set and must choose their own first. */
   mustChangePassword?: boolean;
