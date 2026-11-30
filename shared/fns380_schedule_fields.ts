@@ -4,9 +4,9 @@
 /**
  * @file Names the FNS-380-1 items a reviewer enters on the household schedule (sections 1, 3, 4 and 5): the item number, the plain label, the kind of entry, the code list it uses and the key it has in the case record preview. The server and the web app both read it, so a label or a key changes in one place.
  * @module shared/fns380_schedule_fields
- * @see FNS-380-1 items 11, 20 to 47, 49, 52 to 61
+ * @see FNS-380-1 items 11, 20 to 61
  * @remarks
- * Data handled: public form definitions only (the names of the age, employment, income, resources and citizenship status items); no case values. No name, SSN, date of birth or address.
+ * Data handled: public form definitions only (the names of the relationship to the head of household, sex, race, age, employment, income, resources and citizenship status items); no case values. No name, SSN, date of birth or address.
  * Access: none.
  */
 
@@ -25,6 +25,9 @@ export type ScheduleList =
   | 'suaUsage'
   | 'suaProration'
   | 'participation'
+  | 'relationship'
+  | 'sex'
+  | 'race'
   | 'citizenship'
   | 'education'
   | 'employmentStatus'
@@ -247,7 +250,7 @@ export const HOUSEHOLD_FIELDS = {
 } as const satisfies Record<string, ScheduleField>;
 export type HouseholdKey = keyof typeof HOUSEHOLD_FIELDS;
 
-/** Section 4: one household member. Items 48, 50 and 51 (relationship, sex, race) are not collected. */
+/** Section 4: one household member. Items 48, 50 and 51 (relationship to the head of household, sex, race) are entered by the reviewer only and are never filled in from other facts. The platform reports them to FNS and does not use them as an input to any score or model (`DEMOGRAPHICS_NOTE`). */
 export const MEMBER_FIELDS = {
   personNumber: {
     item: '46',
@@ -262,11 +265,32 @@ export const MEMBER_FIELDS = {
     list: 'participation',
     preview: 'item47_participation',
   },
+  relationship: {
+    item: '48',
+    label: 'Relationship to head of household',
+    kind: 'code',
+    list: 'relationship',
+    preview: 'item48_relationship',
+  },
   age: {
     item: '49',
     label: 'Age in years',
     kind: 'age',
     preview: 'item49_age',
+  },
+  sex: {
+    item: '50',
+    label: 'Sex',
+    kind: 'code',
+    list: 'sex',
+    preview: 'item50_sex',
+  },
+  race: {
+    item: '51',
+    label: 'Race',
+    kind: 'code',
+    list: 'race',
+    preview: 'item51_race',
   },
   citizenship: {
     item: '52',
@@ -368,10 +392,19 @@ export const plain = (v: unknown): string =>
     ? String(v)
     : '';
 
+/** The member keys for items 48, 50 and 51. No score, model or Extra check list feature reads them (test/schedule_demographics_not_model_inputs.test.ts). */
+export const DEMOGRAPHIC_KEYS = [
+  'relationship',
+  'sex',
+  'race',
+] as const satisfies readonly MemberKey[];
+/** What the case page tells the reviewer about items 48, 50 and 51. The test checks that it says the items are not used to score or rank cases. */
+export const DEMOGRAPHICS_NOTE =
+  'Items 48, 50 and 51 (relationship to the head of household, sex and race) are reported to FNS because the form asks for them. The platform does not use them to score or rank cases, or to make the Extra check list.';
+
 /** Items on the form that this schedule does not collect, with the reason. The case record preview lists them so no one takes a blank for a decision. */
 export const NOT_COLLECTED: [string, string][] = [
   ['6', 'The stratum codes are not set up.'],
   ['33', 'Countable vehicle assets are not entered here.'],
-  ['48, 50 and 51', 'Relationship, sex and race are not collected yet.'],
   ['68 to 76', 'Section 6 is reserved coding.'],
 ];

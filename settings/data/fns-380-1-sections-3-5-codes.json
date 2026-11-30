@@ -174,6 +174,57 @@
         "99": "Unknown"
       }
     },
+    "relationship": {
+      "item": "48",
+      "line": 1353,
+      "codes": {
+        "1": "Head of household",
+        "2": "Spouse",
+        "3": "Parent",
+        "4": "Daughter, stepdaughter, son, stepson",
+        "5": "Other related person (brother, sister, niece, nephew, grandchild, great-grandchild, cousin)",
+        "6": "Foster Child",
+        "7": "Unrelated person"
+      }
+    },
+    "sex": {
+      "item": "50",
+      "line": 1369,
+      "codes": {
+        "1": "Male",
+        "2": "Female",
+        "3": "Prefer not to answer"
+      }
+    },
+    "race": {
+      "item": "51",
+      "line": 1377,
+      "note": "The form groups the codes under the headings Information Not Available (1, 2), Not Hispanic or Latino (3 to 12) and Hispanic or Latino (13 to 22). Enter only what the application records.",
+      "codes": {
+        "1": "The application was not found during the QC review therefore racial/ethnic data is not available.",
+        "2": "Not recorded on the application for this individual.",
+        "3": "American Indian or Alaska Native",
+        "4": "Asian",
+        "5": "Black or African American",
+        "6": "Native Hawaiian or other Pacific Islander",
+        "7": "White",
+        "8": "(American Indian or Alaska Native) and White",
+        "9": "Asian and White",
+        "10": "(Black or African American) and White",
+        "11": "(American Indian or Alaska Native) and (Black or African American)",
+        "12": "Respondent reported more than one race and does not fit into the above categories (code 8 through 11)",
+        "13": "(Hispanic or Latino) and (American Indian or Alaska Native)",
+        "14": "(Hispanic or Latino) and Asian",
+        "15": "(Hispanic or Latino) and (Black or African American)",
+        "16": "(Hispanic or Latino) and (Native Hawaiian or Other Pacific Islander)",
+        "17": "(Hispanic or Latino) and White",
+        "18": "(Hispanic or Latino) and (American Indian or Alaska Native) and White",
+        "19": "(Hispanic or Latino) and Asian and White",
+        "20": "(Hispanic or Latino) and (Black or African American) and White",
+        "21": "(Hispanic or Latino) and (American Indian or Alaska Native) and (Black or African American)",
+        "22": "(Hispanic or Latino) and Respondent reported more than one race and does not fit into the above categories (code 18 through 21)"
+      }
+    },
     "citizenship": {
       "item": "52",
       "line": 1426,
