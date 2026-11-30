@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Runs sampled case intake, review, supervisory clearance, frozen results, transmittals, reopening and QC analytics. When the agency turns on the optional second-party review, it makes the draw as a case enters Determination, holds a chosen case at the reporting stage until its review is recorded, applies the changes that review records after the Determination checks and the evaluator and Z3 agreement run again, and refuses to let the second-party reviewer clear the case.
+ * @file Runs sampled case intake, review, supervisory clearance, frozen results, transmittals, reopening and QC analytics. Saves the reviewer's FNS-380-1 household schedule (item 11 and sections 3 to 5) on an active case and carries it, with the disposition, into the case record preview. When the agency turns on the optional second-party review, it makes the draw as a case enters Determination, holds a chosen case at the reporting stage until its review is recorded, applies the changes that review records after the Determination checks and the evaluator and Z3 agreement run again, and refuses to let the second-party reviewer clear the case.
  * @module domain/cases
- * @see Handbook 310 ss.130, 154.6, 332, 621.3, 622, 1231, 1350.2; 7 CFR 275.11(c)(1), 275.12(d)(2), 275.12(f), 275.12(g), 275.13(e); FNS-245 item 10(a); FNS-380-1 item 7; REP-18.
+ * @see Handbook 310 ss.130, 154.6, 332, 621.3, 622, 1231, 1350.2; 7 CFR 275.11(c)(1), 275.12(d)(2), 275.12(f), 275.12(g), 275.13(e); FNS-245 item 10(a); FNS-380-1 items 7, 8, 11 and 20 to 61; REP-18.
  * @remarks
- * Data handled: household name, address, income and expenses; staff references; case findings and frozen reporting answers. FNS-245 edits are audited without copying their narrative into the log. Files and cleared inputs are hashed.
+ * Data handled: household name, address, income and expenses; staff references; case findings and frozen reporting answers; the FNS-380-1 household schedule (age, employment, income, resources, citizenship status and deductions of each member by person number only, with no name, SSN, date of birth or address). FNS-245 edits and household schedule edits are audited by field name, without copying their values into the log. Files and cleared inputs are hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend; `case:clear` or `case:return` for supervisory decisions; the second-party review itself needs `case:second_party_review` and is checked in its own service; `hitl:queue:unit` for the unit queue; `case:reopen` with HG-3 and SOD-8 to reopen. Agency scope and per-case policy govern reads and writes (`case:read:grade` is read-only). `transmit:create` or `case:read:all` to read transmittals; HG-2, HG-3 and HG-5 for decisions; `finding:read:own` or `finding:read:team` for released findings.
  */
 import {randomUUID, createHash} from 'node:crypto';
@@ -57,6 +57,13 @@ import {
   dispositionCodes,
 } from './codes.js';
 import {workerFlags} from './case_flags.js';
+import {
+  MAX_HOUSEHOLD_SIZE,
+  ScheduleSchema,
+  schedulePreview,
+  sectionsSkipped,
+  type Schedule,
+} from './fns380_schedule.js';
 import {
   NegativeReviewSchema,
   negativeFinding,
@@ -115,6 +122,8 @@ export interface CaseData {
   /** The reviewer's FNS-245 findings on a negative case (items H, J, K, L, M), Handbook 310 s.1350.4. */
   negativeReview?: NegativeReview;
   fns245?: Fns245Report;
+  /** The reviewer's FNS-380-1 household schedule on an active case: item 11 of section 1 and sections 3 to 5 (Handbook 310 s.1350; FNS-380-1 items 11 and 20 to 67). Left out until the reviewer enters it. The reviewer decides every code; nothing is filled in from the case figures. */
+  schedule?: Schedule;
   /** Comparison II inputs: the reviewer's verified budget-month circumstances, excluding variances as appropriate (Handbook 310 s.622.1). Needed only when Comparison I exceeds the threshold. */
   cmp2?: Inputs;
   tasks: {
@@ -161,7 +170,7 @@ const cents = z.number().int().nonnegative();
 /** The rule record of 7 CFR 275.12(d)(2)(v), information from an appropriate Federal source. */
 const FEDERAL_SOURCE_RULE = 'qc.variance_excl.federal_source_info';
 const INPUTS_SCHEMA = z.object({
-  hh: z.number().int().min(1).max(30),
+  hh: z.number().int().min(1).max(MAX_HOUSEHOLD_SIZE),
   ed: z.boolean(),
   cat: z.boolean(),
   earned: cents,
@@ -234,6 +243,7 @@ const PATCH_SCHEMA = z
     negDone: z.boolean(),
     negativeReview: NegativeReviewSchema,
     fns245: Fns245ReportSchema,
+    schedule: ScheduleSchema,
     sq: INPUTS_SCHEMA,
     sqCopied: z.array(
       z.enum(QC_FIGURE_KEYS as [QcFigureKey, ...QcFigureKey[]]),
@@ -266,6 +276,7 @@ const WORK_FIELDS = [
   'negDone',
   'negativeReview',
   'fns245',
+  'schedule',
   'sq',
   'sqCopied',
   'cmp2',
@@ -284,6 +295,7 @@ const FIELD_LABEL: Record<(typeof WORK_FIELDS)[number], string> = {
   negDone: 'negative case check',
   negativeReview: 'negative review findings',
   fns245: 'current FNS-245 reporting answers',
+  schedule: 'household schedule (FNS-380-1 sections 1, 3, 4 and 5)',
   sq: 'QC figures',
   sqCopied: 'confirmed QC figures',
   cmp2: 'Comparison II figures',
@@ -2175,6 +2187,7 @@ export class CaseService {
         'FNS-245 is only for negative reviews.',
         400,
       );
+    if (ok.data.schedule) await this.checkSchedule(s, ok.data.schedule);
     if (ok.data.tasks) checkTasksUnchanged(s.data.tasks, ok.data.tasks);
     if (ok.data.docs) await this.checkFiledDocs(id, s.data, ok.data.docs);
     if (
@@ -2207,9 +2220,9 @@ export class CaseService {
           400,
         );
     }
-    // Record the FNS-245 edit without copying its narrative into the audit log.
+    // Record the FNS-245 and household schedule edits by field name only, without copying their values into the audit log.
     const changes: FieldChange[] = Object.entries(ok.data)
-      .filter(([field]) => field !== 'fns245')
+      .filter(([field]) => field !== 'fns245' && field !== 'schedule')
       .map(([field, to]) => ({
         field,
         from: s.data[field as keyof CaseData] ?? null,
@@ -2257,6 +2270,38 @@ export class CaseService {
             },
     });
     return saved;
+  }
+
+  /** The household schedule is for an active case. Sections 4 and 5 are not saved when item 8 is 4 or 5 (FNS-380-1 item 8: "Do not complete sections 4 and 5"). While a QC figure is still the agency figure, or the computation cannot be worked out, item 8 is not known, so the save is allowed and the case record preview lists the problem. */
+  private async checkSchedule(s: CaseShape, next: Schedule) {
+    if (s.case_type !== 'Active')
+      throw new DomainError(
+        'bad_value',
+        'The FNS-380-1 household schedule is only for active cases. A negative case uses FNS-245.',
+        400,
+      );
+    const changed = (k: 'members' | 'income') =>
+      JSON.stringify(next[k] ?? []) !==
+      JSON.stringify(s.data.schedule?.[k] ?? []);
+    if (
+      !(next.members?.length && changed('members')) &&
+      !(next.income?.length && changed('income'))
+    )
+      return;
+    // Item 8 is final only after the reviewer has entered or confirmed each QC figure; until then the case record preview lists the problem instead.
+    if (s.data.sqCopied?.length) return;
+    let item8: number | null = null;
+    try {
+      item8 = (await this.vary(s)).item8;
+    } catch (e) {
+      if (!(e instanceof DomainError)) throw e;
+    }
+    if (sectionsSkipped(item8))
+      throw new DomainError(
+        'sections_skipped',
+        `Item 8 is ${item8}, so FNS-380-1 sections 4 and 5 are skipped. Remove the members and income, then save again.`,
+        400,
+      );
   }
 
   async applyWageEvidence(
@@ -2803,7 +2848,7 @@ export class CaseService {
   }
 
   // ---------- case record preview ----------
-  /** What this case would carry into the FNS-380-1 record. Field names follow the Handbook item numbers; the record layout itself is unverified, and sections 1 and 3-5 (household characteristics, members, income) are not populated. */
+  /** What this case would carry into the FNS-380-1 record. Field names follow the Handbook item numbers; the record layout itself is unverified. Items 7, 11 and 20 to 67 (household schedule, members, income) come from what the reviewer entered, and a blank item is null. Items 6, 33, 48, 50, 51 and 68 to 76 are not collected. The SNAP-QCS export does not read these items yet. */
   async recordPreview(p: Principal, id: string) {
     const r = await this.row(id);
     const dec = this.policy.canReadCase(p, this.ref(r), REVIEW);
@@ -2822,6 +2867,11 @@ export class CaseService {
       layoutVerified: false,
       mode: 'preview only; nothing is transmitted from this view',
       record: {
+        ...schedulePreview(s.data.schedule, {
+          disposition: s.disposition,
+          item8: V ? V.item8 : null,
+          item9Recorded: !!V && V.authorizedCents !== null,
+        }),
         review_no: s.review_no,
         case_number: s.case_number,
         sample_month: s.sample_month,

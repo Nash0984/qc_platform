@@ -663,12 +663,43 @@
                       "propertyNames": {"type": "string"},
                       "additionalProperties": {"type": "string"},
                       "description": "The two reasons 7 CFR 275.13(e)(1) allows for a negative review that is not complete, by code."
+                    },
+                    "SCHEDULE": {
+                      "type": "object",
+                      "properties": {
+                        "lists": {
+                          "type": "object",
+                          "propertyNames": {"type": "string"},
+                          "additionalProperties": {
+                            "type": "object",
+                            "propertyNames": {"type": "string"},
+                            "additionalProperties": {"type": "string"}
+                          },
+                          "description": "The FNS-380-1 code lists of the household schedule (items 11 and 21 to 60), by list name, then code."
+                        },
+                        "limits": {
+                          "type": "object",
+                          "propertyNames": {"type": "string"},
+                          "additionalProperties": {"type": "number"},
+                          "description": "The most household members section 4 takes, the most people section 5 takes, and the most income sources each has."
+                        },
+                        "values": {
+                          "type": "object",
+                          "propertyNames": {"type": "string"},
+                          "additionalProperties": {"type": "number"},
+                          "description": "The form values the schedule uses: months for a household not certified, the oldest age, and the resource codes for an amount over $99,998 and an unknown amount."
+                        }
+                      },
+                      "required": ["lists", "limits", "values"],
+                      "additionalProperties": false,
+                      "description": "The FNS-380-1 household schedule: items 11 and 20 to 67."
                     }
                   },
                   "required": [
                     "EXCLUSIONS",
                     "SAVE_EXCLUSION",
-                    "NOT_COMPLETE_REASONS"
+                    "NOT_COMPLETE_REASONS",
+                    "SCHEDULE"
                   ],
                   "additionalProperties": {}
                 }
@@ -907,6 +938,12 @@
                           }
                         },
                         "additionalProperties": false
+                      },
+                      "schedule": {
+                        "description": "The FNS-380-1 household schedule of an active case: item 11 and sections 3 to 5, saved as a whole. The case service checks each item code and rule, and refuses a wrong entry with a message that names the item. Sections 4 and 5 are refused when item 8 is 4 or 5. The code lists are in the reference data under SCHEDULE.",
+                        "type": "object",
+                        "propertyNames": {"type": "string"},
+                        "additionalProperties": {}
                       },
                       "negativeReview": {
                         "description": "The FNS-245 findings of a negative case. The case service checks each item code.",
