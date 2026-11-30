@@ -21,6 +21,7 @@ export interface RuleRow {
   kind: string;
   status: string;
   tier: number;
+  approvedBy: string | null;
   unit: string;
   from: string;
   to: string | null;
@@ -92,6 +93,7 @@ export interface RuleEvaluation {
     unit: string;
     value: unknown;
     tier: number;
+    verifiedBy?: string;
     jurisdiction: string;
     effectiveFrom: string;
     effectiveTo: string | null;
@@ -104,7 +106,7 @@ export interface Health {
   total: number;
   inForce: number;
   byTier: {tier: number; total: number; inForce: number}[];
-  unchecked: number;
+  noApprover: number;
   lintProblems: number;
   overlaps: {id: string; a: string; b: string}[];
   hashMismatch: number;
@@ -136,6 +138,22 @@ export const TIER: Record<
     tone: 'bad',
   },
 };
+
+/** Who approved a rule, in the words the record holds, or a plain note that nobody is named. */
+export const approval = (
+  approver?: string | null,
+): {label: string; long: string; tone: 'ok' | 'warn'} =>
+  approver?.trim()
+    ? {
+        label: approver.trim(),
+        long: 'Who approved this rule and when, as recorded with it',
+        tone: 'ok',
+      }
+    : {
+        label: 'No approver recorded',
+        long: 'No person is named as having approved this rule',
+        tone: 'warn',
+      };
 
 export const HASH: Record<
   string,
