@@ -26,6 +26,8 @@ import {createHash, createHmac, randomBytes} from 'node:crypto';
 import {makeLogin, scramVerifier} from '../scripts/db_login.js';
 import {createFirstAccount, usersInAgency} from '../scripts/create_admin.js';
 import {bootWorld} from './support.js';
+import {loadStateConfig} from '../server/config.js';
+import {configureAgencyDatabase} from '../server/configure_agency.js';
 import {fingerprint} from '../scripts/db_check.js';
 
 let db: PGlite;
@@ -382,6 +384,48 @@ test('db_login makes a role with no superuser rights, stores only a verifier, an
   await assert.rejects(
     makeLogin(db, {login: 'superlogin', agency: 'agency-a', purpose: 'app'}),
     /superuser rights/,
+  );
+});
+
+test('db_login with plaintextPassword sends the password and no verifier, and the database hashes it', async () => {
+  const password = randomBytes(24).toString('base64url') + "'\\x";
+  assert.equal(
+    await makeLogin(db, {
+      login: 'app_plain',
+      agency: 'agency-c',
+      purpose: 'app',
+      password,
+      plaintextPassword: true,
+    }),
+    'created',
+  );
+  const [role] = await rows(
+    "SELECT rolpassword FROM pg_authid WHERE rolname='app_plain'",
+  );
+  assert.match(String(role.rolpassword), /^SCRAM-SHA-256\$/);
+  assert.ok(!String(role.rolpassword).includes(password));
+});
+
+test('a login that may not take qcp_owner is told the one-time grant, and writes nothing', async () => {
+  const cfg = loadStateConfig('training');
+  await as('stray', async () => {
+    await assert.rejects(
+      configureAgencyDatabase(db, cfg),
+      /may not take the qcp_owner role.*GRANT qcp_owner TO stray WITH INHERIT FALSE, SET TRUE/,
+    );
+    await assert.rejects(
+      makeLogin(db, {
+        login: 'app_nope',
+        agency: 'agency-c',
+        purpose: 'app',
+        password: randomBytes(24).toString('base64url'),
+      }),
+      /may not take the qcp_owner role|permission denied/,
+    );
+  });
+  assert.deepEqual(
+    await rows("SELECT 1 FROM db_login_agency WHERE role_name = 'app_nope'"),
+    [],
   );
 });
 

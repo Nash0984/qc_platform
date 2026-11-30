@@ -32,7 +32,7 @@ Keep these values in a secret store or in `qcp-secrets.env`. `scripts/first_admi
 The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2). The regulation defines it as the agency that runs SNAP with its local offices, or an approved Indian tribal organization. In this page, `agency_id` names the agency that owns a row. `jurisdiction` names a geographic or legal unit such as US, DE, DC, NYC or VI. One agency can cover several jurisdictions.
 
 - **One database per agency.** Each agency has its own Neon project. This is the "maximum extent possible" separation that CMS ARC-AMPE control AC-03 and IRS Publication 1075 section 3.3.1 ask for.
-- **The database is the separation.** A login reaches one database, so it cannot read another agency's rows. Decision D-28 (October 18, 2026) dropped row-level security. With one agency per database it had nothing to separate. The schema holds no row-level security policy.
+- **The database is the separation.** A login reaches one database, so it cannot read another agency's rows. Row-level security adds a second check inside a shared database: migration `015_shared_database_tenant_isolation.sql` gives every table with an `agency_id` column the policy `qcp_tenant_isolation`, which lets the app, reporting and audit logins see only rows of the agency their login maps to.
 - **Every row names its agency.** Every table has an `agency_id` column except `schema_migrations`, `db_login_agency` and `workflow_marks` (stage positions, no personal data). Rows can later be exported or linked across agencies.
 - **The login sets the agency.** The function `qcp_current_agency()` reads the agency from `session_user` through the table `db_login_agency`. Only the migration login can change that table. The app cannot fake its agency. `SET ROLE` changes only `current_user`, and `SET SESSION AUTHORIZATION` needs a superuser.
 - **Start-up check.** The server checks that its login belongs to its configured agency (`server/db/agency.ts`). It stops if not. In production it also refuses to run as the migration login.
@@ -49,7 +49,7 @@ Each login joins one group role. The roles follow least privilege (NIST SP 800-5
 
 The migration runner (`server/db/client.ts`) makes these roles before the schema runs, because only a login with CREATEROLE may make a role. It refuses a role made earlier with LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION, and a migration login that inherits `qcp_owner`. It runs the schema files as `qcp_owner`. A manual change to a table runs `SET ROLE qcp_owner` first. Roles are shared by every database on a Postgres server, so give each agency its own server (a Neon project, an RDS instance). `test/pg.contract.test.ts` installs the schema as an operator with CREATEROLE and CREATEDB but no superuser rights, as managed Postgres gives.
 
-`test/agency_separation.test.ts` holds 14 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`. `create_admin` makes an agency administrator (a role that holds `user:admin`, from the settings) only while no active account in the agency holds such a role. With `--security-manager` it makes a holder of the role that decides gate HG-14 (read from the settings) only while no active account in the agency holds it, so a privileged role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Each prints a one-time password once, which the person changes at first sign-in, and writes a `user.create` audit row with `via: create_admin`.
+`test/agency_separation.test.ts` holds 21 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`. `create_admin` makes an agency administrator (a role that holds `user:admin`, from the settings) only while no active account in the agency holds such a role. With `--security-manager` it makes a holder of the role that decides gate HG-14 (read from the settings) only while no active account in the agency holds it, so a privileged role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Each prints a one-time password once, which the person changes at first sign-in, and writes a `user.create` audit row with `via: create_admin`.
 
 {% hint style="warning" %}
 The FedRAMP penetration test guidance (section 3.1.4) still asks for an agency-to-agency test on two live agencies before launch. No such test is in the repository.
@@ -74,7 +74,9 @@ Set `DB_LOGIN_PASSWORD` to a new password of at least 24 characters. Run the scr
 npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app
 ```
 
-The `--purpose` value is `app`, `reporting` or `audit_read`. The script makes the login with SQL, grants its group role and maps it, all in one transaction. It turns the password into a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password.
+The `--purpose` value is `app`, `reporting` or `audit_read`. The script makes the login with SQL, grants its group role and maps it, all in one transaction. The map write runs after `SET LOCAL ROLE qcp_owner`, because the migration login owns no table. The password never goes on the command line.
+
+By default the script turns the password into a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password. Neon refuses a verifier ("Neon only supports being given plaintext passwords"). On Neon add `--plaintext-password`. The script then sends the password as text and Neon hashes it. A host that logs statements can record that text. The full order of commands on a hosted server is in [Hosted Postgres setup](TRAINING_ENVIRONMENT.md#hosted-postgres-setup).
 {% endstep %}
 
 {% step %}
@@ -161,7 +163,7 @@ In Neon's SQL editor, remove the `public` schema with CASCADE. Create it again, 
 {% endstep %}
 
 {% step %}
-Run `npm run db:migrate` once with the database settings above. Then run `npm run agency:configure` with the migration login. Start the server after both steps; it checks the configured agency and workflow and does not copy `settings/rules/` into the database.
+Run `npm run db:migrate` once with the database settings above. Then run `npm run agency:configure` with the migration login. It takes `qcp_owner` for its one transaction, as the migration runner does, so it works for a login that is not a superuser. Start the server after both steps; it checks the configured agency and workflow and does not copy `settings/rules/` into the database.
 {% endstep %}
 
 {% step %}

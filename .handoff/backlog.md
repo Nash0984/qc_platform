@@ -324,3 +324,6 @@ The owner wants one design system on every screen: USWDS 3 as the one component 
 - [P6] Step 9, cards: one card component on `usa-card`.
 - [P6] Step 10, theme coverage test: a test that renders each theme and checks contrast and focus for every token pair.
 - [P6] Step 11, final guard to zero: every baseline count is 0, and `scripts/check_portal_ui.ts` fails on any use.
+
+- [P4] scripts/db_login.ts:84 (`if (!found)`): an existing login keeps its password; the script has no way to rotate it (no ALTER ROLE path), so a rotation on Neon needs the console or a manual ALTER ROLE with a plaintext password. Found 2026-11-30.
+- [P4] test/hosted_postgres_setup.test.ts: runs only on a throwaway server it starts (QCP_PG_BIN or pg_config). Semaphore jobs use TEST_DATABASE_URL, so the test is skipped there unless the image has the Postgres programs. Decide whether CI installs them. Found 2026-11-30.
