@@ -955,9 +955,11 @@
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)",
             "sha256": "sha256:5b9550b3340cb52d71a360dbf404bd1f730fabafc39fae196716759435d8882b",
-            "reviewedBy": "Claude, read of the FNA page on 2026-10-19; approved by Graham O'Neill 2026-11-29"
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30"
           }
-        ]
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
       "notes": "Threshold amount and policy memo number from the FNA page (read 2026-10-19). The page does not state the start date; it is the start of the federal fiscal year. Tier 1: not yet signed off through the rule-change flow."
     },
@@ -1151,7 +1153,22 @@
       },
       "source": {
         "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
-        "tier": 2
+        "tier": 2,
+        "governing": [
+          {
+            "identity": "fns-380-worksheet",
+            "citation": "FNS-380 (OMB 0584-0074)",
+            "documentType": "manual",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30",
+            "role": "defines_procedure",
+            "roleExplanation": "The FNS-380 computation sheet sets the worksheet this implementation helper completes. It states no passage for the helper itself"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
       "notes": "Tier 2: Implementation helper (household size is at least 1). No source text states it, so it is not a quoted rule."
     },
@@ -1361,18 +1378,28 @@
       "expr": {
         "op": "if",
         "args": [
-          {"ref": "snap.opt.round_income_to_dollar"},
+          {
+            "ref": "snap.opt.round_income_to_dollar"
+          },
           {
             "op": "pct",
-            "of": {"ref": "snap.l1"},
-            "rate": {"ref": "snap.param.earned_ded_pct"},
+            "of": {
+              "ref": "snap.l1"
+            },
+            "rate": {
+              "ref": "snap.param.earned_ded_pct"
+            },
             "mode": "half-up",
             "step": 100
           },
           {
             "op": "pct",
-            "of": {"ref": "snap.l1"},
-            "rate": {"ref": "snap.param.earned_ded_pct"},
+            "of": {
+              "ref": "snap.l1"
+            },
+            "rate": {
+              "ref": "snap.param.earned_ded_pct"
+            },
             "mode": "half-up",
             "step": 1
           }
@@ -2852,7 +2879,22 @@
       },
       "source": {
         "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
-        "tier": 2
+        "tier": 2,
+        "governing": [
+          {
+            "identity": "fns-380-worksheet",
+            "citation": "FNS-380 (OMB 0584-0074)",
+            "documentType": "manual",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30",
+            "role": "defines_procedure",
+            "roleExplanation": "The FNS-380 computation sheet sets the worksheet this implementation helper completes. It states no passage for the helper itself"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
       "notes": "Tier 2: Implementation helper (allotment is 0 when ineligible). No single source passage states it; the FNS-380 computation sheet stops at the income line for an ineligible household."
     },
@@ -2904,7 +2946,22 @@
       },
       "source": {
         "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
-        "tier": 2
+        "tier": 2,
+        "governing": [
+          {
+            "identity": "fns-380-worksheet",
+            "citation": "FNS-380 (OMB 0584-0074)",
+            "documentType": "manual",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30",
+            "role": "defines_procedure",
+            "roleExplanation": "The FNS-380 computation sheet sets the worksheet this implementation helper completes. It states no passage for the helper itself"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
       "notes": "Tier 2: Display text naming the first failing test. Not a quoted rule."
     },
@@ -3657,10 +3714,25 @@
         "from": "2000-01-01"
       },
       "source": {
-        "citation": "FNS-380-1 Item 8; Handbook 310 s.621.3, s.1231",
-        "tier": 2
+        "citation": "FNS-380-1 Item 10; Handbook 310 s.621.2, s.621.3, s.1220",
+        "tier": 2,
+        "governing": [
+          {
+            "identity": "fns-380-1-with-instructions",
+            "citation": "FNS-380-1",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/snap/quality-control",
+            "sha256": "sha256:d17d3b4f49039a2647bd20ab4420289375d17fad911e64207e117dd36817824a",
+            "retrievedAt": "2026-10-11",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30",
+            "role": "defines_procedure",
+            "roleExplanation": "FNS-380-1 Item 10 defines the dollar amount of the error as the difference between the benefits the State authorized and should have authorized"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
-      "notes": "Tier 2: Sign convention (reviewer minus state) is this platform's, not a published rule. The Handbook defines the comparison only as the difference between the allotments."
+      "notes": "Tier 2: The sign (reviewer minus state) is this platform's choice, opposite to the word order of FNS-380-1 Item 10 (state minus reviewer). The Handbook defines the comparison only as the difference between the allotments."
     },
     {
       "jurisdiction": "US",

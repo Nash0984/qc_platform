@@ -653,10 +653,12 @@
             "retrievedAt": "2026-10-14",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The letter extends the project from 2025-10-01 through 2029-09-30 and keeps $185.00 as the top of the verified expense range for the SMD",
-            "reviewedBy": "Claude, read of the stored ACL 26-04 on 2026-10-19; approved by Graham O'Neill 2026-11-29"
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30"
           }
         ],
-        "snippetHash": "c390af74550a1427dc419ec3edc60614165d95222fd1416b7c850f4d4f7f2aad"
+        "snippetHash": "c390af74550a1427dc419ec3edc60614165d95222fd1416b7c850f4d4f7f2aad",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
       "notes": "CDSS ACL 26-04: FNS extended the SMD project from October 1, 2025 through September 30, 2029. Households verifying $35.01 to $185.00 a month get the $150 SMD; above $185.00 they may verify and claim actual expenses over $35. Tier 1: not yet signed off through the rule-change flow."
     },
@@ -725,10 +727,12 @@
             "retrievedAt": "2026-10-14",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The letter extends the project from 2025-10-01 through 2029-09-30 and keeps the $4 monthly SUA reduction that keeps it cost neutral",
-            "reviewedBy": "Claude, read of the stored ACL 26-04 on 2026-10-19; approved by Graham O'Neill 2026-11-29"
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30"
           }
         ],
-        "snippetHash": "4b380fd5f247c3d3fe72110c81a1141defd165b329dbc899dc9bbaa2dff3dbf0"
+        "snippetHash": "4b380fd5f247c3d3fe72110c81a1141defd165b329dbc899dc9bbaa2dff3dbf0",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
       "notes": "CDSS ACL 26-04: the State keeps reducing the SUA by $4 a month for the project period October 1, 2025 to September 30, 2029; the annual SUA amount is sent with the COLA notice. The FNS approval letter attached to ACL 26-04 names the heating and cooling SUA (HCSUA). Whether the published SUA is before or after the offset is not stated. Tier 1: not yet signed off through the rule-change flow."
     }
