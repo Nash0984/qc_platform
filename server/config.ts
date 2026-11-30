@@ -451,6 +451,8 @@ export const AgencyConfigSchema = z.object({
         reminder: z.number().int().min(1),
       }),
       returnAddress: z.string().min(5),
+      /** Whether the agency makes letter PDFs. A PDF needs a headless Chromium, which holds about 300 MB of memory while it runs. On (the default) keeps the letter batches and letter PDFs as they are. Off makes the letters route and the batch step answer with a plain message instead; saved PDFs stay readable. No federal rule sets this; the training agency turns it off to fit a small server. */
+      pdfEnabled: z.boolean().default(true),
       /** X-13.3: the agency's approved address-check service. With none named, letters are mailed unchecked. An outage of the service never blocks a mailing. */
       addressCheck: z
         .object({

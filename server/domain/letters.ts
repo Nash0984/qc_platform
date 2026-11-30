@@ -889,6 +889,7 @@ export class LetterService {
         409,
       );
     // The PDFs are made first. If the PDF browser is missing, nothing has been written and the batch is not made.
+    this.requirePdfOn();
     const rtl = await this.lang.rtlLanguages();
     const pdfs = await makeLetterPdfs(rows.map(l => this.pageOf(l, rtl)));
     const batchId = randomUUID();
@@ -994,6 +995,7 @@ export class LetterService {
       'SELECT pdf FROM letter_pdfs WHERE letter_id=$1 AND agency_id=$2',
       [letterId, this.cfg.agencyId],
     );
+    if (!saved) this.requirePdfOn();
     const pdf: Uint8Array =
       saved?.pdf ??
       (
@@ -1001,6 +1003,16 @@ export class LetterService {
       )[0];
     await this.log(p, 'letter.pdf', letterId, {saved: Boolean(saved)});
     return pdf;
+  }
+
+  /** Refuses with a plain message when the agency has turned letter PDFs off (`letters.pdfEnabled`), before anything starts the PDF browser. */
+  private requirePdfOn(): void {
+    if (this.cfg.letters?.pdfEnabled === false)
+      throw new DomainError(
+        'pdf_off',
+        'Letter PDFs are turned off for this agency. The letter text is still on the screen.',
+        409,
+      );
   }
 
   /** Every letter of a batch as one PDF, from the PDFs saved when the batch was made, in the order the batch was made. */
