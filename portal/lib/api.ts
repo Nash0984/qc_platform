@@ -116,6 +116,17 @@ export interface Reference {
   SAVE_EXCLUSION: Record<string, string>;
   /** The two reasons 7 CFR 275.13(e)(1) allows for a negative review that is not complete. */
   NOT_COMPLETE_REASONS: Record<string, string>;
+  /** The FNS-380-1 household schedule: code lists (items 11 and 21 to 60) by list name, the most members and income sources the form takes, and the form values the entries use. */
+  SCHEDULE: {
+    lists: Record<string, Record<string, string>>;
+    limits: {members: number; incomeMembers: number; incomeSources: number};
+    values: {
+      uncertifiedMonths: number;
+      ageCap: number;
+      resourceOver: number;
+      resourceUnknown: number;
+    };
+  };
 }
 export const S: {
   csrf: string | null;
