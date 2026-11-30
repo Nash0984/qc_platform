@@ -54,7 +54,7 @@ Every open work item for qc_platform: defects found outside the file being chang
   - [P7] `docs/DATABASE.md:53`: the 7 CFR 272.8 wording needs the owner's check (rule says "shall maintain and use" a verification system, "may request" wage data; eCFR 2026-10-23).
   - Fixed 2026-11-07 (branch `role-grant-separation`): `server/policy/permissions.ts:7` `@see` now says HG-1 to HG-14 and SOD-1 to SOD-7, matching the settings.
   - [P6] `portal/pages/policy_chat.tsx:534`: `rounded-2xl` (16px) breaks the 0/2/4/8/pill radius rule.
-  - [P6] `server/config.ts:109-117`: `brand.accent` checks USWDS membership only, not contrast. `portal/index.css` says contrast pairs are rechecked on a brand change; no script or test does it.
+  - [P6] `server/config.ts:109-117`: `brand.accent` checks USWDS membership only, not contrast. `portal/index.css` says contrast pairs are rechecked on a brand change; no script or test does it. The 2026-11-30 audit found that 246 of the 457 allowed `brand.accent` colors give under 4.5:1 for white text on the action color, and the focus color equals the accent, so the focus ring vanishes on primary buttons. Steps 2 and 3 of "Portal design system migration plan (2026-11-30)" below fix both.
   - [P2] `server/domain/cases.ts`: a rule below the minimum evidence tier is listed (`provisional`) but not blocked at transmission.
   - [P4] `eslint.config.js:10,65`: says `no-explicit-any` is a warning, but explicit `any` was removed on 2026-10-22 (54 grep matches remain).
   - [P4] `test/delaware.access.test.ts:5,7,9`: header describes a masked copy; the masking code was removed.
@@ -309,3 +309,18 @@ Each item was checked in the code on 2026-11-30 (main `99926984`). The source of
 
 - [P2] `settings/data/fns-380-1-sections-3-5-codes.json`: items 53, 55 and 56 list a code 0, but the form's note (settings/sources/fns-380-1-with-instructions.txt, line 1309) says to enter no zeros in items 48, 50 to 52 and 54 to 58. Ask FNA which governs, or follow the form's list of codes and note the conflict on the entry screen. Found 2026-11-30.
 - [P6] `portal/components/app/case/household_schedule.tsx`: the race help text hard-codes "3 to 12 not Hispanic, 13 to 22 Hispanic"; a test checks the form headings but not these numbers. Read them from the code file. Found 2026-11-30.
+
+## Portal design system migration plan (2026-11-30)
+
+The owner wants one design system on every screen: USWDS 3 as the one component base, and each theme (qc-standard, harbor, the USWDS based ones) a set of tokens. Step 1 is the guard `npm run check:ui` (`scripts/check_portal_ui.ts`, baseline `scripts/portal_ui_baseline.json`). Each later step lowers a count in that baseline.
+
+- [P6] Step 2, tokens: move every color, radius, spacing and font value that the portal types into `portal/index.css` tokens, then read them everywhere else. Clears `hexInTsx`, `namedPaletteClass` and `colorLiteralInCss`.
+- [P6] Step 3, theme contract: define the token names every theme must set, and check a theme against them. Fix the `brand.accent` contrast defect here (line 57 above): the action color must give 4.5:1 for its text, and the focus color must differ from it.
+- [P6] Step 4, USWDS bridge css: map the tokens onto the USWDS 3 custom properties so `usa-*` classes follow the theme.
+- [P6] Step 5, one Button: every button is the `Button` from `portal/components/ui`. Clears `rawButton` and `literalUsaButton`.
+- [P6] Step 6, one Table: every table is the `Table` from `portal/components/ui`. Clears `rawTable`.
+- [P6] Step 7, alerts and fields: one alert component on `usa-alert`, and every input, select, textarea and label through `portal/components/app/form.tsx`. Clears `literalUsaAlert`, `softAlertBox`, `rawInput`, `rawSelect`, `rawTextarea` and `rawLabel`.
+- [P6] Step 8, Radix parts with `usa-modal`: dialog, sheet and similar parts keep Radix behavior and take USWDS `usa-modal` markup and styles.
+- [P6] Step 9, cards: one card component on `usa-card`.
+- [P6] Step 10, theme coverage test: a test that renders each theme and checks contrast and focus for every token pair.
+- [P6] Step 11, final guard to zero: every baseline count is 0, and `scripts/check_portal_ui.ts` fails on any use.
