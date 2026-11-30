@@ -645,6 +645,14 @@ export const AgencyConfigSchema = z.object({
   solverTimeoutMs: z.number().int().positive().max(60_000).default(2_000),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(['production', 'test', 'training']).default('production'),
+  /** The nightly reset of sample data in a training or test deployment, so one visitor's changes do not reach the next. Off by default, and a production deployment cannot turn it on. enabled: restore the rows the sample case loader made (docs/TRAINING_ENVIRONMENT.md, "Nightly reset"). intervalHours: reset when the last reset is this many hours old, checked at start and every five minutes. atHour: also reset once the next hour of the day in accountManagement.workHours.timeZone has come since the last reset, 0 to 23; leave it out for no fixed hour. No federal rule sets this. */
+  sampleReset: z
+    .object({
+      enabled: z.boolean().default(false),
+      intervalHours: z.number().int().min(1).max(168).default(24),
+      atHour: z.number().int().min(0).max(23).optional(),
+    })
+    .default({enabled: false, intervalHours: 24}),
   /** X-21.1: the only hosts this deployment may call (its identity provider, AI provider, mail server, text gateway, log collector, extract sources). Each entry is a host name or host:port. The default is an empty list, so nothing leaves the deployment until the agency lists it (S-8, X-20.3). */
   outboundHosts: z
     .array(OutboundHost)
@@ -794,6 +802,10 @@ export function validateInvariants(c: AgencyConfig): string[] {
   if (c.auth.mfa.appCodeRoles.length && !c.auth.mfa.appCodeReason)
     errs.push(
       'auth.mfa.appCodeRoles lets roles use authenticator app codes; give the reason in auth.mfa.appCodeReason',
+    );
+  if (c.sampleReset.enabled && c.environment === 'production')
+    errs.push(
+      'sampleReset.enabled restores sample data and removes visitor changes; a production deployment must leave it off',
     );
   if (c.auth.localSignIn === 'demo' && c.environment === 'production')
     errs.push(
