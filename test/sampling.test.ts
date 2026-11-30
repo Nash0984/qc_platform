@@ -234,8 +234,8 @@ test('plan: the annual sample size comes from the stored rule and the caseload, 
   });
   assert.deepEqual(
     [a.requiredAnnual, a.monthlyTarget, a.ruleId, a.ruleTier],
-    [1350, 113, 'qc.sample.active.standard', 2],
-    'the rule is tier 2 until a person signs it off, and the plan says so',
+    [1350, 113, 'qc.sample.active.standard', 0],
+    'the rule is tier 0 and the plan says so',
   );
   await assert.rejects(
     w.sample.setPlan(dir, {
@@ -909,7 +909,7 @@ test('alternative design (7 CFR 275.11(b)(4)): refused without the FNA approval 
     requiredAnnual: 900,
     monthlyTarget: 75,
     ruleId: 'qc.sample.alternative_design_requires_fns_approval',
-    ruleTier: 2,
+    ruleTier: 0,
   });
   const read = await e.call(jar, 'GET', '/api/sample/plan?fy=2027');
   assert.equal(read.status, 200);

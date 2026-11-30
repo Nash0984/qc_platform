@@ -11,7 +11,7 @@
  */
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {randomBytes} from 'node:crypto';
+import {randomPassword} from './actor_fixture.js';
 import {bootWorld, agencyDay} from './support.js';
 import {
   CorrectiveActionService,
@@ -59,7 +59,7 @@ async function world() {
     auth.createUser({
       email,
       name: email,
-      password: `${randomBytes(24).toString('base64url')}Aa9!`,
+      password: randomPassword(email),
       roles,
       office: 'Test Office',
       supervisorId,

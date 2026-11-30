@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {q} from '../server/db/client.js';
 import {apiEnv} from './support.js';
+import {randomPassword} from './actor_fixture.js';
 import {readRuleFiles} from '../server/rules/store.js';
 import {installRuleFixture} from './rule_fixture.js';
 import {
@@ -33,7 +34,7 @@ async function world(mut?: (c: AgencyConfig) => void) {
     readRuleFiles().map(({rule}) => rule),
   );
   const {cfg, db, audit, auth, svc} = e;
-  const password = randomBytes(24).toString('base64url');
+  const password = randomPassword('supervisor@example.test');
   const ids = {
     supervisor: await auth.createUser({
       email: 'supervisor@example.test',
