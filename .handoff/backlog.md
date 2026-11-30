@@ -272,7 +272,7 @@ Found by read-only discovery for `docs/agent_engineering.md`. None checked by ru
 
 Each item was checked in the code on 2026-11-30 (main `99926984`). The source of each requirement is in `docs/COMPETITOR_PARITY.md`.
 
-- [P2] No second-level review stage. Handbook 154.6 and Delaware RFI 3.3.5 ask for second-party review that does not target only error cases. `server/domain/cases.ts` has seven stages (assignment to released) and `server/config.ts:648` (`DQ-1`) only lets one grade read another's cases. Add the stage or setting, and a report of second-level reviews.
+- [Closed 2026-11-30: optional setting `workflow.secondPartyReview` (off by default; Handbook 154.6 makes it optional), a draw from the case id and agency seed, a record before supervisory review, and `GET /api/reports/second-party-reviews`] No second-level review stage. Handbook 154.6 and Delaware RFI 3.3.5 ask for second-party review that does not target only error cases.
 - [Closed 2026-11-30: `server/domain/regional_record_requests.ts` records each request, its due date from rule `qc.report.records_to_regional_office_days`, and the answer, with an alert before it is late] No 10 day clock for giving case records to the Regional Office on request (7 CFR 275.21(b)(3)).
 - [P2] `server/domain/cases.ts` near line 2617: the FNS-380-1 record leaves sections 1 and 3 to 5 (household, members, income) empty. `server/export/snapqcs.ts:44-55` builds 12 fields. Fill the sections from the case, then verify the layout with a SNAP-QCS test upload.
 - [P2] `server/domain/cases.ts` near line 2540 (`draftLetter`): the text is a placeholder and `sent` is false, though `server/domain/letters.ts` and `server/domain/notify/` exist. Check whether the comment is stale and wire the case letter to the letter templates.
@@ -290,3 +290,10 @@ Each item was checked in the code on 2026-11-30 (main `99926984`). The source of
 ## Found while adding the Regional Office records request clock (2026-11-30)
 
 - [P4] docs/DATABASE.md:95: says there is one file, schema.sql, edited in place, but 23 numbered files exist and the server stops when an applied file changes (server/db/client.ts MigrationChangedError). Say that new tables and changes go in a numbered file. Found 2026-11-30.
+
+## Found while adding the optional second-party review (2026-11-30)
+
+- [P4] docs/CONVENTIONS.md:123: step 6 of "State settings" says to edit `server/db/schema.sql` in place before launch, but `server/db/client.ts` stops the server when an applied file changes and every schema change since 022 is a numbered file. Say that a schema change goes in a new numbered file in `server/db` with an entry in `MIGRATIONS`. Found 2026-11-30.
+- [P4] portal/pages/notifications.tsx:141: ESLint warning "Strings must use singlequote" (`quotes`) on a template string. Found 2026-11-30.
+- [P3] portal/components/app/case/second_party_review.tsx: the panel records "agrees" and changes to the case narrative, the worksheet narrative and the disposition only. Changes to findings, QC figures, Comparison II and the authorized allotment work through `POST /api/cases/:id/second-party-review` but have no form. Found 2026-11-30.
+- [P3] server/domain/second_party_reviews.ts: a case has one second-party review. A case that a supervisor returns and the reviewer reworks keeps its first review, so a second look at the reworked findings is not required. Ask policy staff whether a return should require a new review. Found 2026-11-30.

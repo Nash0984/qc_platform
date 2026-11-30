@@ -48,6 +48,7 @@ const LABELS: Record<string, string> = {
   'case:read:unit': "Read their unit's cases",
   'case:reopen': 'Reopen a cleared case before it goes to FNA',
   'case:return': 'Return cases to the reviewer',
+  'case:second_party_review': 'Record a second-party review of a case',
   'case:submit:assigned': 'Send their own cases for supervisory review',
   'case:work:assigned': 'Work cases assigned to them',
   'coaching:errors:unit': 'See error types for each reviewer in their unit',

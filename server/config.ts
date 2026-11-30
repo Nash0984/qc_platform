@@ -386,6 +386,20 @@ export const AgencyConfigSchema = z.object({
       amendmentsRequireRecord: z.boolean(),
       returnRequiresComment: z.boolean(),
     }),
+    /**
+     * An optional second-party review before supervisory review. FNS Handbook 310 section 154.6 makes it the agency's choice, so it is off unless `enabled` is true.
+     * The agency covers every case (`coverage` "all") or a fixed share of them (`coverage` "percent"). The draw uses only the case id and `seed`, and is made when the case enters Determination, so the finding, the disposition and the error amount never decide which cases are reviewed (section 154.6 names reviews of error cases only as an unacceptable practice).
+     * percent: the share of cases, 1 to 100, used when `coverage` is "percent".
+     * seed: a secret text of at least 16 characters the agency chooses, needed when `coverage` is "percent". Changing it changes which cases the draw picks, never a case already decided.
+     */
+    secondPartyReview: z
+      .object({
+        enabled: z.boolean().default(false),
+        coverage: z.enum(['all', 'percent']).default('all'),
+        percent: z.number().int().min(1).max(100).optional(),
+        seed: z.string().min(16).max(200).optional(),
+      })
+      .prefault({}),
   }),
 
   /** The one registered sender every message uses: household notifications, staff alerts and security notices to staff. Each kind keeps its own rules and wording. */
@@ -950,6 +964,19 @@ export function validateInvariants(c: AgencyConfig): string[] {
     !c.humanGates.some(g => g.id === 'HG-3')
   )
     errs.push('workflow.supervisoryReview is enabled but gate HG-3 is missing');
+  const sp = c.workflow.secondPartyReview;
+  if (sp.enabled && !c.workflow.supervisoryReview.enabled)
+    errs.push(
+      'workflow.secondPartyReview is enabled but workflow.supervisoryReview is not; the second-party review comes before supervisory review',
+    );
+  if (sp.enabled && sp.coverage === 'percent' && sp.percent === undefined)
+    errs.push(
+      'workflow.secondPartyReview.coverage is "percent" but workflow.secondPartyReview.percent is missing',
+    );
+  if (sp.enabled && sp.coverage === 'percent' && !sp.seed)
+    errs.push(
+      'workflow.secondPartyReview.coverage is "percent" but workflow.secondPartyReview.seed is missing',
+    );
   errs.push(...grantProblems(c));
   return errs;
 }
