@@ -26,12 +26,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "Pennsylvania chooses a 12-month certification period for monthly-reporting households"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Reapplication is required in the 12th month by the monthly reporting form due date."
@@ -62,12 +62,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The chapter sets the period the household has to supply missing verification at recertification, counted from the first request"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Counted from the county assistance office's initial request for that verification."
@@ -98,12 +98,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The chapter states the dollar floor below which these claims are not collected by action against the household"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Applies when the claim is not collected by offset and cannot be recovered by reducing the allotment."
@@ -137,12 +137,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "The chapter ties the claim amount to months before discovery of the overissuance"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Not a true conflict. 7 CFR 273.18(c)(1)(i) calculates back at least twelve months (for an intentional program violation, back to the month it began, not beyond six years); the chapter's 24 months (inadvertent household error) and 12 (administrative error) are at or above that floor. The chapter says nothing on intentional program violations. The chapter has not been amended since 1992. Kept inert as a record."
@@ -173,12 +173,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "The chapter prints the 2001 allowance amounts and says later amounts are published as notices"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Retired 2026-10-14: same figure now held under the shared id snap.state.hcsua, which the utility standard resolver reads. Not used by the engine (status draft): the figure is the one printed in the chapter and later annual notices in the Pennsylvania Bulletin changed it without amending the chapter text. Current Pennsylvania allowances have not been located yet."
@@ -209,15 +209,15 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "The chapter prints the 2001 allowance amounts and says later amounts are published as notices"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "This is the only Pennsylvania primary source we hold. 55 Pa. Code 501.7 prints this figure effective 2001-10-01 and says later adjustments are issued by notice in the Pennsylvania Bulletin; those notices have not been found, so the figure is probably out of date. Made active on instruction so the utility standard resolves for Pennsylvania; replace it with a later-dated rule when the current notice is stored. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
+      "notes": "This is the only Pennsylvania primary source we hold. 55 Pa. Code 501.7 prints this figure effective 2001-10-01 and says later adjustments are issued by notice in the Pennsylvania Bulletin; those notices have not been found, so the figure is probably out of date. Made active on instruction so the utility standard resolves for Pennsylvania; replace it with a later-dated rule when the current notice is stored. Approved by Graham O'Neill 2026-10-14 (rule-change approval given in session)."
     },
     {
       "jurisdiction": "PA",
@@ -245,12 +245,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "The chapter prints the 2001 allowance amounts and says later amounts are published as notices"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Retired 2026-10-14: same figure now held under the shared id snap.state.sua, which the utility standard resolver reads. Not used by the engine (status draft): the figure is the one printed in the chapter and later annual notices in the Pennsylvania Bulletin changed it without amending the chapter text. Current Pennsylvania allowances have not been located yet."
@@ -281,15 +281,15 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "The chapter prints the 2001 allowance amounts and says later amounts are published as notices"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "This is the only Pennsylvania primary source we hold. 55 Pa. Code 501.7 prints this figure effective 2001-10-01 and says later adjustments are issued by notice in the Pennsylvania Bulletin; those notices have not been found, so the figure is probably out of date. Made active on instruction so the utility standard resolves for Pennsylvania; replace it with a later-dated rule when the current notice is stored. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
+      "notes": "This is the only Pennsylvania primary source we hold. 55 Pa. Code 501.7 prints this figure effective 2001-10-01 and says later adjustments are issued by notice in the Pennsylvania Bulletin; those notices have not been found, so the figure is probably out of date. Made active on instruction so the utility standard resolves for Pennsylvania; replace it with a later-dated rule when the current notice is stored. Approved by Graham O'Neill 2026-10-14 (rule-change approval given in session)."
     },
     {
       "jurisdiction": "PA",
@@ -317,12 +317,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "The chapter prints the 2001 telephone allowance and says later amounts are published as notices"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Retired 2026-10-14: same figure now held under the shared id snap.state.phone_allowance, which the utility standard resolver reads. Not used by the engine (status draft): the figure is the one printed in the chapter and later annual notices in the Pennsylvania Bulletin changed it without amending the chapter text. "
@@ -353,15 +353,15 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "The chapter prints the 2001 telephone allowance and says later amounts are published as notices"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "This is the only Pennsylvania primary source we hold. 55 Pa. Code 501.7 prints this figure effective 2001-10-01 and says later adjustments are issued by notice in the Pennsylvania Bulletin; those notices have not been found, so the figure is probably out of date. Made active on instruction so the utility standard resolves for Pennsylvania; replace it with a later-dated rule when the current notice is stored. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
+      "notes": "This is the only Pennsylvania primary source we hold. 55 Pa. Code 501.7 prints this figure effective 2001-10-01 and says later adjustments are issued by notice in the Pennsylvania Bulletin; those notices have not been found, so the figure is probably out of date. Made active on instruction so the utility standard resolves for Pennsylvania; replace it with a later-dated rule when the current notice is stored. Approved by Graham O'Neill 2026-10-14 (rule-change approval given in session)."
     },
     {
       "jurisdiction": "PA",
@@ -389,12 +389,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "The chapter prints the 1995 homeless shelter allowance and says later amounts are published as notices"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Retired 2026-10-14: the printed $143 (effective 1995-10-01) is superseded by the federal homeless shelter deduction held as snap.param.homeless_ded ($198.99 FFY2026, $205.66 FFY2027), which applies. 55 Pa. Code 501.7(a)(4) was not amended after 1995."
@@ -425,12 +425,12 @@
             "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
             "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "Pennsylvania exempts as a group persons more than this many hours round trip from an Employment and Training site"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-29; text read from pacodeandbulletin.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is the hours; exemption also covers homeless persons, those expected to return to work within 60 days, certain pregnant women and VISTA volunteers (501.6(b))."
