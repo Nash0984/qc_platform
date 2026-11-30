@@ -482,11 +482,28 @@
         "to": "2026-09-30"
       },
       "source": {
-        "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP FFY2026 resource limits",
-        "tier": 2,
-        "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf"
+        "citation": "NY OTDA GIS 25DC059 (effective 2025-10-01), SNAP FFY2026 resource limits",
+        "tier": 0,
+        "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+        "snippet": "For standard households: $3,000",
+        "snippetHash": "da8ab897e5d021f80d92e59957550db24a49eeae4ed74423afa82035cb8c8db7",
+        "governing": [
+          {
+            "identity": "ny-otda-gis-25dc059",
+            "citation": "NY OTDA GIS 25 DC059",
+            "documentType": "notice",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The OTDA notice sets the New York SNAP resource limit for FFY2026"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
-      "notes": "OTDA's own notice sets the FFY2026 limits at $3,000 and $4,500 effective 2025-10-01. The notice is not stored here (otda.ny.gov is not reachable from the shell), so this is tier 2. FFY2027: federal $3,000 and $4,750; no OTDA notice found yet. Categorically eligible households have no resource test. Approved by Graham O'Neill 2026-10-14 (rule-change approval given in session)."
+      "notes": "OTDA's notice sets the FFY2026 limits at $3,000 and $4,500 effective 2025-10-01 and says a resource test applies only where the household is not categorically eligible. The notice gives no end date: 2026-09-30 is the end of the federal fiscal year. It does not define the age for an aged household. The stored copy is the Warren County posting of the notice (otda.ny.gov did not answer). FFY2027: federal $3,000 and $4,750; no OTDA notice found yet."
     },
     {
       "jurisdiction": "NY",
@@ -530,7 +547,7 @@
       "status": "active",
       "id": "snap.state.ny.resource_limit_elderly",
       "kind": "parameter",
-      "title": "New York resource limit, households with a member age 60 or over or disabled (FFY2026)",
+      "title": "New York resource limit, households with an aged or disabled member (FFY2026)",
       "unit": "cents",
       "value": 450000,
       "effective": {
@@ -538,11 +555,28 @@
         "to": "2026-09-30"
       },
       "source": {
-        "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP FFY2026 resource limits",
-        "tier": 2,
-        "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf"
+        "citation": "NY OTDA GIS 25DC059 (effective 2025-10-01), SNAP FFY2026 resource limits",
+        "tier": 0,
+        "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+        "snippet": "For aged/disabled households: $4,500",
+        "snippetHash": "39f4f2689ce6b3d7d634dc11f77eccca514dabe8accb212f77f8967b5b6c2d0f",
+        "governing": [
+          {
+            "identity": "ny-otda-gis-25dc059",
+            "citation": "NY OTDA GIS 25 DC059",
+            "documentType": "notice",
+            "url": "https://www.warrencountyny.gov/sites/default/files/25DC059%20-%20Upstate%20and%20NYC%20%20Supplemental%20Nutrition%20Assistance%20Program%20(SNAP)%20Standards%20for%20FFY%202026%20(October%202025).pdf",
+            "sha256": "sha256:93eb6530907b312fefb494311a340f761e345685dfcf37a4c8b7e7932d2a8c2b",
+            "retrievedAt": "2026-11-29",
+            "reviewedBy": "Graham O'Neill, approved 2026-11-30",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The OTDA notice sets the New York SNAP resource limit for FFY2026"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedAt": "2026-11-30"
       },
-      "notes": "OTDA's own notice sets the FFY2026 limits at $3,000 and $4,500 effective 2025-10-01. The notice is not stored here (otda.ny.gov is not reachable from the shell), so this is tier 2. FFY2027: federal $3,000 and $4,750; no OTDA notice found yet. Categorically eligible households have no resource test. Approved by Graham O'Neill 2026-10-14 (rule-change approval given in session)."
+      "notes": "OTDA's notice sets the FFY2026 limits at $3,000 and $4,500 effective 2025-10-01 and says a resource test applies only where the household is not categorically eligible. The notice gives no end date: 2026-09-30 is the end of the federal fiscal year. It does not define the age for an aged household. The stored copy is the Warren County posting of the notice (otda.ny.gov did not answer). FFY2027: federal $3,000 and $4,750; no OTDA notice found yet."
     },
     {
       "jurisdiction": "NY",
