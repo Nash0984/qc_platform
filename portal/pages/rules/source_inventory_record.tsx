@@ -454,7 +454,7 @@ export function SourceInventoryRecord({
                     not install policy and is not a full eligibility decision.
                   </p>
                   <p className="mt-1 max-w-3xl text-xs text-muted-foreground">
-                    Use synthetic test values. This does not create or save a
+                    Use made-up test values. This does not create or save a
                     case.
                   </p>
                 </div>
