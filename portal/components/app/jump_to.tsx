@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Jump-to box (Ctrl+K or Cmd+K): opens any page the user may use, or any case by review number, head of household or office.
+ * @file Jump-to box (Ctrl+K or Cmd+K): opens any page the user may use (the same pages as the side menu, with the pages outside the role's main tasks under "More"), or any case by review number, head of household or office.
  * @module components/app/jump_to
  * @remarks
  * Data handled: Review numbers, household head names and offices from the case list the user may already read. Nothing is stored in the browser.
- * Access: Pages come from navGroups(), which hides entries the user lacks permission for. Cases come from /api/cases, which the server limits to the user's read scope.
+ * Access: Pages come from navBlocks(), which hides entries the user lacks permission for. Cases come from /api/cases, which the server limits to the user's read scope.
  */
 import {useEffect, useState} from 'react';
 import {
@@ -24,7 +24,35 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {api, isOpen, type Case} from '@/lib/api';
-import {canCases, navGroups} from '@/components/app/shell';
+import {canCases, navBlocks, navIcon} from '@/components/app/shell';
+import {MORE_GROUP, type MenuEntry} from '@/lib/menu_groups';
+
+interface JumpGroup {
+  key: string;
+  heading?: string;
+  more: boolean;
+  items: MenuEntry[];
+}
+/** The side menu's pages as search groups: the main tasks without a heading, "More" split by registry group. */
+function jumpGroups(): JumpGroup[] {
+  return navBlocks({}).flatMap((block): JumpGroup[] =>
+    block.subgroups
+      ? block.subgroups.map(sub => ({
+          key: `${block.group}-${sub.group}`,
+          heading: `${block.group}: ${sub.group}`,
+          more: true,
+          items: sub.items,
+        }))
+      : [
+          {
+            key: block.group ?? 'main-tasks',
+            heading: block.group ?? undefined,
+            more: false,
+            items: block.items,
+          },
+        ],
+  );
+}
 
 export function JumpTo({
   go,
@@ -78,15 +106,15 @@ export function JumpTo({
               Nothing matches. Try a page name, a review number or a household
               head.
             </CommandEmpty>
-            {navGroups({}).map(g => (
-              <CommandGroup key={g.group} heading={g.group}>
+            {jumpGroups().map(g => (
+              <CommandGroup key={g.key} heading={g.heading}>
                 {g.items.map(x => (
                   <CommandItem
                     key={x.to}
-                    value={`${g.group} ${x.label}`}
+                    value={`${g.more ? MORE_GROUP + ' ' : ''}${x.group} ${x.label}`}
                     onSelect={() => pick(x.to)}
                   >
-                    {x.icon}
+                    {navIcon(x.key)}
                     <span className="ml-2">{x.label}</span>
                   </CommandItem>
                 ))}
