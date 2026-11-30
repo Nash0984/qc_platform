@@ -58,6 +58,9 @@ const TRIGGER: Record<string, string> = {
   hearing_compliance_due:
     'Days left before a hearing order must be carried out',
   qa_correction_due: 'Days left before a QA correction is due',
+  dispute_arbitration_due: 'Days left before an arbitration request is due',
+  regional_records_due:
+    'Days left before case records are due to the Regional Office',
   qa_flag_list: 'The daily list of flagged cases is ready',
   manual_changed: 'A policy manual edition or memo is new or changed',
 };
@@ -71,6 +74,8 @@ const needsNumber = (t: string) =>
     'days_in_stage',
     'plan_due_soon',
     'qa_correction_due',
+    'dispute_arbitration_due',
+    'regional_records_due',
   ].includes(t);
 const toShown = (t: string, n: number | null) =>
   n === null ? '' : isPct(t) ? String(n / 10) : String(n);
