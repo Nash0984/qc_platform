@@ -62,6 +62,7 @@
     "db:login": "tsx scripts/db_login.ts",
     "admin:first": "bash scripts/first_admin.sh",
     "check:scripts": "tsx scripts/check_scripts.ts",
+    "check:ui": "tsx scripts/check_portal_ui.ts",
     "lint": "npm run --silent check:scripts && npm run --silent check:links && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead && npm run --silent format:check && npm run --silent check:api && npm run --silent lint:api",
     "lint:py": "ruff check . && ruff format --check .",
     "lint:sh": "shellcheck scripts/*.sh .claude/hooks/session-start.sh && shfmt -d scripts/*.sh .claude/hooks/session-start.sh",
