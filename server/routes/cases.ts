@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case routes: load cases (one or a batch), read, assign, edit (including the disposition: FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), move through stages, clear, reopen a cleared case, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
+ * @file Case routes: load cases (one or a batch), read, assign, edit (including the disposition: FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case, and the FNS-380-1 household schedule of an active case), move through stages, clear, reopen a cleared case, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
  * @module routes/cases
  * @remarks
  * Data handled: Case data including household income amounts, client contact details including the mailing address, and findings; every route passes through the case service, which decides who sees what. Batch load takes up to 5,000 records at a time.
@@ -246,6 +246,12 @@ export function registerCaseRoutes(h: Hub): void {
                 fns245: Fns245ReportSchema.optional().describe(
                   'Current FNS-245 reporting answers for a negative case. Partial answers can be saved; review progression and clearance require all applicable answers.',
                 ),
+                schedule: z
+                  .record(z.string(), z.unknown())
+                  .optional()
+                  .describe(
+                    'The FNS-380-1 household schedule of an active case: item 11 and sections 3 to 5, saved as a whole. The case service checks each item code and rule, and refuses a wrong entry with a message that names the item. Sections 4 and 5 are refused when item 8 is 4 or 5. The code lists are in the reference data under SCHEDULE.',
+                  ),
                 negativeReview: z
                   .object({
                     saveExclusion: z

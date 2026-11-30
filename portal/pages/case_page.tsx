@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M) with the SAVE facts of 7 CFR 275.13(c)(2), the reason a negative review is not complete (7 CFR 275.13(e)(1)), error findings with the 7 CFR 275.12(d)(2) variance exclusion each may record, the household's language and interpreter need, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M) with the SAVE facts of 7 CFR 275.13(c)(2), the reason a negative review is not complete (7 CFR 275.13(e)(1)), error findings with the 7 CFR 275.12(d)(2) variance exclusion each may record, the FNS-380-1 household schedule (item 11 and sections 3 to 5) with its entry panel on the Findings tab, the household's language and interpreter need, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview that shows the schedule items and what is still missing.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
- * @see FNS-380-1 items 12-19
+ * @see FNS-380-1 items 11, 12-19 and 20-61
  * @see FNS-245 item N; 7 CFR 275.13(e)
  * @see Handbook steps 211-214
  * @see QC PM 09-02
  * @remarks
- * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
+ * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives; the household schedule (age, employment, income, resources and citizenship status by person number, with no name, SSN, date of birth or address). Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
  * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; reopening a cleared, unreleased case needs case:reopen with step-up and a reason; the regional panel needs regional:record. The server enforces these.
  */
 import {
@@ -93,6 +93,19 @@ import {cn} from '@/lib/utils';
 import {merge3} from '@/lib/save_merge';
 import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
 import RegionalRecordRequests from '@/components/app/case/regional_record_requests';
+import HouseholdSchedule from '@/components/app/case/household_schedule';
+import {
+  HOUSEHOLD_FIELDS,
+  INCOME_AMOUNT_LABEL,
+  INCOME_PERSON_FIELD,
+  INCOME_SOURCE_FIELDS,
+  INCOME_TYPE_LABEL,
+  MEMBER_FIELDS,
+  NOT_COLLECTED,
+  plain,
+  recordText,
+  type ScheduleField,
+} from '../../shared/fns380_schedule_fields.js';
 import {LanguagePanel} from '@/pages/case_language';
 import {PeoplePanel} from '@/pages/people';
 import {SecondLookCasePanel} from '@/pages/second_look_case_panel';
@@ -202,6 +215,8 @@ interface CaseData {
   negDone: boolean;
   negativeReview?: NegReview;
   fns245?: Fns245Report;
+  /** The FNS-380-1 household schedule an active case holds once the reviewer enters it. */
+  schedule?: Record<string, unknown>;
   history: {at: string; by: string; byName?: string | null; text: string}[];
   returnComment?: string;
 }
@@ -576,6 +591,13 @@ function Waterfall({V}: {V: Variance}) {
 
 /** The case record preview as /api/cases/:id/record sends it. Money is whole dollars, as the record holds it. */
 interface RecordData {
+  /** The household schedule items by their `item{n}_{name}` key; a blank is null. */
+  [item: string]: unknown;
+  item7_disposition: number | null;
+  members: Record<string, unknown>[];
+  income: Record<string, unknown>[];
+  /** What the household schedule still needs, or has that does not fit the case. */
+  schedule_problems: string[];
   review_no: string;
   case_number: string;
   sample_month: string;
@@ -607,6 +629,22 @@ const RECORD_FINDING_ITEMS: [string, string][] = [
   ['item19_occurrence', 'Item 19, occurrence'],
 ];
 
+/** One schedule item as the record preview shows it: a code with its words, a date, whole dollars or a number. A blank is "Not recorded". */
+const itemText = (f: ScheduleField, v: unknown): string => {
+  if (v === null || v === undefined) return recordText(null);
+  if (f.kind === 'code')
+    return `${plain(v)} ${S.ref!.SCHEDULE.lists[f.list!]?.[plain(v)] ?? ''}`.trim();
+  if (f.kind === 'date') return fmtD(plain(v));
+  if (f.kind === 'dollars' && typeof v === 'number') return money(v * 100);
+  return plain(v);
+};
+const incomeTypeText = (v: unknown) =>
+  v === null || v === undefined
+    ? recordText(null)
+    : `${plain(v)} ${S.ref!.SCHEDULE.lists.incomeType[plain(v)] ?? ''}`.trim();
+const incomeAmountText = (v: unknown) =>
+  typeof v === 'number' ? money(v * 100) : recordText(v);
+
 function RecordPreview({id}: {id: string}) {
   const {data, error, loading} = useApi<{record: RecordData}>(
     `/api/cases/${id}/record`,
@@ -621,6 +659,12 @@ function RecordPreview({id}: {id: string}) {
     ['Sample month', fmtM(r.sample_month)],
     ['Case type', r.review_type],
     [
+      'Item 7, disposition',
+      r.item7_disposition === null
+        ? 'Not recorded'
+        : `${r.item7_disposition} ${S.ref!.DISP[r.item7_disposition] ?? ''}`.trim(),
+    ],
+    [
       'Item 8, finding',
       r.item8_finding === null
         ? 'Not recorded'
@@ -628,6 +672,13 @@ function RecordPreview({id}: {id: string}) {
     ],
     ['Item 9, allotment under review', dollars(r.item9_allotment_under_review)],
     ['Item 10, error amount', dollars(r.item10_error_amount)],
+    [
+      'Item 11, case classification',
+      itemText(
+        HOUSEHOLD_FIELDS.caseClassification,
+        r.item11_case_classification,
+      ),
+    ],
     [`${TERMS.qcFigure} allotment`, dollars(r.qc_allotment)],
     [
       `${TERMS.stateFigure} allotment, worked again by QC`,
@@ -690,10 +741,130 @@ function RecordPreview({id}: {id: string}) {
           No findings are in the record.
         </p>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">
-        The FNS-380-1 record layout is not verified. Household characteristics,
-        members and income sections are not filled in. Item 8, item 10 and items
-        12 to 19 follow the Handbook code tables.
+      <h3 className="mt-4 text-base font-bold">
+        Household schedule (items 20 to 45)
+      </h3>
+      <dl className="mt-2 grid grid-cols-[minmax(12rem,auto)_1fr] gap-x-4 gap-y-1 text-sm">
+        {(Object.values(HOUSEHOLD_FIELDS) as ScheduleField[])
+          .filter(f => f.item !== '11')
+          .map(f => (
+            <div key={f.preview} className="contents">
+              <dt className="text-muted-foreground">
+                Item {f.item}, {f.label}
+              </dt>
+              <dd>{itemText(f, r[f.preview])}</dd>
+            </div>
+          ))}
+      </dl>
+      <h3 className="mt-4 text-base font-bold">
+        Household members (items 46 to 58)
+      </h3>
+      {r.members.length > 0 ? (
+        <div className="mt-2 overflow-x-auto">
+          <Table aria-label="Household members in the case record">
+            <TableHeader>
+              <TableRow>
+                {(
+                  [
+                    MEMBER_FIELDS.personNumber,
+                    ...Object.values(MEMBER_FIELDS).filter(
+                      f => f.item !== '46',
+                    ),
+                  ] as ScheduleField[]
+                ).map(f => (
+                  <TableHead key={f.preview}>
+                    Item {f.item}, {f.label}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {r.members.map((m, i) => (
+                <TableRow key={i}>
+                  {(
+                    [
+                      MEMBER_FIELDS.personNumber,
+                      ...Object.values(MEMBER_FIELDS).filter(
+                        f => f.item !== '46',
+                      ),
+                    ] as ScheduleField[]
+                  ).map(f => (
+                    <TableCell key={f.preview} className="mono">
+                      {itemText(f, m[f.preview])}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {recordText(null)}. No household members are in the record.
+        </p>
+      )}
+      <h3 className="mt-4 text-base font-bold">
+        Income by member (items 59 to 67)
+      </h3>
+      {r.income.length > 0 ? (
+        <div className="mt-2 overflow-x-auto">
+          <Table aria-label="Income by member in the case record">
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  Item {INCOME_PERSON_FIELD.item}, {INCOME_PERSON_FIELD.label}
+                </TableHead>
+                {INCOME_SOURCE_FIELDS.flatMap((f, n) => [
+                  <TableHead key={f.type.preview}>
+                    Item {f.type.item}, {INCOME_TYPE_LABEL}, source {n + 1}
+                  </TableHead>,
+                  <TableHead key={f.amount.preview}>
+                    Item {f.amount.item}, {INCOME_AMOUNT_LABEL}, source {n + 1}
+                  </TableHead>,
+                ])}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {r.income.map((row, i) => (
+                <TableRow key={i}>
+                  <TableCell className="mono">
+                    {String(row[INCOME_PERSON_FIELD.preview])}
+                  </TableCell>
+                  {INCOME_SOURCE_FIELDS.flatMap(f => [
+                    <TableCell key={f.type.preview} className="mono">
+                      {incomeTypeText(row[f.type.preview])}
+                    </TableCell>,
+                    <TableCell key={f.amount.preview} className="mono">
+                      {incomeAmountText(row[f.amount.preview])}
+                    </TableCell>,
+                  ])}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {recordText(null)}. No income lines are in the record.
+        </p>
+      )}
+      {r.schedule_problems.length > 0 && (
+        <>
+          <h3 className="mt-4 text-base font-bold">
+            Still missing, or does not fit the case
+          </h3>
+          <ul className="mt-2 list-disc pl-5 text-sm">
+            {r.schedule_problems.map(p => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-3 text-xs text-muted-foreground">
+        The FNS-380-1 record layout is not verified, and the Federal upload file
+        does not carry the household schedule yet. Item 8, item 10 and items 12
+        to 19 follow the Handbook code tables. Not collected:{' '}
+        {NOT_COLLECTED.map(([n, why]) => `item ${n} (${why})`).join(' ')}
       </p>
     </Panel>
   );
@@ -2177,6 +2348,17 @@ export default function CasePage({
                 setAddF(false);
                 void patch({findings: [...C.data.findings, f]});
               }}
+            />
+          )}
+          {s.type === 'Active' && (
+            <HouseholdSchedule
+              key={JSON.stringify(C.data.schedule ?? null)}
+              schedule={C.data.schedule}
+              figures={{sq: C.data.sq, copied}}
+              item7={s.disposition}
+              item8={V?.item8 ?? null}
+              editable={editable}
+              save={patchOk}
             />
           )}
         </TabsContent>
