@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Vite settings for the web app: the React and Tailwind CSS plugins, the @ import alias for the portal folder, the build output in ../public with the oldest browsers Tailwind CSS 4 supports as the build target, and the /api proxy to the local server.
+ * @file Vite settings for the web app: the React and Tailwind CSS plugins, the @ import alias for the portal folder, a build check that every installed design has a theme file that defines every theme token, the build output in ../public with the oldest browsers Tailwind CSS 4 supports as the build target, and the /api proxy to the local server.
  * @see https://tailwindcss.com/docs/compatibility (Chrome 111, Safari 16.4, Firefox 128; read 2026-10-31)
  * @module portal/vite.config
  * @remarks
@@ -10,24 +10,22 @@
  * Access: none - build configuration.
  */
 import path from 'path';
-import {existsSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vite';
-import {
-  DEFAULT_DESIGN_SYSTEM,
-  DESIGN_SYSTEMS,
-} from '../shared/design_systems.js';
+import {DESIGN_SYSTEMS} from '../shared/design_systems.js';
+import {themeContractProblem} from '../shared/theme_css.js';
 
+// The build fails when an installed design has no theme file, or its theme file does not define every token in THEME_TOKENS.
 for (const {id} of DESIGN_SYSTEMS) {
-  if (
-    id !== DEFAULT_DESIGN_SYSTEM &&
-    !existsSync(new URL(`./design-systems/${id}.css`, import.meta.url))
-  ) {
+  const file = new URL(`./design-systems/${id}.css`, import.meta.url);
+  if (!existsSync(file))
     throw new Error(
       `Missing stylesheet for the installed design system "${id}"`,
     );
-  }
+  const problem = themeContractProblem(readFileSync(file, 'utf8'), id);
+  if (problem) throw new Error(problem);
 }
 
 export default defineConfig({

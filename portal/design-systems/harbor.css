@@ -42,7 +42,29 @@
   --uswds-info: #23566b;
   --uswds-info-bg: #e1eef0;
 
+  /* Layer 2, meaning. Harbor takes these from its layer 1 values, as QC Standard does. */
+  --color-surface: var(--uswds-white);
+  --color-surface-subtle: var(--uswds-base-lightest);
+  --color-text: var(--uswds-ink);
+  --color-text-muted: var(--uswds-base-darker);
+  --color-border: var(--uswds-border);
+  --color-border-input: var(--uswds-base-dark);
+  --color-action: var(--uswds-primary);
+  --color-action-hover: var(--uswds-primary-dark);
+  --color-action-on: var(--uswds-white);
+  --color-action-soft: var(--uswds-primary-lighter);
+  --color-action-soft-text: var(--uswds-primary-darker);
+  --color-focus: var(--uswds-focus);
+  --color-error: var(--uswds-error);
+  --color-error-bg: var(--uswds-error-bg);
+  --color-warning: var(--uswds-warning);
+  --color-warning-bg: var(--uswds-warning-bg);
+  --color-success: var(--uswds-success);
+  --color-success-bg: var(--uswds-success-bg);
+  --color-info: var(--uswds-info);
+  --color-info-bg: var(--uswds-info-bg);
   --color-nav-footer: #17383b;
+  --color-nav-footer-text: var(--uswds-white);
   --color-nav-muted: #d2e0d9;
   --color-nav-hover: #285453;
   --color-nav-hover-text: #f7f5ef;

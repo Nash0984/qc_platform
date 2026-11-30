@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads the design that the agency chose, applies it and the agency brand color to the staff app, and supports a preview before saving.
+ * @file Loads the theme file of the design that the agency chose (QC Standard included), applies it and the agency brand color to the staff app, and supports a preview before saving.
  * @module design-systems/apply
  * @remarks
  * Data handled: none. It handles only the agency design choice and brand color. Both come from public settings routes.
@@ -28,7 +28,6 @@ export function getDesignSystemPreview() {
 }
 
 export async function prepareDesignSystem(id: DesignSystemSelection['active']) {
-  if (id === DEFAULT_DESIGN_SYSTEM) return;
   const load = packages[`./${id}.css`];
   if (!load) throw new Error('This design is not in the application build.');
   await load();
