@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the FNS-380-1 household schedule (item 11 and sections 3 to 5): every code list, limit and fixed value equals the stored form text; the blank, nine-fill and no-zero rules; items required when item 7 is 2, 3 or 4; sections 4 and 5 refused when item 8 is 4; person number rules; the section 5 person must be in section 4; item 24 and item 44(b) stay blank when the form says so; a save needs the current version and the case work permission; the case record preview shows what was entered and a blank as not recorded; and the audit log holds field names, never values.
+ * @file Proves the FNS-380-1 household schedule (item 11 and sections 3 to 5): every code list, limit and fixed value equals the stored form text; the blank, nine-fill and no-zero rules; items required when item 7 is 2, 3 or 4; sections 4 and 5 refused when item 8 is 4; person number rules; items 48, 50 and 51 (relationship, sex, race) entered by the reviewer only, with item 48 code 1 on person 1 only; the section 5 person must be in section 4; item 24 and item 44(b) stay blank when the form says so; a save needs the current version and the case work permission; the case record preview shows what was entered and a blank as not recorded; and the audit log holds field names, never values.
  * @module fns_380_1_schedule.test
  * @see FNS-380-1 items 7, 8, 11, 20 to 61 (settings/sources/fns-380-1-with-instructions.txt)
  * @remarks
@@ -120,6 +120,12 @@ const SOURCES: Record<string, {start: RegExp; stop: RegExp; after?: RegExp}> = {
     start: /^\s*47\.\s+SNAP Program Participation/,
     stop: /^\s*48\.\s/,
   },
+  relationship: {
+    start: /^\s*48\.\s+Relationship to Head of Household/,
+    stop: /^\s*49\.\s/,
+  },
+  sex: {start: /^\s*50\.\s+Sex/, stop: /^\s*51\.\s/},
+  race: {start: /^\s*51\.\s+Race/, stop: /^\s*52\.\s/},
   citizenship: {start: /^\s*52\.\s+Citizenship Status/, stop: /^\s*53\.\s/},
   education: {start: /^\s*53\.\s+Educational Level/, stop: /^\s*54\.\s/},
   employmentStatus: {
@@ -286,7 +292,10 @@ const SAMPLE: Schedule = {
     {
       personNumber: 1,
       participation: '1',
+      relationship: '1',
       age: 41,
+      sex: '2',
+      race: '17',
       citizenship: '1',
       education: '12',
       employmentStatus: '8',
@@ -299,7 +308,10 @@ const SAMPLE: Schedule = {
     {
       personNumber: 2,
       participation: '1',
+      relationship: '2',
       age: 0,
+      sex: '3',
+      race: '2',
       citizenship: '1',
       education: '0',
       workRegistration: '0',
@@ -738,6 +750,12 @@ describe('members and income', () => {
     const p = await w.preview(w.caseA);
     assert.equal(p.members.length, 2);
     assert.equal(p.members[0].item46_person_number, 1);
+    assert.equal(p.members[0].item48_relationship, 1);
+    assert.equal(p.members[0].item50_sex, 2);
+    assert.equal(p.members[0].item51_race, 17);
+    assert.equal(p.members[1].item48_relationship, 2);
+    assert.equal(p.members[1].item50_sex, 3);
+    assert.equal(p.members[1].item51_race, 2);
     assert.equal(p.members[0].item52_citizenship, 1);
     assert.equal(p.members[0].item54_employment_hours, 5);
     assert.equal(p.members[1].item54_employment_status, null);
@@ -752,6 +770,190 @@ describe('members and income', () => {
       assert.equal(p.income[0][f.type.preview], null);
       assert.equal(p.income[0][f.amount.preview], null);
     }
+  });
+});
+
+describe('items 48, 50 and 51: relationship, sex and race', () => {
+  const ctx = {disposition: '1', item8: null, item9Recorded: true};
+  test('the codes are the form codes: 1 to 7, 1 to 3 and 1 to 22, on form lines 1353, 1369 and 1377', () => {
+    const keys = (n: number) =>
+      Array.from({length: n}, (_, i) => String(i + 1));
+    assert.deepEqual(Object.keys(SCHEDULE_LISTS.relationship), keys(7));
+    assert.deepEqual(Object.keys(SCHEDULE_LISTS.sex), keys(3));
+    assert.deepEqual(Object.keys(SCHEDULE_LISTS.race), keys(22));
+    assert.deepEqual(
+      [
+        CODE_FILE.items.relationship.line,
+        CODE_FILE.items.sex.line,
+        CODE_FILE.items.race.line,
+      ],
+      [1353, 1369, 1377],
+    );
+    assert.equal(SCHEDULE_LISTS.sex['3'], 'Prefer not to answer');
+    assert.match(SCHEDULE_LISTS.relationship['1'], /^Head of household/);
+  });
+  test('item 51 groups its codes under the form headings that the entry help repeats', () => {
+    const text = FORM.slice(1376, 1426).join('\n');
+    const at = (re: RegExp) => text.search(re);
+    assert.ok(at(/Information Not Available/) < at(/\n\s*1 - The application/));
+    assert.ok(at(/Not Hispanic or Latino/) < at(/\n\s*3 - American Indian/));
+    assert.ok(at(/\n\s*Hispanic or Latino\s*\n/) < at(/\n\s*13 - /));
+    assert.ok(at(/\n\s*12 - /) < at(/\n\s*Hispanic or Latino\s*\n/));
+  });
+  test('the form rules for these items are on the stored form lines the code cites', () => {
+    const near = (line: number, re: RegExp) =>
+      assert.match(FORM.slice(line - 1, line + 6).join(' '), re);
+    near(1302, /items 46, 47, 48, and 58.*must be completed/);
+    near(1309, /Do not enter zeros in items 48, 50-52, and 54-58/);
+    near(1313, /Code the head of the household as person 1|Person Number/);
+    assert.match(
+      FORM.slice(1376, 1382).join(' '),
+      /when the information is available in the\s+case record/,
+    );
+  });
+  const refused: [string, Record<string, unknown>, RegExp][] = [
+    ['item 48 code 0', {relationship: '0'}, /Item 48/],
+    ['item 48 code 8', {relationship: '8'}, /Item 48/],
+    ['item 48 as the number 0', {relationship: 0}, /Item 48/],
+    ['item 50 code 0', {sex: '0'}, /Item 50.*1 Male, 2 Female or 3 Prefer/],
+    ['item 50 code 4', {sex: '4'}, /Item 50/],
+    ['item 51 code 0', {race: '0'}, /Item 51/],
+    ['item 51 code 23', {race: '23'}, /Item 51/],
+    ['item 51 as the number 7', {race: 7}, /Item 51/],
+    ['item 51 unknown', {race: 'unknown'}, /Item 51/],
+  ];
+  for (const [name, member, re] of refused)
+    test(`refuses ${name}`, async () => {
+      const w = await world();
+      const r = await w.saveSchedule(w.caseA, {
+        members: [{personNumber: 1, ...member}],
+      });
+      assert.equal(r.status, 400, JSON.stringify(r.json));
+      assert.match(message(r), re);
+    });
+  test('nothing is filled in: an empty member saves with no item 48, 50 or 51 and the preview says not recorded', async () => {
+    const w = await world();
+    assert.equal(
+      (await w.saveSchedule(w.caseA, {members: [{personNumber: 1}]})).status,
+      200,
+    );
+    const m = (await w.read(w.caseA)).data.schedule?.members?.[0];
+    assert.deepEqual(m, {personNumber: 1});
+    const p = (await w.preview(w.caseA)).members[0];
+    for (const f of [
+      MEMBER_FIELDS.relationship,
+      MEMBER_FIELDS.sex,
+      MEMBER_FIELDS.race,
+    ]) {
+      assert.equal(p[f.preview], null);
+      assert.equal(recordText(p[f.preview]), NOT_RECORDED);
+    }
+    assert.deepEqual(
+      [
+        MEMBER_FIELDS.relationship.preview,
+        MEMBER_FIELDS.sex.preview,
+        MEMBER_FIELDS.race.preview,
+      ],
+      ['item48_relationship', 'item50_sex', 'item51_race'],
+    );
+  });
+  test('item 48 code 1 is person 1 only, and person 1 is code 1', async () => {
+    const w = await world();
+    const two = await w.saveSchedule(w.caseA, {
+      members: [{personNumber: 1}, {personNumber: 2, relationship: '1'}],
+    });
+    assert.equal(two.status, 400);
+    assert.match(
+      message(two),
+      /Person 2: item 48 code 1, head of household, is for person 1 only/,
+    );
+    const head = await w.saveSchedule(w.caseA, {
+      members: [{personNumber: 1, relationship: '2'}],
+    });
+    assert.equal(head.status, 400);
+    assert.match(message(head), /Person 1 is the head of the household/);
+    const ok = await w.saveSchedule(w.caseA, {
+      members: [
+        {personNumber: 1, relationship: '1'},
+        {personNumber: 2, relationship: '2'},
+        {personNumber: 3, relationship: '4'},
+      ],
+    });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  });
+  test('once any member has item 48, one member must hold code 1; none are needed before', () => {
+    const none = {members: [{personNumber: 1}, {personNumber: 2}]};
+    assert.deepEqual(scheduleProblems(none, ctx), []);
+    const noHead = {
+      members: [{personNumber: 1}, {personNumber: 2, relationship: '2'}],
+    };
+    assert.match(
+      scheduleProblems(noHead, ctx).join(),
+      /Item 48: enter code 1, head of household, for person 1/,
+    );
+    const head = {
+      members: [
+        {personNumber: 1, relationship: '1'},
+        {personNumber: 2, relationship: '2'},
+      ],
+    };
+    assert.deepEqual(scheduleProblems(head, ctx), []);
+  });
+  test('a disqualified or ineligible member needs item 48, an eligible or unknown one does not', () => {
+    const base = {personNumber: 3};
+    for (const participation of ['2', '5', '10', '15'])
+      assert.match(
+        scheduleProblems({members: [{...base, participation}]}, ctx).join(),
+        new RegExp(
+          `Person 3 is disqualified or ineligible \\(item 47 code ${participation}\\), so enter item 48`,
+        ),
+        participation,
+      );
+    for (const participation of ['1', '99', undefined])
+      assert.ok(
+        !scheduleProblems({members: [{...base, participation}]}, ctx)
+          .join()
+          .includes('item 48'),
+        String(participation),
+      );
+    const given = {
+      members: [{...base, participation: '5', relationship: '7'}],
+    };
+    assert.ok(
+      !scheduleProblems(given, ctx).join().includes('disqualified'),
+      'a given item 48 clears it',
+    );
+  });
+  test('item 48 is listed once for a person when item 7 asks for items 46 to 53', () => {
+    const text = scheduleProblems(
+      {members: [{personNumber: 3, participation: '5'}]},
+      {disposition: '2', item8: null, item9Recorded: true},
+    ).filter(p => p.includes('item 48'));
+    assert.equal(text.length, 1, text.join('\n'));
+  });
+  test('the audit log and the case history name the schedule field and hold none of the three answers', async () => {
+    const w = await world();
+    assert.equal((await w.saveSchedule(w.caseA, SAMPLE)).status, 200);
+    const rows = JSON.stringify(
+      (await w.env.db.query('SELECT detail FROM audit_log')).rows,
+    );
+    const history = (await w.read(w.caseA)).data.history
+      .map(h => h.text)
+      .join('\n');
+    for (const text of [rows, history])
+      for (const word of [
+        'relationship',
+        'sex',
+        'race',
+        'Prefer not to answer',
+        'Head of household',
+        'Hispanic',
+      ])
+        assert.doesNotMatch(
+          text,
+          new RegExp(`\\b${word}\\b`, 'i'),
+          `${word} is not in the audit log or history`,
+        );
   });
 });
 
@@ -811,7 +1013,7 @@ describe('the case record preview', () => {
 
 describe('items needed when item 7 is 2, 3 or 4', () => {
   const household = [20, 21, 22, 23, 25, 26, 27, 28, 29].map(n => `item ${n} `);
-  const memberItems = [47, 49, 52, 53].map(n => `item ${n} `);
+  const memberItems = [47, 48, 49, 50, 51, 52, 53].map(n => `item ${n} `);
   for (const code of ['2', '3', '4'])
     test(`item 7 code ${code}: an empty schedule lists each section 3 item, and a member lists each section 4 item`, async () => {
       const w = await world();
@@ -863,7 +1065,10 @@ describe('items needed when item 7 is 2, 3 or 4', () => {
     const text = scheduleProblems(thin, {...ctx, item9Recorded: true}).join(
       '\n',
     );
+    assert.match(text, /item 48 .* for person 1/);
     assert.match(text, /item 49 .* for person 1/);
+    assert.match(text, /item 50 .* for person 1/);
+    assert.match(text, /item 51 .* for person 1/);
     assert.match(text, /item 52 .* for person 1/);
     assert.match(text, /item 53 .* for person 1/);
   });
