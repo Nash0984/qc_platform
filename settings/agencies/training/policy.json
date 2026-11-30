@@ -1,4 +1,14 @@
 {
-  "$comment": "Synthetic training deployment; inherits the common development policy without changing live agency configuration.",
-  "extends": "../../policy/synthetic-development.json"
+  "$comment": "Synthetic training deployment; inherits the common development policy without changing live agency configuration. The public sandbox signs visitors in as policy_staff, so this agency narrows that role to read only: no propose, write, manage, create, config or param permission.",
+  "extends": "../../policy/synthetic-development.json",
+  "roles": {
+    "policy_staff": {
+      "permissions": [
+        "analytics:read:state",
+        "ca:read",
+        "second_look:read",
+        "iee:read"
+      ]
+    }
+  }
 }
