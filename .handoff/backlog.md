@@ -267,3 +267,22 @@ Found by read-only discovery for `docs/agent_engineering.md`. None checked by ru
 
 - [P4] `research/rules-mining/recovered-jawnarch/qc-platform/` (10 files) still holds the owner's personal email in captured `verifiedBy` and `reviewedBy` text, and so does `.handoff/handoff-qc-platform.md` line 27 as a contact line. The installed rule records no longer do (`settings/rules/`). The captures are copies of old database rows, so they were left as captured. Decide whether to scrub them too.
 - [P4] The Neon `qc-platform` project's `rule_records` rows were seeded before this change and still carry the email in `verifiedBy`. A seeded database keeps old rows; they need their own update.
+
+## Found while refreshing the competitor parity matrix (2026-11-30)
+
+Each item was checked in the code on 2026-11-30 (main `99926984`). The source of each requirement is in `docs/COMPETITOR_PARITY.md`.
+
+- [P2] No second-level review stage. Handbook 154.6 and Delaware RFI 3.3.5 ask for second-party review that does not target only error cases. `server/domain/cases.ts` has seven stages (assignment to released) and `server/config.ts:648` (`DQ-1`) only lets one grade read another's cases. Add the stage or setting, and a report of second-level reviews.
+- [P2] No 10 day clock for giving case records to the Regional Office on request (7 CFR 275.21(b)(3)). `server/domain/regional.ts` records outcomes only. Add a request record, a due date and an alert.
+- [P2] `server/domain/cases.ts` near line 2617: the FNS-380-1 record leaves sections 1 and 3 to 5 (household, members, income) empty. `server/export/snapqcs.ts:44-55` builds 12 fields. Fill the sections from the case, then verify the layout with a SNAP-QCS test upload.
+- [P2] `server/domain/cases.ts` near line 2540 (`draftLetter`): the text is a placeholder and `sent` is false, though `server/domain/letters.ts` and `server/domain/notify/` exist. Check whether the comment is stale and wire the case letter to the letter templates.
+- [P3] No monthly score over all active cases (SAS in Nevada). `server/domain/second_look_service.ts` scores only cases loaded for QC review, and `server/domain/pre_approval.ts` runs on an extract that a person starts. Decide whether a scheduled run is in scope.
+- [P3] `server/domain/second_look_training.ts:454` sets `attestRandomSample: true` and line 399 sets `provenance: 'real'` in code. A test or training deployment could mark seeded labels as real. Read both from the data.
+- [P3] No interview gap flags or interview summaries (Maximus, Deloitte). We found no interview recording or notes model. Decide whether this is in scope before building.
+- [P3] No data matching code (SVES, PARIS or similar). Gainwell offers it. Decide the sources and the agency approval each needs.
+- [P4] `server/domain/address_check.ts`: the provider interface has no caller and no registered provider. Code for America's tool covers the same check.
+- [P4] `docs/COMPETITOR_PARITY.md` rows 14 and 16: no agency retention value is set (only the synthetic 1,096 days in `settings/policy/synthetic-development.json`), and Delaware's `settings/agencies/de/deployment.json` has no identity provider. Both block a real pilot.
+- [P6] No household facing pages. The portal has one public page (the policy glossary). Nava, Code for America and Deloitte offer a claim tracker or upload without an account. Decide whether this is in scope for release 1.
+- [P6] No accessibility audit and no automated scan of the portal (Delaware asked about it, and `docs/COPY_STANDARD.md` sets WCAG 2.2 AA). Add an axe run over the portal pages and keep the report.
+- [P7] No hosting setup, FedRAMP or GovRAMP package, or disaster recovery plan. Delaware's request asks for test and production regions.
+- [P7] Open source reads for the next refresh: FNS Policy Memo 26-06, the FY2025 state error rate file, Louisiana's 2016 QC RFP, Mississippi RFPs 4545, 4488 and 4459, and Federal Register notice 2023-20023. The pages refused automated access on 2026-11-30.
