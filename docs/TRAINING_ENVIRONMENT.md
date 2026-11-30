@@ -148,6 +148,48 @@ Settings for the host:
 
 Letter PDFs are off for the training agency (`letters.pdfEnabled` is `false` in `settings/agencies/training/deployment.json`). The letters page then says "Letter PDFs are turned off for this agency. The letter text is still on the screen."
 
+### Hosted Postgres setup
+
+Use this order on a hosted Postgres server such as Neon. It needs two logins. The migration login makes the schema and the settings. The app login holds the table rights and loads the cases. The embedded database needs none of this.
+
+| Setting               | Holds                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL_DIRECT` | The migration login, at the direct address. Example: `postgres://migration_user@db.example.test/qcp`.              |
+| `DATABASE_URL`        | The agency's app login. Example: `postgres://qcp_app_training@db.example.test/qcp`. Use it only after step 3.      |
+| `DB_LOGIN_PASSWORD`   | The new password for `npm run db:login`. It needs 24 characters or more. Never put a password on the command line. |
+
+Before step 1, the host's administrator makes a migration login that can make roles and databases (`CREATEROLE`, `CREATEDB`), owns the database and is not a superuser. The administrator also runs `CREATE EXTENSION vector;` in the database once. Do not make the app login in the provider's console.
+
+1. Make the schema and the roles as the migration login. The run also lets that login take the `qcp_owner` role, which it needs for steps 2 and 3:
+
+   ```bash
+   DATABASE_URL_DIRECT=postgres://migration_user@db.example.test/qcp npm run db:migrate
+   ```
+
+2. Write the agency settings as the migration login. The command takes `qcp_owner` for one transaction and gives it back:
+
+   ```bash
+   QCP_STATE=training DATABASE_URL_DIRECT=postgres://migration_user@db.example.test/qcp npm run agency:configure
+   ```
+
+3. Make the app login, still as the migration login. Pass the new password in `DB_LOGIN_PASSWORD`. The agency id for training is `training-state`:
+
+   ```bash
+   DATABASE_URL=postgres://migration_user@db.example.test/qcp npm run db:login -- --login qcp_app_training --agency training-state --purpose app
+   ```
+
+   Neon refuses a password hash and says "Neon only supports being given plaintext passwords". Add `--plaintext-password` there. The script then sends the password as text, and Neon hashes it. The default sends a hash, so the plain password never leaves your computer. Use the option only where the host needs it, because a host that logs statements can record the text. Reporting and audit logins use the same command with `--purpose reporting` or `--purpose audit_read`.
+
+4. Load the cases. Set both URLs. The loader sets up the database as the migration login, then loads the cases as the app login:
+
+   ```bash
+   DATABASE_URL=postgres://qcp_app_training@db.example.test/qcp DATABASE_URL_DIRECT=postgres://migration_user@db.example.test/qcp npm run sandbox:load
+   ```
+
+   Start the server with `DATABASE_URL` only. It does not need the migration login.
+
+`test/hosted_postgres_setup.test.ts` runs steps 1 to 4 on a throwaway Postgres server, as a login with no superuser rights. It starts the server from `QCP_PG_BIN`, or from `pg_config --bindir`, and skips when neither is found.
+
 ### Memory
 
 Measured on 2026-11-30 with the data loaded (Node 26.13.1, resident memory of the server process):

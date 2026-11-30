@@ -165,6 +165,25 @@ async function migrate(c: MigrationRunner): Promise<void> {
     await c.exec('RESET ROLE');
   }
 }
+/**
+ * Takes qcp_owner's rights until the open transaction ends (SET LOCAL, so the role returns by itself at COMMIT or ROLLBACK), as the migration runner does for the schema files.
+ * Operator commands that write tables (agency:configure, db:login) call it first: the migration login holds qcp_owner WITH INHERIT FALSE, SET TRUE, so it owns no table and cannot run qcp_current_agency() until it takes the role (NIST AC-6).
+ * Stops with the one-time grant when the login may not take the role. A superuser (PGlite, a local test server) always may.
+ */
+export async function setOwnerRole(tx: Queryable): Promise<void> {
+  const r = (
+    await tx.query<{login: string; can: boolean}>(
+      `SELECT current_user::text AS login,
+              CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_owner')
+                   THEN pg_has_role(current_user, 'qcp_owner', 'SET') ELSE false END AS can`,
+    )
+  ).rows[0];
+  if (!r?.can)
+    throw new Error(
+      `The login ${r?.login ?? 'in use'} may not take the qcp_owner role, so it cannot change agency settings. Run npm run db:migrate with this login first. If the roles already exist, ask the database administrator to run: GRANT qcp_owner TO ${r?.login ?? '<login>'} WITH INHERIT FALSE, SET TRUE;`,
+    );
+  await tx.query('SET LOCAL ROLE qcp_owner');
+}
 /** Runs each schema file not run yet, as qcp_owner. */
 async function runFiles(c: MigrationRunner): Promise<void> {
   await c.exec(TRACKING);
