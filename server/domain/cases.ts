@@ -6,7 +6,7 @@
  * @module domain/cases
  * @see Handbook 310 ss.130, 154.6, 332, 621.3, 622, 1231, 1350.2; 7 CFR 275.11(c)(1), 275.12(d)(2), 275.12(f), 275.12(g), 275.13(e); FNS-245 item 10(a); FNS-380-1 items 7, 8, 11 and 20 to 61; REP-18.
  * @remarks
- * Data handled: household name, address, income and expenses; staff references; case findings and frozen reporting answers; the FNS-380-1 household schedule (age, employment, income, resources, citizenship status and deductions of each member by person number only, with no name, SSN, date of birth or address). FNS-245 edits and household schedule edits are audited by field name, without copying their values into the log. Files and cleared inputs are hashed.
+ * Data handled: household name, address, income and expenses; staff references; case findings and frozen reporting answers; the FNS-380-1 household schedule (relationship to the head of household, sex, race, age, employment, income, resources, citizenship status and deductions of each member by person number only, with no name, SSN, date of birth or address). FNS-245 edits and household schedule edits are audited by field name, without copying their values into the log. Files and cleared inputs are hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend; `case:clear` or `case:return` for supervisory decisions; the second-party review itself needs `case:second_party_review` and is checked in its own service; `hitl:queue:unit` for the unit queue; `case:reopen` with HG-3 and SOD-8 to reopen. Agency scope and per-case policy govern reads and writes (`case:read:grade` is read-only). `transmit:create` or `case:read:all` to read transmittals; HG-2, HG-3 and HG-5 for decisions; `finding:read:own` or `finding:read:team` for released findings.
  */
 import {randomUUID, createHash} from 'node:crypto';
@@ -2848,7 +2848,7 @@ export class CaseService {
   }
 
   // ---------- case record preview ----------
-  /** What this case would carry into the FNS-380-1 record. Field names follow the Handbook item numbers; the record layout itself is unverified. Items 7, 11 and 20 to 67 (household schedule, members, income) come from what the reviewer entered, and a blank item is null. Items 6, 33, 48, 50, 51 and 68 to 76 are not collected. The SNAP-QCS export does not read these items yet. */
+  /** What this case would carry into the FNS-380-1 record. Field names follow the Handbook item numbers; the record layout itself is unverified. Items 7, 11 and 20 to 67 (household schedule, members, income) come from what the reviewer entered, and a blank item is null. Items 48, 50 and 51 (relationship, sex, race) are what the reviewer entered, never inferred, and no score or model reads them. Items 6, 33 and 68 to 76 are not collected. The SNAP-QCS export does not read these items yet. */
   async recordPreview(p: Principal, id: string) {
     const r = await this.row(id);
     const dec = this.policy.canReadCase(p, this.ref(r), REVIEW);
