@@ -147,6 +147,20 @@ The floor refuses a change that does any of these:
 
 The floor also reruns the configuration checks.
 
+## Start page and short menu
+
+A role may set `menu` in `settings/policy/base.json`. It has two fields:
+
+- **`start`.** The kind of start page for people in this role: `director`, `manager`, `reviewer` or `policy`. No other value is accepted.
+- **`main`.** The page keys to show first in the menu, main tasks first. Every other page the person may open goes under "More". The keys are the keys in `server/domain/page_registry.ts`. Home is not listed in `main`, because `start` names the start page.
+
+Four roles set a menu today: `qc_director`, `qc_supervisor`, `qc_reviewer` and `policy_staff`. A role without `menu` keeps the full menu and Home.
+
+- **No access is granted.** `/api/auth/me` returns `menu` beside `pages`. It cuts `main` down to pages the person can already open. A key the person cannot open is dropped.
+- **Two roles.** The first role in the person's role order that has a `menu` decides. With no such role, `menu` is `null`.
+- **Unknown keys.** A key in `main` that is not a page stops the server at start. The message names the role and the key.
+- **Tests.** `test/role_menu.test.ts`.
+
 ## Open decisions
 
 {% hint style="info" %}
