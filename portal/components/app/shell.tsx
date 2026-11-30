@@ -33,6 +33,7 @@ import {
   DESIGN_SYSTEMS,
   type DesignSystemId,
 } from '../../../shared/design_systems.js';
+import {textToneOnAccent} from '../../../shared/contrast.js';
 import {loadNotes, unreadCount} from '@/pages/notifications';
 import {
   activeEntry,
@@ -188,23 +189,16 @@ export const navBlocks = (counts: Record<string, number>): MenuBlock[] =>
 /** The menu icon of a page. */
 export const navIcon = (key: string): ReactNode => ICONS[key];
 
-/** Readable text color on the State's accent color: white or near-black, whichever has more contrast. */
-function onAccent(hex: string): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return '#ffffff';
-  const [r, g, b] = [0, 2, 4].map(i => {
-    const v = parseInt(m[1].slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0505 ? '#ffffff' : '#1b1b1b';
-}
-
 /** State brand block at the top of the menu: the State's logo or a two-letter mark, the agency name and the product name, on the State's accent color. */
 function BrandMark() {
   const b: Partial<NonNullable<typeof S.pub>['brand']> = S.pub?.brand ?? {};
-  const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent! : '#162e51';
-  const fg = onAccent(bg);
+  const accent = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent! : null;
+  const bg = accent ?? 'var(--color-brand-ink)';
+  // Text on the State's accent color: the theme's light or dark text color, whichever reads better (shared/contrast.ts).
+  const fg =
+    !accent || textToneOnAccent(accent) === 'light'
+      ? 'var(--color-on-brand-light)'
+      : 'var(--color-on-brand-dark)';
   const initials = String(b.agency ?? b.product ?? '')
     .split(/\s+/)
     .filter(Boolean)
@@ -221,7 +215,7 @@ function BrandMark() {
         <img
           src={b.logoUrl}
           alt=""
-          className="h-10 w-10 shrink-0 rounded bg-white object-contain p-1"
+          className="h-10 w-10 shrink-0 rounded bg-paper object-contain p-1"
         />
       ) : (
         <span

@@ -55,6 +55,29 @@
   --color-featured-text: #f7f5ef;
   --color-header-surface: #fbfaf6;
   --color-header-text: #173e3c;
+
+  /* Fixed workspace chrome, overlay and brand-block colors (docs/CONVENTIONS.md, Tokens). Harbor sets every one. */
+  --color-paper: #ffffff;
+  --color-scrim: #0b1d1e;
+  --color-code-block: #eef3ef;
+  --color-on-brand-light: #ffffff;
+  --color-on-brand-dark: #1b1b1b;
+  --color-brand-ink: #173e3c;
+  --color-workspace-top: #e6eee9;
+  --color-workspace-bottom: #eff4f0;
+  --color-rail-focus: #b9dcd2;
+  --color-rail-hover: #285453;
+  --color-rail-scroll: #7fa39b;
+  --color-rail-muted: #d2e0d9;
+  --color-rail-border: #698582;
+  --color-rail-current: #d2e7df;
+  --color-rail-current-bar: #93400f;
+  --color-rail-current-text: #173e3c;
+  --color-rail-current-focus: #93400f;
+  --color-note-border: #b08d3f;
+  --color-featured-end: #1f4d4a;
+  --color-featured-border: #285453;
+  --color-featured-subtitle: #d2e0d9;
   --radius: 0.5rem;
 }
 
