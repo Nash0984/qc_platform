@@ -598,7 +598,7 @@ export function Shell({
               {environmentLabel}
             </span>
             <span className="text-muted-foreground">
-              {isProduction ? 'Live cases' : 'Training and test cases only'}
+              {isProduction ? 'Live cases' : 'Fictional cases only'}
             </span>
           </aside>
         </header>
