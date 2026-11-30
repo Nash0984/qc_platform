@@ -13,6 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {apiEnv, enrollPasskey} from './support.js';
+import {randomPassword} from './actor_fixture.js';
 import {
   createTestActor,
   createTestActors,
@@ -36,7 +37,7 @@ interface AccessRow {
 }
 const BG = 'breakglass@demo.example';
 const BG_PASSWORD = randomBytes(24).toString('base64url');
-const testPassword = () => `${randomBytes(24).toString('base64url')}Aa9!`;
+const testPassword = () => randomPassword('test.user@example.test');
 const withBG = (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
 };

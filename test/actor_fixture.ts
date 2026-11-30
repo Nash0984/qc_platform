@@ -17,7 +17,7 @@ import type {apiEnv} from './support.js';
  * A random password that the password policy accepts. A plain random draw occasionally contains
  * a banned word such as "snap", and one rejected account then failed a whole test file.
  */
-function randomPassword(email: string): string {
+export function randomPassword(email: string): string {
   for (;;) {
     const candidate = `${randomBytes(24).toString('base64url')}Aa9!`;
     if (checkPasswordPolicy(candidate, email, 1, true).length === 0)
