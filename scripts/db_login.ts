@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Makes a database login with SQL (so it does not join neon_superuser and gain more rights than its purpose), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role, all in one transaction. The password from DB_LOGIN_PASSWORD is turned into a SCRAM-SHA-256 verifier on this computer, so the plain password never reaches the database or its logs, and it is never printed.
+ * @file Makes a database login with SQL (so it does not join neon_superuser and gain more rights than its purpose), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role, all in one transaction. The password from DB_LOGIN_PASSWORD is turned into a SCRAM-SHA-256 verifier on this computer, so the plain password never reaches the database or its logs, and it is never printed. A host that refuses verifiers (Neon) needs --plaintext-password, which sends the password itself so the host hashes it.
  * @module scripts/db_login
  * @see S-22
  * @see docs/DATABASE.md
  * @remarks
- * Data handled: none - writes the login-to-agency map (a role name and an agency id) and a login password verifier; the plain password is read from the environment and never sent or printed; no household data.
- * Access: the migration login only; the app, reporting and audit-read logins cannot change the map.
+ * Data handled: none - writes the login-to-agency map (a role name and an agency id) and a login password verifier; the plain password is read from the environment, never printed, and sent only with --plaintext-password; no household data.
+ * Access: the migration login only (it takes qcp_owner for the map write, as migrations do); the app, reporting and audit-read logins cannot change the map.
  */
 import {createHash, createHmac, pbkdf2Sync, randomBytes} from 'node:crypto';
-import {openDbFromEnv, type Db} from '../server/db/client.js';
+import {openDbFromEnv, setOwnerRole, type Db} from '../server/db/client.js';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -53,10 +53,18 @@ export function scramVerifier(
  * Makes or updates one agency login in a single transaction: the role (new roles only), the group grant and the login-to-agency map.
  * Returns "created" for a new role and "updated" for a role that already existed.
  * Refuses a role with superuser rights. A new role needs a password of at least 24 characters.
+ * The role and the grant run as the migration login, which made the group roles and so holds the right to grant them. The map write runs as qcp_owner, which owns the table.
+ * `plaintextPassword` sends the password itself, for a host that refuses verifiers (Neon: "Neon only supports being given plaintext passwords"); the host hashes it. The default sends a SCRAM verifier, so the plain password never leaves this computer.
  */
 export async function makeLogin(
   db: Db,
-  a: {login: string; agency: string; purpose: Purpose; password?: string},
+  a: {
+    login: string;
+    agency: string;
+    purpose: Purpose;
+    password?: string;
+    plaintextPassword?: boolean;
+  },
 ): Promise<'created' | 'updated'> {
   if (!/^[a-z_][a-z0-9_]*$/.test(a.login))
     throw new Error('The login name must be lower case letters, digits and _.');
@@ -78,12 +86,20 @@ export async function makeLogin(
         throw new Error(
           'Set DB_LOGIN_PASSWORD (at least 24 characters) for the new login.',
         );
-      // CREATE ROLE takes no bound parameters, so the verifier is quoted into the statement. It is base64 and $ only, never the plain password.
-      await tx.query(
-        `CREATE ROLE ${a.login} LOGIN PASSWORD '${scramVerifier(a.password)}'`,
-      );
+      // CREATE ROLE takes no bound parameters, so the secret is quoted into the statement.
+      // A verifier is base64 and $ only. A plaintext password is quoted by the database (quote_literal), which knows its own string rules.
+      const secret = a.plaintextPassword
+        ? (
+            await tx.query<{lit: string}>(
+              'SELECT quote_literal($1::text) AS lit',
+              [a.password],
+            )
+          ).rows[0].lit
+        : `'${scramVerifier(a.password)}'`;
+      await tx.query(`CREATE ROLE ${a.login} LOGIN PASSWORD ${secret}`);
     }
     await tx.query(`GRANT ${GROUP[a.purpose]} TO ${a.login}`);
+    await setOwnerRole(tx);
     await tx.query(
       `INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES ($1, $2, $3)
                     ON CONFLICT (role_name) DO UPDATE SET agency_id = EXCLUDED.agency_id, purpose = EXCLUDED.purpose`,
@@ -104,7 +120,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
     purpose = arg('purpose');
   if (!login || !agency || !purpose) {
     console.error(
-      'usage: npm run db:login -- --login <role name, lower case> --agency <agency id> --purpose app|reporting|audit_read',
+      'usage: npm run db:login -- --login <role name, lower case> --agency <agency id> --purpose app|reporting|audit_read [--plaintext-password]  (the password comes from DB_LOGIN_PASSWORD)',
     );
     process.exit(2);
   }
@@ -115,6 +131,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       agency,
       purpose: purpose as Purpose,
       password: process.env.DB_LOGIN_PASSWORD,
+      plaintextPassword: process.argv.includes('--plaintext-password'),
     });
     console.log(`${login} is now agency ${agency}'s ${purpose} login.`);
   } catch (e) {
