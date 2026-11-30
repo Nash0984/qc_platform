@@ -327,3 +327,5 @@ The owner wants one design system on every screen: USWDS 3 as the one component 
 
 - [P4] scripts/db_login.ts:84 (`if (!found)`): an existing login keeps its password; the script has no way to rotate it (no ALTER ROLE path), so a rotation on Neon needs the console or a manual ALTER ROLE with a plaintext password. Found 2026-11-30.
 - [P4] test/hosted_postgres_setup.test.ts: runs only on a throwaway server it starts (QCP_PG_BIN or pg_config). Semaphore jobs use TEST_DATABASE_URL, so the test is skipped there unless the image has the Postgres programs. Decide whether CI installs them. Found 2026-11-30.
+- [P3] test/case_eligibility_replay.browser.ts:143: the 'Calculate SNAP eligibility' button is not visible after 'Open case chat to calculate'; fails on origin/main too. Found 2026-11-30.
+- [P3] test/rbac_ui.browser.ts:511: iee_supervisor and iee_worker pages pre-approval and my-findings show no h1 within 12 s (4 failures in a 15-minute run on this branch; Home fallback is unchanged for these roles; not run on origin/main). Found 2026-11-30.
