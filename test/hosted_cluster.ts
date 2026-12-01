@@ -11,7 +11,13 @@
  */
 import {execFileSync, spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
-import {chownSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  chownSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import net from 'node:net';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -26,14 +32,22 @@ export interface HostedCluster {
   stop(): void;
 }
 
-/** The folder with initdb and pg_ctl: QCP_PG_BIN, else what `pg_config --bindir` reports. Undefined when the server software is not installed. */
+/**
+ * The folder with initdb and pg_ctl: QCP_PG_BIN, else what `pg_config --bindir` reports.
+ * Undefined when the server software is not installed. A machine can have pg_config and the client tools without initdb and pg_ctl (Semaphore does: its Postgres runs in Docker), so the folder counts only when both programs are in it.
+ */
 function binDir(env: NodeJS.ProcessEnv): string | undefined {
-  if (env.QCP_PG_BIN) return env.QCP_PG_BIN;
-  try {
-    return execFileSync('pg_config', ['--bindir'], {encoding: 'utf8'}).trim();
-  } catch {
-    return undefined;
+  let dir = env.QCP_PG_BIN;
+  if (!dir) {
+    try {
+      dir = execFileSync('pg_config', ['--bindir'], {encoding: 'utf8'}).trim();
+    } catch {
+      return undefined;
+    }
   }
+  return ['initdb', 'pg_ctl'].every(p => existsSync(join(dir, p)))
+    ? dir
+    : undefined;
 }
 
 /** A port nobody uses right now: the operating system picks it when asked for port 0. */

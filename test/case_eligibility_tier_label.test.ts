@@ -60,7 +60,7 @@ test('a SNAP calculation runs on rules below tier 0 and the rule records keep th
     'the calculation is not stopped by a rule below tier 0',
   );
   const tiers = await e.db.query<{tier: number}>(
-    `SELECT DISTINCT tier FROM rule_records WHERE program = 'SNAP'`,
+    "SELECT DISTINCT tier FROM rule_records WHERE program = 'SNAP'",
   );
   assert.deepEqual(
     tiers.rows.map(r => r.tier),
