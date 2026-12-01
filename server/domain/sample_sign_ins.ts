@@ -28,11 +28,11 @@ interface SampleSignIn {
   skipsSecondFactor: boolean;
 }
 
-/** The sign-ins that the public may use. Each holds one role from the training agency's policy (settings/policy/base.json, with policy_staff narrowed to read only in settings/agencies/training/policy.json); none can change users, the audit log or permissions. The QC manager and QC reviewer can change some sandbox data that other visitors see; docs/TRAINING_ENVIRONMENT.md lists it. Keep the manager first and the director second: the loader finds them by position. The owner decided on 2026-12-01 that the director keeps the passkey rule (skipsSecondFactor false), so a visitor cannot use that sign-in while the skip is on. */
+/** The sign-ins that the public may use. Each holds one role from the training agency's policy (settings/policy/base.json, with policy_staff narrowed to read only in settings/agencies/training/policy.json); none can change users, the audit log or permissions. The QC supervisor and QC reviewer can change some sandbox data that other visitors see; docs/TRAINING_ENVIRONMENT.md lists it. Keep the supervisor first and the director second: the loader finds them by position. The owner decided on 2026-12-01 that the director keeps the passkey rule (skipsSecondFactor false), so a visitor cannot use that sign-in while the skip is on. */
 export const DEMO_SIGN_INS = [
   {
     email: 'qc_supervisor@example.invalid',
-    name: 'Demo QC manager',
+    name: 'Demo QC supervisor',
     roles: ['qc_supervisor'],
     skipsSecondFactor: true,
   },
