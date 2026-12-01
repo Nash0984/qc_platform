@@ -41,6 +41,7 @@ flowchart TD
 - On the first start, the server records the environment and the agency id in the database table `deployment_marker`. A later start with a different environment or agency id fails with a message that names both. The check is `assertDeployment` in `server/domain/ops.ts`.
 - The same check fails the start if the users, cases or audit log hold rows for another agency.
 - A production deployment refuses `auth.localSignIn` set to `demo`. `server/config.ts` holds this check.
+- `auth.showSampleSignIns` prints the shared sample password on the sign-in page. It is off by default. `server/config.ts` refuses it in production and unless `auth.localSignIn` is `demo`.
 - Every page shows a banner that reads "Training environment" and "Fictional cases only". A test deployment reads "Test environment" and the same second line. The banner is in `portal/components/app/shell.tsx`.
 - The list of open decisions shows an item "Live system". The note says the system is set up for training and not for live work (`server/domain/deployment.ts`).
 
@@ -91,7 +92,9 @@ Run the server with `QCP_STATE` set to the new folder name and `QCP_DB_DIR` set 
 | `qc_reviewer@example.invalid`   | QC reviewer (`qc_reviewer`)   | `Open-Sandbox-Visitor-2026` |
 | `policy_staff@example.invalid`  | Policy staff (`policy_staff`) | `Open-Sandbox-Visitor-2026` |
 
-The password is the constant `DEMO_PASSWORD` in `scripts/load_sample_cases.ts`. It is the only place that holds it. After the password, the site asks each visitor to register a passkey, because the agency sign-in rules still apply.
+The password is the constant `DEMO_PASSWORD` in `server/domain/sample_sign_ins.ts`. It is the only place that holds it. After the password, the site asks each visitor to register a passkey, because the agency sign-in rules still apply.
+
+The sign-in page lists these four sign-ins and the password when the agency setting `auth.showSampleSignIns` is `true`. The training agency turns it on. Each sign-in has a **Use** button that fills in the email and password. The visitor still presses **Sign in**. Other agencies leave it off.
 
 Four reviewers work in the manager's unit. One is the public QC reviewer above. The other three have a random password that nobody keeps, so nobody can sign in as them. A service account named "Sample case extract" delivers the cases, as the eligibility system extract would. It cannot sign in.
 
@@ -192,7 +195,7 @@ Before step 1, the host's administrator makes a migration login that can make ro
 
 ### Scheduled reset
 
-A scheduled reset puts the sample data back, so one visitor's changes do not reach the next. **It is off by default, and it is off in every settings file in the repository, including the training agency.** To turn it on later, add this block to `settings/agencies/training/deployment.json`:
+A scheduled reset puts the sample data back, so one visitor's changes do not reach the next. **It is off by default. The training agency turns it on** with this block in `settings/agencies/training/deployment.json`:
 
 ```json
 "sampleReset": {"enabled": true, "intervalHours": 24, "atHour": 3}
@@ -244,11 +247,11 @@ A visitor who arrives during a reset sees "The sample data is being reset. This 
 
 **Turn it on.**
 
-1. Add the `sampleReset` block above to the training settings.
-2. Set `QCP_SCHEDULER=1` on the host. The timer runs only with it. It also starts the other background timers that the server runs with that setting.
+1. Add the `sampleReset` block above to the agency's settings. The training agency already has it.
+2. Set `QCP_SCHEDULER=1` on the host. The timer runs only with it. It also starts the other background timers that the server runs with that setting. `npm run training:start` sets it, because a training deployment runs on one server.
 3. Run `npm run db:migrate` as the migration login. Migration 025 adds the two tables.
 4. A database that the loader fills after this change records its state on its own.
-5. A database loaded before this change has no recording. Run `npm run sandbox:load -- --record-current` once, before anyone creates the owner account. It refuses when any user other than the loader's accounts exists, and when a state is already recorded. If the owner account already exists, load a new database instead.
+5. A database loaded before this change has no recording. When the reset is on, the next start of `npm run sandbox:load` records it and prints "Recorded ... sample rows". It refuses when any user other than the loader's accounts exists, such as the owner account. Then it prints why, records nothing and lets the server start. If the owner account already exists, load a new database instead. `npm run sandbox:load -- --record-current` records by hand, and refuses when a state is already recorded.
 
 **Remove the recording.** `sample_reset_rows` holds the password hashes of the sample accounts only. The app login cannot change or delete it. To purge it, connect as the migration login, run `SET ROLE qcp_owner`, then delete the rows of `sample_reset_rows` and `sample_reset_state`. Row security does not bind the owner role on these two tables, and a test runs this exact purge. No superuser is needed. The reset then does nothing until a new recording, which needs a new database because the recording refuses when the owner account exists.
 

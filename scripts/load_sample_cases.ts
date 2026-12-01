@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fills the public sandbox with invented sample cases on each start: the SNAP rule records from settings/rules, four public demo sign-ins (QC manager, QC director, QC reviewer and policy staff) and three more reviewers nobody can sign in as, nine months of finished reviews, open work in the QC manager's unit, two open corrective action plans, and a check of the Extra check list run, then records the rows it made as the state a scheduled reset restores. It refuses to run for any agency but the training one, and in production.
+ * @file Fills the public sandbox with invented sample cases on each start: the SNAP rule records from settings/rules, four public demo sign-ins (QC manager, QC director, QC reviewer and policy staff) and three more reviewers nobody can sign in as, nine months of finished reviews, open work in the QC manager's unit, two open corrective action plans, and a check of the Extra check list run, then records the rows it made as the state a scheduled reset restores. A later start writes nothing, except that it records the rows already there when the agency turned the reset on and nothing is recorded yet. The public sign-ins and their password come from domain/sample_sign_ins. It refuses to run for any agency but the training one, and in production.
  * @module scripts/load_sample_cases
  * @see docs/TRAINING_ENVIRONMENT.md; 7 CFR 275.12; 7 CFR 275.23
  * @remarks
@@ -35,9 +35,14 @@ import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
 import type {Principal} from '../server/policy/permissions.js';
 import type {QcRules} from '../server/domain/qc_rules.js';
 import {
+  SampleResetRefused,
   recordSampleRows,
   type SampleIdentity,
 } from '../server/domain/sample_reset.js';
+import {
+  DEMO_PASSWORD,
+  DEMO_SIGN_INS,
+} from '../server/domain/sample_sign_ins.js';
 import {SampleService} from '../server/domain/sample_service.js';
 import {agencySecondLookDir} from '../server/domain/second_look_rules.js';
 import {
@@ -50,36 +55,6 @@ import {readRuleFiles} from '../server/rules/store.js';
 import {randomPassword} from '../test/actor_fixture.js';
 import {workCase} from '../test/case_work_fixture.js';
 import {installRuleFixture} from '../test/rule_fixture.js';
-
-/**
- * The one demo password. It is public: docs/TRAINING_ENVIRONMENT.md prints it and every visitor of the sandbox uses it.
- * It guards invented data only. The sandbox refuses to load in production, so this password never protects a real case.
- */
-export const DEMO_PASSWORD = 'Open-Sandbox-Visitor-2026';
-
-/** The sign-ins that the public may use. Each holds one role from the training agency's policy (settings/policy/base.json, with policy_staff narrowed to read only in settings/agencies/training/policy.json); none can change settings, users, the audit log or permissions. Keep the manager first and the director second: the loader finds them by position. */
-export const DEMO_SIGN_INS = [
-  {
-    email: 'qc_supervisor@example.invalid',
-    name: 'Demo QC manager',
-    roles: ['qc_supervisor'],
-  },
-  {
-    email: 'qc_director@example.invalid',
-    name: 'Demo QC director',
-    roles: ['qc_director'],
-  },
-  {
-    email: 'qc_reviewer@example.invalid',
-    name: 'Demo QC reviewer',
-    roles: ['qc_reviewer'],
-  },
-  {
-    email: 'policy_staff@example.invalid',
-    name: 'Demo policy staff',
-    roles: ['policy_staff'],
-  },
-] as const;
 
 /** The other reviewers in the manager's unit. They get a random password that nobody keeps, so nobody can sign in as them. The fourth reviewer is the public QC reviewer sign-in in DEMO_SIGN_INS. */
 const REVIEWERS = [
@@ -555,6 +530,28 @@ async function tryExtraCheckRun(w: SampleWorld, month: string) {
 }
 
 /**
+ * A database loaded before the scheduled reset existed has no recording, so the reset has nothing to restore.
+ * With the reset turned on, record the sample rows now. A refusal, such as an owner account that already exists, is reported in the summary and changes nothing, so the server still starts.
+ */
+async function recordWhenMissing(w: SampleWorld): Promise<string> {
+  if (!w.cfg.sampleReset.enabled) return '';
+  const recorded = await one<{n: number}>(
+    w.db,
+    'SELECT 1 AS n FROM sample_reset_state WHERE agency_id=$1',
+    [w.cfg.agencyId],
+  );
+  if (recorded) return '';
+  try {
+    const r = await recordSampleRows(w.db, w.cfg.agencyId, SAMPLE_IDENTITY);
+    return ` Recorded ${r.rows} sample rows as the state a scheduled reset restores.`;
+  } catch (e) {
+    if (e instanceof SampleResetRefused)
+      return ` The scheduled reset has nothing to restore: ${e.message}`;
+    throw e;
+  }
+}
+
+/**
  * Loads the sandbox. A second run finds the planned cases and writes nothing.
  * An earlier run that stopped part way makes this one refuse, because the half-filled database cannot be told apart from real work.
  */
@@ -574,7 +571,7 @@ export async function loadSampleCases(
     return summarize(
       w,
       true,
-      'Not run again: the sample cases were already loaded.',
+      `Not run again: the sample cases were already loaded.${await recordWhenMissing(w)}`,
     );
   const users = (await one<{n: number}>(
     w.db,
