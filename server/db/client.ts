@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock (npm run db:migrate runs them at deploy), in production only checks that every file ran and none changed, and refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface. A failed ROLLBACK is added to the error that caused it (a pooled connection is closed) instead of being hidden.
+ * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock (npm run db:migrate runs them at deploy), in production only checks that every file ran and none changed, and refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface. A failed ROLLBACK is added to the error that caused it (a pooled connection is closed) instead of being hidden, and a connection the server ends while it is checked out fails its query instead of ending the process.
  * @module db/client
  * @remarks
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
@@ -361,6 +361,7 @@ export class PgDb implements Db {
   }
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
     const c = await this.pool.connect();
+    c.on('error', ignoreClientError);
     const tx: Queryable = {
       async query<R = Record<string, unknown>>(
         sql: string,
@@ -385,6 +386,7 @@ export class PgDb implements Db {
       );
       throw e;
     } finally {
+      c.off('error', ignoreClientError);
       c.release(discard);
     }
   }
@@ -422,10 +424,17 @@ const newPool = (url: string, max: number): pg.Pool => {
   return pool;
 };
 
+/**
+ * node-postgres emits `error` on a checked-out connection when the server ends it (a restart, a failover, an idle timeout, pg_terminate_backend). With no listener Node ends the whole process.
+ * The query that was running fails with the same error, so the caller already sees it; this listener only keeps the process alive. Idle connections are covered by the pool's own listener.
+ */
+function ignoreClientError(): void {}
+
 /** Brings a hosted schema up to date with the migration login, under an advisory lock. `npm run db:migrate` runs this at deploy. */
 export async function runMigrations(migrationUrl: string): Promise<void> {
   const migrator = newPool(migrationUrl, 1);
   const c = await migrator.connect();
+  c.on('error', ignoreClientError);
   try {
     await c.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
     try {
@@ -437,6 +446,7 @@ export async function runMigrations(migrationUrl: string): Promise<void> {
       await c.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]);
     }
   } finally {
+    c.off('error', ignoreClientError);
     c.release();
     await migrator.end();
   }
