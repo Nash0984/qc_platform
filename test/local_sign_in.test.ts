@@ -27,6 +27,20 @@ const mode = (m: 'off' | 'break_glass_only' | 'demo') => (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
   c.auth.localSignIn = m;
 };
+/** The part of the public settings reply these tests read. */
+interface PublicSettings {
+  localSignIn?: string;
+  sampleSignIns?: {
+    password: string;
+    accounts: {email: string; role: string}[];
+  };
+}
+/** A refused sign-in reply: the error code and the message shown to the person. */
+interface Refusal {
+  code?: string;
+  error?: string;
+  message: string;
+}
 const login = (
   e: Awaited<ReturnType<typeof apiEnv>>,
   email: string,
@@ -85,7 +99,8 @@ test('demo: any local account signs in with its password, and the sign-in screen
     200,
   );
   assert.equal(
-    (await e.call({}, 'GET', '/api/config/public')).json.localSignIn,
+    ((await e.call({}, 'GET', '/api/config/public')).json as PublicSettings)
+      .localSignIn,
     'demo',
   );
 });
@@ -107,15 +122,19 @@ test('the sample sign-ins: the training agency lists them, other agencies do not
     mode('demo')(c);
     c.auth.showSampleSignIns = true;
   });
-  const pub = (await listed.call({}, 'GET', '/api/config/public')).json;
-  assert.equal(pub.sampleSignIns.password, DEMO_PASSWORD);
+  const pub = (await listed.call({}, 'GET', '/api/config/public'))
+    .json as PublicSettings;
+  assert.equal(pub.sampleSignIns?.password, DEMO_PASSWORD);
   assert.deepEqual(
-    pub.sampleSignIns.accounts,
+    pub.sampleSignIns?.accounts,
     DEMO_SIGN_INS.map(s => ({email: s.email, role: s.roles[0]})),
   );
   const hidden = await apiEnv(mode('demo'));
   assert.equal(
-    (await hidden.call({}, 'GET', '/api/config/public')).json.sampleSignIns,
+    (
+      (await hidden.call({}, 'GET', '/api/config/public'))
+        .json as PublicSettings
+    ).sampleSignIns,
     undefined,
   );
 });
@@ -129,8 +148,9 @@ test('break_glass_only: staff are sent to the State sign-in, the break-glass adm
   });
   const r = await login(e, reviewer.email, reviewer.password!);
   assert.equal(r.status, 403);
-  assert.equal(r.json.code ?? r.json.error, 'local_signin_off');
-  assert.match(r.json.message, /agency account/);
+  const refusal = r.json as Refusal;
+  assert.equal(refusal.code ?? refusal.error, 'local_signin_off');
+  assert.match(refusal.message, /agency account/);
   await activeBreakGlass(e);
   assert.equal(
     (await login(e, BG, 'wrong-password-for-test')).status,
@@ -153,7 +173,8 @@ test('break_glass_only: staff are sent to the State sign-in, the break-glass adm
     ),
   );
   assert.equal(
-    (await e.call({}, 'GET', '/api/config/public')).json.localSignIn,
+    ((await e.call({}, 'GET', '/api/config/public')).json as PublicSettings)
+      .localSignIn,
     'break_glass_only',
   );
 });
@@ -179,5 +200,5 @@ test('off: nobody signs in with a password, not even the break-glass administrat
   await activeBreakGlass(e);
   const r = await login(e, BG, BG_PW);
   assert.equal(r.status, 403);
-  assert.match(r.json.message, /turned off/);
+  assert.match((r.json as Refusal).message, /turned off/);
 });
