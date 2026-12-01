@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads the token declarations of a design theme file or of the default block in portal/index.css, follows var() references between tokens, reads a token as a hex color, lists the tokens of THEME_TOKENS that a theme file does not define, and words the problem for a build or test failure. The build check in portal/vite.config.ts and the theme tests share it.
+ * @file Reads the token declarations of a design theme file or of the default block in portal/index.css, follows var() references between tokens, reads a token as a hex color, lists the tokens of THEME_TOKENS that a theme file does not define, and words the problem for a build or test failure. It also lists the rules of any style sheet with their selectors and declarations. The build check in portal/vite.config.ts and the theme and USWDS bridge tests share it.
  * @module shared/theme_css
  * @see docs/DESIGN_TOKENS.md
  * @remarks
@@ -24,7 +24,7 @@ export function themeSelector(id: string): string {
   return `:root[data-design-system='${id}']`;
 }
 
-interface Rule {
+export interface Rule {
   /** Selector or at-rule text before the brace, whitespace collapsed, quotes single. */
   prelude: string;
   body: string;
@@ -33,7 +33,7 @@ interface Rule {
 }
 
 /** The rules of a style sheet with their parent at-rules, found by counting braces. A rule inside an at-rule such as @media is listed with that at-rule as its parent. */
-function readRules(css: string, parents: string[] = []): Rule[] {
+export function readRules(css: string, parents: string[] = []): Rule[] {
   const rules: Rule[] = [];
   let start = 0;
   for (let i = 0; i < css.length; i++) {
@@ -60,6 +60,57 @@ function readRules(css: string, parents: string[] = []): Rule[] {
     start = end;
   }
   return rules;
+}
+
+/** The selectors of a rule, split at the commas that are not inside parentheses or brackets. */
+export function splitSelectors(prelude: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of prelude) {
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) {
+      out.push(current.trim());
+      current = '';
+    } else current += ch;
+  }
+  out.push(current.trim());
+  return out.filter(Boolean);
+}
+
+/** The property and value of each declaration in a rule body, in order. A semicolon inside parentheses or quotes does not end a declaration. */
+export function readDeclarations(body: string): [string, string][] {
+  const out: [string, string][] = [];
+  let depth = 0;
+  let quote = '';
+  let current = '';
+  const flush = () => {
+    const at = current.indexOf(':');
+    if (at > 0)
+      out.push([
+        current.slice(0, at).trim().toLowerCase(),
+        current
+          .slice(at + 1)
+          .replace(/\s+/g, ' ')
+          .trim(),
+      ]);
+    current = '';
+  };
+  for (const ch of body) {
+    if (quote) {
+      if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if (ch === ';' && depth === 0) {
+      flush();
+      continue;
+    }
+    current += ch;
+  }
+  flush();
+  return out;
 }
 
 const normalizeSelector = (selector: string) =>
