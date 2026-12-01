@@ -28,7 +28,7 @@ interface SampleSignIn {
   skipsSecondFactor: boolean;
 }
 
-/** The sign-ins that the public may use. Each holds one role from the training agency's policy (settings/policy/base.json, with policy_staff narrowed to read only in settings/agencies/training/policy.json); none can change settings, users, the audit log or permissions. Keep the manager first and the director second: the loader finds them by position. The owner decided on 2026-12-01 that the director keeps the passkey rule (skipsSecondFactor false), so a visitor cannot use that sign-in while the skip is on. */
+/** The sign-ins that the public may use. Each holds one role from the training agency's policy (settings/policy/base.json, with policy_staff narrowed to read only in settings/agencies/training/policy.json); none can change users, the audit log or permissions. The QC manager and QC reviewer can change some sandbox data that other visitors see; docs/TRAINING_ENVIRONMENT.md lists it. Keep the manager first and the director second: the loader finds them by position. The owner decided on 2026-12-01 that the director keeps the passkey rule (skipsSecondFactor false), so a visitor cannot use that sign-in while the skip is on. */
 export const DEMO_SIGN_INS = [
   {
     email: 'qc_supervisor@example.invalid',
@@ -80,6 +80,17 @@ export interface SkipAccount {
 export type SkipDecision =
   {skip: true; reason: string} | {skip: false; why: string};
 
+/**
+ * The first deployment setting that keeps the skip closed, or null when all four hold: the setting is on, the environment is training, sign-in is demo and the sample list is shown. Both checks below read it, so they cannot drift apart; validateInvariants in config.ts refuses the same combinations at start-up.
+ */
+function settingsRefusal(cfg: SkipSettings): string | null {
+  if (!cfg.auth.sampleSignInsSkipSecondFactor) return 'setting is off';
+  if (cfg.environment !== 'training') return 'not a training deployment';
+  if (cfg.auth.localSignIn !== 'demo') return 'sign-in is not demo';
+  if (!cfg.auth.showSampleSignIns) return 'sample sign-ins are not listed';
+  return null;
+}
+
 /** Whether the account holds exactly the listed roles, no more and no fewer. */
 function holdsOnly(held: readonly string[], listed: readonly string[]) {
   const h = new Set(held);
@@ -95,8 +106,7 @@ export function isSkippedSampleSession(
   s: {email: string; roles: readonly string[]; mfaAt: Date | null},
 ): boolean {
   if (s.mfaAt) return false;
-  if (!cfg.auth.sampleSignInsSkipSecondFactor) return false;
-  if (cfg.environment !== 'training') return false;
+  if (settingsRefusal(cfg)) return false;
   const sample = DEMO_SIGN_INS.find(e => e.email === s.email);
   return !!sample?.skipsSecondFactor && holdsOnly(s.roles, sample.roles);
 }
@@ -111,10 +121,8 @@ export function sampleSecondFactorSkip(
   a: SkipAccount,
 ): SkipDecision {
   const no = (why: string): SkipDecision => ({skip: false, why});
-  if (!cfg.auth.sampleSignInsSkipSecondFactor) return no('setting is off');
-  if (cfg.environment !== 'training') return no('not a training deployment');
-  if (cfg.auth.localSignIn !== 'demo') return no('sign-in is not demo');
-  if (!cfg.auth.showSampleSignIns) return no('sample sign-ins are not listed');
+  const refused = settingsRefusal(cfg);
+  if (refused) return no(refused);
   if (a.agencyId !== cfg.agencyId) return no('account is not in this agency');
   if (a.kind !== 'human') return no('service account');
   if (!a.hasPassword) return no('no platform password');

@@ -130,10 +130,39 @@ A public visitor has no passkey to register, so the site stops them at "Register
 
 What this means for a visitor with a skipped session:
 
-- The QC reviewer can read cases, work case fields, enter findings and submit a case. The reviewer cannot accept or reject a suggestion or an intake exception (HG-2, HG-4). A case with one open cannot move past determination.
-- The QC manager can read, assign and amend cases. The manager cannot clear, return or reopen a case (HG-3). A case cannot finish.
+- The gates are not the only limit, and most things are open. Only the human gates, adding a passkey or app code, confirming identity again, removing a person in an account review and linking a Clerk account ask for a second factor. Every other service checks only the role's permissions. A skipped session at level 1 passes all of them.
+- The QC reviewer cannot accept or reject a suggestion or an intake exception (HG-2, HG-4). A case with one open cannot move past determination.
+- The QC manager cannot clear, return or reopen a case (HG-3). A case cannot finish.
 - Policy staff holds no gate role, so the gates do not change what policy staff can do.
 - The table lists every gate. The roles that do not skip, QC director and security manager, keep the passkey rule.
+
+#### What a skipped session can change that other visitors see
+
+The list comes from the permissions of `qc_supervisor` and `qc_reviewer` in `settings/policy/base.json`. `settings/agencies/training/policy.json` narrows only policy staff, so these two roles keep every permission. A search of `server/` found no level or second-factor check in any service these permissions open. The one exception is the gates in the table above.
+
+The sample reset puts back the sample accounts, roles, cases, clearances, review tasks and the two plans (see "What it puts back"). It does not put back anything in the table below. These changes stay until someone rebuilds the database, and every later visitor sees them.
+
+| Skipped role | Permission                                                                                             | What a visitor can change                                                                                  | Does the reset undo it?                |
+| ------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| QC manager   | `hearing:configure`                                                                                    | The notice day counts: appeal window, aid paid pending, advance notice, compliance and the continuance cap | No                                     |
+| QC manager   | `hearing:manage`, `hearing:decide`                                                                     | Hearing notices, requests, schedules, continuances, withdrawals and hearing decisions                      | No                                     |
+| QC manager   | `doc:retention:manage`                                                                                 | A document's retention category and keep-until date, holds, the retention sweep and disposal proposals     | No                                     |
+| QC manager   | `sample:manage`                                                                                        | The sampling frame and yearly plan, the sample list, quality assurance reports and errors, alert rules     | No                                     |
+| QC manager   | `wage:load`                                                                                            | Wage data rows and batches                                                                                 | No                                     |
+| QC manager   | `letter:approve`, `letter:send`                                                                        | Approve letter templates, and make and send letters (a letter with no saved PDF is removed)                | Only letters with no PDF               |
+| QC manager   | `language:manage`                                                                                      | Languages, taglines, legal wording, the plain-language word list and the public glossary                   | No                                     |
+| QC manager   | `training:manage`, `training:verify`                                                                   | Training modules, lessons, assignments and desk aids                                                       | No                                     |
+| QC manager   | `mailroom:work`, `mailroom:withdraw`, `mailroom:reassign`                                              | Mailroom items: route, withdraw and reassign                                                               | No                                     |
+| QC manager   | `dispute:respond`, `person:review`, `call:handle`, `second_look:work`, `doc:verify`, `doc:upload:unit` | Dispute records, person links, call records, extra check list work, document checks and uploads            | No                                     |
+| QC manager   | `case:assign`, `case:amend:unit`, `case:move_stage`, `case:second_party_review`, `hitl:queue:unit`     | Case assignment, case fields and stage moves on sample cases                                               | The case rows yes; the case history no |
+| QC reviewer  | `letter:send`, `doc:upload:assigned`                                                                   | Letters and uploaded documents on assigned cases                                                           | Only letters with no PDF               |
+| QC reviewer  | `mailroom:withdraw`, `call:handle`, `second_look:work`, `audit:work:assigned`                          | Mailroom withdrawals, call records, extra check list work and quality assurance audits                     | No                                     |
+| QC reviewer  | `case:work:assigned`, `case:submit:assigned`                                                           | Fields, findings and submission of assigned cases                                                          | The case rows yes; the case history no |
+
+The audit log records every one of these changes under the visitor's account, and the reset never removes audit entries.
+
+The owner can close this. Narrow `qc_supervisor` and `qc_reviewer` in `settings/agencies/training/policy.json`, as was done for `policy_staff`. To stop the changes that survive a reset, these permissions would have to go: for the QC manager `hearing:configure`, `hearing:manage`, `hearing:decide`, `doc:retention:manage`, `sample:manage`, `wage:load`, `letter:approve`, `letter:send`, `language:manage`, `training:manage`, `training:verify`, `mailroom:work`, `mailroom:withdraw`, `mailroom:reassign`, `dispute:respond`, `person:review` and `call:handle`; for the QC reviewer `letter:send`, `doc:upload:assigned`, `mailroom:withdraw`, `call:handle` and `audit:work:assigned`. Removing them also removes those screens from the demonstration. This change does not edit that file.
+
 - Each skipped sign-in writes `auth.sample_second_factor_skipped` to the audit log, after the `auth.password` entry, which shows `next` as `full`.
 - A password that must change and a locked account act as before.
 
