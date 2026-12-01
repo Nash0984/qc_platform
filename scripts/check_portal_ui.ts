@@ -232,6 +232,50 @@ export function scan(root: string): Counts {
   return counts;
 }
 
+/** A USWDS class name inside a string, a template part or a JSX class value. A name that ends in a hyphen is the front of a name the code builds, as in `usa-alert--${tone}`. */
+const USWDS_NAME = /(?<![\w-])usa-[a-z0-9_-]+/g;
+
+/** What `uswdsClassesUsed` found: each whole class name, and each name front that the code completes at run time, with the file and line of every use. */
+export interface UswdsUse {
+  classes: Map<string, string[]>;
+  prefixes: Map<string, string[]>;
+}
+
+/** The USWDS classes (usa-*) that portal TypeScript and TSX write in strings, found with the same parser as the counts above, so a class in a comment or a doc string does not count. The bridge test reads this list. */
+export function uswdsClassesUsed(root: string): UswdsUse {
+  const found: UswdsUse = {classes: new Map(), prefixes: new Map()};
+  for (const file of portalFiles(root).filter(f => !f.endsWith('.css'))) {
+    const text = readFileSync(join(root, file), 'utf8');
+    const sf = ts.createSourceFile(
+      file,
+      text,
+      ts.ScriptTarget.Latest,
+      true,
+      file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    const visit = (node: ts.Node) => {
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
+      if (
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)
+      )
+        for (const m of node.getText(sf).matchAll(USWDS_NAME)) {
+          const line =
+            sf.getLineAndCharacterOfPosition(node.getStart(sf) + m.index).line +
+            1;
+          const into = m[0].endsWith('-') ? found.prefixes : found.classes;
+          into.set(m[0], [...(into.get(m[0]) ?? []), `${file}:${line}`]);
+        }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  return found;
+}
+
 const fileOf = (where: string) => where.slice(0, where.lastIndexOf(':'));
 
 export interface Result {

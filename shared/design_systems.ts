@@ -152,6 +152,8 @@ export const THEME_TOKENS = [
   '--color-rail-current-text',
   '--color-rail-current-focus',
   '--color-note-border',
+  // Layer 2b, fixed colors: a link the person has already opened.
+  '--color-link-visited',
 ] as const;
 
 export type ThemeToken = (typeof THEME_TOKENS)[number];
