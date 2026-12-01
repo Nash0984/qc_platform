@@ -1225,14 +1225,6 @@
       "count": 2
     }
   },
-  "test/local_sign_in.test.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 6
-    }
-  },
   "test/manual.verify.test.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
@@ -1480,9 +1472,6 @@
     }
   },
   "test/support.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 3
     },

@@ -138,7 +138,7 @@ export async function deadlineNotes(): Promise<Note[]> {
               : 'Arbitration deadline',
             `The arbitration request for review ${d.reviewNo}`,
             d.lastDay,
-            `/disputes`,
+            '/disputes',
           ),
         );
   }

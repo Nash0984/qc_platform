@@ -849,11 +849,7 @@ test('a database loaded before the reset existed is recorded on the next start, 
   await clear();
   const off = await again({...ON, enabled: false});
   assert.equal(off.alreadyLoaded, true);
-  assert.equal(
-    await recorded(),
-    0,
-    'the reset is off, so nothing is recorded',
-  );
+  assert.equal(await recorded(), 0, 'the reset is off, so nothing is recorded');
   const on = await again(ON);
   assert.match(on.secondLook, /Recorded \d+ sample rows/);
   assert.equal(await recorded(), 1);
