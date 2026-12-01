@@ -34,11 +34,11 @@ function failing(tokens: TokenMap): string[] {
   const out: string[] = [];
   for (const [role, c] of roles) {
     if ('decorative' in c) continue;
-    const fg = resolveHexColor(tokens, c.token);
+    const fg = resolveHexColor(tokens, c.cssVar);
     const bg = resolveHexColor(tokens, c.against);
     assert.ok(
       fg && bg,
-      `${role}: ${c.token} or ${c.against} is not a hex color`,
+      `${role}: ${c.cssVar} or ${c.against} is not a hex color`,
     );
     const ratio = contrastRatio(fg, bg)!;
     if (ratio < c.min)
@@ -51,8 +51,8 @@ test('every chart color is a theme token', () => {
   const declared = new Set<string>(THEME_TOKENS);
   for (const [role, c] of roles) {
     assert.ok(
-      declared.has(c.token),
-      `${role}: ${c.token} is not a theme token`,
+      declared.has(c.cssVar),
+      `${role}: ${c.cssVar} is not a theme token`,
     );
     if ('against' in c)
       assert.ok(
