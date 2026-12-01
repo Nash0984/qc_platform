@@ -466,8 +466,10 @@ test('isSkippedSampleSession reads the same four settings as the sign-in check',
 test('the sign-in page leaves the QC director out of the sample list while the skip is on', async () => {
   const listed = async (mut: (c: AgencyConfig) => void) => {
     const e = await apiEnv(mut);
-    const pub = (await e.call({}, 'GET', '/api/config/public')).json;
-    return pub.sampleSignIns.accounts.map((a: {role: string}) => a.role);
+    const pub = (await e.call({}, 'GET', '/api/config/public')).json as {
+      sampleSignIns: {accounts: {role: string}[]};
+    };
+    return pub.sampleSignIns.accounts.map(a => a.role);
   };
   assert.deepEqual(await listed(on), [
     'qc_supervisor',
