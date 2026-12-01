@@ -17,6 +17,7 @@
 @import '@uswds/uswds/css/uswds.min.css' layer(base);
 @import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css' layer(utilities);
+@import './uswds_bridge.css' layer(components);
 @plugin 'tailwindcss-animate';
 @custom-variant dark (&:is(.dark *));
 
@@ -184,6 +185,7 @@
     --color-rail-current-text: #162e51; /* text of that item and of the item count */
     --color-rail-current-focus: #005ea2; /* focus ring on that item */
     --color-note-border: #bf9f51; /* edge of the reference-data note */
+    --color-link-visited: #54278f; /* a link the person has already opened; USWDS violet-70v, 10.2:1 on white */
     --color-featured-end: #194875; /* featured page heading, end of the fade */
     --color-featured-border: #244568; /* featured page heading edge */
     --color-featured-subtitle: #e1edf8; /* subtitle on the featured page heading */

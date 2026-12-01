@@ -10,7 +10,7 @@ The default design is QC Standard. Its theme file is `portal/design-systems/qc-s
 
 1. Add a stable ID, display name and description to `shared/design_systems.ts`.
 2. Add `portal/design-systems/<id>.css`. Scope selectors to `:root[data-design-system='<id>']`; map the design to the tokens below, including `--design-font-body` and `--design-font-heading` when needed. The package can also style shared components, page layouts, and the public and sign-in frames. Bundle any licensed assets locally. Do not add unscoped selectors or change access, validation, or workflow controls.
-3. Build the app and verify the package at phone, tablet and desktop widths, including visible keyboard focus, readable alert and form states, and contrast in both signed-in and signed-out views. Set every layer 2b token in the package. Add the package to the build before letting tenants choose it.
+3. Build the app and verify the package at phone, tablet and desktop widths, including visible keyboard focus, readable alert and form states, and contrast in both signed-in and signed-out views. Set every layer 2b token in the package, `--color-link-visited` included. Add the package to the build before letting tenants choose it.
 
 An authorized administrator chooses a package in **Administration → Jurisdiction configuration → Design system**. The browser loads only the selected or previewed package. An unsaved preview follows the administrator across staff pages in that browser tab and shows a persistent notice; ending the preview restores the saved package. Public and sign-in pages continue to show the saved package. Saving updates the agency's database and audit log, and other visitors see that saved design the next time they load the app. The agency's identity and existing permission and policy settings stay independent. Harbor is the bundled reference package, not an import from another project.
 
@@ -36,6 +36,41 @@ Each design system is a theme: one file, `portal/design-systems/<id>.css`, that 
 4. Run `node --import tsx --test test/design_theme_contract.test.ts` and `npm run build`. The test checks that every token is defined and that these pairs pass WCAG 2.2 AA: text on surface, muted text on surface and on the subtle surface, link on surface, text on the action color (rest and hover), and focus ring on surface (3 to 1).
 
 A pair that fails today goes in `KNOWN_GAPS` in the test with its ratio. That list may only get shorter. It is empty now. When you add a token, add it to `THEME_TOKENS`, `portal/index.css` and every theme file; the test fails until all three agree.
+
+## USWDS bridge
+
+USWDS 3.14.0 paints its parts with fixed Sass colors. Its compiled CSS has one custom property (`--scrolltop`), so a theme cannot reach it through variables (checked in `uswds.min.css` of `@uswds/uswds` 3.14.0, 2026-12-01). `portal/uswds_bridge.css` is the one adapter. `portal/index.css` loads it into the `components` layer, above USWDS (`base`) and below Tailwind utilities. A rule there beats any USWDS rule, so each rule also repeats the USWDS states it hides: hover, pressed, visited, disabled, the last list item and the joined button group.
+
+- It covers every `usa-*` class in the portal code: buttons (default, outline, secondary, base, unstyled, big, group), links, alerts (info, warning, error, success, emergency), tags, inputs, selects, text areas, input groups, hints, error messages, radios and radio tiles, tables, pagination, summary box, process list, step indicator, collection and prose headings.
+- Colors read layer 2 tokens. Pressed and finished-step colors read `--uswds-primary-darker`, and the tag fill reads `--uswds-base-dark`, because layer 2 has no name for them. Corner radius reads `--radius` (a tag uses half of it). Headings read `--design-font-heading`.
+- `--color-link-visited` is the one token the bridge added (layer 2b). USWDS shows a visited link in violet; each theme now sets its own.
+- No color value and no color word appears in the bridge. `test/uswds_bridge.test.ts` reads the portal code, lists the USWDS classes it uses, and fails with the list of classes that USWDS paints and the bridge does not. It also checks text, link and ring contrast of the bridged parts in each installed theme.
+- Colors USWDS paints with no matching token take the nearest one: disabled fill `--color-border`, hint text `--color-text-muted`, alert bar the state text color, destructive button `--color-error`, neutral button `--color-text-muted`, summary box edge 40% of `--color-info`. Not bridged: the select arrow and the sort arrows of a sortable table header (image files), and the focus ring of a USWDS part that `portal/index.css` already colors with `--color-focus`.
+- Under forced colors (Windows high contrast) the whole bridge is switched off (`@media not (forced-colors: active)`), so the USWDS system-color rules apply as USWDS wrote them. In print the bridge restates the USWDS print rule for a checked radio with the action token. `test/uswds_bridge.browser.ts` (`npm run test:bridge-ui`) checks both under emulation, and that an invalid field edge shows the error color in each theme.
+- `npm test` checks each class and each state USWDS paints (hover, active, visited, disabled, checked, first and last child), not only each class name. A missing state rule fails with the class and state.
+- To use a new USWDS class, add its rule to the bridge in the same change. A theme needs no change.
+
+### QC Standard colors that the bridge changed
+
+USWDS painted these with a color that no token names. The bridge gives each the nearest token, so QC Standard differs from the USWDS default here. Everything else is the same value. The owner decides which to keep; a layer 2b token with the old value keeps one.
+
+| Part                                                           | USWDS default    | Now              |
+| -------------------------------------------------------------- | ---------------- | ---------------- |
+| Destructive button, rest and hover                             | #d83933, #b50909 | #b50909, #960d0d |
+| Neutral (`--base`) button, rest and hover                      | #71767a, #565c65 | #454545, #3d3d3d |
+| Alert bar, info                                                | #00bde3          | #2e6276          |
+| Alert bar, warning                                             | #ffbe2e          | #5c4809          |
+| Alert bar, error                                               | #d54309          | #b50909          |
+| Alert bar, success                                             | #00a91c          | #216e1f          |
+| Emergency alert (unused in the portal)                         | #9c3d10          | #b50909          |
+| Hint text and input prefix and suffix                          | #71767a          | #454545          |
+| Summary box edge                                               | #99deea          | #9dbbc4          |
+| Disabled fill (button, field, affix) and disabled outline ring | #c9c9c9          | #c6cace          |
+| Disabled text with no fill (outline and unstyled button)       | #757575          | #737373          |
+| Radio tile edge, not checked                                   | #c9c9c9          | #c6cace          |
+| Unfinished step bar and ring                                   | #919191          | #7d7d7d          |
+
+The old destructive (4.61:1), neutral (4.59:1) and hint (4.59:1) colors already passed 4.5:1, so those three changes are visual only. The warning and error bars now differ by 1.26:1 and the info and success bars by 1.06:1 (before: 2.73:1 and 1.40:1; the warning bar was gold), so the bar color no longer tells the states apart; the icon and the text do.
 
 ## Type
 

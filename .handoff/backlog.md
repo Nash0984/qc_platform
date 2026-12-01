@@ -357,3 +357,10 @@ The owner wants one design system on every screen: USWDS 3 as the one component 
 - [P3] `portal/lib/policy_start.ts` (`lapsedRules`): lapsed is counted for each rule id and jurisdiction. A State rule that lapsed may still resolve to the Federal rule above it (`RuleSet.resolve`), so the page can list a rule the engine still answers. A server count by resolved rule (`/api/rules`, `server/routes/rules.ts` `summarize`) would remove the gap.
 - [P3] `server/routes/rules.ts` (`summarize`): the rule list has no field for a later version of the same rule. The start page works it out from the list (`endingSoon`, `lapsedRules`). Move that into `summarize` so the Rules page can show it too.
 - [P3] `portal/pages/rules/rule_display.ts`: `span` and `place` import `@/lib/api`, so `portal/lib` code cannot reuse them in node tests. Move them to a DOM-free file.
+
+## Found while building the USWDS bridge (2026-12-01)
+
+- [P3] `portal/uswds_bridge.css`: a USWDS sortable table header (`data-sortable`, `usa-table__header__button`) and the select arrow (`usa-select` background image) are image files or rules with USWDS colors, and are not bridged. No portal screen uses them. Bridge them (a mask for the arrow) before a screen does.
+- [P3] `portal/components/app/bits.tsx:20-23` (`tones` in Chip): a tag sets its colors with `bg-*-soft` utilities, which sit above the bridge. The bare `usa-tag` (for example `design_system_picker.tsx:213`) now follows the theme, the chips do not use the bridge. Move Chip to the bridge when the Chip step (one Tag) runs.
+- [P3] `portal/design-systems/harbor.css:111-115`: Harbor sets input color and edge for every `input`, which the bridge now does for USWDS fields. Keep only the radius there once the form field step runs.
+- [P4] The bridge changes QC Standard in 11 places where USWDS painted a color no token names (list in the commit message). If the owner wants any kept as it was, add a layer 2b token for it.
