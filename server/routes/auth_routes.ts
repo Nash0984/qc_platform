@@ -5,7 +5,7 @@
  * @file Public deployment settings and every sign-in route: password, setting your own password (first after a password an administrator set), passkeys and security keys, authenticator app codes for the roles allowed them, step-up, and the OIDC and SAML hand-offs.
  * @module routes/auth_routes
  * @remarks
- * Data handled: Passwords and one-time codes arrive in request bodies and go straight to the sign-in service; nothing is stored here. Session cookies are set HttpOnly and SameSite strict.
+ * Data handled: Passwords and one-time codes arrive in request bodies and go straight to the sign-in service; nothing is stored here. The public settings carry the sandbox's sample sign-in emails and their public password only when the agency turns on auth.showSampleSignIns. Session cookies are set HttpOnly and SameSite strict.
  * Access: public for the settings and sign-in start routes; the rest need a signed-in session at the stage shown (sign-in, authenticator set-up, or full). The services check the rest. /api/auth/me sends the pages the person may open and, from the first role that sets one, the start kind and main menu keys (cut down to those pages, so it never widens access). A start route records the caller's own session only when it came from that same provider and is fully signed in, so the hourly check (DE-7.4) can keep it.
  */
 import {pagesFor} from '../domain/page_registry.js';
@@ -20,6 +20,7 @@ import type {RoundTrip} from '../auth/federation.js';
 import {z} from 'zod';
 import {AuthError} from '../auth/service.js';
 import {stageMarks} from '../domain/stages.js';
+import {sampleSignInList} from '../domain/sample_sign_ins.js';
 import {openDecisions} from '../domain/deployment.js';
 import {WhiteLabelService} from '../domain/white_label.js';
 
@@ -99,6 +100,10 @@ export function registerAuthRoutes(h: Hub): void {
     providers: fed.list(),
     mfaMethods: d.cfg.auth.mfa.methods,
     localSignIn: d.cfg.auth.localSignIn,
+    // The public sandbox's sample sign-ins, only when the agency turns them on (auth.showSampleSignIns).
+    ...(d.cfg.auth.showSampleSignIns
+      ? {sampleSignIns: sampleSignInList()}
+      : {}),
     ownerLocalSignIn: d.cfg.softwareOwnership.localSignIn,
     clerkEnabled: !!process.env.CLERK_SECRET_KEY || !!d.clerkVerifier,
     // The agency's own time zone, so screens count today, days left and the fiscal year as the server does.
