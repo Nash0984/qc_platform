@@ -1,0 +1,560 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * @file The USWDS bridge: for every U.S. Web Design System (USWDS) class the portal uses, the colors, borders, focus ring, corner radius and heading font of that class, read from the theme tokens in shared/design_systems.ts. USWDS 3.14.0 paints its parts with fixed Sass colors and offers no CSS custom properties, so this file repeats each USWDS state rule it changes with a token in place of the color. Every design system gets the same rules, because every theme defines every token.
+ * @module uswds_bridge
+ * @see docs/DESIGN_TOKENS.md
+ * @remarks
+ * Data handled: none
+ * Access: none. Styles only.
+ */
+/*
+ * Loaded by portal/index.css into the components layer: above the USWDS styles in the base layer, so a rule here wins
+ * over a USWDS rule whatever its specificity, and below Tailwind utilities, so a class such as bg-ok-soft still wins.
+ * That order means each rule here must also say what USWDS says for the states it hides: hover, active, visited,
+ * disabled and the last list item. test/uswds_bridge.test.ts reads the portal code, lists the USWDS classes it uses,
+ * and fails when a class that USWDS paints has no rule here. A rule holds no color value: only var(--color-*),
+ * var(--uswds-*), var(--radius), var(--design-font-*) and color-mix() of those.
+ * Colors that USWDS paints with no theme token of the same job take the nearest token:
+ *   disabled fill and ring          --color-border
+ *   disabled text, no fill          --bridge-disabled-text: 75% muted text over the surface
+ *   step bars and rings, unfinished --bridge-neutral: 70% muted text over the surface
+ *   hint and input affix text       --color-text-muted
+ *   alert bar                       the state text color (--color-error and the others)
+ *   destructive button              --color-error, hover and pressed darkened with --color-text
+ *   neutral button (--base)         --color-text-muted, hover and pressed darkened with --color-text
+ *   summary box edge                the info color at 40% over the info background
+ * The select arrow, the alert icons' fallback pictures and the sort arrows of a sortable table header are image files
+ * with USWDS colors; no portal screen shows the fallback pictures or a sortable header.
+ */
+
+/* Under forced colors (Windows high contrast) the browser sets every color, and USWDS restates its own rules with
+   system colors. Every rule below is left out there, so those USWDS rules stay as USWDS wrote them. */
+@media not (forced-colors: active) {
+  /* Two colors that several rules share, worked out from theme tokens so a theme sets neither. */
+  :root {
+    --bridge-disabled-text: color-mix(
+      in srgb,
+      var(--color-text-muted) 75%,
+      var(--color-surface)
+    );
+    --bridge-neutral: color-mix(
+      in srgb,
+      var(--color-text-muted) 70%,
+      var(--color-surface)
+    );
+  }
+
+  /* Body font where a USWDS rule names its own font and has more weight than the portal rule for usa-* classes in portal/index.css. */
+  .usa-alert__body,
+  .usa-collection,
+  .usa-table caption,
+  .usa-process-list,
+  .usa-process-list__item::before {
+    font-family: var(--design-font-body);
+  }
+
+  /* Links and the unstyled button that reads as a link. */
+  .usa-link {
+    color: var(--color-action);
+  }
+  .usa-link:visited {
+    color: var(--color-link-visited);
+  }
+  .usa-link:hover {
+    color: var(--color-action-hover);
+  }
+  .usa-link:active {
+    color: var(--uswds-primary-darker);
+  }
+
+  /* Buttons. Hover and pressed colors apply to an enabled button only; the disabled rules come last. */
+  .usa-button {
+    background-color: var(--color-action);
+    border-radius: var(--radius);
+    color: var(--color-action-on);
+  }
+  .usa-button:visited {
+    color: var(--color-action-on);
+  }
+  .usa-button:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--color-action-hover);
+    color: var(--color-action-on);
+  }
+  .usa-button:active:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--uswds-primary-darker);
+    color: var(--color-action-on);
+  }
+  .usa-button--big {
+    border-radius: var(--radius);
+  }
+  .usa-button-group--segmented
+    .usa-button-group__item:first-child
+    > .usa-button {
+    border-bottom-right-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .usa-button-group--segmented
+    .usa-button-group__item:last-child
+    > .usa-button {
+    border-bottom-left-radius: 0;
+    border-top-left-radius: 0;
+  }
+  .usa-button-group--segmented
+    .usa-button-group__item:where(:not(:first-child):not(:last-child))
+    > .usa-button {
+    border-radius: 0;
+  }
+  .usa-button--secondary {
+    background-color: var(--color-error);
+    color: var(--color-action-on);
+  }
+  .usa-button--secondary:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(
+      in srgb,
+      var(--color-error) 80%,
+      var(--color-text)
+    );
+  }
+  .usa-button--secondary:active:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(
+      in srgb,
+      var(--color-error) 60%,
+      var(--color-text)
+    );
+  }
+  .usa-button--base {
+    background-color: var(--color-text-muted);
+    color: var(--color-action-on);
+  }
+  .usa-button--base:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(
+      in srgb,
+      var(--color-text-muted) 80%,
+      var(--color-text)
+    );
+  }
+  .usa-button--base:active:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(
+      in srgb,
+      var(--color-text-muted) 60%,
+      var(--color-text)
+    );
+  }
+  .usa-button--outline,
+  .usa-button--outline:hover:not(:disabled, [aria-disabled='true']),
+  .usa-button--outline:active:not(:disabled, [aria-disabled='true']) {
+    background-color: transparent;
+  }
+  .usa-button--outline {
+    box-shadow: inset 0 0 0 2px var(--color-action);
+    color: var(--color-action);
+  }
+  .usa-button--outline:visited {
+    color: var(--color-action);
+  }
+  .usa-button--outline:hover:not(:disabled, [aria-disabled='true']) {
+    box-shadow: inset 0 0 0 2px var(--color-action-hover);
+    color: var(--color-action-hover);
+  }
+  .usa-button--outline:active:not(:disabled, [aria-disabled='true']) {
+    box-shadow: inset 0 0 0 2px var(--uswds-primary-darker);
+    color: var(--uswds-primary-darker);
+  }
+  .usa-button--unstyled,
+  .usa-button--unstyled:hover:not(:disabled, [aria-disabled='true']),
+  .usa-button--unstyled:active:not(:disabled, [aria-disabled='true']) {
+    background-color: transparent;
+  }
+  .usa-button--unstyled {
+    border-radius: 0;
+    color: var(--color-action);
+  }
+  .usa-button--unstyled:visited {
+    color: var(--color-link-visited);
+  }
+  .usa-button--unstyled:hover:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-action-hover);
+  }
+  .usa-button--unstyled:active:not(:disabled, [aria-disabled='true']) {
+    color: var(--uswds-primary-darker);
+  }
+  .usa-button:is(:disabled, [aria-disabled='true']) {
+    background-color: var(--color-border);
+    color: var(--color-text-muted);
+  }
+  .usa-button--outline:is(:disabled, [aria-disabled='true']),
+  .usa-button--unstyled:is(:disabled, [aria-disabled='true']) {
+    background-color: transparent;
+    color: var(--bridge-disabled-text);
+  }
+  .usa-button--outline:is(:disabled, [aria-disabled='true']) {
+    box-shadow: inset 0 0 0 2px var(--color-border);
+  }
+
+  /* A group of buttons joined into one bar: the line between two buttons takes the color of the button on its left. */
+  .usa-button-group--segmented
+    .usa-button-group__item:where(:not(:last-child))
+    .usa-button::before {
+    border-right-color: var(--color-action-hover);
+  }
+  .usa-button-group--segmented
+    .usa-button-group__item:where(:not(:last-child))
+    .usa-button--secondary::before {
+    border-right-color: color-mix(
+      in srgb,
+      var(--color-error) 80%,
+      var(--color-text)
+    );
+  }
+  .usa-button-group--segmented
+    .usa-button-group__item:where(:not(:last-child))
+    .usa-button--base::before {
+    border-right-color: color-mix(
+      in srgb,
+      var(--color-text-muted) 80%,
+      var(--color-text)
+    );
+  }
+  .usa-button-group--segmented
+    .usa-button-group__item:where(:not(:last-child))
+    .usa-button:is(:disabled, [aria-disabled='true'])::before {
+    border-right-color: var(--color-surface);
+  }
+
+  /* Alerts: the box, its body, its icon, its heading and the links inside it. Each state has a background and a bar of its own. */
+  .usa-alert {
+    background-color: var(--color-surface-subtle);
+    border-left-color: var(--color-border);
+    color: var(--color-text);
+  }
+  .usa-alert--info {
+    background-color: var(--color-info-bg);
+    border-left-color: var(--color-info);
+  }
+  .usa-alert--warning {
+    background-color: var(--color-warning-bg);
+    border-left-color: var(--color-warning);
+  }
+  .usa-alert--error {
+    background-color: var(--color-error-bg);
+    border-left-color: var(--color-error);
+  }
+  .usa-alert--success {
+    background-color: var(--color-success-bg);
+    border-left-color: var(--color-success);
+  }
+  .usa-alert--emergency {
+    background-color: var(--color-error);
+    border-left-color: var(--color-error);
+  }
+  .usa-alert__body {
+    color: var(--color-text);
+  }
+  .usa-alert--info .usa-alert__body {
+    background-color: var(--color-info-bg);
+  }
+  .usa-alert--warning .usa-alert__body {
+    background-color: var(--color-warning-bg);
+  }
+  .usa-alert--error .usa-alert__body {
+    background-color: var(--color-error-bg);
+  }
+  .usa-alert--success .usa-alert__body {
+    background-color: var(--color-success-bg);
+  }
+  .usa-alert--emergency .usa-alert__body {
+    background-color: var(--color-error);
+    color: var(--color-action-on);
+  }
+  .usa-alert--emergency .usa-alert__body .usa-link {
+    color: var(--color-action-on);
+  }
+  .usa-alert__heading {
+    font-family: var(--design-font-heading);
+  }
+  @supports ((-webkit-mask: url()) or (mask: url())) {
+    .usa-alert__body::before {
+      background-color: var(--color-text);
+    }
+    .usa-alert--emergency .usa-alert__body::before {
+      background-color: var(--color-action-on);
+    }
+  }
+
+  /* Tags and the small tag in a collection item. */
+  .usa-tag {
+    background-color: var(--uswds-base-dark);
+    border-radius: calc(var(--radius) / 2);
+    color: var(--uswds-white);
+  }
+  .usa-collection__meta-item.usa-tag {
+    background-color: var(--uswds-base-lighter);
+    color: var(--color-text);
+  }
+  .usa-collection__heading {
+    font-family: var(--design-font-heading);
+  }
+
+  /* Form fields, their labels, hints and error messages. A field edge is the control-edge color; an invalid field and its group turn to the error color. */
+  .usa-input,
+  .usa-input-group,
+  .usa-select,
+  .usa-textarea {
+    border-color: var(--color-border-input);
+    color: var(--color-text);
+  }
+  .usa-input--error {
+    border-color: var(--color-error);
+  }
+  .usa-input:is(:disabled, [aria-disabled='true']),
+  .usa-select:is(:disabled, [aria-disabled='true']),
+  .usa-textarea:is(:disabled, [aria-disabled='true']) {
+    -webkit-text-fill-color: var(--color-text-muted);
+    background-color: var(--color-border);
+    color: var(--color-text-muted);
+  }
+  .usa-input-group
+    input:is(:disabled, [aria-disabled='true'])
+    + .usa-input-suffix,
+  .usa-input-prefix:has(+ input:is(:disabled, [aria-disabled='true'])) {
+    background-color: var(--color-border);
+    color: var(--color-text-muted);
+  }
+  .usa-input-prefix,
+  .usa-input-suffix,
+  .usa-hint {
+    color: var(--color-text-muted);
+  }
+  .usa-error-message {
+    color: var(--color-error);
+  }
+  .usa-form-group--error {
+    border-left-color: var(--color-error);
+  }
+
+  /* Radio buttons and radio tiles. The ring and dot use the text and action colors; the focus ring is the theme focus color. */
+  .usa-radio {
+    background: var(--color-surface);
+  }
+  .usa-radio__label {
+    color: var(--color-text);
+  }
+  .usa-radio__label::before {
+    background: var(--color-surface);
+    box-shadow: 0 0 0 2px var(--color-text);
+  }
+  .usa-radio__input:checked + [class*='__label']::before {
+    background-color: var(--color-action);
+    box-shadow:
+      0 0 0 2px var(--color-action),
+      inset 0 0 0 2px var(--color-surface);
+  }
+  .usa-radio__input:focus + [class*='__label']::before {
+    outline-color: var(--color-focus);
+  }
+  .usa-radio__input:is(:disabled, [aria-disabled='true']) + [class*='__label'] {
+    color: var(--bridge-disabled-text);
+  }
+  .usa-radio__input:is(:disabled, [aria-disabled='true'])
+    + [class*='__label']::before {
+    background-color: var(--color-surface);
+    box-shadow: 0 0 0 2px var(--bridge-disabled-text);
+  }
+  .usa-radio__input:checked:is(:disabled, [aria-disabled='true'])
+    + [class*='__label']::before {
+    background-color: var(--bridge-disabled-text);
+    box-shadow:
+      0 0 0 2px var(--bridge-disabled-text),
+      inset 0 0 0 2px var(--color-surface);
+  }
+  /* A checked radio prints as a filled dot: the screen ring and dot are a shadow, and USWDS swaps it for a filled one in print. */
+  @media print {
+    .usa-radio__input:checked + [class*='__label']::before {
+      box-shadow:
+        inset 0 0 0 2px var(--color-surface),
+        inset 0 0 0 1rem var(--color-action),
+        0 0 0 2px var(--color-action);
+    }
+  }
+  .usa-radio__input--tile + [class*='__label'] {
+    background-color: var(--color-surface);
+    border-color: var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text);
+  }
+  .usa-radio__input--tile:checked + [class*='__label'] {
+    background-color: color-mix(in srgb, var(--color-action) 10%, transparent);
+    border-color: var(--color-action);
+  }
+  .usa-radio__input--tile:is(:disabled, [aria-disabled='true'])
+    + [class*='__label'] {
+    border-color: var(--uswds-base-lighter);
+  }
+  .usa-radio__input--tile:is(:disabled, [aria-disabled='true']):checked
+    + [class*='__label'] {
+    background-color: var(--color-surface);
+  }
+
+  /* Tables: header cells, body cells and the lines between rows, also when each row stacks into a block on a phone. */
+  .usa-table {
+    color: var(--color-text);
+  }
+  .usa-table th,
+  .usa-table thead td,
+  .usa-table tfoot td {
+    background-color: var(--uswds-base-lighter);
+    color: var(--color-text);
+  }
+  .usa-table td {
+    background-color: var(--color-surface);
+  }
+  .usa-table td,
+  .usa-table th {
+    border-color: var(--color-text);
+  }
+  .usa-table--borderless th,
+  .usa-table--borderless thead td,
+  .usa-table--borderless tfoot td {
+    background-color: var(--color-surface);
+  }
+  .usa-table--borderless tbody th[scope='row'] {
+    border-top-color: var(--color-text);
+  }
+  @media all and (max-width: 29.99em) {
+    .usa-table--stacked th {
+      background-color: var(--color-surface);
+    }
+    .usa-table--stacked tr {
+      border-bottom-color: var(--color-text);
+    }
+    .usa-table--stacked tr:first-child td:first-child,
+    .usa-table--stacked tr:first-child th:first-child {
+      border-top-color: var(--color-text);
+    }
+  }
+
+  /* Pagination. The open page is a solid block in the text color. */
+  .usa-pagination {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+  .usa-pagination__link,
+  .usa-pagination__link:visited {
+    color: var(--color-action);
+  }
+  .usa-pagination__link:hover,
+  .usa-pagination__link:focus,
+  .usa-pagination__link:active {
+    color: var(--color-action-hover);
+  }
+  .usa-pagination__button {
+    border-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+    border-radius: var(--radius);
+    color: var(--color-action);
+  }
+  .usa-pagination__button:hover,
+  .usa-pagination__button:focus,
+  .usa-pagination__button:active {
+    border-color: var(--color-action-hover);
+    color: var(--color-action-hover);
+  }
+  .usa-pagination .usa-current,
+  .usa-pagination .usa-current:hover,
+  .usa-pagination .usa-current:focus,
+  .usa-pagination .usa-current:active {
+    background-color: var(--color-text);
+    border-color: transparent;
+    color: var(--color-surface);
+  }
+
+  /* Summary box and process list. */
+  .usa-summary-box {
+    background-color: var(--color-info-bg);
+    border-color: color-mix(
+      in srgb,
+      var(--color-info) 40%,
+      var(--color-info-bg)
+    );
+    border-radius: var(--radius);
+    color: var(--color-text);
+  }
+  .usa-summary-box__heading {
+    font-family: var(--design-font-heading);
+  }
+  .usa-process-list__item {
+    border-left-color: var(--color-action-soft);
+  }
+  .usa-process-list__item:last-child {
+    border-left-color: transparent;
+  }
+  .usa-process-list__item::before {
+    background-color: var(--color-surface);
+    border-color: var(--color-text);
+    box-shadow: 0 0 0 0.25rem var(--color-surface);
+    color: var(--color-text);
+  }
+  .usa-process-list__heading {
+    color: var(--color-text);
+    font-family: var(--design-font-heading);
+  }
+
+  /* Step indicator in its small-counter form: finished steps in the pressed action color, the open step in the action color. */
+  .usa-step-indicator {
+    background-color: var(--color-surface);
+  }
+  .usa-step-indicator__heading {
+    color: var(--color-text);
+    font-family: var(--design-font-heading);
+  }
+  .usa-step-indicator__total-steps {
+    color: var(--color-action);
+  }
+  .usa-step-indicator__current-step {
+    background-color: var(--color-action);
+    color: var(--color-action-on);
+  }
+  .usa-step-indicator__segment::after {
+    background-color: var(--bridge-neutral);
+  }
+  .usa-step-indicator__segment--complete::after {
+    background-color: var(--uswds-primary-darker);
+  }
+  .usa-step-indicator__segment--current::after {
+    background-color: var(--color-action);
+  }
+  .usa-step-indicator__segment-label {
+    color: var(--uswds-base-dark);
+  }
+  .usa-step-indicator__segment--complete .usa-step-indicator__segment-label {
+    color: var(--uswds-primary-darker);
+  }
+  .usa-step-indicator__segment--current .usa-step-indicator__segment-label {
+    color: var(--color-action);
+  }
+  .usa-step-indicator--counters-sm .usa-step-indicator__segment::before {
+    background-color: var(--color-surface);
+    box-shadow:
+      inset 0 0 0 0.25rem var(--bridge-neutral),
+      0 0 0 0.25rem var(--color-surface);
+    color: var(--uswds-base-dark);
+  }
+  .usa-step-indicator--counters-sm
+    .usa-step-indicator__segment--complete::before {
+    background-color: var(--uswds-primary-darker);
+    box-shadow: 0 0 0 0.25rem var(--color-surface);
+    color: var(--color-action-on);
+  }
+  .usa-step-indicator--counters-sm
+    .usa-step-indicator__segment--current::before {
+    background-color: var(--color-action);
+    box-shadow: 0 0 0 0.25rem var(--color-surface);
+    color: var(--color-action-on);
+  }
+
+  /* Prose: headings inside a prose block use the theme heading font, as headings elsewhere do. */
+  .usa-prose > :is(h1, h2, h3, h4, h5) {
+    font-family: var(--design-font-heading);
+  }
+}

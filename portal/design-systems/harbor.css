@@ -97,6 +97,7 @@
   --color-rail-current-text: #173e3c;
   --color-rail-current-focus: #93400f;
   --color-note-border: #b08d3f;
+  --color-link-visited: #6a3d7c;
   --color-featured-end: #1f4d4a;
   --color-featured-border: #285453;
   --color-featured-subtitle: #d2e0d9;
@@ -109,9 +110,7 @@
 }
 
 :root[data-design-system='harbor'] :is(input, textarea, select) {
-  border-color: var(--color-border-input);
   border-radius: var(--radius);
-  color: var(--color-text);
 }
 
 :root[data-design-system='harbor'] :is(input, textarea, select):focus,
@@ -121,30 +120,9 @@
   outline-offset: 2px;
 }
 
-:root[data-design-system='harbor']
-  :is(.usa-button, button[class*='bg-primary']) {
+:root[data-design-system='harbor'] button[class*='bg-primary'] {
   border-radius: var(--radius);
   font-weight: 700;
-}
-
-:root[data-design-system='harbor']
-  .usa-button:not(
-    .usa-button--unstyled,
-    .usa-button--outline,
-    .usa-button--secondary,
-    .usa-button--accent-cool,
-    .usa-button--accent-warm,
-    .usa-button--base,
-    .usa-button--inverse,
-    :disabled,
-    [aria-disabled='true']
-  ) {
-  background-color: var(--color-action);
-  color: var(--color-action-on);
-}
-
-:root[data-design-system='harbor'] :is(.usa-link, .usa-button--unstyled) {
-  color: var(--color-action);
 }
 
 /* Staff workspace: a deep harbor rail against a pale chart-table canvas. */
