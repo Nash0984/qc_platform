@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, Federal upload files waiting for approval, supervisory review, cases with no reviewer, late cases, QA reviews, rule changes and cases due soon.
+ * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, Federal upload files waiting for approval, supervisory review, cases with no reviewer, late cases, QA reviews, rule changes, rules that ended with no later version, and cases due soon.
  * @module lib/next_step
  * @remarks
  * Data handled: a household head name, review number and a supervisor's return comment, as already sent to the signed-in person.
- * Access: none - pure computation over lists the caller already read. Each step needs the permission named in its branch (case:work:assigned, transmit:approve, case:clear, case:assign, sample:manage); the server checks every list.
+ * Access: none - pure computation over lists the caller already read. Each step needs the permission named in its branch (case:work:assigned, transmit:approve, case:clear, case:assign, sample:manage, param:propose); the server checks every list.
  */
 import {
   prioritizeReviewerTasks,
@@ -68,6 +68,8 @@ export interface NextStepData {
   unassigned?: number;
   /** Federal upload files made and not yet approved. Leave it out where the page does not read them. */
   uploadWaiting?: number;
+  /** Rules that ended with no later version (lib/policy_start `lapsedRules`). Leave it out where the page does not read the rule list. */
+  rulesLapsed?: number;
 }
 
 export interface Step {
@@ -167,6 +169,13 @@ export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
       text: `${d.ruleChanges} rule ${d.ruleChanges === 1 ? 'change is' : 'changes are'} waiting for a decision`,
       why: 'Each change needs a reason and a source before it takes effect.',
       label: 'Open rule changes',
+      to: '/rules?tab=changes',
+    };
+  if (has('param:propose') && d.rulesLapsed)
+    return {
+      text: `${plural(d.rulesLapsed, 'rule')} ended with no later version`,
+      why: 'Check the source of each one. If the rule still applies, propose a new version.',
+      label: 'Open rules and sources',
       to: '/rules',
     };
   if (d.canCases && soon)
