@@ -8,7 +8,7 @@
  * @remarks
  * When explicitly configured, solo software-owner role-grant decisions are a single-actor exception recorded in the request row and audit log; they are not independent approval.
  * Data handled: Email, display name, password, TOTP seed, session and API tokens, the reason given for a sign-in reset or a role request decision, and each role request's role set at sending (roles_at_request). Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, session tokens and API keys stored as SHA-256 hashes.
- * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. The same role sent twice counts once. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests. Deciding one is gate HG-14: its required role (security manager), a fresh second factor (auth.mfa.stepUpMinutes), no user:admin, and someone other than the requester and the person (NIST 800-53 AC-5). Approval is refused when the account's roles differ from roles_at_request, read before and again under the account row lock; when the requester is no longer an active administrator; and for the break-glass account. A role change replaces the account's roles with the set sent; a request keeps that whole set, and approval replaces the roles with it, never leaving fewer than two people to receive security notices or no active holder of HG-14's role. While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off or on, closes the request. A turned-off account with a privileged role is turned back on only by approving a request sent while it is off, in the same transaction as the decision; enableAccount checks this under the account row lock, and one with no privileged role turns on in one step. An account made with only privileged roles is created turned off until approval. One request waits per account. A hand role change that removes HG-14's role from its last active holder is refused, under a per-agency advisory lock; turning that account off is always allowed and its audit row says lastDecider. Only the break-glass service makes the breakGlass.email account. Approval re-reads the break-glass, identity provider, role kind and sender checks under the account row lock. A role change never leaves fewer than two people to receive security notices. Accounts from the agency's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
+ * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. The same role sent twice counts once. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests. Deciding one is gate HG-14: its required role (security manager), a fresh second factor (auth.mfa.stepUpMinutes), no user:admin, and someone other than the requester and the person (NIST 800-53 AC-5). Approval is refused when the account's roles differ from roles_at_request, read before and again under the account row lock; when the requester is no longer an active administrator; and for the break-glass account. A role change replaces the account's roles with the set sent; a request keeps that whole set, and approval replaces the roles with it, never leaving fewer than two people to receive security notices or no active holder of HG-14's role. While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off or on, closes the request. A turned-off account with a privileged role is turned back on only by approving a request sent while it is off, in the same transaction as the decision; enableAccount checks this under the account row lock, and one with no privileged role turns on in one step. An account made with only privileged roles is created turned off until approval. One request waits per account. A hand role change that removes HG-14's role from its last active holder is refused, under a per-agency advisory lock; turning that account off is always allowed and its audit row says lastDecider. Only the break-glass service makes the breakGlass.email account. Approval re-reads the break-glass, identity provider, role kind and sender checks under the account row lock. A role change never leaves fewer than two people to receive security notices. Accounts from the agency's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account. In a training deployment with auth.sampleSignInsSkipSecondFactor on, a public sample sign-in that has no second factor and passes sampleSecondFactorSkip (domain/sample_sign_ins) reaches a full session at assurance level 1 with no second-factor time, and the audit log gets auth.sample_second_factor_skipped; step-up and human gates still refuse that session.
  */
 import {randomUUID} from 'node:crypto';
 import type {Db, Queryable} from '../db/client.js';
@@ -27,6 +27,10 @@ import {
   verifyPassword,
 } from './crypto.js';
 import {checkTotp, newTotp, qrDataUrl} from './totp.js';
+import {
+  isSkippedSampleSession,
+  sampleSecondFactorSkip,
+} from '../domain/sample_sign_ins.js';
 
 /** What a person is told when they must set their own password before anything else. The gate (routes/gate.ts) sends the same words. */
 export const PASSWORD_FIRST_MESSAGE =
@@ -1509,14 +1513,44 @@ export class AuthService {
       });
     }
     const hasMfa = await this.hasMfa(u.id);
-    const stage: 'pending' | 'enroll' = hasMfa ? 'pending' : 'enroll';
-    const s = await this.newSession(u.id, stage, ctx);
+    // A public sample sign-in with no second factor may skip enrolment in a training deployment (auth.sampleSignInsSkipSecondFactor). The session keeps no second-factor time and assurance level 1, so step-up and human gates still refuse it.
+    const skip = hasMfa
+      ? null
+      : sampleSecondFactorSkip(this.cfg, {
+          agencyId: u.agency_id,
+          email: u.email,
+          roles: await this.rolesOf(u.id),
+          kind: u.kind,
+          hasPassword: !!u.password_hash,
+          provisionedBy: u.provisioned_by,
+          idpIssuer: u.idp_issuer,
+          idpSubject: u.idp_subject,
+          scimExternalId: u.scim_external_id,
+        });
+    const skipped = !!skip?.skip;
+    const stage: 'pending' | 'enroll' | 'full' = skipped
+      ? 'full'
+      : hasMfa
+        ? 'pending'
+        : 'enroll';
+    const s = await this.newSession(u.id, stage, ctx, 1, undefined, !skipped);
     await this.audit.append({
       actorId: u.id,
       action: 'auth.password',
       outcome: 'success',
       detail: {next: stage},
     });
+    if (skip?.skip)
+      await this.audit.append({
+        actorId: u.id,
+        action: 'auth.sample_second_factor_skipped',
+        outcome: 'success',
+        detail: {
+          setting: 'auth.sampleSignInsSkipSecondFactor',
+          account: u.email,
+          reason: skip.reason,
+        },
+      });
     return {
       ...s,
       stage,
@@ -1683,6 +1717,8 @@ export class AuthService {
     ctx: Ctx,
     aal = 1,
     idpProvider?: string,
+    /** False only for a sample sign-in that skipped the second factor: the session then has no second-factor time, so step-up is refused. */
+    secondFactorDone = true,
   ) {
     const tok = token(32),
       csrf = token(16);
@@ -1700,7 +1736,7 @@ export class AuthService {
         csrf,
         ctx.ip ?? null,
         (ctx.ua ?? '').slice(0, 200),
-        stage === 'full' ? new Date() : null,
+        stage === 'full' && secondFactorDone ? new Date() : null,
         idpProvider ?? null,
         idpProvider ? new Date() : null,
       ],
@@ -1996,6 +2032,15 @@ export class AuthService {
       s.stage === 'full' ? s.aal : 1,
       mfaAt,
     );
+    if (
+      s.stage === 'full' &&
+      isSkippedSampleSession(this.cfg, {
+        email: user.email,
+        roles: principal.roles,
+        mfaAt,
+      })
+    )
+      principal.secondFactorSkipped = true;
     return {
       idHash: s.id_hash,
       userId: s.user_id,

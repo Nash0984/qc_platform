@@ -25,6 +25,7 @@ Every open work item for qc_platform: defects found outside the file being chang
 - [P7] `server/db/client.ts:256`: the embedded database (PGlite 0.5) holds about 537 MB resident with the sample cases loaded and about 700 MB while it creates a new data folder, so a 512 MB host runs the server only on a Postgres server (`DATABASE_URL`, 295 MB). Decide the sandbox host before launch. Found 2026-11-30.
 - [P7] `server/domain/sample_reset.ts` (`restore`): a visitor who clears or releases an open sample case locks it (`cases_protect_findings`, `server/db/schema.sql:468`), so the scheduled reset cannot reopen it and open work shrinks over time. Add a top-up that loads replacement open cases with new review numbers, or rebuild the sandbox database. Found 2026-11-30.
 - [P7] `server/domain/sample_reset.ts` (`restore`): rows that point at a sample case or user without a foreign key (soft ids such as alert case ids) are not removed by the reset. Found 2026-11-30.
+- [P7] `server/auth/service.ts:1515` (`login`, with `hasMfa` at `:1694`): the QC director sample sign-in (`qc_director@example.invalid`) keeps the passkey rule, so the first visitor who registers a passkey on it gives the account a second factor. Every later visitor then reaches the `pending` stage and cannot pass it, until the scheduled sample reset (`server/domain/sample_reset.ts`) removes the passkeys. Options for the owner: leave it, turn the director sign-in off in the sandbox, or reset the director's passkeys more often. Found 2026-12-01.
 
 ## Docs and copy
 

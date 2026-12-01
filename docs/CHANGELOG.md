@@ -12,6 +12,11 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-01 Sample sign-ins may skip the passkey in training
+
+- Added `auth.sampleSignInsSkipSecondFactor` (off by default). In a training deployment with `auth.localSignIn` `demo` and `auth.showSampleSignIns` on, the public QC manager, QC reviewer and policy staff sign-ins reach a full session after the password, with no passkey. The QC director keeps the passkey rule (owner decision 2026-12-01).
+- The session has assurance level 1 and no second-factor time, so step-up and human gates still refuse it. New audit action `auth.sample_second_factor_skipped`.
+
 ## 2026-11-30 Optional second-party review
 
 - Added `workflow.secondPartyReview` (off by default; FNS Handbook 310 section 154.6 makes the review optional). An agency covers every case or a fixed percent. A draw from the case id and the agency seed picks the cases as they enter Determination, so no finding, disposition or error amount can reach it.
