@@ -42,7 +42,16 @@ import {stageMarks} from '../server/domain/stages.js';
 import {assertRefusals, recordedMismatches} from './sample_reset_support.js';
 
 const TODAY = '2026-11-30';
-const training = () => apiEnv(undefined, undefined, undefined, 'training');
+/** The training agency with the passkey skip off, so the sample sign-ins get a full session with a second factor and can change their password, as the reset must undo. */
+const training = () =>
+  apiEnv(
+    c => {
+      c.auth.sampleSignInsSkipSecondFactor = false;
+    },
+    undefined,
+    undefined,
+    'training',
+  );
 type Env = Awaited<ReturnType<typeof training>>;
 /** The reset as the training settings turn it on. Each test passes it in its own copy of the settings, so a test does not depend on the shipped file. */
 const ON = {enabled: true, intervalHours: 24, atHour: 3};
