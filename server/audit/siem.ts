@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Forwards security events, including privileged role requests and break-glass use, to the agency's logging collector as JSON lines over HTTPS, retrying failed batches up to a cap. The collector must be on the deployment's outboundHosts list (X-21.1).
+ * @file Forwards security events, including privileged role requests and break-glass use, to the agency's logging collector as JSON lines over HTTPS, retrying failed batches up to a cap, and counting and reporting every dropped event and failed batch. The collector must be on the deployment's outboundHosts list (X-21.1).
  * @module audit/siem
  * @see DE-6.6 (named in this file); X-21.1
  * @remarks
@@ -16,10 +16,30 @@ import {checkOutbound} from '../outbound.js';
 const SECURITY =
   /^(auth\.|user\.|role_grant\.|breakglass\.|config\.|audit\.|session\.|rule\.|notify\.consent|call\.)/;
 
+/** What the export has lost or failed to send since it started. A non-zero `dropped` means events the audit log holds never reached the collector. */
+export interface SecurityExportStats {
+  /** Events removed from the full buffer, oldest first, before they were sent. */
+  dropped: number;
+  /** Batches the collector refused or that could not be sent. They are kept and retried. */
+  failedFlushes: number;
+  /** The message of the latest failed batch, or null. It names no event content. */
+  lastError: string | null;
+  /** When the latest failed batch happened (ISO time), or null. */
+  lastErrorAt: string | null;
+}
+
+/** A problem the export reports through `onProblem`, with the counters at that moment. */
+interface SecurityExportProblem {
+  kind: 'dropped' | 'flush_failed';
+  message: string;
+  stats: SecurityExportStats;
+}
+
 /**
  * DE-6.6: forward security events to the agency's logging system as JSON lines over HTTPS.
  * Sends who, what, when and the outcome. Never the detail field, which can hold case content.
  * Failed batches are kept (up to a cap) and retried, so a collector outage does not lose events.
+ * When the buffer is full the oldest event is dropped; the drop and each failed batch are counted and reported through `onProblem` (drops once per interval; a failed batch on every failed attempt, so an outage reports once per interval until the collector answers), and `stats()` on the returned function reads the counters.
  */
 export function startSecurityExport(
   audit: Audit,
@@ -31,8 +51,10 @@ export function startSecurityExport(
     fetchFn?: typeof fetch;
     /** X-21.1: the deployment's outboundHosts; the collector must be on it. */
     outboundHosts: readonly string[];
+    /** Called for a failed batch and for events dropped since the last report. The server logs it. A callback that throws does not stop the export. */
+    onProblem?: (p: SecurityExportProblem) => void;
   },
-): () => void {
+): (() => void) & {stats: () => SecurityExportStats} {
   if (!opts.url.startsWith('https://'))
     throw new Error(
       'The security event collector address must start with https://',
@@ -40,6 +62,20 @@ export function startSecurityExport(
   checkOutbound(opts.url, opts.outboundHosts);
   const buf: object[] = [];
   const cap = opts.maxBuffer ?? 10_000;
+  const counters: SecurityExportStats = {
+    dropped: 0,
+    failedFlushes: 0,
+    lastError: null,
+    lastErrorAt: null,
+  };
+  let reportedDropped = 0;
+  const report = (kind: SecurityExportProblem['kind'], message: string) => {
+    try {
+      opts.onProblem?.({kind, message, stats: {...counters}});
+    } catch {
+      // A failing report must not stop the export; the counters still hold the facts.
+    }
+  };
   audit.subscribe(r => {
     if (!(
       r.outcome === 'deny' ||
@@ -47,7 +83,10 @@ export function startSecurityExport(
       SECURITY.test(r.action)
     ))
       return;
-    if (buf.length >= cap) buf.shift();
+    if (buf.length >= cap) {
+      buf.shift();
+      counters.dropped++;
+    }
     buf.push({
       ts: r.ts,
       actor: r.actor,
@@ -60,6 +99,14 @@ export function startSecurityExport(
   });
   const f = opts.fetchFn ?? fetch;
   const flush = async () => {
+    if (counters.dropped > reportedDropped) {
+      const n = counters.dropped - reportedDropped;
+      reportedDropped = counters.dropped;
+      report(
+        'dropped',
+        `${n} security event${n === 1 ? ' was' : 's were'} dropped because the buffer was full (${cap} events).`,
+      );
+    }
     if (!buf.length) return;
     const batch = buf.splice(0, 200);
     try {
@@ -73,14 +120,20 @@ export function startSecurityExport(
         body: batch.map(e => JSON.stringify(e)).join('\n'),
       });
       if (!res.ok) throw new Error(`collector answered ${res.status}`);
-    } catch {
+    } catch (e) {
       buf.unshift(...batch);
+      const message = e instanceof Error ? e.message : String(e);
+      counters.failedFlushes++;
+      counters.lastError = message;
+      counters.lastErrorAt = new Date().toISOString();
+      report('flush_failed', message);
     }
   };
   const t = setInterval(() => {
     void flush();
   }, opts.intervalMs ?? 10_000);
-  return () => {
+  const stop = () => {
     clearInterval(t);
   };
+  return Object.assign(stop, {stats: () => ({...counters})});
 }
