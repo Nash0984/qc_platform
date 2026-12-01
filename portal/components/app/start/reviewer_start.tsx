@@ -12,7 +12,6 @@ import {
   S,
   has,
   hasAny,
-  fmtD,
   marks,
   dueSoonDays,
   isDueSoon,
@@ -25,9 +24,6 @@ import {plural} from '@/lib/terms';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
-  Chip,
-  CaseRow,
-  DueChip,
   Empty,
   ErrorBox,
   Loading,
@@ -41,7 +37,8 @@ import {RoleResponsibilities} from '@/components/app/role_responsibilities';
 import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
 import {nextStep} from '@/lib/next_step';
 import type {ReviewerTask} from '@/lib/reviewer_tasks';
-import {firstCases, isReturned, myOpenCases} from '@/lib/reviewer_start';
+import {firstCases, moreNotShown, myOpenCases} from '@/lib/reviewer_start';
+import {StartCaseRow} from '@/components/app/start/case_row';
 
 export function ReviewerStart({go}: {go: (to: string) => void}) {
   const cases = useApi<Case[]>(canCases() ? '/api/cases' : null);
@@ -123,33 +120,14 @@ export function ReviewerStart({go}: {go: (to: string) => void}) {
             <ul className="divide-y">
               {shown.map(c => (
                 <li key={c.id}>
-                  <CaseRow onOpen={() => go(`/case/${c.id}?from=workspace`)}>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{c.head}</div>
-                      <div className="mono text-xs text-muted-foreground">
-                        {c.reviewNo} · {c.stageName} ·{' '}
-                        <span className="whitespace-nowrap">
-                          due {fmtD(c.due)}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        {isReturned(c) && <Chip tone="warn">Returned</Chip>}
-                        <DueChip due={c.due} stage={c.stage} />
-                      </div>
-                      {isReturned(c) && (
-                        <div className="mt-1 text-sm">
-                          Supervisor comment: {c.returnComment}
-                        </div>
-                      )}
-                    </div>
-                  </CaseRow>
+                  <StartCaseRow c={c} go={go} />
                 </li>
               ))}
             </ul>
           )}
           {more > 0 && (
             <p className="mt-3 mb-0 text-sm text-muted-foreground">
-              {plural(more, 'more case')} not shown.
+              {moreNotShown(more)}.
             </p>
           )}
         </Panel>

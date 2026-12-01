@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, supervisory review, late cases, QA reviews, rule changes and cases due soon.
+ * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, supervisory review, cases with no reviewer, late cases, QA reviews, rule changes and cases due soon.
  * @module lib/next_step
  * @remarks
  * Data handled: a household head name, review number and a supervisor's return comment, as already sent to the signed-in person.
- * Access: none - pure computation over lists the caller already read. Each step needs the permission named in its branch (case:work:assigned, case:clear, sample:manage); the server checks every list.
+ * Access: none - pure computation over lists the caller already read. Each step needs the permission named in its branch (case:work:assigned, case:clear, case:assign, sample:manage); the server checks every list.
  */
 import {
   prioritizeReviewerTasks,
@@ -64,6 +64,8 @@ export interface NextStepData {
   canCases: boolean;
   /** Rule changes waiting for a decision. */
   ruleChanges: number;
+  /** Cases with no reviewer yet. All supervisors share this pool. Leave it out where the page does not read them. */
+  unassigned?: number;
 }
 
 export interface Step {
@@ -129,6 +131,13 @@ export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
       why: `A supervisor must clear each case before it goes in the ${env.uploadFile}.`,
       label: `Open ${env.reviewStage}`,
       to: '/review',
+    };
+  if (has('case:assign') && d.unassigned)
+    return {
+      text: `${d.unassigned} ${d.unassigned === 1 ? 'case has' : 'cases have'} no reviewer`,
+      why: 'Assign each case to a reviewer so the work can start. All supervisors share these cases.',
+      label: 'Assign cases',
+      to: '/cases',
     };
   if (late)
     return {
