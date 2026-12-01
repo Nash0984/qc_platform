@@ -111,7 +111,7 @@ test('the sample sign-ins: the training agency lists them, other agencies do not
     assert.equal(loadStateConfig(state).auth.showSampleSignIns, false, state);
   const on = loadStateConfig('training');
   const mentions = (c: AgencyConfig) =>
-    validateInvariants(c).filter(m => m.includes('showSampleSignIns'));
+    validateInvariants(c).filter(m => m.startsWith('auth.showSampleSignIns'));
   assert.deepEqual(mentions(on), []);
   assert.equal(mentions({...on, environment: 'production'}).length, 1);
   const noDemo = structuredClone(on);

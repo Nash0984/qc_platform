@@ -316,7 +316,7 @@ A visitor who arrives during a reset sees "The sample data is being reset. This 
 **Turn it on.**
 
 1. Add the `sampleReset` block above to the agency's settings. The training agency already has it.
-2. Set `QCP_SCHEDULER=1` on the host. The timer runs only with it. It also starts the other background timers that the server runs with that setting. `npm run training:start` sets it, because a training deployment runs on one server.
+2. Set `QCP_SCHEDULER=1` on the host. The timer runs only with it. It also starts the other background timers that the server runs with that setting. `npm run training:start` sets it, because a training deployment runs on one server. It also sets `NOTIFY_ALLOW_CONSOLE=1`, so the household notice timer saves its messages and sends none. Without it, the timer logs an error every minute that the `console` notification provider is not registered, because the shared settings name the `console` provider.
 3. Run `npm run db:migrate` as the migration login. Migration 025 adds the two tables.
 4. A database that the loader fills after this change records its state on its own.
 5. A database loaded before this change has no recording. When the reset is on, the next start of `npm run sandbox:load` records it and prints "Recorded ... sample rows". It refuses when any user other than the loader's accounts exists, such as the owner account. Then it prints why, records nothing and lets the server start. If the owner account already exists, load a new database instead. `npm run sandbox:load -- --record-current` records by hand, and refuses when a state is already recorded.

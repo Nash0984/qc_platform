@@ -12,6 +12,10 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-01 The training server saves household messages and sends none
+
+- `npm run training:start` sets `NOTIFY_ALLOW_CONSOLE=1`. Since it also sets `QCP_SCHEDULER=1`, the household notice timer runs, and the shared settings name the `console` provider, which records messages only. Without the switch, the timer logged an error every minute that the `console` provider is not registered.
+
 ## 2026-12-01 The training agency skips the passkey for its sample sign-ins
 
 - `settings/agencies/training/deployment.json` turns on `auth.sampleSignInsSkipSecondFactor`, so visitors of the public sandbox reach the QC manager, QC reviewer and policy staff screens without a passkey.
