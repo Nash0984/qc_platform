@@ -1802,8 +1802,9 @@ export class CaseService {
     if (k === 'file_assembly') items.push(...fileAssemblyItems(d));
     if (k === 'supervisory_review')
       items.push({
-        ok: false,
-        text: 'Waiting for a supervisor to clear it (supervisory review)',
+        ok: true,
+        note: true,
+        text: 'Waiting for a supervisor to clear it (supervisory review).',
       });
     if (k === 'cleared')
       items.push({

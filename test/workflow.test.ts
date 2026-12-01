@@ -224,7 +224,7 @@ test('full review: reviewer completes, supervisor clears in supervisory review, 
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test('a cleared case lists what happens next as a note, not as a task, and earlier steps list no notes', async () => {
+test('supervisory review and cleared list what happens next as a note, not as a task, and earlier steps list no notes', async () => {
   const w = await world();
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
@@ -243,13 +243,19 @@ test('a cleared case lists what happens next as a note, not as a task, and earli
     before.gate.items,
     [
       {
-        ok: false,
-        text: 'Waiting for a supervisor to clear it (supervisory review)',
+        ok: true,
+        note: true,
+        text: 'Waiting for a supervisor to clear it (supervisory review).',
       },
     ],
-    'the step before clearing is unchanged',
+    'supervisory review lists what happens next as a note, not a task',
   );
   assert.equal(before.gate.ok, false);
+  assert.equal(
+    before.gate.items.filter(i => !i.ok && !i.note).length,
+    0,
+    'no open task at supervisory review',
+  );
   await svc.clearance(sup, done.summary.id, {decision: 'cleared'});
   const after = await svc.get(sup, done.summary.id);
   assert.equal(after.summary.stageName, 'Cleared');
