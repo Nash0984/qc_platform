@@ -322,6 +322,8 @@ export const AgencyConfigSchema = z.object({
     localSignIn: z
       .enum(['off', 'break_glass_only', 'demo'])
       .default('break_glass_only'),
+    /** Lists the public sample sign-ins and their shared password on the sign-in page (domain/sample_sign_ins), so a visitor of a public sandbox can sign in. Off by default. Allowed only with localSignIn "demo" in a test or training deployment. No federal rule sets this. */
+    showSampleSignIns: z.boolean().default(false),
     password: z.object({
       minLength: z.number(),
       denyCommon: z.boolean(),
@@ -824,6 +826,13 @@ export function validateInvariants(c: AgencyConfig): string[] {
   if (c.auth.localSignIn === 'demo' && c.environment === 'production')
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
+    );
+  if (
+    c.auth.showSampleSignIns &&
+    (c.environment === 'production' || c.auth.localSignIn !== 'demo')
+  )
+    errs.push(
+      'auth.showSampleSignIns prints a shared password on the sign-in page; use it only with auth.localSignIn "demo" in a test or training deployment',
     );
   for (const p of [...c.auth.oidc.providers, ...c.auth.saml.providers])
     if (

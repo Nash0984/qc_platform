@@ -15,13 +15,15 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {
-  DEMO_PASSWORD,
-  DEMO_SIGN_INS,
   SandboxRefused,
   assertSandboxAllowed,
   loadSampleCases,
   plannedCaseCount,
 } from '../scripts/load_sample_cases.js';
+import {
+  DEMO_PASSWORD,
+  DEMO_SIGN_INS,
+} from '../server/domain/sample_sign_ins.js';
 import {checkPasswordPolicy} from '../server/auth/crypto.js';
 import {
   checkLegalFloor,
