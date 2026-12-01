@@ -57,7 +57,7 @@
     "preview:clamav:start": "bash scripts/start-preview-with-clamav.sh",
     "preview:clamav:proxy": "tsx scripts/preview_clamav_tls_proxy.ts",
     "preview:clamav:verify": "bash scripts/verify-preview-clamav.sh",
-    "training:start": "QCP_STATE=training QCP_DB_DIR=data/training-pgdata QCP_ALLOW_DEV_KEY=1 QCP_SCHEDULER=1 tsx server/server.ts",
+    "training:start": "QCP_STATE=training QCP_DB_DIR=data/training-pgdata QCP_ALLOW_DEV_KEY=1 QCP_SCHEDULER=1 NOTIFY_ALLOW_CONSOLE=1 tsx server/server.ts",
     "sandbox:load": "QCP_STATE=training QCP_DB_DIR=data/training-pgdata QCP_ALLOW_DEV_KEY=1 tsx scripts/load_sample_cases.ts",
     "sandbox:reset": "QCP_STATE=training QCP_DB_DIR=data/training-pgdata QCP_ALLOW_DEV_KEY=1 tsx scripts/reset_sample_cases.ts",
     "keycloak:start": "docker compose -f dev/keycloak/compose.yml up",
