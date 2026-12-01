@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, supervisory review, cases with no reviewer, late cases, QA reviews, rule changes and cases due soon.
+ * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, Federal upload files waiting for approval, supervisory review, cases with no reviewer, late cases, QA reviews, rule changes and cases due soon.
  * @module lib/next_step
  * @remarks
  * Data handled: a household head name, review number and a supervisor's return comment, as already sent to the signed-in person.
- * Access: none - pure computation over lists the caller already read. Each step needs the permission named in its branch (case:work:assigned, case:clear, case:assign, sample:manage); the server checks every list.
+ * Access: none - pure computation over lists the caller already read. Each step needs the permission named in its branch (case:work:assigned, transmit:approve, case:clear, case:assign, sample:manage); the server checks every list.
  */
 import {
   prioritizeReviewerTasks,
@@ -66,6 +66,8 @@ export interface NextStepData {
   ruleChanges: number;
   /** Cases with no reviewer yet. All supervisors share this pool. Leave it out where the page does not read them. */
   unassigned?: number;
+  /** Federal upload files made and not yet approved. Leave it out where the page does not read them. */
+  uploadWaiting?: number;
 }
 
 export interface Step {
@@ -124,6 +126,13 @@ export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
           : 'An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.',
       label: 'Open security notices',
       to: '/security-notices',
+    };
+  if (has('transmit:approve') && d.uploadWaiting)
+    return {
+      text: `${d.uploadWaiting} ${env.uploadFile}${d.uploadWaiting === 1 ? ' is' : 's are'} waiting for approval`,
+      why: 'Check each file, then approve it. You cannot approve a file that holds a case you cleared yourself.',
+      label: `Open ${env.uploadFile}`,
+      to: '/transmittal',
     };
   if (has('case:clear') && waiting)
     return {

@@ -341,3 +341,14 @@ The owner wants one design system on every screen: USWDS 3 as the one component 
 
 - [P4] 2026-11-30: the security export counters (`stats()` in `server/audit/siem.ts`) and `Audit.listenerFailures` reach only the server log. No ops route or `ops:read` status shows them. Adding a field to `GET /api/ops/status` changes `openapi.json` and needs the owner's approval of the field name.
 - [P4] 2026-11-30: `server/audit/siem.ts` `flush` puts a failed batch back with `buf.unshift`, so the buffer can hold up to 200 events above `maxBuffer` until later events push the oldest out one by one. Those drops are counted.
+
+## Found while adding the director start page (2026-12-01)
+
+- [P2] `server/routes/analytics.ts:84-98`: `/api/reports/error-rate-forecast` does not send the case count of the pooled window the method used, so the start page can show only the finished reviews in the months it charts, not the cases behind the forecast range. Add `windowCases` to the reply and show it.
+- [P2] `server/routes/analytics.ts:38`: `/api/analytics` has no `releasedOnly` option, so the director's error elements count finished reviews not yet sent to the Federal office, while the monthly chart counts only sent ones. Add a query option, then read it on the start page.
+- [P2] `portal/pages/payment_rate.tsx:45` (`fy0`): works out the federal fiscal year again. `fiscalYearOn` in `portal/lib/rates.ts` does it once and has a test. Move the page to it. (`manage.tsx` is moved already.)
+- [P2] `portal/pages/payment_rate.tsx:49` (`pct`) and `:413-436` (the rate tiles): the same rate words and the same "No rate yet" logic as `formatRate` (`portal/lib/rates.ts`) and `paymentRateView` (`portal/lib/director_start.ts`). Move the page to both.
+- [P2] The director start page has no per-office or per-month error element chart, and no chart of the dollar error rate by month: `/api/reports/review-results` sends `dollarErrorRatePct` by month, which the page does not draw.
+- [P3] `.semaphore/semaphore.yml`: no job runs `npm run test:director-ui`. Add it with the manager and reviewer start page jobs.
+- [P3] `server/domain/cases.ts:4284-4291` (`listTransmittals`): the list sends no case ids and no `cleared_by`, so the director start page cannot leave out a Federal upload file that holds a case the director cleared (SOD-3, refused at `:4179`). The next step "N Federal upload files are waiting for approval" can then show for a file only another person may approve. Send a `canApprove` flag from the server, then read it in `portal/lib/next_step.ts:130`.
+- [P3] `portal/components/app/start/director_start.tsx` (`PaymentRateSection`): with no published jurisdiction rate for any year (a deployment with no `brand.jurisdictionId`), the page asks `/api/payment-error-rate` for 3 earlier years on every load. Add the newest published year to the reply of `/api/payment-error-rate`, or read it from `settings/data/snap-state-error-rates.json` through a route.

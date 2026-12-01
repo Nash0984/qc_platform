@@ -11,6 +11,7 @@
  */
 import type {FeatureSet} from './second_look_features.js';
 import {secondLookIndexed, type RuleIndex} from './second_look_rules.js';
+import {wilson, type Interval} from '../../shared/wilson.js';
 
 /** A sampled case as it stood at certification, with its final QC result. Only random-sample cases may be used as labels (cases sent for extra review by the screen never are). */
 export interface LabelledCase {
@@ -30,30 +31,7 @@ export interface LabelledCase {
   errorDirection?: 'over' | 'under' | 'ineligible';
 }
 
-export interface Interval {
-  estimate: number | null;
-  low: number | null;
-  high: number | null;
-  n: number;
-}
-
-/** Wilson score interval for k of n (z = 1.96, 95 percent). With n = 0 every figure is null: no data is never a zero. */
-export function wilson(k: number, n: number, z = 1.96): Interval {
-  if (!Number.isInteger(k) || !Number.isInteger(n) || n < 0 || k < 0 || k > n)
-    throw new RangeError('wilson needs 0 <= k <= n, both whole numbers');
-  if (n === 0) return {estimate: null, low: null, high: null, n: 0};
-  const p = k / n;
-  const z2 = z * z;
-  const centre = (p + z2 / (2 * n)) / (1 + z2 / n);
-  const half =
-    (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / (1 + z2 / n);
-  return {
-    estimate: p,
-    low: Math.max(0, centre - half),
-    high: Math.min(1, centre + half),
-    n,
-  };
-}
+export {wilson, type Interval};
 
 export interface BacktestResult {
   nCases: number;
