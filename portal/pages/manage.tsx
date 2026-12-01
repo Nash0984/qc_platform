@@ -64,6 +64,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {toast} from 'sonner';
+import {UPLOAD_STATUS} from '@/lib/status_labels';
+import {fiscalYearOn} from '@/lib/rates';
 
 export function Unit() {
   const co = useApi<
@@ -147,18 +149,6 @@ export function Unit() {
   );
 }
 
-/** The federal fiscal year starts October 1 of the year before its number. */
-const thisFy = () => {
-  const [y, m] = todayYmd().split('-').map(Number);
-  return y + (m >= 10 ? 1 : 0);
-};
-const STATUS: Record<string, string> = {
-  drafted: 'Waiting for approval',
-  approved: 'Approved · not recorded as sent',
-  released: 'Recorded as sent',
-  withdrawn: 'Withdrawn because a case in it was reopened',
-};
-
 export function Transmit() {
   const {data, error, loading, reload} = useApi<
     {
@@ -170,7 +160,7 @@ export function Transmit() {
     }[]
   >('/api/transmittals');
   const stepUp = useStepUp();
-  const [fy, setFy] = useState(String(thisFy()));
+  const [fy, setFy] = useState(String(fiscalYearOn(todayYmd())));
   const [caseType, setCaseType] = useState('Active');
   /** The file open in the View file dialog, with the name it saves under and whether it is approved. */
   const [file, setFile] = useState<{
@@ -246,7 +236,8 @@ export function Transmit() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const stages: string[] = S.ref!.stages;
-  const years = [thisFy(), thisFy() - 1, thisFy() - 2].map(y => ({
+  const thisFy = fiscalYearOn(todayYmd());
+  const years = [thisFy, thisFy - 1, thisFy - 2].map(y => ({
     value: String(y),
     label: `FY${y}`,
   }));
@@ -334,7 +325,7 @@ export function Transmit() {
                 FY{t.fiscal_year} · {t.case_type}
               </b>
               <Chip tone={t.status === 'released' ? 'ok' : 'warn'}>
-                {STATUS[t.status] ?? t.status}
+                {UPLOAD_STATUS[t.status] ?? t.status}
               </Chip>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
