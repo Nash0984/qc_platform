@@ -1784,7 +1784,7 @@ export class CaseService {
   // ---------- gate: what must be true before the case may advance ----------
   gate(s: CaseShape, V: Variance | null) {
     const d: CaseData = s.data;
-    const items: {ok: boolean; text: string}[] = [];
+    const items: {ok: boolean; text: string; note?: boolean}[] = [];
     const k = kindAt(this.marks, s.stage);
     if (k === 'assignment')
       items.push({
@@ -1807,10 +1807,13 @@ export class CaseService {
       });
     if (k === 'cleared')
       items.push({
-        ok: false,
-        text: 'Cleared. The State QC director approves the Federal upload file for a batch of cases',
+        ok: true,
+        note: true,
+        text: 'Cleared. Next, the State QC director approves the Federal upload file for a batch of cases.',
       });
-    return {items, ok: items.length > 0 && items.every(i => i.ok)};
+    // A note says what happens next. It is not a task, so it never counts toward or against ok.
+    const tasks = items.filter(i => !i.note);
+    return {items, ok: tasks.length > 0 && tasks.every(i => i.ok)};
   }
 
   /** Determination stage checks: computation, disposition, tolerance, authorized allotment, comparisons and findings. A negative case has no benefit computation, so it is not asked to accept one. */

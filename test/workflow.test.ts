@@ -224,6 +224,54 @@ test('full review: reviewer completes, supervisor clears in supervisory review, 
   assert.equal((await w.audit.verify()).ok, true);
 });
 
+test('a cleared case lists what happens next as a note, not as a task, and earlier steps list no notes', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const early = await svc.get(rev1, mine[0].id);
+  assert.ok(early.gate.items.length > 0);
+  assert.ok(
+    early.gate.items.every(i => !('note' in i)),
+    'a step before supervisory review has no notes',
+  );
+  const done = await workCase(w, rev1, mine[1].id);
+  const before = await svc.get(sup, done.summary.id);
+  assert.equal(before.summary.stageName, 'Supervisory review');
+  assert.deepEqual(
+    before.gate.items,
+    [
+      {
+        ok: false,
+        text: 'Waiting for a supervisor to clear it (supervisory review)',
+      },
+    ],
+    'the step before clearing is unchanged',
+  );
+  assert.equal(before.gate.ok, false);
+  await svc.clearance(sup, done.summary.id, {decision: 'cleared'});
+  const after = await svc.get(sup, done.summary.id);
+  assert.equal(after.summary.stageName, 'Cleared');
+  assert.deepEqual(after.gate.items, [
+    {
+      ok: true,
+      note: true,
+      text: 'Cleared. Next, the State QC director approves the Federal upload file for a batch of cases.',
+    },
+  ]);
+  assert.equal(
+    after.gate.items.filter(i => !i.ok).length,
+    0,
+    'the note is not an open task',
+  );
+  assert.equal(
+    after.gate.ok,
+    false,
+    'a cleared case still has nothing to move on',
+  );
+});
+
 test('statewide roles see nothing before transmission and only results after; county is office-scoped; they never read case files', async () => {
   const w = await world();
   const {svc} = w;

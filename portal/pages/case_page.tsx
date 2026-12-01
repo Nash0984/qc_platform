@@ -91,6 +91,7 @@ import {
 } from '@/components/ui/select';
 import {cn} from '@/lib/utils';
 import {merge3} from '@/lib/save_merge';
+import {gateItemLabel, isOpenTask, type GateItem} from '@/lib/gate_items';
 import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
 import RegionalRecordRequests from '@/components/app/case/regional_record_requests';
 import SecondPartyReview from '@/components/app/case/second_party_review';
@@ -238,7 +239,11 @@ interface CaseRecord {
   data: CaseData;
   variance: Variance | null;
   calculationBlocked?: string | null;
-  gate: {ok: boolean; items: {ok: boolean; text: string}[]};
+  gate: {
+    ok: boolean;
+    /** A note says what happens next. It is not a task, so it has no Done or To do label. */
+    items: GateItem[];
+  };
   clearances: {
     id: number;
     decision: string;
@@ -1293,7 +1298,7 @@ export default function CasePage({
 
       {(editable ||
         s.stage >= marks().supervisory_review ||
-        C.gate.items.some(i => !i.ok)) && (
+        C.gate.items.some(isOpenTask)) && (
         <Panel
           className="mb-4"
           title={
@@ -1323,9 +1328,12 @@ export default function CasePage({
             {C.gate.items.map(i => (
               <li
                 key={i.text}
-                className={i.ok ? 'text-ok' : 'text-muted-foreground'}
+                className={
+                  i.ok && !i.note ? 'text-ok' : 'text-muted-foreground'
+                }
               >
-                {i.ok ? 'Done:' : 'To do:'} {i.text}
+                {gateItemLabel(i)}
+                {i.text}
               </li>
             ))}
           </ul>
