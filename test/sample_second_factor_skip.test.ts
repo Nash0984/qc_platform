@@ -16,6 +16,7 @@ import {loadStateConfig, validateInvariants} from '../server/config.js';
 import type {AgencyConfig} from '../server/config.js';
 import {createTestActor} from './actor_fixture.js';
 import {
+  isSkippedSampleSession,
   DEMO_PASSWORD,
   DEMO_SIGN_INS,
   sampleSecondFactorSkip,
@@ -419,4 +420,40 @@ test('a decision that needs a second step tells a skipped sample session plainly
   const d2 = e.auth.policy.canDecide(plain.principal, 'HG-2');
   assert.equal(d2.allow, false);
   assert.equal(d2.reason, 'multi-factor authentication required');
+});
+
+test('isSkippedSampleSession reads the same four settings as the sign-in check', () => {
+  const s = entry('qc_reviewer');
+  const session = {email: s.email, roles: [...s.roles], mfaAt: null};
+  const cfg = loadStateConfig('training');
+  on(cfg);
+  assert.equal(isSkippedSampleSession(cfg, session), true);
+  assert.equal(
+    isSkippedSampleSession(cfg, {...session, mfaAt: new Date()}),
+    false,
+  );
+  const changes: [string, (c: AgencyConfig) => void][] = [
+    ['setting off', c => (c.auth.sampleSignInsSkipSecondFactor = false)],
+    ['not training', c => (c.environment = 'test')],
+    ['not demo', c => (c.auth.localSignIn = 'break_glass_only')],
+    ['list hidden', c => (c.auth.showSampleSignIns = false)],
+  ];
+  for (const [name, change] of changes) {
+    const c = structuredClone(cfg);
+    change(c);
+    assert.equal(isSkippedSampleSession(c, session), false, name);
+  }
+  assert.equal(
+    isSkippedSampleSession(cfg, {...session, roles: [...s.roles, 'x']}),
+    false,
+  );
+  const d = entry('qc_director');
+  assert.equal(
+    isSkippedSampleSession(cfg, {
+      email: d.email,
+      roles: [...d.roles],
+      mfaAt: null,
+    }),
+    false,
+  );
 });
