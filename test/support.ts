@@ -305,7 +305,7 @@ type Call<J extends Jar = Jar> = (
   method: string,
   url: string,
   body?: unknown,
-) => Promise<{status: number; json: any}>;
+) => Promise<{status: number; json: unknown}>;
 /** Registers a new software passkey through the API for a session at the enroll stage, and returns it. */
 export async function enrollPasskey<J extends Jar>(
   call: Call<J>,
@@ -316,7 +316,7 @@ export async function enrollPasskey<J extends Jar>(
   const o = await call(jar, 'POST', '/api/auth/webauthn/register/options');
   assert.equal(o.status, 200, JSON.stringify(o.json));
   const v = await call(jar, 'POST', '/api/auth/webauthn/register/verify', {
-    response: key.register(o.json),
+    response: key.register(o.json as {challenge: string}),
   });
   assert.equal(v.status, 200, JSON.stringify(v.json));
   return key;
@@ -332,7 +332,7 @@ export async function usePasskey<J extends Jar>(
   assert.equal(o.status, 200, JSON.stringify(o.json));
   return (
     await call(jar, 'POST', '/api/auth/webauthn/auth/verify', {
-      response: key.assert(o.json),
+      response: key.assert(o.json as {challenge: string}),
       purpose,
     })
   ).status;
