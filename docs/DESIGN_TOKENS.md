@@ -72,6 +72,14 @@ The installed-theme test in `test/design_system_packages.test.ts` recomputes con
 Open question for Graham: the old page gave 7.71 for action-soft-text on action-soft. The hex values in `portal/index.css` give 10.90. This page uses 10.90. Please confirm that the old figure came from a value that has since changed.
 {% endhint %}
 
+## Charts
+
+Start-page charts are drawn with plain SVG and HTML in `portal/components/app/charts/`, with no chart library. A line chart with a range band and horizontal bars are the only forms used, so a library would add a dependency (and its lock file and license check) for the 466 lines of the four files in that folder (counted 2026-12-01).
+
+- Every chart color is a theme token named in `portal/components/app/charts/chart_colors.ts`: lines, dots and bars use `--color-action`, the baseline `--color-border-input`, values and axis numbers `--color-text` and `--color-text-muted`. Each pair has its WCAG 2.2 minimum there (3 to 1 for lines and bars, 4.5 to 1 for text). `test/chart_colors.test.ts` checks every pair in every installed design, and fails if a chart part holds any literal color: a hex value, a color function or a named color such as `white`.
+- Meaning never rests on color alone. A forecast is a hollow dot on a dashed line with a shaded range, each value is written as text, and every chart has a "Show as table" section with the same numbers.
+- Chart text is 14px when the chart box is at least 240px wide (the line chart is drawn no narrower than 240px). The line chart is drawn at the width of its box and thins its month labels on a phone; the bars are markup and wrap. A month with no rate leaves a gap in the line and a "No rate" row with its reason in the table.
+
 ## Shared parts
 
 `portal/components/app/bits.tsx` holds the shared parts. Each part uses a USWDS class where one exists and the tokens above.

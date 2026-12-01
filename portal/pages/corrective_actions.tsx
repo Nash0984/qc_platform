@@ -48,6 +48,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {daysText} from '@/lib/terms';
+import {PLAN_STATUS} from '@/lib/status_labels';
 import type {
   SnapPaymentEvidence,
   SnapPaymentReview,
@@ -71,14 +72,6 @@ interface Plan {
   flag: 'overdue' | 'due_soon' | null;
   moves: string[];
 }
-const STATUS: Record<string, string> = {
-  draft: 'Draft',
-  submitted: 'Waiting for approval',
-  approved: 'Approved',
-  in_progress: 'In progress',
-  closed: 'Closed',
-  withdrawn: 'Withdrawn',
-};
 const MOVE: Record<string, string> = {
   submitted: 'Send for approval',
   approved: 'Approve',
@@ -333,7 +326,7 @@ export default function CorrectiveActions() {
                     )}
                   </TableCell>
                   <TableCell>
-                    <Chip>{STATUS[p.status] ?? p.status}</Chip>
+                    <Chip>{PLAN_STATUS[p.status] ?? p.status}</Chip>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
@@ -477,7 +470,7 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
               }
           : undefined,
       });
-      toast.success(`${p.title}: ${STATUS[to].toLowerCase()}`);
+      toast.success(`${p.title}: ${PLAN_STATUS[to].toLowerCase()}`);
       onClose(true);
     } catch (e) {
       setErr((e as Error).message);
@@ -751,9 +744,9 @@ function History({p, onClose}: {p: Plan; onClose: () => void}) {
           <ol className="grid gap-2">
             {(data ?? []).map((e, i) => (
               <li key={i} className="border-2 border-border p-2 text-sm">
-                <b>{STATUS[e.to] ?? e.to}</b>
+                <b>{PLAN_STATUS[e.to] ?? e.to}</b>
                 {e.from
-                  ? ` (from ${(STATUS[e.from] ?? e.from).toLowerCase()})`
+                  ? ` (from ${(PLAN_STATUS[e.from] ?? e.from).toLowerCase()})`
                   : ''}
                 , {e.byName ?? 'someone'}, {fmtD(e.at)}
                 {e.note ? `. ${e.note}` : ''}
