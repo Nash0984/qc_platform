@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fills the public sandbox with invented sample cases on each start: the SNAP rule records from settings/rules, four public demo sign-ins (QC manager, QC director, QC reviewer and policy staff) and three more reviewers nobody can sign in as, nine months of finished reviews, open work in the QC manager's unit, two open corrective action plans, and a check of the Extra check list run, then records the rows it made as the state a scheduled reset restores. A later start writes nothing, except that it records the rows already there when the agency turned the reset on and nothing is recorded yet. The public sign-ins and their password come from domain/sample_sign_ins. It refuses to run for any agency but the training one, and in production.
+ * @file Fills the public sandbox with invented sample cases on each start: the SNAP rule records from settings/rules, four public demo sign-ins (QC supervisor, QC director, QC reviewer and policy staff) and three more reviewers nobody can sign in as, nine months of finished reviews, open work in the QC supervisor's unit, two open corrective action plans, and a check of the Extra check list run, then records the rows it made as the state a scheduled reset restores. A later start writes nothing, except that it records the rows already there when the agency turned the reset on and nothing is recorded yet. The public sign-ins and their password come from domain/sample_sign_ins. It refuses to run for any agency but the training one, and in production.
  * @module scripts/load_sample_cases
  * @see docs/TRAINING_ENVIRONMENT.md; 7 CFR 275.12; 7 CFR 275.23
  * @remarks
  * Data handled: invented households (a head-of-household label, a street address, income and shelter amounts) in the training database only. It sends no mail or text, drafts no upload file and loads no real data. It also copies the sample users (with their password hashes), cases and related rows into sample_reset_rows. The demo password is public by design.
- * Access: sets up the database as the migration login (DATABASE_URL_DIRECT, when set) and loads under the database login in DATABASE_URL, the agency's app login on hosted Postgres; it acts through the case, sample, corrective action and sign-in services as the demo QC manager, the demo QC director, the demo QC reviewer and a loader service account (permissions used: intake:write, case:assign, case:clear, case:return, sample:manage, ca:write). With --record-current it only records the sample rows now in the database, and refuses when any other user exists.
+ * Access: sets up the database as the migration login (DATABASE_URL_DIRECT, when set) and loads under the database login in DATABASE_URL, the agency's app login on hosted Postgres; it acts through the case, sample, corrective action and sign-in services as the demo QC supervisor, the demo QC director, the demo QC reviewer and a loader service account (permissions used: intake:write, case:assign, case:clear, case:return, sample:manage, ca:write). With --record-current it only records the sample rows now in the database, and refuses when any other user exists.
  */
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -56,7 +56,7 @@ import {randomPassword} from '../test/actor_fixture.js';
 import {workCase} from '../test/case_work_fixture.js';
 import {installRuleFixture} from '../test/rule_fixture.js';
 
-/** The other reviewers in the manager's unit. They get a random password that nobody keeps, so nobody can sign in as them. The fourth reviewer is the public QC reviewer sign-in in DEMO_SIGN_INS. */
+/** The other reviewers in the supervisor's unit. They get a random password that nobody keeps, so nobody can sign in as them. The fourth reviewer is the public QC reviewer sign-in in DEMO_SIGN_INS. */
 const REVIEWERS = [
   {email: 'reviewer_two@example.invalid', name: 'Sample reviewer two'},
   {email: 'reviewer_three@example.invalid', name: 'Sample reviewer three'},
@@ -99,7 +99,7 @@ const MONTH_PLAN = [
   {cases: 29, errors: 5, below: 2},
   {cases: 33, errors: 6, below: 3},
 ] as const;
-/** Open cases in the QC manager's unit. */
+/** Open cases in the QC supervisor's unit. */
 const OPEN_PLAN = {unassigned: 4, assigned: 5, returned: 3} as const;
 /** Which element each error case is about, in turn: earned income most often, then shelter costs, then household composition. */
 const ERROR_KINDS = [
@@ -451,13 +451,13 @@ async function summarize(
   secondLook: string,
 ): Promise<LoadSummary> {
   const marks = stageMarks(w.cfg);
-  const manager = await one<{id: string}>(
+  const supervisor = await one<{id: string}>(
     w.db,
     'SELECT id FROM users WHERE agency_id=$1 AND email=$2',
     [w.cfg.agencyId, DEMO_SIGN_INS[0].email],
   );
   const a = await w.svc.analytics(
-    await w.auth.principalOf(manager!.id, 2, new Date()),
+    await w.auth.principalOf(supervisor!.id, 2, new Date()),
     {releasedOnly: true},
   );
   const open = await one<{u: number; a: number; r: number}>(
@@ -486,10 +486,10 @@ async function summarize(
 async function openCorrectiveActions(
   w: SampleWorld,
   directorId: string,
-  manager: Principal,
+  supervisor: Principal,
   today: string,
 ): Promise<void> {
-  const a = await w.svc.analytics(manager, {releasedOnly: true});
+  const a = await w.svc.analytics(supervisor, {releasedOnly: true});
   const [element] = Object.entries(a.byElem).sort((x, y) => y[1].n - x[1].n)[0];
   const name = ELEMENT_NAMES.get(element) ?? `Element ${element}`;
   const plans = new CorrectiveActionService(w.db, w.cfg, w.audit, w.qc);
@@ -584,10 +584,10 @@ export async function loadSampleCases(
 
   await installRuleFixture(w, federalSnapRules());
 
-  const manager = DEMO_SIGN_INS[0];
+  const supervisor = DEMO_SIGN_INS[0];
   const supervisorId = await w.auth.createUser({
-    ...manager,
-    roles: [...manager.roles],
+    ...supervisor,
+    roles: [...supervisor.roles],
     password: DEMO_PASSWORD,
     office: UNIT_OFFICE,
   });
@@ -635,7 +635,7 @@ export async function loadSampleCases(
     roles: ['service_adapter'],
   });
   const adapter = await w.auth.principalOf(loaderId);
-  const managerP = await w.auth.principalOf(supervisorId, 2, new Date());
+  const supervisorP = await w.auth.principalOf(supervisorId, 2, new Date());
   const reviewerPrincipals = await Promise.all(
     reviewerIds.map(id => w.auth.principalOf(id, 2, new Date())),
   );
@@ -650,7 +650,7 @@ export async function loadSampleCases(
     new OfficialRates(),
   );
   for (const list of [...finished, ...open])
-    await samples.loadList(managerP, {
+    await samples.loadList(supervisorP, {
       sampleMonth: list[0].month,
       caseType: 'Active',
       records: list.map(c => ({
@@ -678,7 +678,7 @@ export async function loadSampleCases(
     for (const c of month) {
       const id = await intake(c);
       const turn = (c.index + months.indexOf(c.month)) % reviewerIds.length;
-      await w.svc.assign(managerP, id, reviewerIds[turn]);
+      await w.svc.assign(supervisorP, id, reviewerIds[turn]);
       await writeFinished(w, c, id, reviewerIds[turn], supervisorId, today);
     }
 
@@ -692,22 +692,22 @@ export async function loadSampleCases(
     if (slot < OPEN_PLAN.unassigned) continue;
     if (slot < OPEN_PLAN.unassigned + OPEN_PLAN.assigned) {
       const who = slot % 2 ? reviewerIds[1 + (slot % 3)] : demoReviewer;
-      await w.svc.assign(managerP, id, who);
+      await w.svc.assign(supervisorP, id, who);
       if (slot < OPEN_PLAN.unassigned + 2) {
         const p = reviewerPrincipals[reviewerIds.indexOf(who)];
         await w.svc.advance(p, id, (await w.svc.get(p, id)).summary.version);
       }
       continue;
     }
-    await w.svc.assign(managerP, id, demoReviewer);
+    await w.svc.assign(supervisorP, id, demoReviewer);
     await workCase(w.svc, reviewerPrincipals[0], id);
-    await w.svc.clearance(managerP, id, {
+    await w.svc.clearance(supervisorP, id, {
       decision: 'returned',
       comment:
         'The wage verification does not match the interview. Check the pay stubs and record which one you used.',
     });
   }
-  await openCorrectiveActions(w, directorId, managerP, today);
+  await openCorrectiveActions(w, directorId, supervisorP, today);
   const secondLook = await tryExtraCheckRun(w, months.at(-1)!);
   // The rows now in place are the state a scheduled reset restores (docs/TRAINING_ENVIRONMENT.md, "Scheduled reset").
   await recordSampleRows(w.db, w.cfg.agencyId, SAMPLE_IDENTITY);
