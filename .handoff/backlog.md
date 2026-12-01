@@ -9,6 +9,7 @@ Every open work item for qc_platform: defects found outside the file being chang
 
 - [P4] `server/domain/model_sources.ts`, `record()`: rejects a name after its record ended, and the message tells the user to end the old record first. Found 2026-10-21.
 - [Closed: retired repo, no action] `Nash0984/JAWNmono1` (retired repo), remote branches `dependabot/docker/node-26-alpine`, `dependabot/npm_and_yarn/esbuild-0.28.2`, `dependabot/npm_and_yarn/postcss-8.5.15`, `dependabot/npm_and_yarn/radix-ui/react-navigation-menu-1.2.15`, `dependabot/npm_and_yarn/radix-ui/react-tabs-1.1.14`, `dependabot/npm_and_yarn/testing-library/react-16.3.3`: Dependabot ran in this repo. The owner allows no automatic jobs in his repos. Repo is retired, no action needed. Found 2026-10-21.
+- [P2] `server/domain/cases.ts:1803-1807` (`gate`, stage `supervisory_review`): the item "Waiting for a supervisor to clear it" has `ok: false`, so the case screen prints it as "To do:" for a reviewer who has no task at that stage. Mark it `note: true` like the cleared item (2026-12-01 change) after the owner agrees the supervisor's own view should not change. Found 2026-12-01.
 
 ## Security findings not yet fixed (2026-10-21)
 
@@ -418,3 +419,4 @@ Reviewer, manager, director and policy staff start pages are merged (#175, #178,
 - [P3] `portal/lib/policy_start.ts:142` (`lapsedRules`): lapsed is counted for each rule id and jurisdiction. A State rule that lapsed may still resolve to the Federal rule above it (`RuleSet.resolve`, `server/rules/ruleset.ts:80`), so the page can list a rule the engine still answers. A server count by resolved rule (`/api/rules`, `server/routes/rules.ts:65` `summarize`) would remove the gap.
 - [P3] `server/routes/rules.ts:65` (`summarize`): the rule list has no field for a later version of the same rule. The start page works it out from the list (`endingSoon`, `lapsedRules`). Move that into `summarize` so the Rules page can show it too.
 - [P3] `portal/pages/rules/rule_display.ts:12` (`span` at `:172`, `place` at `:169`): the file imports `@/lib/api`, so `portal/lib` code cannot reuse them in node tests. Move them to a DOM-free file.
+- [P4] `server/domain/cases.ts:2438-2444`: calling advance through the API on a cleared case returns 409 "Open items must be resolved first" with an empty list (before the cleared note change the list showed the cleared line). The portal cannot reach it (no Move button from supervisory review on). Return a plain "The case is cleared" message for that stage. Found 2026-12-01 in review of the cleared status text change.
