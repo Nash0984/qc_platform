@@ -7,7 +7,7 @@
  * @see X-1.1 (named in this file); X-21.1; settings/policy/base.json; settings/agencies
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
- * Access: none - read at start-up. software:own is reserved to the unscoped human software-owner role. An agency's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that every page key in a role's `menu.main` is a real page, that `gradeReads` names only the agency's grades and never lets a grade read itself. It checks that gate HG-14 (privileged role grant) exists and asks for a fresh second factor, that every role holding user:admin and the roles that decide gates HG-13 and HG-14 are in accountManagement.privilegedRoles, and that HG-14's role does not hold user:admin.
+ * Access: none - read at start-up. software:own is reserved to the unscoped human software-owner role. An agency's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that every page key in a role's `menu.main` is a real page, that `gradeReads` names only the agency's grades and never lets a grade read itself. It checks that gate HG-14 (privileged role grant) exists and asks for a fresh second factor, that every role holding user:admin and the roles that decide gates HG-13 and HG-14 are in accountManagement.privilegedRoles, and that HG-14's role does not hold user:admin. It refuses auth.sampleSignInsSkipSecondFactor unless the environment is training, auth.localSignIn is demo and auth.showSampleSignIns is on.
  */
 import {deliveredJurisdictions} from './rules/jurisdictions.js';
 import {readFileSync} from 'node:fs';
@@ -324,6 +324,13 @@ export const AgencyConfigSchema = z.object({
       .default('break_glass_only'),
     /** Lists the public sample sign-ins and their shared password on the sign-in page (domain/sample_sign_ins), so a visitor of a public sandbox can sign in. Off by default. Allowed only with localSignIn "demo" in a test or training deployment. No federal rule sets this. */
     showSampleSignIns: z.boolean().default(false),
+    /**
+     * Lets the public sample sign-ins (domain/sample_sign_ins) reach a full session after the right password, without registering a passkey or using a second factor. Off by default, so every account keeps the passkey rule (NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09).
+     * Allowed only in a training deployment with auth.localSignIn "demo" and auth.showSampleSignIns on; validateInvariants refuses it anywhere else, and the sign-in code checks the same facts again (sampleSecondFactorSkip in domain/sample_sign_ins).
+     * It applies only to a sample sign-in whose entry in DEMO_SIGN_INS has skipsSecondFactor true (the QC director's does not, so it still asks for a passkey), that holds nothing but the roles listed for its sample email, has no second factor yet, and is not the break-glass, service, identity-provider or SCIM account or one with a privileged role (accountManagement.privilegedRoles).
+     * The session has assurance level 1 and no second-factor time, so every action that needs a fresh second factor (auth.mfa.stepUpMinutes; gates HG-13 and HG-14) and every human gate stays refused. The data is invented, so the skip protects no real person or case.
+     */
+    sampleSignInsSkipSecondFactor: z.boolean().default(false),
     password: z.object({
       minLength: z.number(),
       denyCommon: z.boolean(),
@@ -833,6 +840,15 @@ export function validateInvariants(c: AgencyConfig): string[] {
   )
     errs.push(
       'auth.showSampleSignIns prints a shared password on the sign-in page; use it only with auth.localSignIn "demo" in a test or training deployment',
+    );
+  if (
+    c.auth.sampleSignInsSkipSecondFactor &&
+    (c.environment !== 'training' ||
+      c.auth.localSignIn !== 'demo' ||
+      !c.auth.showSampleSignIns)
+  )
+    errs.push(
+      'auth.sampleSignInsSkipSecondFactor lets the public sample sign-ins skip the passkey; use it only in a training deployment with auth.localSignIn "demo" and auth.showSampleSignIns on',
     );
   for (const p of [...c.auth.oidc.providers, ...c.auth.saml.providers])
     if (
