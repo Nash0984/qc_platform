@@ -46,6 +46,7 @@
     "owner:claim": "tsx scripts/claim_software_owner.ts",
     "owner:clerk": "tsx scripts/recover_owner_clerk.ts",
     "owner:setup": "bash scripts/replit_owner.sh",
+    "test:bridge-ui": "bash scripts/browser_tests.sh test/uswds_bridge.browser.ts",
     "test:owner-ui": "bash scripts/browser_tests.sh test/software_owner_ui.browser.ts",
     "test:clerk-ui": "npm run build && env -u DATABASE_URL -u DATABASE_URL_DIRECT -u TEST_DATABASE_URL -u TEST_DATABASE_URL_DIRECT QCP_TEST_CLERK_LIVE=1 node --import tsx --test test/clerk_auth_ui.browser.ts",
     "build:browser-fixture": "env -u VITE_CLERK_PUBLISHABLE_KEY pnpm --dir portal exec vite build --outDir ../generated-artifacts/browser-build --emptyOutDir",
