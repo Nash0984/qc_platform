@@ -6,7 +6,7 @@
  * @module pages/home
  * @remarks
  * Data handled: The user's first name, household head names in the due-next list, and a supervisor's return comment.
- * Access: Any signed-in user; the start page kind comes from /api/auth/me and adds no permission (the reviewer, manager and director pages are in components/app/start); the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
+ * Access: Any signed-in user; the start page kind comes from /api/auth/me and adds no permission (the reviewer, manager, director and policy staff pages are in components/app/start); the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
  */
 import {
   dueSoonDays,
@@ -46,6 +46,7 @@ import {nextStep} from '@/lib/next_step';
 import {ReviewerStart} from '@/components/app/start/reviewer_start';
 import {ManagerStart} from '@/components/app/start/manager_start';
 import {DirectorStart} from '@/components/app/start/director_start';
+import {PolicyStart} from '@/components/app/start/policy_start';
 
 interface OwnerAccessSummary {
   changes: {status: string}[];
@@ -55,7 +56,7 @@ interface OwnerRoleGrant {
   id: string;
 }
 
-/** The start page kinds that have their own page. The others fall back to the Home below until their page lands. */
+/** The four start page kinds the settings allow each have their own page. A role with no menu keeps the Home below. */
 export default function Home({go}: {go: (t: string) => void}) {
   switch (S.me?.menu?.start) {
     case 'reviewer':
@@ -64,6 +65,8 @@ export default function Home({go}: {go: (t: string) => void}) {
       return <ManagerStart go={go} />;
     case 'director':
       return <DirectorStart go={go} />;
+    case 'policy':
+      return <PolicyStart go={go} />;
     default:
       return <TodayHome go={go} />;
   }
