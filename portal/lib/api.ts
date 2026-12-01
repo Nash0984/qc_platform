@@ -70,6 +70,11 @@ interface PublicConfig {
   providers: {id: string; label: string; type: 'oidc' | 'saml'}[];
   mfaMethods: string[];
   localSignIn: 'off' | 'break_glass_only' | 'demo';
+  /** The public sandbox's sample sign-ins and their shared password, sent only when the agency turns on auth.showSampleSignIns. */
+  sampleSignIns?: {
+    password: string;
+    accounts: {email: string; role: string}[];
+  };
   ownerLocalSignIn?: boolean;
   clerkEnabled?: boolean;
   /** IANA time zone of the agency (accountManagement.workHours.timeZone). */
