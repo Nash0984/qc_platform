@@ -12,6 +12,11 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-01 The training agency skips the passkey for its sample sign-ins
+
+- `settings/agencies/training/deployment.json` turns on `auth.sampleSignInsSkipSecondFactor`, so visitors of the public sandbox reach the QC manager, QC reviewer and policy staff screens without a passkey.
+- While the skip is on, the sign-in page leaves the QC director out of the sample list, because that sign-in still asks for a passkey (owner decision 2026-12-01: remove the public director).
+
 ## 2026-12-01 Sample sign-ins may skip the passkey in training
 
 - Added `auth.sampleSignInsSkipSecondFactor` (off by default). In a training deployment with `auth.localSignIn` `demo` and `auth.showSampleSignIns` on, the public QC manager, QC reviewer and policy staff sign-ins reach a full session after the password, with no passkey. The QC director keeps the passkey rule (owner decision 2026-12-01).

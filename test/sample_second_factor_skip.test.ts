@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests auth.sampleSignInsSkipSecondFactor: the settings check refuses it outside a training deployment with demo sign-in and listed sample sign-ins; the sign-in code ignores it outside training, for an email that is not a public sample sign-in, for a sample account with extra roles, a privileged role, the break-glass account or a second factor already set up, and for the QC director, whose entry keeps the passkey rule; the other sample sign-ins reach a full session at assurance level 1; the audit log gets auth.sample_second_factor_skipped; step-up and human gates still refuse the session; a password that must change and a lock act as before.
+ * @file Tests auth.sampleSignInsSkipSecondFactor and the sample list the sign-in page shows with it: the settings check refuses it outside a training deployment with demo sign-in and listed sample sign-ins; the sign-in code ignores it outside training, for an email that is not a public sample sign-in, for a sample account with extra roles, a privileged role, the break-glass account or a second factor already set up, and for the QC director, whose entry keeps the passkey rule; the other sample sign-ins reach a full session at assurance level 1; the audit log gets auth.sample_second_factor_skipped; step-up and human gates still refuse the session; a password that must change and a lock act as before.
  * @module sample_second_factor_skip.test
  * @see docs/TRAINING_ENVIRONMENT.md, "Public sandbox with sample cases"
  * @remarks
@@ -85,8 +85,13 @@ const skippedRows = async (e: Awaited<ReturnType<typeof apiEnv>>) =>
     detail: JSON.parse(r.detail) as Record<string, unknown>,
   }));
 
-test('config: the setting is off in every shipped deployment and refused outside training with demo sign-in and the sample list', () => {
-  for (const state of ['training', 'demo', 'de', 'dev-keycloak'])
+test('config: the setting is on for the training agency only, and refused outside training with demo sign-in and the sample list', () => {
+  // The public sandbox runs the training agency; its visitors have no passkey to register.
+  assert.equal(
+    loadStateConfig('training').auth.sampleSignInsSkipSecondFactor,
+    true,
+  );
+  for (const state of ['demo', 'de', 'dev-keycloak'])
     assert.equal(
       loadStateConfig(state).auth.sampleSignInsSkipSecondFactor,
       false,
@@ -455,5 +460,25 @@ test('isSkippedSampleSession reads the same four settings as the sign-in check',
       mfaAt: null,
     }),
     false,
+  );
+});
+
+test('the sign-in page leaves the QC director out of the sample list while the skip is on', async () => {
+  const listed = async (mut: (c: AgencyConfig) => void) => {
+    const e = await apiEnv(mut);
+    const pub = (await e.call({}, 'GET', '/api/config/public')).json;
+    return pub.sampleSignIns.accounts.map((a: {role: string}) => a.role);
+  };
+  assert.deepEqual(await listed(on), [
+    'qc_supervisor',
+    'qc_reviewer',
+    'policy_staff',
+  ]);
+  assert.deepEqual(
+    await listed(c => {
+      on(c);
+      c.auth.sampleSignInsSkipSecondFactor = false;
+    }),
+    DEMO_SIGN_INS.map(s => s.roles[0]),
   );
 });
