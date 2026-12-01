@@ -336,25 +336,66 @@ The owner wants one design system on every screen: USWDS 3 as the one component 
 
 - [P3] shared/contrast.ts:12 (DARK_TEXT_DENOMINATOR 0.0505): the dark-text side of textToneOnAccent divides by 0.0505, which treats the dark text as luminance 0.0005 (black). #1b1b1b has luminance 0.0110, so the choice favors dark text too early on mid-tone accents. Moved unchanged from components/app/shell.tsx; fix with the brand.accent contrast step. Found 2026-11-30.
 - [P6] `server/config.ts:57-61` checks an agency accent (`USWDS_ACCESSIBLE_ACCENTS`, 211 colors) only against white. On Harbor's surface `#f7f5ef`, 47 accents give 4.14 to 4.26:1 for both link on surface and `--color-action-on` on the accent (94 pairs, none on QC Standard). They are listed in `KNOWN_ACCENT_GAPS` in `test/design_theme_contract.test.ts`; fix the accent check or the Harbor colors, then empty the list.
-- [P3] server/domain/cases.ts:1193 (`summary`): GET /api/cases sends `reviewerId` but no reviewer name and no unit. The manager start page (portal/components/app/start/manager_start.tsx) cannot show who holds an assigned case, and cannot filter by unit itself; it relies on the server's unit limit (server/policy/permissions.ts:117). Needs a `reviewerName` field on the case summary. Found 2026-11-30.
-- [P4] settings/policy/base.json:721: stage 0 is named "Assigned", which reads wrong for a case no one holds. The manager start page hides the stage name for a case with no reviewer (portal/lib/reviewer_start.ts, `caseLine`); the Cases page, the board and Unit workload still show it. Rename the stage or hide it there too. Found 2026-11-30.
-- [P3] .semaphore/semaphore.yml: no job runs `npm run test:manager-ui` or `npm run test:reviewer-ui` (the start page browser tests). Only `npm run verify` and the listed browser jobs run. Add a job or add them to an existing one. Found 2026-12-01.
 
 - [P4] 2026-11-30: the security export counters (`stats()` in `server/audit/siem.ts`) and `Audit.listenerFailures` reach only the server log. No ops route or `ops:read` status shows them. Adding a field to `GET /api/ops/status` changes `openapi.json` and needs the owner's approval of the field name.
 - [P4] 2026-11-30: `server/audit/siem.ts` `flush` puts a failed batch back with `buf.unshift`, so the buffer can hold up to 200 events above `maxBuffer` until later events push the oldest out one by one. Those drops are counted.
 
-## Found while adding the director start page (2026-12-01)
+## Start page per role: open items (owner item 2, checked against the code 2026-12-01)
+
+Reviewer, manager, director and policy staff start pages are merged (#175, #178, #179, #180). These lines come from their builders. Each was read against the code on 2026-12-01; line numbers are from that day. Lines that were duplicates are one line now.
+
+### CI
+
+- [P3] `.semaphore/semaphore.yml:59-71` (block "Policy browser checks"): no job runs `npm run test:reviewer-ui`, `npm run test:manager-ui`, `npm run test:director-ui`, `npm run test:policy-ui` or `npm run test:all-roles-ui` (`package.json:23-26` and `:53`). `npm test` runs only `test/*.test.ts` (`package.json:22`), so the four start page browser tests run nowhere in the merge gate. `scripts/check_scripts.ts:145-165` ties each `check:*` script to `scripts/verify.sh` and no `test:*-ui` script to any CI job, so nothing flags the gap. The same gap holds for `test:evidence-ui`, `test:mailroom-ui`, `test:rules-ui` and `test:owner-ui` (`package.json:29-31`, `:49`). Needs an owner decision, then this block next to the Policy browser checks block (times measured 2026-12-01 from the tests' own `node --test` output on the cloud container; Semaphore's f1-standard-2 may be slower):
+
+  ```yaml
+  - name: Start page browser checks
+    dependencies: []
+    task:
+      prologue:
+        commands:
+          - npx --no-install playwright-core install --with-deps chromium
+      jobs:
+        - name: Reviewer browser tests
+          commands:
+            - npm run test:reviewer-ui
+        - name: Manager start page browser test
+          commands:
+            - npm run test:manager-ui
+        - name: Director start page browser test
+          commands:
+            - npm run test:director-ui
+        - name: Policy staff start page browser tests
+          commands:
+            - npm run test:policy-ui
+  ```
+
+  - Packages: the global prologue (`checkout`, Node from `.nvmrc`, `npm ci`, `pnpm --dir portal install --frozen-lockfile`) already holds what `scripts/browser_tests.sh` needs to build the fixture (`pnpm --dir portal exec vite build`). The block prologue adds Chromium with its system libraries, the same line the Policy browser checks block uses. No Postgres, `tesseract-ocr` or `poppler-utils` is needed: the script removes every database variable and the tests run on PGlite.
+  - Time with the fixture build (about 5 s each) included: reviewer 72 s (5 tests, `duration_ms` 68523), manager 43 s (1 test, 29864 ms), director 38 s (1 test, 34762 ms), policy staff 33 s (2 tests, 29483 ms). Four parallel jobs finish in about 72 s of test time plus the global prologue. One job that runs the four in a row takes about 186 s of test time.
+  - `npm run test:all-roles-ui` is not in the block. It has 19 files, and the 2026-11-30 run recorded in the line for `test/rbac_ui.browser.ts:511` (Portal design system section above) took 15 minutes and had 4 failures. Not measured here. Add it only after those failures are fixed.
+
+### Case list and stage names
+
+- [P3] `server/domain/cases.ts:1193` (`summary`): `GET /api/cases` sends `reviewerId` but no reviewer name and no unit. The manager start page (`portal/components/app/start/manager_start.tsx`) cannot show who holds an assigned case, and cannot filter by unit itself; it relies on the server's unit limit (`server/policy/permissions.ts:117`). Needs a `reviewerName` field on the case summary. Found 2026-11-30.
+- [P4] `settings/policy/base.json:721`: stage 0 is named "Assigned", which reads wrong for a case no one holds. The start pages hide the stage name for a case with no reviewer (`portal/lib/reviewer_start.ts:60`, `caseLine`); the Cases page, the board and Unit workload still show it. Rename the stage or hide it there too. Found 2026-11-30.
+- [P3] `server/domain/cases.ts:4284-4291` (`listTransmittals`): the list sends no case ids and no `cleared_by`, so the director start page cannot leave out a Federal upload file that holds a case the director cleared (SOD-3, refused at `:4179`). The next step "N Federal upload files are waiting for approval" can then show for a file only another person may approve. Send a `canApprove` flag from the server, then read it in `portal/lib/next_step.ts:132`.
+
+### Payment error rate and review results
 
 - [P2] `server/routes/analytics.ts:84-98`: `/api/reports/error-rate-forecast` does not send the case count of the pooled window the method used, so the start page can show only the finished reviews in the months it charts, not the cases behind the forecast range. Add `windowCases` to the reply and show it.
-- [P2] `server/routes/analytics.ts:38`: `/api/analytics` has no `releasedOnly` option, so the director's error elements count finished reviews not yet sent to the Federal office, while the monthly chart counts only sent ones. Add a query option, then read it on the start page.
-- [P2] `portal/pages/payment_rate.tsx:45` (`fy0`): works out the federal fiscal year again. `fiscalYearOn` in `portal/lib/rates.ts` does it once and has a test. Move the page to it. (`manage.tsx` is moved already.)
-- [P2] `portal/pages/payment_rate.tsx:49` (`pct`) and `:413-436` (the rate tiles): the same rate words and the same "No rate yet" logic as `formatRate` (`portal/lib/rates.ts`) and `paymentRateView` (`portal/lib/director_start.ts`). Move the page to both.
-- [P2] The director start page has no per-office or per-month error element chart, and no chart of the dollar error rate by month: `/api/reports/review-results` sends `dollarErrorRatePct` by month, which the page does not draw.
-- [P3] `.semaphore/semaphore.yml`: no job runs `npm run test:director-ui`. Add it with the manager and reviewer start page jobs.
-- [P3] `server/domain/cases.ts:4284-4291` (`listTransmittals`): the list sends no case ids and no `cleared_by`, so the director start page cannot leave out a Federal upload file that holds a case the director cleared (SOD-3, refused at `:4179`). The next step "N Federal upload files are waiting for approval" can then show for a file only another person may approve. Send a `canApprove` flag from the server, then read it in `portal/lib/next_step.ts:130`.
-- [P3] `portal/components/app/start/director_start.tsx` (`PaymentRateSection`): with no published jurisdiction rate for any year (a deployment with no `brand.jurisdictionId`), the page asks `/api/payment-error-rate` for 3 earlier years on every load. Add the newest published year to the reply of `/api/payment-error-rate`, or read it from `settings/data/snap-state-error-rates.json` through a route.
-- [P3] `.semaphore/semaphore.yml`: no job runs `npm run test:policy-ui`. Add it with the other start page jobs.
-- [P3] `portal/lib/policy_start.ts` (`endingSoon`) and `portal/components/app/start/policy_start.tsx`: "Ending within N days" reuses `workflow.dueSoonDays` (14 days, `server/config.ts:396`, a case setting, maximum 60). Rules usually need more lead time. Add a rule setting (for example `rules.endingSoonDays`) in `server/config.ts` and send it in `server/routes/reference.ts`.
-- [P3] `portal/lib/policy_start.ts` (`lapsedRules`): lapsed is counted for each rule id and jurisdiction. A State rule that lapsed may still resolve to the Federal rule above it (`RuleSet.resolve`), so the page can list a rule the engine still answers. A server count by resolved rule (`/api/rules`, `server/routes/rules.ts` `summarize`) would remove the gap.
-- [P3] `server/routes/rules.ts` (`summarize`): the rule list has no field for a later version of the same rule. The start page works it out from the list (`endingSoon`, `lapsedRules`). Move that into `summarize` so the Rules page can show it too.
-- [P3] `portal/pages/rules/rule_display.ts`: `span` and `place` import `@/lib/api`, so `portal/lib` code cannot reuse them in node tests. Move them to a DOM-free file.
+- [P2] `server/routes/analytics.ts:38`: `/api/analytics` has no `releasedOnly` option on the route (`svc.analytics` takes one, `server/domain/cases.ts:4490`), so the director's error elements count finished reviews not yet sent to the Federal office, while the monthly chart counts only sent ones. Add a query option, then read it on the start page.
+- [P2] `portal/pages/payment_rate.tsx:45` (`fy0`): works out the federal fiscal year again. `fiscalYearOn` in `portal/lib/rates.ts:18` does it once and has a test. Move the page to it. (`manage.tsx` is moved already.)
+- [P2] `portal/pages/payment_rate.tsx:49` (`pct`) and `:411-437` (the rate tiles): the same rate words and the same "No rate yet" logic as `formatRate` (`portal/lib/rates.ts`) and `paymentRateView` (`portal/lib/director_start.ts`). Move the page to both.
+- [P2] `portal/components/app/start/director_start.tsx`: the page has no per-office or per-month error element chart, and no chart of the dollar error rate by month. `/api/reports/review-results` sends `dollarErrorRatePct` by month (`server/domain/state_review_report.ts:42`), which the page does not draw.
+- [P3] `portal/components/app/start/director_start.tsx` (`PaymentRateSection`, `EARLIER_YEARS = 3` at `portal/lib/director_start.ts:322`): with no published jurisdiction rate for any year (a deployment with no `brand.jurisdictionId`), the page asks `/api/payment-error-rate` for 3 earlier years on every load. Add the newest published year to the reply of `/api/payment-error-rate` (`server/routes/sample.ts:244`), or read it from `settings/data/snap-state-error-rates.json` through a route.
+- [P4] `server/routes/analytics.ts:99`: the reply of `/api/reports/error-rate-forecast` says "A planning estimate from past months". `docs/COPY_STANDARD.md` ("Names decided") says the word is "forecast", never "planning estimate". The portal does not show this text, so only API readers see it. Rename it, and the comment at `:70`. Found 2026-12-01.
+- [P4] `portal/components/app/start/director_start.tsx:10` (file header, `Access:`): it lists the endpoints the page reads but not `/api/rule-changes?status=proposed`, which it reads at `:485` for the next step. Add it to the header. Found 2026-12-01.
+
+- [P4] `portal/components/app/start/manager_start.tsx:8` (file header, `Data handled:`): it lists "reviewer names", but the case summary sends none (see `server/domain/cases.ts:1193`). Only the supervisory review list shows `reviewerName`, from `/api/hitl`. Say so in the header. Found 2026-12-01.
+
+### Rules (policy staff start page)
+
+- [P3] `portal/lib/policy_start.ts:112` (`endingSoon`) and `portal/components/app/start/policy_start.tsx`: the tile "Ending soon" and its list reuse `workflow.dueSoonDays` (14 days, `server/config.ts:398`, a case setting, maximum 60). Rules usually need more lead time. Add a rule setting (for example `rules.endingSoonDays`) in `server/config.ts` and send it in `server/routes/reference.ts`. No such setting exists today.
+- [P3] `portal/lib/policy_start.ts:142` (`lapsedRules`): lapsed is counted for each rule id and jurisdiction. A State rule that lapsed may still resolve to the Federal rule above it (`RuleSet.resolve`, `server/rules/ruleset.ts:80`), so the page can list a rule the engine still answers. A server count by resolved rule (`/api/rules`, `server/routes/rules.ts:65` `summarize`) would remove the gap.
+- [P3] `server/routes/rules.ts:65` (`summarize`): the rule list has no field for a later version of the same rule. The start page works it out from the list (`endingSoon`, `lapsedRules`). Move that into `summarize` so the Rules page can show it too.
+- [P3] `portal/pages/rules/rule_display.ts:12` (`span` at `:172`, `place` at `:169`): the file imports `@/lib/api`, so `portal/lib` code cannot reuse them in node tests. Move them to a DOM-free file.
