@@ -27,7 +27,8 @@ import {
 } from '../server/domain/sample_reset.js';
 import {stageMarks} from '../server/domain/stages.js';
 import {webRootFromEnv} from '../server/routes/web.js';
-import {DEMO_SIGN_INS, plannedCaseCount} from '../scripts/load_sample_cases.js';
+import {plannedCaseCount} from '../scripts/load_sample_cases.js';
+import {DEMO_SIGN_INS} from '../server/domain/sample_sign_ins.js';
 import {assertRefusals, recordedMismatches} from './sample_reset_support.js';
 import {freePort, startCluster, type HostedCluster} from './hosted_cluster.js';
 
@@ -39,7 +40,7 @@ const skip = cluster
 const DB = 'qcp_reset_hosted';
 const MIGRATOR = 'qcp_migrator_reset';
 const APP = 'qcp_app_reset';
-/** The training settings keep the reset off, so this test turns it on in its own copy. */
+/** The reset as the training settings turn it on, passed in this test's own copy so it does not depend on the shipped file. */
 const cfg = {
   ...loadStateConfig('training'),
   sampleReset: {enabled: true, intervalHours: 24, atHour: 3},

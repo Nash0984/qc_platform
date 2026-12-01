@@ -18,8 +18,6 @@ import {apiEnv} from './support.js';
 import {createTestActor, randomPassword} from './actor_fixture.js';
 import {workCase} from './case_work_fixture.js';
 import {
-  DEMO_PASSWORD,
-  DEMO_SIGN_INS,
   SAMPLE_IDENTITY,
   loadSampleCases,
 } from '../scripts/load_sample_cases.js';
@@ -36,13 +34,17 @@ import {
   resetDue,
   startSampleResetTimer,
 } from '../server/domain/sample_reset.js';
+import {
+  DEMO_PASSWORD,
+  DEMO_SIGN_INS,
+} from '../server/domain/sample_sign_ins.js';
 import {stageMarks} from '../server/domain/stages.js';
 import {assertRefusals, recordedMismatches} from './sample_reset_support.js';
 
 const TODAY = '2026-11-30';
 const training = () => apiEnv(undefined, undefined, undefined, 'training');
 type Env = Awaited<ReturnType<typeof training>>;
-/** The training settings keep the reset off, so each test turns it on in its own copy of the settings. */
+/** The reset as the training settings turn it on. Each test passes it in its own copy of the settings, so a test does not depend on the shipped file. */
 const ON = {enabled: true, intervalHours: 24, atHour: 3};
 const serviceOf = (e: Env, cfg: Env['cfg'] = {...e.cfg, sampleReset: ON}) =>
   new SampleResetService(e.db, cfg, e.audit);
@@ -56,13 +58,15 @@ const mismatches = (e: Env) =>
     stageMarks(e.cfg).cleared,
   );
 
-test('the setting is off by default, can be set, and is refused in production', () => {
+test('the setting is off by default, on for the training agency, can be set, and is refused in production', () => {
   assert.deepEqual(AgencyConfigSchema.shape.sampleReset.parse(undefined), {
     enabled: false,
     intervalHours: 24,
   });
-  for (const state of ['training', 'demo', 'dev-keycloak'])
+  for (const state of ['demo', 'dev-keycloak', 'de'])
     assert.equal(loadStateConfig(state).sampleReset.enabled, false, state);
+  // The public sandbox runs the training agency, and the Applied Policy Systems site tells visitors its data resets each day.
+  assert.deepEqual(loadStateConfig('training').sampleReset, ON);
   assert.deepEqual(
     AgencyConfigSchema.shape.sampleReset.parse({
       enabled: true,
@@ -709,9 +713,11 @@ test('the reset refuses in production, outside training and test, and when the s
     /is off for this agency/,
   );
   assert.throws(
-    () => serviceOf(e, {...e.cfg}).reset({force: true}),
+    () =>
+      serviceOf(e, {...e.cfg, sampleReset: {...ON, enabled: false}}).reset({
+        force: true,
+      }),
     /is off for this agency/,
-    'the training settings leave it off',
   );
   assert.equal((await serviceOf(e).status())!.resets, 0, 'nothing ran');
 });
@@ -826,4 +832,40 @@ test('the server reports a reset in progress, so its API can answer with a plain
   assert.equal(svc.resetting, true);
   await running;
   assert.equal(svc.resetting, false);
+});
+
+test('a database loaded before the reset existed is recorded on the next start, unless another user is there or the reset is off', async () => {
+  const e = await training();
+  await loadSampleCases(e, {today: TODAY});
+  const recorded = () =>
+    count(e, 'SELECT count(*)::int AS n FROM sample_reset_state');
+  const again = (sampleReset: typeof ON) =>
+    loadSampleCases({...e, cfg: {...e.cfg, sampleReset}}, {today: TODAY});
+  // A database from before the reset: the loader's rows are there and nothing is recorded.
+  const clear = async () => {
+    await e.db.query('DELETE FROM sample_reset_rows');
+    await e.db.query('DELETE FROM sample_reset_state');
+  };
+  await clear();
+  const off = await again({...ON, enabled: false});
+  assert.equal(off.alreadyLoaded, true);
+  assert.equal(
+    await recorded(),
+    0,
+    'the reset is off, so nothing is recorded',
+  );
+  const on = await again(ON);
+  assert.match(on.secondLook, /Recorded \d+ sample rows/);
+  assert.equal(await recorded(), 1);
+  const twice = await again(ON);
+  assert.doesNotMatch(twice.secondLook, /Recorded/, 'recorded once only');
+  // The owner account stops the recording; the start goes on and says why.
+  await clear();
+  await e.db.query(
+    "INSERT INTO users (id, agency_id, email, display_name) VALUES ($1,$2,'real.owner@example.invalid','Owner')",
+    [randomUUID(), e.cfg.agencyId],
+  );
+  const refused = await again(ON);
+  assert.match(refused.secondLook, /nothing to restore: .*did not make/);
+  assert.equal(await recorded(), 0);
 });
