@@ -102,7 +102,7 @@ export function registerAuthRoutes(h: Hub): void {
     localSignIn: d.cfg.auth.localSignIn,
     // The public sandbox's sample sign-ins, only when the agency turns them on (auth.showSampleSignIns).
     ...(d.cfg.auth.showSampleSignIns
-      ? {sampleSignIns: sampleSignInList()}
+      ? {sampleSignIns: sampleSignInList(d.cfg)}
       : {}),
     ownerLocalSignIn: d.cfg.softwareOwnership.localSignIn,
     clerkEnabled: !!process.env.CLERK_SECRET_KEY || !!d.clerkVerifier,
