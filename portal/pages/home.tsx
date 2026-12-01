@@ -6,7 +6,7 @@
  * @module pages/home
  * @remarks
  * Data handled: The user's first name, household head names in the due-next list, and a supervisor's return comment.
- * Access: Any signed-in user; the start page kind comes from /api/auth/me and adds no permission (the reviewer page is in components/app/start); the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
+ * Access: Any signed-in user; the start page kind comes from /api/auth/me and adds no permission (the reviewer and manager pages are in components/app/start); the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
  */
 import {
   dueSoonDays,
@@ -44,6 +44,7 @@ import type {ReviewerTask} from '@/lib/reviewer_tasks';
 import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
 import {nextStep} from '@/lib/next_step';
 import {ReviewerStart} from '@/components/app/start/reviewer_start';
+import {ManagerStart} from '@/components/app/start/manager_start';
 
 interface OwnerAccessSummary {
   changes: {status: string}[];
@@ -58,6 +59,8 @@ export default function Home({go}: {go: (t: string) => void}) {
   switch (S.me?.menu?.start) {
     case 'reviewer':
       return <ReviewerStart go={go} />;
+    case 'manager':
+      return <ManagerStart go={go} />;
     default:
       return <TodayHome go={go} />;
   }
