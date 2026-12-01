@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the sandbox sample case loader on a disposable training database: the four public sign-ins use @example.invalid emails, sign in with the public password and hold no user, config, audit, access, break-glass, parameter or role permission beyond the director's fixed list; the demo reviewer owns assigned, returned and finished work; policy staff is read only in this agency and cannot propose a parameter change while the shared policy's policy staff can; nine finished months hold 25 to 40 cases each, with errors over and under the tolerance across earned income, shelter costs and household composition; the QC manager's unit has open work in three states; the error rate forecast returns a forecast; the identifier scan is clean; nothing is sent or transmitted; the loader refuses production and other agencies and writes nothing twice.
+ * @file Tests the sandbox sample case loader on a disposable training database: the four public sign-ins use @example.invalid emails, sign in with the public password and hold no user, config, audit, access, break-glass, parameter or role permission beyond the director's fixed list; the demo reviewer owns assigned, returned and finished work; policy staff is read only in this agency and cannot propose a parameter change while the shared policy's policy staff can; nine finished months hold 25 to 40 cases each, with errors over and under the tolerance across earned income, shelter costs and household composition; the QC supervisor's unit has open work in three states; the error rate forecast returns a forecast; the identifier scan is clean; nothing is sent or transmitted; the loader refuses production and other agencies and writes nothing twice.
  * @module sample_case_loader.test
  * @see docs/TRAINING_ENVIRONMENT.md; 7 CFR 275.12
  * @remarks
@@ -269,7 +269,7 @@ test('the sample cases: roles, months, errors, open work, forecast, scan and a s
   assert.ok(rates.size >= 5, 'the error rate changes from month to month');
 
   // Errors spread over earned income (311), shelter costs (363) and household composition (150).
-  const manager = await e.auth.principalOf(
+  const supervisor = await e.auth.principalOf(
     (
       await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
         DEMO_SIGN_INS[0].email,
@@ -278,7 +278,7 @@ test('the sample cases: roles, months, errors, open work, forecast, scan and a s
     2,
     new Date(),
   );
-  const a = await e.svc.analytics(manager, {releasedOnly: true});
+  const a = await e.svc.analytics(supervisor, {releasedOnly: true});
   for (const element of ['311', '363', '150'])
     assert.ok(a.byElem[element]?.n > 0, `element ${element} has errors`);
   const most = Object.entries(a.byElem).sort((x, y) => y[1].n - x[1].n)[0][0];
@@ -293,15 +293,15 @@ test('the sample cases: roles, months, errors, open work, forecast, scan and a s
     {element: most, status: 'submitted'},
   ]);
 
-  // Open work in the manager's unit: unassigned, assigned and returned.
+  // Open work in the supervisor's unit: unassigned, assigned and returned.
   const open = summary.open;
   const total = open.unassigned + open.assigned + open.returned;
   assert.ok(total >= 10 && total <= 15, `${total} open cases`);
   assert.ok(open.unassigned > 0 && open.assigned > 0 && open.returned > 0);
-  const visible = await e.svc.list(manager);
+  const visible = await e.svc.list(supervisor);
   assert.ok(
     visible.filter(c => c.stage < marks.cleared).length >= total,
-    'the manager sees the open cases',
+    'the supervisor sees the open cases',
   );
 
   // The forecast has enough months to return a forecast.

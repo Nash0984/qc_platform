@@ -136,14 +136,14 @@ test('a reset puts the sample data back, keeps what the loader did not make, and
     [ownerId],
   );
 
-  // Visitors work as the public manager and reviewer.
-  const managerJar = await e.signin(DEMO_SIGN_INS[0].email, DEMO_PASSWORD);
-  const managerRow = (
+  // Visitors work as the public supervisor and reviewer.
+  const supervisorJar = await e.signin(DEMO_SIGN_INS[0].email, DEMO_PASSWORD);
+  const supervisorRow = (
     await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
       DEMO_SIGN_INS[0].email,
     ])
   ).rows[0];
-  const manager = await e.auth.principalOf(managerRow.id, 2, new Date());
+  const supervisor = await e.auth.principalOf(supervisorRow.id, 2, new Date());
   const [assignOnly, moved] = (
     await e.db.query<{id: string}>(
       'SELECT id FROM cases WHERE reviewer_id IS NULL AND stage < $1 ORDER BY id LIMIT 2',
@@ -156,13 +156,13 @@ test('a reset puts the sample data back, keeps what the loader did not make, and
     ])
   ).rows[0].id;
   for (const id of [assignOnly, moved])
-    await e.svc.assign(manager, id, reviewerId);
+    await e.svc.assign(supervisor, id, reviewerId);
   await workCase(
     e.svc,
     await e.auth.principalOf(reviewerId, 2, new Date()),
     moved,
   );
-  const pw = await e.call(managerJar, 'POST', '/api/auth/password', {
+  const pw = await e.call(supervisorJar, 'POST', '/api/auth/password', {
     currentPassword: DEMO_PASSWORD,
     newPassword: randomPassword(DEMO_SIGN_INS[0].email),
   });
@@ -207,17 +207,17 @@ test('a reset puts the sample data back, keeps what the loader did not make, and
     );
   assert.ok(
     await count(e, 'SELECT count(*)::int AS n FROM sessions WHERE user_id=$1', [
-      managerRow.id,
+      supervisorRow.id,
     ]),
-    'the manager holds a session',
+    'the supervisor holds a session',
   );
   assert.ok(
     await count(
       e,
       'SELECT count(*)::int AS n FROM webauthn_credentials WHERE user_id=$1',
-      [managerRow.id],
+      [supervisorRow.id],
     ),
-    'the manager holds a passkey',
+    'the supervisor holds a passkey',
   );
   const old = await e.call({}, 'POST', '/api/auth/login', {
     email: DEMO_SIGN_INS[0].email,
@@ -248,16 +248,16 @@ test('a reset puts the sample data back, keeps what the loader did not make, and
   );
   assert.equal(
     await count(e, 'SELECT count(*)::int AS n FROM sessions WHERE user_id=$1', [
-      managerRow.id,
+      supervisorRow.id,
     ]),
     0,
-    'the manager session is gone',
+    'the supervisor session is gone',
   );
   assert.equal(
     await count(
       e,
       'SELECT count(*)::int AS n FROM webauthn_credentials WHERE user_id=$1',
-      [managerRow.id],
+      [supervisorRow.id],
     ),
     0,
     'the passkey is gone',
@@ -333,7 +333,7 @@ test('a case a visitor really cleared stays locked with its recorded clearance a
   const e = await training();
   await loadSampleCases(e, {today: TODAY});
   const marks = stageMarks(e.cfg);
-  const manager = await e.auth.principalOf(
+  const supervisor = await e.auth.principalOf(
     (
       await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
         DEMO_SIGN_INS[0].email,
@@ -354,14 +354,14 @@ test('a case a visitor really cleared stays locked with its recorded clearance a
   ).rows[0];
   const id = target.id;
   const reviewer = await e.auth.principalOf(target.reviewer_id, 2, new Date());
-  // The reviewer sends the returned case back for review, and the manager clears it.
+  // The reviewer sends the returned case back for review, and the supervisor clears it.
   for (let stage = 2; stage < marks.supervisory_review; stage++)
     await e.svc.advance(
       reviewer,
       id,
       (await e.svc.get(reviewer, id)).summary.version,
     );
-  await e.svc.clearance(manager, id, {decision: 'cleared'});
+  await e.svc.clearance(supervisor, id, {decision: 'cleared'});
   assert.ok(
     (await count(e, 'SELECT stage AS n FROM cases WHERE id=$1', [id])) >=
       marks.cleared,
