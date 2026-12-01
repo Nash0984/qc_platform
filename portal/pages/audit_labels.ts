@@ -16,6 +16,7 @@ const ACTIONS: Record<string, string> = {
   'auth.logout': 'Signed out',
   'auth.password': 'Entered password',
   'auth.password.rehash': 'Password storage updated',
+  'auth.sample_second_factor_skipped': 'Sample sign-in skipped the second step',
   'auth.mfa': 'Confirmed second sign-in step',
   'auth.mfa.enroll': 'Set up a second sign-in step',
   'auth.mfa.reset': "Reset another person's sign-in",

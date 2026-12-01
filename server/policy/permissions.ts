@@ -7,7 +7,7 @@
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-14 and rules SOD-1 to SOD-8 as configured in settings/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. caseIdFor reads case ids, review numbers and case numbers in the agency and checks no permission; the caller checks access. readableCaseIds reads no case for a person with `case:read:all` or `case:read:state`, who reads every case in the agency. A refusal tells a person whose role holds `case:work:assigned` to ask the role that holds `case:assign`, and anyone else to ask the agency's administrator. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `case:reopen`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
+ * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. caseIdFor reads case ids, review numbers and case numbers in the agency and checks no permission; the caller checks access. readableCaseIds reads no case for a person with `case:read:all` or `case:read:state`, who reads every case in the agency. A refusal tells a person whose role holds `case:work:assigned` to ask the role that holds `case:assign`, and anyone else to ask the agency's administrator. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `case:reopen`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`. For a public sample sign-in that skipped the second step (Principal.secondFactorSkipped), a gate refuses with a message that says an agency account with a passkey or security key is needed; the rule is the same.
  */
 import {stageMarks, type StageMarks} from '../domain/stages.js';
 import {type AgencyConfig, roleName} from '../config.js';
@@ -20,6 +20,9 @@ import {SOFTWARE_OWNER_ROLE} from './software_owner.js';
 
 /** NIST SP 800-63B-4 sec. 2.2: a step-up needs authentication assurance level 2 or higher. */
 const STEP_UP_AAL = 2;
+/** What a visitor of the public sample sign-ins reads when a decision needs a second sign-in step, which that sign-in does not have. */
+const SAMPLE_SKIP_REFUSAL =
+  'The public sample sign-in cannot make this decision, because it has no second sign-in step. An agency account with a passkey or security key can.';
 const MS_PER_MINUTE = 60_000;
 
 export interface Principal {
@@ -34,6 +37,8 @@ export interface Principal {
   supervisorId?: string | null;
   aal: number;
   mfaAt?: Date | null;
+  /** Set only for a public sample sign-in that skipped the second step (auth.sampleSignInsSkipSecondFactor). The refusal message reads it; no rule does. */
+  secondFactorSkipped?: boolean;
 }
 export interface CaseRef {
   id: string;
@@ -266,7 +271,9 @@ export class Policy {
     if (p.aal < STEP_UP_AAL)
       return {
         allow: false,
-        reason: 'multi-factor authentication required',
+        reason: p.secondFactorSkipped
+          ? SAMPLE_SKIP_REFUSAL
+          : 'multi-factor authentication required',
         rule: g.id,
       };
     if (g.stepUp) {
