@@ -11,20 +11,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {EventEmitter} from 'node:events';
 import {PgDb, rollbackAfter} from '../server/db/client.js';
 
 /** A pool with one connection. `rollbackFails` makes ROLLBACK throw; `released` records each release argument. */
 function fakePool(rollbackFails: boolean) {
   const released: unknown[] = [];
-  const client = {
+  const client = Object.assign(new EventEmitter(), {
     query: (sql: string) =>
       sql === 'ROLLBACK' && rollbackFails
         ? Promise.reject(new Error('connection lost'))
         : Promise.resolve({rows: [], rowCount: 0}),
     release: (arg?: unknown) => released.push(arg),
-  };
+  });
   const pool = {connect: () => Promise.resolve(client)} as unknown as pg.Pool;
-  return {db: new PgDb(pool), released};
+  return {db: new PgDb(pool), released, client};
 }
 
 test('a failed ROLLBACK keeps the original error, adds itself as its cause and closes the connection', async () => {
@@ -135,3 +136,17 @@ test(
     }
   },
 );
+
+test('a checked-out connection has an error listener during the transaction, so a dropped connection cannot end the process, and none after', async () => {
+  const {db, client} = fakePool(false);
+  assert.equal(client.listenerCount('error'), 0);
+  await db.transaction(() => {
+    assert.equal(client.listenerCount('error'), 1);
+    // Without a listener, emitting 'error' on an EventEmitter throws; node-postgres does this when the server ends the connection.
+    assert.doesNotThrow(() =>
+      client.emit('error', new Error('Connection terminated unexpectedly')),
+    );
+    return Promise.resolve();
+  });
+  assert.equal(client.listenerCount('error'), 0, 'removed before release');
+});
