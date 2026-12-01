@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file A planning estimate of next month's case error rate: the number, the range, the method that backtested best on past months, and how much past data stands behind it. Its hint says it is not the official rate.
+ * @file A forecast of next month's case error rate: the number, the range, the method that backtested best on past months, and how much past data stands behind it. Its hint says it is not the official rate. The words of the forecast (`ForecastNotes`) are also used by the director start page.
  * @module components/app/error_rate_forecast
  * @see X-16.7
  * @remarks
@@ -11,12 +11,10 @@
  */
 import {useApi} from '@/lib/hooks';
 import {fmtM} from '@/lib/api';
+import {formatRate} from '@/lib/rates';
 import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 
-const pc = (v: number | null | undefined) =>
-  v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(1)}%`;
-
-interface Forecast {
+export interface Forecast {
   forMonth: string;
   rate: number | null;
   range: {low: number; high: number} | null;
@@ -26,6 +24,37 @@ interface Forecast {
   thinMonths: string[];
 }
 
+/** The forecast in words: the month, the rate and its range, the method, how strong the evidence is and the thin months. Shared by this panel and the director start page. */
+export function ForecastNotes({data}: {data: Forecast}) {
+  return (
+    <div className="space-y-2 text-sm">
+      <p>
+        <b>{fmtM(data.forMonth)}:</b> about {formatRate(data.rate)}, probably
+        between {formatRate(data.range?.low)} and {formatRate(data.range?.high)}
+        .
+      </p>
+      <p>
+        Method: {data.methodLabel}. Chosen because it was closest on past
+        months.
+      </p>
+      {data.evidence === 'weak' && (
+        <Banner tone="warn">
+          Weak evidence. Four or fewer past months could be tested, so treat
+          this as a rough guide.
+        </Banner>
+      )}
+      {data.thinMonths.length > 0 && (
+        <p>
+          {data.thinMonths.length}{' '}
+          {data.thinMonths.length === 1 ? 'month had' : 'months had'} under 20
+          cases and {data.thinMonths.length === 1 ? 'was' : 'were'} left out of
+          the test.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The forecast panel. */
 export function ErrorRateForecast() {
   const {data, error, loading} = useApi<Forecast>(
@@ -33,8 +62,8 @@ export function ErrorRateForecast() {
   );
   return (
     <Panel
-      title="Next month's error rate: planning estimate"
-      hint="Worked out from past months of reviews sent to the Federal office. A planning estimate, not the official rate."
+      title="Next month's error rate: forecast"
+      hint="Worked out from past months of reviews sent to the Federal office. A forecast, not the official rate."
     >
       {loading ? (
         <Loading />
@@ -45,29 +74,8 @@ export function ErrorRateForecast() {
           {data?.evidenceNote ?? 'Not enough finished months to estimate.'}
         </Empty>
       ) : (
-        <div className="mt-3 space-y-2 text-sm">
-          <p>
-            <b>{fmtM(data.forMonth)}:</b> about {pc(data.rate)}, likely between{' '}
-            {pc(data.range?.low)} and {pc(data.range?.high)}.
-          </p>
-          <p>
-            Method: {data.methodLabel}. Chosen because it was closest on past
-            months.
-          </p>
-          {data.evidence === 'weak' && (
-            <Banner tone="warn">
-              Weak evidence. Four or fewer past months could be tested, so treat
-              this as a rough guide.
-            </Banner>
-          )}
-          {data.thinMonths.length > 0 && (
-            <p>
-              {data.thinMonths.length}{' '}
-              {data.thinMonths.length === 1 ? 'month had' : 'months had'} under
-              20 cases and {data.thinMonths.length === 1 ? 'was' : 'were'} left
-              out of the test.
-            </p>
-          )}
+        <div className="mt-3">
+          <ForecastNotes data={data} />
         </div>
       )}
     </Panel>
