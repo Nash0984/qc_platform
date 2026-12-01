@@ -147,10 +147,15 @@ export function sampleSecondFactorSkip(
   };
 }
 
-/** What the sign-in page shows: each email with its role id (the page names the role with the agency's vocabulary), and the shared password. */
-export function sampleSignInList() {
+/**
+ * What the sign-in page shows: each email with its role id (the page names the role with the agency's vocabulary), and the shared password.
+ * When the passkey skip is on, a sign-in that keeps the passkey rule (the QC director) is left out, because a visitor cannot finish signing in with it.
+ */
+export function sampleSignInList(cfg: SkipSettings) {
+  const skipOn = settingsRefusal(cfg) === null;
+  const listed = DEMO_SIGN_INS.filter(s => !skipOn || s.skipsSecondFactor);
   return {
     password: DEMO_PASSWORD,
-    accounts: DEMO_SIGN_INS.map(s => ({email: s.email, role: s.roles[0]})),
+    accounts: listed.map(s => ({email: s.email, role: s.roles[0]})),
   };
 }
