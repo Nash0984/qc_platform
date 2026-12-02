@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Explicitly configures agency database metadata; never run as a side effect of application startup.
+ * @file Configures agency metadata, with an explicit --install-policy deployment option; never runs at application startup.
  * @module scripts/configure_agency
  * @see server/configure_agency.ts
  * @remarks
- * Data handled: database-login agency mapping, deployment marker, and workflow stage positions only.
+ * Data handled: agency metadata and optional delivered policy records; no accounts or cases.
  * Access: trusted database operator using the migration login.
  */
 import {resolve} from 'node:path';

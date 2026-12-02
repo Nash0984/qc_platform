@@ -737,6 +737,145 @@
         "security": [{"session": []}, {"serviceKey": []}]
       }
     },
+    "/api/policy-package": {
+      "get": {
+        "operationId": "policyPackage.preview",
+        "summary": "Preview the delivered policy package as the software owner",
+        "tags": ["rules"],
+        "security": [{"session": []}, {"serviceKey": []}],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "missing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "conflicts": {"type": "array", "items": {"type": "string"}}
+                  },
+                  "required": ["digest", "total", "missing", "conflicts"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"},
+                    "detail": {}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/policy-package/import": {
+      "post": {
+        "operationId": "policyPackage.import",
+        "summary": "Explicitly import missing delivered policy records without overwriting agency rules",
+        "tags": ["rules"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+                },
+                "required": ["digest"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "inserted": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+                  },
+                  "required": ["inserted", "digest"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"},
+                    "detail": {}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"},
+                    "detail": {}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/intake": {
       "post": {
         "tags": ["cases"],
