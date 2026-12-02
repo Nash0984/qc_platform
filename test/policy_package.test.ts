@@ -49,12 +49,12 @@ test('normal startup and metadata configuration do not install policy; explicit 
     assert.equal((await e.db.query('SELECT id FROM users')).rows.length, 0);
     assert.equal((await e.db.query('SELECT id FROM cases')).rows.length, 0);
     const entries = (
-      await e.db.query<{detail: {path: string; inserted: number}}>(
-        "SELECT detail FROM audit_log WHERE action='policy.package.import' ORDER BY seq",
+      await e.db.query<{path: string; inserted: number}>(
+        "SELECT detail::jsonb->>'path' AS path, (detail::jsonb->>'inserted')::int AS inserted FROM audit_log WHERE action='policy.package.import' ORDER BY seq",
       )
     ).rows;
     assert.deepEqual(
-      entries.map(entry => [entry.detail.path, entry.detail.inserted]),
+      entries.map(entry => [entry.path, entry.inserted]),
       [
         ['deployment', first],
         ['deployment', 0],
@@ -178,9 +178,7 @@ test('a failed audit write rolls back the complete policy installation', async (
   try {
     const pkg = deliveredPolicyPackage();
     const audit = {
-      appendInWithHash: async () => {
-        throw new Error('audit unavailable');
-      },
+      appendInWithHash: () => Promise.reject(new Error('audit unavailable')),
     } as unknown as typeof e.audit;
     await assert.rejects(
       e.db.transaction(tx =>

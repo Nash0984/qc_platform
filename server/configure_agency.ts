@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Explicitly provisions the agency-specific database metadata required by the application.
+ * @file Explicitly configures agency database metadata and optionally installs the delivered policy package.
  * @module configure_agency
  * @remarks
- * Data handled: database-login agency mapping, deployment marker, and workflow stage positions only; no users, cases, policy rules, or other business records.
+ * Data handled: database-login mapping, deployment marker, workflow positions and explicitly requested policy records; no accounts or cases.
  * Access: trusted operator using the database migration login, which takes qcp_owner for the length of one transaction (NIST AC-6).
  */
 import type {AgencyConfig} from './config.js';

@@ -66,6 +66,12 @@ test(
       await page
         .getByRole('heading', {name: 'Policy setup needs attention'})
         .waitFor();
+      await page
+        .getByRole('checkbox', {
+          name: 'I approve importing this policy package into this agency database.',
+        })
+        .waitFor();
+      mkdirSync('generated-artifacts/reports/verification', {recursive: true});
       for (const width of [390, 768, 1440]) {
         await page.setViewportSize({width, height: 1050});
         assert.ok(
@@ -73,6 +79,10 @@ test(
             'document.documentElement.scrollWidth <= window.innerWidth + 1',
           ),
         );
+        await page.screenshot({
+          path: `generated-artifacts/reports/verification/policy-setup-${width}.png`,
+          fullPage: true,
+        });
       }
       await page
         .getByRole('checkbox', {

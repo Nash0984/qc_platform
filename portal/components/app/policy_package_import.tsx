@@ -42,10 +42,23 @@ export function PolicyPackageImport({onInstalled}: {onInstalled: () => void}) {
             <code className="break-all">{data.digest}</code>
           </details>
           {data.conflicts.length > 0 ? (
-            <p role="alert">
-              {data.conflicts.length} existing rules differ. Nothing will be
-              overwritten. Review those rules through Changes before importing.
-            </p>
+            <div>
+              <p role="alert">
+                {data.conflicts.length} existing rules differ. Nothing will be
+                overwritten. Review those rules through Changes before
+                importing.
+              </p>
+              <details className="my-3">
+                <summary>Conflicting rule records</summary>
+                <ul className="list-disc pl-6">
+                  {data.conflicts.map(key => (
+                    <li key={key} className="break-all">
+                      {key}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </div>
           ) : (
             <>
               <label className="my-4 flex items-start gap-3">
@@ -62,21 +75,23 @@ export function PolicyPackageImport({onInstalled}: {onInstalled: () => void}) {
                 type="button"
                 className="usa-button"
                 disabled={busy || !confirmed}
-                onClick={async () => {
-                  setBusy(true);
-                  setFailure('');
-                  try {
-                    await api('POST', '/api/policy-package/import', {
-                      digest: data.digest,
-                    });
-                    onInstalled();
-                    await reload();
-                  } catch (e) {
-                    setFailure(errText(e));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                onClick={() =>
+                  void (async () => {
+                    setBusy(true);
+                    setFailure('');
+                    try {
+                      await api('POST', '/api/policy-package/import', {
+                        digest: data.digest,
+                      });
+                      onInstalled();
+                      await reload();
+                    } catch (e) {
+                      setFailure(errText(e));
+                    } finally {
+                      setBusy(false);
+                    }
+                  })()
+                }
               >
                 {busy ? 'Importing rules…' : 'Import delivered policy rules'}
               </button>

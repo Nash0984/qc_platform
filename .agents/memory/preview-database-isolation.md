@@ -15,6 +15,16 @@ files unexpectedly, while requiring enough fabricated data to exercise the
 whole product. Runtime and test data must not appear through hidden startup
 behavior.
 
+Explicit installation of a reviewed policy package is different from background
+sample-data generation. The owner approved both deployment-time installation and
+owner-triggered in-app installation.
+
+**Why:** Removing seeders must not leave a fresh agency unable to install the
+policy data its rules engine needs.
+
+**How to apply:** keep both deliberate installation paths available, without
+restoring startup writes, sample cases, silent replacements, or recurring loaders.
+
 **How to apply:** use repository migrations for local schema changes. Keep
 test data explicit and isolated; never create global demo users, cases, or rule
 rows as a side effect of starting the app. Maintain the full fixture coverage
