@@ -54,7 +54,6 @@ import {QaErrorService} from './domain/qa_errors.js';
 import {QaReportService} from './domain/qa_reports.js';
 import {QaFlagService} from './domain/qa_flags.js';
 import {PreApprovalService} from './domain/pre_approval.js';
-import {SampleResetService} from './domain/sample_reset.js';
 import {registerQaFollowUpRoutes} from './routes/qa_follow_up.js';
 import {QaAuditService} from './domain/qa_audits.js';
 import {registerQaAuditRoutes} from './routes/qa_audits.js';
@@ -383,8 +382,6 @@ async function createCoreServices(d: Deps) {
     secondLookDir,
   );
   const watch = new AccountWatch(d.db, d.cfg, audit, auth, d.key);
-  const sampleReset = new SampleResetService(d.db, d.cfg, audit);
-  if (d.cfg.sampleReset.enabled) sampleReset.registerNotice(app);
   const docSvc = new DocumentService(
     d.db,
     d.cfg,
@@ -405,7 +402,6 @@ async function createCoreServices(d: Deps) {
     trainingSvc,
     preApproval,
     documentScans: () => docSvc.processPendingScans(),
-    sampleReset,
   });
 
   registerPublicPolicyGlossary(

@@ -14,7 +14,11 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {rolesFor} from '../server/config.js';
+import {
+  loadStateConfig,
+  rolesFor,
+  validateInvariants,
+} from '../server/config.js';
 import {ReviewerReportService} from '../server/domain/reviewer_reports.js';
 import {q} from '../server/db/client.js';
 
@@ -34,6 +38,43 @@ test('the reviewer job follows agency roles while preserving the software ownerâ
     'case_examiner',
     'software_owner',
   ]);
+});
+
+test('QA lead is an agency-mapped function restricted to roles with QA authority', () => {
+  const cfg = loadStateConfig('demo');
+  assert.deepEqual(cfg.roleFunctions.qaLead, ['qc_supervisor', 'qc_director']);
+  cfg.roleFunctions.qaLead = ['trainer'];
+  assert.ok(
+    validateInvariants(cfg).some(problem =>
+      problem.includes('roleFunctions.qaLead role trainer must hold sample:manage'),
+    ),
+  );
+});
+
+test('the signed-in session reports job functions separately from permissions', async () => {
+  const w = await apiEnv(cfg => {
+    cfg.roleFunctions.qaLead = ['qc_supervisor'];
+  });
+  const lead = await createTestActor(w, {
+    email: 'qa-lead@example.test',
+    name: 'Test QA lead',
+    roles: ['qc_supervisor'],
+  });
+  const permissionOnly = await createTestActor(w, {
+    email: 'qa-permission-only@example.test',
+    name: 'Test QC director',
+    roles: ['qc_director'],
+  });
+  const leadMe = (
+    await w.call(await lead.signIn(), 'GET', '/api/auth/me')
+  ).json as {jobFunctions: string[]; permissions: string[]};
+  const directorMe = (
+    await w.call(await permissionOnly.signIn(), 'GET', '/api/auth/me')
+  ).json as {jobFunctions: string[]; permissions: string[]};
+  assert.deepEqual(leadMe.jobFunctions, ['supervisor', 'qaLead']);
+  assert.ok(leadMe.permissions.includes('sample:manage'));
+  assert.deepEqual(directorMe.jobFunctions, []);
+  assert.ok(directorMe.permissions.includes('sample:manage'));
 });
 
 test('only a role named for the reviewer job may report to a supervisor', async () => {

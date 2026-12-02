@@ -7,7 +7,7 @@
  * @see DE-3; DE-3.2; DE-3.3; DE-3.4; X-18.2; X-18.3; X-19.2
  * @remarks
  * Data handled: alert text carries the case reference and reason only (no client name, number or benefit amount); staff email addresses are used to send; preferences and actions are stored and audited.
- * Access: `sample:manage` marks the QA leads who get the daily flagged-list alert; `alert:admin` to define rules; `alert:own` to view and act on one's own alerts; `alert:manager` marks escalation recipients; `ca:write` marks the people an office's error-rate alert goes to; the role the HG-7 gate requires (director) receives policy manual alerts; evaluate/raise/raiseManual/sendDigests are called by the system.
+ * Access: `roleFunctions.qaLead` identifies who receives QA-lead alerts; `sample:manage` still controls QA actions. `alert:admin` defines rules; `alert:own` controls personal alerts; `alert:manager` marks escalation recipients; `ca:write` marks office error-rate recipients; the HG-7 gate role receives policy manual alerts. evaluate/raise/raiseManual/sendDigests are called by the system.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -326,7 +326,8 @@ export class AlertService {
       );
       return u?.supervisor_id ? [u.supervisor_id] : [];
     }
-    if (role === 'qa_lead') return this.idsWith('sample:manage');
+    if (role === 'qa_lead')
+      return this.idsInRoles(this.cfg.roleFunctions.qaLead);
     if (role === 'decider')
       return this.idsInRole(this.policy.gate('HG-7').requiredRole);
     return this.idsWith('alert:manager');
@@ -345,10 +346,15 @@ export class AlertService {
   }
   /** Active staff who hold one role. */
   private async idsInRole(role: string): Promise<string[]> {
+    return this.idsInRoles([role]);
+  }
+  /** Active staff who hold any of the agency's roles for one job. */
+  private async idsInRoles(roles: readonly string[]): Promise<string[]> {
+    if (!roles.length) return [];
     const rows = await q<{id: string}>(
       this.db,
-      "SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.agency_id=$1 AND u.status='active' AND ur.role_id=$2",
-      [this.cfg.agencyId, role],
+      "SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.agency_id=$1 AND u.status='active' AND ur.role_id = ANY($2)",
+      [this.cfg.agencyId, roles],
     );
     return rows.map(r => r.id);
   }

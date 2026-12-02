@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the per-deployment local sign-in setting: demo lets any local account use a password, break_glass_only lets only the break-glass administrator, off lets nobody, refusals are logged, and a production deployment cannot choose demo. Also tests auth.showSampleSignIns: the public settings list the sandbox's sample sign-ins only when it is on, and only demo sign-in outside production may turn it on.
+ * @file Tests the per-deployment local sign-in setting: demo lets any local account use a password, break_glass_only lets only the break-glass administrator, off lets nobody, refusals are logged, and a production deployment cannot choose demo.
  * @module local_sign_in.test
  * @see DE-7.7; DQ-11; NIST 800-53 AC-2(2)
  * @remarks
@@ -16,10 +16,6 @@ import {apiEnv} from './support.js';
 import {loadStateConfig, validateInvariants} from '../server/config.js';
 import {createTestActor, createTestActors} from './actor_fixture.js';
 import type {AgencyConfig} from '../server/config.js';
-import {
-  DEMO_PASSWORD,
-  DEMO_SIGN_INS,
-} from '../server/domain/sample_sign_ins.js';
 
 const BG = 'breakglass@demo.example';
 const BG_PW = `${randomBytes(24).toString('base64url')}Aa9!`;
@@ -30,10 +26,6 @@ const mode = (m: 'off' | 'break_glass_only' | 'demo') => (c: AgencyConfig) => {
 /** The part of the public settings reply these tests read. */
 interface PublicSettings {
   localSignIn?: string;
-  sampleSignIns?: {
-    password: string;
-    accounts: {email: string; role: string}[];
-  };
 }
 /** A refused sign-in reply: the error code and the message shown to the person. */
 interface Refusal {
@@ -103,40 +95,10 @@ test('demo: any local account signs in with its password, and the sign-in screen
       .localSignIn,
     'demo',
   );
-});
-
-test('the sample sign-ins: the training agency lists them, other agencies do not, and the setting needs demo sign-in outside production', async () => {
-  assert.equal(loadStateConfig('training').auth.showSampleSignIns, true);
-  for (const state of ['demo', 'de', 'dev-keycloak'])
-    assert.equal(loadStateConfig(state).auth.showSampleSignIns, false, state);
-  const on = loadStateConfig('training');
-  const mentions = (c: AgencyConfig) =>
-    validateInvariants(c).filter(m => m.startsWith('auth.showSampleSignIns'));
-  assert.deepEqual(mentions(on), []);
-  assert.equal(mentions({...on, environment: 'production'}).length, 1);
-  const noDemo = structuredClone(on);
-  noDemo.auth.localSignIn = 'break_glass_only';
-  assert.equal(mentions(noDemo).length, 1);
-
-  const listed = await apiEnv(c => {
-    mode('demo')(c);
-    c.auth.showSampleSignIns = true;
-  });
-  const pub = (await listed.call({}, 'GET', '/api/config/public'))
-    .json as PublicSettings;
-  assert.equal(pub.sampleSignIns?.password, DEMO_PASSWORD);
-  assert.deepEqual(
-    pub.sampleSignIns?.accounts,
-    DEMO_SIGN_INS.map(s => ({email: s.email, role: s.roles[0]})),
-  );
-  const hidden = await apiEnv(mode('demo'));
-  assert.equal(
-    (
-      (await hidden.call({}, 'GET', '/api/config/public'))
-        .json as PublicSettings
-    ).sampleSignIns,
-    undefined,
-  );
+  const publicConfig = (
+    await e.call({}, 'GET', '/api/config/public')
+  ).json as Record<string, unknown>;
+  assert.equal(Object.hasOwn(publicConfig, 'sampleSignIns'), false);
 });
 
 test('break_glass_only: staff are sent to the State sign-in, the break-glass administrator may use a password, and refusals are logged', async () => {

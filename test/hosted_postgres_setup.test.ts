@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Runs the hosted-Postgres setup commands (db:migrate, agency:configure, db:login, sandbox:load) as the logins a hosted provider gives, on a throwaway Postgres server: a migration login with CREATEROLE and CREATEDB but no superuser rights, then the agency's app, reporting and audit logins. It proves each command works without superuser rights, that db:login can send a plaintext password to a host that refuses SCRAM verifiers (Neon), and that the sample loader writes its data as the app login.
+ * @file Runs the hosted-Postgres setup commands (db:migrate, agency:configure, db:login) as the logins a hosted provider gives, on a throwaway Postgres server: a migration login with CREATEROLE and CREATEDB but no superuser rights, then the agency's app, reporting and audit logins. It proves each command works without superuser rights and that db:login can send a plaintext password to a host that refuses SCRAM verifiers (Neon).
  * @module hosted_postgres_setup.test
  * @see docs/DATABASE.md; docs/TRAINING_ENVIRONMENT.md
  * @remarks
- * Data handled: invented sample households and random passwords in a throwaway server that the test deletes; no real data and no hosted database.
+ * Data handled: random test passwords in a throwaway server that the test deletes; no real data and no hosted database.
  * Access: none - starts its own Postgres server on 127.0.0.1 (needs the Postgres programs: QCP_PG_BIN, or pg_config on the path); skipped when they are missing.
  */
 import {execFile} from 'node:child_process';
@@ -14,7 +14,6 @@ import {randomBytes} from 'node:crypto';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import {plannedCaseCount} from '../scripts/load_sample_cases.js';
 import {loadStateConfig} from '../server/config.js';
 import {
   NEON_PLAINTEXT_ONLY,
@@ -133,7 +132,6 @@ test(
     assert.deepEqual(r.rows, [{su: false, owner: false}]);
   },
 );
-
 test(
   'db:migrate makes the roles and the schema as the migration login',
   {skip},
@@ -150,7 +148,6 @@ test(
     assert.deepEqual(t.rows, [{owner: 'qcp_owner'}]);
   },
 );
-
 test(
   'agency:configure maps the migration login and writes the deployment marker and stage positions',
   {skip},
@@ -299,36 +296,5 @@ test(
       await c.query('SELECT 1 FROM audit_log');
       await assert.rejects(c.query('SELECT 1 FROM cases'), /permission denied/);
     });
-  },
-);
-
-test(
-  'sandbox:load sets up as the migration login and loads the cases as the app login',
-  {skip},
-  async () => {
-    const r = await script('scripts/load_sample_cases.ts', [], {
-      QCP_STATE: 'training',
-      QCP_ALLOW_DEV_KEY: '1',
-      DATABASE_URL: url('qcp_app_hosted', passwords.app),
-      DATABASE_URL_DIRECT: migrationUrl(),
-    });
-    assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /Loaded \d+ finished months/);
-    const n = await asAdmin(async c => ({
-      cases: (
-        await c.query<{n: number}>('SELECT count(*)::int AS n FROM cases')
-      ).rows[0].n,
-      agencies: (await c.query('SELECT DISTINCT agency_id FROM cases')).rows,
-    }));
-    assert.equal(n.cases, plannedCaseCount());
-    assert.deepEqual(n.agencies, [{agency_id: agency}]);
-    const again = await script('scripts/load_sample_cases.ts', [], {
-      QCP_STATE: 'training',
-      QCP_ALLOW_DEV_KEY: '1',
-      DATABASE_URL: url('qcp_app_hosted', passwords.app),
-      DATABASE_URL_DIRECT: migrationUrl(),
-    });
-    assert.equal(again.code, 0, again.out);
-    assert.match(again.out, /already loaded/);
   },
 );

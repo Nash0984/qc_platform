@@ -85,12 +85,12 @@ const env: NextStepEnv = {
   userId: 'me',
   clearedStage: CLEARED,
   has: p => ['case:work:assigned', 'case:read:assigned'].includes(p),
-  hasAny: (...p) => p.some(x => x === 'case:work:assigned'),
   fmtD: iso => iso,
   daysLeft: iso => daysUntil(iso, '2026-11-30'),
   dueSoonDays: 14,
   dispositionDays: 115,
   soloApproval: false,
+  isQaLead: false,
   reviewStage: 'supervisory review',
   uploadFile: 'Federal upload file',
   plural: (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`,
@@ -161,4 +161,26 @@ test('next step does not treat a blank return comment as returned', () => {
     env,
   );
   assert.equal(returned?.text, 'A supervisor returned Head back to you');
+});
+
+test('the quality assurance lead next step follows the agency function, not permission alone', () => {
+  const noWork = {
+    open: [],
+    work: [],
+    roleRequests: 0,
+    isOwner: false,
+    waiting: 0,
+    canRules: false,
+    canCases: false,
+    ruleChanges: 0,
+  };
+  const qaPermissionOnly = {
+    ...env,
+    has: (permission: string) =>
+      permission === 'sample:manage' || env.has(permission),
+  };
+  assert.equal(nextStep(noWork, qaPermissionOnly), null);
+  const assignedLead = nextStep(noWork, {...qaPermissionOnly, isQaLead: true});
+  assert.equal(assignedLead?.label, 'Open QA reviews');
+  assert.equal(assignedLead?.to, '/qa-reviews');
 });

@@ -6,7 +6,7 @@
  * @module components/app/auth
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Shows the public sandbox's sample sign-in emails and their public password when the server sends them (auth.showSampleSignIns). Collects email, password, a new password typed twice and a 6-digit code, and shows the authenticator QR code and secret once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
+ * Data handled: Collects email, password, a new password typed twice and a 6-digit code, and shows the authenticator QR code and secret once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
  * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
  */
 import {useEffect, useEffectEvent, useState, type ReactNode} from 'react';
@@ -16,7 +16,6 @@ import {
   S,
   passkeyAuth,
   passkeyRegister,
-  roleName,
   type Me,
   type PasswordRules,
 } from '@/lib/api';
@@ -60,10 +59,6 @@ const Frame = ({children}: {children: ReactNode}) => (
     <PasskeyHelp />
   </SignInFrame>
 );
-
-/** The note above the public sandbox's sample sign-ins. */
-const SAMPLE_NOTE =
-  'These sign-ins open invented cases only. After you sign in, the site asks you to add a passkey.';
 
 export function Auth({onDone}: {onDone: () => void}) {
   const [stage, setStage] = useState<Stage>('signin');
@@ -260,54 +255,6 @@ export function Auth({onDone}: {onDone: () => void}) {
         </Actions>
       </Form>
     );
-    // The public sandbox lists its sample sign-ins (auth.showSampleSignIns); a Use button fills in the form, and the visitor still presses Sign in.
-    const samples = mode === 'demo' ? S.pub?.sampleSignIns : undefined;
-    const samplePanel = samples && samples.accounts.length > 0 && (
-      <section
-        aria-labelledby="sample-sign-ins"
-        className="usa-summary-box mb-6"
-      >
-        <div className="usa-summary-box__body">
-          <h2
-            id="sample-sign-ins"
-            className="usa-summary-box__heading text-lg font-semibold"
-          >
-            Try it with a sample sign-in
-          </h2>
-          <p className="mt-1 text-sm">{SAMPLE_NOTE}</p>
-          <p className="mt-2 text-sm">
-            Password: <code className="font-mono">{samples.password}</code>
-          </p>
-          <ul className="mt-3 space-y-2">
-            {samples.accounts.map(a => (
-              <li
-                key={a.email}
-                className="flex flex-wrap items-center justify-between gap-2"
-              >
-                <span className="flex flex-col">
-                  <span className="font-semibold">{roleName(a.role)}</span>
-                  <span className="break-all text-sm text-muted-foreground">
-                    {a.email}
-                  </span>
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  aria-label={`Use the ${roleName(a.role)} sign-in`}
-                  onClick={() => {
-                    setEm(a.email);
-                    setPw(samples.password);
-                  }}
-                >
-                  Use
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-    );
     const noProvider = providers.length === 0 &&
       !S.pub?.clerkEnabled &&
       mode !== 'demo' && (
@@ -377,7 +324,6 @@ export function Auth({onDone}: {onDone: () => void}) {
               .catch(e => setErr((e as Error).message));
           }}
         />
-        {!clerkIsPrimary && samplePanel}
         {!clerkIsPrimary && mode === 'demo' && passwordForm}
         {!clerkIsPrimary && noProvider}
         {!clerkIsPrimary && providerButtons}

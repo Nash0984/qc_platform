@@ -8,19 +8,30 @@
  * Data handled: effective role labels, duty text and source descriptions returned by /api/how-it-works.
  * Access: rendered for authenticated human roles; the server supplies the agency's current role configuration.
  */
+import type {JobFunction} from '@/lib/api';
+
 interface RoleDefinition {
   kind: string;
   label: string;
   duties: {text: string; source: string}[];
 }
 
+const JOB_FUNCTION_LABELS: Record<JobFunction, string> = {
+  reviewer: 'Case reviewer',
+  supervisor: 'Supervisor',
+  qaLead: 'Quality assurance lead',
+};
+
 export function RoleResponsibilities({
   roleIds = [],
   definitions,
+  jobFunctions = [],
 }: {
   roleIds?: string[];
   definitions?: Record<string, RoleDefinition>;
+  jobFunctions?: JobFunction[];
 }) {
+  const functions = jobFunctions.map(name => JOB_FUNCTION_LABELS[name]);
   const roles = roleIds
     .map(id => ({id, role: definitions?.[id]}))
     .filter(
@@ -38,6 +49,24 @@ export function RoleResponsibilities({
         This comes from your agency’s active role policy. It describes duties;
         permissions still control which pages and actions you can use.
       </p>
+      {functions.length > 0 && (
+        <section
+          aria-labelledby="assigned-functions-heading"
+          className="mb-4"
+        >
+          <h3
+            id="assigned-functions-heading"
+            className="m-0 text-base font-semibold"
+          >
+            Agency-assigned work functions
+          </h3>
+          <ul className="mt-2 list-disc space-y-1 pl-6">
+            {functions.map(name => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="space-y-4">
         {roles.map(({id, role}) => (
           <section

@@ -60,6 +60,7 @@ const MIGRATIONS = [
   '023_regional_record_requests.sql',
   '024_second_party_review.sql',
   '025_sample_data_reset.sql',
+  '026_remove_sample_data_reset.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

@@ -51,6 +51,21 @@ test('a new database records the baseline once, with its checksum, and a second 
       (await again.query('SELECT 1 FROM schema_migrations')).rows.length,
       files,
     );
+    const retired = await again.query(
+      `SELECT
+        to_regclass('public.sample_reset_rows') AS rows_table,
+        to_regclass('public.sample_reset_state') AS state_table,
+        to_regprocedure('public.sample_reset_record(text,text[],text[])') AS record_fn,
+        to_regprocedure('public.sample_reset_finish(text,jsonb)') AS finish_fn`,
+    );
+    assert.deepEqual(retired.rows, [
+      {
+        rows_table: null,
+        state_table: null,
+        record_fn: null,
+        finish_fn: null,
+      },
+    ]);
     await again.close();
   }));
 

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Starts the background work, where each timer skips a tick while its last run is still going: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders; and, only when the agency turned it on, the catch-up reset of sample data.
+ * @file Starts the background work, where each timer skips a tick while its last run is still going: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.
  * @module background
  * @remarks
- * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own. The reset timer starts a restore of the invented sample rows in a training or test database.
+ * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own.
  * Access: none - runs as the system.
  */
 import type {FastifyInstance} from 'fastify';
@@ -19,10 +19,6 @@ import type {QaFlagService} from './domain/qa_flags.js';
 import type {TrainingService} from './domain/training.js';
 import type {PreApprovalService} from './domain/pre_approval.js';
 import type {AccountWatch} from './domain/account_watch.js';
-import {
-  startSampleResetTimer,
-  type SampleResetService,
-} from './domain/sample_reset.js';
 import {startSecurityExport} from './audit/siem.js';
 import {todayYmd} from './domain/deadlines.js';
 
@@ -40,7 +36,6 @@ export function startBackground(
     trainingSvc?: TrainingService;
     preApproval?: PreApprovalService;
     documentScans?: () => Promise<unknown>;
-    sampleReset?: SampleResetService;
   },
 ): void {
   const {
@@ -55,7 +50,6 @@ export function startBackground(
     trainingSvc,
     preApproval,
     documentScans,
-    sampleReset,
   } = s;
   if (process.env.SIEM_URL) {
     const stop = startSecurityExport(audit, {
@@ -143,10 +137,6 @@ export function startBackground(
   app.addHook('onClose', async () => {
     staff.forEach(clearInterval);
   });
-  // The scheduled reset of sample data runs only when the agency turned it on. It runs once at start, so a sleeping host that wakes after the due hour resets before visitors arrive, and then every five minutes. Servers that overlap take turns on a database lock.
-  if (sampleReset && cfg.sampleReset.enabled) {
-    staff.push(startSampleResetTimer(sampleReset, safe)); // cleared with the other staff timers
-  }
   // Household notifications run only when the agency has set them up (consent, quiet hours, STOP).
   if (cfg.notifications) {
     const household = [

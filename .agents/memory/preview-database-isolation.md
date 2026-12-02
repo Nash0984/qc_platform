@@ -6,17 +6,20 @@ description: Local development migrations update the workspace database without 
 The local PGlite database in this workspace is a legitimate development
 database; repository migrations update its schema. This does not identify or
 authorize any customer or production database. Do not restore automatic demo
-seeding or background data generation. Tests should create only the accounts,
-rules, and records they explicitly need in their isolated database.
+seeding or background data generation. Tests must use only fabricated case data,
+and the explicit fixture set must cover the full product workflows in isolated
+databases.
 
 **Why:** The owner removed the seeders because they mutated data and generated
-files unexpectedly. Runtime and test data must not appear through hidden
-startup behavior.
+files unexpectedly, while requiring enough fabricated data to exercise the
+whole product. Runtime and test data must not appear through hidden startup
+behavior.
 
 **How to apply:** use repository migrations for local schema changes. Keep
-test setup visible in each test's scope; never create global demo users, cases,
-or rule rows as a side effect of starting the app. Use the existing procurement
-requirements and explicit owner decisions to determine a deployment's database.
+test data explicit and isolated; never create global demo users, cases, or rule
+rows as a side effect of starting the app. Maintain the full fixture coverage
+needed to exercise the product without using real case records. Use the existing
+procurement requirements and explicit owner decisions to determine a deployment's database.
 
 Run Chromium checks separately from the full embedded-database regression suite.
 **Why:** Running both concurrently in this workspace exhausted browser resources;

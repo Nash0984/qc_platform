@@ -12,6 +12,7 @@
 import {passkeyProblem} from './passkey_problem.js';
 
 /** What /api/auth/me sends about the signed-in person. */
+export type JobFunction = 'reviewer' | 'supervisor' | 'qaLead';
 export interface Me {
   authenticated: boolean;
   stage?: string;
@@ -28,6 +29,8 @@ export interface Me {
   keyOnly?: boolean;
   notices?: {id: string; kind: string; message: string; createdAt: string}[];
   permissions?: string[];
+  /** Agency-assigned work functions, separate from permission grants. */
+  jobFunctions?: JobFunction[];
   softwareOwner?: {enabled: boolean; soloApproval: boolean};
   pages?: PageView[];
   /** The role's start page kind and main menu page keys, or null when the role has no short menu. */
@@ -70,11 +73,6 @@ interface PublicConfig {
   providers: {id: string; label: string; type: 'oidc' | 'saml'}[];
   mfaMethods: string[];
   localSignIn: 'off' | 'break_glass_only' | 'demo';
-  /** The public sandbox's sample sign-ins and their shared password, sent only when the agency turns on auth.showSampleSignIns. */
-  sampleSignIns?: {
-    password: string;
-    accounts: {email: string; role: string}[];
-  };
   ownerLocalSignIn?: boolean;
   clerkEnabled?: boolean;
   /** IANA time zone of the agency (accountManagement.workHours.timeZone). */

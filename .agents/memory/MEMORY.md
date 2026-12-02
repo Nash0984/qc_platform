@@ -1,4 +1,4 @@
-- [Preview database isolation](preview-database-isolation.md) — No automatic demo data; tests create only the records they explicitly need in isolated databases.
+- [Preview database isolation](preview-database-isolation.md) — Use only fabricated case data; comprehensive coverage must come from explicit, isolated fixtures, never startup generation.
 - [Database deployment evidence](database-deployment-evidence.md) — Use the existing multi-jurisdiction procurement evidence; local migrations do not select a deployment database.
 - [Replit toolchain persistence](replit-toolchain.md) — Use the 26.05 Nix channel for local Node 26; keep npm unpinned and reload after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — Clerk migration was later authorized; preserve application-owned roles and isolate sibling-product and production identities.

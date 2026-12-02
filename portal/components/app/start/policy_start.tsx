@@ -360,6 +360,7 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
       <RoleResponsibilities
         roleIds={S.me?.user?.roles}
         definitions={how.data?.roles}
+        jobFunctions={S.me?.jobFunctions}
       />
       <RoleWorkAreas kind={S.me?.user?.kind} pages={S.me?.pages} shortMenu />
     </>
