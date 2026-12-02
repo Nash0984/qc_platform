@@ -171,6 +171,7 @@ function TodayHome({go}: {go: (t: string) => void}) {
       <RoleResponsibilities
         roleIds={S.me?.user?.roles}
         definitions={how.data?.roles}
+        jobFunctions={S.me?.jobFunctions}
       />
       {canCases() && (
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">

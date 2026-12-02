@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "915699fb9ca980d15f3175b01b2febc82509171baff576a4ce80b53d36e0ded7",
+  "description": "Removes the sample reset tables and database functions.",
+  "module": "db/026_remove_sample_data_reset",
+  "dataHandled": "Deletes saved sample-reset snapshots and reset counters only.",
+  "access": "Trusted migration; qcp_owner removes the tables and functions without changing active case, user, or audit records."
+}

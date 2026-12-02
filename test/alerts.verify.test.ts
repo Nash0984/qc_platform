@@ -19,8 +19,10 @@ import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
 import type {Db} from '../server/db/client.js';
 import type {Principal} from '../server/policy/permissions.js';
 
-async function world() {
-  const env = await apiEnv();
+async function world(qaLeadRoles?: string[]) {
+  const env = await apiEnv(cfg => {
+    if (qaLeadRoles) cfg.roleFunctions.qaLead = qaLeadRoles;
+  });
   const scenario = await createCaseEligibilityScenario(env);
   const admin = await createTestActor(env, {
     email: 'alerts.admin@example.test',
@@ -95,6 +97,31 @@ test('X-14.1: a deadline trigger the State sets flags a test case, and only that
     (await w.alerts.evaluate(new Date('2026-10-20T13:00:00Z'))).created,
     0,
     'the same case is not flagged twice',
+  );
+});
+
+test('QA-lead alerts go only to the agency-mapped QA-lead role', async () => {
+  const w = await world(['qc_supervisor']);
+  const admin = await w.P('admin');
+  await w.alerts.createRule(admin, {
+    name: 'Model accuracy review',
+    trigger: 'model_accuracy',
+    threshold: null,
+    recipients: ['qa_lead'],
+    channels: ['in_app'],
+  });
+  assert.equal(
+    await w.alerts.raiseModel('model-test', '2026-08', 'Review the results'),
+    1,
+  );
+  const recipients = await rows(
+    w,
+    "SELECT recipient_id FROM alerts WHERE agency_id=(SELECT agency_id FROM users WHERE id=$1) AND subject_kind='model'",
+    [w.ids.admin],
+  );
+  assert.deepEqual(
+    recipients.map(row => row.recipient_id),
+    [w.ids.supervisor],
   );
 });
 

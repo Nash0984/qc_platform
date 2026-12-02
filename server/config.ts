@@ -7,7 +7,7 @@
  * @see X-1.1 (named in this file); X-21.1; settings/policy/base.json; settings/agencies
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
- * Access: none - read at start-up. software:own is reserved to the unscoped human software-owner role. An agency's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that every page key in a role's `menu.main` is a real page, that `gradeReads` names only the agency's grades and never lets a grade read itself. It checks that gate HG-14 (privileged role grant) exists and asks for a fresh second factor, that every role holding user:admin and the roles that decide gates HG-13 and HG-14 are in accountManagement.privilegedRoles, and that HG-14's role does not hold user:admin. It refuses auth.sampleSignInsSkipSecondFactor unless the environment is training, auth.localSignIn is demo and auth.showSampleSignIns is on.
+ * Access: none - read at start-up. software:own is reserved to the unscoped human software-owner role. An agency's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that every page key in a role's `menu.main` is a real page, that `gradeReads` names only the agency's grades and never lets a grade read itself. It checks that gate HG-14 (privileged role grant) exists and asks for a fresh second factor, that every role holding user:admin and the roles that decide gates HG-13 and HG-14 are in accountManagement.privilegedRoles, and that HG-14's role does not hold user:admin.
  */
 import {deliveredJurisdictions} from './rules/jurisdictions.js';
 import {readFileSync} from 'node:fs';
@@ -303,10 +303,11 @@ export const AgencyConfigSchema = z.object({
     })
     .prefault({}),
   roleExclusions: z.array(z.tuple([z.string(), z.string()])),
-  /** Which of this agency's roles do each job the product needs done (for example, who counts as a reviewer). A agency renames or adds roles here, not in code. */
+  /** Which of this agency's roles do each job the product needs done (for example, who counts as a reviewer or QA lead). An agency renames or adds roles here, not in code. */
   roleFunctions: z.object({
     reviewer: z.array(RoleId).min(1),
     supervisor: z.array(RoleId).min(1),
+    qaLead: z.array(RoleId).min(1),
   }),
   separationOfDuties: z.array(
     z.object({
@@ -322,15 +323,6 @@ export const AgencyConfigSchema = z.object({
     localSignIn: z
       .enum(['off', 'break_glass_only', 'demo'])
       .default('break_glass_only'),
-    /** Lists the public sample sign-ins and their shared password on the sign-in page (domain/sample_sign_ins), so a visitor of a public sandbox can sign in. Off by default. Allowed only with localSignIn "demo" in a test or training deployment. No federal rule sets this. */
-    showSampleSignIns: z.boolean().default(false),
-    /**
-     * Lets the public sample sign-ins (domain/sample_sign_ins) reach a full session after the right password, without registering a passkey or using a second factor. Off by default, so every account keeps the passkey rule (NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09).
-     * Allowed only in a training deployment with auth.localSignIn "demo" and auth.showSampleSignIns on; validateInvariants refuses it anywhere else, and the sign-in code checks the same facts again (sampleSecondFactorSkip in domain/sample_sign_ins).
-     * It applies only to a sample sign-in whose entry in DEMO_SIGN_INS has skipsSecondFactor true (the QC director's does not, so it still asks for a passkey), that holds nothing but the roles listed for its sample email, has no second factor yet, and is not the break-glass, service, identity-provider or SCIM account or one with a privileged role (accountManagement.privilegedRoles).
-     * The session has assurance level 1 and no second-factor time, so every action that needs a fresh second factor (auth.mfa.stepUpMinutes; gates HG-13 and HG-14) and every human gate stays refused. The data is invented, so the skip protects no real person or case.
-     */
-    sampleSignInsSkipSecondFactor: z.boolean().default(false),
     password: z.object({
       minLength: z.number(),
       denyCommon: z.boolean(),
@@ -668,14 +660,6 @@ export const AgencyConfigSchema = z.object({
   solverTimeoutMs: z.number().int().positive().max(60_000).default(2_000),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(['production', 'test', 'training']).default('production'),
-  /** The scheduled reset of sample data in a training or test deployment, so one visitor's changes do not reach the next. Off by default, and a production deployment cannot turn it on. enabled: restore the rows the sample case loader made (docs/TRAINING_ENVIRONMENT.md, "Scheduled reset"). intervalHours: reset when the last reset is this many hours old, checked at start and every five minutes. atHour: also reset once this hour of the day (0 to 23, in accountManagement.workHours.timeZone) has come since the last reset; leave it out for no fixed hour. No federal rule sets this. */
-  sampleReset: z
-    .object({
-      enabled: z.boolean().default(false),
-      intervalHours: z.number().int().min(1).max(168).default(24),
-      atHour: z.number().int().min(0).max(23).optional(),
-    })
-    .default({enabled: false, intervalHours: 24}),
   /** X-21.1: the only hosts this deployment may call (its identity provider, AI provider, mail server, text gateway, log collector, extract sources). Each entry is a host name or host:port. The default is an empty list, so nothing leaves the deployment until the agency lists it (S-8, X-20.3). */
   outboundHosts: z
     .array(OutboundHost)
@@ -826,29 +810,9 @@ export function validateInvariants(c: AgencyConfig): string[] {
     errs.push(
       'auth.mfa.appCodeRoles lets roles use authenticator app codes; give the reason in auth.mfa.appCodeReason',
     );
-  if (c.sampleReset.enabled && c.environment === 'production')
-    errs.push(
-      'sampleReset.enabled restores sample data and removes visitor changes; a production deployment must leave it off',
-    );
   if (c.auth.localSignIn === 'demo' && c.environment === 'production')
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
-    );
-  if (
-    c.auth.showSampleSignIns &&
-    (c.environment === 'production' || c.auth.localSignIn !== 'demo')
-  )
-    errs.push(
-      'auth.showSampleSignIns prints a shared password on the sign-in page; use it only with auth.localSignIn "demo" in a test or training deployment',
-    );
-  if (
-    c.auth.sampleSignInsSkipSecondFactor &&
-    (c.environment !== 'training' ||
-      c.auth.localSignIn !== 'demo' ||
-      !c.auth.showSampleSignIns)
-  )
-    errs.push(
-      'auth.sampleSignInsSkipSecondFactor lets the public sample sign-ins skip the passkey; use it only in a training deployment with auth.localSignIn "demo" and auth.showSampleSignIns on',
     );
   for (const p of [...c.auth.oidc.providers, ...c.auth.saml.providers])
     if (
@@ -947,6 +911,15 @@ export function validateInvariants(c: AgencyConfig): string[] {
         errs.push(
           `role ${id} has menu.main with the page "${key}", which is not a page. Use a page key from the page list (server/domain/page_registry.ts), then start again.`,
         );
+  for (const id of c.roleFunctions.qaLead) {
+    const role = c.roles[id];
+    if (!role)
+      errs.push(`roleFunctions.qaLead names a role that does not exist: ${id}`);
+    else if (!role.permissions.includes('sample:manage'))
+      errs.push(
+        `roleFunctions.qaLead role ${id} must hold sample:manage to manage QA work`,
+      );
+  }
   for (const [id, r] of Object.entries(c.roles))
     if (
       r.permissions.includes('case:read:grade') &&

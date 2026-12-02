@@ -9,7 +9,7 @@
  * Access: any signed-in user; it reads the session and agency settings the portal already holds and checks no permission.
  */
 import {Button} from '@/components/ui/button';
-import {S, has, hasAny, fmtD, daysLeft, dueSoonDays, marks} from '@/lib/api';
+import {S, has, fmtD, daysLeft, dueSoonDays, marks} from '@/lib/api';
 import {TERMS, supervisoryReviewStage, inSentence, plural} from '@/lib/terms';
 import type {NextStepEnv, Step} from '@/lib/next_step';
 
@@ -19,12 +19,12 @@ export function nextStepEnv(): NextStepEnv {
     userId: S.me!.user!.id,
     clearedStage: marks().cleared,
     has,
-    hasAny,
     fmtD,
     daysLeft,
     dueSoonDays: dueSoonDays(),
     dispositionDays: S.ref!.dispositionDays,
     soloApproval: S.me?.softwareOwner?.soloApproval === true,
+    isQaLead: S.me?.jobFunctions?.includes('qaLead') === true,
     reviewStage: inSentence(supervisoryReviewStage()),
     uploadFile: TERMS.uploadFile,
     plural,

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, Federal upload files waiting for approval, supervisory review, cases with no reviewer, late cases, QA reviews, rule changes, rules that ended with no later version, and cases due soon.
+ * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, Federal upload files waiting for approval, supervisory review, cases with no reviewer, late cases, the agency-assigned quality assurance lead's reviews, rule changes, rules that ended with no later version, and cases due soon.
  * @module lib/next_step
  * @remarks
  * Data handled: a household head name, review number and a supervisor's return comment, as already sent to the signed-in person.
- * Access: none - pure computation over lists the caller already read. Each step needs the permission named in its branch (case:work:assigned, transmit:approve, case:clear, case:assign, sample:manage, param:propose); the server checks every list.
+ * Access: none - pure computation over lists the caller already read. A quality-assurance next step follows the agency's job-function assignment; permissions still control the underlying pages and actions.
  */
 import {
   prioritizeReviewerTasks,
@@ -33,7 +33,6 @@ export interface NextStepEnv {
   /** Stage number from which a case counts as cleared. */
   clearedStage: number;
   has: (permission: string) => boolean;
-  hasAny: (...permissions: string[]) => boolean;
   fmtD: (iso: string) => string;
   /** Whole days from today to a YYYY-MM-DD date. Negative when late. */
   daysLeft: (iso: string) => number;
@@ -42,6 +41,8 @@ export interface NextStepEnv {
   dispositionDays: number;
   /** The software owner may approve their own role requests. */
   soloApproval: boolean;
+  /** Whether the agency assigned one of the person's roles to quality assurance lead work. */
+  isQaLead: boolean;
   /** The supervisory review stage name, in the middle of a sentence. */
   reviewStage: string;
   /** The name of the Federal upload file. */
@@ -81,7 +82,7 @@ export interface Step {
 
 export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
   const {open, work, roleRequests: asks, isOwner, waiting, canRules} = d;
-  const {has, hasAny, fmtD, daysLeft, plural} = env;
+  const {has, fmtD, daysLeft, plural} = env;
   const mine = myOpenCases(open, env.userId, env.clearedStage);
   const late = open.filter(c => daysLeft(c.due) < 0).length;
   const soon = open.filter(c => {
@@ -157,7 +158,7 @@ export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
       label: 'See late cases',
       to: '/timeliness',
     };
-  if (hasAny('sample:manage'))
+  if (env.isQaLead)
     return {
       text: 'Check the QA reviews',
       why: 'QA reviews check cases that were not drawn for the QC sample.',

@@ -14,7 +14,8 @@
   "roleFunctions": {
     "$note": "Which roles do each job. Retitle or add roles here, not in code.",
     "reviewer": ["qc_reviewer", "software_owner"],
-    "supervisor": ["qc_supervisor", "software_owner"]
+    "supervisor": ["qc_supervisor", "software_owner"],
+    "qaLead": ["qc_supervisor", "qc_director"]
   },
   "roles": {
     "software_owner": {

@@ -187,7 +187,7 @@ export function expectedModule(file: string): string {
   return p;
 }
 
-/** QC Platform sources only; the independent mockup artifact has its own tooling. Third-party files keep their own license. */
+/** Current source files in the checkout; removed tracked files are skipped until Git records their deletion. Third-party files keep their own license. */
 export function sourceFiles(): string[] {
   const lic = licensing();
   return execSync('git ls-files -co --exclude-standard', {encoding: 'utf8'})
@@ -195,7 +195,7 @@ export function sourceFiles(): string[] {
     .filter(
       f =>
         f &&
-        !f.startsWith('artifacts/mockup-sandbox/') &&
+        existsSync(f) &&
         syntaxOf(f) &&
         !thirdParty(lic.get(f)),
     );

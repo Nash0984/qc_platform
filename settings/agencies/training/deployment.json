@@ -35,9 +35,6 @@
   "environment": "training",
   "letters": {"pdfEnabled": false},
   "auth": {
-    "localSignIn": "demo",
-    "showSampleSignIns": true,
-    "sampleSignInsSkipSecondFactor": true
-  },
-  "sampleReset": {"enabled": true, "intervalHours": 24, "atHour": 3}
+    "localSignIn": "demo"
+  }
 }
