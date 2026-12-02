@@ -16,6 +16,12 @@ import {configureAgencyDatabase} from '../server/configure_agency.js';
 import {openDbFromEnv, openPgDb} from '../server/db/client.js';
 
 if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
+  const args = process.argv.slice(2);
+  if (args.some(arg => arg !== '--install-policy')) {
+    console.error('Usage: npm run agency:configure -- [--install-policy]');
+    process.exit(2);
+  }
+  const installPolicy = args.includes('--install-policy');
   const cfg = loadStateConfig();
   const production =
     cfg.environment === 'production' || process.env.NODE_ENV === 'production';
@@ -34,9 +40,9 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       })
     : await openDbFromEnv(process.env, {production});
   try {
-    await configureAgencyDatabase(db, cfg);
+    await configureAgencyDatabase(db, cfg, {installPolicy});
     console.log(
-      `Configured database metadata for ${cfg.agencyId} (${cfg.environment}). No business records were created.`,
+      `Configured database metadata for ${cfg.agencyId} (${cfg.environment}). ${installPolicy ? 'Delivered policy package installed without overwriting agency rules.' : 'No business records were created.'}`,
     );
   } catch (error) {
     console.error((error as Error).message);

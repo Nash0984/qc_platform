@@ -101,6 +101,7 @@ import {registerAuthRoutes} from './routes/auth_routes.js';
 import {registerDesignSystemRoutes} from './routes/design_system.js';
 import {registerWhiteLabelRoutes} from './routes/white_label.js';
 import {registerReferenceRoutes} from './routes/reference.js';
+import {registerPolicyPackageRoutes} from './routes/policy_package.js';
 import {registerCaseRoutes} from './routes/cases.js';
 import {registerDisputeRoutes} from './routes/disputes.js';
 import {registerSecondPartyReviewRoutes} from './routes/second_party_review.js';
@@ -353,6 +354,7 @@ async function createCoreServices(d: Deps) {
   registerDesignSystemRoutes(hub);
   registerWhiteLabelRoutes(hub);
   registerReferenceRoutes(hub);
+  registerPolicyPackageRoutes(hub);
   registerCaseRoutes(hub);
   registerDisputeRoutes(hub);
   registerSecondPartyReviewRoutes(hub);
