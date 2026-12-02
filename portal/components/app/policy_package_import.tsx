@@ -10,7 +10,9 @@
 import {useState} from 'react';
 import {api, errText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
 import {ErrorBox, Loading, Panel} from './bits';
+import {CheckRow} from './form';
 
 export function PolicyPackageImport({onInstalled}: {onInstalled: () => void}) {
   const {data, error, loading, reload} = useApi<{
@@ -61,19 +63,15 @@ export function PolicyPackageImport({onInstalled}: {onInstalled: () => void}) {
             </div>
           ) : (
             <>
-              <label className="my-4 flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  className="mt-1"
+              <div className="my-4">
+                <CheckRow
+                  label="I approve importing this policy package into this agency database."
                   checked={confirmed}
-                  onChange={event => setConfirmed(event.target.checked)}
+                  onChange={setConfirmed}
                 />
-                I approve importing this policy package into this agency
-                database.
-              </label>
-              <button
+              </div>
+              <Button
                 type="button"
-                className="usa-button"
                 disabled={busy || !confirmed}
                 onClick={() =>
                   void (async () => {
@@ -94,7 +92,7 @@ export function PolicyPackageImport({onInstalled}: {onInstalled: () => void}) {
                 }
               >
                 {busy ? 'Importing rules…' : 'Import delivered policy rules'}
-              </button>
+              </Button>
             </>
           )}
         </>

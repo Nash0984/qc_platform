@@ -36,6 +36,7 @@ import {StepUpProvider} from '@/lib/hooks';
 import {Auth} from '@/components/app/auth';
 import {Shell} from '@/components/app/shell';
 import {PolicyPackageImport} from '@/components/app/policy_package_import';
+import {Button} from '@/components/ui/button';
 import {ErrorBoundary} from '@/components/app/error_boundary';
 import {Toaster} from '@/components/ui/sonner';
 import {Loading, ErrorBox} from '@/components/app/bits';
@@ -249,9 +250,10 @@ export default function App() {
             rules before casework begins.
           </p>
         )}
-        <button
+        <Button
           type="button"
-          className="usa-button usa-button--outline mt-4"
+          variant="outline"
+          className="mt-4"
           onClick={() => {
             setBootErr('');
             setReady(false);
@@ -259,14 +261,15 @@ export default function App() {
           }}
         >
           Check again
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="usa-button usa-button--unstyled mt-4"
+          variant="link"
+          className="mt-4"
           onClick={() => void signOut()}
         >
           Sign out
-        </button>
+        </Button>
       </main>
     );
   if (bootErr)
