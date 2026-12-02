@@ -70,6 +70,16 @@ defaults. Run `agency:configure` once for a new local database; it writes only
 the migration-login mapping, deployment marker, and workflow stage positions.
 Do not put real household or medical information in the preview database.
 
+To include the delivered policy package in an explicitly targeted deployment,
+run `npm run agency:configure -- --install-policy`. Without that flag,
+configuration still writes metadata only. Alternatively, the authenticated
+software owner can review and import the package from the policy-setup screen,
+or from **Rules → Delivered policy package**. Both paths use the same
+content-fingerprinted, validated package and atomic audit entry. Existing
+agency rules are never overwritten; conflicting changes use the rule-change
+review. This installs policy data, not cases or accounts, and never runs as a
+background or application-startup action.
+
 ## First owner account
 
 The reserved `software_owner` role is the software owner's full-access account.

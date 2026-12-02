@@ -44,6 +44,12 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
     'software_owner',
   ]);
   const owner = await ownerActor.signIn();
+  const packagePreview = await e.call(owner, 'GET', '/api/policy-package');
+  assert.equal(packagePreview.status, 200);
+  const imported = await e.call(owner, 'POST', '/api/policy-package/import', {
+    digest: (packagePreview.json as {digest: string}).digest,
+  });
+  assert.equal(imported.status, 200);
   const inventory = await e.call(owner, 'GET', '/api/rules/inventory');
   assert.equal(inventory.status, 200);
   const source = (

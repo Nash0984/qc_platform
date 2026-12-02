@@ -30,10 +30,12 @@ import {
   recheckSoon,
   recheckTrip,
   ApiError,
+  signOut,
 } from '@/lib/api';
 import {StepUpProvider} from '@/lib/hooks';
 import {Auth} from '@/components/app/auth';
 import {Shell} from '@/components/app/shell';
+import {PolicyPackageImport} from '@/components/app/policy_package_import';
 import {ErrorBoundary} from '@/components/app/error_boundary';
 import {Toaster} from '@/components/ui/sonner';
 import {Loading, ErrorBox} from '@/components/app/bits';
@@ -120,6 +122,7 @@ export default function App() {
   const [authed, setAuthed] = useState(false);
   const [route, setRoute] = useState(hashPath());
   const [bootErr, setBootErr] = useState('');
+  const [policyMissing, setPolicyMissing] = useState(false);
   const [brandVersion, setBrandVersion] = useState(0);
   useEffect(() => {
     const updateBrand = () => setBrandVersion(version => version + 1);
@@ -155,6 +158,11 @@ export default function App() {
           setReady(true);
         },
         (e: unknown) => {
+          setPolicyMissing(
+            e instanceof ApiError &&
+              ['no_parameters', 'invalid'].includes(e.code ?? '') &&
+              S.me?.stage === 'full',
+          );
           setAuthed(false);
           // A network failure throws a raw browser error ("Failed to fetch"); people see plain words instead.
           setBootErr(
@@ -217,6 +225,50 @@ export default function App() {
     document.getElementById('main')?.focus();
   }, [route]);
   if (!ready) return <Loading />;
+  if (bootErr && policyMissing)
+    return (
+      <main className="mx-auto w-full max-w-3xl p-4 md:p-8">
+        <h1 className="mb-4 text-2xl font-bold">
+          Policy setup needs attention
+        </h1>
+        <p role="alert" className="mb-4">
+          {bootErr}
+        </p>
+        {S.me?.softwareOwner?.enabled ? (
+          <PolicyPackageImport
+            onInstalled={() => {
+              setBootErr('');
+              setPolicyMissing(false);
+              setReady(false);
+              void boot();
+            }}
+          />
+        ) : (
+          <p>
+            Ask the software owner to install or review this agency’s policy
+            rules before casework begins.
+          </p>
+        )}
+        <button
+          type="button"
+          className="usa-button usa-button--outline mt-4"
+          onClick={() => {
+            setBootErr('');
+            setReady(false);
+            void boot();
+          }}
+        >
+          Check again
+        </button>
+        <button
+          type="button"
+          className="usa-button usa-button--unstyled mt-4"
+          onClick={() => void signOut()}
+        >
+          Sign out
+        </button>
+      </main>
+    );
   if (bootErr)
     return (
       <div className="mx-auto max-w-md p-10">

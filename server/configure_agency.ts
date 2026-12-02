@@ -13,6 +13,11 @@ import {setOwnerRole, type Db} from './db/client.js';
 import {configureMigrationAgency} from './db/agency.js';
 import {configureDeploymentMarker} from './domain/ops.js';
 import {configureWorkflowMarks} from './domain/stages.js';
+import {Audit} from './audit/chain.js';
+import {
+  deliveredPolicyPackage,
+  installPolicyPackage,
+} from './domain/policy_package.js';
 
 /**
  * Apply only explicit operational configuration, atomically and idempotently.
@@ -21,11 +26,24 @@ import {configureWorkflowMarks} from './domain/stages.js';
 export async function configureAgencyDatabase(
   db: Db,
   cfg: AgencyConfig,
+  options: {installPolicy?: boolean} = {},
 ): Promise<void> {
+  let notify: (() => void) | undefined;
   await db.transaction(async tx => {
     await setOwnerRole(tx);
     await configureMigrationAgency(tx, cfg.agencyId);
     await configureWorkflowMarks(tx, cfg);
     await configureDeploymentMarker(tx, cfg);
+    if (options.installPolicy) {
+      const result = await installPolicyPackage(
+        tx,
+        new Audit(db, cfg.agencyId),
+        {},
+        deliveredPolicyPackage().digest,
+        'deployment',
+      );
+      notify = result.notify;
+    }
   });
+  notify?.();
 }

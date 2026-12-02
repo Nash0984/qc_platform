@@ -1,0 +1,202 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Verifies explicit policy installation, authorization, conflicts, replay safety and atomic auditing.
+ * @module policy_package.test
+ * @remarks Data handled: public delivered rules and disposable test accounts only.
+ * Access: real application sessions, including MFA, in isolated databases.
+ */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {claimSoftwareOwner} from '../server/auth/software_owner.js';
+import {configureAgencyDatabase} from '../server/configure_agency.js';
+import {
+  deliveredPolicyPackage,
+  installPolicyPackage,
+} from '../server/domain/policy_package.js';
+
+async function ownerWorld() {
+  const e = await apiEnv(cfg => {
+    cfg.softwareOwnership.soloApproval = true;
+  });
+  const actor = await createTestActor(e, {
+    name: 'Policy import owner',
+    roles: ['system_admin'],
+  });
+  await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, actor.email);
+  const jar = await actor.signIn();
+  return {e, actor, jar};
+}
+
+test('normal startup and metadata configuration do not install policy; explicit deployment installation is repeatable and audited', async () => {
+  const e = await apiEnv();
+  try {
+    assert.equal(
+      (await e.db.query('SELECT id FROM rule_records')).rows.length,
+      0,
+    );
+    await configureAgencyDatabase(e.db, e.cfg, {installPolicy: true});
+    const first = (await e.db.query('SELECT id FROM rule_records')).rows.length;
+    assert.equal(first, deliveredPolicyPackage().rules.length);
+    await configureAgencyDatabase(e.db, e.cfg, {installPolicy: true});
+    assert.equal(
+      (await e.db.query('SELECT id FROM rule_records')).rows.length,
+      first,
+    );
+    assert.equal((await e.db.query('SELECT id FROM users')).rows.length, 0);
+    assert.equal((await e.db.query('SELECT id FROM cases')).rows.length, 0);
+    const entries = (
+      await e.db.query<{detail: {path: string; inserted: number}}>(
+        "SELECT detail FROM audit_log WHERE action='policy.package.import' ORDER BY seq",
+      )
+    ).rows;
+    assert.deepEqual(
+      entries.map(entry => [entry.detail.path, entry.detail.inserted]),
+      [
+        ['deployment', first],
+        ['deployment', 0],
+      ],
+    );
+    assert.equal((await e.audit.verify()).ok, true);
+  } finally {
+    await e.app.close();
+  }
+});
+
+test('only a signed-in owner with CSRF can import; malformed and stale package fingerprints do not write rules', async () => {
+  const {e, jar} = await ownerWorld();
+  try {
+    const pkg = deliveredPolicyPackage();
+    assert.equal((await e.call({}, 'GET', '/api/policy-package')).status, 401);
+    const admin = await createTestActor(e, {
+      name: 'Non-owner administrator',
+      roles: ['system_admin'],
+    });
+    const other = await admin.signIn();
+    assert.equal(
+      (await e.call(other, 'GET', '/api/policy-package')).status,
+      403,
+    );
+    assert.equal(
+      (
+        await e.call(other, 'POST', '/api/policy-package/import', {
+          digest: pkg.digest,
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await e.call(
+          {cookie: jar.cookie},
+          'POST',
+          '/api/policy-package/import',
+          {digest: pkg.digest},
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await e.call(jar, 'POST', '/api/policy-package/import', {
+          digest: 'not-a-digest',
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await e.call(jar, 'POST', '/api/policy-package/import', {
+          digest: '0'.repeat(64),
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (await e.db.query('SELECT id FROM rule_records')).rows.length,
+      0,
+    );
+  } finally {
+    await e.app.close();
+  }
+});
+
+test('owner import activates source rules, refreshes QC calculations, and never overwrites agency changes', async () => {
+  const {e, jar} = await ownerWorld();
+  try {
+    assert.equal((await e.call(jar, 'GET', '/api/reference')).status, 409);
+    const preview = await e.call(jar, 'GET', '/api/policy-package');
+    assert.equal(preview.status, 200);
+    const body = preview.json as {
+      digest: string;
+      total: number;
+      missing: number;
+    };
+    assert.equal(body.missing, body.total);
+    const result = await e.call(jar, 'POST', '/api/policy-package/import', {
+      digest: body.digest,
+    });
+    assert.equal(result.status, 200, JSON.stringify(result.json));
+    assert.equal(e.qc.dispositionDays('2026-12'), 115);
+    assert.equal((await e.call(jar, 'GET', '/api/reference')).status, 200);
+    assert.equal(
+      (
+        await e.call(jar, 'POST', '/api/policy-package/import', {
+          digest: body.digest,
+        })
+      ).status,
+      200,
+    );
+    await e.db.query(
+      "UPDATE rule_records SET record=jsonb_set(record,'{notes}',to_jsonb($1::text)) WHERE id=$2",
+      ['Agency reviewed annotation', 'qc.disposition_days'],
+    );
+    const blocked = await e.call(jar, 'POST', '/api/policy-package/import', {
+      digest: body.digest,
+    });
+    assert.equal(blocked.status, 409);
+    assert.equal(
+      (
+        await e.db.query<{note: string}>(
+          "SELECT record->>'notes' AS note FROM rule_records WHERE id=$1",
+          ['qc.disposition_days'],
+        )
+      ).rows[0].note,
+      'Agency reviewed annotation',
+    );
+    assert.equal((await e.audit.verify()).ok, true);
+  } finally {
+    await e.app.close();
+  }
+});
+
+test('a failed audit write rolls back the complete policy installation', async () => {
+  const e = await apiEnv();
+  try {
+    const pkg = deliveredPolicyPackage();
+    const audit = {
+      appendInWithHash: async () => {
+        throw new Error('audit unavailable');
+      },
+    } as unknown as typeof e.audit;
+    await assert.rejects(
+      e.db.transaction(tx =>
+        installPolicyPackage(tx, audit, {}, pkg.digest, 'deployment'),
+      ),
+      /audit unavailable/,
+    );
+    assert.equal(
+      (await e.db.query('SELECT id FROM rule_records')).rows.length,
+      0,
+    );
+    assert.equal(
+      (await e.db.query('SELECT id FROM jurisdictions')).rows.length,
+      0,
+    );
+  } finally {
+    await e.app.close();
+  }
+});

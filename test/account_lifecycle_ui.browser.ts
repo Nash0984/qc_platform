@@ -64,6 +64,27 @@ test(
       page.on('pageerror', err => errors.push(err.message));
       await page.goto(`${BASE_URL}/#/accounts`);
       await page
+        .getByRole('heading', {name: 'Policy setup needs attention'})
+        .waitFor();
+      for (const width of [390, 768, 1440]) {
+        await page.setViewportSize({width, height: 1050});
+        assert.ok(
+          await page.evaluate(
+            'document.documentElement.scrollWidth <= window.innerWidth + 1',
+          ),
+        );
+      }
+      await page
+        .getByRole('checkbox', {
+          name: 'I approve importing this policy package into this agency database.',
+        })
+        .check();
+      const importButton = page.getByRole('button', {
+        name: 'Import delivered policy rules',
+      });
+      await importButton.focus();
+      await page.keyboard.press('Enter');
+      await page
         .getByRole('button', {name: 'Create an account', exact: true})
         .click();
       const dialog = page.getByRole('dialog');

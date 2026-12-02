@@ -21,6 +21,8 @@ import {ChangeForm} from './rules/change_form';
 import {ChangesTab} from './rules/changes_tab';
 import {CoverageTab} from './rules/coverage_tab';
 import {has, hasAny} from '@/lib/api';
+import {S} from '@/lib/api';
+import {PolicyPackageImport} from '@/components/app/policy_package_import';
 import type {
   Health,
   RuleChangeRow,
@@ -62,6 +64,16 @@ export default function Rules() {
         title="Rules and sources"
         sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Versions from each jurisdiction (Federal, State, territory, tribal nation, county or city) are kept side by side with their effective dates."
       />
+      {S.me?.softwareOwner?.enabled && (
+        <details className="mb-4">
+          <summary>Delivered policy package</summary>
+          <PolicyPackageImport
+            onInstalled={() => {
+              location.reload();
+            }}
+          />
+        </details>
+      )}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start">
           <TabsTrigger value="rules">Rules ({data.health.inForce})</TabsTrigger>
