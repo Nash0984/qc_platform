@@ -24,3 +24,9 @@ For isolated sibling rule tests, check the source-export keys against the actual
 **Why:** A source record marked approved can still fail the runtime lookup. An isolated row marked approved for test purposes does not prove the row is installed or approved in any actual operating environment.
 
 **How to apply:** Report the source value, synthetic lookup result, and actual installed approval as separate claims. A successful assertion of an expected failure is defect evidence, not an end-to-end pass.
+
+When a browser finding may be stale, rebuild from the current checkout and compare the application bundle bytes with the served build before relying on screenshot timestamps.
+
+**Why:** A screenshot alone cannot establish which executable code produced a failed operation; a matching fresh build and captured server response can distinguish an outdated image from a current defect.
+
+**How to apply:** Reproduce through an authenticated browser session, capture the operation's actual response, and keep source, build, and running-environment claims separate.

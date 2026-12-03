@@ -243,7 +243,7 @@ export const PickField = ({
   value: string;
   onChange: (v: string) => void;
   options: Opt[];
-  placeholder?: string;
+  placeholder?: string | null;
 }) => (
   <Field {...{id, label, hint, error, optional, className}}>
     {a => (
@@ -253,7 +253,7 @@ export const PickField = ({
         value={value}
         onChange={e => onChange(e.target.value)}
       >
-        <option value="">- {placeholder} -</option>
+        {placeholder !== null && <option value="">- {placeholder} -</option>}
         {options.map(o => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -340,15 +340,17 @@ export const CheckRow = ({
   checked,
   onChange,
   title,
+  className,
 }: {
-  label: string;
+  label: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
+  className?: string;
   /** Tooltip, for a code kept out of the visible label. */
   title?: string;
 }) => (
   <label
-    className="flex min-h-11 cursor-pointer items-center gap-3"
+    className={cn('flex min-h-11 cursor-pointer items-center gap-3', className)}
     title={title}
   >
     <Checkbox checked={checked} onCheckedChange={v => onChange(v === true)} />

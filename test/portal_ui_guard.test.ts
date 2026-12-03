@@ -85,6 +85,63 @@ test('one more raw button than the baseline fails and says what to use', () => {
   );
 });
 
+for (const [category, source] of Object.entries({
+  rawButton: '<button />',
+  literalUsaButton: '<div className="usa-button" />',
+  rawTable: '<table />',
+  literalUsaAlert: '<div className="usa-alert" />',
+  softAlertBox: '<div className="bg-warn-soft" />',
+  rawInput: '<input />',
+  rawSelect: '<select />',
+  rawTextarea: '<textarea />',
+  rawLabel: '<label />',
+  hexInTsx: '<div style={{color: "#fff"}} />',
+  namedPaletteClass: '<div className="bg-white" />',
+  colorLiteralInCss: '.a { color: #fff; }',
+})) {
+  test(`the first ${category} use fails against a saved zero-count baseline`, () => {
+    const root = tree({
+      'portal/pages/a.tsx': 'export const A = () => <div />;\n',
+    });
+    const baseline = join(root, 'baseline.json');
+    const written = run(
+      '--root',
+      root,
+      '--baseline',
+      baseline,
+      '--write-baseline',
+    );
+    assert.equal(written.status, 0, written.stderr);
+    const before = readFileSync(baseline, 'utf8');
+    assert.deepEqual(JSON.parse(before)[category], {count: 0});
+    const clean = run('--root', root, '--baseline', baseline);
+    assert.equal(clean.status, 0, clean.stderr);
+
+    const file =
+      category === 'colorLiteralInCss'
+        ? 'portal/pages/a.css'
+        : 'portal/pages/a.tsx';
+    writeFileSync(
+      join(root, file),
+      category === 'colorLiteralInCss'
+        ? `${source}\n`
+        : `export const A = () => ${source};\n`,
+    );
+    const result = run('--root', root, '--baseline', baseline);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.ok(
+      result.stderr.includes(`${file}:1: ${CATEGORIES[category as Category]}.`),
+    );
+    assert.ok(result.stderr.includes(`(${category}: 1, allowed 0.)`));
+    assert.match(
+      result.stderr,
+      /Fix them, or ask the owner before raising the baseline/,
+    );
+    assert.doesNotMatch(result.stderr, /TypeError/);
+    assert.equal(readFileSync(baseline, 'utf8'), before);
+  });
+}
+
 test('a lower count passes, prints the reminder and leaves the baseline alone', () => {
   const root = tree({'portal/pages/a.tsx': button(2)});
   const baseline = join(root, 'baseline.json');
