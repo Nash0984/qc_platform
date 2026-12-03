@@ -580,7 +580,7 @@ export function Shell({
         <Sheet open={menu} onOpenChange={setMenu}>
           <SheetContent
             side="left"
-            className="workspace-rail flex w-80 max-w-[90vw] flex-col gap-0 border-0 p-0"
+            className="workspace-rail bg-rail text-rail-fg flex w-80 max-w-[90vw] flex-col gap-0 border-0 p-0"
           >
             <SheetTitle className="px-4 py-3 text-sm font-bold text-inherit">
               Menu

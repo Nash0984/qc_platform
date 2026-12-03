@@ -18,6 +18,7 @@ import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {createTestActor} from './actor_fixture.js';
+import {contrastRatio} from '../shared/contrast.js';
 interface Me {
   user?: {roles: string[]};
   pages?: {key: string; label: string}[];
@@ -237,6 +238,52 @@ test('every advertised page opens for an owner-only account, with usable desktop
       await mobileNav.getByRole('link', {name: 'Accounts'}).isVisible(),
       'the active owner section opens in the phone menu',
     );
+    const mobileRail = await page.evaluate<{
+      drawerBackground: string;
+      desktopBackground: string;
+      groupForeground: string;
+      mutedForeground: string;
+    }>(`(() => {
+      const drawer = document.querySelector('[role="dialog"].workspace-rail');
+      const desktop = document.querySelector('nav.workspace-rail');
+      const group = drawer?.querySelector('.workspace-nav-group');
+      const muted = drawer?.querySelector('.workspace-nav-muted');
+      if (!drawer || !desktop || !group || !muted) {
+        throw new Error('The mobile navigation surface is incomplete.');
+      }
+      return {
+        drawerBackground: getComputedStyle(drawer).backgroundColor,
+        desktopBackground: getComputedStyle(desktop).backgroundColor,
+        groupForeground: getComputedStyle(group).color,
+        mutedForeground: getComputedStyle(muted).color,
+      };
+    })()`);
+    const toHex = (color: string) => {
+      const channels = color.match(/\d+/g);
+      assert.ok(
+        channels && channels.length >= 3,
+        `Expected RGB color: ${color}`,
+      );
+      return `#${channels
+        .slice(0, 3)
+        .map(channel => Number(channel).toString(16).padStart(2, '0'))
+        .join('')}`;
+    };
+    assert.equal(
+      mobileRail.drawerBackground,
+      mobileRail.desktopBackground,
+      'the phone menu keeps the theme rail background',
+    );
+    for (const [label, foreground] of [
+      ['navigation group', mobileRail.groupForeground],
+      ['supporting navigation text', mobileRail.mutedForeground],
+    ]) {
+      assert.ok(
+        (contrastRatio(toHex(foreground), toHex(mobileRail.drawerBackground)) ??
+          0) >= 4.5,
+        `${label} meets WCAG AA contrast on the phone menu`,
+      );
+    }
     e.cfg.softwareOwnership.soloApproval = false;
     await e.db.query(
       'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',
