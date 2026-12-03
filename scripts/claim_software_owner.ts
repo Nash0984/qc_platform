@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Assigns the persistent software-owner role to an existing verified-by-operator account in the explicitly configured application database.
+ * @file Establishes the explicitly designated software owner, creating a password-change-required account when needed.
  * @module scripts/claim_software_owner
  * @remarks
  * Data handled: account email as an argument; never prints it or reads passwords/tokens.
@@ -13,11 +13,9 @@ import {loadStateConfig} from '../server/config.js';
 import {openDbFromEnv} from '../server/db/client.js';
 import {bindAgency} from '../server/db/agency.js';
 import {Audit} from '../server/audit/chain.js';
-import {claimSoftwareOwner} from '../server/auth/software_owner.js';
-import {createFirstAccount} from './create_admin.js';
+import {setupSoftwareOwner} from '../server/auth/software_owner_setup.js';
 import {AuthService} from '../server/auth/service.js';
 import {loadDataKey} from '../server/auth/crypto.js';
-import {one} from '../server/db/client.js';
 
 const {values} = parseArgs({
   options: {
@@ -33,8 +31,8 @@ const {values} = parseArgs({
 if (values.help) {
   console.log(
     'Existing account: npm run owner:claim -- --email account@example.org --confirm-software-ownership\n' +
-      'First account: npm run owner:claim -- --email account@example.org --name "Software Owner" --confirm-software-ownership\n' +
-      'First-account creation reads QCP_OWNER_INITIAL_PASSWORD securely and requires password change and MFA.\n' +
+      'New owner account: npm run owner:claim -- --email account@example.org --name "Software Owner" --confirm-software-ownership\n' +
+      'New-account creation reads QCP_OWNER_INITIAL_PASSWORD securely and requires password change and MFA; existing staff accounts do not block the first owner.\n' +
       'Recovery: add --transfer-from former-owner@example.org to explicitly move ownership to the existing destination account. This revokes both accounts’ sessions but preserves credentials and records.\n' +
       'Run separately against each intended client database. In production, supply --agency matching-agency --environment production to confirm the target. Set QCP_SOFTWARE_OWNER_LOCAL=1 for owner password sign-in and QCP_SOFTWARE_OWNER_SOLO=1 only when solo self-approval is authorized.\n' +
       'Agency sign-in: sign in to the configured OIDC/SAML provider first, then explicitly claim that existing account with this command. For local owner recovery, bootstrap the native owner and enable QCP_SOFTWARE_OWNER_LOCAL. No provider group or email match can claim ownership.',
@@ -72,30 +70,25 @@ if (values.help) {
       cfg.agencyId,
       cfg.softwareOwnership.soloApproval,
     );
-    const exists = await one(
-      db,
-      'SELECT id FROM users WHERE agency_id=$1 AND email=$2',
-      [cfg.agencyId, values.email.trim().toLowerCase()],
-    );
-    if (!exists && values.name) {
-      if (!process.env.QCP_OWNER_INITIAL_PASSWORD)
-        throw new Error(
-          'Set the initial password securely in QCP_OWNER_INITIAL_PASSWORD before creating the first owner.',
-        );
-      const result = await createFirstAccount(
-        cfg,
-        new AuthService(db, cfg, audit, loadDataKey(cfg.environment)),
-        {email: values.email, name: values.name, securityManager: false},
-        process.env.QCP_OWNER_INITIAL_PASSWORD,
-      );
-      if ('refused' in result) throw new Error(result.refused);
-    }
-    const result = await claimSoftwareOwner(
+    const result = await setupSoftwareOwner(
       db,
       audit,
+      {
+        createUser: input =>
+          new AuthService(
+            db,
+            cfg,
+            audit,
+            loadDataKey(cfg.environment),
+          ).createUser(input),
+      },
       cfg.agencyId,
-      values.email,
-      {transferFrom: values['transfer-from']},
+      {
+        email: values.email,
+        name: values.name,
+        initialPassword: process.env.QCP_OWNER_INITIAL_PASSWORD,
+        transferFrom: values['transfer-from'],
+      },
     );
     console.log(
       result.changed

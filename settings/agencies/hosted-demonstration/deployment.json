@@ -1,0 +1,34 @@
+{
+  "$comment": "Full-platform hosted demonstration. The existing database identity is retained so accounts, cases and audit history are not reassigned.",
+  "agencyId": "training-state",
+  "deploymentProfile": {
+    "id": "hosted-demonstration",
+    "dataBoundary": "agency_dedicated",
+    "allowedDesignSystems": ["qc-standard", "harbor"],
+    "editableBrandFields": [
+      "agency",
+      "product",
+      "returnAddress",
+      "accent",
+      "legalFooter",
+      "helpPhone",
+      "helpEmail",
+      "languageAccessNotice"
+    ],
+    "availableModules": ["policy-chat"],
+    "defaultModules": ["policy-chat"],
+    "editableModules": ["policy-chat"]
+  },
+  "brand": {
+    "product": "QC Platform",
+    "agency": "Demonstration State Department of Human Services",
+    "jurisdictionFips": "98",
+    "jurisdictionName": "Demonstration State",
+    "federalOnly": true,
+    "accent": "#2c608a"
+  },
+  "environment": "training",
+  "letters": {"pdfEnabled": false},
+  "auth": {"localSignIn": "demo"},
+  "softwareOwnership": {"localSignIn": true, "soloApproval": true}
+}

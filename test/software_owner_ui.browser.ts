@@ -24,7 +24,7 @@ interface Me {
   pages?: {key: string; label: string}[];
 }
 
-test('every advertised page opens for an owner-only account, with usable desktop and phone navigation', async () => {
+test('every advertised page opens for a hosted-demonstration owner, with usable desktop and phone navigation', async () => {
   assert.ok(
     [
       'DATABASE_URL',
@@ -34,10 +34,7 @@ test('every advertised page opens for an owner-only account, with usable desktop
     ].every(key => !process.env[key]),
     'Use isolated test storage for browser checks.',
   );
-  const e = await apiEnv(cfg => {
-    cfg.softwareOwnership.soloApproval = true;
-    cfg.softwareOwnership.localSignIn = true;
-  });
+  const e = await apiEnv(undefined, undefined, 'hosted-demonstration');
   const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
   const ownerAccount = await createTestActor(e, {
     email: 'software-owner@example.test',

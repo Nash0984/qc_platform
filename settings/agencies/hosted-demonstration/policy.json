@@ -1,0 +1,4 @@
+{
+  "$comment": "Uses the same platform policy and role definitions as the Replit demonstration, without the restricted training-role override.",
+  "extends": "../demo/policy.json"
+}
