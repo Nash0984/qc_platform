@@ -5,7 +5,7 @@
  * @file Establishes the explicitly designated software owner, creating a password-change-required account when needed.
  * @module scripts/claim_software_owner
  * @remarks
- * Data handled: account email as an argument; never prints it or reads passwords/tokens.
+ * Data handled: account email as an argument and optional initial password from the environment; never prints credentials.
  * Access: trusted workspace or production operator; requires explicit confirmation. Does not copy identities, databases or sessions between environments.
  */
 import {parseArgs} from 'node:util';
