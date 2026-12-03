@@ -9,7 +9,7 @@
  * Data handled: Layout descriptions (a sample layout is offered for download), reasons, user ids, extract counts and reject reasons. An uploaded extract is sent to the server and only canonical facts keyed by a keyed digest are kept; the page never shows case numbers or names.
  * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the QC director (qc_director) with step-up; loading an extract or recomputing every case in one needs iee:load. The server checks the same permissions.
  */
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {RenewalReview} from './eligibility/renewal_review';
 import {toast} from 'sonner';
 import {
@@ -23,7 +23,7 @@ import {
   cite,
   roleName,
 } from '@/lib/api';
-import {useApi, useStepUp} from '@/lib/hooks';
+import {useApi, useStepUp, useUrlParam} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
   Actions,
@@ -142,6 +142,16 @@ const readText = (f: File) =>
 /** The layout of each jurisdiction's extract, who approved it, and the extracts loaded under it. */
 export default function EligibilitySystem() {
   const {data, error, loading, reload} = useApi<View>('/api/iee');
+  const focusRenewal = useUrlParam('section') === 'renewal-review';
+  useEffect(() => {
+    if (!focusRenewal || loading) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById('renewal-review');
+      target?.scrollIntoView({block: 'start'});
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusRenewal, loading]);
   const stepUp = useStepUp();
   const [state, setState] = useState<string>(
     S.pub?.brand?.jurisdictionId ?? '',
@@ -344,7 +354,11 @@ export default function EligibilitySystem() {
         own. A jurisdiction with no approved mapping has nothing to load.
       </Banner>
 
-      {has('iee:read') && <RenewalReview />}
+      {has('iee:read') && (
+        <section id="renewal-review" tabIndex={-1} aria-label="Renewal review">
+          <RenewalReview />
+        </section>
+      )}
 
       {!states.length ? (
         <p className="mb-4 text-base">

@@ -648,6 +648,24 @@ test('policy documents: registered by policy staff, reviewed by the director wit
     );
   const reg = await e.call(pol, 'POST', '/api/policy-documents', DOC);
   assert.equal(reg.status, 200);
+  const policyList = await e.call(pol, 'GET', '/api/policy-documents');
+  assert.equal(policyList.status, 200);
+  assert.equal(
+    policyList.json[0].reviewable,
+    false,
+    'the registrar cannot review their own submission',
+  );
+  const directorList = await e.call(
+    dir,
+    'GET',
+    '/api/policy-documents?status=pending_review',
+  );
+  assert.equal(directorList.status, 200);
+  assert.equal(
+    directorList.json[0].reviewable,
+    true,
+    'the separate director can review the pending submission',
+  );
   assert.equal(
     (await e.call(pol, 'POST', '/api/policy-documents', DOC)).json.error,
     'duplicate',

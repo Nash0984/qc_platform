@@ -23,10 +23,13 @@ const text = (max: number) => z.string().trim().max(max);
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine(
-    d => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d,
-    'Not a real date',
-  );
+  .refine(d => {
+    const parsed = new Date(`${d}T00:00:00Z`);
+    return (
+      Number.isFinite(parsed.getTime()) &&
+      parsed.toISOString().slice(0, 10) === d
+    );
+  }, 'Not a real date');
 const httpsUrl = z
   .string()
   .trim()
@@ -171,14 +174,41 @@ export class PolicyDocumentService {
         undefined,
         'no permission to view policy documents',
       );
-    return q(
+    const documents = await q<{
+      id: string;
+      docType: string;
+      identifier: string;
+      title: string;
+      issuer: string;
+      program: string;
+      url: string;
+      sha256: string;
+      effectiveOn: string | null;
+      status: string;
+      registeredBy: string | null;
+      registeredAt: Date;
+      reviewedBy: string | null;
+      reviewedAt: Date | null;
+      reviewNote: string | null;
+      linkedChanges: unknown;
+      registeredById: string;
+    }>(
       this.db,
       `SELECT d.id, d.doc_type AS "docType", d.identifier, d.title, d.issuer, d.program, d.url, d.sha256, d.effective_on AS "effectiveOn", d.status,
-        ru.display_name AS "registeredBy", d.registered_at AS "registeredAt", vu.display_name AS "reviewedBy", d.reviewed_at AS "reviewedAt", d.review_note AS "reviewNote", d.linked_changes AS "linkedChanges"
+        ru.display_name AS "registeredBy", d.registered_at AS "registeredAt", vu.display_name AS "reviewedBy", d.reviewed_at AS "reviewedAt", d.review_note AS "reviewNote", d.linked_changes AS "linkedChanges", d.registered_by AS "registeredById"
       FROM policy_documents d LEFT JOIN users ru ON ru.id=d.registered_by LEFT JOIN users vu ON vu.id=d.reviewed_by
       WHERE d.agency_id=$1 AND ($2::text IS NULL OR d.status=$2) ORDER BY d.registered_at DESC LIMIT 200`,
       [this.cfg.agencyId, status ?? null],
     );
+    return documents.map(({registeredById, ...document}) => {
+      const decision = this.policy.canDecide(p, 'HG-7', {
+        proposedBy: registeredById,
+      });
+      return {
+        ...document,
+        reviewable: decision.allow || decision.needsStepUp === true,
+      };
+    });
   }
 
   /** Decide whether a document applies. Applying needs a note; so does "not applicable", because the reason is what an auditor will ask for. */

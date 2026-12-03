@@ -61,10 +61,17 @@ export function useUrlTab(
     if (params.get('tab') === next) return;
     params.set('tab', next);
     // pushState adds a Back entry and, unlike assigning location.hash, does not redraw the whole page.
-    history.pushState(null, '', `${path}?${params}`);
+    history.pushState(history.state, '', `${path}?${params}`);
     window.dispatchEvent(new Event(TAB_EVENT));
   }, []);
   return [tab, setTab];
+}
+
+/** Read a query value from the hash address and update on direct links, Back/Forward, or tab changes. */
+export function useUrlParam(key: string): string | null {
+  return useSyncExternalStore(onTabChange, () =>
+    new URLSearchParams(location.hash.split('?')[1] ?? '').get(key),
+  );
 }
 
 export function useApi<T>(url: string | null, deps: unknown[] = []) {

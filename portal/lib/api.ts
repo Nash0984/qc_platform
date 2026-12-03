@@ -10,6 +10,7 @@
  * Access: none - helper code; has()/hasAny() only read the permission list the server sent, and the server enforces access.
  */
 import {passkeyProblem} from './passkey_problem.js';
+import {clearCaseSearchMemory} from './case_search_memory.js';
 
 /** What /api/auth/me sends about the signed-in person. */
 export type JobFunction = 'reviewer' | 'supervisor' | 'qaLead';
@@ -183,6 +184,7 @@ const inflight = new Map<string, Promise<unknown>>();
 /** Revoke the application session before returning to the sign-in screen. */
 export async function signOut(): Promise<void> {
   await api('POST', '/api/auth/logout', {});
+  clearCaseSearchMemory();
   S.me = null;
   S.csrf = null;
   S.ref = null;
@@ -218,8 +220,10 @@ export function announceSignIn(
     status === 401 &&
     error !== 'step_up_required' &&
     !url.startsWith('/api/auth/')
-  )
+  ) {
+    clearCaseSearchMemory();
     window.dispatchEvent(new Event('qc:signed-out'));
+  }
 }
 async function request<T>(
   method: ApiMethod,

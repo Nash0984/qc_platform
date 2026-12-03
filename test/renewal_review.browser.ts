@@ -32,6 +32,7 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
   );
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'AL';
+    cfg.auth.localSignIn = 'demo';
   });
   const browserRules = loadRuleFiles();
   assert.ok(browserRules.length > 0);
@@ -74,7 +75,6 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
     },
   });
   await page.goto(BASE_URL);
-  await page.getByText('Other sign-in methods', {exact: true}).click();
   await page.getByLabel('Email', {exact: true}).fill(director.email);
   await page.getByLabel('Password', {exact: true}).fill(director.password);
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
@@ -255,8 +255,16 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
   await result
     .getByText('Separate CHIP review request requirements', {exact: true})
     .waitFor();
+  const reviewPathRule = browserRules.find(
+    rule =>
+      rule.id === 'chip.qc.renewal.review_path' && rule.jurisdiction === 'AL',
+  );
+  assert.ok(reviewPathRule?.source.verifiedAt);
   await result
-    .getByText(/effective 2025-06-03 · Source checked 2026-11-21/)
+    .getByText(
+      `effective ${reviewPathRule.effective.from} · Source checked ${reviewPathRule.source.verifiedAt}`,
+      {exact: false},
+    )
     .first()
     .waitFor();
   assert.ok(

@@ -150,9 +150,11 @@ test('every advertised page opens for an owner-only account, with usable desktop
         .getAttribute('aria-expanded'),
       'true',
     );
-    await mainNav.getByRole('button', {name: 'Find a page or case'}).click();
+    await mainNav
+      .getByRole('button', {name: 'Find a page, section or case'})
+      .click();
     const finder = page.getByRole('combobox', {
-      name: 'Find a page or case',
+      name: 'Find a page, section or case',
     });
     await finder.fill('Rules and sources');
     await page.getByRole('option', {name: /Rules and sources/}).click();
@@ -216,10 +218,10 @@ test('every advertised page opens for an owner-only account, with usable desktop
       `the phone header identifies the current screen; url=${page.url()}, header=${await mobileHeader.innerText().catch(() => 'not found')}`,
     );
     await mobileHeader
-      .getByRole('button', {name: 'Find a page or case'})
+      .getByRole('button', {name: 'Find a page, section or case'})
       .click();
     const mobileFinder = page.getByRole('combobox', {
-      name: 'Find a page or case',
+      name: 'Find a page, section or case',
     });
     await mobileFinder.fill('Accounts');
     await page.getByRole('option', {name: 'Accounts', exact: true}).click();
@@ -284,6 +286,41 @@ test('every advertised page opens for an owner-only account, with usable desktop
         `${label} meets WCAG AA contrast on the phone menu`,
       );
     }
+    await page.goto(`${BASE_URL}/#/`);
+    await page
+      .getByRole('button', {name: 'Find a page, section or case'})
+      .click();
+    const phoneFinder = page.getByRole('combobox', {
+      name: 'Find a page, section or case',
+    });
+    await phoneFinder.fill('Policy documents');
+    await page.getByRole('option', {name: /Policy documents/}).click();
+    await page.waitForURL(
+      url =>
+        new URLSearchParams(url.hash.split('?')[1] ?? '').get('tab') ===
+        'documents',
+    );
+    const phoneLocation = mobileHeader
+      .locator('[aria-current="page"]:visible')
+      .filter({hasText: /Rules and sources · Policy documents/});
+    await phoneLocation.waitFor({state: 'visible', timeout: 15_000});
+    assert.ok(
+      await page.evaluate<boolean>(
+        'document.documentElement.scrollWidth <= innerWidth',
+      ),
+      'nested policy navigation fits the phone viewport',
+    );
+    await page.setViewportSize({width: 768, height: 1024});
+    await page.goto(`${BASE_URL}/#/rules?tab=documents`);
+    await page
+      .getByRole('tab', {name: 'Policy documents'})
+      .waitFor({timeout: 15_000});
+    assert.ok(
+      await page.evaluate<boolean>(
+        'document.documentElement.scrollWidth <= innerWidth',
+      ),
+      'the policy-document workspace fits the tablet viewport',
+    );
     e.cfg.softwareOwnership.soloApproval = false;
     await e.db.query(
       'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',

@@ -5,7 +5,7 @@
  * @file All-cases or my-cases view as a stage board or a list, with filters and (for supervisors) reviewer assignment.
  * @module pages/cases
  * @remarks
- * Data handled: Household head name, review number and office. The view choice is kept in browser local storage.
+ * Data handled: Household head name, review number and office. Search text stays in memory; stage, office and view are restored from the browser-history entry.
  * Access: case:read:assigned, case:read:unit or case:read:all to see cases; assigning a reviewer needs case:assign.
  */
 import type React from 'react';
@@ -51,19 +51,107 @@ import {
 } from '@/components/ui/table';
 import {toast} from 'sonner';
 import {plural} from '@/lib/terms';
+import {caseSearchFor, rememberCaseSearch} from '@/lib/case_search_memory';
+
+type CaseView = 'board' | 'list';
+interface CaseFilters {
+  stage: string;
+  office: string;
+  q: string;
+}
+interface PersistedCaseFilters {
+  stage: string;
+  office: string;
+}
+interface CaseListContext {
+  filters: PersistedCaseFilters;
+  view: CaseView;
+}
+const CASE_LIST_CONTEXT_KEY = 'qcpCaseList';
+
+/** Read non-text list context from the current browser-history entry. */
+function caseListContext(): CaseListContext | null {
+  const state = history.state;
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
+  const value = (state as Record<string, unknown>)[CASE_LIST_CONTEXT_KEY];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const saved = value as Record<string, unknown>;
+  const filters = saved.filters;
+  if (!filters || typeof filters !== 'object' || Array.isArray(filters))
+    return null;
+  if (saved.view !== 'board' && saved.view !== 'list') return null;
+  const raw = filters as Record<string, unknown>;
+  return {
+    view: saved.view,
+    filters: {
+      stage: typeof raw.stage === 'string' ? raw.stage : '',
+      office: typeof raw.office === 'string' ? raw.office : '',
+    },
+  };
+}
+
+/** Save only non-text filters on this history entry; search text remains in memory. */
+function saveCaseListContext(filters: CaseFilters, view: CaseView): void {
+  const state =
+    history.state &&
+    typeof history.state === 'object' &&
+    !Array.isArray(history.state)
+      ? (history.state as Record<string, unknown>)
+      : {};
+  history.replaceState(
+    {
+      ...state,
+      [CASE_LIST_CONTEXT_KEY]: {
+        filters: {stage: filters.stage, office: filters.office},
+        view,
+      },
+    },
+    '',
+    location.href,
+  );
+}
 
 export default function Cases({go}: {go: (t: string) => void}) {
   const {data, error, loading, reload} = useApi<Case[]>('/api/cases');
-  const [view, setView] = useState(() => {
+  const [savedContext] = useState(caseListContext);
+  const [view, setView] = useState<CaseView>(() => {
+    if (savedContext) return savedContext.view;
     try {
-      return localStorage.getItem('view') || 'list';
+      return localStorage.getItem('view') === 'board' ? 'board' : 'list';
     } catch {
       return 'list';
     }
   });
-  const [f, setF] = useState({stage: '', office: '', q: ''});
+  const [f, setF] = useState<CaseFilters>(() => ({
+    stage: savedContext?.filters.stage ?? '',
+    office: savedContext?.filters.office ?? '',
+    q: caseSearchFor(S.me?.user?.id),
+  }));
+  const [contextError, setContextError] = useState('');
   const [people, setPeople] = useState<Record<string, string>>({});
   const [re, setRe] = useState<{c: Case; v: string} | null>(null);
+  const persistContext = (filters: CaseFilters, selectedView: CaseView) => {
+    try {
+      saveCaseListContext(filters, selectedView);
+      setContextError('');
+      return true;
+    } catch {
+      setContextError(
+        'Your filters are active, but could not be saved for return navigation.',
+      );
+      return false;
+    }
+  };
+  const updateFilters = (filters: CaseFilters) => {
+    setF(filters);
+    rememberCaseSearch(S.me?.user?.id, filters.q);
+    if (filters.stage !== f.stage || filters.office !== f.office)
+      persistContext(filters, view);
+  };
+  const openCase = (id: string) => {
+    persistContext(f, view);
+    go(`/case/${id}`);
+  };
   const assignTo = async (c: Case, v: string, reason?: string) => {
     try {
       await api('POST', `/api/cases/${c.id}/assign`, {
@@ -111,13 +199,14 @@ export default function Cases({go}: {go: (t: string) => void}) {
   const soon = open.filter(isDueSoon).length;
   const late = open.filter(isLate).length;
   const setView2 = (v: string) => {
-    if (!v) return;
+    if (v !== 'board' && v !== 'list') return;
     setView(v);
     try {
       localStorage.setItem('view', v);
     } catch {
       /* ignore */
     }
+    persistContext(f, v);
   };
   return (
     <>
@@ -164,14 +253,14 @@ export default function Cases({go}: {go: (t: string) => void}) {
           hint="Household name or review number"
           className="w-full min-w-0 sm:w-64"
           value={f.q}
-          onChange={e => setF({...f, q: e.target.value})}
+          onChange={e => updateFilters({...f, q: e.target.value})}
         />
         <PickField
           label="Stage"
           placeholder="All stages"
           className="w-full sm:w-48"
           value={f.stage}
-          onChange={v => setF({...f, stage: v})}
+          onChange={v => updateFilters({...f, stage: v})}
           options={stages.map((s, i) => ({value: String(i), label: s}))}
         />
         <PickField
@@ -179,12 +268,17 @@ export default function Cases({go}: {go: (t: string) => void}) {
           placeholder="All offices"
           className="w-full sm:w-48"
           value={f.office}
-          onChange={v => setF({...f, office: v})}
+          onChange={v => updateFilters({...f, office: v})}
           options={offices.map(o => ({value: o, label: o}))}
         />
         <p className="w-full text-sm text-muted-foreground" role="status">
           Showing {list.length} of {all.length} cases
         </p>
+        {contextError && (
+          <p className="w-full text-sm text-bad" role="alert">
+            {contextError}
+          </p>
+        )}
       </div>
       {view === 'board' ? (
         <div
@@ -206,7 +300,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
                   {col.map(c => (
                     <CaseRow
                       key={c.id}
-                      onOpen={() => go(`/case/${c.id}`)}
+                      onOpen={() => openCase(c.id)}
                       variant="card"
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -259,7 +353,22 @@ export default function Cases({go}: {go: (t: string) => void}) {
                 {list.map(c => (
                   <TableRow key={c.id}>
                     <TableCell className="mono">
-                      <a className="underline" href={`#/case/${c.id}`}>
+                      <a
+                        className="underline"
+                        href={`#/case/${c.id}`}
+                        onClick={event => {
+                          if (
+                            event.button !== 0 ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                          )
+                            return;
+                          event.preventDefault();
+                          openCase(c.id);
+                        }}
+                      >
                         {c.reviewNo}
                       </a>
                     </TableCell>

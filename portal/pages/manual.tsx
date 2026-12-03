@@ -12,7 +12,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, roleName, canOpen} from '@/lib/api';
-import {useApi, useUrlTab} from '@/lib/hooks';
+import {useApi, useUrlParam, useUrlTab} from '@/lib/hooks';
 import {BookOpen, Copy, Search, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {
@@ -58,7 +58,11 @@ export default function Manual({
   >();
   const [readerOpen, setReaderOpen] = useState(false);
   const pendingChatFocus = useRef(false);
-  const [manualId, setManualId] = useState('');
+  const requestedBook = useUrlParam('book') ?? '';
+  const [manualId, setManualId] = useState(requestedBook);
+  useEffect(() => {
+    if (requestedBook) setManualId(requestedBook);
+  }, [requestedBook]);
   const [tab, setTab] = useUrlTab('read', [
     'read',
     ...(mayRead ? ['flags'] : []),
@@ -432,9 +436,7 @@ function Book({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [fontScale, setFontScale] = useState(1);
   const [wideText, setWideText] = useState(false);
-  const sectionInUrl = new URLSearchParams(
-    window.location.hash.split('?')[1] ?? '',
-  ).get('section');
+  const sectionInUrl = useUrlParam('section');
   const [activeSection, setActiveSection] = useState(sectionInUrl ?? '');
   const book = data;
   const pageSections = book?.pages;
@@ -448,9 +450,9 @@ function Book({
     if (!sectionInUrl || !pageSections?.some(p => p.section === sectionInUrl))
       return;
     const frame = window.requestAnimationFrame(() => {
-      document
-        .getElementById(`s-${sectionInUrl}`)
-        ?.scrollIntoView({block: 'start'});
+      const target = document.getElementById(`s-${sectionInUrl}`);
+      target?.scrollIntoView({block: 'start'});
+      target?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [pageSections, sectionInUrl]);
@@ -486,11 +488,16 @@ function Book({
     const params = new URLSearchParams(rawQuery ?? '');
     params.set('tab', 'read');
     params.set('section', section);
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}${route || '#/manual'}?${params}`,
-    );
+    const next = `${window.location.pathname}${window.location.search}${route || '#/manual'}?${params}`;
+    if (
+      window.location.pathname +
+        window.location.search +
+        window.location.hash !==
+      next
+    ) {
+      window.history.pushState(null, '', next);
+      window.dispatchEvent(new Event('qc:tab'));
+    }
     document
       .getElementById(`s-${section}`)
       ?.scrollIntoView({behavior: 'smooth', block: 'start'});

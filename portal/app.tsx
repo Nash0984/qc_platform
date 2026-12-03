@@ -72,21 +72,11 @@ import Configuration from '@/pages/configuration';
 import Reports from '@/pages/reports';
 import PaymentRate from '@/pages/payment_rate';
 import {Users, Audit, How, Account} from '@/pages/admin';
+import {canonicalRoutePath, MOVED_ROUTES} from '@/lib/route_aliases';
 
 /** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
 const hashPath = () => location.hash.replace(/^#/, '').split('?')[0] || '/';
 const homeFor = () => '/';
-/** Old addresses from before the navigation names were made consistent; saved links keep working. */
-const MOVED: Record<string, string> = {
-  transmit: 'transmittal',
-  unit: 'unit-workload',
-  insights: 'results',
-  actions: 'corrective-actions',
-  rate: 'payment-error-rate',
-  how: 'how-it-works',
-  users: 'accounts',
-};
-
 function RouteNotice({
   unavailable = false,
   go,
@@ -133,7 +123,23 @@ export default function App() {
       window.removeEventListener('qc:public-config-updated', updateBrand);
   }, []);
   const go = useCallback((to: string) => {
-    location.hash = to;
+    const destination = to.startsWith('#') ? to.slice(1) : to;
+    const current = location.hash.replace(/^#/, '') || '/';
+    if (destination === current) return;
+    const fromPath = hashPath();
+    const toPath = destination.split('?')[0] || '/';
+    const caseJourney =
+      (fromPath === '/cases' && toPath.startsWith('/case/')) ||
+      (fromPath.startsWith('/case/') && toPath === '/cases');
+    const oldURL = location.href;
+    history.pushState(
+      caseJourney ? history.state : null,
+      '',
+      `${location.pathname}${location.search}#${destination}`,
+    );
+    window.dispatchEvent(
+      new HashChangeEvent('hashchange', {oldURL, newURL: location.href}),
+    );
   }, []);
   // Loads the session and context; state is set only when the promise settles, never during the effect that calls it.
   const boot = useCallback(
@@ -203,21 +209,23 @@ export default function App() {
     };
     const out = () => setAuthed(false);
     window.addEventListener('hashchange', h);
+    window.addEventListener('popstate', h);
     window.addEventListener('qc:signed-out', out);
     return () => {
       window.removeEventListener('hashchange', h);
+      window.removeEventListener('popstate', h);
       window.removeEventListener('qc:signed-out', out);
     };
   }, [boot]);
   useEffect(() => {
     const k0 = route.split('/').find(Boolean);
-    if (k0 && Object.hasOwn(MOVED, k0))
+    if (k0 && Object.hasOwn(MOVED_ROUTES, k0))
       location.replace(
-        `#/${MOVED[k0]}${route.slice(k0.length + 1)}${location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''}`,
+        `#/${MOVED_ROUTES[k0 as keyof typeof MOVED_ROUTES]}${route.slice(k0.length + 1)}${location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''}`,
       );
   }, [route, brandVersion]);
   useEffect(() => {
-    const k = route.split('/').find(Boolean);
+    const k = canonicalRoutePath(route).split('/').find(Boolean);
     // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
     const brand = S.pub?.brand?.product || 'QC Platform';
     const h1 = document.querySelector('#main h1')?.textContent?.trim();
@@ -296,7 +304,8 @@ export default function App() {
       />
     );
 
-  const seg = route.split('/').filter(Boolean);
+  const resolvedRoute = canonicalRoutePath(route);
+  const seg = resolvedRoute.split('/').filter(Boolean);
   /** The screen for each page key. Who may open it comes from the server's page registry, not from here. */
   const P: Record<string, ComponentType<{go: (to: string) => void}>> = {
     '': Home,
@@ -374,8 +383,8 @@ export default function App() {
   void S;
   return (
     <StepUpProvider>
-      <Shell route={route} go={go}>
-        <ErrorBoundary resetKey={route}>{view}</ErrorBoundary>
+      <Shell route={resolvedRoute} go={go}>
+        <ErrorBoundary resetKey={resolvedRoute}>{view}</ErrorBoundary>
       </Shell>
       <Toaster />
     </StepUpProvider>

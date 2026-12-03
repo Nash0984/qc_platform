@@ -8,7 +8,7 @@
  * Data handled: rule coverage counts and configured jurisdiction names only.
  * Access: none - the parent Rules page is gated by sign-in.
  */
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {
   Banner,
   Chip,
@@ -20,7 +20,7 @@ import {
 } from '@/components/app/bits';
 import {Field} from '@/components/app/form';
 import {Input} from '@/components/ui/input';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlParam} from '@/lib/hooks';
 import {has} from '@/lib/api';
 import {SourceInventory} from './source_inventory';
 
@@ -75,10 +75,19 @@ export function CoverageTab() {
   const [asOf, setAsOf] = useState('');
   const [program, setProgram] = useState('');
   const [search, setSearch] = useState('');
-  const query = asOf ? `?asOf=${encodeURIComponent(asOf)}` : '';
   const {data, error, loading} = useApi<Coverage>(
-    `/api/rules/coverage${query}`,
+    `/api/rules/coverage${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ''}`,
   );
+  const focusSources = useUrlParam('section') === 'sources';
+  useEffect(() => {
+    if (!focusSources || !data || error) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById('rule-source-inventory');
+      target?.scrollIntoView({block: 'start'});
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [data, error, focusSources]);
   const selectedProgram = useMemo(() => {
     if (!data?.programs.length) return '';
     return data.programs.some(x => x.program === program)
@@ -134,7 +143,15 @@ export function CoverageTab() {
           tone={summary?.jurisdictionsWithoutRules ? 'warn' : 'ok'}
         />
       </div>
-      {has('config:read') && <SourceInventory />}
+      {has('config:read') && (
+        <section
+          id="rule-source-inventory"
+          tabIndex={-1}
+          aria-label="Staff source inventory"
+        >
+          <SourceInventory />
+        </section>
+      )}
       <Panel
         title={`U.S. Census Island Areas (${data.islandAreas.missing.length} missing from tree)`}
       >
