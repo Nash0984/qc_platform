@@ -20,3 +20,9 @@ The user is the sole project owner and policy expert and confirms that inclusion
 **Why:** The owner brings the sources into the portfolio and does not want to repeat approval they have already given. Verification work is for the agent to do from the actual body and its sources.
 
 **How to apply:** Count actual conditions, formulas, parameters, tables, axioms or operative text. Keep copies as source occurrences, not additional distinct bodies; preserve real variations and their citations, dates, and scope. Keep inclusion authorization separate from citation accuracy, legal applicability, target-engine compatibility, and runtime activation. Fact-check these where they affect reuse or application; record specific discrepancies without inventing a new approval requirement. A citation without a rule body, a filename, or a search hit is not a rule body.
+
+For MAIVE, the owner explicitly includes both evaluation methods and examples tied to a particular program, jurisdiction, policy date or dataset as reusable, adaptable material. Do not discard contextual examples or make the platform Maryland-specific.
+
+**Why:** The owner explained that adapting all of this material is the purpose of the white-label system.
+
+**How to apply:** Preserve the original example and its context, then adapt it for the target deployment. Distinguish source examples, adapted cases and verified execution results; do not confuse reusability with an already completed reproduction.
