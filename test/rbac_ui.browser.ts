@@ -111,9 +111,26 @@ test(
           viaIdp: roleId.startsWith('iee_'),
           staffRef: `browser-staff-${roleId}`,
           office: 'Riverside County',
+          ...(roleId.startsWith('iee_')
+            ? {staffRef: `TEST-STAFF-${roleId}`}
+            : {}),
         });
         if (roleId === 'software_owner')
           await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, email);
+        if (roleId === 'iee_supervisor') {
+          const teamMember = await e.auth.createUser({
+            email: 'browser-iee-training-member@demo.example',
+            name: 'Test IEE Team Member',
+            password: randomBytes(32).toString('base64url'),
+            roles: ['qc_reviewer'],
+            office: 'Riverside County',
+            staffRef: 'TEST-TRAINING-MEMBER',
+          });
+          await e.db.query(
+            'UPDATE users SET staff_manager_ref=$2 WHERE id=$1',
+            [teamMember, `TEST-STAFF-${roleId}`],
+          );
+        }
         if (role.permissions.includes('case:read:assigned'))
           await e.db.query('UPDATE cases SET reviewer_id=$1 WHERE id=$2', [
             userId,
@@ -201,6 +218,164 @@ test(
             action: 'browser password and passkey enrollment',
             result: 'passed',
           });
+          const openFinder = async (term: string) => {
+            await page.keyboard.press('Control+k');
+            const input = page.getByRole('combobox', {
+              name: 'Find a page, section or case',
+            });
+            await input.fill(term);
+            return input;
+          };
+          const waitForTabAddress = (tab: string) =>
+            page.waitForURL(url =>
+              new URLSearchParams(url.hash.split('?')[1] ?? '').has('tab', tab),
+            );
+          if (roleId === 'iee_supervisor') {
+            await openFinder('My team training progress');
+            await page
+              .getByRole('option', {name: /My team training progress/})
+              .click();
+            await waitForTabAddress('team');
+            await page
+              .getByRole('tab', {name: 'My team', exact: true})
+              .waitFor();
+            await page
+              .getByText('Test IEE Team Member', {exact: true})
+              .waitFor();
+            assert.equal(
+              await page
+                .getByRole('heading', {name: 'Assign a lesson'})
+                .count(),
+              0,
+              'team progress does not show lesson assignment controls',
+            );
+            await page.keyboard.press('Control+k');
+            const hiddenSearch = page.getByRole('combobox', {
+              name: 'Find a page, section or case',
+            });
+            await hiddenSearch.fill('Staff source inventory');
+            assert.equal(
+              await page
+                .getByRole('option', {name: /Staff source inventory/})
+                .count(),
+              0,
+              'the staff source inventory is not listed for this role',
+            );
+            await page.keyboard.press('Escape');
+          }
+          if (roleId === 'policy_staff') {
+            await openFinder('Policy documents');
+            await page.getByRole('option', {name: /Policy documents/}).click();
+            await waitForTabAddress('documents');
+            await page
+              .getByRole('heading', {name: 'Register a policy document'})
+              .waitFor();
+          }
+          if (roleId === 'qc_supervisor') {
+            await openFinder('Case benefit computation');
+            await page
+              .getByRole('option', {name: /Case benefit computation/})
+              .click();
+            const caseSearch = page.getByRole('combobox', {
+              name: 'Find a page, section or case',
+            });
+            await caseSearch.fill('990001');
+            await page.getByRole('option', {name: /990001/}).click();
+            await waitForTabAddress('comp');
+            const computation = page.getByRole('tab', {
+              name: 'Computation',
+              exact: true,
+            });
+            await computation.waitFor();
+            assert.equal(
+              await computation.getAttribute('data-state'),
+              'active',
+            );
+            await page.getByRole('tab', {name: 'Field investigation'}).click();
+            await waitForTabAddress('field');
+            await page.goBack();
+            await waitForTabAddress('comp');
+            await page.goForward();
+            await waitForTabAddress('field');
+          }
+          if (roleId === 'qc_reviewer') {
+            await page.goto(`${BASE_URL}/#/rules?tab=documents`);
+            await page
+              .getByRole('heading', {name: 'Rules and sources'})
+              .waitFor();
+            assert.equal(
+              await page.getByRole('tab', {name: 'Policy documents'}).count(),
+              0,
+              'a direct link does not expose an unauthorized policy-document tab',
+            );
+          }
+          if (roleId === 'software_owner') {
+            await openFinder('Staff source inventory');
+            await page
+              .getByRole('option', {name: /Staff source inventory/})
+              .click();
+            await page.waitForURL(url => {
+              const params = new URLSearchParams(url.hash.split('?')[1] ?? '');
+              return (
+                params.get('tab') === 'coverage' &&
+                params.get('section') === 'sources'
+              );
+            });
+            await page
+              .locator('#rule-source-inventory')
+              .waitFor({state: 'visible'});
+            await page.waitForFunction(
+              'document.activeElement?.id === "rule-source-inventory"',
+            );
+            await page
+              .getByRole('link', {name: 'Public benefits glossary'})
+              .last()
+              .click();
+            await page.waitForURL(url =>
+              url.pathname.endsWith('/benefits-glossary'),
+            );
+            await page
+              .getByRole('heading', {name: 'Public benefits glossary'})
+              .waitFor();
+            await page.getByRole('link', {name: 'Staff sign-in'}).click();
+            await page.waitForURL(
+              url => !url.pathname.endsWith('/benefits-glossary'),
+            );
+            await page
+              .getByRole('heading', {name: 'Owner workspace'})
+              .waitFor();
+            await page.addInitScript(`
+              window.routeNoticeSeen = false;
+              new MutationObserver(() => {
+                if (document.body?.innerText.includes('Page not found'))
+                  window.routeNoticeSeen = true;
+              }).observe(document, {
+                childList: true,
+                subtree: true,
+                characterData: true,
+              });
+            `);
+            for (const [oldRoute, currentRoute] of [
+              ['transmit', 'transmittal'],
+              ['unit', 'unit-workload'],
+              ['insights', 'results'],
+              ['actions', 'corrective-actions'],
+              ['rate', 'payment-error-rate'],
+              ['how', 'how-it-works'],
+              ['users', 'accounts'],
+            ]) {
+              const redirected = page.waitForURL(
+                url => url.hash === `#/${currentRoute}`,
+              );
+              await page.goto(`${BASE_URL}/#/${oldRoute}`);
+              await redirected;
+              assert.equal(
+                await page.evaluate('window.routeNoticeSeen === true'),
+                false,
+                `${oldRoute} opens without a not-found flash`,
+              );
+            }
+          }
           for (const target of selectedPages) {
             currentErrors = [];
             currentCalls = [];

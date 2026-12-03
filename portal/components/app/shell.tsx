@@ -43,6 +43,8 @@ import {
   type MenuEntry,
 } from '@/lib/menu_groups';
 import {JumpTo} from '@/components/app/jump_to';
+import {destinationLabelForLocation} from '@/lib/authorized_nested_destinations';
+import {PUBLIC_POLICY_GLOSSARY_PATH} from '../../../shared/public_policy_glossary.js';
 import {AccountNotices} from '@/components/app/account_notices';
 import {RecheckSignIn} from '@/components/app/recheck_sign_in';
 import {HelpButton, HelpDrawer, openHelp} from '@/components/app/help_drawer';
@@ -249,11 +251,23 @@ export function Shell({
   const [tick, setTick] = useState(0);
   const [menu, setMenu] = useState(false);
   const [jump, setJump] = useState(false);
+  const [locationVersion, setLocationVersion] = useState(0);
   const [expandedGroups, setExpandedGroups] = useState<string[] | null>(null);
   useEffect(() => {
     const f = () => setTick(t => t + 1);
     window.addEventListener('qc:notes', f);
     return () => window.removeEventListener('qc:notes', f);
+  }, []);
+  useEffect(() => {
+    const update = () => setLocationVersion(value => value + 1);
+    window.addEventListener('hashchange', update);
+    window.addEventListener('popstate', update);
+    window.addEventListener('qc:tab', update);
+    return () => {
+      window.removeEventListener('hashchange', update);
+      window.removeEventListener('popstate', update);
+      window.removeEventListener('qc:tab', update);
+    };
   }, []);
   useEffect(() => {
     let live = true;
@@ -401,13 +415,21 @@ export function Shell({
     </div>
   );
   const routeKey = route.split('/').find(Boolean) ?? '';
-  const currentPageLabel =
+  const currentLocation = new URLSearchParams(
+    location.hash.split('?')[1] ?? '',
+  );
+  const nestedLabel = destinationLabelForLocation(routeKey, currentLocation);
+  const pageLabel =
     routeKey === 'case'
       ? 'Case details'
       : routeKey === 'manual' || routeKey === 'chat'
         ? 'Living policy manual'
         : (S.me?.pages?.find(p => p.key === routeKey)?.label ??
           (routeKey ? 'Page' : 'Home'));
+  const currentPageLabel = nestedLabel
+    ? `${pageLabel} · ${nestedLabel}`
+    : pageLabel;
+  void locationVersion;
   const isProduction = S.pub?.environment === 'production';
   const environmentLabel = isProduction
     ? 'Production'
@@ -483,7 +505,7 @@ export function Shell({
             aria-keyshortcuts="Control+K Meta+K"
           >
             <Search aria-hidden="true" size={16} className="shrink-0" />
-            <span className="min-w-0 flex-1">Find a page or case</span>
+            <span className="min-w-0 flex-1">Find a page, section or case</span>
             <kbd
               aria-hidden="true"
               className="workspace-nav-muted hidden shrink-0 xl:block"
@@ -553,7 +575,7 @@ export function Shell({
           <button
             type="button"
             onClick={() => setJump(true)}
-            aria-label="Find a page or case"
+            aria-label="Find a page, section or case"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
             className="flex min-h-11 min-w-11 items-center justify-center rounded-md border px-2 hover:bg-muted lg:hidden"
@@ -659,6 +681,9 @@ export function Shell({
                   Privacy
                 </a>
               )}
+              <a className="underline" href={PUBLIC_POLICY_GLOSSARY_PATH}>
+                Public benefits glossary
+              </a>
               {S.pub?.environment === 'production' &&
                 S.pub?.brand?.webAddress && (
                   <a className="underline" href={S.pub.brand.webAddress}>

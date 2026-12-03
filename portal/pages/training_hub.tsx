@@ -147,9 +147,9 @@ export default function TrainingHub({go}: {go: (t: string) => void}) {
         <TabsContent value="badges">
           <Badges />
         </TabsContent>
-        {manage && (
+        {(manage || has('training:progress:team')) && (
           <TabsContent value="team">
-            <Team />
+            <Team canAssign={manage} />
           </TabsContent>
         )}
         {manage && (
@@ -461,9 +461,9 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
   );
 }
 
-function Team() {
+function Team({canAssign}: {canAssign: boolean}) {
   const prog = useApi<Progress[]>('/api/training/progress');
-  const mods = useApi<ModuleRow[]>('/api/training/modules');
+  const mods = useApi<ModuleRow[]>(canAssign ? '/api/training/modules' : null);
   const [f, setF] = useState({moduleId: '', due: '', reason: ''});
   const [who, setWho] = useState<string[]>([]);
   const chk = useCheck([
@@ -491,58 +491,60 @@ function Team() {
   };
   return (
     <>
-      <Panel
-        title="Assign a lesson"
-        hint="Choose the lesson and the people, then say why."
-        className="mb-4"
-      >
-        <Form check={chk} onSubmit={chk.submit(send)}>
-          <PickField
-            className="max-w-md"
-            label="Lesson"
-            id={chk.id('lesson')}
-            error={chk.err('lesson')}
-            placeholder="Choose a lesson"
-            value={f.moduleId}
-            onChange={v => setF({...f, moduleId: v})}
-            options={(mods.data ?? [])
-              .filter(m => m.status === 'published')
-              .map(m => ({value: m.id, label: m.title}))}
-          />
-          <Group legend="People" id={chk.id('who')} error={chk.err('who')}>
-            {(prog.data ?? []).map(p => (
-              <CheckRow
-                key={p.userId}
-                label={p.name}
-                checked={who.includes(p.userId)}
-                onChange={v =>
-                  setWho(
-                    v ? [...who, p.userId] : who.filter(x => x !== p.userId),
-                  )
-                }
-              />
-            ))}
-          </Group>
-          <TextField
-            optional
-            className="max-w-xs"
-            label="Due date"
-            type="date"
-            value={f.due}
-            onChange={e => setF({...f, due: e.target.value})}
-          />
-          <TextField
-            label="Why are you assigning this?"
-            id={chk.id('why')}
-            error={chk.err('why')}
-            value={f.reason}
-            onChange={e => setF({...f, reason: e.target.value})}
-          />
-          <Actions>
-            <Button type="submit">Assign</Button>
-          </Actions>
-        </Form>
-      </Panel>
+      {canAssign && (
+        <Panel
+          title="Assign a lesson"
+          hint="Choose the lesson and the people, then say why."
+          className="mb-4"
+        >
+          <Form check={chk} onSubmit={chk.submit(send)}>
+            <PickField
+              className="max-w-md"
+              label="Lesson"
+              id={chk.id('lesson')}
+              error={chk.err('lesson')}
+              placeholder="Choose a lesson"
+              value={f.moduleId}
+              onChange={v => setF({...f, moduleId: v})}
+              options={(mods.data ?? [])
+                .filter(m => m.status === 'published')
+                .map(m => ({value: m.id, label: m.title}))}
+            />
+            <Group legend="People" id={chk.id('who')} error={chk.err('who')}>
+              {(prog.data ?? []).map(p => (
+                <CheckRow
+                  key={p.userId}
+                  label={p.name}
+                  checked={who.includes(p.userId)}
+                  onChange={v =>
+                    setWho(
+                      v ? [...who, p.userId] : who.filter(x => x !== p.userId),
+                    )
+                  }
+                />
+              ))}
+            </Group>
+            <TextField
+              optional
+              className="max-w-xs"
+              label="Due date"
+              type="date"
+              value={f.due}
+              onChange={e => setF({...f, due: e.target.value})}
+            />
+            <TextField
+              label="Why are you assigning this?"
+              id={chk.id('why')}
+              error={chk.err('why')}
+              value={f.reason}
+              onChange={e => setF({...f, reason: e.target.value})}
+            />
+            <Actions>
+              <Button type="submit">Assign</Button>
+            </Actions>
+          </Form>
+        </Panel>
+      )}
       <Panel title="Progress">
         <Table aria-label="Training progress by person">
           <TableCaption className="sr-only">

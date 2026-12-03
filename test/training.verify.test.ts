@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {createTestActor} from './actor_fixture.js';
+import {createTestActor, randomPassword} from './actor_fixture.js';
 import {TrainingService} from '../server/domain/training.js';
 import {AlertService} from '../server/domain/alerts.js';
 import type {Principal} from '../server/policy/permissions.js';
@@ -175,6 +175,55 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
       lessons: [],
     }),
     (e: {code?: string}) => e.code === 'forbidden',
+  );
+});
+
+test('team-only training access shows managed staff progress without assignment authority', async () => {
+  const w = await world();
+  const managerId = await w.auth.createUser({
+    email: 'training-team-manager@demo.example',
+    name: 'Test Team Manager',
+    roles: ['iee_supervisor'],
+    staffRef: 'TRAINING-MANAGER-1',
+    viaIdp: true,
+    password: randomPassword('training-team-manager@demo.example'),
+  });
+  const manager = await w.auth.principalOf(managerId, 2, new Date());
+  const teamMember = await createTestActor(w, {
+    email: 'training-team-member@demo.example',
+    name: 'Test Team Member',
+    roles: ['qc_reviewer'],
+    staffRef: 'TRAINING-STAFF-1',
+  });
+  const otherMember = await createTestActor(w, {
+    email: 'training-other-member@demo.example',
+    name: 'Test Other Member',
+    roles: ['qc_reviewer'],
+    staffRef: 'TRAINING-STAFF-2',
+  });
+  await w.db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [
+    teamMember.id,
+    'TRAINING-MANAGER-1',
+  ]);
+  await w.db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [
+    otherMember.id,
+    'OTHER-MANAGER',
+  ]);
+
+  const {id: moduleId} = await w.published();
+  const visible = (await w.training.progress(manager)) as {userId: string}[];
+  assert.deepEqual(
+    visible.map(member => member.userId),
+    [teamMember.id],
+    'team progress follows the manager reference, not agency-wide training access',
+  );
+  await assert.rejects(
+    w.training.push(manager, moduleId, {
+      userIds: [teamMember.id],
+      reason: 'Assign this lesson',
+    }),
+    (error: unknown) => (error as {code?: string}).code === 'forbidden',
+    'team progress access does not grant assignment authority',
   );
 });
 

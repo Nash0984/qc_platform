@@ -34,3 +34,4 @@
 - [Tenant design systems](tenant-design-systems.md) — Agencies choose their own design package; the broader portfolio collection is not assumed to be installed.
 - [Integrated policy manual and chat target](qc-policy-manual-chat-target.md) — The owner requires modern, technically strong manual/chat and an aspirational edge over Anthropic and Code for America.
 - [White-label product purpose](white-label-product-purpose.md) — Turn the owner's public-benefit expertise into configurable software agencies can use across their real requirements.
+- [Safe date validation](date-validation.md) — Guard date conversion before ISO formatting so malformed input produces validation errors, not server failures.

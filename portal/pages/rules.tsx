@@ -10,7 +10,7 @@
  * Access: Open to any signed-in user; the Changes tab needs config:read or param:propose. The server enforces the rest.
  */
 import {useState} from 'react';
-import {useApi, useUrlTab} from '@/lib/hooks';
+import {useApi, useUrlParam, useUrlTab} from '@/lib/hooks';
 import {PageHead, Loading, ErrorBox} from '@/components/app/bits';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {RulesList} from './rules/rules_list';
@@ -20,6 +20,7 @@ import {Codes} from './rules/codes';
 import {ChangeForm} from './rules/change_form';
 import {ChangesTab} from './rules/changes_tab';
 import {CoverageTab} from './rules/coverage_tab';
+import {PolicyDocumentsTab} from './rules/policy_documents_tab';
 import {has, hasAny} from '@/lib/api';
 import {S} from '@/lib/api';
 import {PolicyPackageImport} from '@/components/app/policy_package_import';
@@ -32,6 +33,7 @@ import type {
 
 /** Rules workspace: what is in force, how well each rule is sourced, a what-if evaluator, and the reviewer code lists. */
 export default function Rules() {
+  const changeFocus = useUrlParam('change');
   const {data, error, loading, reload} = useApi<{
     rows: RuleRow[];
     health: Health;
@@ -40,6 +42,7 @@ export default function Rules() {
   const [tab, setTab] = useUrlTab('rules', [
     'rules',
     'coverage',
+    ...(hasAny('config:read', 'param:propose') ? ['documents'] : []),
     'try',
     'el',
     'na',
@@ -78,6 +81,9 @@ export default function Rules() {
         <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start">
           <TabsTrigger value="rules">Rules ({data.health.inForce})</TabsTrigger>
           <TabsTrigger value="coverage">Coverage and gaps</TabsTrigger>
+          {canSee && (
+            <TabsTrigger value="documents">Policy documents</TabsTrigger>
+          )}
           <TabsTrigger value="try">Try it</TabsTrigger>
           {canSee && (
             <TabsTrigger value="changes">
@@ -94,12 +100,18 @@ export default function Rules() {
         <TabsContent value="coverage">
           <CoverageTab />
         </TabsContent>
+        {canSee && (
+          <TabsContent value="documents">
+            <PolicyDocumentsTab />
+          </TabsContent>
+        )}
         <TabsContent value="try">
           <TryIt ids={[...new Set(data.rows.map(r => r.id))].sort()} />
         </TabsContent>
         {canSee && (
           <TabsContent value="changes">
             <ChangesTab
+              focus={changeFocus}
               onChanged={() => {
                 void reload();
                 void pending.reload();

@@ -19,6 +19,14 @@ author = "agent"
 task = "workflow.run"
 args = "Start application"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "navigation-typecheck"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "navigation-coverage"
+
 [[workflows.workflow]]
 name = "Start application"
 author = "agent"
@@ -30,6 +38,28 @@ waitForPort = 5000
 
 [workflows.workflow.metadata]
 outputType = "webview"
+
+[[workflows.workflow]]
+name = "navigation-typecheck"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "source scripts/replit_env.sh && npm run --silent typecheck"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "navigation-coverage"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "source scripts/replit_env.sh && node --import tsx --test --test-concurrency=1 test/menu_groups.test.ts test/role_work_areas.test.ts test/page_registry.test.ts test/nested_destinations.test.ts test/route_aliases.test.ts test/rulechanges.test.ts test/training.verify.test.ts && npm run --silent check:sitemap"
+
+[workflows.workflow.metadata]
+isValidation = true
 
 [[ports]]
 localPort = 3310

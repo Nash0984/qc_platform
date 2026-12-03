@@ -39,11 +39,23 @@ export function ChangesTab({
   focus?: string | null;
 }) {
   const [status, setStatus] = useState('proposed');
-  const [open, setOpen] = useState<string | null>(focus ?? null);
+  const open = focus ?? null;
   const [importOpen, setImportOpen] = useState(false);
   const {data, error, loading, reload} = useApi<RuleChangeRow[]>(
     `/api/rule-changes?status=${status}`,
   );
+  const setOpen = (id: string | null) => {
+    const [path, rawQuery] = location.hash.split('?');
+    const params = new URLSearchParams(rawQuery ?? '');
+    if (id) {
+      params.set('tab', 'changes');
+      params.set('change', id);
+    } else {
+      params.delete('change');
+    }
+    history.pushState(null, '', `${path}${params.size ? `?${params}` : ''}`);
+    window.dispatchEvent(new Event('qc:tab'));
+  };
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

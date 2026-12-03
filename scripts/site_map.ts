@@ -12,6 +12,9 @@ import {format, resolveConfig} from 'prettier';
 import {loadStateConfig, roleName} from '../server/config.js';
 import {MENU_GROUPS, PAGES, pagesFor} from '../server/domain/page_registry.js';
 import {Policy} from '../server/policy/permissions.js';
+import {NESTED_DESTINATIONS} from '../portal/lib/nested_destinations.js';
+import {PUBLIC_POLICY_GLOSSARY_PATH} from '../shared/public_policy_glossary.js';
+import {MOVED_ROUTES} from '../portal/lib/route_aliases.js';
 
 const route = (key: string) =>
   key === 'case'
@@ -62,6 +65,19 @@ const configurations = readdirSync('settings/agencies', {withFileTypes: true})
             role.kind === 'human'
               ? pagesFor(permissions, {callCenter: true}).map(p => p.key)
               : [],
+          nestedKeys:
+            role.kind === 'human'
+              ? NESTED_DESTINATIONS.filter(
+                  destination =>
+                    pagesFor(permissions, {callCenter: true}).some(
+                      page => page.key === destination.page,
+                    ) &&
+                    (!destination.any ||
+                      destination.any.some(permission =>
+                        permissions.includes(permission),
+                      )),
+                ).map(destination => destination.key)
+              : [],
           excludedFromInteractiveSignIn: role.kind !== 'human',
         };
       }),
@@ -74,15 +90,16 @@ const model = {
   sources: [
     'portal/app.tsx',
     'portal/components/app/shell.tsx',
+    'portal/lib/nested_destinations.ts',
     'server/domain/page_registry.ts',
     'server/policy/permissions.ts',
     'settings/agencies',
     'settings/policy/base.json',
   ],
   publicEntry: {
-    paths: ['/', '/sign-in'],
+    paths: ['/', '/sign-in', PUBLIC_POLICY_GLOSSARY_PATH],
     behavior:
-      'The application renders sign-in until authentication and required application MFA are complete; authenticated screen addresses use URL hashes.',
+      'The public benefits glossary is a separate pathname and reads only its public glossary API. Staff sign-in requires authentication and application MFA; staff screen addresses use URL hashes.',
   },
   conditions: [
     'Role permissions combine for users holding multiple roles.',
@@ -93,8 +110,24 @@ const model = {
     'Chat and manual render the same living policy manual. Chat is hidden from the menu when manual is available, but its direct route remains.',
     'Configuration is open as a screen to authenticated users; configuration changes require their own server permissions.',
     'The shell moves owner administration links into Owner workspace; all other groups follow the registry.',
+    'Global search lists nested workspace tabs and sections only when their parent page and existing permission checks allow them; the screen and its APIs remain authoritative.',
+    'Manual-section search uses the current loaded edition and preserves that edition in the direct link. Other editions remain browsable in the manual reader.',
+    'QA error-rate and corrections-due sections are searchable only when QA errors exist or the availability check fails; the page itself explains a failed request.',
   ],
   pages: PAGES.map(p => ({...p, address: route(p.key)})),
+  nestedDestinations: NESTED_DESTINATIONS.map(destination => {
+    const params = new URLSearchParams();
+    if (destination.tab) params.set('tab', destination.tab);
+    if (destination.section) params.set('section', destination.section);
+    const address = destination.caseTab
+      ? `${route('case')}?tab=${destination.caseTab}`
+      : `${route(destination.page)}${params.size ? `?${params}` : ''}`;
+    return {...destination, address};
+  }),
+  legacyRoutes: Object.entries(MOVED_ROUTES).map(([old, current]) => ({
+    oldAddress: `/#/${old}`,
+    currentAddress: `/#/${current}`,
+  })),
   configurations,
 };
 const lines = [
@@ -124,6 +157,27 @@ const lines = [
     p =>
       `| ${p.group ?? 'Linked detail/account'} | ${p.label} | \`${p.address}\` | ${'open' in p.rule ? 'Every authenticated user' : p.rule.any.map(a => `\`${a}\``).join(' OR ')}${p.flag ? `; flag: ${p.flag}` : ''} |`,
   ),
+  '',
+  '## Nested workspace destinations',
+  '',
+  'These links open the named section within its parent workspace. Case sections first ask the user to choose an authorized case. Manual section results are loaded at runtime from the current manual edition.',
+  '',
+  '| Parent | Section | Address | Additional permission | Availability |',
+  '| --- | --- | --- | --- | --- |',
+  ...model.nestedDestinations.map(
+    destination =>
+      `| ${PAGES.find(p => p.key === destination.page)?.label ?? destination.page} | ${destination.label} | \`${destination.address}\` | ${destination.any?.map(permission => `\`${permission}\``).join(' OR ') ?? 'Parent page access'} | ${destination.availability ?? 'Parent page and permission allow access'} |`,
+  ),
+  '',
+  '## Retained older addresses',
+  '',
+  'Previously shared addresses are resolved to their current screen before page selection, then replaced in the address bar. These are link-retention routes, not separate screens.',
+  '',
+  '| Older address | Current address |',
+  '| --- | --- |',
+  ...model.legacyRoutes.map(
+    route => `| \`${route.oldAddress}\` | \`${route.currentAddress}\` |`,
+  ),
 ];
 for (const config of configurations) {
   lines.push(
@@ -137,7 +191,7 @@ for (const config of configurations) {
     lines.push(
       `### ${role.name} (\`${role.id}\`)`,
       '',
-      `Principal kind: **${role.kind}**. ${role.pageKeys.length} screen entries.`,
+      `Principal kind: **${role.kind}**. ${role.pageKeys.length} screen entries and ${role.nestedKeys.length} searchable nested destinations.`,
       '',
     );
     if (role.excludedFromInteractiveSignIn) {
@@ -160,6 +214,19 @@ for (const config of configurations) {
         ...pages.map(
           p =>
             `- ${p.label}: \`${p.address}\`${p.flag ? ` — requires ${p.flag}` : ''}${p.key === 'chat' && role.pageKeys.includes('manual') ? ' — legacy alias; hidden in menu' : ''}`,
+        ),
+        '',
+      );
+    }
+    const nested = model.nestedDestinations.filter(destination =>
+      role.nestedKeys.includes(destination.key),
+    );
+    if (nested.length) {
+      lines.push(
+        '**Searchable workspace sections**',
+        '',
+        ...nested.map(
+          destination => `- ${destination.label}: \`${destination.address}\``,
         ),
         '',
       );

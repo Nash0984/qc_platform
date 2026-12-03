@@ -25,7 +25,7 @@
     "test:reviewer-ui": "bash scripts/browser_tests.sh test/second_look_ui.browser.ts test/reviewer_tasks_ui.browser.ts test/start_reviewer_ui.browser.ts",
     "test:manager-ui": "bash scripts/browser_tests.sh test/start_manager_ui.browser.ts",
     "test:director-ui": "bash scripts/browser_tests.sh test/start_director_ui.browser.ts",
-    "test:policy-ui": "bash scripts/browser_tests.sh test/start_policy_ui.browser.ts",
+    "test:policy-ui": "bash scripts/browser_tests.sh test/start_policy_ui.browser.ts test/policy_documents_ui.browser.ts",
     "test:manual-ui": "bash scripts/browser_tests.sh test/manual_ui.browser.ts",
     "test:public-glossary-ui": "bash scripts/browser_tests.sh test/public_policy_glossary.browser.ts",
     "test:evidence-ui": "bash scripts/browser_tests.sh test/case_evidence_review.browser.ts",
