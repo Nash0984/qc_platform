@@ -109,6 +109,7 @@ test(
           roles: roleId === 'software_owner' ? [] : [roleId],
           mustChange: false,
           viaIdp: roleId.startsWith('iee_'),
+          staffRef: `browser-staff-${roleId}`,
           office: 'Riverside County',
         });
         if (roleId === 'software_owner')

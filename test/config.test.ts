@@ -175,6 +175,32 @@ test('the old role id fns_reviewer is refused with a message that names fna_revi
     );
 });
 
+test('agency group mappings cannot grant the reserved software-owner role', () => {
+  const c = loadStateConfig('demo');
+  c.auth.idpRoleMapping.map.owner = ['software_owner'];
+  assert.ok(
+    validateInvariants(c).some(message =>
+      message.includes('cannot grant the reserved software_owner role'),
+    ),
+  );
+});
+
+test('identity-provider ids cannot collide across configured sign-in providers', () => {
+  const c = loadStateConfig('demo');
+  const provider = {
+    id: 'agency',
+    label: 'Agency sign-in',
+    issuer: 'https://identity.example.test',
+    clientId: 'qc',
+  };
+  c.auth.oidc.providers = [provider, {...provider}];
+  assert.ok(
+    validateInvariants(c).includes(
+      'auth provider ids must be unique across OIDC and SAML',
+    ),
+  );
+});
+
 test('a privileged role always needs a second person: the settings check refuses a policy without gate HG-14, or with HG-14 and no fresh second factor', () => {
   const ok = loadStateConfig();
   assert.deepEqual(

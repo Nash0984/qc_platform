@@ -806,6 +806,17 @@ export function validateInvariants(c: AgencyConfig): string[] {
   for (const r of c.auth.mfa.appCodeRoles)
     if (!Object.hasOwn(c.roles, r))
       errs.push(`auth.mfa.appCodeRoles names a role that does not exist: ${r}`);
+  const providerIds = [
+    ...c.auth.oidc.providers.map(p => p.id),
+    ...c.auth.saml.providers.map(p => p.id),
+  ];
+  if (new Set(providerIds).size !== providerIds.length)
+    errs.push('auth provider ids must be unique across OIDC and SAML');
+  for (const [group, mappedRoles] of Object.entries(c.auth.idpRoleMapping.map))
+    if (mappedRoles.includes('software_owner'))
+      errs.push(
+        `auth.idpRoleMapping group "${group}" cannot grant the reserved software_owner role; use the trusted ownership claim`,
+      );
   if (c.auth.mfa.appCodeRoles.length && !c.auth.mfa.appCodeReason)
     errs.push(
       'auth.mfa.appCodeRoles lets roles use authenticator app codes; give the reason in auth.mfa.appCodeReason',

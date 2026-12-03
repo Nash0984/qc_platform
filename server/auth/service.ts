@@ -152,7 +152,14 @@ export class AuthService {
     const email = a.email.trim().toLowerCase();
     await this.refuseBreakGlassEmail(email, a);
     this.checkNewRoles(a.roles, kind, !!a.viaIdp);
-    const hash = await this.newPasswordHash(a.password, email, kind, fromIdp);
+    const hash = await this.newPasswordHash(
+      a.password,
+      email,
+      kind,
+      fromIdp,
+      a.actorId,
+      a.twoPersonControl,
+    );
     const id = randomUUID();
     // SEC-101(c): an administrator's hand-made account gets no privileged role until the role of gate HG-14 approves it (NIST 800-53 AC-5).
     const held = this.heldAtCreate(a);
@@ -323,6 +330,8 @@ export class AuthService {
     email: string,
     kind: 'human' | 'service',
     fromIdp: boolean,
+    actorId?: string,
+    twoPersonControl?: boolean,
   ): Promise<string | null> {
     if (fromIdp && password)
       throw new AuthError(
@@ -331,6 +340,30 @@ export class AuthService {
         400,
       );
     if (kind !== 'human' || fromIdp) return null;
+    const providerConfigured =
+      this.cfg.auth.oidc.providers.length +
+        this.cfg.auth.saml.providers.length >
+      0;
+    const breakGlass =
+      email === this.cfg.breakGlass?.email.trim().toLowerCase() &&
+      twoPersonControl === true;
+    const localDemo =
+      !providerConfigured &&
+      this.cfg.auth.localSignIn === 'demo' &&
+      this.cfg.environment !== 'production';
+    // An administrator must not create staff accounts that cannot be bound to
+    // the configured identity source. Local demo credentials stay test-only.
+    if (actorId && !localDemo && !breakGlass) {
+      throw new AuthError(
+        providerConfigured
+          ? 'federated_provisioning_required'
+          : 'local_signin_disabled',
+        providerConfigured
+          ? "Staff accounts and roles come from the agency's identity provider. Use its group mapping or SCIM provisioning."
+          : 'This deployment does not allow local staff accounts. Configure agency sign-in first.',
+        400,
+      );
+    }
     if (!password)
       throw new AuthError('password_required', 'A password is required', 400);
     const issues = checkPasswordPolicy(
@@ -1685,6 +1718,8 @@ export class AuthService {
     idpProvider?: string,
     /** Whether the full session followed successful second-factor verification. */
     secondFactorDone = true,
+    /** The provider's signed authentication time when it supplied the factor. */
+    factorVerifiedAt?: Date,
   ) {
     const tok = token(32),
       csrf = token(16);
@@ -1702,7 +1737,9 @@ export class AuthService {
         csrf,
         ctx.ip ?? null,
         (ctx.ua ?? '').slice(0, 200),
-        stage === 'full' && secondFactorDone ? new Date() : null,
+        stage === 'full' && secondFactorDone
+          ? (factorVerifiedAt ?? new Date())
+          : null,
         idpProvider ?? null,
         idpProvider ? new Date() : null,
       ],
@@ -1735,6 +1772,34 @@ export class AuthService {
         oldHash,
         userId,
         providerId,
+        this.cfg.auth.session.idleMinutes,
+      ],
+    );
+    return r ? {token: tok, csrf: r.csrf} : null;
+  }
+
+  /** Rotates a same-provider session after the provider proves a fresh, trusted second-factor event. */
+  async confirmStepUpFromProvider(
+    oldHash: string,
+    userId: string,
+    providerId: string,
+    authenticatedAt: Date,
+  ): Promise<{token: string; csrf: string} | null> {
+    const tok = token(32);
+    const r = await one<{csrf: string}>(
+      this.db,
+      `UPDATE sessions SET id_hash=$1, idp_checked_at=now(), last_seen=now(),
+         aal=GREATEST(aal,2), mfa_at=$5
+        WHERE id_hash=$2 AND user_id=$3 AND idp_provider=$4 AND stage='full'
+          AND revoked_at IS NULL AND absolute_expires > now()
+          AND last_seen > now() - make_interval(mins => $6)
+        RETURNING csrf`,
+      [
+        sha256(tok),
+        oldHash,
+        userId,
+        providerId,
+        authenticatedAt,
         this.cfg.auth.session.idleMinutes,
       ],
     );
@@ -2023,7 +2088,7 @@ export class AuthService {
       `SELECT s.idp_checked_at FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id_hash=$1 AND s.revoked_at IS NULL AND s.stage='full' AND s.absolute_expires > now()
           AND s.last_seen > now() - make_interval(mins => $2) AND u.status='active'
-          AND u.agency_id=$3 AND (s.clerk_session_id IS NULL OR s.clerk_verified_until > now())`,
+          AND u.agency_id=$3`,
       [idHash, this.cfg.auth.session.idleMinutes, this.cfg.agencyId],
     );
     if (!s) return false;

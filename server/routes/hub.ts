@@ -35,8 +35,6 @@ declare module 'fastify' {
 }
 
 export interface Deps {
-  /** Injectable provider boundary for isolated tests; never supplied from a request or environment flag. */
-  clerkVerifier?: import('../auth/clerk.js').ClerkVerifier;
   /** Deployment-owned scanner implementation. Never populated from request or tenant settings. */
   documentScanner?: DocumentScanner | null;
   /** Deployment-owned artifact directory; isolated tests supply a temporary directory. */

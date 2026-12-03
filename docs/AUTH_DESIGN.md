@@ -22,6 +22,14 @@ The setting `auth.localSignIn` decides who can use a password held by the platfo
 
 Staff accounts that come from an identity provider have no password here. The platform refuses to create one.
 
+When an agency provider is configured, staff accounts are created through its
+group mapping at first sign-in or through SCIM. The Accounts screen does not
+offer staff passwords. The operator-claimed software owner retains the separate,
+explicitly enabled `softwareOwnership.localSignIn` recovery path; ownership
+cannot be claimed by provider groups or email matching. An operator can claim
+an already federated account with `npm run owner:claim`, or explicitly transfer
+ownership to it using that command's target confirmations.
+
 The break-glass administrator has a password and must also use a passkey or security key. The account is turned off until two different people approve a request. Neither can be the requester. Each approver writes a reason of 10 to 500 characters, kept on the request and its `breakglass.approve` audit row, and confirms a second sign-in step within `auth.mfa.stepUpMinutes`, as gate HG-14 asks for a privileged role (NIST SP 800-53 AC-5, AU-3). The account turns off again after the time limit in the `breakGlass` setting. Any administrator can also turn it off at once from the account list, with no approvers; that ends the open request and is logged as `breakglass.close` (NIST 800-53 AC-2(3), AC-14). The account list cannot turn it on, change its roles or reset its sign-in. Code: `server/auth/break_glass.ts`.
 
 ## Passwords and lockout
@@ -60,7 +68,7 @@ The platform seals each TOTP secret with AES-256-GCM. The key comes from `QCP_DA
 
 ### Accounts that need a passkey or security key
 
-Every staff account must use a passkey or security key, or an agency sign-in that counts. NIST SP 800-63B-4 (July 2025) section 2.2.2 says federal agencies SHALL require their staff, contractors and partners to use phishing-resistant authentication. OMB M-22-09 says the same. QC systems are Moderate impact, which maps to AAL2 (SP 800-63-4 section 3.3). The platform does not offer AAL3.
+Every staff account must use a passkey or security key, or an agency sign-in that counts. NIST SP 800-63B-4 (July 2025) section 2.2.2 requires phishing-resistant authentication for federal agency staff, contractors and partners. This is not a determination that every state deployment is a federal system or has the same impact level. Each agency must establish its applicable assurance, IRS/CMS obligations, and system boundary. QC's default is phishing-resistant sign-in; the platform does not claim AAL3.
 
 An agency may let some roles use authenticator app codes:
 
@@ -139,7 +147,7 @@ Code: `server/routes/gate.ts`. Tests: `test/session.verify.test.ts` and `test/ro
 
 ## Sign in through the jurisdiction's identity provider
 
-The platform signs staff in through OpenID Connect (OIDC) or Security Assertion Markup Language (SAML) 2.0. Code: `server/auth/federation.ts`. Setup pages: [Keycloak](KEYCLOAK.md), [Okta](OKTA.md), [Auth0](AUTH0.md) and [Clerk](CLERK.md).
+The platform signs staff in through agency-controlled OpenID Connect (OIDC) or Security Assertion Markup Language (SAML) 2.0. QC keeps its own application sessions, permissions, audit, and human decision gates. There is no required identity vendor or Replit-managed identity service. Code: `server/auth/federation.ts`. Setup examples: [Keycloak](KEYCLOAK.md), [Okta](OKTA.md), and [Auth0](AUTH0.md).
 
 ### OIDC
 
@@ -171,11 +179,19 @@ The platform identifies a person by the provider's issuer plus subject, never by
 
 By default the platform still asks for its own passkey or security key. A provider's sign-in counts as the second step only in these cases:
 
-- The provider is OIDC and sets `trustIdpMfa: true`. The platform then sends `acr_values=phr` in the sign-in request.
+- The provider is OIDC and sets `trustIdpMfa: true` under the agency's trust agreement. The platform sends `acr_values=phr` and requests `auth_time`, verifies the ID-token signature against the configured issuer's keys, and validates issuer, audience, nonce, and expiry. Only a recent signed `auth_time` allows skipping QC's factor. Missing or stale freshness falls back to QC's factor. A sensitive-action reauthentication additionally requests and validates `max_age` equal to `auth.mfa.stepUpMinutes` in seconds.
 - The ID token says `acr` is `phr` (phishing resistant) or `phrh` (phishing resistant and hardware protected). These values come from OpenID Connect EAP ACR Values 1.0 (June 15, 2025), section 2.
 - An ID token that says only `amr` with `mfa` counts only for a person whose every role is in `auth.mfa.appCodeRoles`.
 
-SAML sign-ins never count. The person also uses a local passkey or security key. Tests: `test/api.test.ts` and `test/saml.verify.test.ts`.
+SAML sign-ins do not currently replace QC's factor: no SAML authentication-context trust mapping is configured in this implementation. A signed SAML assertion establishes identity, not an unproven authentication strength. The person uses a local passkey or security key. Tests: `test/api.test.ts` and `test/saml.verify.test.ts`.
+
+Trusted OIDC sessions can confirm a sensitive action through the agency provider
+instead of maintaining an additional QC authenticator. The step-up round trip
+is bound to the existing session, provider, account and browser; missing, weak,
+or stale evidence cannot refresh `mfa_at`. A successful return rotates the QC
+session token without extending its absolute lifetime. The action is not
+automatically submitted: the person returns to the page and submits it again.
+Provider rechecks alone never refresh sensitive-action freshness.
 
 ## Hourly check with the identity provider
 

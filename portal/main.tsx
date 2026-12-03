@@ -17,17 +17,8 @@ import './index.css';
 import {loadDesignSystem} from './design-systems/apply';
 
 const StaffApp = lazy(async () => {
-  const [{default: App}, {ClerkRoot}] = await Promise.all([
-    import('./app.tsx'),
-    import('./components/app/clerk_auth'),
-  ]);
-  return {
-    default: () => (
-      <ClerkRoot>
-        <App />
-      </ClerkRoot>
-    ),
-  };
+  const {default: App} = await import('./app.tsx');
+  return {default: App};
 });
 const PublicPolicyGlossaryPage = lazy(
   () => import('./pages/public_policy_glossary'),

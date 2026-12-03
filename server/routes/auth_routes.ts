@@ -100,7 +100,6 @@ export function registerAuthRoutes(h: Hub): void {
     mfaMethods: d.cfg.auth.mfa.methods,
     localSignIn: d.cfg.auth.localSignIn,
     ownerLocalSignIn: d.cfg.softwareOwnership.localSignIn,
-    clerkEnabled: !!process.env.CLERK_SECRET_KEY || !!d.clerkVerifier,
     // The agency's own time zone, so screens count today, days left and the fiscal year as the server does.
     agencyTimeZone: d.cfg.accountManagement.workHours.timeZone,
   }));
@@ -255,6 +254,17 @@ export function registerAuthRoutes(h: Hub): void {
         p.mfaAt &&
         Date.now() - p.mfaAt.getTime() <= d.cfg.auth.mfa.stepUpMinutes * 60_000
       ),
+      stepUpProvider: (() => {
+        const provider = d.cfg.auth.oidc.providers.find(
+          x => x.id === s.idpProvider && x.trustIdpMfa,
+        );
+        return provider
+          ? {
+              label: provider.label,
+              start: `/api/auth/oidc/${encodeURIComponent(provider.id)}/step-up`,
+            }
+          : null;
+      })(),
     };
   });
   app.post('/api/auth/notices/:id/read', async req => {
@@ -377,6 +387,13 @@ export function registerAuthRoutes(h: Hub): void {
     e: unknown,
   ) => {
     if (!(e instanceof AuthError)) throw e;
+    if (e.code.startsWith('step_up_'))
+      await h.audit.append({
+        actorId: req.sess?.userId,
+        action: 'auth.mfa.stepup',
+        outcome: 'deny',
+        detail: {provider: (req.params as {id: string}).id, reason: e.code},
+      });
     // Refusals the account model has not already logged (a return from another browser, a reused or unrequested answer, the provider saying no).
     if (['bad_state', 'saml_invalid', 'idp_refused'].includes(e.code))
       await h.audit.append({
@@ -399,6 +416,25 @@ export function registerAuthRoutes(h: Hub): void {
         ),
       ),
   );
+  app.get('/api/auth/oidc/:id/step-up', async (req, reply) => {
+    const session = need(req);
+    const id = (req.params as {id: string}).id;
+    const provider = d.cfg.auth.oidc.providers.find(
+      item => item.id === id && item.trustIdpMfa,
+    );
+    if (!provider || session.stage !== 'full' || session.idpProvider !== id)
+      throw new AuthError(
+        'step_up_provider_unavailable',
+        'This sign-in provider cannot confirm a fresh sign-in step for this account.',
+        403,
+      );
+    return reply.redirect(
+      await fed.oidcStart(id, {
+        ...tripOf(req, reply),
+        stepUp: true,
+      }),
+    );
+  });
   app.get(
     '/api/auth/oidc/:id/callback',
     {config: {public: true}},

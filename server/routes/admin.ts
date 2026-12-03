@@ -154,7 +154,7 @@ async function createUser(h: Hub, req: FastifyRequest) {
     .object({
       email: z.string().email(),
       name: z.string().min(1),
-      password: z.string(),
+      password: z.string().optional(),
       roles: z.array(z.string()).min(1),
       office: z.string().optional(),
     })

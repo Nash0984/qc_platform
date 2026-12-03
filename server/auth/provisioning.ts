@@ -96,7 +96,12 @@ export class Provisioning {
     const withheld: RoleResult['withheld'] = [];
     for (const r of [...want].sort()) {
       const def = this.cfg.roles[r];
-      if (!def) withheld.push({role: r, why: 'not a role in this agency'});
+      if (r === 'software_owner')
+        withheld.push({
+          role: r,
+          why: 'reserved for an explicit trusted-operator ownership claim',
+        });
+      else if (!def) withheld.push({role: r, why: 'not a role in this agency'});
       else if (def.kind !== 'human')
         withheld.push({role: r, why: 'not a staff role'});
       else if (def.staffScoped && !staffRef)

@@ -179,13 +179,6 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
           description:
             'The SCIM provisioning token for the State identity provider (RFC 7644). Used on /scim/v2 only.',
         },
-        clerkSession: {
-          type: 'apiKey',
-          in: 'cookie',
-          name: '__session',
-          description:
-            'A Clerk session cookie verified by the backend SDK, including its signature, issuer, expiry and authorized party. Clerk-configured suffixed __session cookies are also accepted. Used only to exchange a linked provider identity for a QC Platform session; browser bearer tokens are not accepted.',
-        },
       },
       responses: {
         BadRequest: errorResponse('The request is not valid.', 'invalid_input'),
@@ -398,7 +391,6 @@ function withGateReplies(
   let security: readonly unknown[];
   if (kind === 'public') security = [];
   else if (kind === 'scim') security = [{scimToken: []}];
-  else if (path === '/api/auth/clerk/session') security = [{clerkSession: []}];
   else {
     const session = SAFE_METHODS.has(upperMethod)
       ? {session: []}

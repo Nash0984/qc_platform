@@ -58,7 +58,6 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
   });
   const browser = await chromium.launch(pdfBrowserOptions());
   const errors: string[] = [];
-  const blockedProviderLoads: string[] = [];
   const results: object[] = [];
   try {
     const director = await createTestActor(e, {
@@ -95,9 +94,7 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
     ]);
     const page = await context.newPage();
     page.on('pageerror', error => {
-      if (error.message.includes('code="failed_to_load_clerk_js"'))
-        blockedProviderLoads.push(error.message);
-      else errors.push(error.message);
+      errors.push(error.message);
     });
 
     for (const [label, width, height] of [
@@ -414,12 +411,6 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       'keyboard arrow navigation reaches the new tab',
     );
     assert.deepEqual(errors, [], 'the browser reported no page errors');
-    assert.ok(
-      blockedProviderLoads.every(error =>
-        error.includes('code="failed_to_load_clerk_js"'),
-      ),
-      'only the intentionally blocked external sign-in library may fail to load',
-    );
     writeFileSync(
       `${out}/rule-coverage-browser.json`,
       JSON.stringify(
@@ -427,7 +418,6 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
           data: 'isolated test fixtures',
           results,
           pageErrors: errors,
-          blockedProviderLoads,
         },
         null,
         2,

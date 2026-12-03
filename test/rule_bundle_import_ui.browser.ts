@@ -6,7 +6,7 @@
  * @module rule_bundle_import_ui.browser
  * @remarks
  * Data handled: synthetic rule bodies and proposal results; no live policy data.
- * Access: server-created synthetic staff session, not a live Clerk identity.
+ * Access: server-created test session, not a live agency identity.
  */
 import {cpSync, mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';

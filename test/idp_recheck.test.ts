@@ -91,6 +91,7 @@ const idp: Server = createServer(async (req, res) => {
       nonce: c.nonce,
       amr: ['mfa'],
       acr: 'phr',
+      auth_time: Math.floor(Date.now() / 1000),
     })
       .setProtectedHeader({alg: 'RS256', kid: 'k1'})
       .setIssuer(base)

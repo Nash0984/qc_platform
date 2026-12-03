@@ -60,7 +60,6 @@ import {
 } from '@/components/ui/dialog';
 import {toast} from 'sonner';
 import {gradeWords} from '@/lib/grades';
-import {ClerkIdentityPanel} from '@/components/app/clerk_auth';
 
 /** The server's reply when a privileged role waits for the role of gate HG-14 (SEC-101(c)). */
 interface HeldReply {
@@ -171,6 +170,10 @@ export function Users() {
   const [swWhy, setSwWhy] = useState('');
   const [q, setQ] = useState('');
   const [onlyNo, setOnlyNo] = useState(false);
+  const localDemoAccounts =
+    S.pub?.localSignIn === 'demo' &&
+    S.pub?.providers.length === 0 &&
+    S.pub?.environment !== 'production';
   const chk = useCheck([
     [
       'email',
@@ -179,7 +182,11 @@ export function Users() {
     ],
     ['name', nu.name.trim().length > 0, "Enter the person's name"],
     ['role', !!nu.role, 'Choose a role'],
-    ['pw', nu.password.length > 0, 'Enter a temporary password'],
+    [
+      'pw',
+      !localDemoAccounts || nu.password.length > 0,
+      'Enter a temporary password',
+    ],
   ]);
   // The server keeps the reason on the audit row and asks for 3 to 500 characters.
   /** A privileged account turns back on through a request to the decider, which takes no reason here. */
@@ -251,7 +258,7 @@ export function Users() {
         name: nu.name,
         office: nu.office || undefined,
         roles: [nu.role],
-        password: nu.password,
+        password: localDemoAccounts ? nu.password : undefined,
       });
       setNu({email: '', name: '', office: '', role: '', password: ''});
       setAdding(false);
@@ -329,9 +336,18 @@ export function Users() {
         title="Accounts"
         sub="Administrators manage accounts and roles. They have no access to cases or to the audit log."
         actions={
-          <Button onClick={() => setAdding(true)}>Create an account</Button>
+          localDemoAccounts ? (
+            <Button onClick={() => setAdding(true)}>Create an account</Button>
+          ) : undefined
         }
       />
+      {!localDemoAccounts && (
+        <Banner tone="info">
+          {S.pub?.providers.length
+            ? 'Staff accounts and roles come from the agency sign-in system. Use its group mapping or SCIM; QC does not issue staff passwords.'
+            : 'Staff sign-in is not configured for this deployment. Set up the agency identity provider before adding staff accounts.'}
+        </Banner>
+      )}
       {missing > 0 && (
         <Banner tone="warn">
           {missing === 1 ? '1 person has' : `${missing} people have`} no second
@@ -1067,7 +1083,6 @@ export function Account({go}: {go: (to: string) => void}) {
           </Button>
         </Panel>
       )}
-      <ClerkIdentityPanel />
       <Panel className="mb-4">
         <div>
           <b>{m.user!.name}</b> · {m.user!.email}
@@ -1076,33 +1091,48 @@ export function Account({go}: {go: (to: string) => void}) {
           Roles: {m.user!.roles.map(roleName).join(', ')}
         </div>
       </Panel>
-      <Panel
-        title="Security keys and passkeys"
-        hint="Add a security key or passkey as another way to sign in and confirm decisions."
-        className="mb-4"
-      >
-        <PasskeyHelp />
-        <Button
-          onClick={async () => {
-            try {
-              await passkeyRegister('Passkey');
-              setMsg({ok: true, t: 'Security key or passkey added.'});
-            } catch (e) {
-              setMsg({ok: false, t: (e as Error).message});
-            }
-          }}
-        >
-          Add a security key or passkey
-        </Button>
-        {msg && (
-          <p
-            role="status"
-            className={`mt-2 text-sm ${msg.ok ? 'text-ok' : 'text-bad'}`}
-          >
-            {msg.t}
+      {m.stepUpProvider && (
+        <Panel title="Agency sign-in security" className="mb-4">
+          <p>
+            Your agency sign-in verifies your identity. You can use{' '}
+            {m.stepUpProvider.label} again to confirm sensitive actions without
+            setting up another QC authenticator.
           </p>
-        )}
-      </Panel>
+        </Panel>
+      )}
+      {(!m.stepUpProvider || m.softwareOwner?.enabled) && (
+        <Panel
+          title="Security keys and passkeys"
+          hint={
+            m.stepUpProvider
+              ? 'The software owner can retain a QC passkey for the separately enabled local recovery path.'
+              : 'Add a security key or passkey to complete sign-in and confirm decisions.'
+          }
+          className="mb-4"
+        >
+          <PasskeyHelp />
+          <Button
+            onClick={async () => {
+              try {
+                await passkeyRegister('Passkey');
+                setMsg({ok: true, t: 'Security key or passkey added.'});
+              } catch (e) {
+                setMsg({ok: false, t: (e as Error).message});
+              }
+            }}
+          >
+            Add a security key or passkey
+          </Button>
+          {msg && (
+            <p
+              role="status"
+              className={`mt-2 text-sm ${msg.ok ? 'text-ok' : 'text-bad'}`}
+            >
+              {msg.t}
+            </p>
+          )}
+        </Panel>
+      )}
     </>
   );
 }

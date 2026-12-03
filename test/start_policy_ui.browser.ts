@@ -466,7 +466,6 @@ test('read-only policy staff in the training agency see the rules and no rule ch
       c.brand.jurisdictionId = 'VA';
     },
     undefined,
-    undefined,
     'training',
   );
   const today = todayYmd(e.cfg.accountManagement.workHours.timeZone);

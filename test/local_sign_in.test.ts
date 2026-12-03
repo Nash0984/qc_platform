@@ -100,6 +100,43 @@ test('demo: any local account signs in with its password, and the sign-in screen
   assert.equal(Object.hasOwn(publicConfig, 'sampleSignIns'), false);
 });
 
+test('agency staff provisioning cannot create duplicate local passwords or bypass provider role mapping', async () => {
+  const e = await apiEnv(c => {
+    c.auth.localSignIn = 'break_glass_only';
+    c.auth.oidc.providers = [
+      {
+        id: 'agency',
+        label: 'Agency sign-in',
+        issuer: 'https://identity.example.test',
+        clientId: 'qc',
+      },
+    ];
+  });
+  const admin = await createTestActor(e, {
+    name: 'Test administrator',
+    roles: ['system_admin'],
+  });
+  for (const password of [undefined, admin.password!]) {
+    await assert.rejects(
+      () =>
+        e.auth.createUser({
+          email: 'staff@example.test',
+          name: 'Test staff',
+          roles: ['qc_reviewer'],
+          actorId: admin.id,
+          password,
+        }),
+      (error: {code?: string}) =>
+        error.code === 'federated_provisioning_required',
+    );
+  }
+  assert.equal(
+    (await e.db.query("SELECT id FROM users WHERE email='staff@example.test'"))
+      .rows.length,
+    0,
+  );
+});
+
 test('break_glass_only: staff are sent to the State sign-in, the break-glass administrator may use a password, and refusals are logged', async () => {
   const e = await apiEnv(mode('break_glass_only'));
   const reviewer = await createTestActor(e, {

@@ -239,7 +239,7 @@ const report = {
           'The complete saved role matrix predates a role, screen, or navigation source change (or has uncommitted source changes). It is historical evidence, not a current-code full-matrix certification.',
         ]
       : []),
-    'All roles used the actual native password and Chromium virtual passkey UI. This does not re-certify live Clerk, external enterprise SSO or another identity provider.',
+    'All roles used the actual native password and Chromium virtual passkey UI. This does not certify a live agency identity provider.',
     'Browser requests executed real Fastify routes and authorization hooks in isolated synthetic databases without opening a TCP listener. This does not test TLS, proxy behavior, external services or progressive SSE delivery timing.',
     'Calls was rechecked with its runtime switch enabled and a synthetic call-hash key. No real calls or notifications were sent.',
     'Visible control inventories are observations, not proof that every button, nested dialog, data-dependent action, error state or workflow transition was exercised.',
