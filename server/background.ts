@@ -19,6 +19,7 @@ import type {QaFlagService} from './domain/qa_flags.js';
 import type {TrainingService} from './domain/training.js';
 import type {PreApprovalService} from './domain/pre_approval.js';
 import type {AccountWatch} from './domain/account_watch.js';
+import type {AiGovernanceService} from './domain/ai_governance.js';
 import {startSecurityExport} from './audit/siem.js';
 import {todayYmd} from './domain/deadlines.js';
 
@@ -35,6 +36,7 @@ export function startBackground(
     qaFlags: QaFlagService;
     trainingSvc?: TrainingService;
     preApproval?: PreApprovalService;
+    aiGovernance?: AiGovernanceService;
     documentScans?: () => Promise<unknown>;
   },
 ): void {
@@ -49,6 +51,7 @@ export function startBackground(
     qaFlags,
     trainingSvc,
     preApproval,
+    aiGovernance,
     documentScans,
   } = s;
   if (process.env.SIEM_URL) {
@@ -113,6 +116,14 @@ export function startBackground(
       safe('flagged-case list', () =>
         qaFlags.generate(todayYmd(cfg.accountManagement.workHours.timeZone)),
       ),
+      60 * 60_000,
+    ),
+    setInterval(
+      safe('AI governance due reviews', async () => {
+        await aiGovernance?.sweepDue(
+          todayYmd(cfg.accountManagement.workHours.timeZone),
+        );
+      }),
       60 * 60_000,
     ),
     setInterval(

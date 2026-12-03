@@ -64,6 +64,7 @@ import Staff from '@/pages/staff';
 import BreakGlass from '@/pages/break_glass';
 import AccessSettings from '@/pages/access_settings';
 import SecondLookList from '@/pages/second_look_list';
+import AiGovernancePage from '@/pages/ai_governance';
 import EligibilitySystem from '@/pages/eligibility_system';
 import CallCenter from '@/pages/call_center';
 import Mailroom from '@/pages/mailroom';
@@ -334,6 +335,7 @@ export default function App() {
     staff: Staff,
     access: AccessSettings,
     'second-look': SecondLookList,
+    'ai-governance': AiGovernancePage,
     'eligibility-system': EligibilitySystem,
     emergency: BreakGlass,
     'security-notices': SecurityNotices,

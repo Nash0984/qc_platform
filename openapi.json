@@ -3868,6 +3868,1031 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
+    "/api/ai-governance": {
+      "get": {
+        "tags": ["admin"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      },
+      "post": {
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {"type": "string", "minLength": 2, "maxLength": 160},
+                  "purpose": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3000
+                  },
+                  "owner": {"type": "string", "minLength": 2, "maxLength": 160},
+                  "systemName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 160
+                  },
+                  "modelName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 160
+                  },
+                  "provider": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 160
+                  },
+                  "providerVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "dataUseSummary": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3000
+                  },
+                  "affectedGroups": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 160
+                    }
+                  },
+                  "intendedUsers": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 160
+                    }
+                  },
+                  "lifecycleStatus": {
+                    "type": "string",
+                    "enum": ["planned", "active", "paused", "retired"]
+                  },
+                  "sourceReferences": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 160
+                        },
+                        "citation": {"type": "string", "maxLength": 500},
+                        "url": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "format": "uri"
+                        }
+                      },
+                      "required": ["title"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "evidenceLinks": {
+                    "maxItems": 60,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "model_source",
+                            "second_look_evidence",
+                            "second_look_training",
+                            "second_look_setting",
+                            "second_look_monitoring",
+                            "policy_chat_settings",
+                            "policy_chat_output_checks",
+                            "policy_chat_audit",
+                            "policy_chat_feedback"
+                          ]
+                        },
+                        "recordId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      },
+                      "required": ["kind"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "nextReviewOn": {
+                    "anyOf": [
+                      {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+                      {"type": "null"}
+                    ]
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "purpose",
+                  "owner",
+                  "systemName",
+                  "modelName",
+                  "provider",
+                  "providerVersion",
+                  "dataUseSummary",
+                  "affectedGroups",
+                  "intendedUsers",
+                  "lifecycleStatus",
+                  "sourceReferences",
+                  "evidenceLinks",
+                  "nextReviewOn"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/ai-governance/action-queue": {
+      "get": {
+        "tags": ["admin"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/ai-governance/{id}": {
+      "get": {
+        "tags": ["admin"],
+        "parameters": [
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      },
+      "put": {
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {"type": "string", "minLength": 2, "maxLength": 160},
+                  "purpose": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3000
+                  },
+                  "owner": {"type": "string", "minLength": 2, "maxLength": 160},
+                  "systemName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 160
+                  },
+                  "modelName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 160
+                  },
+                  "provider": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 160
+                  },
+                  "providerVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "dataUseSummary": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3000
+                  },
+                  "affectedGroups": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 160
+                    }
+                  },
+                  "intendedUsers": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 160
+                    }
+                  },
+                  "lifecycleStatus": {
+                    "type": "string",
+                    "enum": ["planned", "active", "paused", "retired"]
+                  },
+                  "sourceReferences": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 160
+                        },
+                        "citation": {"type": "string", "maxLength": 500},
+                        "url": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "format": "uri"
+                        }
+                      },
+                      "required": ["title"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "evidenceLinks": {
+                    "maxItems": 60,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "model_source",
+                            "second_look_evidence",
+                            "second_look_training",
+                            "second_look_setting",
+                            "second_look_monitoring",
+                            "policy_chat_settings",
+                            "policy_chat_output_checks",
+                            "policy_chat_audit",
+                            "policy_chat_feedback"
+                          ]
+                        },
+                        "recordId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      },
+                      "required": ["kind"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "nextReviewOn": {
+                    "anyOf": [
+                      {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+                      {"type": "null"}
+                    ]
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "purpose",
+                  "owner",
+                  "systemName",
+                  "modelName",
+                  "provider",
+                  "providerVersion",
+                  "dataUseSummary",
+                  "affectedGroups",
+                  "intendedUsers",
+                  "lifecycleStatus",
+                  "sourceReferences",
+                  "evidenceLinks",
+                  "nextReviewOn",
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/ai-governance/{id}/assessments": {
+      "post": {
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "frameworks": {
+                    "default": {
+                      "nistAiRmf10": {
+                        "applicability": "undetermined",
+                        "rationale": ""
+                      },
+                      "ombM2521": {
+                        "applicability": "undetermined",
+                        "rationale": ""
+                      }
+                    },
+                    "type": "object",
+                    "properties": {
+                      "nistAiRmf10": {
+                        "default": {
+                          "applicability": "undetermined",
+                          "rationale": ""
+                        },
+                        "type": "object",
+                        "properties": {
+                          "applicability": {
+                            "default": "undetermined",
+                            "type": "string",
+                            "enum": ["undetermined", "relevant", "not_relevant"]
+                          },
+                          "rationale": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 1000
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "ombM2521": {
+                        "default": {
+                          "applicability": "undetermined",
+                          "rationale": ""
+                        },
+                        "type": "object",
+                        "properties": {
+                          "applicability": {
+                            "default": "undetermined",
+                            "type": "string",
+                            "enum": ["undetermined", "relevant", "not_relevant"]
+                          },
+                          "rationale": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 1000
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "intendedBenefits": {
+                    "default": {
+                      "description": "",
+                      "baseline": "",
+                      "measures": ""
+                    },
+                    "type": "object",
+                    "properties": {
+                      "description": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "baseline": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "measures": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "dataAndModelFitness": {
+                    "default": {
+                      "dataSummary": "",
+                      "modelSummary": "",
+                      "limitations": ""
+                    },
+                    "type": "object",
+                    "properties": {
+                      "dataSummary": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "modelSummary": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "limitations": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "privacyAndCivilRights": {
+                    "default": {
+                      "privacyImpacts": "",
+                      "civilRightsImpacts": "",
+                      "civilLibertiesImpacts": ""
+                    },
+                    "type": "object",
+                    "properties": {
+                      "privacyImpacts": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "civilRightsImpacts": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "civilLibertiesImpacts": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "mitigations": {
+                    "default": {"planned": "", "residualRisks": ""},
+                    "type": "object",
+                    "properties": {
+                      "planned": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "residualRisks": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "testing": {
+                    "default": {
+                      "plan": "",
+                      "results": "",
+                      "evidenceReferences": []
+                    },
+                    "type": "object",
+                    "properties": {
+                      "plan": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "results": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "evidenceReferences": {
+                        "default": [],
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {"type": "string", "maxLength": 300}
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "humanOversight": {
+                    "default": {
+                      "reviewPoints": "",
+                      "overrideRoute": "",
+                      "escalation": ""
+                    },
+                    "type": "object",
+                    "properties": {
+                      "reviewPoints": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "overrideRoute": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "escalation": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "operatorTraining": {
+                    "default": {"plan": "", "completionEvidence": ""},
+                    "type": "object",
+                    "properties": {
+                      "plan": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "completionEvidence": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "monitoring": {
+                    "default": {"measures": "", "cadence": "", "owner": ""},
+                    "type": "object",
+                    "properties": {
+                      "measures": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "cadence": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "owner": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 160
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "feedbackAndRemedies": {
+                    "default": {
+                      "applicable": true,
+                      "feedbackPath": "",
+                      "remedyPath": "",
+                      "notApplicableRationale": ""
+                    },
+                    "type": "object",
+                    "properties": {
+                      "applicable": {"default": true, "type": "boolean"},
+                      "feedbackPath": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "remedyPath": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "notApplicableRationale": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "independentReviewPlan": {
+                    "default": {"scope": "", "plannedDate": null},
+                    "type": "object",
+                    "properties": {
+                      "scope": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "plannedDate": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          {"type": "null"}
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "riskAcceptance": {
+                    "default": {"residualRisk": "", "rationale": ""},
+                    "type": "object",
+                    "properties": {
+                      "residualRisk": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      "rationale": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "reassessmentTriggers": {
+                    "default": [],
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 500}
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/ai-governance/{id}/determinations": {
+      "post": {
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unresolved",
+                      "reviewed",
+                      "accepted",
+                      "restricted",
+                      "suspended",
+                      "retired"
+                    ]
+                  },
+                  "nistApplicability": {
+                    "type": "string",
+                    "enum": ["undetermined", "relevant", "not_relevant"]
+                  },
+                  "ombM2521Applicability": {
+                    "type": "string",
+                    "enum": ["undetermined", "relevant", "not_relevant"]
+                  },
+                  "assessmentId": {
+                    "anyOf": [
+                      {"type": "string", "minLength": 1, "maxLength": 100},
+                      {"type": "null"}
+                    ]
+                  },
+                  "rationale": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3000
+                  },
+                  "residualRisk": {"type": "string", "maxLength": 3000},
+                  "acceptanceRationale": {"type": "string", "maxLength": 3000}
+                },
+                "required": [
+                  "status",
+                  "nistApplicability",
+                  "ombM2521Applicability",
+                  "assessmentId",
+                  "rationale"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/ai-governance/{id}/independent-reviews": {
+      "post": {
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "assessmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["concerns", "no_concerns", "incomplete"]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 2000
+                  },
+                  "findings": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3000
+                  }
+                },
+                "required": ["assessmentId", "outcome", "scope", "findings"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/ai-governance/{id}/monitoring-schedules": {
+      "post": {
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["active", "paused", "ended"]
+                  },
+                  "cadenceDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650
+                  },
+                  "nextReviewOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "owner": {"type": "string", "minLength": 2, "maxLength": 160}
+                },
+                "required": ["status", "cadenceDays", "nextReviewOn", "owner"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/ai-governance/{id}/events": {
+      "post": {
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "eventType": {
+                    "type": "string",
+                    "enum": ["incident", "adverse_impact", "staff_feedback"]
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "system_performance",
+                      "fairness",
+                      "privacy",
+                      "security",
+                      "unexpected_use",
+                      "monitoring",
+                      "usability",
+                      "other"
+                    ]
+                  },
+                  "urgency": {
+                    "type": "string",
+                    "enum": ["routine", "prompt", "immediate"]
+                  },
+                  "summary": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3000
+                  },
+                  "observedOn": {
+                    "anyOf": [
+                      {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+                      {"type": "null"}
+                    ]
+                  }
+                },
+                "required": [
+                  "eventType",
+                  "category",
+                  "urgency",
+                  "summary",
+                  "observedOn"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/ai-governance/{id}/events/{eventId}/updates": {
+      "post": {
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "triaged",
+                      "actioned",
+                      "resolved",
+                      "escalated"
+                    ]
+                  },
+                  "note": {"type": "string", "minLength": 3, "maxLength": 2000},
+                  "assignedTo": {
+                    "anyOf": [
+                      {"type": "string", "minLength": 1, "maxLength": 100},
+                      {"type": "null"}
+                    ]
+                  }
+                },
+                "required": ["status", "note", "assignedTo"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100},
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
     "/api/notifications/consent": {
       "post": {
         "tags": ["letters"],

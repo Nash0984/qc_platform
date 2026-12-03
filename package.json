@@ -20,6 +20,7 @@
     "start:owner": "QCP_SOFTWARE_OWNER_LOCAL=1 QCP_SOFTWARE_OWNER_SOLO=1 tsx server/server.ts",
     "build": "pnpm --dir portal run build",
     "test": "node --import tsx --test --test-concurrency=3 test/*.test.ts",
+    "test:ai-governance-ui": "bash scripts/browser_tests.sh test/ai_governance_ui.browser.ts",
     "test:predictive": "bash scripts/test_predictive_workflows.sh",
     "test:reviewer-ui": "bash scripts/browser_tests.sh test/second_look_ui.browser.ts test/reviewer_tasks_ui.browser.ts test/start_reviewer_ui.browser.ts",
     "test:manager-ui": "bash scripts/browser_tests.sh test/start_manager_ui.browser.ts",

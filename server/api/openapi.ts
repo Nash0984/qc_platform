@@ -229,6 +229,7 @@ const AREA: Record<string, (typeof TAGS)[number]['name']> = {
   'data-dictionary': 'reference',
   'verification-sources': 'reference',
   'model-sources': 'reference',
+  'ai-governance': 'admin',
   cases: 'cases',
   board: 'cases',
   intake: 'cases',

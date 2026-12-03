@@ -1,0 +1,270 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Exercises AI governance authorization, tenant boundaries, version history, human decisions, evidence links, and due-event routing.
+ * @module ai_governance.test
+ * @remarks Tests use only records and staff identities created in a disposable database.
+ * Data handled: temporary governance metadata and test staff accounts in a disposable database.
+ * Access: run by the test suite; no shared database records or credentials.
+ */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv, agencyDay} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+
+const useCase = (overrides: Record<string, unknown> = {}) => ({
+  name: 'Policy response assistant',
+  purpose: 'Help agency policy staff find source passages for a question.',
+  owner: 'Policy operations',
+  systemName: 'Policy response workspace',
+  modelName: 'Agency language model',
+  provider: 'Agency provider',
+  providerVersion: '2026.1',
+  dataUseSummary: 'Receives policy questions and retrieves approved source passages.',
+  affectedGroups: ['Public-benefit participants'],
+  intendedUsers: ['Agency policy staff'],
+  lifecycleStatus: 'active',
+  sourceReferences: [],
+  evidenceLinks: [],
+  nextReviewOn: null,
+  ...overrides,
+});
+
+async function actors(e: Awaited<ReturnType<typeof apiEnv>>) {
+  const admin = await createTestActor(e, {
+    name: 'Governance administrator',
+    roles: ['system_admin'],
+  });
+  const director = await createTestActor(e, {
+    name: 'Governance director',
+    roles: ['qc_director'],
+  });
+  const staff = await createTestActor(e, {
+    name: 'Policy staff',
+    roles: ['policy_staff'],
+  });
+  return {
+    admin,
+    director,
+    staff,
+    adminSession: await admin.signIn(),
+    directorSession: await director.signIn(),
+    staffSession: await staff.signIn(),
+  };
+}
+
+test('the agency inventory starts empty and read-only staff cannot create or decide', async () => {
+  const e = await apiEnv();
+  const a = await actors(e);
+  assert.deepEqual((await e.call(a.staffSession, 'GET', '/api/ai-governance')).json, []);
+  assert.equal(
+    (await e.call(a.staffSession, 'POST', '/api/ai-governance', useCase())).status,
+    403,
+  );
+  assert.equal(
+    (await e.call(a.staffSession, 'POST', '/api/ai-governance/unknown/determinations', {
+      status: 'accepted',
+      nistApplicability: 'undetermined',
+      ombM2521Applicability: 'undetermined',
+      assessmentId: null,
+      rationale: 'Not authorized to make this determination.',
+      residualRisk: 'Unreviewed residual risk.',
+      acceptanceRationale: 'Not authorized to accept risk.',
+    })).status,
+    403,
+  );
+  assert.equal(
+    (await e.call(a.adminSession, 'POST', '/api/ai-governance', useCase({
+      dataUseSummary: 'A case number C-12345 was included by mistake.',
+    }))).status,
+    400,
+  );
+  assert.equal(
+    (await e.call(a.adminSession, 'POST', '/api/ai-governance', useCase({
+      nextReviewOn: '2026-02-31',
+    }))).status,
+    400,
+  );
+  assert.equal((await e.call(a.adminSession, 'POST', '/api/ai-governance', useCase())).status, 200);
+  assert.equal((await e.call(a.staffSession, 'GET', '/api/ai-governance')).json.length, 1);
+});
+
+test('use-case and assessment versions are append-only and incomplete evidence stays incomplete', async () => {
+  const e = await apiEnv();
+  const a = await actors(e);
+  const created = await e.call(a.adminSession, 'POST', '/api/ai-governance', useCase());
+  assert.equal(created.status, 200);
+  const id = created.json.id as string;
+  assert.equal(created.json.versionId.length > 0, true);
+
+  const assessment = await e.call(
+    a.adminSession,
+    'POST',
+    `/api/ai-governance/${id}/assessments`,
+    {},
+  );
+  assert.equal(assessment.status, 200);
+  const assessmentId = assessment.json.id as string;
+
+  const detail = await e.call(a.staffSession, 'GET', `/api/ai-governance/${id}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.json.readiness.status, 'incomplete');
+  assert.ok(detail.json.readiness.missing.length > 0);
+  assert.equal(detail.json.readiness.reviewed, false);
+
+  await assert.rejects(
+    () => e.db.query('UPDATE ai_governance_assessments SET content=$1::jsonb WHERE id=$2', ['{}', assessmentId]),
+    /append-only/,
+  );
+  await assert.rejects(
+    () => e.db.query('DELETE FROM ai_governance_assessments WHERE id=$1', [assessmentId]),
+    /append-only/,
+  );
+
+  const updated = await e.call(a.adminSession, 'PUT', `/api/ai-governance/${id}`, {
+    ...useCase({name: 'Policy response assistant v2'}),
+    expectedVersion: 1,
+  });
+  assert.equal(updated.status, 200);
+  const history = await e.call(a.staffSession, 'GET', `/api/ai-governance/${id}`);
+  assert.deepEqual(history.json.useCaseVersions.map((v: {version: number}) => v.version), [2, 1]);
+  assert.equal(history.json.assessmentVersions.length, 1);
+});
+
+test('only a separate human reviewer and authorized director can review and accept', async () => {
+  const e = await apiEnv();
+  const a = await actors(e);
+  const created = await e.call(a.adminSession, 'POST', '/api/ai-governance', useCase());
+  const id = created.json.id as string;
+  const assessment = await e.call(a.adminSession, 'POST', `/api/ai-governance/${id}/assessments`, {});
+  const assessmentId = assessment.json.id as string;
+
+  const ownReview = await e.call(a.adminSession, 'POST', `/api/ai-governance/${id}/independent-reviews`, {
+    assessmentId,
+    outcome: 'no_concerns',
+    scope: 'Review the assessment structure.',
+    findings: 'The author cannot provide the independent review.',
+  });
+  assert.equal(ownReview.status, 409);
+
+  const reviewed = await e.call(a.directorSession, 'POST', `/api/ai-governance/${id}/independent-reviews`, {
+    assessmentId,
+    outcome: 'incomplete',
+    scope: 'Review the assessment structure.',
+    findings: 'Evidence remains incomplete.',
+  });
+  assert.equal(reviewed.status, 200);
+
+  const accepted = await e.call(a.directorSession, 'POST', `/api/ai-governance/${id}/determinations`, {
+    status: 'accepted',
+    nistApplicability: 'undetermined',
+    ombM2521Applicability: 'undetermined',
+    assessmentId,
+    rationale: 'A human records this status while the evidence remains incomplete.',
+    residualRisk: 'Some evidence fields remain unresolved.',
+    acceptanceRationale: 'The director is explicitly recording the remaining risk.',
+  });
+  assert.equal(accepted.status, 200);
+  const detail = await e.call(a.staffSession, 'GET', `/api/ai-governance/${id}`);
+  assert.equal(detail.json.useCase.determination.status, 'accepted');
+  assert.equal(detail.json.readiness.status, 'incomplete');
+  assert.equal(detail.json.riskAcceptances.length, 1);
+});
+
+test('evidence links, feedback, schedules, reminders, and event updates stay agency-scoped', async () => {
+  const e = await apiEnv();
+  const a = await actors(e);
+  const source = await e.call(a.directorSession, 'POST', '/api/model-sources', {
+    basis: 'open_license',
+    name: 'Agency-approved policy model',
+    licenseId: 'Apache-2.0',
+    termsUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
+  });
+  assert.equal(source.status, 200);
+  const due = agencyDay(-1);
+  const created = await e.call(a.adminSession, 'POST', '/api/ai-governance', useCase({
+    evidenceLinks: [{kind: 'model_source', recordId: source.json.id}],
+    nextReviewOn: due,
+  }));
+  assert.equal(created.status, 200);
+  const id = created.json.id as string;
+
+  const foreignId = 'foreign-agency-ai-record';
+  await e.db.query(
+    'INSERT INTO ai_governance_use_cases (id,agency_id,created_by) VALUES ($1,$2,$3)',
+    [foreignId, 'another-agency', a.admin.id],
+  );
+  await e.db.query(
+    `INSERT INTO ai_governance_use_case_versions
+     (id,agency_id,use_case_id,version,name,purpose,owner,system_name,model_name,
+      provider,provider_version,data_use_summary,affected_groups,intended_users,
+      lifecycle_status,source_references,evidence_links,created_by)
+     VALUES ($1,$2,$3,1,'Foreign record','Foreign agency record purpose','Foreign owner',
+      'Foreign system','Foreign model','Foreign provider','1','Foreign data summary',
+      '[]'::jsonb,'[]'::jsonb,'active','[]'::jsonb,'[]'::jsonb,$4)`,
+    ['foreign-version', 'another-agency', foreignId, a.admin.id],
+  );
+  const inventory = await e.call(a.staffSession, 'GET', '/api/ai-governance');
+  assert.equal(inventory.json.some((row: {id: string}) => row.id === foreignId), false);
+  assert.equal((await e.call(a.staffSession, 'GET', `/api/ai-governance/${foreignId}`)).status, 404);
+
+  const schedule = await e.call(a.adminSession, 'POST', `/api/ai-governance/${id}/monitoring-schedules`, {
+    status: 'active',
+    cadenceDays: 30,
+    nextReviewOn: due,
+    owner: 'Policy operations',
+  });
+  assert.equal(schedule.status, 200);
+  const feedback = await e.call(a.staffSession, 'POST', `/api/ai-governance/${id}/events`, {
+    eventType: 'staff_feedback',
+    category: 'usability',
+    urgency: 'routine',
+    summary: 'Staff need a clearer way to compare source records.',
+    observedOn: due,
+  });
+  assert.equal(feedback.status, 200);
+  assert.equal(
+    (await e.call(a.staffSession, 'POST', `/api/ai-governance/${id}/events`, {
+      eventType: 'incident',
+      category: 'unexpected_use',
+      urgency: 'prompt',
+      summary: 'This write requires management permission.',
+      observedOn: due,
+    })).status,
+    403,
+  );
+
+  const reminders = await e.aiGovernance.sweepDue(agencyDay());
+  assert.equal(reminders, 2);
+  assert.equal(await e.aiGovernance.sweepDue(agencyDay()), 0);
+
+  const queue = await e.call(a.staffSession, 'GET', '/api/ai-governance/action-queue');
+  assert.equal(queue.status, 200);
+  assert.equal(queue.json.length, 3);
+  assert.ok(queue.json.some((event: {eventType: string}) => event.eventType === 'staff_feedback'));
+  assert.ok(queue.json.some((event: {eventType: string}) => event.eventType === 'review_due'));
+  const reminderAudit = await e.db.query(
+    "SELECT count(*)::int AS count FROM audit_log WHERE agency_id=$1 AND action='ai_governance.reminder.create'",
+    [e.cfg.agencyId],
+  );
+  assert.equal(reminderAudit.rows[0].count, 2);
+
+  const before = await e.call(a.staffSession, 'GET', `/api/ai-governance/${id}`);
+  const linkedSources = before.json.evidence.linked.modelSources;
+  assert.equal(linkedSources.length, 1);
+  assert.equal(linkedSources[0].id, source.json.id);
+  assert.ok(before.json.events.some((event: {eventType: string}) => event.eventType === 'review_due'));
+  assert.ok(before.json.events.some((event: {eventType: string}) => event.eventType === 'monitoring_due'));
+
+  const update = await e.call(a.directorSession, 'POST', `/api/ai-governance/${id}/events/${feedback.json.id}/updates`, {
+    status: 'resolved',
+    note: 'Assigned follow-up to the policy operations team.',
+    assignedTo: a.staff.id,
+  });
+  assert.equal(update.status, 200);
+  const after = await e.call(a.staffSession, 'GET', `/api/ai-governance/${id}`);
+  assert.equal(after.json.events.find((event: {id: string}) => event.id === feedback.json.id).status, 'resolved');
+  const remaining = await e.call(a.staffSession, 'GET', '/api/ai-governance/action-queue');
+  assert.equal(remaining.json.length, 2);
+});
