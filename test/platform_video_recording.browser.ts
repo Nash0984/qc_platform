@@ -170,6 +170,47 @@ test(
         recordVideo: {dir: join(out, 'raw'), size: {width: 1440, height: 900}},
         reducedMotion: 'reduce',
       });
+      await context.addInitScript(`(() => {
+        const mountCursor = () => {
+          if (document.getElementById('qcp-recording-cursor')) return;
+          const style = document.createElement('style');
+          style.textContent =
+            '#qcp-recording-cursor{position:fixed;left:0;top:0;z-index:2147483647;width:30px;height:38px;pointer-events:none;opacity:.98;transform:translate3d(180px,170px,0);filter:drop-shadow(1px 2px 2px rgb(0 0 0 / 75%));transition:opacity 100ms linear}' +
+            '#qcp-recording-cursor svg{width:100%;height:100%;overflow:visible}' +
+            '#qcp-recording-cursor .qcp-arrow{fill:#fff;stroke:#111827;stroke-width:2.4;stroke-linejoin:round}' +
+            '#qcp-recording-cursor .qcp-click{fill:rgb(255 213 79 / 30%);stroke:#ffd54f;stroke-width:2;opacity:0}' +
+            '#qcp-recording-cursor.qcp-pressed .qcp-click{animation:qcp-click-ring 420ms ease-out}' +
+            '@keyframes qcp-click-ring{from{opacity:.95;r:5px}to{opacity:0;r:19px}}';
+          const cursor = document.createElement('div');
+          cursor.id = 'qcp-recording-cursor';
+          cursor.setAttribute('aria-hidden', 'true');
+          cursor.innerHTML =
+            '<svg viewBox="0 0 32 40" aria-hidden="true">' +
+            '<circle class="qcp-click" cx="13" cy="14" r="5"></circle>' +
+            '<path class="qcp-arrow" d="M3 2v29l8-7 6 12 6-3-6-12 11-1L3 2z"></path>' +
+            '</svg>';
+          (document.body ?? document.documentElement).append(style, cursor);
+          document.addEventListener('mousemove', event => {
+            cursor.style.transform = 'translate3d(' + event.clientX + 'px, ' + event.clientY + 'px, 0)';
+          });
+          document.addEventListener('mousedown', () => {
+            cursor.classList.remove('qcp-pressed');
+            void cursor.offsetWidth;
+            cursor.classList.add('qcp-pressed');
+          });
+          document.addEventListener('mouseup', () => {
+            window.setTimeout(
+              () => cursor.classList.remove('qcp-pressed'),
+              430,
+            );
+          });
+        };
+        if (document.documentElement) mountCursor();
+        else
+          document.addEventListener('DOMContentLoaded', mountCursor, {
+            once: true,
+          });
+      })();`);
       await attachApplication(context, e.app, `192.0.2.${clientIndex++}`);
       const cut = jar.cookie!.indexOf('=');
       await context.addCookies([
@@ -218,10 +259,100 @@ test(
       assert.deepEqual(clip.errors, [], `${title}: browser errors`);
       console.log(`Recorded ${id}: ${Math.round(clip.duration)} seconds`);
     }
+    async function humanClick(page: Page, target: ReturnType<Page['locator']>) {
+      await target.scrollIntoViewIfNeeded();
+      const box = await target.boundingBox();
+      assert.ok(box, 'The recording cursor target is visible.');
+      const x = box.x + box.width * 0.46;
+      const y = box.y + box.height * 0.56;
+      await page.mouse.move(x, y, {steps: 24});
+      await page.waitForTimeout(180);
+      await page.mouse.down();
+      await page.waitForTimeout(90);
+      await page.mouse.up();
+      await page.waitForTimeout(650);
+    }
+    const scrollMetrics = (page: Page) =>
+      page.evaluate<number[]>(`(() => {
+        const root = document.scrollingElement;
+        return [
+          root?.scrollTop ?? 0,
+          ...Array.from(document.querySelectorAll('*'))
+            .filter(
+              element =>
+                element.clientHeight > 0 &&
+                element.scrollHeight > element.clientHeight + 24,
+            )
+            .map(element => element.scrollTop),
+        ];
+      })()`);
+    const scrollPage = async (page: Page, distance: number) => {
+      await page.mouse.move(1080, 760, {steps: 20});
+      await page.waitForTimeout(180);
+      const before = await scrollMetrics(page);
+      await page.mouse.wheel(0, distance);
+      await page.waitForTimeout(700);
+      const after = await scrollMetrics(page);
+      assert.ok(
+        after.some(
+          (value, index) => Math.abs(value - (before[index] ?? 0)) > 10,
+        ),
+        'A real mouse-wheel gesture scrolls the application content.',
+      );
+    };
     const visit = async (page: Page, route: string) => {
-      await page.goto(`${BASE_URL}/#/${route}`);
-      await page.getByRole('navigation', {name: 'Main', exact: true}).waitFor();
-      await page.waitForTimeout(1200);
+      let nav = page.getByRole('navigation', {name: 'Main', exact: true});
+      if (!(await nav.count())) {
+        await page.goto(BASE_URL);
+        await nav.waitFor();
+      }
+      const match = /^case\/([^?]+)(?:\?tab=(.+))?$/.exec(route);
+      if (match) {
+        await visit(page, 'cases');
+        const caseLink = page.locator(`a[href="#/case/${match[1]}"]`).first();
+        await humanClick(page, caseLink);
+        await page.getByRole('tab', {name: 'Overview', exact: true}).waitFor();
+        const tab = match[2];
+        if (tab === 'comp')
+          await humanClick(
+            page,
+            page.getByRole('tab', {name: 'Computation', exact: true}),
+          );
+        else if (tab === 'field')
+          await humanClick(
+            page,
+            page.getByRole('tab', {name: 'Field investigation', exact: true}),
+          );
+        return;
+      }
+      const key = route.replace(/^\/+|\/+$/g, '');
+      const destination = PAGES.find(candidate => candidate.key === key);
+      assert.ok(
+        destination,
+        `A registered page supplies the menu entry for "${key}".`,
+      );
+      const link = nav
+        .locator('a.workspace-nav-link, a.workspace-nav-utility')
+        .filter({hasText: destination.label})
+        .first();
+      if (!(await link.isVisible())) {
+        const group = await link.evaluate(
+          element =>
+            element
+              .closest('section')
+              ?.querySelector('h2 button')
+              ?.textContent?.trim() ?? null,
+        );
+        assert.ok(
+          group,
+          `The hidden ${destination.label} link belongs to a menu group.`,
+        );
+        const disclosure = nav.getByRole('button', {name: group, exact: true});
+        if ((await disclosure.getAttribute('aria-expanded')) !== 'true')
+          await humanClick(page, disclosure);
+      }
+      await humanClick(page, link);
+      await page.waitForTimeout(350);
     };
     try {
       await record(
@@ -237,16 +368,26 @@ test(
           );
           await visit(page, 'cases');
           await chapter(
-            'Start with the casework',
-            'Assigned reviews stay connected to their records and current stage.',
+            'Open casework from the side menu',
+            'The pointer follows the menu selection into the real case list.',
           );
+          await scrollPage(page, 540);
+          await chapter(
+            'Scroll through the case list',
+            'A visible mouse-wheel movement reviews the remaining example cases.',
+            4800,
+          );
+          await scrollPage(page, -540);
           await visit(page, `case/${caseId}?tab=comp`);
           await chapter(
-            'Review the calculation and its evidence',
-            'Agency figures and independent review figures remain distinct.',
+            'Open a case and its calculation tab',
+            'The case is selected from the list; the calculation tab is opened on screen.',
             8500,
           );
-          await page.getByRole('tab', {name: 'Narrative', exact: true}).click();
+          await humanClick(
+            page,
+            page.getByRole('tab', {name: 'Narrative', exact: true}),
+          );
           await chapter(
             'Explain the determination',
             'The reviewer records the reasoning before supervisory review.',
@@ -295,7 +436,10 @@ test(
             'Review the prepared case',
             'Example field investigation and calculations were prepared before recording.',
           );
-          await page.getByRole('tab', {name: 'Narrative', exact: true}).click();
+          await humanClick(
+            page,
+            page.getByRole('tab', {name: 'Narrative', exact: true}),
+          );
           await chapter(
             'Document the review',
             'Record a clear explanation of the evidence and determination.',
@@ -322,7 +466,7 @@ test(
               r.request().method() === 'POST' &&
               new URL(r.url()).pathname === `/api/cases/${caseId}/advance`,
           );
-          await page.getByRole('button', {name: /^Send to /}).click();
+          await humanClick(page, page.getByRole('button', {name: /^Send to /}));
           assert.equal((await response).status(), 200);
           assert.equal(
             (await e.svc.get(reviewer, caseId)).summary.stageName,
@@ -345,10 +489,12 @@ test(
             'Open the supervisory queue',
             'This case was submitted by a different reviewer.',
           );
-          await page
-            .getByRole('button', {name: 'Review case', exact: true})
-            .first()
-            .click();
+          await humanClick(
+            page,
+            page
+              .getByRole('button', {name: 'Review case', exact: true})
+              .first(),
+          );
           await chapter(
             'Inspect the submitted work',
             'The supervisor can return the case with a reason or clear it.',
@@ -358,9 +504,10 @@ test(
               r.request().method() === 'POST' &&
               new URL(r.url()).pathname === `/api/cases/${caseId}/clearance`,
           );
-          await page
-            .getByRole('button', {name: 'Clear the case', exact: true})
-            .click();
+          await humanClick(
+            page,
+            page.getByRole('button', {name: 'Clear the case', exact: true}),
+          );
           assert.equal((await response).status(), 200);
           const frozen = (
             await e.db.query<{frozen_by: string}>(
@@ -395,7 +542,7 @@ test(
         {
           id: '05-policy',
           title: 'Policy, guidance and training workspaces',
-          keys: ['manual', 'chat', 'rules', 'training', 'how-it-works'],
+          keys: ['manual', 'rules', 'training', 'how-it-works'],
         },
         {
           id: '06-quality',
@@ -490,9 +637,10 @@ test(
             'Inspect the investigation record',
             'The example case is assigned to this reviewer.',
           );
-          await page
-            .getByRole('tab', {name: 'Computation', exact: true})
-            .click();
+          await humanClick(
+            page,
+            page.getByRole('tab', {name: 'Computation', exact: true}),
+          );
           await page
             .getByRole('tab', {name: 'Computation', exact: true})
             .scrollIntoViewIfNeeded();
@@ -502,9 +650,10 @@ test(
             'The agency budget and independent QC figures are shown separately.',
             8500,
           );
-          await page
-            .getByRole('tab', {name: 'Documents and income', exact: true})
-            .click();
+          await humanClick(
+            page,
+            page.getByRole('tab', {name: 'Documents and income', exact: true}),
+          );
           await chapter(
             'Keep evidence with the case',
             'Requested evidence is not represented as a document already received.',
@@ -521,9 +670,10 @@ test(
             'Open the policy workspace',
             'The manual and assistant share the same workspace.',
           );
-          await page
-            .getByRole('button', {name: 'Open policy reader', exact: true})
-            .click();
+          await humanClick(
+            page,
+            page.getByRole('button', {name: 'Open policy reader', exact: true}),
+          );
           await chapter(
             'Read a source alongside the work',
             'The loaded review procedure is clearly marked as an example, not program policy.',
@@ -532,6 +682,8 @@ test(
         },
       );
       const covered = new Set(groups.flatMap(g => g.keys));
+      const integratedFeatures = availablePages.has('chat') ? ['chat'] : [];
+      for (const key of integratedFeatures) covered.add(key);
       covered.add('');
       covered.add('case');
       covered.add('my-tasks');
@@ -541,7 +693,10 @@ test(
         join(out, 'coverage.json'),
         JSON.stringify(
           {
-            screenTours: [...covered].filter(key => availablePages.has(key)),
+            screenTours: [...covered].filter(
+              key => key !== 'chat' && availablePages.has(key),
+            ),
+            integratedFeatures,
             disabledInRecordingDeployment: [...covered].filter(
               key => !availablePages.has(key),
             ),
