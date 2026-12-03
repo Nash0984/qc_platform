@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+"""Export recorded portal clips with readable captions, posters and web metadata."""
+
+import json
+import subprocess
+from pathlib import Path
+
+OUTPUT = Path("generated-artifacts/platform-videos")
+
+
+def run(*args: str) -> str:
+    """Run a media command and fail with its captured diagnostics."""
+    result = subprocess.run(args, text=True, capture_output=True)
+    if result.returncode:
+        raise RuntimeError(
+            f"{args[0]} failed ({result.returncode}):\n{result.stderr}"
+        )
+    return result.stdout
+
+
+def ass_time(seconds: float) -> str:
+    """Format centisecond timestamps with correct minute and hour rollover."""
+    centiseconds = round(seconds * 100)
+    hours, remainder = divmod(centiseconds, 360000)
+    minutes, remainder = divmod(remainder, 6000)
+    sec, fraction = divmod(remainder, 100)
+    return f"{hours}:{minutes:02}:{sec:02}.{fraction:02}"
+
+
+def vtt_time(seconds: float) -> str:
+    """Format millisecond timestamps for WebVTT descriptions."""
+    milliseconds = round(seconds * 1000)
+    hours, remainder = divmod(milliseconds, 3600000)
+    minutes, remainder = divmod(remainder, 60000)
+    sec, fraction = divmod(remainder, 1000)
+    return f"{hours:02}:{minutes:02}:{sec:02}.{fraction:03}"
+
+
+def safe_text(text: str) -> str:
+    """Prevent scene text from introducing ASS positioning or styling."""
+    return text.replace("\\", " ").replace("{", "(").replace("}", ")")
+
+
+def render(clip: dict) -> dict:
+    """Validate and export one real browser recording and its descriptions."""
+    source = Path(clip["source"])
+    if not source.is_file():
+        raise FileNotFoundError(source)
+    probe = json.loads(
+        run(
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_format",
+            "-show_streams",
+            "-of",
+            "json",
+            str(source),
+        )
+    )
+    duration = float(probe["format"]["duration"])
+    video_stream = next(
+        s for s in probe["streams"] if s["codec_type"] == "video"
+    )
+    if video_stream["width"] != 1440 or video_stream["height"] != 900:
+        raise ValueError(f"Unexpected recorded size for {source}")
+    chapters = clip["chapters"]
+    if not chapters:
+        raise ValueError(f"No recorded chapters for {clip['id']}")
+    subtitle = OUTPUT / f"{clip['id']}.ass"
+    header = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1440
+PlayResY: 1024
+WrapStyle: 0
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,DejaVu Sans,27,&H00FFFFFF,&H00FFFFFF,&H002B1B10,&H002B1B10,0,0,0,0,100,100,0,0,1,0,0,2,34,34,20,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    events = []
+    cues = ["WEBVTT\n"]
+    transcript = [clip["title"], ""]
+    for index, chapter in enumerate(chapters):
+        start = 0 if index == 0 else chapter["at"]
+        end = (
+            chapters[index + 1]["at"] if index + 1 < len(chapters) else duration
+        )
+        if end <= start:
+            raise ValueError(f"Non-increasing chapter timeline in {clip['id']}")
+        text = (
+            r"{\b1}"
+            + safe_text(chapter["title"])
+            + r"{\b0}\N"
+            + safe_text(chapter["detail"])
+        )
+        events.append(
+            f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{text}"
+        )
+        cues.append(
+            f"{vtt_time(start)} --> {vtt_time(end)}\n"
+            f"{chapter['title']}\n{chapter['detail']}\n"
+        )
+        transcript.extend([chapter["title"], chapter["detail"], ""])
+    subtitle.write_text(header + "\n".join(events) + "\n")
+    (OUTPUT / f"{clip['id']}.vtt").write_text("\n".join(cues))
+    (OUTPUT / f"{clip['id']}.txt").write_text("\n".join(transcript))
+    target = OUTPUT / f"{clip['id']}.mp4"
+    run(
+        "ffmpeg",
+        "-y",
+        "-v",
+        "error",
+        "-i",
+        str(source),
+        "-vf",
+        f"pad=1440:1024:0:0:color=0x102b3f,ass={subtitle}",
+        "-r",
+        "25",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "23",
+        "-pix_fmt",
+        "yuv420p",
+        "-threads",
+        "2",
+        "-an",
+        "-movflags",
+        "+faststart",
+        str(target),
+    )
+    poster = OUTPUT / f"{clip['id']}.jpg"
+    run(
+        "ffmpeg",
+        "-y",
+        "-v",
+        "error",
+        "-ss",
+        str(min(chapters[0]["at"] + 2, duration / 2)),
+        "-i",
+        str(target),
+        "-frames:v",
+        "1",
+        "-q:v",
+        "3",
+        str(poster),
+    )
+    final_probe = json.loads(
+        run(
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_format",
+            "-show_streams",
+            "-of",
+            "json",
+            str(target),
+        )
+    )
+    final_stream = next(
+        s for s in final_probe["streams"] if s["codec_type"] == "video"
+    )
+    if (
+        final_stream["codec_name"] != "h264"
+        or final_stream["pix_fmt"] != "yuv420p"
+    ):
+        raise ValueError(f"Invalid web export: {target}")
+    run("ffmpeg", "-v", "error", "-i", str(target), "-f", "null", "-")
+    print(
+        f"Exported {target.name}: {duration:.1f}s, {target.stat().st_size} bytes",
+        flush=True,
+    )
+    return {
+        "id": clip["id"],
+        "title": clip["title"],
+        "role": clip["role"],
+        "file": target.name,
+        "poster": poster.name,
+        "duration": duration,
+        "bytes": target.stat().st_size,
+        "chapters": chapters,
+    }
+
+
+def main() -> None:
+    """Export the explicitly recorded clips listed in the local manifest."""
+    manifest = json.loads((OUTPUT / "recordings.json").read_text())
+    exports = []
+    for clip in manifest["clips"]:
+        if clip["errors"]:
+            raise ValueError(
+                f"Unresolved browser errors: {clip['id']}: {clip['errors']}"
+            )
+        exports.append(render(clip))
+        (OUTPUT / "videos.json").write_text(
+            json.dumps(exports, indent=2) + "\n"
+        )
+
+
+if __name__ == "__main__":
+    main()

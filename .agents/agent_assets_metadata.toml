@@ -867,3 +867,59 @@ mtime_ms = 1796320401177
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/1244e2ff-b16c-4a21-9a60-cc45e2da1541/c9b70a09-2a5e-4fb4-a131-637ca5cd1878"
 storage_version_token = "1796320501307945"
 content_type = "text/html"
+
+[[outputs]]
+id = "M0Y0Sr6whqk6Ou2PDYRY7"
+uri = "file://generated-artifacts/platform-videos/01-overview.mp4"
+type = "video"
+title = "QC Platform — updated overview"
+description = "94-second captioned recording of the current application with example records. No sound. Shows the owner workspace, casework, policy manual, quality summary, AI governance, configuration and audit."
+logical_id = "41092e9c-d411-4c64-bc19-bc0add455276"
+content_hash = "sha256:da47d6edb6d9fe6832ebdeea7aeb93d0fa87dbb4245fef614995751917f40ba3"
+size = 1632474
+mtime_ms = 1796334985717
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/41092e9c-d411-4c64-bc19-bc0add455276/a93b1bfe-1c49-4e78-b4b6-db7c1b4b030d"
+storage_version_token = "1796335029456863"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "4VPXtnoDSP5Sqr111XiwM"
+uri = "file://generated-artifacts/platform-videos/qc-platform-walkthrough-videos.zip"
+type = "unspecified"
+title = "QC Platform — full 11-video walkthrough bundle"
+description = "One overview and ten focused videos, with posters, visible captions and text descriptions. Unzip the download and open index.html to choose a video. Includes approximately 10 minutes of current-application recordings using example records."
+logical_id = "fe26ad16-6156-45bb-bc74-71a710432b18"
+content_hash = "sha256:3381e29b8fdbbdecd8220c89d437463844e194754f90366871666be3dc36d151"
+size = 9892455
+mtime_ms = 1796336212443
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/fe26ad16-6156-45bb-bc74-71a710432b18/058cd84c-2aa8-4eb0-a6fa-0f379d533b1e"
+storage_version_token = "1796336433877974"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "1hIfYcTHCqNVBlBApD1QP"
+uri = "file://generated-artifacts/platform-videos/02-reviewer-submission.mp4"
+type = "video"
+title = "QC Platform — reviewer submission"
+description = "A reviewer saves the case narrative and submits the review. The recording check verifies both saved changes against stored records."
+logical_id = "d604f3d2-c01b-474f-a01d-24fa33edb089"
+content_hash = "sha256:6559e9308e1c67aa151aa68f05efb9500e663e56d3d9e295edbc6170fed8e960"
+size = 446536
+mtime_ms = 1796335808463
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d604f3d2-c01b-474f-a01d-24fa33edb089/fe277a3c-7966-4cb3-bcc2-7ec777bb773f"
+storage_version_token = "1796336435169045"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "wEMpY53Io90w-bl7GvksD"
+uri = "file://generated-artifacts/platform-videos/03-supervisory-clearance.mp4"
+type = "video"
+title = "QC Platform — supervisory clearance"
+description = "A different supervisor reviews and clears the submitted case. The recording check verifies the saved clearance."
+logical_id = "283cf464-68e2-4ffd-9a82-ea72ac66358e"
+content_hash = "sha256:460b15d5fabe81ba92cac5af2469a7af372a1ef8c1f02c15bb2bde4568decdf1"
+size = 367576
+mtime_ms = 1796335811711
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/283cf464-68e2-4ffd-9a82-ea72ac66358e/a0f8cd51-2e90-45d2-8a5a-1e41267d58da"
+storage_version_token = "1796336436491059"
+content_type = "video/mp4"
