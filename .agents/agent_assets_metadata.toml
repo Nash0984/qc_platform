@@ -853,3 +853,17 @@ mtime_ms = 1795631430672
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/fd2c20f4-13e1-4a1c-b236-7db148253a6a/c72db590-fc2b-4167-ba84-21995c426360"
 storage_version_token = "1795631582074428"
 content_type = "image/png"
+
+[[outputs]]
+id = "SmScM25T30F3_xx9JFG3w"
+uri = "file://generated-artifacts/aive-research/maive-source-guide.html"
+type = "html"
+title = "qc_platform — MAIVE/AIVE research and source guide"
+description = "Direct links to the original protocol, contextual example cases, engine, routes, dashboard and later repository implementations, with reuse guidance and verified code limitations."
+logical_id = "1244e2ff-b16c-4a21-9a60-cc45e2da1541"
+content_hash = "sha256:ba2127b36c0c9a83b3455749395f3f73beb9d0acb90fefa9fcd7c6471739d885"
+size = 12121
+mtime_ms = 1796320401177
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/1244e2ff-b16c-4a21-9a60-cc45e2da1541/c9b70a09-2a5e-4fb4-a131-637ca5cd1878"
+storage_version_token = "1796320501307945"
+content_type = "text/html"

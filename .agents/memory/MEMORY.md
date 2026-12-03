@@ -3,7 +3,7 @@
 - [Replit toolchain persistence](replit-toolchain.md) — Use the 26.05 Nix channel for local Node 26; keep npm unpinned and reload after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — Agency-owned, provider-neutral sign-in; preserve QC authorization, explicit ownership, recovery, and identity isolation.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
-- [Source reuse authorization](bgl-reuse-authorization.md) — Owner cleared nationwide reuse, including BGL and overlaps; retain attribution and separately validate policy/models.
+- [Source reuse authorization](bgl-reuse-authorization.md) — Portfolio reuse is authorized; MAIVE methods and contextual examples are adaptable, not Maryland-only. Preserve provenance and verify application.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
 - [Document-intelligence OCR](document-intelligence-ocr.md) — Upload OCR must feed the shared rules engine; offline inventory extraction does not fulfill the runtime requirement.
 - [Benefits access](benefits-access.md) — Preserve a usable human path; do not turn missing evidence or automation uncertainty into adverse outcomes.
