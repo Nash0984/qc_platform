@@ -30,3 +30,9 @@ When a browser finding may be stale, rebuild from the current checkout and compa
 **Why:** A screenshot alone cannot establish which executable code produced a failed operation; a matching fresh build and captured server response can distinguish an outdated image from a current defect.
 
 **How to apply:** Reproduce through an authenticated browser session, capture the operation's actual response, and keep source, build, and running-environment claims separate.
+
+Deployment parity requires checking the selected agency configuration, database identity and owner access, not only the repository and commit.
+
+**Why:** A hosted site and the Replit preview served the same GitHub revision while selecting different agency configurations and databases; successful deployment did not establish that the intended product setup was running.
+
+**How to apply:** Compare provider deployment metadata, actual public configuration, database deployment markers and login mappings, then verify real sign-in. Do not call parity complete from a healthy response or matching commit, or switch an existing database's agency merely to correct its displayed name.
