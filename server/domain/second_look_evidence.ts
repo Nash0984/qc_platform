@@ -35,9 +35,14 @@ import {
   type FeatureName,
   type FeatureSet,
 } from './second_look_features.js';
-import {isElementCode} from './second_look_elements.js';
+import {
+  elementLabel,
+  elementOutcomeKnown,
+  isElementCode,
+} from './second_look_elements.js';
 import {CLOSED_REVIEW_SQL, qcError} from './labelled_cases.js';
 import {QcRules} from './qc_rules.js';
+import {evaluateClosedQcVersion} from './closed_qc_model_evaluation.js';
 import {
   indexRules,
   loadDeliveredList,
@@ -357,9 +362,20 @@ export async function flaggedQcErrors(
     SELECT DISTINCT ON (c.id) c.sample_month AS month, res.item8, res.error_amount_cents
     FROM second_look_worklist w
       JOIN second_look_runs r ON r.id=w.run_id AND r.agency_id=w.agency_id
+      JOIN second_look_predictions p ON p.id=w.prediction_id AND p.agency_id=w.agency_id AND p.case_id=w.case_id
       JOIN cases c ON c.id=w.case_id AND c.agency_id=w.agency_id
-      JOIN LATERAL (SELECT item8, error_amount_cents FROM case_results WHERE case_id=c.id AND agency_id=c.agency_id ORDER BY round DESC LIMIT 1) res ON true
+      JOIN LATERAL (SELECT item8, error_amount_cents, frozen_at FROM case_results WHERE case_id=c.id AND agency_id=c.agency_id ORDER BY round DESC LIMIT 1) res ON true
     WHERE w.agency_id=$1 AND r.list_file=$2 AND r.list_sha256=$3 AND w.arm='flagged'
+      AND c.kind='qc' AND c.case_type='Active'
+      AND upper(trim(c.data::jsonb->'face'->>'program'))='SNAP'
+      AND p.sample_month=c.sample_month AND r.sample_month=c.sample_month
+      AND p.list_file=r.list_file AND p.list_sha256=r.list_sha256
+      AND p.created_at < res.frozen_at
+      AND EXISTS (SELECT 1 FROM second_look_settings s
+        JOIN second_look_evidence e ON e.id=s.evidence_id AND e.agency_id=s.agency_id
+        WHERE s.agency_id=w.agency_id AND s.element_code IS NULL AND s.enabled
+          AND s.status IN ('active','superseded') AND s.list_file=r.list_file
+          AND e.rules_sha256=r.list_sha256 AND s.decided_at <= p.created_at)
       AND ${CLOSED_REVIEW_SQL}
     ORDER BY c.id`,
     [cfg.agencyId, listFile, listSha256],
@@ -455,12 +471,13 @@ export class SecondLookEvidenceService {
         'second_look.training.evidence.prepare',
         'no permission to prepare evidence for a training candidate',
       );
-    return this.prepareAuthorized(p, input);
+    return this.prepareAuthorized(p, input, true);
   }
 
   private async prepareAuthorized(
     p: Principal,
     input: EvidencePrepareInput,
+    untouchedEvaluation = false,
   ): Promise<EvidencePrepareResult> {
     if (input.attestRandomSample !== true)
       throw new DomainError(
@@ -485,7 +502,19 @@ export class SecondLookEvidenceService {
         400,
       );
     }
-    const cases = parseLabelledCases(input.cases);
+    const parsed = parseLabelledCases(input.cases);
+    const elementCode = elementCodeOf(this.dir, input.listFile);
+    const cases = elementCode
+      ? parsed
+          .filter(elementOutcomeKnown)
+          .map(c => elementLabel(c, elementCode))
+      : parsed;
+    if (!cases.length)
+      throw new DomainError(
+        'bad_cases',
+        'No known QC element outcomes are available; errors without counted elements cannot be treated as negatives.',
+        400,
+      );
     const groupName = String(input.groupName ?? 'household').slice(0, 60);
     let health: PromotionEvidence['health'] = null;
     const live = await new SecondLookSettingsService(
@@ -500,9 +529,31 @@ export class SecondLookEvidenceService {
       const liveSha = live.evidenceId
         ? (await this.get(live.evidenceId)).rulesSha256
         : null;
-      health = liveSha
-        ? await productionHealth(this.db, this.cfg, live.listFile, liveSha)
-        : {labelled: 0, rollingPrecision: null};
+      health = {labelled: 0, rollingPrecision: null};
+      if (liveSha) {
+        const approval = await one<{decided_at: Date | string}>(
+          this.db,
+          "SELECT decided_at FROM second_look_settings WHERE agency_id=$1 AND element_code IS NOT DISTINCT FROM $2 AND version=$3 AND status='active'",
+          [this.cfg.agencyId, live.elementCode, live.version],
+        );
+        const later = approval
+          ? await evaluateClosedQcVersion(this.db, this.cfg, this.dir, {
+              listFile: live.listFile,
+              rulesSha256: liveSha,
+              roles: live.roles,
+              elementCode: live.elementCode,
+              approvedAt: new Date(approval.decided_at).toISOString(),
+            })
+          : null;
+        health = later
+          ? {
+              labelled: later.metrics.nFlagged,
+              rollingPrecision: later.metrics.precision.estimate,
+            }
+          : live.elementCode
+            ? health
+            : await productionHealth(this.db, this.cfg, live.listFile, liveSha);
+      }
     } else if (input.health) {
       const h = input.health;
       if (
@@ -522,7 +573,11 @@ export class SecondLookEvidenceService {
     const split = holdOutLatestYear(cases);
     const ev: PromotionEvidence = {
       backtest: backtest(cases, idx),
-      holdout: split ? backtest(split.holdout, idx) : null,
+      holdout: untouchedEvaluation
+        ? backtest(cases, idx)
+        : split
+          ? backtest(split.holdout, idx)
+          : null,
       fairness: fairnessReport(cases, idx, groupName),
       health,
       preparedBy: p.id,

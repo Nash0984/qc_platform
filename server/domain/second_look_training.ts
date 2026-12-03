@@ -40,6 +40,12 @@ import {
 } from './second_look_rules.js';
 import type {SecondLookSettingsService} from './second_look_settings.js';
 import {DomainError} from './errors.js';
+import {
+  ELEMENT_CODES,
+  elementLabel,
+  elementOutcomeKnown,
+  learnElementRules,
+} from './second_look_elements.js';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const STRATA = ['1', '2-3', '4+'] as const;
@@ -48,11 +54,16 @@ export const TRAINING_PIPELINE_FILES = [
   'server/domain/labelled_cases.ts',
   'server/domain/second_look_features.ts',
   'server/domain/second_look_train.ts',
+  'server/domain/second_look_elements.ts',
   'server/domain/second_look_backtest.ts',
   'server/domain/second_look_fairness.ts',
   'server/domain/second_look_publish.ts',
   'server/domain/second_look_rules.ts',
   'server/domain/qc_rules.ts',
+  'server/domain/calc.ts',
+  'server/iee/case_for_recompute.ts',
+  'shared/wilson.ts',
+  'settings/data/fns-380-1-codes.json',
   'server/rules/evaluate.ts',
   'server/rules/expr.ts',
   'server/rules/ruleset.ts',
@@ -162,6 +173,25 @@ export interface TrainingRun {
   noResultReason: string | null;
   modelCard: ModelCard | null;
   evidenceFailure: string | null;
+  elements: ElementTrainingResult[];
+}
+
+export interface ElementTrainingResult {
+  code: string;
+  name: string;
+  status: TrainingRun['status'];
+  nTrain: number;
+  nValidation: number;
+  nEvaluation: number;
+  nEvaluationErrors: number;
+  nUnknownLabels: number;
+  reason: string;
+  candidateFile: string | null;
+  candidateSha256: string | null;
+  evidenceId: string | null;
+  evidencePassed: boolean | null;
+  evaluation: TrainingMetrics | null;
+  modelCard: ModelCard | null;
 }
 
 interface TrainingRunRow {
@@ -183,6 +213,7 @@ interface TrainingRunRow {
   model_card: ModelCard | null;
   evidence_failure: string | null;
   created_at: Date | string;
+  elements: ElementTrainingResult[];
 }
 
 const metrics = (r: BacktestResult): TrainingMetrics => ({
@@ -318,7 +349,7 @@ export class SecondLookTrainingService {
       );
     const rows = await q<TrainingRunRow>(
       this.db,
-      'SELECT id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, no_result_reason, model_card, evidence_failure, created_at FROM second_look_training_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 100',
+      'SELECT id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, no_result_reason, model_card, evidence_failure, created_at, elements FROM second_look_training_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 100',
       [this.cfg.agencyId],
     );
     return rows.map(r => ({
@@ -340,6 +371,7 @@ export class SecondLookTrainingService {
       noResultReason: r.no_result_reason,
       modelCard: r.model_card,
       evidenceFailure: r.evidence_failure,
+      elements: r.elements,
     }));
   }
 
@@ -377,6 +409,7 @@ export class SecondLookTrainingService {
     const trainingCodeSha256 = trainingPipelineSha256();
     const scoringCodeSha256 = runningCodeSha256();
     const split = splitTrainingYears(labelled.cases);
+    const elements = await this.trainElements(p, id, split);
     if (split.reason || !split.train.length || !split.validation.length) {
       const reason =
         split.reason ??
@@ -390,6 +423,7 @@ export class SecondLookTrainingService {
         inputSha256,
         trainingCodeSha256,
         scoringCodeSha256,
+        elements,
       );
     }
 
@@ -411,13 +445,32 @@ export class SecondLookTrainingService {
         inputSha256,
         trainingCodeSha256,
         scoringCodeSha256,
+        elements,
         trained.card,
       );
     }
 
     const file = `learned_run_${id.replaceAll('-', '')}.csv`;
-    const published = publishLearned(this.dir, file, trained);
-    const list = loadDeliveredList(this.dir, file);
+    let published: ReturnType<typeof publishLearned>;
+    let list: ReturnType<typeof loadDeliveredList>;
+    try {
+      published = publishLearned(this.dir, file, trained);
+      list = loadDeliveredList(this.dir, file);
+    } catch {
+      return this.saveNoResult(
+        p,
+        id,
+        labelled,
+        split,
+        'Candidate publication or artifact verification failed. No model was activated or replaced; review this failed run before retrying.',
+        inputSha256,
+        trainingCodeSha256,
+        scoringCodeSha256,
+        elements,
+        trained.card,
+        'evidence_failed',
+      );
+    }
     const evalIndex = indexRules(list, ['core']);
     const evalBacktest = backtest(split.evaluation, evalIndex);
     const evaluationFairness = fairnessReport(
@@ -449,12 +502,17 @@ export class SecondLookTrainingService {
       const evidence = await this.settings.evidence.prepareForTraining(p, {
         listFile: file,
         roles: 'core',
-        cases: labelled.cases,
+        cases: split.evaluation,
         groupName: 'household',
         attestRandomSample: true,
       });
       evidenceId = evidence.id;
       evidencePassed = evidence.pass;
+      if (!evidence.pass)
+        evidenceFailure = evidence.gates
+          .filter(g => !g.pass)
+          .map(g => g.detail)
+          .join('; ');
     } catch (e) {
       evidenceFailure =
         e instanceof DomainError
@@ -470,12 +528,14 @@ export class SecondLookTrainingService {
       fairness: evaluationFairness,
     };
     await this.db.query(
-      'INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, model_card, evidence_failure) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
+      'INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, model_card, evidence_failure, elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)',
       [
         id,
         this.cfg.agencyId,
         p.id,
-        evidenceFailure ? 'evidence_failed' : 'candidate',
+        evidenceFailure || evidencePassed === false
+          ? 'evidence_failed'
+          : 'candidate',
         file,
         published.csvSha256,
         inputSha256,
@@ -497,6 +557,7 @@ export class SecondLookTrainingService {
         JSON.stringify(labelled.skipped),
         JSON.stringify(trained.card),
         evidenceFailure,
+        JSON.stringify(elements),
       ],
     );
     await this.audit.append({
@@ -507,7 +568,10 @@ export class SecondLookTrainingService {
       resourceId: id,
       outcome: 'success',
       detail: {
-        status: evidenceFailure ? 'evidence_failed' : 'candidate',
+        status:
+          evidenceFailure || evidencePassed === false
+            ? 'evidence_failed'
+            : 'candidate',
         file,
         sha256: published.csvSha256,
         inputSha256,
@@ -523,7 +587,10 @@ export class SecondLookTrainingService {
     });
     return {
       id,
-      status: evidenceFailure ? 'evidence_failed' : 'candidate',
+      status:
+        evidenceFailure || evidencePassed === false
+          ? 'evidence_failed'
+          : 'candidate',
       createdAt: new Date().toISOString(),
       requestedBy: p.id,
       candidateFile: file,
@@ -548,6 +615,7 @@ export class SecondLookTrainingService {
       noResultReason: null,
       modelCard: trained.card,
       evidenceFailure,
+      elements,
     };
   }
 
@@ -560,7 +628,9 @@ export class SecondLookTrainingService {
     inputSha256: string,
     trainingCodeSha256: string,
     scoringCodeSha256: string,
+    elements: ElementTrainingResult[],
     card: ModelCard | null = null,
+    status: 'no_result' | 'evidence_failed' = 'no_result',
   ): Promise<TrainingRun> {
     const years = new Set(labelled.cases.map(c => c.month.slice(0, 4)));
     const yearCounts = [...years].sort();
@@ -600,12 +670,12 @@ export class SecondLookTrainingService {
             fairness: null,
           };
     await this.db.query(
-      'INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, input_sha256, training_code_sha256, scoring_code_sha256, training, validation, evaluation, skipped, no_result_reason, model_card) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+      'INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, input_sha256, training_code_sha256, scoring_code_sha256, training, validation, evaluation, skipped, no_result_reason, model_card, elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
       [
         id,
         this.cfg.agencyId,
         p.id,
-        'no_result',
+        status,
         inputSha256,
         trainingCodeSha256,
         scoringCodeSha256,
@@ -615,6 +685,7 @@ export class SecondLookTrainingService {
         JSON.stringify(labelled.skipped),
         reason,
         card ? JSON.stringify(card) : null,
+        JSON.stringify(elements),
       ],
     );
     await this.audit.append({
@@ -625,7 +696,7 @@ export class SecondLookTrainingService {
       resourceId: id,
       outcome: 'success',
       detail: {
-        status: 'no_result',
+        status,
         cases: labelled.cases.length,
         skipped: labelled.skipped,
         reason,
@@ -633,7 +704,7 @@ export class SecondLookTrainingService {
     });
     return {
       id,
-      status: 'no_result',
+      status,
       createdAt: new Date().toISOString(),
       requestedBy: p.id,
       candidateFile: null,
@@ -650,6 +721,102 @@ export class SecondLookTrainingService {
       noResultReason: reason,
       modelCard: card,
       evidenceFailure: null,
+      elements,
     };
+  }
+
+  /** Fit and select using earlier years only; score each code against its own untouched labels. */
+  private async trainElements(
+    p: Principal,
+    id: string,
+    split: ReturnType<typeof splitTrainingYears>,
+  ): Promise<ElementTrainingResult[]> {
+    const model = learnElementRules({
+      train: split.train,
+      validation: split.validation,
+      provenance: 'real',
+    });
+    const results: ElementTrainingResult[] = [];
+    for (const {code, name} of ELEMENT_CODES) {
+      const target = (c: LabelledCase) => elementLabel(c, code);
+      const evaluation = split.evaluation
+        .filter(elementOutcomeKnown)
+        .map(target);
+      const errors = countErrors(evaluation);
+      const learned = model.results.find(r => r.code === code)!;
+      const result: ElementTrainingResult = {
+        code,
+        name,
+        status: 'no_result',
+        nTrain: learned.nTrain,
+        nValidation: learned.nLater,
+        nEvaluation: evaluation.length,
+        nEvaluationErrors: errors,
+        reason: split.reason ?? learned.reason,
+        nUnknownLabels: [
+          ...split.train,
+          ...split.validation,
+          ...split.evaluation,
+        ].filter(c => !elementOutcomeKnown(c)).length,
+        candidateFile: null,
+        candidateSha256: null,
+        evidenceId: null,
+        evidencePassed: null,
+        evaluation: null,
+        modelCard: model.trained[code]?.card ?? null,
+      };
+      const trained = model.trained[code];
+      if (!split.reason && trained) {
+        if (
+          errors < TRAINING_MINIMUMS.evaluationErrors ||
+          evaluation.length - errors < TRAINING_MINIMUMS.evaluationNoErrors
+        ) {
+          result.reason = `Untouched evaluation has ${errors} element errors and ${evaluation.length - errors} non-errors; need at least ${TRAINING_MINIMUMS.evaluationErrors} of each.`;
+        } else {
+          const file = `learned_el${code}_${id.replaceAll('-', '')}.csv`;
+          try {
+            const published = publishLearned(this.dir, file, trained, code);
+            result.candidateFile = file;
+            result.candidateSha256 = published.csvSha256;
+            result.evaluation = metrics(
+              backtest(
+                evaluation,
+                indexRules(loadDeliveredList(this.dir, file), [
+                  'core',
+                  'buffer',
+                ]),
+              ),
+            );
+            const evidence = await this.settings.evidence.prepareForTraining(
+              p,
+              {
+                listFile: file,
+                roles: 'core,buffer',
+                cases: split.evaluation,
+                groupName: 'household',
+                attestRandomSample: true,
+              },
+            );
+            result.evidenceId = evidence.id;
+            result.evidencePassed = evidence.pass;
+            result.status = evidence.pass ? 'candidate' : 'evidence_failed';
+            result.reason = evidence.pass
+              ? 'Candidate ready for human review; not active.'
+              : evidence.gates
+                  .filter(g => !g.pass)
+                  .map(g => `${g.id}: ${g.detail}`)
+                  .join('; ');
+          } catch (e) {
+            result.status = 'evidence_failed';
+            result.reason =
+              e instanceof DomainError
+                ? e.message
+                : 'Candidate publication, artifact verification or evidence preparation failed; no model was activated or replaced.';
+          }
+        }
+      }
+      results.push(result);
+    }
+    return results;
   }
 }

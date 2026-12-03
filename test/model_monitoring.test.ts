@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {setTimeout} from 'node:timers/promises';
 import {apiEnv} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
@@ -108,8 +109,16 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
           t.data,
         ],
       );
+      const pid = randomUUID();
       await e.db.query(
-        "INSERT INTO case_results (case_id,round,agency_id,item8,allotment_cents,error_amount_cents,below_tier,input_hash,rule_trace,rule_set_hash,frozen_by) VALUES ($1,1,$2,$3,30000,$4,false,$5,'[]',$5,'test')",
+        "INSERT INTO second_look_predictions (id,agency_id,case_id,run_kind,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,result,run_by) VALUES ($1,$2,$3,'file_run',$4,'m','1',$5,$6,'05','core','flagged',$7)",
+        [pid, agency, cid, month, FILE, list, admin.id],
+      );
+      // PostgreSQL timestamps and the fixture clock can share a millisecond.
+      // A final outcome must be strictly later than the prediction.
+      await setTimeout(5);
+      await e.db.query(
+        "INSERT INTO case_results (case_id,round,agency_id,item8,allotment_cents,error_amount_cents,below_tier,input_hash,rule_trace,rule_set_hash,frozen_by,frozen_at) VALUES ($1,1,$2,$3,30000,$4,false,$5,'[]',$5,'test',clock_timestamp())",
         [
           cid,
           agency,
@@ -117,11 +126,6 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
           i < errors ? 30000 : 0,
           'a'.repeat(64),
         ],
-      );
-      const pid = randomUUID();
-      await e.db.query(
-        "INSERT INTO second_look_predictions (id,agency_id,case_id,run_kind,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,result,run_by) VALUES ($1,$2,$3,'file_run',$4,'m','1',$5,$6,'05','core','flagged',$7)",
-        [pid, agency, cid, month, FILE, list, admin.id],
       );
       await e.db.query(
         "INSERT INTO second_look_worklist (run_id,prediction_id,agency_id,case_id,position,arm) VALUES ($1,$2,$3,$4,$5,'flagged')",

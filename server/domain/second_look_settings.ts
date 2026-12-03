@@ -130,8 +130,10 @@ export function elementCodeOf(dir: string, listFile: string): string | null {
   try {
     const m = JSON.parse(readFileSync(join(dir, 'MANIFEST.json'), 'utf8')) as {
       elements?: Record<string, string>;
+      elementCandidates?: Record<string, string>;
     };
     return (
+      m.elementCandidates?.[listFile] ??
       Object.entries(m.elements ?? {}).find(([, f]) => f === listFile)?.[0] ??
       null
     );
@@ -230,6 +232,7 @@ export class SecondLookSettingsService {
   private elementList(
     elementCode: unknown,
     next: string,
+    listFile?: string,
   ): DeliveredElementList | null {
     if (elementCode === undefined || elementCode === null || elementCode === '')
       return null;
@@ -241,7 +244,10 @@ export class SecondLookSettingsService {
       );
     let lists: DeliveredElementList[];
     try {
-      lists = loadElementLists(this.dir);
+      lists = loadElementLists(
+        this.dir,
+        listFile ? new Set([listFile]) : undefined,
+      );
     } catch (e) {
       throw new DomainError(
         'bad_list',
@@ -249,7 +255,9 @@ export class SecondLookSettingsService {
         400,
       );
     }
-    const el = lists.find(l => l.code === elementCode);
+    const el = lists.find(
+      l => l.code === elementCode && (!listFile || l.file === listFile),
+    );
     if (!el)
       throw new DomainError(
         'bad_list',
@@ -274,6 +282,12 @@ export class SecondLookSettingsService {
         );
       return el.list;
     }
+    if (elementCodeOf(this.dir, listFile))
+      throw new DomainError(
+        'bad_list',
+        'An element candidate must be proposed in its own element scope.',
+        400,
+      );
     try {
       return loadDeliveredList(this.dir, listFile);
     } catch (e) {
@@ -366,6 +380,7 @@ export class SecondLookSettingsService {
     const el = this.elementList(
       input.elementCode,
       'Choose a published element list, or publish it again, then propose the change',
+      input.listFile,
     );
     const roles = (input.roles ?? (el ? 'core,buffer' : 'core')) as RuleRoles;
     if (roles !== 'core' && roles !== 'core,buffer')
@@ -493,7 +508,7 @@ export class SecondLookSettingsService {
       );
     const rows = await q<SettingsRow & {proposed_by_name: string}>(
       this.db,
-      'SELECT s.*, u.display_name AS proposed_by_name FROM second_look_settings s JOIN users u ON u.id=s.proposed_by WHERE s.agency_id=$1 AND s.element_code IS NULL ORDER BY s.proposed_at DESC, s.id',
+      'SELECT s.*, u.display_name AS proposed_by_name FROM second_look_settings s JOIN users u ON u.id=s.proposed_by AND u.agency_id=s.agency_id WHERE s.agency_id=$1 ORDER BY s.proposed_at DESC, s.id',
       [this.cfg.agencyId],
     );
     return {
@@ -682,6 +697,7 @@ export class SecondLookSettingsService {
     const el = this.elementList(
       scope,
       'Reject this change. Publish the list again, then propose the change again',
+      r.list_file,
     );
     if (((await this.current(scope))?.version ?? 0) !== r.base_version)
       throw new DomainError(

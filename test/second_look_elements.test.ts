@@ -15,6 +15,8 @@ import type {LabelledCase} from '../server/domain/second_look_backtest.js';
 import {
   ELEMENT_CODES,
   isElementCode,
+  elementLabel,
+  elementOutcomeKnown,
   learnElementRules,
 } from '../server/domain/second_look_elements.js';
 import {
@@ -62,6 +64,27 @@ function build(months: string[], per: number, seed: number): LabelledCase[] {
 }
 const M1 = ['2023-01', '2023-02', '2023-03', '2023-04', '2023-05', '2023-06'];
 const M2 = ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05', '2024-06'];
+
+test('unknown element outcomes are not negative labels and case dollars are not assigned to one element', () => {
+  const error = build(M1, 1, 1)[0];
+  const unknown = {
+    ...error,
+    error: true,
+    errorDollars: 500,
+    elements: undefined,
+  };
+  assert.equal(elementOutcomeKnown(unknown), false);
+  assert.equal(
+    elementOutcomeKnown({...unknown, error: false, errorDollars: 0}),
+    true,
+  );
+  const known = {...unknown, elements: ['311', '363']};
+  assert.equal(elementOutcomeKnown(known), true);
+  assert.equal(elementLabel(known, '311').error, true);
+  assert.equal(elementLabel(known, '311').errorDollars, 0);
+  assert.equal(elementLabel(known, '560').error, false);
+  assert.equal(elementLabel(known, '560').errorDollars, 0);
+});
 
 test('every code in the dictionary gets a result row', () => {
   const m = learnElementRules({

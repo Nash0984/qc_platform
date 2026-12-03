@@ -54,20 +54,32 @@ export interface MethodScore {
   periods: number;
   mape: number | null;
   bias: number | null;
+  meanAbsoluteError: number | null;
   rows: BacktestRow[];
 }
 
-/** Each month from the 2nd on is predicted from only the months before it. Months with no cases, or an actual rate of zero, are left out of the percentage miss. */
+/** All methods use identical targets after a full six-month window, at the deployment horizon. MAE includes zero-error outcomes; legacy MAPE is informational only. */
 export function backtestMethod(
   method: MethodId,
   months: readonly MonthCount[],
+  lead = 1,
 ): MethodScore {
   const rows: BacktestRow[] = [];
-  for (let i = 1; i < months.length; i++) {
+  // Identical targets and full calendar windows for all competing methods.
+  for (let i = 6 + lead - 1; i < months.length; i++) {
     const m = months[i];
     if (m.cases < THIN_CASES) continue;
-    const p = predict(method, months.slice(0, i));
-    if (p === null) continue;
+    const history = months.slice(0, i - lead + 1);
+    const predictions = new Map(
+      (Object.keys(METHODS) as MethodId[]).map(candidate => [
+        candidate,
+        predict(candidate, history),
+      ]),
+    );
+    // A missing origin can leave pooled predictions available but not the
+    // one-month prediction. Exclude that target for every competing method.
+    if ([...predictions.values()].some(p => p === null)) continue;
+    const p = predictions.get(method)!;
     const actual = m.errors / m.cases;
     rows.push({month: m.month, actual, predicted: p, error: p - actual});
   }
@@ -82,6 +94,9 @@ export function backtestMethod(
       : null,
     bias: rows.length
       ? rows.reduce((s, r) => s + r.error, 0) / rows.length
+      : null,
+    meanAbsoluteError: rows.length
+      ? rows.reduce((s, r) => s + Math.abs(r.error), 0) / rows.length
       : null,
     rows,
   };
@@ -107,12 +122,50 @@ const nextMonth = (ym: string): string => {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 };
 
-/** Needs at least 2 months with cases. The method with the smallest average miss wins; a tie goes to the simpler (shorter window) method. With 4 or fewer usable back-test months the evidence is labelled weak. */
-export function forecastErrorRate(history: readonly MonthCount[]): Forecast {
-  const months = [...history].sort((a, b) => a.month.localeCompare(b.month));
+/** Ranks comparable rolling-origin forecasts by MAE, shorter-window ties first. A current month uses only full earlier months and forecasts next calendar month (two-step horizon). */
+export function forecastErrorRate(
+  history: readonly MonthCount[],
+  currentMonth?: string,
+): Forecast {
+  const validMonth = (month: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+  if (
+    (currentMonth && !validMonth(currentMonth)) ||
+    history.some(
+      m =>
+        !validMonth(m.month) ||
+        !Number.isSafeInteger(m.cases) ||
+        !Number.isSafeInteger(m.errors) ||
+        m.cases < 0 ||
+        m.errors < 0 ||
+        m.errors > m.cases,
+    )
+  )
+    throw new Error(
+      'Forecast history must contain valid calendar months and nonnegative integer counts, with errors no greater than cases.',
+    );
+  if (new Set(history.map(m => m.month)).size !== history.length)
+    throw new Error(
+      'Forecast history must contain one aggregate per calendar month.',
+    );
+  const recorded = [...history]
+    .filter(m => !currentMonth || m.month < currentMonth)
+    .sort((a, b) => a.month.localeCompare(b.month));
+  const months: MonthCount[] = [];
+  const byMonth = new Map(recorded.map(m => [m.month, m]));
+  if (recorded.length)
+    for (
+      let month = recorded[0].month;
+      month <= recorded.at(-1)!.month;
+      month = nextMonth(month)
+    )
+      months.push(byMonth.get(month) ?? {month, cases: 0, errors: 0});
   const thinMonths = months.filter(m => m.cases < THIN_CASES).map(m => m.month);
   const none = (note: string): Forecast => ({
-    forMonth: months.length ? nextMonth(months[months.length - 1].month) : null,
+    forMonth: currentMonth
+      ? nextMonth(currentMonth)
+      : months.length
+        ? nextMonth(months[months.length - 1].month)
+        : null,
     method: null,
     methodLabel: null,
     rate: null,
@@ -127,16 +180,24 @@ export function forecastErrorRate(history: readonly MonthCount[]): Forecast {
     return none(
       'At least 2 months of finished reviews are needed. No forecast is made.',
     );
+  if (currentMonth && nextMonth(months.at(-1)!.month) !== currentMonth)
+    return none(
+      'The latest completed review month is stale. No next-calendar-month estimate is made; check the reporting history.',
+    );
   const scores = (Object.keys(METHODS) as MethodId[]).map(m =>
-    backtestMethod(m, months),
+    backtestMethod(m, months, currentMonth ? 2 : 1),
   );
   const ranked = scores
-    .filter(s => s.mape !== null)
-    .sort((a, b) => a.mape! - b.mape! || WINDOW[a.method] - WINDOW[b.method]);
+    .filter(s => s.meanAbsoluteError !== null)
+    .sort(
+      (a, b) =>
+        a.meanAbsoluteError! - b.meanAbsoluteError! ||
+        WINDOW[a.method] - WINDOW[b.method],
+    );
   if (!ranked.length)
     return {
       ...none(
-        'No past month has a non-zero error rate with enough cases to check a method against. No forecast is made.',
+        'Not enough comparable calendar months with at least 20 cases to check full six-month windows. Zero-error months count; missing months do not become observed rates. No forecast is made.',
       ),
       scores,
     };
@@ -147,7 +208,9 @@ export function forecastErrorRate(history: readonly MonthCount[]): Forecast {
   const rates = w.filter(m => m.cases > 0).map(m => m.errors / m.cases);
   const weak = best.periods <= WEAK_PERIODS;
   return {
-    forMonth: nextMonth(months[months.length - 1].month),
+    forMonth: currentMonth
+      ? nextMonth(currentMonth)
+      : nextMonth(months[months.length - 1].month),
     method: best.method,
     methodLabel: best.label,
     rate: n ? k / n : null,

@@ -29,13 +29,15 @@ export function ForecastNotes({data}: {data: Forecast}) {
   return (
     <div className="space-y-2 text-sm">
       <p>
-        <b>{fmtM(data.forMonth)}:</b> about {formatRate(data.rate)}, probably
-        between {formatRate(data.range?.low)} and {formatRate(data.range?.high)}
-        .
+        <b>{fmtM(data.forMonth)}:</b> planning estimate {formatRate(data.rate)}.
+        Historical pooled sample 95% interval: {formatRate(data.range?.low)} to{' '}
+        {formatRate(data.range?.high)}. This measures sample uncertainty, not
+        the range of next month’s rate.
       </p>
       <p>
-        Method: {data.methodLabel}. Chosen because it was closest on past
-        months.
+        Method: {data.methodLabel}. Chosen by the smallest mean absolute error
+        on the same past target months, including zero-error months. Incomplete
+        current months are excluded.
       </p>
       {data.evidence === 'weak' && (
         <Banner tone="warn">

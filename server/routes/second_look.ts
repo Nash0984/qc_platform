@@ -29,6 +29,26 @@ const trainingRequestSchema = z
     toMonth: z.string().optional(),
   })
   .strict();
+const elementScope = z
+  .string()
+  .refine(code => isElementCode(code), 'Unknown FNS 380-1 element code')
+  .nullable()
+  .optional();
+const proposalSchema = z
+  .object({
+    enabled: z.boolean(),
+    listFile: z.string().min(1).max(120),
+    roles: z.enum(['core', 'core,buffer']).optional(),
+    reason: z.string().trim().min(10).max(4000),
+    evidenceId: z.string().min(1).max(100).optional(),
+    elementCode: elementScope,
+  })
+  .strict();
+const decisionSchema = z
+  .object({approve: z.boolean(), note: z.string().trim().min(10).max(4000)})
+  .strict();
+import {isElementCode} from '../domain/second_look_elements.js';
+import {elementCodeOf} from '../domain/second_look_settings.js';
 
 export function registerSecondLookRoutes(
   app: FastifyInstance,
@@ -90,7 +110,14 @@ export function registerSecondLookRoutes(
 
   app.get('/api/second-look/lists', async req => {
     await d.principalOf(req);
-    return {lists: deliveredListNames(d.listDir ?? SECOND_LOOK_DIR)};
+    const dir = d.listDir ?? SECOND_LOOK_DIR;
+    const lists = deliveredListNames(dir);
+    return {
+      lists,
+      elementScopes: Object.fromEntries(
+        lists.map(file => [file, elementCodeOf(dir, file)]),
+      ),
+    };
   });
   app.get('/api/second-look/settings', async req =>
     d.settings.list(await d.principalOf(req)),
@@ -98,22 +125,30 @@ export function registerSecondLookRoutes(
   app.post('/api/second-look/settings/changes', async req =>
     d.settings.propose(
       await d.principalOf(req),
-      body(req) as Parameters<typeof d.settings.propose>[1],
+      proposalSchema.parse(body(req)),
     ),
   );
   app.post('/api/second-look/settings/changes/:id/decision', async req =>
-    d.settings.decide(await d.principalOf(req), p(req), {
-      approve: body(req).approve === true,
-      note: body(req).note as string | undefined,
-    }),
-  );
-  app.post('/api/second-look/settings/emergency-off', async req =>
-    d.settings.emergencyOff(
+    d.settings.decide(
       await d.principalOf(req),
-      String(body(req).reason ?? ''),
-      (body(req).elementCode as string | undefined) ?? null,
+      p(req),
+      decisionSchema.parse(body(req)),
     ),
   );
+  app.post('/api/second-look/settings/emergency-off', async req => {
+    const b = z
+      .object({
+        reason: z.string().trim().min(10).max(4000),
+        elementCode: elementScope,
+      })
+      .strict()
+      .parse(body(req));
+    return d.settings.emergencyOff(
+      await d.principalOf(req),
+      b.reason,
+      b.elementCode ?? null,
+    );
+  });
   app.post('/api/second-look/settings/changes/:id/withdraw', async req => {
     await d.settings.withdraw(await d.principalOf(req), p(req));
     return {ok: true};

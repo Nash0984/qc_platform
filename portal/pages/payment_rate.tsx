@@ -186,8 +186,8 @@ function WhatIf({fy}: {fy: string}) {
           tabIndex={-1}
           className={
             chk.err('rows')
-              ? 'usa-form-group usa-form-group--error margin-top-0'
-              : undefined
+              ? 'usa-form-group usa-form-group--error margin-top-0 min-w-0'
+              : 'min-w-0'
           }
         >
           {chk.err('rows') && (

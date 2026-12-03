@@ -24,12 +24,16 @@ import {
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {spawn} from 'node:child_process';
 import {apiEnv} from './support.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {LabelledCase} from '../server/domain/second_look_backtest.js';
 import {SecondLookEvidenceService} from '../server/domain/second_look_evidence.js';
 import {DomainError} from '../server/domain/errors.js';
-import {publishLearned} from '../server/domain/second_look_publish.js';
+import {
+  learnedCsv,
+  publishLearned,
+} from '../server/domain/second_look_publish.js';
 import {SecondLookService} from '../server/domain/second_look_service.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {
@@ -195,6 +199,76 @@ function published() {
   return {dir, res, card: join(dir, 'cards', 'learned_test.card.json')};
 }
 
+test('concurrent processes preserve every immutable candidate and retry a busy publication explicitly', async () => {
+  const {dir, res} = published();
+  try {
+    const original = readFileSync(join(dir, 'MANIFEST.json'), 'utf8');
+    const input = join(dir, 'publication-input.json');
+    writeFileSync(input, JSON.stringify(res));
+    const code = `
+      import {readFileSync} from 'node:fs';
+      import {publishLearned} from './server/domain/second_look_publish.ts';
+      try { publishLearned(process.argv[1],process.argv[2],JSON.parse(readFileSync(process.argv[3],'utf8'))); }
+      catch(error) { if(error.code==='EEXIST') process.exit(75); throw error; }
+    `;
+    const names = ['learned_concurrent_a.csv', 'learned_concurrent_b.csv'];
+    const outcomes = await Promise.all(
+      names.map(
+        file =>
+          new Promise<number>((resolve, reject) => {
+            const child = spawn(
+              process.execPath,
+              [
+                '--import',
+                'tsx',
+                '--input-type=module',
+                '--eval',
+                code,
+                dir,
+                file,
+                input,
+              ],
+              {cwd: process.cwd(), stdio: ['ignore', 'ignore', 'pipe']},
+            );
+            let error = '';
+            child.stderr.on('data', chunk => {
+              error += String(chunk);
+            });
+            child.on('error', reject);
+            child.on('close', status =>
+              [0, 75].includes(status ?? -1)
+                ? resolve(status!)
+                : reject(new Error(error)),
+            );
+          }),
+      ),
+    );
+    assert.ok(outcomes.includes(0));
+    outcomes.forEach((status, i) => {
+      if (status === 75) publishLearned(dir, names[i], res);
+    });
+    const manifest = JSON.parse(
+      readFileSync(join(dir, 'MANIFEST.json'), 'utf8'),
+    );
+    const previous = JSON.parse(original);
+    assert.deepEqual(
+      manifest.learned['learned_test.csv'],
+      previous.learned['learned_test.csv'],
+    );
+    for (const file of names)
+      assert.equal(
+        loadDeliveredList(dir, file).fileSha256,
+        manifest.sha256[file],
+      );
+    assert.throws(
+      () => publishLearned(dir, 'learned_test.csv', changed(res)),
+      /immutable/,
+    );
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 /** The digest of the scoring code with one change to its first file, made in a copy in a temporary folder, never in the real source. */
 function changedCodeSha256(): string {
@@ -354,6 +428,17 @@ const changed = (r: TrainResult): TrainResult => ({
   },
 });
 
+/** Out-of-band corruption, not an allowed publication: approval/scoring must detect it. */
+function corruptPublished(dir: string, file: string, r: TrainResult) {
+  assert.throws(() => publishLearned(dir, file, r), /immutable/);
+  const csv = learnedCsv(r);
+  writeFileSync(join(dir, 'lists', file), csv);
+  const path = join(dir, 'MANIFEST.json');
+  const manifest = JSON.parse(readFileSync(path, 'utf8'));
+  manifest.sha256[file] = createHash('sha256').update(csv).digest('hex');
+  writeFileSync(path, JSON.stringify(manifest));
+}
+
 test('a list published again with new bytes after its evidence was prepared is refused at proposal, at approval and at the next run after approval; the unchanged list is approved and runs', async () => {
   const e = await apiEnv();
   await createCaseEligibilityScenario(e, {
@@ -412,7 +497,7 @@ test('a list published again with new bytes after its evidence was prepared is r
   });
   const {id} = await turnOn(sa, evA);
   const before = loadDeliveredList(a.dir, FILE).fileSha256;
-  publishLearned(a.dir, FILE, changed(a.res));
+  corruptPublished(a.dir, FILE, changed(a.res));
   assert.notEqual(loadDeliveredList(a.dir, FILE).fileSha256, before);
   await assert.rejects(
     approve(sa, id),
@@ -428,7 +513,7 @@ test('a list published again with new bytes after its evidence was prepared is r
   const evB = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {
     dir: b.dir,
   });
-  publishLearned(b.dir, FILE, changed(b.res));
+  corruptPublished(b.dir, FILE, changed(b.res));
   await assert.rejects(
     turnOn(sb, evB),
     isChanged(
@@ -448,7 +533,7 @@ test('a list published again with new bytes after its evidence was prepared is r
   const month = '2026-09';
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc, c.dir);
   assert.equal((await svc.runJob(month, 'job:second_look')).budget, 'learned');
-  publishLearned(c.dir, FILE, changed(c.res));
+  corruptPublished(c.dir, FILE, changed(c.res));
   await assert.rejects(
     svc.runJob(month, 'job:second_look'),
     (err: DomainError) =>

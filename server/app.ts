@@ -375,7 +375,7 @@ async function createCoreServices(d: Deps) {
     (listId, date, n) => alertSvc.announceFlagList(listId, date, n),
   );
   const trainingSvc = new TrainingService(d.db, d.cfg, audit, alertSvc);
-  const secondLookDir = agencySecondLookDir(d.cfg.agencyId);
+  const secondLookDir = d.secondLookDir ?? agencySecondLookDir(d.cfg.agencyId);
   const preApproval = new PreApprovalService(
     d.db,
     d.cfg,
@@ -592,7 +592,7 @@ function registerFeatureRoutes(
       secondLookDir,
     ),
     listDir: secondLookDir,
-    monitoring: new ModelMonitoringService(d.db, d.cfg, audit, alertSvc),
+    monitoring: new ModelMonitoringService(d.db, d.cfg, audit, alertSvc, secondLookDir),
     principalOf,
   });
   registerPreApprovalRoutes(app, {svc: c.preApproval, principalOf});

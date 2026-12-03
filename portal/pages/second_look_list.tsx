@@ -36,6 +36,12 @@ import {
 } from '@/components/app/bits';
 import {listLabel} from '@/pages/second_look_case_panel';
 import {MonthField} from '@/components/app/month_field';
+import {
+  ElementTrainingResults,
+  type CandidateReview,
+} from '@/components/app/element_training_results';
+import type {ElementTrainingResult} from '@/lib/predictive_contracts';
+import {ModelMonitoring} from '@/components/app/model_monitoring';
 
 interface Interval {
   estimate: number | null;
@@ -123,6 +129,7 @@ interface Change {
   proposedByName: string | null;
   proposedAt: string;
   decisionNote: string | null;
+  elementCode: string | null;
 }
 interface SettingsView {
   current: {
@@ -132,6 +139,7 @@ interface SettingsView {
     rolesText: string;
   } | null;
   changes: Change[];
+  elements: Record<string, NonNullable<SettingsView['current']>>;
 }
 interface TrainingMetrics {
   nCases: number;
@@ -185,6 +193,7 @@ interface TrainingRun {
   skipped: Record<string, number>;
   noResultReason: string | null;
   evidenceFailure: string | null;
+  elements: ElementTrainingResult[];
 }
 interface Run {
   id: string;
@@ -234,7 +243,7 @@ const pct = (x: number | null | undefined, d = 1) =>
 const ci = (i: Interval) =>
   i.estimate === null
     ? 'No data'
-    : `${pct(i.estimate)} (probably between ${pct(i.low)} and ${pct(i.high)})`;
+    : `${pct(i.estimate)} (95% sample interval: ${pct(i.low)}–${pct(i.high)})`;
 const WORDS: Record<string, string> = {
   proposed: 'Waiting for director approval',
   active: 'In force',
@@ -813,17 +822,17 @@ function RolePick({
 function SettingsTab({
   trainingPreset,
 }: {
-  trainingPreset: {
-    id: string;
-    candidateFile: string;
-    evidenceId: string;
-  } | null;
+  trainingPreset: CandidateReview | null;
 }) {
   const view = useApi<SettingsView>('/api/second-look/settings');
-  const lists = useApi<{lists: string[]}>('/api/second-look/lists');
+  const lists = useApi<{
+    lists: string[];
+    elementScopes: Record<string, string | null>;
+  }>('/api/second-look/lists');
   const ev = useApi<Evidence[]>('/api/second-look/evidence');
   const stepUp = useStepUp();
   const [listFile, setListFile] = useState('');
+  const [elementCode, setElementCode] = useState('');
   const [roles, setRoles] = useState('core');
   const [enabled, setEnabled] = useState('on');
   const [evidenceId, setEvidenceId] = useState('');
@@ -847,7 +856,8 @@ function SettingsTab({
     if (trainingPreset) {
       setListFile(trainingPreset.candidateFile);
       setEvidenceId(trainingPreset.evidenceId);
-      setRoles('core');
+      setElementCode(trainingPreset.elementCode ?? '');
+      setRoles(trainingPreset.elementCode ? 'core,buffer' : 'core');
       setEnabled('on');
       setReason(
         `Review trained candidate ${trainingPreset.id} with its held-out evidence.`,
@@ -889,11 +899,13 @@ function SettingsTab({
   if (view.loading || ev.loading || lists.loading) return <Loading />;
   if (view.error) return <ErrorBox e={view.error} />;
   if (!view.data) return null;
-  const cur = view.data.current;
-  const listOpts = (lists.data?.lists ?? []).map(l => ({
-    value: l,
-    label: listLabel(l),
-  }));
+  const cur = elementCode ? view.data.elements[elementCode] : view.data.current;
+  const listOpts = (lists.data?.lists ?? [])
+    .filter(file => (lists.data?.elementScopes[file] ?? '') === elementCode)
+    .map(l => ({
+      value: l,
+      label: listLabel(l),
+    }));
 
   const pickFile = async (f: File | null) => {
     setCases(null);
@@ -936,6 +948,7 @@ function SettingsTab({
         listFile,
         roles,
         reason: reason.trim(),
+        elementCode: elementCode || null,
         ...(enabled === 'on' ? {evidenceId} : {}),
       });
       toast.success(`Proposed. Next, the ${roleName('qc_director')} approves.`);
@@ -973,6 +986,7 @@ function SettingsTab({
       await stepUp(() =>
         api('POST', '/api/second-look/settings/emergency-off', {
           reason: offReason.trim(),
+          elementCode: elementCode || null,
         }),
       );
       toast.success('The extra check list is off');
@@ -1026,6 +1040,29 @@ function SettingsTab({
 
   return (
     <>
+      <PickField
+        label="Model scope"
+        value={elementCode}
+        onChange={code => {
+          setElementCode(code);
+          setListFile('');
+          setEvidenceId('');
+          setRoles(code ? 'core,buffer' : 'core');
+        }}
+        options={[
+          {value: '', label: 'General QC model'},
+          ...[
+            ...new Set([
+              ...Object.keys(view.data.elements),
+              ...Object.values(lists.data?.elementScopes ?? {}).filter(
+                (c): c is string => !!c,
+              ),
+            ]),
+          ]
+            .sort()
+            .map(code => ({value: code, label: `Element ${code}`})),
+        ]}
+      />
       <Banner tone={cur?.enabled ? 'ok' : 'warn'}>
         {cur?.enabled ? (
           <>
@@ -1090,7 +1127,11 @@ function SettingsTab({
                   onChange={setListFile}
                   options={listOpts}
                 />
-                <RolePick value={roles} onChange={setRoles} />
+                {elementCode ? (
+                  <p>Element rule roles: core and buffer.</p>
+                ) : (
+                  <RolePick value={roles} onChange={setRoles} />
+                )}
                 <FileField
                   id={echk.id('file')}
                   error={echk.err('file')}
@@ -1271,74 +1312,81 @@ function SettingsTab({
           className="mb-4"
         >
           <ul className="divide-y text-sm">
-            {view.data.changes.map(c => (
-              <li key={c.id} className="py-3">
-                <Chip tone={TONE[c.status] ?? 'neutral'}>
-                  {WORDS[c.status] ?? c.status}
-                </Chip>
-                {c.version !== null && c.version !== undefined && (
-                  <span className="ml-2 text-xs">Version {c.version}</span>
-                )}
-                <div className="mt-1 wrap-anywhere">
-                  <b>
-                    {c.emergency
-                      ? 'Emergency switch-off'
-                      : c.enabled
-                        ? 'Turn on'
-                        : 'Turn off'}
-                  </b>{' '}
-                  · {listLabel(c.listFile)} · {roleWords(c.roles)}
-                </div>
-                <div className="mt-1">{c.reason}</div>
-                <div className="text-xs text-muted-foreground">
-                  {c.emergency ? 'Turned off' : 'Proposed'} {fmtD(c.proposedAt)}{' '}
-                  by {c.proposedByName ?? c.proposedBy}
-                  {c.evidenceId ? ' · rests on stored evidence' : ''}
-                  {c.decisionNote ? ` · Note: ${c.decisionNote}` : ''}
-                </div>
-                {c.status === 'proposed' &&
-                  has('second_look:configure') &&
-                  c.proposedBy !== mine && (
-                    <AreaField
-                      label="Note for your decision"
-                      hint="At least 10 characters."
-                      rows={2}
-                      className="mt-2 max-w-xl"
-                      value={notes[c.id] ?? ''}
-                      onChange={e =>
-                        setNotes({...notes, [c.id]: e.target.value})
-                      }
-                    />
+            {view.data.changes
+              .filter(c => (c.elementCode ?? '') === elementCode)
+              .map(c => (
+                <li key={c.id} className="py-3">
+                  <Chip tone={TONE[c.status] ?? 'neutral'}>
+                    {WORDS[c.status] ?? c.status}
+                  </Chip>
+                  {c.version !== null && c.version !== undefined && (
+                    <span className="ml-2 text-xs">Version {c.version}</span>
                   )}
-                <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-1 wrap-anywhere">
+                    <b>
+                      {c.emergency
+                        ? 'Emergency switch-off'
+                        : c.enabled
+                          ? 'Turn on'
+                          : 'Turn off'}
+                    </b>{' '}
+                    · {listLabel(c.listFile)} · {roleWords(c.roles)}
+                  </div>
+                  <div className="mt-1">{c.reason}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {c.emergency ? 'Turned off' : 'Proposed'}{' '}
+                    {fmtD(c.proposedAt)} by {c.proposedByName ?? c.proposedBy}
+                    {c.evidenceId ? ' · rests on stored evidence' : ''}
+                    {c.decisionNote ? ` · Note: ${c.decisionNote}` : ''}
+                  </div>
                   {c.status === 'proposed' &&
+                    isDirector &&
                     (c.proposedBy !== mine ||
                       S.me?.softwareOwner?.soloApproval) && (
-                      <>
-                        <Button size="sm" onClick={() => void decide(c, true)}>
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void decide(c, false)}
-                        >
-                          Reject
-                        </Button>
-                      </>
+                      <AreaField
+                        label="Note for your decision"
+                        hint="At least 10 characters."
+                        rows={2}
+                        className="mt-2 max-w-xl"
+                        value={notes[c.id] ?? ''}
+                        onChange={e =>
+                          setNotes({...notes, [c.id]: e.target.value})
+                        }
+                      />
                     )}
-                  {c.status === 'proposed' && c.proposedBy === mine && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void withdraw(c)}
-                    >
-                      Withdraw
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {c.status === 'proposed' &&
+                      isDirector &&
+                      (c.proposedBy !== mine ||
+                        S.me?.softwareOwner?.soloApproval) && (
+                        <>
+                          <Button
+                            size="sm"
+                            onClick={() => void decide(c, true)}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void decide(c, false)}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      )}
+                    {c.status === 'proposed' && c.proposedBy === mine && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void withdraw(c)}
+                      >
+                        Withdraw
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
           </ul>
         </Panel>
       )}
@@ -1355,9 +1403,14 @@ function SettingsTab({
           hint="Back-test and fairness results for each rule list that was scored."
         >
           <ul className="divide-y">
-            {ev.data.map(e => (
-              <EvidenceCard key={e.id} e={e} />
-            ))}
+            {ev.data
+              .filter(
+                e =>
+                  (lists.data?.elementScopes[e.listFile] ?? '') === elementCode,
+              )
+              .map(e => (
+                <EvidenceCard key={e.id} e={e} />
+              ))}
           </ul>
         </Panel>
       )}
@@ -1368,7 +1421,7 @@ function SettingsTab({
 function TrainingTab({
   onUseCandidate,
 }: {
-  onUseCandidate: (run: TrainingRun) => void;
+  onUseCandidate: (run: CandidateReview) => void;
 }) {
   const runs = useApi<TrainingRun[]>('/api/second-look/training');
   const [busy, setBusy] = useState(false);
@@ -1380,11 +1433,18 @@ function TrainingTab({
         '/api/second-look/training',
         {},
       );
-      toast.success(
-        result.status === 'no_result'
-          ? 'Training stopped safely; no candidate was created.'
-          : 'Candidate and held-out evaluation are ready.',
-      );
+      if (result.status === 'evidence_failed')
+        toast.error(
+          result.candidateFile
+            ? 'Candidate saved, but its evidence did not pass. It is not active.'
+            : 'Training saved as failed; no general candidate was published or activated.',
+        );
+      else
+        toast.success(
+          result.status === 'no_result'
+            ? 'General model returned no candidate. Review the separate element outcomes.'
+            : 'Candidate and held-out evaluation are ready; nothing was activated.',
+        );
       void runs.reload();
     } catch (e) {
       err(e);
@@ -1418,19 +1478,24 @@ function TrainingTab({
           <Panel
             key={run.id}
             title={
-              run.status === 'no_result'
-                ? 'No candidate created'
-                : `Candidate ${run.candidateFile ?? ''}`
+              !run.candidateFile
+                ? run.status === 'evidence_failed'
+                  ? 'Training failed; no candidate published'
+                  : 'No candidate created'
+                : 'General model candidate'
             }
-            hint={`${fmtD(run.createdAt)} · ${run.status === 'candidate' ? 'Not active' : run.status === 'evidence_failed' ? 'Evidence could not be prepared' : 'No result'}`}
+            hint={`${fmtD(run.createdAt)} · ${run.status === 'candidate' ? 'Not active' : run.status === 'evidence_failed' ? 'Evidence failed; not active' : 'No result'}`}
           >
-            {run.status === 'no_result' ? (
+            {!run.candidateFile ? (
               <Banner tone="warn">
                 {run.noResultReason ??
                   'The available reviews did not support a reliable candidate.'}
               </Banner>
             ) : (
               <div className="space-y-3">
+                <p className="break-all text-xs font-mono">
+                  {run.candidateFile}
+                </p>
                 <p className="text-sm">
                   Training: {run.training.nCases} cases ({run.training.nErrors}{' '}
                   errors) in {run.training.year.join(', ') || 'no years'}.
@@ -1490,7 +1555,15 @@ function TrainingTab({
                   <Banner tone="warn">{run.evidenceFailure}</Banner>
                 )}
                 {run.evidencePassed && run.candidateFile && run.evidenceId && (
-                  <Button onClick={() => onUseCandidate(run)}>
+                  <Button
+                    onClick={() =>
+                      onUseCandidate({
+                        id: run.id,
+                        candidateFile: run.candidateFile!,
+                        evidenceId: run.evidenceId!,
+                      })
+                    }
+                  >
                     Review in settings
                   </Button>
                 )}
@@ -1502,6 +1575,18 @@ function TrainingTab({
                 </p>
               </div>
             )}
+            <ElementTrainingResults
+              id={run.id}
+              results={run.elements}
+              onReview={onUseCandidate}
+            />
+            <p className="mt-3 text-sm">
+              Excluded reviews:{' '}
+              {Object.entries(run.skipped)
+                .map(([reason, n]) => `${reason.replaceAll('_', ' ')}: ${n}`)
+                .join('; ')}
+              .
+            </p>
             <details className="mt-3 rounded border p-3">
               <summary className="min-h-11 cursor-pointer py-2 font-semibold">
                 Reproducibility fingerprints
@@ -1560,14 +1645,12 @@ export default function SecondLookList() {
     has('second_look:run');
   const mayGovern = has('second_look:configure') || has('second_look:read');
   const mayTrain = has('second_look:train') || has('second_look:configure');
-  const [trainingPreset, setTrainingPreset] = useState<{
-    id: string;
-    candidateFile: string;
-    evidenceId: string;
-  } | null>(null);
+  const [trainingPreset, setTrainingPreset] = useState<CandidateReview | null>(
+    null,
+  );
   const [tab, setTab] = useUrlTab(mayWork ? 'work' : 'settings', [
     ...(mayWork ? ['work'] : []),
-    ...(mayGovern ? ['settings'] : []),
+    ...(mayGovern ? ['settings', 'monitoring'] : []),
     ...(mayTrain ? ['training'] : []),
   ]);
   return (
@@ -1584,6 +1667,9 @@ export default function SecondLookList() {
           )}
           {mayTrain && (
             <TabsTrigger value="training">Model training</TabsTrigger>
+          )}
+          {mayGovern && (
+            <TabsTrigger value="monitoring">Model monitoring</TabsTrigger>
           )}
         </TabsList>
         {mayWork && (
@@ -1605,10 +1691,16 @@ export default function SecondLookList() {
                   id: run.id,
                   candidateFile: run.candidateFile,
                   evidenceId: run.evidenceId,
+                  elementCode: run.elementCode,
                 });
                 setTab('settings');
               }}
             />
+          </TabsContent>
+        )}
+        {mayGovern && (
+          <TabsContent value="monitoring">
+            <ModelMonitoring />
           </TabsContent>
         )}
       </Tabs>
