@@ -56,16 +56,18 @@ test('QC Director training tab is reachable and responsive', async t => {
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.goto(BASE_URL + '/#/second-look');
     const trainingTab = page.getByRole('tab', {name: 'Model training'});
-    await trainingTab.waitFor({timeout: 30_000}).catch(async error => {
-      await page.screenshot({path: `${out}/training-unavailable.png`});
-      throw new Error(
-        JSON.stringify({
-          message: error.message,
-          pageErrors,
-          screen: await page.locator('body').innerText(),
-        }),
-      );
-    });
+    await trainingTab
+      .waitFor({timeout: 30_000})
+      .catch(async (error: unknown) => {
+        await page.screenshot({path: `${out}/training-unavailable.png`});
+        throw new Error(
+          JSON.stringify({
+            message: error instanceof Error ? error.message : String(error),
+            pageErrors,
+            screen: await page.locator('body').innerText(),
+          }),
+        );
+      });
     const sessionBefore = await page.evaluate(async () => {
       const response = await fetch('/api/auth/me');
       const me = (await response.json()) as {

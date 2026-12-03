@@ -99,7 +99,7 @@ export function predictiveReviewRows(year: number, frozenAt?: string) {
         item8: code ? 2 : 1,
         cents: code ? 20000 : 0,
         frozen_at: frozenAt ?? `${year}-08-01T12:00:00Z`,
-        data: JSON.stringify({
+        data: {
           face: {program: 'SNAP', hh},
           ew: {
             hh,
@@ -129,7 +129,7 @@ export function predictiveReviewRows(year: number, frozenAt?: string) {
           },
           authorized: {cents: 30000, restoredCents: 0, source: 'intake'},
           findings: code ? [{elem: code, amount: 20000}] : [],
-        }),
+        },
       };
     }),
   );
@@ -140,7 +140,7 @@ export async function storePredictiveReviewRows(
   rows: ReturnType<typeof predictiveReviewRows>,
   stage: 'cleared' | 'released' = 'cleared',
 ) {
-  calc(JSON.parse(rows[0].data).ew, e.qc.context(rows[0].month));
+  calc(rows[0].data.ew, e.qc.context(rows[0].month));
   await e.db.transaction(async tx => {
     await tx.query(
       `INSERT INTO cases (id,agency_id,review_no,case_number,case_type,sample_month,office,stage,disposition,item8,error_amount,due_date,data,created_at)

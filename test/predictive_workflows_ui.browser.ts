@@ -18,6 +18,7 @@ import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {storePredictiveReviews} from './predictive_review_fixture.js';
 import {storeForecastHistory} from './predictive_forecast_fixture.js';
 import {attachApplication} from './browser_transport.js';
+import type {TrainingRun} from '../server/domain/second_look_training.js';
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 const out = 'generated-artifacts/reports/predictive-workflows';
 
@@ -82,7 +83,9 @@ test('owner trains, reviews evidence, rejects, approves and switches off an elem
     await page
       .getByRole('button', {name: 'Request training', exact: true})
       .click();
-    const run = await (await response).json();
+    const trainingResponse = await response;
+    assert.equal(trainingResponse.status(), 200);
+    const run = (await trainingResponse.json()) as TrainingRun;
     assert.equal(run.status, 'candidate');
     const disclosure = page
       .locator('summary')
