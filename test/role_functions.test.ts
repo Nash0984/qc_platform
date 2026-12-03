@@ -46,7 +46,9 @@ test('QA lead is an agency-mapped function restricted to roles with QA authority
   cfg.roleFunctions.qaLead = ['trainer'];
   assert.ok(
     validateInvariants(cfg).some(problem =>
-      problem.includes('roleFunctions.qaLead role trainer must hold sample:manage'),
+      problem.includes(
+        'roleFunctions.qaLead role trainer must hold sample:manage',
+      ),
     ),
   );
 });
@@ -65,9 +67,8 @@ test('the signed-in session reports job functions separately from permissions', 
     name: 'Test QC director',
     roles: ['qc_director'],
   });
-  const leadMe = (
-    await w.call(await lead.signIn(), 'GET', '/api/auth/me')
-  ).json as {jobFunctions: string[]; permissions: string[]};
+  const leadMe = (await w.call(await lead.signIn(), 'GET', '/api/auth/me'))
+    .json as {jobFunctions: string[]; permissions: string[]};
   const directorMe = (
     await w.call(await permissionOnly.signIn(), 'GET', '/api/auth/me')
   ).json as {jobFunctions: string[]; permissions: string[]};

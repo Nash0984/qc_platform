@@ -592,7 +592,13 @@ function registerFeatureRoutes(
       secondLookDir,
     ),
     listDir: secondLookDir,
-    monitoring: new ModelMonitoringService(d.db, d.cfg, audit, alertSvc, secondLookDir),
+    monitoring: new ModelMonitoringService(
+      d.db,
+      d.cfg,
+      audit,
+      alertSvc,
+      secondLookDir,
+    ),
     principalOf,
   });
   registerPreApprovalRoutes(app, {svc: c.preApproval, principalOf});
