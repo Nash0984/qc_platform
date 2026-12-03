@@ -63,6 +63,7 @@ const TRIGGER: Record<string, string> = {
     'Days left before case records are due to the Regional Office',
   qa_flag_list: 'The daily list of flagged cases is ready',
   manual_changed: 'A policy manual edition or memo is new or changed',
+  ai_governance_action: 'An AI governance action needs attention',
 };
 /** Error-rate lines are typed as percents; the server keeps tenths of a percent. */
 const isPct = (t: string) =>
@@ -89,6 +90,8 @@ const WHO: Record<string, string> = {
   owner: 'The person who owns the plan or correction',
   qa_lead: 'QA leads (who manage the QA sample)',
   decider: 'Directors who decide rule changes',
+  ai_governance_reviewer: 'AI governance reviewers',
+  ai_governance_decider: 'AI governance decision-makers',
 };
 /** Email can be chosen only once the agency has connected an email service. */
 const useEmailReady = () => {
@@ -210,7 +213,9 @@ function Inbox() {
                         ? 'Hearing'
                         : a.subjectKind === 'dispute'
                           ? 'Arbitration'
-                          : 'Case'}{' '}
+                          : a.subjectKind === 'ai_governance'
+                            ? 'AI governance'
+                            : 'Case'}{' '}
                 {a.caseRef} · raised {fmtD(a.createdAt)}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -378,6 +383,12 @@ function Rules() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const needsN = needsNumber(f.trigger);
+  const governanceTrigger = f.trigger === 'ai_governance_action';
+  const recipientOptions = Object.entries(WHO).filter(([key]) =>
+    governanceTrigger
+      ? key.startsWith('ai_governance_')
+      : !key.startsWith('ai_governance_'),
+  );
   const tog = (k: 'recipients' | 'channels', v: string) =>
     setF({
       ...f,
@@ -513,7 +524,19 @@ function Rules() {
               className="max-w-md"
               label="Send an alert when"
               value={f.trigger}
-              onChange={v => setF({...f, trigger: v || 'days_to_deadline'})}
+              onChange={v => {
+                const trigger = v || 'days_to_deadline';
+                setF({
+                  ...f,
+                  trigger,
+                  recipients:
+                    trigger === 'ai_governance_action'
+                      ? ['ai_governance_reviewer']
+                      : f.trigger === 'ai_governance_action'
+                        ? ['reviewer']
+                        : f.recipients,
+                });
+              }}
               options={Object.entries(TRIGGER).map(([value, label]) => ({
                 value,
                 label,
@@ -540,7 +563,7 @@ function Rules() {
               id={chk.id('who')}
               error={chk.err('who')}
             >
-              {Object.entries(WHO).map(([k, l]) => (
+              {recipientOptions.map(([k, l]) => (
                 <CheckRow
                   key={k}
                   label={l}

@@ -42,6 +42,7 @@ const Trigger = z.enum([
   'qa_flag_list',
   'training_refresher',
   'model_accuracy',
+  'ai_governance_action',
   'dispute_arbitration_due',
   'regional_records_due',
 ]);
@@ -53,6 +54,12 @@ const Recipient = z.enum([
   'manager',
   'decider',
   'qa_lead',
+  'ai_governance_reviewer',
+  'ai_governance_decider',
+]);
+const AI_GOVERNANCE_RECIPIENTS = new Set([
+  'ai_governance_reviewer',
+  'ai_governance_decider',
 ]);
 /** Triggers that need a number from the State: days for a deadline or a due date, tenths of a percent for an error rate (60 means 6.0%). */
 const NEEDS_THRESHOLD: readonly string[] = [
@@ -89,6 +96,7 @@ interface Subject {
     | 'qa_list'
     | 'training'
     | 'model'
+    | 'ai_governance'
     | 'dispute';
 }
 /** The office rates the system reads for the rate alerts. */
@@ -121,7 +129,31 @@ export const RuleSchema = z
   .refine(
     r => !NEEDS_THRESHOLD.includes(r.trigger) || r.threshold !== null,
     'This trigger needs a threshold',
-  );
+  )
+  .superRefine((rule, ctx) => {
+    const governanceRecipients = rule.recipients.filter(recipient =>
+      AI_GOVERNANCE_RECIPIENTS.has(recipient),
+    );
+    if (
+      rule.trigger === 'ai_governance_action' &&
+      governanceRecipients.length === 0
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['recipients'],
+        message:
+          'AI governance alerts must go to an authorized reviewer or decision-maker',
+      });
+    if (
+      rule.trigger !== 'ai_governance_action' &&
+      governanceRecipients.length > 0
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['recipients'],
+        message: 'AI governance recipients require the AI governance trigger',
+      });
+  });
 
 const SNOOZE_MAX_HOURS = 72;
 
@@ -250,6 +282,7 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
+        | 'ai_governance_action'
         | 'dispute_arbitration_due'
         | 'regional_records_due';
       threshold: number | null;
@@ -328,9 +361,39 @@ export class AlertService {
     }
     if (role === 'qa_lead')
       return this.idsInRoles(this.cfg.roleFunctions.qaLead);
+    if (role === 'ai_governance_reviewer')
+      return this.governanceIdsWith('ai_governance:review');
+    if (role === 'ai_governance_decider')
+      return this.governanceIdsWith('ai_governance:decide');
     if (role === 'decider')
       return this.idsInRole(this.policy.gate('HG-7').requiredRole);
     return this.idsWith('alert:manager');
+  }
+  /** Only active human users in agency-configured governance roles with alert inbox access can receive these alerts. */
+  private async governanceIdsWith(permission: string): Promise<string[]> {
+    const roleIds = Object.entries(this.cfg.roles)
+      .filter(
+        ([, role]) =>
+          role.kind === 'human' &&
+          role.permissions.includes(permission) &&
+          role.permissions.includes('alert:own'),
+      )
+      .map(([id]) => id);
+    if (!roleIds.length) return [];
+    const rows = await q<{id: string}>(
+      this.db,
+      "SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.agency_id=$1 AND u.kind='human' AND u.status='active' AND ur.role_id = ANY($2)",
+      [this.cfg.agencyId, roleIds],
+    );
+    return rows.map(row => row.id);
+  }
+  private async governanceRecipientIds(): Promise<string[]> {
+    return [
+      ...new Set([
+        ...(await this.governanceIdsWith('ai_governance:review')),
+        ...(await this.governanceIdsWith('ai_governance:decide')),
+      ]),
+    ];
   }
   private async idsWith(permission: string): Promise<string[]> {
     const roleIds = Object.entries(this.cfg.roles)
@@ -400,7 +463,13 @@ export class AlertService {
   ): Promise<number> {
     let created = 0;
     const allRecipients = new Set<string>();
-    for (const role of rule.recipients) {
+    const recipients =
+      subject.kind === 'ai_governance'
+        ? rule.recipients.filter(recipient =>
+            AI_GOVERNANCE_RECIPIENTS.has(recipient),
+          )
+        : rule.recipients;
+    for (const role of recipients) {
       for (const uid of await this.recipientIds(role, who)) {
         allRecipients.add(uid);
       }
@@ -575,6 +644,7 @@ export class AlertService {
     created += await this.evaluateRegionalRecords(today);
     created += await this.evaluateQaCorrections(today);
     created += await this.evaluateOffices();
+    created += await this.evaluateAiGovernance();
     // Close alerts for cases that have been transmitted: the reason no longer applies.
     const done = await this.db.query(
       "UPDATE alerts a SET status='resolved', resolved_at=now() FROM cases c WHERE a.case_id=c.id AND a.agency_id=$1 AND a.resolved_at IS NULL AND c.transmitted_at IS NOT NULL RETURNING a.id",
@@ -586,6 +656,72 @@ export class AlertService {
     );
     created += await this.escalateOverdue(now);
     return {created, resolved: done.rows.length, woken: woke.rows.length};
+  }
+
+  /** Notify authorized governance reviewers about open feedback, incidents, and due-date reminders. */
+  async evaluateAiGovernance(): Promise<number> {
+    const rules = await q<RuleToRaise>(
+      this.db,
+      "SELECT id,name,recipients,channels FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger='ai_governance_action'",
+      [this.cfg.agencyId],
+    );
+    const events = await q<{
+      id: string;
+      name: string;
+      event_type: string;
+    }>(
+      this.db,
+      `SELECT e.id,v.name,e.event_type
+       FROM ai_governance_events e
+       JOIN LATERAL (
+         SELECT name FROM ai_governance_use_case_versions
+         WHERE agency_id=e.agency_id AND use_case_id=e.use_case_id
+         ORDER BY version DESC LIMIT 1
+       ) v ON true
+       LEFT JOIN LATERAL (
+         SELECT status FROM ai_governance_event_updates
+         WHERE agency_id=e.agency_id AND event_id=e.id
+         ORDER BY created_at DESC LIMIT 1
+       ) latest_update ON true
+       WHERE e.agency_id=$1
+         AND COALESCE(latest_update.status,'open') <> 'resolved'`,
+      [this.cfg.agencyId],
+    );
+    const eventLabel: Record<string, string> = {
+      staff_feedback: 'staff feedback',
+      incident: 'an incident',
+      adverse_impact: 'an adverse impact report',
+      review_due: 'a use-case review',
+      monitoring_due: 'scheduled monitoring',
+    };
+    let created = 0;
+    for (const rule of rules)
+      for (const event of events)
+        created += await this.openFor(
+          rule,
+          {id: event.id, ref: event.name, kind: 'ai_governance'},
+          {reviewer_id: null},
+          `AI governance ${eventLabel[event.event_type] ?? 'action'} needs attention for ${event.name}.`,
+        );
+    await this.db.query(
+      `UPDATE alerts a SET status='resolved',resolved_at=now()
+       FROM alert_rules r
+       WHERE a.agency_id=$1 AND a.rule_id=r.id
+         AND r.trigger='ai_governance_action'
+         AND a.subject_kind='ai_governance' AND a.resolved_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM ai_governance_events e
+           LEFT JOIN LATERAL (
+             SELECT status FROM ai_governance_event_updates
+             WHERE agency_id=e.agency_id AND event_id=e.id
+             ORDER BY created_at DESC LIMIT 1
+           ) latest_update ON true
+           WHERE e.agency_id=a.agency_id AND e.id=a.case_id
+             AND COALESCE(latest_update.status,'open') <> 'resolved'
+         )`,
+      [this.cfg.agencyId],
+    );
+    return created;
   }
 
   /** X-18.2: a plan due within the rule's days, or past its date, alerts its owner, the owner's supervisor and managers as the rule names. Closed and withdrawn plans never alert. */
@@ -1156,6 +1292,7 @@ export class AlertService {
         | 'qa_flag_list'
         | 'training_refresher'
         | 'model_accuracy'
+        | 'ai_governance_action'
         | 'dispute_arbitration_due'
         | 'regional_records_due';
       threshold: number | null;
@@ -1370,6 +1507,7 @@ export class AlertService {
         | 'qa_list'
         | 'training'
         | 'model'
+        | 'ai_governance'
         | 'dispute';
       recipient_id: string;
       message: string;
@@ -1389,8 +1527,11 @@ export class AlertService {
     let n = 0;
     for (const a of rows) {
       const mgrs = (
-        await this.recipientIds('manager', {reviewer_id: null})
+        a.subject_kind === 'ai_governance'
+          ? await this.governanceRecipientIds()
+          : await this.recipientIds('manager', {reviewer_id: null})
       ).filter(m => m !== a.recipient_id);
+      if (a.subject_kind === 'ai_governance' && !mgrs.length) continue;
       await this.db.query(
         "UPDATE alerts SET status='escalated', escalated_to=$2 WHERE id=$1",
         [a.id, mgrs[0] ?? null],
@@ -1471,6 +1612,7 @@ export class AlertService {
         | 'qa_list'
         | 'training'
         | 'model'
+        | 'ai_governance'
         | 'dispute';
       recipient_id: string;
       message: string;
@@ -1523,12 +1665,16 @@ export class AlertService {
   async escalate(p: Principal, id: string, note: string) {
     const a = await this.mine(p, id);
     const mgrs = (
-      await this.recipientIds('manager', {reviewer_id: null})
+      a.subject_kind === 'ai_governance'
+        ? await this.governanceRecipientIds()
+        : await this.recipientIds('manager', {reviewer_id: null})
     ).filter(m => m !== p.id);
     if (!mgrs.length)
       throw new DomainError(
         'no_manager',
-        'No manager is set up to receive escalations',
+        a.subject_kind === 'ai_governance'
+          ? 'No other authorized AI governance reviewer or decision-maker is available'
+          : 'No manager is set up to receive escalations',
         409,
       );
     await this.db.query(
@@ -1537,13 +1683,14 @@ export class AlertService {
     );
     for (const m of mgrs)
       await this.db.query(
-        "INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,'open') ON CONFLICT DO NOTHING",
+        "INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,subject_kind,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'open') ON CONFLICT DO NOTHING",
         [
           randomUUID(),
           this.cfg.agencyId,
           a.rule_id,
           a.case_id,
           a.case_ref,
+          a.subject_kind,
           m,
           `Escalated: ${a.message}`,
         ],

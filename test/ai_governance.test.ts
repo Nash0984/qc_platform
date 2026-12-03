@@ -12,6 +12,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, agencyDay} from './support.js';
 import {createTestActor} from './actor_fixture.js';
+import {AlertService} from '../server/domain/alerts.js';
 
 const useCase = (overrides: Record<string, unknown> = {}) => ({
   name: 'Policy response assistant',
@@ -175,6 +176,37 @@ test('only a separate human reviewer and authorized director can review and acce
 test('evidence links, feedback, schedules, reminders, and event updates stay agency-scoped', async () => {
   const e = await apiEnv();
   const a = await actors(e);
+  const alerts = new AlertService(e.db, e.cfg, e.audit);
+  assert.equal(
+    (
+      await e.call(a.adminSession, 'POST', '/api/alert-rules', {
+        name: 'AI governance work needs attention',
+        trigger: 'ai_governance_action',
+        threshold: null,
+        recipients: ['ai_governance_reviewer', 'ai_governance_decider'],
+        channels: ['in_app'],
+        escalateAfterHours: 1,
+      })
+    ).status,
+    200,
+  );
+  const caseReviewer = await createTestActor(e, {
+    name: 'Case reviewer without governance permissions',
+    roles: ['qc_reviewer'],
+  });
+  e.cfg.roles.qc_reviewer.permissions.push('alert:manager');
+  assert.equal(
+    (
+      await e.call(a.adminSession, 'POST', '/api/alert-rules', {
+        name: 'Governance alert with wrong recipients',
+        trigger: 'ai_governance_action',
+        threshold: null,
+        recipients: ['manager'],
+        channels: ['in_app'],
+      })
+    ).status,
+    400,
+  );
   const source = await e.call(a.directorSession, 'POST', '/api/model-sources', {
     basis: 'open_license',
     name: 'Agency-approved policy model',
@@ -238,6 +270,75 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
   const reminders = await e.aiGovernance.sweepDue(agencyDay());
   assert.equal(reminders, 2);
   assert.equal(await e.aiGovernance.sweepDue(agencyDay()), 0);
+  assert.equal((await alerts.evaluate()).created, 6);
+  assert.equal((await alerts.evaluate()).created, 0);
+
+  const alertRows = await e.db.query<{
+    recipient_id: string;
+    message: string;
+    event_type: string;
+    trigger: string;
+  }>(
+    `SELECT a.recipient_id,a.message,e.event_type,r.trigger
+     FROM alerts a
+     JOIN alert_rules r ON r.id=a.rule_id
+     JOIN ai_governance_events e ON e.id=a.case_id AND e.agency_id=a.agency_id
+     WHERE a.agency_id=$1 AND a.subject_kind='ai_governance'`,
+    [e.cfg.agencyId],
+  );
+  assert.equal(alertRows.rows.length, 6);
+  assert.deepEqual(
+    [...new Set(alertRows.rows.map(row => row.event_type))].sort(),
+    ['monitoring_due', 'review_due', 'staff_feedback'],
+  );
+  assert.ok(alertRows.rows.every(row => row.trigger === 'ai_governance_action'));
+  assert.ok(
+    alertRows.rows.every(
+      row =>
+        !row.message.includes(
+          'Staff need a clearer way to compare source records.',
+        ),
+    ),
+  );
+  assert.deepEqual(
+    [...new Set(alertRows.rows.map(row => row.recipient_id))].sort(),
+    [a.admin.id, a.director.id].sort(),
+  );
+  assert.equal(
+    alertRows.rows.some(row => row.recipient_id === caseReviewer.id),
+    false,
+  );
+  assert.equal(
+    (await e.call(a.adminSession, 'GET', '/api/alerts')).json.length,
+    3,
+  );
+  assert.equal(
+    (await e.call(a.directorSession, 'GET', '/api/alerts')).json.length,
+    3,
+  );
+  assert.equal(
+    alertRows.rows.some(row => row.recipient_id === a.staff.id),
+    false,
+  );
+  assert.equal(
+    (
+      await alerts.evaluate(new Date(Date.now() + 2 * 60 * 60_000))
+    ).created,
+    0,
+  );
+  const directorInbox = await e.call(a.directorSession, 'GET', '/api/alerts');
+  const manualEscalation = await e.call(
+    a.directorSession,
+    'POST',
+    `/api/alerts/${directorInbox.json[0].id}/escalate`,
+    {note: 'Route this open governance item to another reviewer.'},
+  );
+  assert.equal(manualEscalation.status, 200);
+  const escalationTarget = await e.db.query<{escalated_to: string}>(
+    'SELECT escalated_to FROM alerts WHERE id=$1',
+    [directorInbox.json[0].id],
+  );
+  assert.equal(escalationTarget.rows[0].escalated_to, a.admin.id);
 
   const queue = await e.call(a.staffSession, 'GET', '/api/ai-governance/action-queue');
   assert.equal(queue.status, 200);
@@ -265,6 +366,14 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
   assert.equal(update.status, 200);
   const after = await e.call(a.staffSession, 'GET', `/api/ai-governance/${id}`);
   assert.equal(after.json.events.find((event: {id: string}) => event.id === feedback.json.id).status, 'resolved');
+  assert.equal(await alerts.evaluateAiGovernance(), 0);
+  const resolvedFeedbackAlerts = await e.db.query<{count: number}>(
+    `SELECT count(*)::int AS count FROM alerts
+     WHERE agency_id=$1 AND subject_kind='ai_governance' AND case_id=$2
+       AND resolved_at IS NOT NULL`,
+    [e.cfg.agencyId, feedback.json.id],
+  );
+  assert.equal(resolvedFeedbackAlerts.rows[0].count, 2);
   const remaining = await e.call(a.staffSession, 'GET', '/api/ai-governance/action-queue');
   assert.equal(remaining.json.length, 2);
 });
