@@ -1,0 +1,18 @@
+diff --git a/artifacts/personal-portfolio/src/pages/tools.tsx b/artifacts/personal-portfolio/src/pages/tools.tsx
+--- a/artifacts/personal-portfolio/src/pages/tools.tsx
++++ b/artifacts/personal-portfolio/src/pages/tools.tsx
+@@ -6,7 +6,7 @@
+ const VIDEO = `${import.meta.env.BASE_URL}videos/snap-quality-control-review.mp4`;
+ const POSTER = `${import.meta.env.BASE_URL}videos/snap-quality-control-review-poster.jpg`;
+ const POLICY_MANUAL = 'https://tax-benefits-policy-system.onrender.com';
+-const QC_PLATFORM = 'https://snap-review.appliedpolicysystems.com';
++const QC_PLATFORM = 'https://qc.appliedpolicysystems.com';
+ 
+ const IN_BROWSER = 'Runs in your browser. Nothing you type is sent.';
+ const OWN_SITE = 'Opens on its own site, on a free host.';
+diff --git a/artifacts/personal-portfolio/tests/copy-voice.test.mjs b/artifacts/personal-portfolio/tests/copy-voice.test.mjs
+--- a/artifacts/personal-portfolio/tests/copy-voice.test.mjs
++++ b/artifacts/personal-portfolio/tests/copy-voice.test.mjs
+@@ -204 +204 @@
+-  assert.match(tools, /const QC_PLATFORM = 'https:\/\/snap-review\.appliedpolicysystems\.com';/);
++  assert.match(tools, /const QC_PLATFORM = 'https:\/\/qc\.appliedpolicysystems\.com';/);

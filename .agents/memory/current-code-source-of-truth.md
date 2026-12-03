@@ -1,7 +1,13 @@
 ---
-name: Current code is source of truth
-description: Reconcile repository documentation and snapshots with the checked-out implementation and runtime.
+name: GitHub main authority and evidence verification
+description: GitHub main is authoritative for qc_platform; verify local code, deployments, and documentation against it.
 ---
+
+For `qc_platform`, main on GitHub is the source of truth.
+
+**Why:** The owner explicitly repeated this instruction after the Replit checkout was found to differ from GitHub main.
+
+**How to apply:** Verify the exact GitHub main revision when aligning application versions. A differing Replit checkout is not the authoritative version.
 
 Do not assume repository documentation, imported-project snapshots, readiness assessments, parity tables, or previous conversation summaries describe the current implementation. The user explicitly says the gaps in older reports are stale. Inspect the checked-out code, tests, configuration, and runtime behavior before repeating any gap or readiness claim; treat written docs as historical context to verify, and call out discrepancies.
 
