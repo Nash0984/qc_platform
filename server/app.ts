@@ -72,6 +72,8 @@ import {AssuranceService} from './domain/assurance.js';
 import {NotificationService} from './domain/notify/service.js';
 import {AlertService} from './domain/alerts.js';
 import {ModelMonitoringService} from './domain/model_monitoring.js';
+import {AiGovernanceService} from './domain/ai_governance.js';
+import {registerAiGovernanceRoutes} from './routes/ai_governance.js';
 import {LanguageAccessService} from './domain/language_access.js';
 import {registerLanguageAccessRoutes} from './routes/language_access.js';
 import {PublicGlossaryService} from './domain/public_glossary.js';
@@ -378,6 +380,19 @@ async function createCoreServices(d: Deps) {
   );
   const trainingSvc = new TrainingService(d.db, d.cfg, audit, alertSvc);
   const secondLookDir = d.secondLookDir ?? agencySecondLookDir(d.cfg.agencyId);
+  const secondLookMonitoring = new ModelMonitoringService(
+    d.db,
+    d.cfg,
+    audit,
+    alertSvc,
+    secondLookDir,
+  );
+  const aiGovernance = new AiGovernanceService(
+    d.db,
+    d.cfg,
+    audit,
+    secondLookMonitoring,
+  );
   const preApproval = new PreApprovalService(
     d.db,
     d.cfg,
@@ -405,6 +420,7 @@ async function createCoreServices(d: Deps) {
     qaFlags,
     trainingSvc,
     preApproval,
+    aiGovernance,
     documentScans: () => docSvc.processPendingScans(),
   });
 
@@ -472,6 +488,7 @@ async function createCoreServices(d: Deps) {
     svc: new ModelSourceService(d.db, d.cfg, audit),
     principalOf,
   });
+  registerAiGovernanceRoutes(app, {svc: aiGovernance, principalOf});
   registerNotificationRoutes(app, {svc: notifySvc, principalOf});
   registerAlertRoutes(app, {svc: alertSvc, principalOf});
   const langSvc = new LanguageAccessService(d.db, d.cfg, audit);
@@ -512,6 +529,8 @@ async function createCoreServices(d: Deps) {
     qaFlags,
     trainingSvc,
     preApproval,
+    aiGovernance,
+    secondLookMonitoring,
     secondLookDir,
     watch,
     dictSvc,
@@ -534,6 +553,8 @@ function registerFeatureRoutes(
     alertSvc,
     qaFlags,
     secondLookDir,
+    aiGovernance,
+    secondLookMonitoring,
     docSvc,
   } = c;
   const ieeRegistry = new MappingRegistry(d.db, d.cfg, audit),
@@ -594,13 +615,7 @@ function registerFeatureRoutes(
       secondLookDir,
     ),
     listDir: secondLookDir,
-    monitoring: new ModelMonitoringService(
-      d.db,
-      d.cfg,
-      audit,
-      alertSvc,
-      secondLookDir,
-    ),
+    monitoring: secondLookMonitoring,
     principalOf,
   });
   registerPreApprovalRoutes(app, {svc: c.preApproval, principalOf});
@@ -759,13 +774,38 @@ export async function buildApp(d: Deps): Promise<{
   disputes: DisputeService;
   bg: BreakGlassService;
   access: AccessSettingsService;
+  aiGovernance: AiGovernanceService;
   watch: AccountWatch;
   docSvc: DocumentService;
 }> {
   const core = await createCoreServices(d);
   registerFeatureRoutes(d, core);
-  const {app, audit, auth, svc, qc, disputes, bg, access, watch, docSvc} = core;
+  const {
+    app,
+    audit,
+    auth,
+    svc,
+    qc,
+    disputes,
+    bg,
+    access,
+    aiGovernance,
+    watch,
+    docSvc,
+  } = core;
   await registerApiDocsRoutes(app, d.cfg, d.baseUrl);
   await registerWebRoutes(app, d.webRoot);
-  return {app, audit, auth, svc, qc, disputes, bg, access, watch, docSvc};
+  return {
+    app,
+    audit,
+    auth,
+    svc,
+    qc,
+    disputes,
+    bg,
+    access,
+    aiGovernance,
+    watch,
+    docSvc,
+  };
 }

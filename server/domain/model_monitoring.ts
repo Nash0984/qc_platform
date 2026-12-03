@@ -6,8 +6,8 @@
  * @module domain/model_monitoring
  * @see X-16.2; docs/SECOND_LOOK_DESIGN.md; HG-10
  * @remarks
- * Data handled: counts of flagged cases with a final QC result per sample month and rates only; no case content, names or amounts. Writes alerts and one audit entry per check.
- * Access: `second_look:read` or `second_look:configure` to view; `second_look:configure` to run the check and raise alerts (human only).
+ * Data handled: aggregate QC model-monitoring counts, rates, and evidence references only; no case content, names, or amounts.
+ * Access: `second_look:read` or `second_look:configure` to view; `second_look:configure` to run the check; ai_governance:read, ai_governance:manage, ai_governance:review, ai_governance:decide, and ai_governance:feedback may view aggregate evidence. Human actions raise alerts and are audited.
  */
 import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
@@ -308,6 +308,28 @@ export class ModelMonitoringService {
         p,
         'second_look.monitoring.read',
         'no permission to read extra check monitoring',
+      );
+    return this.report();
+  }
+
+  /** Governance can read the same aggregate monitoring evidence without receiving case-level records. */
+  async viewForGovernance(
+    p: Principal,
+  ): Promise<Omit<MonitoringReport, 'alertsRaised'>> {
+    if (
+      p.kind !== 'human' ||
+      !this.policy.hasAny(p, [
+        'ai_governance:read',
+        'ai_governance:manage',
+        'ai_governance:review',
+        'ai_governance:decide',
+        'ai_governance:feedback',
+      ])
+    )
+      return this.deny(
+        p,
+        'ai_governance.model_monitoring.view',
+        'no permission to view governance evidence',
       );
     return this.report();
   }

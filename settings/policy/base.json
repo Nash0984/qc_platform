@@ -179,6 +179,11 @@
         "second_look:run",
         "second_look:read",
         "second_look:train",
+        "ai_governance:read",
+        "ai_governance:manage",
+        "ai_governance:review",
+        "ai_governance:decide",
+        "ai_governance:feedback",
         "iee:load",
         "iee:read",
         "wage:load"
@@ -190,7 +195,8 @@
           "results",
           "corrective-actions",
           "transmittal",
-          "cases"
+          "cases",
+          "ai-governance"
         ]
       },
       "duties": [
@@ -219,11 +225,13 @@
         "ca:read",
         "ca:write",
         "second_look:read",
+        "ai_governance:read",
+        "ai_governance:feedback",
         "iee:read"
       ],
       "menu": {
         "start": "policy",
-        "main": ["rules", "manual", "chat"]
+        "main": ["rules", "manual", "chat", "ai-governance"]
       },
       "duties": [
         {
@@ -347,6 +355,10 @@
         "access:read",
         "breakglass:request",
         "second_look:configure",
+        "ai_governance:read",
+        "ai_governance:manage",
+        "ai_governance:review",
+        "ai_governance:feedback",
         "iee:configure"
       ],
       "duties": [

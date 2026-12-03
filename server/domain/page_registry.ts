@@ -6,7 +6,7 @@
  * @module domain/page_registry
  * @remarks
  * Data handled: none - page names and ability names only.
- * Access: pagesFor() runs for the signed-in user inside /api/auth/me. The server still checks the same abilities on every data route. The registry names these abilities: case:read:assigned, case:read:unit, case:read:state, case:read:all, case:read:transmitted, case:work:assigned, preapproval:read, case:clear, alert:own, alert:admin, letter:send, letter:edit, letter:approve, case:read:assigned, config:read, param:propose, hearing:manage, hearing:decide, language:manage, call:handle, transmit:create, dispute:respond, dispute:decide, sample:manage, finding:read:own, finding:read:team, doc:requirements:approve, audit:work:assigned, analytics:read:state, analytics:read:office, analytics:read:unit, ca:read, coaching:read:unit, coaching:read:state, user:admin, case:assign, audit:read, iee:read, iee:configure, second_look:work, second_look:read, second_look:run, second_look:configure, access:read, assurance:read, access:notices, breakglass:request, breakglass:approve, ops:read, ops:manage.
+ * Access: pagesFor() runs for the signed-in user inside /api/auth/me. The server still checks the same abilities on every data route. The registry names these abilities: case:read:assigned, case:read:unit, case:read:state, case:read:all, case:read:transmitted, case:work:assigned, preapproval:read, case:clear, alert:own, alert:admin, letter:send, letter:edit, letter:approve, case:read:assigned, config:read, param:propose, hearing:manage, hearing:decide, language:manage, call:handle, transmit:create, dispute:respond, dispute:decide, sample:manage, finding:read:own, finding:read:team, doc:requirements:approve, audit:work:assigned, analytics:read:state, analytics:read:office, analytics:read:unit, ca:read, coaching:read:unit, coaching:read:state, user:admin, case:assign, audit:read, iee:read, iee:configure, second_look:work, second_look:read, second_look:run, second_look:configure, ai_governance:read, ai_governance:manage, ai_governance:review, ai_governance:decide, ai_governance:feedback, access:read, assurance:read, access:notices, breakglass:request, breakglass:approve, ops:read, ops:manage.
  * Mailroom access requires mailroom:work or mailroom:configure.
  */
 
@@ -300,6 +300,18 @@ export const PAGES: readonly Page[] = [
       'second_look:read',
       'second_look:run',
       'second_look:configure',
+    ),
+  },
+  {
+    key: 'ai-governance',
+    label: 'AI governance',
+    group: 'Administration',
+    rule: any(
+      'ai_governance:read',
+      'ai_governance:manage',
+      'ai_governance:review',
+      'ai_governance:decide',
+      'ai_governance:feedback',
     ),
   },
   {
