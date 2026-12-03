@@ -42,3 +42,9 @@ Keep the hosted deployment's retained agency identity when aligning its presenta
 **Why:** The owner authorized correcting the hosted setup while explicitly preserving existing data. Shared product code and role policy do not require the Replit and hosted databases to share account identities or historical agency identifiers.
 
 **How to apply:** Use an explicit deployment configuration for the actual platform, preserve stored identifiers and audit history, and establish the owner's chosen account through trusted operator setup rather than copying local credentials.
+
+Render environment changes saved through its API do not activate in an already-started deployment. A service restart also retains the running deployment's environment.
+
+**Why:** The source deployment completed successfully while still serving the previous agency settings. Render's deployment documentation confirms that restart preserves the existing environment, unlike a new deployment.
+
+**How to apply:** After saving a selector change, activate it with a new deployment and verify the actual public configuration on both domains. Do not equate the saved provider setting or a successful source deployment with activation.
