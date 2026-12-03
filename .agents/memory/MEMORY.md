@@ -9,7 +9,7 @@
 - [Benefits access](benefits-access.md) — Preserve a usable human path; do not turn missing evidence or automation uncertainty into adverse outcomes.
 - [Living policy manual](manual-experience.md) — Manual/chat policy facts and citations must come from the shared neurosymbolic engine; this is the core competitive advantage.
 - [Public glossary boundary](public-glossary-boundary.md) — Share approved vocabulary, not staff inventory entries, even when the underlying policy is public.
-- [Current code is source of truth](current-code-source-of-truth.md) — Verify repository docs and snapshots against checked-out code and runtime before relying on them.
+- [GitHub main authority](current-code-source-of-truth.md) — GitHub main is the source of truth for qc_platform; verify local code, deployments, and documentation against it.
 - [Capture and delivery budgets](connector-capture-budget.md) — Persist connector pages promptly; deliver archives exceeding the Library's 100 MiB file limit as verified byte parts.
 - [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings when a second saved account cannot coexist.
 - [Source review evidence](source-review-evidence.md) — Verify model citations, counts and one-to-one coverage mechanically; read actual behavior before accepting classifications.
@@ -34,4 +34,7 @@
 - [Tenant design systems](tenant-design-systems.md) — Agencies choose their own design package; the broader portfolio collection is not assumed to be installed.
 - [Integrated policy manual and chat target](qc-policy-manual-chat-target.md) — The owner requires modern, technically strong manual/chat and an aspirational edge over Anthropic and Code for America.
 - [White-label product purpose](white-label-product-purpose.md) — Turn the owner's public-benefit expertise into configurable software agencies can use across their real requirements.
+- [Safe date validation](date-validation.md) — Guard date conversion before ISO formatting so malformed input produces validation errors, not server failures.
+- [GitHub write ordering](github-connector-write-order.md) — Serialize cross-repository writes; inspect actual remote state before retrying partial failures.
+- [Cloudflare build-log completeness](cloudflare-pages-build-logs.md) — A 1,000-line response can stop before the failure despite reporting the same total; verify the log reaches the end.
 - [Safe date validation](date-validation.md) — Guard date conversion before ISO formatting so malformed input produces validation errors, not server failures.
