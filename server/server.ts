@@ -15,6 +15,7 @@ import {openProviderFromEnv} from './domain/notify/open_providers.js';
 import {loadStateConfig} from './config.js';
 import {openDbFromEnv} from './db/client.js';
 import {loadDataKey} from './auth/crypto.js';
+import {parseRedirectHosts} from './http/primary_host_redirect.js';
 import {webRootFromEnv} from './routes/web.js';
 
 if (process.env.NODE_ENV === 'production' && !process.env.QCP_STATE) {
@@ -87,6 +88,7 @@ const {app} = await buildApp({
   cfg,
   key,
   baseUrl,
+  redirectHosts: parseRedirectHosts(process.env.REDIRECT_HOSTS),
   webRoot: webRootFromEnv(),
   logger: true,
   trustedProxies: (process.env.TRUSTED_PROXIES ?? '')
