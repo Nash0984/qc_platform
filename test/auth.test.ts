@@ -62,7 +62,8 @@ test('password policy and role conflicts are enforced', async () => {
   );
 });
 
-test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain verifies', async () => {
+test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain verifies', async t => {
+  t.mock.timers.enable({apis: ['Date'], now: Date.now()});
   const {auth, audit} = await setup();
   await auth.createUser({
     email: 'rev@x.gov',
@@ -83,8 +84,9 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
     () => auth.confirmTotpEnroll(sess, '000000', {}),
     (e: {code?: string}) => e.code === 'bad_code',
   );
+  const enrollmentCode = currentCode(en.secret);
   assert.deepEqual(
-    await auth.confirmTotpEnroll(sess, currentCode(en.secret), {}),
+    await auth.confirmTotpEnroll(sess, enrollmentCode, {}),
     {ok: true},
     'no recovery codes are issued',
   );
@@ -98,17 +100,11 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
   let p2 = (await auth.getSession(s2.token))!;
   assert.equal(p2.principal.aal, 1);
   await assert.rejects(
-    () => auth.verifyTotp(p2, currentCode(en.secret), 'login'),
+    () => auth.verifyTotp(p2, enrollmentCode, 'login'),
     (e: {code?: string}) => e.code === 'code_reused',
   );
-  const later = Date.now() + 30_000;
-  const realNow = Date.now;
-  Date.now = () => later;
-  try {
-    await auth.verifyTotp(p2, currentCode(en.secret, later), 'login');
-  } finally {
-    Date.now = realNow;
-  }
+  t.mock.timers.tick(30_000);
+  await auth.verifyTotp(p2, currentCode(en.secret), 'login');
   p2 = (await auth.getSession(s2.token))!;
   assert.equal(p2.stage, 'full');
 

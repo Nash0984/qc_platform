@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apiEnv} from './support.js';
@@ -21,7 +21,11 @@ import {
   MODEL_ID,
   type SecondLookModel,
 } from '../server/domain/second_look_service.js';
-import {loadRuleList} from '../server/domain/second_look_rules.js';
+import {
+  loadRuleList,
+  runningCodeSha256,
+} from '../server/domain/second_look_rules.js';
+import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {productionHealth} from '../server/domain/second_look_evidence.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
 import {createTestActor} from './actor_fixture.js';
@@ -36,8 +40,18 @@ const text =
       (s, i) => `${i + 1},core,"HH_size_n >= 1",${s},national,0.6,0.5,100,10`,
     ),
   ].join('\n') + '\n';
-const f = join(mkdtempSync(join(tmpdir(), 'sg-')), 'l.csv');
+const dir = mkdtempSync(join(tmpdir(), 'sg-'));
+mkdirSync(join(dir, 'lists'));
+const f = join(dir, 'lists', 'x_budget05.csv');
 writeFileSync(f, text);
+writeFileSync(
+  join(dir, 'MANIFEST.json'),
+  JSON.stringify({
+    source: 'Isolated production-health test',
+    codeSha256: runningCodeSha256(),
+    sha256: {'x_budget05.csv': createHash('sha256').update(text).digest('hex')},
+  }),
+);
 const model = (): SecondLookModel => ({
   id: MODEL_ID,
   version: 'test',
@@ -73,6 +87,34 @@ test('production health is the share of flagged cases whose final QC result is a
   assert.deepEqual(await productionHealth(e.db, e.cfg, 'x_budget05.csv', sha), {
     labelled: 0,
     rollingPrecision: null,
+  });
+  const admin = await createTestActor(e, {
+    name: 'Test Model Administrator',
+    roles: ['system_admin'],
+  });
+  const director = await createTestActor(e, {
+    name: 'Test Model Director',
+    roles: ['qc_director'],
+  });
+  const evidenceId = await insertEvidence(
+    e.db,
+    agency,
+    'x_budget05.csv',
+    'core',
+    sup.id,
+    {dir},
+  );
+  const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit, dir);
+  const proposal = await settings.propose(admin.principal, {
+    enabled: true,
+    listFile: 'x_budget05.csv',
+    roles: 'core',
+    reason: 'Approve the isolated production-health test list',
+    evidenceId,
+  });
+  await settings.decide(director.principal, proposal.id, {
+    approve: true,
+    note: 'Approved before scoring the test cases',
   });
   const run = await svc.scoreFile(MONTH, model(), 'job:second_look');
   const flagged = (

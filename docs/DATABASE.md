@@ -76,7 +76,7 @@ npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app
 
 The `--purpose` value is `app`, `reporting` or `audit_read`. The script makes the login with SQL, grants its group role and maps it, all in one transaction. The map write runs after `SET LOCAL ROLE qcp_owner`, because the migration login owns no table. The password never goes on the command line.
 
-By default the script turns the password into a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password. Neon refuses a verifier ("Neon only supports being given plaintext passwords"). On Neon add `--plaintext-password`. The script then sends the password as text and Neon hashes it. A host that logs statements can record that text. The full order of commands on a hosted server is in [Hosted Postgres setup](TRAINING_ENVIRONMENT.md#hosted-postgres-setup).
+By default the script turns the password into a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password. Neon refuses a verifier ("Neon only supports being given plaintext passwords"). On Neon add `--plaintext-password`. The script then sends the password as text and Neon hashes it. A host that logs statements can record that text. The deployment migration steps are in [Run migrations at deploy](#run-migrations-at-deploy).
 {% endstep %}
 
 {% step %}
