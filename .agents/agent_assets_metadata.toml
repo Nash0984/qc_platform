@@ -872,28 +872,28 @@ content_type = "text/html"
 id = "M0Y0Sr6whqk6Ou2PDYRY7"
 uri = "file://generated-artifacts/platform-videos/01-overview.mp4"
 type = "video"
-title = "QC Platform — updated overview"
-description = "94-second captioned recording of the current application with example records. No sound. Shows the owner workspace, casework, policy manual, quality summary, AI governance, configuration and audit."
+title = "QC Platform video overview"
+description = "A 1:59 walkthrough with visible cursor-led menu navigation and scrolling through casework."
 logical_id = "41092e9c-d411-4c64-bc19-bc0add455276"
-content_hash = "sha256:da47d6edb6d9fe6832ebdeea7aeb93d0fa87dbb4245fef614995751917f40ba3"
-size = 1632474
-mtime_ms = 1796334985717
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/41092e9c-d411-4c64-bc19-bc0add455276/a93b1bfe-1c49-4e78-b4b6-db7c1b4b030d"
-storage_version_token = "1796335029456863"
+content_hash = "sha256:c61a01d8091db40c984fd672627b6106bfe444417461e015da2e00dae2436622"
+size = 2112527
+mtime_ms = 1796340934780
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/41092e9c-d411-4c64-bc19-bc0add455276/68959d8d-4508-4139-a5d1-d676ba3b4b74"
+storage_version_token = "1796342208259890"
 content_type = "video/mp4"
 
 [[outputs]]
 id = "4VPXtnoDSP5Sqr111XiwM"
 uri = "file://generated-artifacts/platform-videos/qc-platform-walkthrough-videos.zip"
 type = "unspecified"
-title = "QC Platform — full 11-video walkthrough bundle"
-description = "One overview and ten focused videos, with posters, visible captions and text descriptions. Unzip the download and open index.html to choose a video. Includes approximately 10 minutes of current-application recordings using example records."
+title = "QC Platform walkthrough videos"
+description = "All 11 updated captioned videos, posters, transcripts and checksums. The 1:59 overview visibly follows a cursor through real menus and live case-list scrolling."
 logical_id = "fe26ad16-6156-45bb-bc74-71a710432b18"
-content_hash = "sha256:3381e29b8fdbbdecd8220c89d437463844e194754f90366871666be3dc36d151"
-size = 9892455
-mtime_ms = 1796336212443
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/fe26ad16-6156-45bb-bc74-71a710432b18/058cd84c-2aa8-4eb0-a6fa-0f379d533b1e"
-storage_version_token = "1796336433877974"
+content_hash = "sha256:2d0dc7c3040e5a72299a2ee5b13e55b278b0737ef20a0cb7fa341fd695df7eb3"
+size = 12453037
+mtime_ms = 1796341039036
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/fe26ad16-6156-45bb-bc74-71a710432b18/52c7205c-da71-4e89-8fa0-edc868ec26c0"
+storage_version_token = "1796342205987370"
 content_type = "application/octet-stream"
 
 [[outputs]]
