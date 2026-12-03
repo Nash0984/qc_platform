@@ -301,13 +301,9 @@ export function Users() {
           {missing === 1 ? '1 person has' : `${missing} people have`} no second
           sign-in step set up. They are asked to set one up when they next sign
           in.{' '}
-          <button
-            type="button"
-            className="usa-button usa-button--unstyled"
-            onClick={() => setOnlyNo(true)}
-          >
+          <Button type="button" variant="link" onClick={() => setOnlyNo(true)}>
             Show only these people
-          </button>
+          </Button>
         </Banner>
       )}
       <div className="mb-3 flex flex-wrap items-end gap-x-4 gap-y-3">

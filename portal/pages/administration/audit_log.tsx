@@ -17,7 +17,7 @@ import {
   PageHead,
   Panel,
 } from '@/components/app/bits';
-import {Field, TextField} from '@/components/app/form';
+import {PickField, TextField} from '@/components/app/form';
 import {Pager, usePages} from '@/components/app/pager';
 import {
   Table,
@@ -115,23 +115,17 @@ export function Audit() {
     all: string,
     opts: [string, string][],
   ) => (
-    <Field label={label} className="w-56">
-      {p => (
-        <select
-          {...p}
-          className="usa-select"
-          value={f[k]}
-          onChange={e => setF({...f, [k]: e.target.value})}
-        >
-          <option value="all">{all}</option>
-          {opts.map(([val, l]) => (
-            <option key={val} value={val}>
-              {l}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
+    <PickField
+      label={label}
+      className="w-56"
+      value={f[k]}
+      onChange={value => setF({...f, [k]: value})}
+      placeholder={null}
+      options={[
+        {value: 'all', label: all},
+        ...opts.map(([value, label]) => ({value, label})),
+      ]}
+    />
   );
   return (
     <>

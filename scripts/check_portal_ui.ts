@@ -45,6 +45,11 @@ export type Category = keyof typeof CATEGORIES;
 /** Counts and where they are, per category. `locations` holds "file:line" and is empty for a zero count. */
 export type Counts = Record<Category, {count: number; locations: string[]}>;
 
+/** Saved baselines omit locations only for categories with no uses. */
+export type Baseline = Partial<
+  Record<Category, Counts[Category] | {count: 0; locations?: never}>
+>;
+
 const UI_DIR = 'portal/components/ui/';
 const FORM_FILE = 'portal/components/app/form.tsx';
 const TOKEN_FILE = 'portal/index.css';
@@ -286,7 +291,7 @@ export interface Result {
 }
 
 /** Compares current counts with the baseline. A category fails when its total is above the baseline; the message names the files where it rose. */
-export function compare(current: Counts, baseline: Partial<Counts>): Result {
+export function compare(current: Counts, baseline: Baseline): Result {
   const failures: string[] = [];
   const fell: string[] = [];
   for (const category of Object.keys(CATEGORIES) as Category[]) {
@@ -299,7 +304,7 @@ export function compare(current: Counts, baseline: Partial<Counts>): Result {
           m.set(fileOf(w), [...(m.get(fileOf(w)) ?? []), w]);
         return m;
       };
-      const had = perFile(before.locations);
+      const had = perFile(before.locations ?? []);
       for (const [file, locs] of perFile(now.locations)) {
         const extra = locs.length - (had.get(file)?.length ?? 0);
         if (extra > 0)
@@ -357,9 +362,7 @@ async function main(args: string[]) {
     );
     process.exit(1);
   }
-  const baseline = JSON.parse(
-    readFileSync(baselineFile, 'utf8'),
-  ) as Partial<Counts>;
+  const baseline = JSON.parse(readFileSync(baselineFile, 'utf8')) as Baseline;
   const {failures, reminder} = compare(counts, baseline);
   if (failures.length) {
     for (const f of failures) console.error(f);

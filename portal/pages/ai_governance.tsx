@@ -7,11 +7,13 @@
  * Data handled: displays agency governance metadata and linked aggregate evidence; no case-level details.
  * Access: signed-in users with the matching agency governance permission.
  */
-import {useId, useMemo, useState, type FormEvent, type ReactNode} from 'react';
+import {useMemo, useState, type FormEvent, type ReactNode} from 'react';
 import {toast} from 'sonner';
 import {api, errText, has, type ApiError} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {PageHead} from '@/components/app/bits';
+import {AreaField, CheckRow, PickField, TextField} from '@/components/app/form';
+import {Button} from '@/components/ui/button';
 import './ai_governance.css';
 
 type Applicability = 'undetermined' | 'relevant' | 'not_relevant';
@@ -142,25 +144,23 @@ function Control({label, value, onChange, textarea = false, type = 'text', hint,
   label: string; value: string; onChange: (v: string) => void; textarea?: boolean;
   type?: string; hint?: string; required?: boolean;
 }) {
-  const id = useId();
-  return <div className="aig-control">
-    <label htmlFor={id}>{label}{required ? ' *' : ''}</label>
-    {textarea
-      ? <textarea id={id} value={value} required={required} onChange={e => onChange(e.target.value)} />
-      : <input id={id} type={type} value={value} required={required} onChange={e => onChange(e.target.value)} />}
-    {hint && <small>{hint}</small>}
-  </div>;
+  const props = {
+    label: `${label}${required ? ' *' : ''}`,
+    value,
+    required,
+    hint,
+    className: 'aig-control',
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value),
+  };
+  return textarea ? <AreaField {...props} /> : <TextField {...props} type={type} />;
 }
 function Select({label, value, onChange, options}: {label: string; value: string; onChange: (v: string) => void; options: [string, string][]}) {
-  const id = useId();
-  return <div className="aig-control"><label htmlFor={id}>{label}</label><select id={id} value={value} onChange={e => onChange(e.target.value)}>
-    {options.map(([v, title]) => <option key={v} value={v}>{title}</option>)}
-  </select></div>;
+  return <PickField className="aig-control" label={label} value={value} onChange={onChange} placeholder={null} options={options.map(([value, label]) => ({value, label}))} />;
 }
 function Action({children, secondary, disabled, onClick, type = 'button'}: {
   children: ReactNode; secondary?: boolean; disabled?: boolean; onClick?: () => void; type?: 'button' | 'submit';
 }) {
-  return <button type={type} disabled={disabled} onClick={onClick} className={`aig-button${secondary ? ' secondary' : ''}`}>{children}</button>;
+  return <Button type={type} disabled={disabled} onClick={onClick} variant={secondary ? 'outline' : 'default'} className={`aig-button${secondary ? ' secondary' : ''}`}>{children}</Button>;
 }
 function Tag({children, tone = ''}: {children: ReactNode; tone?: string}) {
   return <span className={`aig-tag ${tone}`}>{children}</span>;
@@ -230,7 +230,6 @@ function EvidencePicker({
   value: EvidenceLink[];
   onChange: (next: EvidenceLink[]) => void;
 }) {
-  const id = useId();
   const available = evidence?.available;
   const records: {kind: string; row: EvidenceRow}[] = [
     ...(available?.modelSources ?? []).map(row => ({kind: 'model_source', row})),
@@ -259,20 +258,16 @@ function EvidencePicker({
     <legend className="aig-label">Link existing agency evidence</legend>
     <p className="aig-note">Only evidence identifiers and aggregate summaries are linked; case details and chat text are not copied.</p>
     {records.length === 0 && <p className="aig-note">No selectable model-source, second-look evidence, training, or settings records are available.</p>}
-    {records.map(({kind, row}, index) => {
-      const checkboxId = `${id}-${kind}-${index}`;
-      return <label className="aig-check" htmlFor={checkboxId} key={`${kind}:${row.id}`}>
-        <input id={checkboxId} type="checkbox" checked={checked(kind, row.id)} onChange={() => toggle(kind, row.id)} />
-        <span>{evidenceLabel(row)} <small>· {word(row.status ?? kind.replaceAll('_', ' '))}</small></span>
-      </label>;
-    })}
-    {aggregates.map(([kind, label], index) => {
-      const checkboxId = `${id}-aggregate-${index}`;
-      return <label className="aig-check" htmlFor={checkboxId} key={kind}>
-        <input id={checkboxId} type="checkbox" checked={checked(kind)} onChange={() => toggle(kind)} />
-        <span>{label} <small>· agency-level summary</small></span>
-      </label>;
-    })}
+    {records.map(({kind, row}) => <CheckRow
+      className="aig-check" key={`${kind}:${row.id}`}
+      checked={checked(kind, row.id)} onChange={() => toggle(kind, row.id)}
+      label={<span>{evidenceLabel(row)} <small>· {word(row.status ?? kind.replaceAll('_', ' '))}</small></span>}
+    />)}
+    {aggregates.map(([kind, label]) => <CheckRow
+      className="aig-check" key={kind}
+      checked={checked(kind)} onChange={() => toggle(kind)}
+      label={<span>{label} <small>· agency-level summary</small></span>}
+    />)}
   </fieldset>;
 }
 
@@ -316,7 +311,16 @@ function InventoryForm({
       });
     }
     const payload = {
-      ...form,
+      name: form.name,
+      purpose: form.purpose,
+      owner: form.owner,
+      systemName: form.systemName,
+      modelName: form.modelName,
+      provider: form.provider,
+      providerVersion: form.providerVersion,
+      dataUseSummary: form.dataUseSummary,
+      lifecycleStatus: form.lifecycleStatus,
+      evidenceLinks: form.evidenceLinks,
       affectedGroups: splitLines(String(form.affectedGroups)),
       intendedUsers: splitLines(String(form.intendedUsers)),
       sourceReferences,
@@ -736,7 +740,7 @@ function DetailPane({detail, onReload}: {detail: Detail; onReload: () => void}) 
           </div>)}</div>}
       </section>
       <section className="aig-section">
-        <button className="aig-button secondary" type="button" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>Use-case and assessment version history</button>
+        <Button variant="outline" className="aig-button secondary" type="button" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>Use-case and assessment version history</Button>
         {showHistory && <div className="aig-grid" style={{marginTop:'.8rem'}}>
           <History title="Use-case versions" items={detail.useCaseVersions} />
           <History title="Assessment versions" items={detail.assessmentVersions} />
@@ -794,7 +798,7 @@ export default function AiGovernancePage() {
         <div className="aig-panel-head"><div className="aig-record-head"><div><h2>Use-case inventory</h2><p>Agency records · {items.length} total</p></div>{canCreate && <Action onClick={() => setCreateOpen(!createOpen)}>{createOpen ? 'Close form' : 'Register use case'}</Action>}</div></div>
         <div className="aig-panel-body">
           {createOpen && canCreate && <section className="aig-section"><h3>Register a use case</h3><InventoryForm initial={{}} edit={false} onCancel={() => setCreateOpen(false)} onSaved={createdId => {setCreateOpen(false); if (createdId) setSelectedId(createdId); void inventory.reload();}} /></section>}
-          <div className="aig-control" style={{marginBottom:'.8rem'}}><label htmlFor="aig-search">Find a use case</label><input id="aig-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, owner, system, or provider" /></div>
+          <div style={{marginBottom:'.8rem'}}><TextField className="aig-control" id="aig-search" label="Find a use case" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, owner, system, or provider" /></div>
           <div className="aig-metrics">
             <div className="aig-metric"><span>Registered</span><strong>{inventory.loading ? '—' : items.length}</strong></div>
             <div className="aig-metric"><span>Unresolved decisions</span><strong>{inventory.loading ? '—' : unresolved}</strong></div>
@@ -803,7 +807,7 @@ export default function AiGovernancePage() {
           {inventory.loading && !inventory.data ? <div className="aig-form" aria-label="Loading inventory"><div className="aig-skeleton" /><div className="aig-skeleton" /><div className="aig-skeleton" /></div>
             : inventory.error ? <ErrorMessage error={inventory.error} retry={() => void inventory.reload()} />
             : !filtered.length ? <div className="aig-empty">{items.length ? 'No records match this search.' : 'No AI use cases have been registered.'}</div>
-            : <div className="aig-inventory" role="list">{filtered.map(item => <button type="button" role="listitem" key={item.id} className="aig-record" aria-current={chosenId === item.id ? 'true' : undefined} onClick={() => setSelectedId(item.id)}>
+            : <div className="aig-inventory" role="list">{filtered.map(item => <div role="listitem" key={item.id}><Button variant="ghost" type="button" className="aig-record" aria-current={chosenId === item.id ? 'true' : undefined} onClick={() => setSelectedId(item.id)}>
               <span className="aig-record-name">{item.name}</span>
               <span className="aig-record-meta">{item.owner || 'Owner not recorded'}{item.systemName ? ` · ${item.systemName}` : ''}</span>
               <span className="aig-actions"><Tag tone={!item.determination || item.determination.status === 'unresolved' ? 'warn' : ''}>{word(item.determination?.status ?? 'unresolved')}</Tag><Tag>{word(item.readiness?.status ?? 'Not assessed')}</Tag></span>
@@ -811,7 +815,7 @@ export default function AiGovernancePage() {
                  {item.reviewDue && <Tag tone="alert">Review due</Tag>}
                  {item.monitoringDue && <Tag tone="alert">Monitoring due</Tag>}
                </span>
-            </button>)}</div>}
+            </Button></div>)}</div>}
         </div>
       </aside>
       <section aria-label="Selected AI use case">
