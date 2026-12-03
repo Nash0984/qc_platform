@@ -165,6 +165,7 @@ import {Provisioning} from './auth/provisioning.js';
 import {registerStaffRoutes} from './routes/staff.js';
 import {installClerk} from './routes/clerk.js';
 import {installClerkProxy} from './auth/clerk_proxy.js';
+import {installPrimaryHostRedirect} from './http/primary_host_redirect.js';
 
 export type {Deps};
 
@@ -247,6 +248,7 @@ async function createCoreServices(d: Deps) {
     logController: new LogController({disableRequestLogging: true}),
     trustProxy: d.trustedProxies?.length ? d.trustedProxies : false,
   });
+  installPrimaryHostRedirect(app, d.baseUrl, d.redirectHosts ?? []);
   await installClerkProxy(app, d.baseUrl);
   // Identity providers post HTML forms: the SAML response (SAML 2.0 HTTP-POST binding) and the OIDC back-channel logout token.
   app.addContentTypeParser(

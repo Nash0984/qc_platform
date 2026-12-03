@@ -45,6 +45,8 @@ export interface Deps {
   cfg: AgencyConfig;
   key: Buffer;
   baseUrl: string;
+  /** Deployment-owned aliases that permanently redirect to baseUrl. */
+  redirectHosts?: readonly string[];
   /** Absolute path of the built web app (the folder `npm run build` writes). A missing folder only logs a warning, so the API runs without it. */
   webRoot: string;
   secureCookies?: boolean;
