@@ -186,6 +186,8 @@ export function StepUpProvider({children}: {children: ReactNode}) {
               {keyOnly
                 ? 'This decision needs a recent second sign-in step. Use your passkey or security key.'
                 : 'This decision needs a recent second sign-in step. Enter the 6-digit code from your authenticator app, or use your security key.'}
+              {S.me?.stepUpProvider &&
+                ' You can also confirm through your agency sign-in; when you return, submit the action again.'}
             </DialogDescription>
           </DialogHeader>
           <PasskeyHelp />
@@ -205,6 +207,15 @@ export function StepUpProvider({children}: {children: ReactNode}) {
             <p role="alert" className="text-sm text-bad">
               {err}
             </p>
+          )}
+          {S.me?.stepUpProvider && (
+            <Button variant="outline" asChild>
+              <a
+                href={`${S.me.stepUpProvider.start}?return=${encodeURIComponent(location.hash.slice(1) || '/')}`}
+              >
+                Confirm with {S.me.stepUpProvider.label}
+              </a>
+            </Button>
           )}
           <div className="flex gap-2">
             {!keyOnly && <Button onClick={go}>Confirm</Button>}

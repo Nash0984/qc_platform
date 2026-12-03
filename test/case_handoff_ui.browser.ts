@@ -87,7 +87,6 @@ test(
       );
       const errors: string[] = [];
       const recordPageError = (error: Error) => {
-        if (error.message.includes('failed_to_load_clerk_js')) return;
         errors.push(error.message);
       };
       for (const page of [reviewerPage, supervisorPage])

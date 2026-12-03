@@ -147,7 +147,7 @@ test('shared profile applies tenant branding, modules, and package limits withou
 });
 
 test('dedicated profile inherits deployment-owned modules and limits agency overrides', async () => {
-  const e = await apiEnv(undefined, undefined, undefined, 'training');
+  const e = await apiEnv(undefined, undefined, 'training');
   const adminActor = await createTestActor(e, {
     name: 'Test agency administrator',
     roles: ['system_admin'],

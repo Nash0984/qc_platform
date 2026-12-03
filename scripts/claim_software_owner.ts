@@ -37,7 +37,7 @@ if (values.help) {
       'First-account creation reads QCP_OWNER_INITIAL_PASSWORD securely and requires password change and MFA.\n' +
       'Recovery: add --transfer-from former-owner@example.org to explicitly move ownership to the existing destination account. This revokes both accounts’ sessions but preserves credentials and records.\n' +
       'Run separately against each intended client database. In production, supply --agency matching-agency --environment production to confirm the target. Set QCP_SOFTWARE_OWNER_LOCAL=1 for owner password sign-in and QCP_SOFTWARE_OWNER_SOLO=1 only when solo self-approval is authorized.\n' +
-      'Clerk: bootstrap the native owner first, change its initial password and complete passkey MFA. Sign in to the target environment’s Clerk instance, then explicitly link both accounts in My account. No signup, email match or metadata can claim ownership.',
+      'Agency sign-in: sign in to the configured OIDC/SAML provider first, then explicitly claim that existing account with this command. For local owner recovery, bootstrap the native owner and enable QCP_SOFTWARE_OWNER_LOCAL. No provider group or email match can claim ownership.',
   );
 } else if (!values.email || !values['confirm-software-ownership']) {
   console.error(

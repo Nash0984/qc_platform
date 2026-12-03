@@ -23,6 +23,22 @@ const ISSUER = 'https://state.okta.example';
 const ENT = 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User';
 const PATCH = 'urn:ietf:params:scim:api:messages:2.0:PatchOp';
 
+test('provider groups cannot produce the reserved owner role, even if settings are changed after validation', async () => {
+  const {e} = await world();
+  e.cfg.auth.idpRoleMapping.map.owner = ['software_owner'];
+  const result = new Provisioning(e.db, e.cfg, e.audit, e.auth).rolesFor(
+    ['owner'],
+    null,
+  );
+  assert.deepEqual(result.roles, []);
+  assert.deepEqual(result.withheld, [
+    {
+      role: 'software_owner',
+      why: 'reserved for an explicit trusted-operator ownership claim',
+    },
+  ]);
+});
+
 async function world(over: (c: AgencyConfig) => void = () => {}) {
   process.env.TEST_SCIM_TOKEN = TOKEN;
   const e = await apiEnv((c: AgencyConfig) => {

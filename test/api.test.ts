@@ -10,6 +10,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import type {OAuth2Server} from 'oauth2-mock-server';
 import {
   apiEnv,
   bootWorld,
@@ -521,7 +522,7 @@ test('OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by gr
   }
 });
 
-test('OIDC: the role claim can be a path inside an object claim, the way Clerk sends custom data', async () => {
+test('OIDC: the role claim can be a path inside an object claim', async () => {
   const {OAuth2Server} = await import('oauth2-mock-server');
   const idp = new OAuth2Server();
   await idp.issuer.keys.generate('RS256');
@@ -530,8 +531,8 @@ test('OIDC: the role claim can be a path inside an object claim, the way Clerk s
   idp.service.on(
     'beforeTokenSigning',
     (tok: {payload: Record<string, unknown>}) => {
-      tok.payload.email = 'clerksup@state.example';
-      tok.payload.name = 'Clerk Supervisor';
+      tok.payload.email = 'nested-claim-supervisor@state.example';
+      tok.payload.name = 'Nested Claim Supervisor';
       tok.payload.public_metadata = {groups: ['qc-sups']};
     },
   );
@@ -571,6 +572,11 @@ test('OIDC: the role claim can be a path inside an object claim, the way Clerk s
 async function trustedOidc(
   claims: Record<string, unknown>,
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
+  afterSignIn?: (
+    environment: Awaited<ReturnType<typeof env>>,
+    idp: OAuth2Server,
+    jar: Jar,
+  ) => Promise<void>,
 ) {
   const {OAuth2Server} = await import('oauth2-mock-server');
   const idp = new OAuth2Server();
@@ -583,6 +589,7 @@ async function trustedOidc(
       tok.payload.email = 'trusted@state.example';
       tok.payload.name = 'Trusted Reviewer';
       tok.payload.groups = ['qc-revs'];
+      tok.payload.auth_time = Math.floor(Date.now() / 1000);
       Object.assign(tok.payload, claims);
     },
   );
@@ -610,6 +617,7 @@ async function trustedOidc(
     const done = await e.call(jar, 'GET', cb.pathname + cb.search);
     assert.equal(done.status, 302, done.body);
     const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
+    await afterSignIn?.(e, idp, jar);
     return {e, me, asked};
   } finally {
     await idp.stop();
@@ -629,6 +637,147 @@ test('agency sign-in: a trusted provider is asked for acr phr, and an ID token w
   assert.equal(JSON.parse(String(row.detail)).secondFactor, 'acr');
   const hw = await trustedOidc({acr: 'phrh'});
   assert.equal(hw.me.stage, 'full', 'phrh (hardware protected) counts too');
+});
+
+test('agency sign-in requires a QC factor when provider freshness is missing or stale', async () => {
+  for (const authTime of [Math.floor(Date.now() / 1000) - 10 * 60, undefined]) {
+    const {me, asked} = await trustedOidc({
+      acr: 'phr',
+      auth_time: authTime,
+    });
+    assert.equal(asked.searchParams.get('max_age'), null);
+    assert.equal(me.authenticated, true);
+    assert.equal(me.stage, 'enroll');
+    assert.equal(me.aal, 1);
+  }
+});
+
+test('trusted OIDC step-up reauthenticates the same account, refreshes only that session, and rotates its token', async () => {
+  await trustedOidc({acr: 'phr'}, undefined, async (e, _idp, jar) => {
+    const originalSession = jar.cookie;
+    assert.ok(originalSession);
+    await e.db.query(
+      "UPDATE sessions SET mfa_at=now()-interval '10 minutes' WHERE user_id=(SELECT id FROM users WHERE agency_id=$1 AND email=$2)",
+      [e.cfg.agencyId, 'trusted@state.example'],
+    );
+    assert.equal(
+      (await e.call(jar, 'GET', '/api/auth/me')).json.stepUpValid,
+      false,
+    );
+
+    const start = await e.call(
+      jar,
+      'GET',
+      '/api/auth/oidc/mock/step-up?return=%2F',
+    );
+    assert.equal(start.status, 302);
+    assert.ok(start.headers.location);
+    const authorizationUrl = new URL(start.headers.location);
+    assert.equal(authorizationUrl.searchParams.get('acr_values'), 'phr');
+    assert.equal(authorizationUrl.searchParams.get('max_age'), '300');
+    const authorization = await fetch(authorizationUrl, {
+      redirect: 'manual',
+    });
+    const callback = new URL(String(authorization.headers.get('location')));
+    const completed = await e.call(
+      jar,
+      'GET',
+      callback.pathname + callback.search,
+    );
+    assert.equal(completed.status, 302);
+    assert.equal(
+      (await e.call(jar, 'GET', '/api/auth/me')).json.stepUpValid,
+      true,
+    );
+    assert.notEqual(jar.cookie, originalSession);
+    assert.equal(
+      (await e.call({cookie: originalSession}, 'GET', '/api/auth/me')).json
+        .authenticated,
+      false,
+      'the session token used before reauthentication no longer works',
+    );
+    const audit = await e.db.query<{action: string}>(
+      "SELECT action FROM audit_log WHERE action='auth.mfa.stepup'",
+    );
+    assert.equal(audit.rows.length, 1);
+  });
+});
+
+test('trusted OIDC step-up refuses weak assurance and a different identity without refreshing the original session', async () => {
+  await trustedOidc({acr: 'phr'}, undefined, async (e, idp, jar) => {
+    const originalSession = jar.cookie;
+    assert.ok(originalSession);
+    await e.db.query("UPDATE sessions SET mfa_at=now()-interval '10 minutes'");
+    for (const claims of [
+      {acr: 'weak', amr: ['pwd']},
+      {sub: 'different-subject', email: 'different@state.example'},
+    ]) {
+      const alterAssertion = (token: {payload: Record<string, unknown>}) =>
+        Object.assign(token.payload, claims);
+      idp.service.on('beforeTokenSigning', alterAssertion);
+      const start = await e.call(jar, 'GET', '/api/auth/oidc/mock/step-up');
+      const authorization = await fetch(String(start.headers.location), {
+        redirect: 'manual',
+      });
+      const callback = new URL(String(authorization.headers.get('location')));
+      const result = await e.call(
+        jar,
+        'GET',
+        callback.pathname + callback.search,
+      );
+      idp.service.off('beforeTokenSigning', alterAssertion);
+      assert.equal(result.headers.location, '/?signin=failed');
+      const original = await e.call(
+        {cookie: originalSession},
+        'GET',
+        '/api/auth/me',
+      );
+      assert.equal(original.json.authenticated, true);
+      assert.equal(original.json.stepUpValid, false);
+      jar.cookie = originalSession;
+    }
+    assert.equal(
+      (
+        await e.db.query(
+          "SELECT id FROM users WHERE email='different@state.example'",
+        )
+      ).rows.length,
+      0,
+      'a rejected step-up cannot provision a different account',
+    );
+  });
+});
+
+test('trusted OIDC rejects an ID token with an invalid signature', async () => {
+  await trustedOidc({acr: 'phr'}, undefined, async (e, idp, jar) => {
+    await e.call(jar, 'POST', '/api/auth/logout', {});
+    idp.service.once(
+      'beforeResponse',
+      (response: {body: Record<string, unknown>}) => {
+        assert.equal(typeof response.body.id_token, 'string');
+        const parts = (response.body.id_token as string).split('.');
+        const signature = Buffer.from(parts[2], 'base64url');
+        signature[0] ^= 1;
+        parts[2] = signature.toString('base64url');
+        response.body.id_token = parts.join('.');
+      },
+    );
+    const start = await e.call(jar, 'GET', '/api/auth/oidc/mock/start');
+    const response = await fetch(String(start.headers.location), {
+      redirect: 'manual',
+    });
+    const callback = new URL(String(response.headers.get('location')));
+    const result = await e.call(
+      jar,
+      'GET',
+      callback.pathname + callback.search,
+    );
+    assert.equal(result.headers.location, '/?signin=idp_refused');
+    assert.equal(
+      (await e.call(jar, 'GET', '/api/auth/me')).json.authenticated,
+      false,
+    );
+  });
 });
 
 test('agency sign-in: amr mfa alone does not count, unless every role may use app codes', async () => {

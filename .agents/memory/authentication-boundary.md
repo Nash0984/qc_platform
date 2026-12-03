@@ -1,31 +1,22 @@
 ---
 name: QC Platform authentication boundary
-description: Preserve application-owned authorization and identity isolation when introducing Clerk.
+description: Owner-approved agency federation without Replit-managed sign-in, while preserving QC authorization and owner recovery.
 ---
 
-Keep ownership and application permissions in QC Platform's agency role model,
-independent of the identity provider. The user later explicitly authorized
-adding or migrating QC Platform sign-in to Clerk; the earlier native-only choice
-is not a standing prohibition on that work.
+Use agency-controlled OIDC or SAML as the normal deployment sign-in architecture,
+without Replit-managed identity coupling. Keep QC-owned permissions, sessions,
+audit, and sensitive-action controls separate from the agency identity provider.
 
-**Why:** The initial native-sign-in choice was followed by an explicit Clerk
-migration choice. A connected integration alone does not prove the application
-uses it, and changing sign-in must not lose the software owner's privileges.
+**Why:** The owner explicitly approved completing provider-neutral sign-in and
+removing Replit-managed Clerk coupling. This supersedes the earlier Clerk
+migration decision; no particular identity brand is a product requirement.
 
-**How to apply:** Verify current runtime authentication before changing it.
-Preserve existing credentials and explicit ownership during any staged migration;
-verify identity linking and MFA. Do not share sibling-product users or sessions,
-or assume development identities exist in production. Apply the authorized solo
-owner exception from software-ownership.md, not a blanket agency-admin bypass.
-
-Treat Clerk as the first sign-in step while retaining the application's own
-MFA and fresh-decision checks, including the owner's passkey requirement.
-
-**Why:** A provider's generic MFA claim does not establish the application's
-phishing-resistant assurance requirement. Preserving native factors also keeps
-the existing recovery account usable during staged linking.
-
-**How to apply:** Verify identity-provider changes with real browser linking,
-logout, reload and the transition into native MFA, not API tests alone.
-Provider cookies and public-page loads have a different lifecycle from API
-requests; API-only tests can miss a broken reload or a stalled sign-in screen.
+**How to apply:** Cover the software owner, break-glass account, every configured
+human role, and service/API identities. Preserve explicit operator ownership and
+local owner recovery. Provider groups must never claim ownership. Rely on
+provider MFA only with configured trust and verified fresh assurance; generic
+claims do not establish phishing resistance. Keep local factors where the
+provider does not establish the required assurance. Do not share users, sessions
+or credentials with sibling products or assume development identity exists in
+an agency deployment. Test real redirects and server-created browser sessions,
+not mocked authentication replies.

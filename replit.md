@@ -49,9 +49,10 @@ bash scripts/replit_owner.sh start
 ```
 
 It explicitly ignores injected database URLs and serves the actual portal using
-the local owner database at `data/replit-owner`. The owner signs in through the
-configured Clerk identity provider; application-owned roles and permissions
-remain separate. No personal account details belong in this document.
+the local owner database at `data/replit-owner`. Agency deployments use their
+configured OIDC or SAML identity provider; application-owned roles and permissions
+remain separate. The development owner uses the explicitly enabled local owner
+sign-in with a password and passkey. No personal account details belong here.
 
 The previous demo database is preserved. To return to that separate demo copy,
 replace the workflow command with:
@@ -85,7 +86,7 @@ background or application-startup action.
 The reserved `software_owner` role is the software owner's full-access account.
 It can perform every workflow role and, where explicitly configured, approve
 its own work for the authorized solo operation. Ordinary agency staff retain
-their separation-of-duties controls. Clerk sign-up, email matching, metadata,
+their separation-of-duties controls. Provider sign-up, email matching, metadata,
 and normal role-management screens cannot claim software ownership.
 
 In Replit's private **Shell**, not a workflow or chat, run:
@@ -129,7 +130,7 @@ software owner. To claim an existing account, use
 This is a development setup, not a production onboarding procedure. For each
 intended client database, `npm run owner:claim -- --help` documents the explicit
 target confirmation and production ownership process. No account or session is
-implicitly shared between databases or Clerk environments.
+implicitly shared between databases or identity providers.
 
 ## Rules inventory entry point
 

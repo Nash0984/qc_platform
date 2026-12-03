@@ -39,6 +39,8 @@ export interface Me {
     main: string[];
   } | null;
   stepUpValid?: boolean;
+  /** Trusted OIDC provider that can perform a fresh step-up for this session. */
+  stepUpProvider?: {label: string; start: string} | null;
   /** The person signed in with a password an administrator set and must choose their own first. */
   mustChangePassword?: boolean;
   /** The agency's password rules (auth.password), sent while the person must choose a password. */
@@ -74,7 +76,6 @@ interface PublicConfig {
   mfaMethods: string[];
   localSignIn: 'off' | 'break_glass_only' | 'demo';
   ownerLocalSignIn?: boolean;
-  clerkEnabled?: boolean;
   /** IANA time zone of the agency (accountManagement.workHours.timeZone). */
   agencyTimeZone: string;
 }
@@ -179,19 +180,14 @@ export class ApiError extends Error {
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 const inflight = new Map<string, Promise<unknown>>();
-let clerkSignOut: (() => Promise<void>) | null = null;
-export function registerClerkSignOut(fn: (() => Promise<void>) | null) {
-  clerkSignOut = fn;
-}
-/** Revoke the QC session before ending the Clerk browser session; native-only sign-in remains supported. */
+/** Revoke the application session before returning to the sign-in screen. */
 export async function signOut(): Promise<void> {
   await api('POST', '/api/auth/logout', {});
   S.me = null;
   S.csrf = null;
   S.ref = null;
   inflight.clear();
-  if (clerkSignOut) await clerkSignOut();
-  else location.assign('/');
+  location.assign('/');
 }
 /** Concurrent identical GETs share one request (Shell, notifications and a page all ask for /api/cases at once). Any write clears the map. */
 export function api<T = unknown>(

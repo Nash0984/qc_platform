@@ -7,7 +7,7 @@
  * @module captured_rule_ui.browser
  * @remarks
  * Data handled: isolated test facts and captured public rule sources.
- * Access: isolated signed-in test session; not a live Clerk authentication test.
+ * Access: isolated signed-in test session; not a live agency identity-provider test.
  */
 import {cpSync, mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';

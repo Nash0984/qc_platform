@@ -68,11 +68,9 @@ test('every operation has a known tag, and security unless the gate lets it thro
         ? []
         : path.startsWith('/scim/')
           ? [{scimToken: []}]
-          : path === '/api/auth/clerk/session'
-            ? [{clerkSession: []}]
-            : path.startsWith('/api/auth/')
-              ? [session]
-              : [session, {serviceKey: []}];
+          : path.startsWith('/api/auth/')
+            ? [session]
+            : [session, {serviceKey: []}];
       assert.deepEqual(op.security, expected, `${m} ${path} security`);
     }
   assert.ok(n > 300, `expected the whole route table, found ${n}`);
@@ -87,7 +85,6 @@ test('every operation has a known tag, and security unless the gate lets it thro
     "only the gate's public routes skip sign-in",
   );
   assert.deepEqual(Object.keys(doc.components.securitySchemes).sort(), [
-    'clerkSession',
     'csrf',
     'scimToken',
     'serviceKey',
@@ -145,9 +142,7 @@ test('every operation lists the error replies the gate sends, as shared replies'
 
 test('a request without a session gets the 401 the contract declares', async () => {
   const doc = await built;
-  const {app} = await bootWorld(undefined, undefined, () =>
-    Promise.resolve(null),
-  );
+  const {app} = await bootWorld();
   const declared = (doc.components.responses as SharedReplies).Unauthenticated
     .content['application/json'].example.error;
   let n = 0;

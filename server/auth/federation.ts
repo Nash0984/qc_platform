@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0 (signed responses that must answer this platform's own request), the hourly return to the provider that keeps a session alive (DE-7.4), and OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning. Every call to a provider (discovery, token, signing keys) is refused unless its host is on outboundHosts (X-21.1). The role claim and the staff id claim may be a dotted path into an object claim, as Clerk sends custom data.
+ * @file Provider-neutral OIDC and SAML sign-in, provider rechecks and fresh OIDC step-up. Account provisioning and group mapping use the shared account model; every provider request uses the deployment's outbound-host allowlist.
  * @module auth/federation
  * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md; RFC 9700 sec. 4.7.1; SAML 2.0 Core sec. 3.2.2; OpenID Connect EAP ACR Values 1.0; NIST SP 800-63B-4 sec. 2.2.2; X-21.1
  * @remarks
@@ -72,6 +72,8 @@ export interface RoundTrip {
   returnTo?: string;
   /** Hash of the session that started the trip, when a signed-in person is going back for the hourly check (DE-7.4). */
   sessionHash?: string;
+  /** A fresh, same-provider authentication that confirms a sensitive action. */
+  stepUp?: boolean;
   /** The browser's round-trip cookie. The finish must come from the same browser (RFC 9700 sec. 4.7.1; RFC 6749 sec. 10.12), which stops a planted sign-in. */
   browser?: string;
 }
@@ -176,7 +178,7 @@ class SamlRequestIds implements CacheProvider {
  */
 
 /**
- * Reads one claim from an ID token or one SAML attribute. A name that exists as a key is used as written, so a claim called "https://example.gov/groups" still works. Otherwise the name is a path of keys joined by dots: "public_metadata.groups" reads `groups` inside the object claim `public_metadata`, which is where Clerk puts custom data. Anything missing on the way gives undefined.
+ * Reads one claim from an ID token or one SAML attribute. A literal key wins; otherwise a dotted path reads a nested claim. Missing data gives undefined.
  */
 function claimAt(src: Record<string, unknown>, name: string): unknown {
   if (Object.hasOwn(src, name)) return src[name];
@@ -238,9 +240,10 @@ export class Federation {
         undefined,
         {
           [client.customFetch]: guardFetch(this.cfg.outboundHosts),
-          ...(p.allowInsecureHttp
-            ? {execute: [client.allowInsecureRequests]}
-            : {}),
+          execute: [
+            client.enableNonRepudiationChecks,
+            ...(p.allowInsecureHttp ? [client.allowInsecureRequests] : []),
+          ],
         },
       );
       this.oidcCache.set(p.id, c);
@@ -285,6 +288,7 @@ export class Federation {
           id,
           returnTo: safeReturnTo(trip.returnTo),
           sessionHash: trip.sessionHash,
+          stepUp: trip.stepUp === true,
           browser: trip.browser ? sha256(trip.browser) : undefined,
         }),
         new Date(Date.now() + CHALLENGE_MS),
@@ -298,7 +302,15 @@ export class Federation {
       state,
       nonce,
       // Ask a trusted provider for a phishing-resistant sign-in; only an ID token that says so skips the local key (OpenID Connect Core 1.0 sec. 3.1.2.1).
-      ...(p.trustIdpMfa ? {acr_values: 'phr'} : {}),
+      ...(p.trustIdpMfa
+        ? {
+            acr_values: 'phr',
+            claims: JSON.stringify({id_token: {auth_time: null}}),
+            ...(trip.stepUp
+              ? {max_age: String(this.cfg.auth.mfa.stepUpMinutes * 60)}
+              : {}),
+          }
+        : {}),
     });
     return url.href;
   }
@@ -338,11 +350,12 @@ export class Federation {
         pkceCodeVerifier: v.verifier,
         expectedState: state,
         expectedNonce: v.nonce,
+        ...(v.stepUp ? {maxAge: this.cfg.auth.mfa.stepUpMinutes * 60} : {}),
       });
     } catch {
       // The provider refused (for example, the person is switched off there) or its answer did not check out.
       // A session that came back for its hourly check ends here (DE-7.4).
-      if (v.sessionHash)
+      if (v.sessionHash && !v.stepUp)
         await this.recheckFailed(v.sessionHash, p.id, 'provider_refused');
       throw new AuthError(
         'idp_refused',
@@ -363,9 +376,17 @@ export class Federation {
         staffRef: this.staffRefOf(claims),
         mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa'),
         acr: typeof claims.acr === 'string' ? claims.acr : undefined,
+        authTime:
+          typeof claims.auth_time === 'number'
+            ? new Date(claims.auth_time * 1000)
+            : undefined,
       },
       ctx,
-      {returnTo: v.returnTo, sessionHash: v.sessionHash},
+      {
+        returnTo: v.returnTo,
+        sessionHash: v.sessionHash,
+        stepUp: v.stepUp === true,
+      },
     );
   }
 
@@ -677,7 +698,7 @@ export class Federation {
 
   private async finish(
     p: (OidcProvider | SamlProvider) & {kind: 'oidc' | 'saml'},
-    id: Asserted & {mfa: boolean; acr?: string},
+    id: Asserted & {mfa: boolean; acr?: string; authTime?: Date},
     ctx: {ip?: string; ua?: string},
     trip: RoundTrip = {},
   ): Promise<{
@@ -694,18 +715,70 @@ export class Federation {
       accountResolution: p.accountResolution ?? 'subject',
     };
     const returnTo = safeReturnTo(trip.returnTo);
+    if (trip.stepUp) {
+      const bound = await one<{id: string}>(
+        this.db,
+        `SELECT u.id FROM users u JOIN sessions s ON s.user_id=u.id
+         WHERE s.id_hash=$1 AND s.idp_provider=$2 AND s.stage='full'
+           AND s.revoked_at IS NULL AND s.absolute_expires>now()
+           AND u.agency_id=$3 AND u.idp_issuer=$4 AND u.idp_subject=$5`,
+        [trip.sessionHash, p.id, this.cfg.agencyId, ref.issuer, id.sub],
+      );
+      if (!bound)
+        throw new AuthError(
+          'step_up_identity_changed',
+          'Confirm this action using the same agency account you signed in with.',
+          401,
+        );
+    }
     let u;
     try {
       u = await this.prov.resolveAtSignIn(ref, id);
     } catch (e) {
       // The hourly check failed (switched off, no role left, identity removed): the session that asked for it ends now.
-      if (trip.sessionHash)
+      if (trip.sessionHash && !trip.stepUp)
         await this.recheckFailed(
           trip.sessionHash,
           p.id,
           (e as AuthError).code ?? 'refused',
         );
       throw e;
+    }
+    if (trip.stepUp) {
+      const providerFactor = await this.providerSecondFactor(p, id, u.id);
+      const authTime = id.authTime;
+      const maxAge = this.cfg.auth.mfa.stepUpMinutes * 60_000;
+      if (
+        !trip.sessionHash ||
+        !providerFactor ||
+        !authTime ||
+        authTime.getTime() > Date.now() + 60_000 ||
+        Date.now() - authTime.getTime() > maxAge
+      )
+        throw new AuthError(
+          'step_up_assurance_required',
+          'The agency sign-in did not confirm the required recent sign-in step.',
+          403,
+        );
+      const confirmed = await this.auth.confirmStepUpFromProvider(
+        trip.sessionHash,
+        u.id,
+        p.id,
+        authTime,
+      );
+      if (!confirmed)
+        throw new AuthError(
+          'step_up_session_changed',
+          'Your sign-in changed before it could confirm this action. Try again.',
+          401,
+        );
+      await this.audit.append({
+        actorId: u.id,
+        action: 'auth.mfa.stepup',
+        outcome: 'success',
+        detail: {provider: p.id, assurance: providerFactor, acr: id.acr},
+      });
+      return {...confirmed, stage: 'full', returnTo};
     }
     if (trip.sessionHash) {
       const kept = await this.auth.confirmFromProvider(
@@ -745,6 +818,8 @@ export class Federation {
       ctx,
       skipLocal ? 2 : 1,
       p.id,
+      true,
+      skipLocal ? id.authTime : undefined,
     );
     await this.audit.append({
       actorId: u.id,
@@ -766,10 +841,17 @@ export class Federation {
    */
   private async providerSecondFactor(
     p: (OidcProvider | SamlProvider) & {kind: 'oidc' | 'saml'},
-    id: {mfa: boolean; acr?: string},
+    id: {mfa: boolean; acr?: string; authTime?: Date},
     userId: string,
   ): Promise<'acr' | 'amr' | null> {
     if (p.kind !== 'oidc' || !p.trustIdpMfa) return null;
+    if (
+      !id.authTime ||
+      id.authTime.getTime() > Date.now() + 60_000 ||
+      Date.now() - id.authTime.getTime() >
+        this.cfg.auth.mfa.stepUpMinutes * 60_000
+    )
+      return null;
     if (id.acr && PHISHING_RESISTANT_ACR.includes(id.acr)) return 'acr';
     if (id.mfa && !(await this.auth.keyOnly(userId))) return 'amr';
     return null;

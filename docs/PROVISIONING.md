@@ -16,10 +16,11 @@ Open question for Graham: this title says "State's". The agency's word rule says
 
 - The platform identifies a person by the provider's issuer plus subject, never by email. One identity belongs to one account.
 - Roles come from provider groups through one map: `auth.idpRoleMapping.map`. The groups can arrive in a sign-in claim, a SAML attribute or a SCIM group push. The claim name can be a path of keys joined by dots, such as `public_metadata.groups`, for a provider that sends groups inside an object claim.
-- `Provisioning.rolesFor` turns groups into roles. It holds back a role in three cases, and writes each one to the audit log as `user.roles.withheld`:
+- `Provisioning.rolesFor` turns groups into roles. It holds back a role in these cases, and writes each one to the audit log as `user.roles.withheld`:
   - The role is not in the jurisdiction's settings.
   - The role is not a human role. Only human roles can come from a provider.
   - The role needs a staff ID and the person has none yet. It waits until the ID arrives.
+  - The role is the reserved software owner. Only an explicit trusted-operator claim or transfer can grant it.
 - `AuthService.setRoles` refuses a role pair listed in `roleExclusions`, whatever the source. This check is in `server/auth/service.ts` and `Policy.rolesAreCompatible`, not in `rolesFor`.
 - A person with no role after mapping cannot sign in. The error is `no_role`.
 - Accounts from a provider have no platform password. An administrator cannot edit their roles. The error is `role_from_idp`. The identity team changes the groups instead.
@@ -97,7 +98,7 @@ Rules for the SCIM server:
 - Without `auth.scim`, every route answers 404. A wrong or missing token gets 401.
 - Filters accept `eq` only.
 - The platform keeps these user fields: `userName` (the email), given and family name, `displayName`, `externalId`, `active`, and the enterprise fields `employeeNumber` (staff ID), `department` (office) and `manager.value`. It ignores the password and every other field.
-- The break-glass account and service accounts are invisible to SCIM.
+- The software owner, break-glass account and service accounts are invisible to SCIM.
 - Every create, change, turn-on, turn-off, role change, withheld role and group change goes to the audit log. A `user.update` entry lists the changed `fields`.
 
 ### Turn an account off and on

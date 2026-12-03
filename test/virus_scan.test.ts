@@ -462,7 +462,6 @@ test(
         c.outboundHosts = [...new Set([...c.outboundHosts, host])];
       },
       undefined,
-      undefined,
       'demo',
     );
     const scenario = await createCaseEligibilityScenario(e);

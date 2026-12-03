@@ -62,11 +62,10 @@
     ]
   },
   "literalUsaButton": {
-    "count": 42,
+    "count": 41,
     "locations": [
       "portal/app.tsx:105",
       "portal/components/app/bits.tsx:309",
-      "portal/components/app/clerk_auth.tsx:229",
       "portal/components/app/help_drawer.tsx:46",
       "portal/components/app/help_drawer.tsx:82",
       "portal/components/app/shell.tsx:123",

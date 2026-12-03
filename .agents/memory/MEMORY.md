@@ -1,7 +1,7 @@
 - [Preview database isolation](preview-database-isolation.md) — Use only fabricated case data; comprehensive coverage must come from explicit, isolated fixtures, never startup generation.
 - [Database deployment evidence](database-deployment-evidence.md) — Use the existing multi-jurisdiction procurement evidence; local migrations do not select a deployment database.
 - [Replit toolchain persistence](replit-toolchain.md) — Use the 26.05 Nix channel for local Node 26; keep npm unpinned and reload after system-package changes.
-- [Authentication boundary](authentication-boundary.md) — Clerk migration was later authorized; preserve application-owned roles and isolate sibling-product and production identities.
+- [Authentication boundary](authentication-boundary.md) — Agency-owned, provider-neutral sign-in; preserve QC authorization, explicit ownership, recovery, and identity isolation.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
 - [Source reuse authorization](bgl-reuse-authorization.md) — Owner cleared nationwide reuse, including BGL and overlaps; retain attribution and separately validate policy/models.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.

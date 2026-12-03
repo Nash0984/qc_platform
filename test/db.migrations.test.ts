@@ -150,6 +150,96 @@ test('when recording a migration fails, its schema and data changes roll back an
     }
   }));
 
+test('retiring Clerk revokes only its sessions and preserves QC accounts, owner role and authenticators', async () =>
+  withDir(async dir => {
+    const db = await openLocalDb(dir);
+    const retirement = '031_remove_clerk_identity.sql';
+    try {
+      await db.exec(
+        readFileSync(
+          new URL('../server/db/002_clerk_identity.sql', import.meta.url),
+          'utf8',
+        ),
+      );
+      await db.query('DELETE FROM schema_migrations WHERE name=$1', [
+        retirement,
+      ]);
+      await db.exec(`
+        INSERT INTO users (id,agency_id,email,display_name,password_hash)
+        VALUES ('owner-fixture','test-agency','owner@example.test','Test Owner','retained-password-hash');
+        INSERT INTO user_roles (user_id,role_id,agency_id) VALUES ('owner-fixture','software_owner','test-agency');
+        INSERT INTO webauthn_credentials (id,user_id,public_key,agency_id)
+        VALUES ('fixture-passkey','owner-fixture','retained-public-key','test-agency');
+        INSERT INTO sessions (id_hash,user_id,absolute_expires,stage,csrf,agency_id)
+        VALUES ('native-session','owner-fixture',now()+interval '1 hour','full','test-csrf','test-agency'),
+               ('clerk-session','owner-fixture',now()+interval '1 hour','full','test-csrf','test-agency');
+        UPDATE sessions SET clerk_session_id='retired-session',clerk_issuer='https://retired.example.test',
+          clerk_subject='retired-subject',clerk_verified_until=now()+interval '1 hour'
+        WHERE id_hash='clerk-session';
+        INSERT INTO clerk_identities (agency_id,issuer,subject,user_id)
+        VALUES ('test-agency','https://retired.example.test','retired-subject','owner-fixture');
+      `);
+    } finally {
+      await db.close();
+    }
+    const migrated = await openLocalDb(dir);
+    try {
+      assert.deepEqual(
+        (
+          await migrated.query(
+            'SELECT id_hash,revoked_at IS NOT NULL AS revoked FROM sessions ORDER BY id_hash',
+          )
+        ).rows,
+        [
+          {id_hash: 'clerk-session', revoked: true},
+          {id_hash: 'native-session', revoked: false},
+        ],
+      );
+      assert.deepEqual(
+        (
+          await migrated.query(
+            "SELECT password_hash FROM users WHERE id='owner-fixture'",
+          )
+        ).rows,
+        [{password_hash: 'retained-password-hash'}],
+      );
+      assert.deepEqual(
+        (
+          await migrated.query(
+            "SELECT role_id FROM user_roles WHERE user_id='owner-fixture'",
+          )
+        ).rows,
+        [{role_id: 'software_owner'}],
+      );
+      assert.deepEqual(
+        (
+          await migrated.query(
+            "SELECT public_key FROM webauthn_credentials WHERE user_id='owner-fixture'",
+          )
+        ).rows,
+        [{public_key: 'retained-public-key'}],
+      );
+      assert.deepEqual(
+        (
+          await migrated.query(
+            "SELECT to_regclass('public.clerk_identities') AS table_name",
+          )
+        ).rows,
+        [{table_name: null}],
+      );
+      assert.deepEqual(
+        (
+          await migrated.query(
+            "SELECT column_name FROM information_schema.columns WHERE table_name='sessions' AND column_name LIKE 'clerk_%'",
+          )
+        ).rows,
+        [],
+      );
+    } finally {
+      await migrated.close();
+    }
+  }));
+
 test('the current schema removes obsolete rule import bookkeeping', async () =>
   withDir(async dir => {
     const db = await openLocalDb(dir);

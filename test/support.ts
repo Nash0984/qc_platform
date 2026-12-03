@@ -521,7 +521,6 @@ export const BASE_URL = 'http://localhost:3999';
 export async function bootWorld(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   state?: string,
-  clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
   documentScanner?:
     import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
 ) {
@@ -548,7 +547,6 @@ export async function bootWorld(
     key: randomBytes(32),
     baseUrl: BASE_URL,
     webRoot: WEB_ROOT,
-    clerkVerifier,
     documentScanner,
     secondLookDir,
   });
@@ -560,17 +558,11 @@ export async function bootWorld(
 }
 export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
-  clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
   documentScanner?:
     import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
   state?: string,
 ) {
-  const {cfg, db, ...built} = await bootWorld(
-    mut,
-    state,
-    clerkVerifier,
-    documentScanner,
-  );
+  const {cfg, db, ...built} = await bootWorld(mut, state, documentScanner);
   const call = async (
     jar: Jar,
     method: string,
