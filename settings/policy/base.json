@@ -354,6 +354,7 @@
         "access:propose",
         "access:read",
         "breakglass:request",
+        "alert:own",
         "second_look:configure",
         "ai_governance:read",
         "ai_governance:manage",
