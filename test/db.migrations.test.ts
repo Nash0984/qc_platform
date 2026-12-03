@@ -155,12 +155,14 @@ test('retiring Clerk revokes only its sessions and preserves QC accounts, owner 
     const db = await openLocalDb(dir);
     const retirement = '031_remove_clerk_identity.sql';
     try {
+      await db.exec('SET ROLE qcp_owner');
       await db.exec(
         readFileSync(
           new URL('../server/db/002_clerk_identity.sql', import.meta.url),
           'utf8',
         ),
       );
+      await db.exec('RESET ROLE');
       await db.query('DELETE FROM schema_migrations WHERE name=$1', [
         retirement,
       ]);

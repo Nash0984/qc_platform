@@ -380,6 +380,9 @@ export function registerAuthRoutes(h: Hub): void {
     'no_role',
     'no_account',
     'identity_in_use',
+    'step_up_identity_changed',
+    'step_up_assurance_required',
+    'step_up_session_changed',
   ]);
   const failedSignIn = async (
     req: FastifyRequest,

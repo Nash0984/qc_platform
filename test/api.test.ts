@@ -726,7 +726,10 @@ test('trusted OIDC step-up refuses weak assurance and a different identity witho
         callback.pathname + callback.search,
       );
       idp.service.off('beforeTokenSigning', alterAssertion);
-      assert.equal(result.headers.location, '/?signin=failed');
+      assert.equal(
+        result.headers.location,
+        `/?signin=${'sub' in claims ? 'step_up_identity_changed' : 'step_up_assurance_required'}`,
+      );
       const original = await e.call(
         {cookie: originalSession},
         'GET',

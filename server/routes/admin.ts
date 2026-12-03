@@ -105,21 +105,29 @@ async function listUsers(h: Hub, req: FastifyRequest) {
     office: string | null;
     locked_until: Date | null;
     grade: string | null;
+    idp_issuer: string | null;
+    idp_subject: string | null;
     roles: string | null;
     totp: boolean;
     keys: number | null;
   }>(
     h.d.db,
-    `SELECT u.id, u.email, u.display_name, u.kind, u.status, u.office, u.locked_until, u.grade,
+    `SELECT u.id, u.email, u.display_name, u.kind, u.status, u.office, u.locked_until, u.grade, u.idp_issuer, u.idp_subject,
       (SELECT string_agg(role_id, ',') FROM user_roles WHERE user_id=u.id) AS roles,
       EXISTS(SELECT 1 FROM totp_secrets t WHERE t.user_id=u.id AND t.confirmed_at IS NOT NULL) AS totp,
       (SELECT COUNT(*) FROM webauthn_credentials w WHERE w.user_id=u.id) AS keys FROM users u WHERE u.agency_id=$1 ORDER BY u.display_name`,
     [h.d.cfg.agencyId],
   );
-  return rows.map(r => ({
+  return rows.map(({idp_issuer, idp_subject, ...r}) => ({
     ...r,
     roles: (r.roles ?? '').split(',').filter(Boolean),
     keys: Number(r.keys),
+    agencyMfa:
+      r.kind === 'human' && idp_subject
+        ? (h.d.cfg.auth.oidc.providers.find(
+            provider => provider.issuer === idp_issuer && provider.trustIdpMfa,
+          )?.label ?? null)
+        : null,
   }));
 }
 
