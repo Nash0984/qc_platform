@@ -533,8 +533,15 @@ export async function bootWorld(
   mut?.(cfg);
   const db = await openTestDb(cfg);
   const secondLookDir = mkdtempSync(join(tmpdir(), 'qcp-models-'));
-  cpSync('settings/screening/giannella-snap-qc/MANIFEST.json', join(secondLookDir, 'MANIFEST.json'));
-  cpSync('settings/screening/giannella-snap-qc/lists', join(secondLookDir, 'lists'), {recursive: true});
+  cpSync(
+    'settings/screening/giannella-snap-qc/MANIFEST.json',
+    join(secondLookDir, 'MANIFEST.json'),
+  );
+  cpSync(
+    'settings/screening/giannella-snap-qc/lists',
+    join(secondLookDir, 'lists'),
+    {recursive: true},
+  );
   const built = await buildApp({
     db,
     cfg,
@@ -545,7 +552,9 @@ export async function bootWorld(
     documentScanner,
     secondLookDir,
   });
-  built.app.addHook('onClose', async () => { rmSync(secondLookDir, {recursive: true, force: true}); });
+  built.app.addHook('onClose', async () => {
+    rmSync(secondLookDir, {recursive: true, force: true});
+  });
   return {cfg, db, secondLookDir, ...built};
 }
 export async function apiEnv(

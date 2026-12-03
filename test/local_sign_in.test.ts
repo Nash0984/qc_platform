@@ -95,9 +95,8 @@ test('demo: any local account signs in with its password, and the sign-in screen
       .localSignIn,
     'demo',
   );
-  const publicConfig = (
-    await e.call({}, 'GET', '/api/config/public')
-  ).json as Record<string, unknown>;
+  const publicConfig = (await e.call({}, 'GET', '/api/config/public'))
+    .json as Record<string, unknown>;
   assert.equal(Object.hasOwn(publicConfig, 'sampleSignIns'), false);
 });
 

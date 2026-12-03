@@ -192,13 +192,7 @@ export function sourceFiles(): string[] {
   const lic = licensing();
   return execSync('git ls-files -co --exclude-standard', {encoding: 'utf8'})
     .split('\n')
-    .filter(
-      f =>
-        f &&
-        existsSync(f) &&
-        syntaxOf(f) &&
-        !thirdParty(lic.get(f)),
-    );
+    .filter(f => f && existsSync(f) && syntaxOf(f) && !thirdParty(lic.get(f)));
 }
 
 /** REUSE.toml carries license lines only for files that are not source code. A source file it also covers has two places to keep current. */

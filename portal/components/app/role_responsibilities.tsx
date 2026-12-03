@@ -50,10 +50,7 @@ export function RoleResponsibilities({
         permissions still control which pages and actions you can use.
       </p>
       {functions.length > 0 && (
-        <section
-          aria-labelledby="assigned-functions-heading"
-          className="mb-4"
-        >
+        <section aria-labelledby="assigned-functions-heading" className="mb-4">
           <h3
             id="assigned-functions-heading"
             className="m-0 text-base font-semibold"
