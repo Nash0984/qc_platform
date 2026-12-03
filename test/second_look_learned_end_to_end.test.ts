@@ -25,6 +25,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {spawn} from 'node:child_process';
+import {z} from 'zod';
 import {apiEnv} from './support.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {LabelledCase} from '../server/domain/second_look_backtest.js';
@@ -55,6 +56,11 @@ import {
 } from '../server/domain/second_look_train.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
 import type {Principal} from '../server/policy/permissions.js';
+
+const manifestSchema = z.object({
+  sha256: z.record(z.string(), z.string()),
+  learned: z.record(z.string(), z.unknown()),
+});
 
 function rng(seed: number) {
   let s = seed;
@@ -247,10 +253,12 @@ test('concurrent processes preserve every immutable candidate and retry a busy p
     outcomes.forEach((status, i) => {
       if (status === 75) publishLearned(dir, names[i], res);
     });
-    const manifest = JSON.parse(
-      readFileSync(join(dir, 'MANIFEST.json'), 'utf8'),
+    const manifest = manifestSchema.parse(
+      JSON.parse(readFileSync(join(dir, 'MANIFEST.json'), 'utf8')),
     );
-    const previous = JSON.parse(original);
+    const previous = manifestSchema.parse(JSON.parse(original));
+    assert.ok(Object.hasOwn(manifest.learned, 'learned_test.csv'));
+    assert.ok(Object.hasOwn(previous.learned, 'learned_test.csv'));
     assert.deepEqual(
       manifest.learned['learned_test.csv'],
       previous.learned['learned_test.csv'],
@@ -434,7 +442,7 @@ function corruptPublished(dir: string, file: string, r: TrainResult) {
   const csv = learnedCsv(r);
   writeFileSync(join(dir, 'lists', file), csv);
   const path = join(dir, 'MANIFEST.json');
-  const manifest = JSON.parse(readFileSync(path, 'utf8'));
+  const manifest = manifestSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
   manifest.sha256[file] = createHash('sha256').update(csv).digest('hex');
   writeFileSync(path, JSON.stringify(manifest));
 }

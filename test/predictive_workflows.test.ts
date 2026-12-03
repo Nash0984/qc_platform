@@ -12,12 +12,14 @@ import {test} from 'node:test';
 import {appendFileSync, mkdirSync, readFileSync, rmSync} from 'node:fs';
 import {createHash, randomBytes, randomUUID} from 'node:crypto';
 import {join} from 'node:path';
+import {z} from 'zod';
 import {apiEnv} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {loadLabelledCases} from '../server/domain/labelled_cases.js';
 import type {TrainingRun} from '../server/domain/second_look_training.js';
-import type {VersionMonitoring} from '../server/domain/model_monitoring.js';
+import type {MonitoringReport} from '../server/domain/model_monitoring.js';
+import type {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {
   appendPredictiveReviewYear,
   storePredictiveReviews,
@@ -26,6 +28,12 @@ import {ELEMENT_CODES} from '../server/domain/second_look_elements.js';
 import {PreApprovalService} from '../server/domain/pre_approval.js';
 import {emptyCase, has, lack} from '../server/iee/canonical.js';
 import {caseKeyOf} from '../server/iee/mapping.js';
+
+type SettingsReply = Awaited<ReturnType<SecondLookSettingsService['list']>>;
+const manifestSchema = z.object({
+  sha256: z.record(z.string(), z.string()),
+  elementCandidates: z.record(z.string(), z.string()),
+});
 
 test('stored random QC reviews train independent element candidates, require approval and monitor later outcomes', async () => {
   const e = await apiEnv(c => {
@@ -98,10 +106,9 @@ test('stored random QC reviews train independent element candidates, require app
     );
     assert.equal(ev.backtest.confusion.truePositive, 360);
     assert.equal(ev.holdout.nCases, 1200);
-    assert.equal(
-      (await e.call(jar, 'GET', `${url}/settings`)).json.current,
-      null,
-    );
+    const initialSettings = (await e.call(jar, 'GET', `${url}/settings`))
+      .json as SettingsReply;
+    assert.equal(initialSettings.current, null);
     const approve = async (
       file: string,
       evidenceId: string,
@@ -116,10 +123,12 @@ test('stored random QC reviews train independent element candidates, require app
         elementCode: elementCode ?? null,
       });
       assert.equal(proposal.status, 200, JSON.stringify(proposal.json));
+      const proposed = proposal.json as {id: string};
+      assert.equal(typeof proposed.id, 'string');
       const decision = await e.call(
         jar,
         'POST',
-        `${url}/settings/changes/${proposal.json.id}/decision`,
+        `${url}/settings/changes/${proposed.id}/decision`,
         {
           approve: true,
           note: 'Owner reviewed held-out counts and approves this version',
@@ -243,11 +252,11 @@ test('stored random QC reviews train independent element candidates, require app
     });
     assert.equal(correction.outcome, 'checked_fixed');
     const empty = await e.call(jar, 'GET', `${url}/monitoring`);
-    assert.ok(
-      (empty.json.models as VersionMonitoring[]).every(m => !m.measured),
-    );
+    assert.equal(empty.status, 200);
+    const emptyReport = empty.json as MonitoringReport;
+    assert.ok(emptyReport.models.every(m => !m.measured));
     assert.equal(
-      empty.json.models.find((m: VersionMonitoring) => m.elementCode === '311')
+      emptyReport.models.find(m => m.elementCode === '311')!
         .unlinkedPreapprovalFlags,
       1,
       'a worker correction has no independent closed-QC label or supported link',
@@ -265,24 +274,18 @@ test('stored random QC reviews train independent element candidates, require app
       200,
       JSON.stringify(concurrentResponse.json),
     );
-    assert.notEqual(
-      concurrentResponse.json.candidateFile,
-      rerunResponse.json.candidateFile,
-    );
     const rerun = rerunResponse.json as TrainingRun;
+    const concurrent = concurrentResponse.json as TrainingRun;
+    assert.notEqual(concurrent.candidateFile, rerun.candidateFile);
     assert.notEqual(rerun.candidateFile, run.candidateFile);
     assert.deepEqual(
       readFileSync(join(e.secondLookDir, 'lists', wages.candidateFile!)),
       before,
     );
-    const manifest = JSON.parse(
-      readFileSync(join(e.secondLookDir, 'MANIFEST.json'), 'utf8'),
+    const manifest = manifestSchema.parse(
+      JSON.parse(readFileSync(join(e.secondLookDir, 'MANIFEST.json'), 'utf8')),
     );
-    for (const trained of [
-      run,
-      rerun,
-      concurrentResponse.json,
-    ] as TrainingRun[]) {
+    for (const trained of [run, rerun, concurrent]) {
       assert.ok(manifest.sha256[trained.candidateFile!]);
       assert.ok(
         manifest.elementCandidates[
@@ -290,20 +293,20 @@ test('stored random QC reviews train independent element candidates, require app
         ],
       );
     }
-    assert.equal(
-      (await e.call(jar, 'GET', `${url}/settings`)).json.elements['311']
-        .listFile,
-      wages.candidateFile,
-    );
+    const activeSettings = (await e.call(jar, 'GET', `${url}/settings`))
+      .json as SettingsReply;
+    assert.equal(activeSettings.elements['311'].listFile, wages.candidateFile);
     const manifestBefore = readFileSync(join(e.secondLookDir, 'MANIFEST.json'));
     mkdirSync(join(e.secondLookDir, '.publish.lock'));
     try {
       const failed = await e.call(jar, 'POST', `${url}/training`, {});
       assert.equal(failed.status, 200, JSON.stringify(failed.json));
-      assert.equal(failed.json.status, 'evidence_failed');
-      assert.equal(failed.json.candidateFile, null);
-      assert.equal(failed.json.elements.length, ELEMENT_CODES.length);
-      assert.match(failed.json.noResultReason, /publication/);
+      const failedRun = failed.json as TrainingRun;
+      assert.equal(failedRun.status, 'evidence_failed');
+      assert.equal(failedRun.candidateFile, null);
+      assert.equal(failedRun.elements.length, ELEMENT_CODES.length);
+      assert.ok(failedRun.noResultReason);
+      assert.match(failedRun.noResultReason, /publication/);
       assert.deepEqual(
         readFileSync(join(e.secondLookDir, 'MANIFEST.json')),
         manifestBefore,
@@ -311,7 +314,7 @@ test('stored random QC reviews train independent element candidates, require app
       const saved = (await e.call(jar, 'GET', `${url}/training`))
         .json as TrainingRun[];
       assert.equal(
-        saved.find(r => r.id === failed.json.id)?.status,
+        saved.find(r => r.id === failedRun.id)?.status,
         'evidence_failed',
       );
     } finally {
@@ -320,7 +323,7 @@ test('stored random QC reviews train independent element candidates, require app
     await appendPredictiveReviewYear(e, 2026, new Date().toISOString());
     const measured = await e.call(jar, 'GET', `${url}/monitoring`);
     assert.equal(measured.status, 200, JSON.stringify(measured.json));
-    const models = measured.json.models as VersionMonitoring[];
+    const {models} = measured.json as MonitoringReport;
     assert.equal(models.length, 2);
     assert.equal(
       models.find(m => m.elementCode === null)?.metrics?.confusion.truePositive,
@@ -345,8 +348,9 @@ test('stored random QC reviews train independent element candidates, require app
       join(e.secondLookDir, 'lists', wages.candidateFile!),
       '\ncorruption',
     );
-    const altered = (await e.call(jar, 'GET', `${url}/monitoring`)).json
-      .models as VersionMonitoring[];
+    const alteredReport = (await e.call(jar, 'GET', `${url}/monitoring`))
+      .json as MonitoringReport;
+    const altered = alteredReport.models;
     assert.equal(altered.find(m => m.elementCode === '311')?.measured, false);
     assert.equal(altered.find(m => m.elementCode === null)?.measured, true);
     const off = await e.call(jar, 'POST', `${url}/settings/emergency-off`, {
@@ -354,11 +358,9 @@ test('stored random QC reviews train independent element candidates, require app
       reason: 'Owner turns off the element model for maintenance',
     });
     assert.equal(off.status, 200, JSON.stringify(off.json));
-    assert.equal(
-      (await e.call(jar, 'GET', `${url}/settings`)).json.elements['311']
-        .enabled,
-      false,
-    );
+    const disabledSettings = (await e.call(jar, 'GET', `${url}/settings`))
+      .json as SettingsReply;
+    assert.equal(disabledSettings.elements['311'].enabled, false);
   } finally {
     await e.app.close();
   }

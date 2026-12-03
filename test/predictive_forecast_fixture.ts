@@ -29,7 +29,7 @@ export async function storeForecastHistory(e: Env) {
       .slice(0, 7);
   };
   const rows = predictiveReviewRows(2025).map((row, i) => {
-    const data = JSON.parse(row.data);
+    const data = row.data;
     const error = i % 150 < 30;
     data.findings = error ? [{elem: 311, amount: 20000}] : [];
     const sampleMonth = month(-8 + Math.floor(i / 150));
@@ -39,7 +39,7 @@ export async function storeForecastHistory(e: Env) {
       frozen_at: `${sampleMonth}-20T12:00:00Z`,
       item8: error ? 2 : 1,
       cents: error ? 20000 : 0,
-      data: JSON.stringify(data),
+      data,
     };
   });
   await storePredictiveReviewRows(e, rows, 'released');

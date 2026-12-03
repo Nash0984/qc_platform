@@ -862,7 +862,7 @@
   },
   "server/routes/second_look.ts": {
     "@typescript-eslint/no-base-to-string": {
-      "count": 3
+      "count": 2
     }
   },
   "server/routes/staff.ts": {

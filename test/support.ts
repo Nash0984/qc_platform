@@ -552,8 +552,9 @@ export async function bootWorld(
     documentScanner,
     secondLookDir,
   });
-  built.app.addHook('onClose', async () => {
+  built.app.addHook('onClose', (_instance, done) => {
     rmSync(secondLookDir, {recursive: true, force: true});
+    done();
   });
   return {cfg, db, secondLookDir, ...built};
 }

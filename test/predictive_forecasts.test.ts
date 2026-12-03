@@ -15,7 +15,9 @@ import {storeForecastHistory} from './predictive_forecast_fixture.js';
 import {
   forecastErrorRate,
   backtestMethod,
+  type Forecast,
 } from '../server/domain/error_rate_forecast.js';
+import type {ReviewIntakeForecast} from '../server/domain/review_intake_forecast.js';
 
 test('calendar gaps, zero-error months, stale history and horizon comparisons are explicit', () => {
   const history = Array.from({length: 12}, (_, i) => ({
@@ -114,14 +116,12 @@ test('signed-in forecast routes use stored full-month counts and respond to chan
       assert.equal((await e.call({}, 'GET', route)).status, 401);
     const before = await e.call(jar, 'GET', '/api/reports/error-rate-forecast');
     assert.equal(before.status, 200, JSON.stringify(before.json));
-    assert.equal(before.json.forMonth, dates.nextMonth);
-    assert.equal(before.json.rate, 0.2);
-    assert.equal(before.json.method, 'last_month');
+    const forecast = before.json as Forecast & {notOfficial: string};
+    assert.equal(forecast.forMonth, dates.nextMonth);
+    assert.equal(forecast.rate, 0.2);
+    assert.equal(forecast.method, 'last_month');
     assert.ok(
-      before.json.scores.every(
-        (s: {meanAbsoluteError: number; periods: number}) =>
-          s.meanAbsoluteError === 0 && s.periods === 1,
-      ),
+      forecast.scores.every(s => s.meanAbsoluteError === 0 && s.periods === 1),
     );
     // Independent Wilson arithmetic for 30 errors in 150 reviews; this is not
     // a predictive interval for the future month.
@@ -132,23 +132,22 @@ test('signed-in forecast routes use stored full-month counts and respond to chan
     const half =
       (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / den;
     const middle = (p + (z * z) / (2 * n)) / den;
-    assert.ok(Math.abs(before.json.range.low - (middle - half)) < 0.0001);
-    assert.ok(Math.abs(before.json.range.high - (middle + half)) < 0.0001);
-    assert.match(
-      before.json.notOfficial,
-      /not the official payment error rate/,
-    );
+    assert.ok(forecast.range);
+    assert.ok(forecast.range.low !== null && forecast.range.high !== null);
+    assert.ok(Math.abs(forecast.range.low - (middle - half)) < 0.0001);
+    assert.ok(Math.abs(forecast.range.high - (middle + half)) < 0.0001);
+    assert.match(forecast.notOfficial, /not the official payment error rate/);
     const intake = await e.call(
       jar,
       'GET',
       '/api/reports/review-intake-forecast',
     );
     assert.equal(intake.status, 200);
-    assert.equal(intake.json.estimate, 150);
-    assert.equal(intake.json.meanAbsoluteError, 0);
-    assert.ok(
-      intake.json.history.every((r: {count: number}) => r.count === 150),
-    );
+    const intakeForecast = intake.json as ReviewIntakeForecast;
+    assert.equal(intakeForecast.status, 'forecast');
+    assert.equal(intakeForecast.estimate, 150);
+    assert.equal(intakeForecast.meanAbsoluteError, 0);
+    assert.ok(intakeForecast.history.every(r => r.count === 150));
     await e.db.query(
       `INSERT INTO cases (id,agency_id,review_no,case_number,case_type,sample_month,office,stage,disposition,item8,error_amount,due_date,data,created_at)
        SELECT id||'-extra',agency_id,review_no||'-extra',case_number||'-extra',case_type,sample_month,office,
@@ -163,15 +162,22 @@ test('signed-in forecast routes use stored full-month counts and respond to chan
       [e.cfg.agencyId],
     );
     const after = await e.call(jar, 'GET', '/api/reports/error-rate-forecast');
-    assert.equal(after.json.rate, 0.6);
-    assert.ok(Math.abs(after.json.scores[0].meanAbsoluteError - 0.4) < 1e-12);
+    assert.equal(after.status, 200);
+    const updatedForecast = after.json as Forecast;
+    assert.equal(updatedForecast.rate, 0.6);
+    const updatedError = updatedForecast.scores[0].meanAbsoluteError;
+    assert.ok(updatedError !== null);
+    assert.ok(Math.abs(updatedError - 0.4) < 1e-12);
     const added = await e.call(
       jar,
       'GET',
       '/api/reports/review-intake-forecast',
     );
+    assert.equal(added.status, 200);
+    const addedForecast = added.json as ReviewIntakeForecast;
+    assert.equal(addedForecast.status, 'forecast');
     assert.equal(
-      added.json.estimate,
+      addedForecast.estimate,
       300,
       'equal historical MAE selects the shorter last-month method',
     );
