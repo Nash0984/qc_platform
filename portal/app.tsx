@@ -10,17 +10,14 @@
  * Access: Each route is gated by canOpen(), which reads the pages the server's page registry lists for the signed-in user; a route the user may not open falls back to Home. The server enforces the same permissions.
  */
 import {flushSync} from 'react-dom';
-import MyTasks from '@/pages/my_tasks';
-import QaReviews from '@/pages/qa_reviews';
-import QaFollowUp from '@/pages/qa_follow_up';
-import QaAudits from '@/pages/qa_audits';
-import Assurance from '@/pages/assurance';
-import DocumentChecks from '@/pages/document_checks';
-import SecurityNotices from '@/pages/security_notices';
-import AccessReviews from '@/pages/access_reviews';
-import QaFlagged from '@/pages/qa_flagged';
-import PreApprovalChecks from '@/pages/pre_approval_checks';
-import {useCallback, useEffect, useState, type ComponentType} from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  type ComponentType,
+} from 'react';
 import {
   S,
   api,
@@ -42,41 +39,73 @@ import {ErrorBoundary} from '@/components/app/error_boundary';
 import {Toaster} from '@/components/ui/sonner';
 import {Loading, ErrorBox} from '@/components/app/bits';
 import Home from '@/pages/home';
-import Cases from '@/pages/cases';
-import CasePage from '@/pages/case_page';
-import Review from '@/pages/review';
-import {Timeliness} from '@/pages/prevent';
-import {Unit, Transmit, Insights} from '@/pages/manage';
-import CorrectiveActions from '@/pages/corrective_actions';
-import Disputes from '@/pages/disputes';
 import Notifications from '@/pages/notifications';
-import QcDashboard from '@/pages/qc_dashboard';
-import TrainingHub from '@/pages/training_hub';
-import MyFindings from '@/pages/my_findings';
-import Rules from '@/pages/rules';
-import Board from '@/pages/board';
-import Ops from '@/pages/ops';
-import Alerts from '@/pages/alerts';
-import Letters from '@/pages/letters';
-import LanguageAccess from '@/pages/language_access';
-import Hearings from '@/pages/hearings';
-import Manual from '@/pages/manual';
-import Staff from '@/pages/staff';
-import BreakGlass from '@/pages/break_glass';
-import AccessSettings from '@/pages/access_settings';
-import SecondLookList from '@/pages/second_look_list';
-import AiGovernancePage from '@/pages/ai_governance';
-import EligibilitySystem from '@/pages/eligibility_system';
-import CallCenter from '@/pages/call_center';
-import Mailroom from '@/pages/mailroom';
-import Configuration from '@/pages/configuration';
-import Reports from '@/pages/reports';
-import PaymentRate from '@/pages/payment_rate';
-import {Users} from '@/pages/administration/accounts';
-import {Audit} from '@/pages/administration/audit_log';
-import {How} from '@/pages/administration/access_explanation';
-import {Account} from '@/pages/administration/my_account';
 import {canonicalRoutePath, MOVED_ROUTES} from '@/lib/route_aliases';
+
+// Module-level declarations preserve component identity and reuse loaded code across visits.
+const MyTasks = lazy(() => import('@/pages/my_tasks'));
+const QaReviews = lazy(() => import('@/pages/qa_reviews'));
+const QaFollowUp = lazy(() => import('@/pages/qa_follow_up'));
+const QaAudits = lazy(() => import('@/pages/qa_audits'));
+const Assurance = lazy(() => import('@/pages/assurance'));
+const DocumentChecks = lazy(() => import('@/pages/document_checks'));
+const SecurityNotices = lazy(() => import('@/pages/security_notices'));
+const AccessReviews = lazy(() => import('@/pages/access_reviews'));
+const QaFlagged = lazy(() => import('@/pages/qa_flagged'));
+const PreApprovalChecks = lazy(() => import('@/pages/pre_approval_checks'));
+const Cases = lazy(() => import('@/pages/cases'));
+const CasePage = lazy(() => import('@/pages/case_page'));
+const Review = lazy(() => import('@/pages/review'));
+const Timeliness = lazy(() =>
+  import('@/pages/prevent').then(m => ({default: m.Timeliness})),
+);
+const Unit = lazy(() =>
+  import('@/pages/manage').then(m => ({default: m.Unit})),
+);
+const Transmit = lazy(() =>
+  import('@/pages/manage').then(m => ({default: m.Transmit})),
+);
+const Insights = lazy(() =>
+  import('@/pages/manage').then(m => ({default: m.Insights})),
+);
+const CorrectiveActions = lazy(() => import('@/pages/corrective_actions'));
+const Disputes = lazy(() => import('@/pages/disputes'));
+const QcDashboard = lazy(() => import('@/pages/qc_dashboard'));
+const TrainingHub = lazy(() => import('@/pages/training_hub'));
+const MyFindings = lazy(() => import('@/pages/my_findings'));
+const Rules = lazy(() => import('@/pages/rules'));
+const Board = lazy(() => import('@/pages/board'));
+const Ops = lazy(() => import('@/pages/ops'));
+const Alerts = lazy(() => import('@/pages/alerts'));
+const Letters = lazy(() => import('@/pages/letters'));
+const LanguageAccess = lazy(() => import('@/pages/language_access'));
+const Hearings = lazy(() => import('@/pages/hearings'));
+const Manual = lazy(() => import('@/pages/manual'));
+const Staff = lazy(() => import('@/pages/staff'));
+const BreakGlass = lazy(() => import('@/pages/break_glass'));
+const AccessSettings = lazy(() => import('@/pages/access_settings'));
+const SecondLookList = lazy(() => import('@/pages/second_look_list'));
+const AiGovernancePage = lazy(() => import('@/pages/ai_governance'));
+const EligibilitySystem = lazy(() => import('@/pages/eligibility_system'));
+const CallCenter = lazy(() => import('@/pages/call_center'));
+const Mailroom = lazy(() => import('@/pages/mailroom'));
+const Configuration = lazy(() => import('@/pages/configuration'));
+const Reports = lazy(() => import('@/pages/reports'));
+const PaymentRate = lazy(() => import('@/pages/payment_rate'));
+const Users = lazy(() =>
+  import('@/pages/administration/accounts').then(m => ({default: m.Users})),
+);
+const Audit = lazy(() =>
+  import('@/pages/administration/audit_log').then(m => ({default: m.Audit})),
+);
+const How = lazy(() =>
+  import('@/pages/administration/access_explanation').then(m => ({
+    default: m.How,
+  })),
+);
+const Account = lazy(() =>
+  import('@/pages/administration/my_account').then(m => ({default: m.Account})),
+);
 
 /** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
 const hashPath = () => location.hash.replace(/^#/, '').split('?')[0] || '/';
@@ -392,7 +421,11 @@ export default function App() {
   return (
     <StepUpProvider>
       <Shell route={resolvedRoute} go={go}>
-        <ErrorBoundary resetKey={resolvedRoute}>{view}</ErrorBoundary>
+        <ErrorBoundary resetKey={resolvedRoute}>
+          <Suspense key={resolvedRoute} fallback={<Loading />}>
+            {view}
+          </Suspense>
+        </ErrorBoundary>
       </Shell>
       <Toaster />
     </StepUpProvider>
