@@ -36,3 +36,9 @@ Deployment parity requires checking the selected agency configuration, database 
 **Why:** A hosted site and the Replit preview served the same GitHub revision while selecting different agency configurations and databases; successful deployment did not establish that the intended product setup was running.
 
 **How to apply:** Compare provider deployment metadata, actual public configuration, database deployment markers and login mappings, then verify real sign-in. Do not call parity complete from a healthy response or matching commit, or switch an existing database's agency merely to correct its displayed name.
+
+Keep the hosted deployment's retained agency identity when aligning its presentation and platform roles; do not reassign existing records to make its internal identifier resemble a demonstration label.
+
+**Why:** The owner authorized correcting the hosted setup while explicitly preserving existing data. Shared product code and role policy do not require the Replit and hosted databases to share account identities or historical agency identifiers.
+
+**How to apply:** Use an explicit deployment configuration for the actual platform, preserve stored identifiers and audit history, and establish the owner's chosen account through trusted operator setup rather than copying local credentials.
