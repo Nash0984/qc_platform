@@ -56,7 +56,8 @@ test('the forecast gives a range, and says when the evidence is weak or missing'
   assert.ok(
     f.rate !== null && f.range!.low! < f.rate && f.rate < f.range!.high!,
   );
-  assert.equal(forecastErrorRate(hist.slice(0, 2)).evidence, 'weak');
+  assert.equal(forecastErrorRate(hist.slice(0, 2)).evidence, 'none');
+  assert.equal(forecastErrorRate(hist).evidence, 'weak');
   assert.equal(forecastErrorRate([]).evidence, 'none');
   assert.equal(
     forecastErrorRate(hist.map(h => ({...h, cases: 5, errors: 1}))).rate,

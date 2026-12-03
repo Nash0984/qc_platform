@@ -209,19 +209,26 @@ export async function loadLabelledCases(
     fromMonth?: string;
     toMonth?: string;
     errorLabel?: ErrorLabelRule;
+    closedAfter?: string;
   } = {},
 ): Promise<LabelledSet> {
   const rows = await q<ClosedReviewRow>(
     db,
     `SELECT c.id, c.review_no, c.sample_month, c.office, c.data, r.item8, r.error_amount_cents
       FROM cases c
-      LEFT JOIN LATERAL (SELECT item8, error_amount_cents FROM case_results WHERE case_id=c.id AND agency_id=c.agency_id ORDER BY round DESC LIMIT 1) r ON true
+      LEFT JOIN LATERAL (SELECT item8, error_amount_cents, frozen_at FROM case_results WHERE case_id=c.id AND agency_id=c.agency_id ORDER BY round DESC LIMIT 1) r ON true
       WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active'
         AND ($2::text IS NULL OR c.sample_month >= $2) AND ($3::text IS NULL OR c.sample_month <= $3)
+        AND ($4::timestamptz IS NULL OR (r.frozen_at > $4::timestamptz AND r.frozen_at <= now()))
         AND ${CLOSED_REVIEW_SQL}
         AND NOT EXISTS (SELECT 1 FROM second_look_worklist w WHERE w.case_id=c.id AND w.agency_id=c.agency_id AND w.arm='flagged')
       ORDER BY c.sample_month, c.id`,
-    [agencyId, opts.fromMonth ?? null, opts.toMonth ?? null],
+    [
+      agencyId,
+      opts.fromMonth ?? null,
+      opts.toMonth ?? null,
+      opts.closedAfter ?? null,
+    ],
   );
   const missing = rows.filter(r => r.item8 === null).map(r => r.review_no);
   if (missing.length)

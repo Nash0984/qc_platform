@@ -77,6 +77,19 @@ export interface ElementModel {
 const has = (c: LabelledCase, code: string) =>
   c.error && (c.elements ?? []).includes(code);
 
+/** An error with no counted, recognized element is not a negative element outcome. */
+export const elementOutcomeKnown = (c: LabelledCase): boolean =>
+  !c.error || (!!c.elements?.length && c.elements.every(isElementCode));
+
+/** Element labels are independent binary targets. Whole-case dollars cannot be attributed to one element. */
+export const elementLabel = (c: LabelledCase, code: string): LabelledCase => ({
+  ...c,
+  error: has(c, code),
+  errorDollars: 0,
+  errorDirection: undefined,
+  elements: has(c, code) ? [code] : [],
+});
+
 /**
  * Learns one rule list per element code. A code is tested as "this case has an error in this element" against all other cases.
  * Every code in the dictionary gets a result row. A code with too few cases, or with no rule that holds on later cases, is listed as "no rule yet" with the count and the reason.
@@ -86,16 +99,17 @@ export function learnElementRules(o: {
   validation: readonly LabelledCase[];
   provenance: Provenance;
 }): ElementModel {
-  const missing = FEATURE_NAMES.filter(n => {
-    const f = o.train[0]?.features[n];
-    return !f?.ok;
-  }) as string[];
+  const train = o.train.filter(elementOutcomeKnown);
+  const validation = o.validation.filter(elementOutcomeKnown);
+  const missing = FEATURE_NAMES.filter(n =>
+    train.every(c => !c.features[n]?.ok),
+  ) as string[];
   const results: ElementResult[] = [];
   const lists: Record<string, RuleList> = {};
   const trained: Record<string, TrainResult> = {};
   for (const e of ELEMENT_CODES) {
-    const nTrain = o.train.filter(c => has(c, e.code)).length;
-    const nLater = o.validation.filter(c => has(c, e.code)).length;
+    const nTrain = train.filter(c => has(c, e.code)).length;
+    const nLater = validation.filter(c => has(c, e.code)).length;
     const base = {
       code: e.code,
       name: e.name,
@@ -115,14 +129,9 @@ export function learnElementRules(o: {
       });
       continue;
     }
-    const as = (c: LabelledCase): LabelledCase => ({
-      ...c,
-      error: has(c, e.code),
-      errorDollars: has(c, e.code) ? c.errorDollars : 0,
-    });
     const r = learnRules({
-      train: o.train.map(as),
-      validation: o.validation.map(as),
+      train: train.map(c => elementLabel(c, e.code)),
+      validation: validation.map(c => elementLabel(c, e.code)),
       provenance: o.provenance,
       z: ELEMENT_LIMITS.z,
     });
@@ -173,16 +182,29 @@ export interface DeliveredElementList {
  * Each list goes through the same digest check as any delivered list, so an altered file is refused, not read.
  * A folder with no `elements` entry has no element lists, and that is an empty result, not an error.
  */
-export function loadElementLists(dir: string): DeliveredElementList[] {
+export function loadElementLists(
+  dir: string,
+  selectedFiles?: ReadonlySet<string>,
+): DeliveredElementList[] {
   const m = JSON.parse(readFileSync(join(dir, 'MANIFEST.json'), 'utf8')) as {
     elements?: Record<string, string>;
+    elementCandidates?: Record<string, string>;
     learned?: Record<string, {provenance?: Provenance}>;
   };
   const out: DeliveredElementList[] = [];
-  for (const [code, file] of Object.entries(m.elements ?? {}).sort(([a], [b]) =>
-    a.localeCompare(b),
-  )) {
-    if (!isElementCode(code) || file !== elementListFile(code))
+  const entries = [
+    ...Object.entries(m.elements ?? {}),
+    ...Object.entries(m.elementCandidates ?? {}).map(([file, code]) => [
+      code,
+      file,
+    ]),
+  ];
+  for (const [code, file] of entries.sort(([a], [b]) => a.localeCompare(b))) {
+    if (selectedFiles && !selectedFiles.has(file)) continue;
+    if (
+      !isElementCode(code) ||
+      !new RegExp(`^learned_el${code}(?:_[a-f0-9]{32})?\\.csv$`).test(file)
+    )
       throw new Error(
         `manifest names an element list that is not valid: ${code}`,
       );

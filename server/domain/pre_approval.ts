@@ -201,7 +201,21 @@ export class PreApprovalService {
     );
     if (!ex) return null;
     if (!(await this.screenOn())) return null;
-    const lists = await this.withEvidence(loadElementLists(this.dir), now);
+    const active = await new SecondLookSettingsService(
+      this.db,
+      this.cfg,
+      this.audit,
+      this.dir,
+    ).elements();
+    const selectedFiles = new Set(
+      Object.values(active)
+        .filter(s => s.enabled)
+        .map(s => s.listFile),
+    );
+    const lists = await this.withEvidence(
+      loadElementLists(this.dir, selectedFiles),
+      now,
+    );
     if (!lists.length) return null;
     const digest = sha(
       lists.map(l => `${l.code}:${l.list.fileSha256}`).join('\n'),

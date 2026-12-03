@@ -39,6 +39,8 @@ export interface Deps {
   clerkVerifier?: import('../auth/clerk.js').ClerkVerifier;
   /** Deployment-owned scanner implementation. Never populated from request or tenant settings. */
   documentScanner?: DocumentScanner | null;
+  /** Deployment-owned artifact directory; isolated tests supply a temporary directory. */
+  secondLookDir?: string;
   db: Db;
   cfg: AgencyConfig;
   key: Buffer;

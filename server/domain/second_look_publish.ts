@@ -10,9 +10,20 @@
  * Access: none - a release step run from the command line. Lists with seeded labels are refused for the live delivery folder.
  */
 import {createHash} from 'node:crypto';
-import {mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {join, resolve} from 'node:path';
-import {elementListFile, type ElementModel} from './second_look_elements.js';
+import {
+  elementListFile,
+  isElementCode,
+  type ElementModel,
+} from './second_look_elements.js';
 import {runningCodeSha256, SECOND_LOOK_DIR} from './second_look_rules.js';
 import type {TrainResult} from './second_look_train.js';
 
@@ -65,11 +76,20 @@ export function publishLearned(
   dir: string,
   file: string,
   r: TrainResult,
+  elementCode?: string,
 ): PublishedLearned {
   if (!NAME.test(file))
     throw new Error('learned list file names look like learned_name.csv');
   if (!r.list.rules.length)
     throw new Error('nothing to publish: the learner kept no rules');
+  if (
+    elementCode !== undefined &&
+    (!isElementCode(elementCode) ||
+      !new RegExp(`^learned_el${elementCode}_[a-f0-9]{32}\\.csv$`).test(file))
+  )
+    throw new Error(
+      'element candidate file must identify its code and unique run',
+    );
   if (
     r.card.provenance === 'seeded' &&
     resolve(dir) === resolve(SECOND_LOOK_DIR)
@@ -79,37 +99,66 @@ export function publishLearned(
     );
   mkdirSync(join(dir, 'lists'), {recursive: true});
   mkdirSync(join(dir, 'cards'), {recursive: true});
-  const code = runningCodeSha256();
-  const csv = learnedCsv(r);
-  const cardFile = file.replace(/\.csv$/, '.card.json');
-  const card = JSON.stringify(r.card, null, 1) + '\n';
-  writeFileSync(join(dir, 'lists', file), csv);
-  writeFileSync(join(dir, 'cards', cardFile), card);
-  const mp = join(dir, 'MANIFEST.json');
-  let m: {
-    sha256?: Record<string, string>;
-    learned?: Record<string, unknown>;
-    [k: string]: unknown;
-  } = {};
+  // Atomic mkdir is a cross-process exclusion primitive. A busy publisher is
+  // reported explicitly; never delete someone else's lock or replace a manifest.
+  const lock = join(dir, '.publish.lock');
+  mkdirSync(lock);
   try {
-    m = JSON.parse(readFileSync(mp, 'utf8'));
-  } catch {
-    /* a new folder has no manifest yet */
+    const code = runningCodeSha256();
+    const csv = learnedCsv(r);
+    const cardFile = file.replace(/\.csv$/, '.card.json');
+    const card = JSON.stringify(r.card, null, 1) + '\n';
+    const mp = join(dir, 'MANIFEST.json');
+    let m: {
+      sha256?: Record<string, string>;
+      learned?: Record<string, unknown>;
+      elementCandidates?: Record<string, string>;
+      [k: string]: unknown;
+    } = {};
+    if (existsSync(mp)) {
+      m = JSON.parse(readFileSync(mp, 'utf8'));
+    }
+    const prior = m.learned?.[file] as
+      {cardSha256?: string; codeSha256?: string} | undefined;
+    if (
+      prior &&
+      (m.sha256?.[file] !== sha(csv) ||
+        prior.cardSha256 !== sha(card) ||
+        prior.codeSha256 !== code)
+    )
+      throw new Error(
+        `Published artifacts are immutable: choose a new candidate name for ${file}`,
+      );
+    for (const [path, bytes] of [
+      [join(dir, 'lists', file), csv],
+      [join(dir, 'cards', cardFile), card],
+    ]) {
+      if (existsSync(path)) {
+        if (readFileSync(path, 'utf8') !== bytes)
+          throw new Error(
+            `Published artifacts are immutable: choose a new candidate name for ${file}`,
+          );
+      } else writeFileSync(path, bytes, {flag: 'wx'});
+    }
+    m.sha256 = {...(m.sha256 ?? {}), [file]: sha(csv)};
+    m.learned = {
+      ...(m.learned ?? {}),
+      [file]: {
+        cardFile,
+        cardSha256: sha(card),
+        codeSha256: code,
+        provenance: r.card.provenance,
+        claimAllowed: r.card.claimAllowed,
+      },
+    };
+    if (elementCode)
+      m.elementCandidates = {...m.elementCandidates, [file]: elementCode};
+    writeFileSync(mp + '.tmp', JSON.stringify(m, null, 2) + '\n');
+    renameSync(mp + '.tmp', mp);
+    return {file, csvSha256: sha(csv), cardSha256: sha(card), codeSha256: code};
+  } finally {
+    rmSync(lock, {recursive: true});
   }
-  m.sha256 = {...(m.sha256 ?? {}), [file]: sha(csv)};
-  m.learned = {
-    ...(m.learned ?? {}),
-    [file]: {
-      cardFile,
-      cardSha256: sha(card),
-      codeSha256: code,
-      provenance: r.card.provenance,
-      claimAllowed: r.card.claimAllowed,
-    },
-  };
-  writeFileSync(mp + '.tmp', JSON.stringify(m, null, 2) + '\n');
-  renameSync(mp + '.tmp', mp);
-  return {file, csvSha256: sha(csv), cardSha256: sha(card), codeSha256: code};
 }
 
 /**
@@ -128,9 +177,20 @@ export function publishElementLists(
     publishLearned(dir, elementListFile(c), model.trained[c]),
   );
   const mp = join(dir, 'MANIFEST.json');
-  const m = JSON.parse(readFileSync(mp, 'utf8')) as Record<string, unknown>;
-  m.elements = Object.fromEntries(codes.map(c => [c, elementListFile(c)]));
-  writeFileSync(mp + '.tmp', JSON.stringify(m, null, 2) + '\n');
-  renameSync(mp + '.tmp', mp);
+  const lock = join(dir, '.publish.lock');
+  mkdirSync(lock);
+  try {
+    const m = JSON.parse(readFileSync(mp, 'utf8')) as {
+      elements?: Record<string, string>;
+    };
+    m.elements = {
+      ...m.elements,
+      ...Object.fromEntries(codes.map(c => [c, elementListFile(c)])),
+    };
+    writeFileSync(mp + '.tmp', JSON.stringify(m, null, 2) + '\n');
+    renameSync(mp + '.tmp', mp);
+  } finally {
+    rmSync(lock, {recursive: true});
+  }
   return out;
 }

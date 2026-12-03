@@ -61,6 +61,8 @@ const MIGRATIONS = [
   '024_second_party_review.sql',
   '025_sample_data_reset.sql',
   '026_remove_sample_data_reset.sql',
+  '027_predictive_model_scopes.sql',
+  '028_predictive_publication_failures.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

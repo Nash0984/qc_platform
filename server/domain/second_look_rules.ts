@@ -522,6 +522,9 @@ export function agencySecondLookDir(agencyId: string): string {
     .digest('hex')
     .slice(0, 24);
   const dir = join(SECOND_LOOK_DIR, 'agencies', suffix);
+  // Startup must not rewrite approved artifacts or discard candidate scope entries.
+  // New deliveries are an explicit publication, not a side effect of constructing a service.
+  if (existsSync(join(dir, 'MANIFEST.json'))) return dir;
   mkdirSync(join(dir, 'lists'), {recursive: true});
   mkdirSync(join(dir, 'cards'), {recursive: true});
   const base = JSON.parse(

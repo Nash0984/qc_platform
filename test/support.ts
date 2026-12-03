@@ -175,7 +175,7 @@ export async function qcFor(db: Db): Promise<QcRules> {
 // ---- API harness: an in-memory app with no pre-created application records ----
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import pg from 'pg';
@@ -532,6 +532,9 @@ export async function bootWorld(
   cfg.auth.password.pbkdf2Iterations = 1000;
   mut?.(cfg);
   const db = await openTestDb(cfg);
+  const secondLookDir = mkdtempSync(join(tmpdir(), 'qcp-models-'));
+  cpSync('settings/screening/giannella-snap-qc/MANIFEST.json', join(secondLookDir, 'MANIFEST.json'));
+  cpSync('settings/screening/giannella-snap-qc/lists', join(secondLookDir, 'lists'), {recursive: true});
   const built = await buildApp({
     db,
     cfg,
@@ -540,8 +543,10 @@ export async function bootWorld(
     webRoot: WEB_ROOT,
     clerkVerifier,
     documentScanner,
+    secondLookDir,
   });
-  return {cfg, db, ...built};
+  built.app.addHook('onClose', async () => { rmSync(secondLookDir, {recursive: true, force: true}); });
+  return {cfg, db, secondLookDir, ...built};
 }
 export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,

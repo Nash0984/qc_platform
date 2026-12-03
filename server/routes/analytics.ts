@@ -83,6 +83,7 @@ export function registerAnalyticsRoutes(h: Hub): void {
     }
     const f = forecastErrorRate(
       [...per.values()].sort((x, y) => x.month.localeCompare(y.month)),
+      todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),
     );
     await audit.append({
       actorId: p.id,

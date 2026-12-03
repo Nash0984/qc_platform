@@ -35,3 +35,29 @@ Run Chromium checks separately from the full embedded-database regression suite.
 **Why:** Running both concurrently in this workspace exhausted browser resources;
 the same reviewer journey passed when run serially. Keep database safety guards
 enabled and remove ambient database variables only from isolated test subprocesses.
+
+For predictive workflow code verification, the owner approved explicit
+test-only dated parameter copies when historical policy coverage was missing.
+This approval does not establish historical policy values or permit those
+copies in runtime policy.
+
+**Why:** A stored-review integration journey must run the real eligibility
+calculation and label loader; missing dated inputs otherwise prevent the
+journey from reaching training. Substituting prepared labels would not test
+that integration.
+
+**How to apply:** Keep these inputs in disposable, explicitly invoked fixtures,
+clearly distinguish them from historical authorities, and make no agency-data
+effectiveness claim from their results. Resolve actual historical coverage
+separately before training on agency reviews.
+
+Do not assume a migration is unapplied merely because it was introduced during
+the current work and has not been published.
+
+**Why:** The workspace had already recorded a newly added migration before the
+final restart; editing it then correctly stopped startup on a checksum mismatch.
+
+**How to apply:** Preserve recorded migration bytes and add the next numbered
+migration for further changes. Verify both a fresh isolated database and the
+existing workspace upgrade; never bypass the checksum or rebuild retained data
+just to make startup pass.

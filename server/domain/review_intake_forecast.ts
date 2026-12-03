@@ -63,7 +63,15 @@ export function forecastReviewIntake(
     )
       history.push({month, count: counts.get(month) ?? 0});
 
-  const base = {forMonth: offsetMonth(currentMonth, 1), history};
+  const latest = [...counts.keys()].sort().at(-1) ?? null;
+  const base = {
+    forMonth: offsetMonth(currentMonth, 1),
+    history,
+    historyNote:
+      latest && latest < offsetMonth(currentMonth, -1)
+        ? `No stored intake since ${latest}. Later empty months are counted as zero; confirm that intake reporting is current.`
+        : 'Complete calendar months of stored intake; empty months after the first observation count as zero.',
+  };
   const firstTarget = SHARED_WINDOW + LEAD - 1;
   const comparisons = Math.max(0, history.length - firstTarget);
   if (comparisons < MIN_COMPARISONS)

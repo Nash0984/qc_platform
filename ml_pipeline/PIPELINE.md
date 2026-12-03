@@ -1,4 +1,44 @@
-# ML pipeline register for qc-platform
+# Predictive workflow register for qc_platform
+
+## Current executable verification
+
+Run `source scripts/replit_env.sh && npm run test:predictive`. This command
+type-checks both applications, runs the isolated stored-review/API regressions
+and Python guards, and then runs the signed-in browser journeys serially.
+
+| Capability | Classification | Current implementation and verification boundary |
+| --- | --- | --- |
+| General and element candidates | Learned rule-list classification | Production closed-review label loader; earlier complete years for fitting, next year for validation, latest year for final evaluation. Every one of 53 elements receives a candidate or a counted, explained no-result. Element targets are that element's findings, not any-error labels. |
+| Candidate governance | Deterministic authorization and evidence checks | Versioned immutable files, stored evaluation evidence, owner decision notes, approval/rejection and scope-specific switch-off. Training does not activate a model. Busy or failed publication is recorded without replacing approved artifacts. |
+| Monitoring | Deterministic evaluation of learned models | Exact approved file and digest evaluated on eligible later closed QC findings. Unknown element outcomes, unsupported times and unavailable artifacts are explicitly unmeasured. Worker correction answers are not independent accuracy outcomes. No invented linkage between eligibility-system and QC cases. |
+| Error-rate planning | Historical-count forecasting, not fitted ML | Last-month and pooled-window methods compared on identical rolling targets using absolute error, including zero-error months. Current partial months are excluded. A Wilson interval describes an observed sample, not future prediction uncertainty or an official payment error rate. |
+| Review-intake planning | Historical-count forecasting, not fitted ML | Last-month and three-month methods use complete calendar months and matching forecast horizons. Missing and stale history are explicit. |
+| Fairness and other summaries | Deterministic analytics/reporting | Descriptive comparisons are not a separate learned prediction model. They do not rewrite the trained rules. |
+
+Verification uses explicit, disposable fabricated review histories and test-only
+dated policy inputs approved for this code verification. Those dated values are
+not claims about historical federal policy and are never installed as product
+policy. Independently expected confusion counts and monthly totals are asserted
+in `test/predictive_workflows.test.ts` and `test/predictive_forecasts.test.ts`.
+Browser journeys cover owner governance and both forecasts at phone, tablet and
+desktop widths using password/passkey sign-in and server-created sessions.
+The worker-response independence check uses a provider-provisioned staff
+service fixture; it does not claim to verify a live external identity provider.
+
+These checks establish workflow behavior, not effectiveness on agency records.
+No production database, deployed model, national accuracy, automatic activation,
+automatic retraining or real-data effectiveness study is verified by this run.
+Public-use QC-verified figures are not interchangeable with certified
+pre-review inputs.
+
+## Historical planning and research register
+
+The remaining material records earlier planning and research, not current
+implementation status, current approval requirements or execution evidence.
+In particular, its draft gates, old model counts, percentage-error selection
+criterion and general-only monitoring description are superseded by the
+executable workflow above. Retained source and data provenance is not a new
+effectiveness claim.
 
 Started 2026-10-14. Every model in the platform follows the 16 steps of the ml-pipeline skill. Seeded runs test the code only and support no accuracy claim. A real run uses the same code on a State's random QC sample labels.
 

@@ -25,6 +25,7 @@ test('the first and current months are excluded; missing months count as zero', 
     status: 'insufficient_history',
     fullMonthsNeeded: 7,
     forMonth: '2026-04',
+    historyNote: 'No stored intake since 2026-01. Later empty months are counted as zero; confirm that intake reporting is current.',
     history: [
       {month: '2025-12', count: 0},
       {month: '2026-01', count: 8},

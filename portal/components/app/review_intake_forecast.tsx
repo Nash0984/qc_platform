@@ -14,6 +14,7 @@ import {useApi} from '@/lib/hooks';
 type Forecast = {
   forMonth: string;
   history: {month: string; count: number}[];
+  historyNote: string;
 } & (
   | {status: 'insufficient_history'; fullMonthsNeeded: number}
   | {
@@ -64,6 +65,7 @@ export function ReviewIntakeForecast() {
             </p>
           )}
           <Disclosure summary="What goes into this estimate?">
+            <p className="text-sm">{data.historyNote}</p>
             <p className="text-sm">
               Counts active and negative QC reviews by when they entered the
               platform, not by their sample month. Uses complete calendar months

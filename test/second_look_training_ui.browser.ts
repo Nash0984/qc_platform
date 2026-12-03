@@ -16,12 +16,18 @@ import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
 
 test('QC Director training tab is reachable and responsive', async t => {
   assert.equal(process.env.TEST_DATABASE_URL, undefined);
   const out = 'generated-artifacts/reports/verification';
   mkdirSync(out, {recursive: true});
   const e = await apiEnv();
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+  );
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
@@ -50,7 +56,16 @@ test('QC Director training tab is reachable and responsive', async t => {
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.goto(BASE_URL + '/#/second-look');
     const trainingTab = page.getByRole('tab', {name: 'Model training'});
-    await trainingTab.waitFor({timeout: 30_000});
+    await trainingTab.waitFor({timeout: 30_000}).catch(async error => {
+      await page.screenshot({path: `${out}/training-unavailable.png`});
+      throw new Error(
+        JSON.stringify({
+          message: error.message,
+          pageErrors,
+          screen: await page.locator('body').innerText(),
+        }),
+      );
+    });
     const sessionBefore = await page.evaluate(async () => {
       const response = await fetch('/api/auth/me');
       const me = (await response.json()) as {
