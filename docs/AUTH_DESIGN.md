@@ -234,8 +234,22 @@ The service role (`service_adapter` in `settings/policy/base.json`) can only hol
 
 The platform writes every sign-in, failure, second-step event, decision, refusal and case read to a hash-chained audit log. The auditor role can verify the chain. The administrator role cannot read the log or any case. Test: `test/auth.test.ts`.
 
+## Internal implementation boundaries
+
+`server/auth/service.ts` coordinates focused account-creation, role-management,
+role-approval, password, authenticator, principal and session modules. The shared
+resource contract contains database, configuration and audit dependencies;
+it does not add another identity system or permission layer.
+
+`server/auth/federation.ts` coordinates the separate OIDC and SAML protocol
+modules. Verified assertions converge in `federated_session.ts`, where account
+binding, required assurance and QC session rules remain shared.
+
+Administrative screens live under `portal/pages/administration/`: account
+management, audit, access explanation and the current person's account each
+own a separate page. Account recovery uses the existing sign-in-reset control.
+
 ## Not built
 
-- A screen for the sign-in reset. The security manager uses the API route for now.
 - Device trust and risk-based sign-in.
 - A penetration test report.

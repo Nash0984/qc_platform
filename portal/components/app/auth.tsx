@@ -40,11 +40,17 @@ const SIGNIN_FAILED: Record<string, string> = {
     'Your account is not set up for this system. Contact your administrator.',
   identity_in_use:
     'That sign-in is linked to a different account. Contact your administrator.',
+  step_up_identity_changed:
+    'Confirmation used a different account. Your original session is unchanged. Try again with the account already signed in.',
+  step_up_assurance_required:
+    'Your agency did not provide recent, strong verification. Nothing was changed. Try again with your agency’s required sign-in method or use your QC security key.',
+  step_up_session_changed:
+    'Your session changed while confirming this action. Sign in again before repeating the action. Nothing was submitted.',
   failed:
     'Sign-in did not work. Try again. If it happens again, contact your administrator.',
 };
 /** Reads and removes ?signin=... so a reload does not show the message again. */
-function signinMessage(): string {
+export function signinMessage(): string {
   const code = new URLSearchParams(location.search).get('signin');
   if (!code) return '';
   history.replaceState(null, '', location.pathname + location.hash);

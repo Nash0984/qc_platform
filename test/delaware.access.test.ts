@@ -1745,23 +1745,24 @@ test('a role change that lands between the first role check and the approval tra
       !roleDef(w.e.cfg, r).staffScoped &&
       !w.e.cfg.accountManagement.privilegedRoles.includes(r),
   )!;
-  // The requester check runs after the first role check and before the transaction; the role change is made there.
-  const auth = w.e.auth as unknown as {
-    mustStillSend: (by: string) => Promise<void>;
-  };
-  const real = auth.mustStillSend.bind(w.e.auth);
-  auth.mustStillSend = async by => {
+  // Change storage between preflight and the approval transaction, not through a private implementation hook.
+  const realTransaction = w.e.db.transaction.bind(w.e.db);
+  let changedBeforeTransaction = false;
+  w.e.db.transaction = async work => {
+    w.e.db.transaction = realTransaction;
     await w.e.db.query('UPDATE user_roles SET role_id=$2 WHERE user_id=$1', [
       pid,
       other,
     ]);
-    return real(by);
+    changedBeforeTransaction = true;
+    return realTransaction(work);
   };
   const r = await w.decide(w.sm, gid, {
     decision: 'approve',
     reason: 'Covers system administration',
   });
   assert.equal(r.status, 409);
+  assert.equal(changedBeforeTransaction, true);
   assert.match(r.json.message, /roles changed after the request was sent/);
   assert.deepEqual(await w.rolesOf(pid), [other]);
   assert.equal((await w.grantRows(gid))[0].status, 'pending');
@@ -1966,27 +1967,25 @@ test('one request waits per account: a second one is refused with 409, also when
 test('a sender turned off between the first check and the approval transaction is caught under the account row lock (SEC-101(c), gate HG-14)', async () => {
   const w = await twoAdmins();
   const {pid, before, gid} = await askAdminRoleForPolicy(w);
-  const auth = w.e.auth as unknown as {
-    mustStillSend: (by: string, via?: unknown) => Promise<void>;
-  };
-  const real = auth.mustStillSend.bind(w.e.auth);
-  let first = true;
-  auth.mustStillSend = async (by, via) => {
-    await real(by, via);
-    if (first) {
-      first = false;
-      await w.e.db.query("UPDATE users SET status='disabled' WHERE id=$1", [
-        by,
-      ]);
-    }
+  const realTransaction = w.e.db.transaction.bind(w.e.db);
+  let disabledBeforeTransaction = false;
+  w.e.db.transaction = async work => {
+    w.e.db.transaction = realTransaction;
+    await w.e.db.query("UPDATE users SET status='disabled' WHERE id=$1", [
+      w.adminId,
+    ]);
+    disabledBeforeTransaction = true;
+    return realTransaction(work);
   };
   const r = await w.decide(w.sm, gid, {
     decision: 'approve',
     reason: 'Covers system administration',
   });
   assert.equal(r.status, 409);
+  assert.equal(disabledBeforeTransaction, true);
   assert.match(r.json.message, /no longer an active administrator/);
   assert.deepEqual(await w.rolesOf(pid), before);
+  assert.equal((await w.grantRows(gid))[0].status, 'pending');
 });
 
 test('with a second active holder of gate HG-14, removing the role from one applies, and turning one off writes no lastDecider marker (gate HG-14)', async () => {

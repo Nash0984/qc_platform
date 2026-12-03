@@ -7,7 +7,7 @@
  * @see DE-3; DE-3.2; DE-3.3; DE-3.4; X-18.2; X-18.3; X-19.2
  * @remarks
  * Data handled: alert text carries the case reference and reason only (no client name, number or benefit amount); staff email addresses are used to send; preferences and actions are stored and audited.
- * Access: `roleFunctions.qaLead` identifies who receives QA-lead alerts; `sample:manage` still controls QA actions. `alert:admin` defines rules; `alert:own` controls personal alerts; `alert:manager` marks escalation recipients; `ca:write` marks office error-rate recipients; the HG-7 gate role receives policy manual alerts. evaluate/raise/raiseManual/sendDigests are called by the system.
+ * Access: `roleFunctions.qaLead` identifies who receives QA-lead alerts; `sample:manage` still controls QA actions. `alert:admin` defines rules; `alert:own` controls personal alerts; `alert:manager` marks escalation recipients; `ca:write` marks office error-rate recipients; `ai_governance:review` and `ai_governance:decide` identify AI-governance recipients; the HG-7 gate role receives policy manual alerts. evaluate/raise/raiseManual/sendDigests are called by the system.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';

@@ -5,6 +5,8 @@
  * @file Checks case-search text isolation and explicit memory cleanup.
  * @module case_search_memory.test
  * @remarks Uses fabricated search strings; no browser storage or real case data.
+ * Data handled: fabricated case-search strings and account identifiers.
+ * Access: isolated unit checks; no authentication or external services.
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';

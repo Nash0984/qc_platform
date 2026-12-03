@@ -143,9 +143,13 @@ export class Provisioning {
     )
       .map(r => r.role_id)
       .sort();
-    if (cur.join(',') !== roles.join(','))
+    // Provider groups cannot grant ownership, but an already claimed owner keeps it.
+    const effective = cur.includes('software_owner')
+      ? [...roles, 'software_owner'].sort()
+      : roles;
+    if (cur.join(',') !== effective.join(','))
       await this.auth.setRoles(userId, roles, via, true);
-    return roles;
+    return effective;
   }
 
   /** Recomputes roles from the person's SCIM group memberships. */

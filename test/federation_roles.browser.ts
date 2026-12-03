@@ -24,6 +24,7 @@ import {readRuleFiles} from '../server/rules/store.js';
 interface IdentityReply {
   authenticated: boolean;
   stage: string;
+  stepUpValid: boolean;
   csrf: string;
   user: {id: string; roles: string[]};
   stepUpProvider: {label: string};
@@ -179,6 +180,66 @@ test(
           assert.equal(me.stage, 'full', roleId);
           assert.deepEqual(me.user.roles, [roleId], roleId);
           assert.equal(me.stepUpProvider.label, 'Agency sign-in');
+          await page.goto(`${BASE_URL}/#/account`);
+          await page
+            .getByRole('heading', {name: 'My account', exact: true})
+            .waitFor();
+          await page
+            .getByRole('heading', {name: 'Agency sign-in security'})
+            .waitFor();
+          if (roleId === 'software_owner') {
+            await e.db.query(
+              "UPDATE sessions SET mfa_at=now()-interval '10 minutes' WHERE user_id=$1",
+              [me.user.id],
+            );
+            await page.reload();
+            await page
+              .getByRole('button', {name: 'Add a security key or passkey'})
+              .click();
+            await page
+              .getByRole('dialog', {name: 'Confirm it is you'})
+              .waitFor();
+            await page
+              .getByRole('link', {name: 'Confirm with Agency sign-in'})
+              .click();
+            await page
+              .getByRole('heading', {name: 'My account', exact: true})
+              .waitFor();
+            const renewed = await page.evaluate(
+              async () =>
+                (await fetch('/api/auth/me')).json() as Promise<IdentityReply>,
+            );
+            assert.equal(renewed.user.id, me.user.id);
+            assert.equal(renewed.stepUpValid, true);
+            await page.goto(
+              `${BASE_URL}/?signin=step_up_identity_changed#/account`,
+            );
+            await page
+              .getByText(
+                'Confirmation used a different account. Your original session is unchanged. Try again with the account already signed in.',
+                {exact: true},
+              )
+              .waitFor();
+            const accountStatus = await page.evaluate(async () => {
+              const rows = (await (await fetch('/api/admin/users')).json()) as {
+                id: string;
+                agencyMfa: string | null;
+              }[];
+              return rows;
+            });
+            assert.equal(
+              accountStatus.find(row => row.id === me.user.id)?.agencyMfa,
+              'Agency sign-in',
+            );
+          } else {
+            assert.equal(
+              await page
+                .getByRole('button', {name: 'Add a security key or passkey'})
+                .count(),
+              0,
+              `${roleId} does not need a duplicate QC authenticator`,
+            );
+          }
           const rows = await e.db.query<{password_hash: string | null}>(
             'SELECT password_hash FROM users WHERE id=$1',
             [me.user.id],

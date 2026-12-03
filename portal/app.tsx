@@ -33,7 +33,8 @@ import {
   signOut,
 } from '@/lib/api';
 import {StepUpProvider} from '@/lib/hooks';
-import {Auth} from '@/components/app/auth';
+import {Auth, signinMessage} from '@/components/app/auth';
+import {toast} from 'sonner';
 import {Shell} from '@/components/app/shell';
 import {PolicyPackageImport} from '@/components/app/policy_package_import';
 import {Button} from '@/components/ui/button';
@@ -71,7 +72,10 @@ import Mailroom from '@/pages/mailroom';
 import Configuration from '@/pages/configuration';
 import Reports from '@/pages/reports';
 import PaymentRate from '@/pages/payment_rate';
-import {Users, Audit, How, Account} from '@/pages/admin';
+import {Users} from '@/pages/administration/accounts';
+import {Audit} from '@/pages/administration/audit_log';
+import {How} from '@/pages/administration/access_explanation';
+import {Account} from '@/pages/administration/my_account';
 import {canonicalRoutePath, MOVED_ROUTES} from '@/lib/route_aliases';
 
 /** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
@@ -162,6 +166,10 @@ export default function App() {
         full => {
           // null: the page is leaving for the State's sign-in check, so it stays on the loading screen.
           if (full === null) return;
+          if (full) {
+            const message = signinMessage();
+            if (message) toast.error(message);
+          }
           setAuthed(full);
           setReady(true);
         },
