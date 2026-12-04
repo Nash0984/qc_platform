@@ -382,3 +382,56 @@ Primary implementation references:
 
 These checks do not establish full WCAG conformance, performance on physical
 agency hardware, or equivalent behavior in Firefox and WebKit.
+
+## Authenticated PDF preview transfer
+
+This comparison measures opening a saved letter from the signed-in Mailed
+letters screen, not application startup. It retains all viewer controls, the
+rendered page, and its selectable text layer. The readiness point is the visible
+page canvas and text layer, followed by two animation frames.
+
+The viewer shell is now a 3.63 KB module. React-PDF remains a separate 629.75 KB
+JavaScript chunk and the PDF worker remains 1,265.41 KB; the existing Vite
+500 KB warning is intentionally unchanged. Fastify serves only the public web
+files with Brotli or gzip, in the same encapsulated scope as `@fastify/static`.
+JSON/API responses and the authenticated PDF route remain outside compression.
+The real preview PDF stayed 24,871 bytes in both builds.
+
+The unchanged baseline came from source commit
+`791ac64783c8c303d09ce0c759cff8e84f4d5717`. Both builds used
+Chromium 155.0.8059.79, real local HTTP, disabled browser cache, normal password
+sign-in and passkey enrollment, and the same saved letter fixture. No response
+was intercepted. Each slow profile had three runs:
+
+| Profile | Conditions | Page ready before → after | Encoded preview body bytes before → after |
+| --- | --- | ---: | ---: |
+| Constrained laptop | 1365 × 900, 1.6 Mbps, 150 ms, 4× CPU | 10,960 → 4,407 ms | 1,922,824 → 587,004 |
+| Phone | 390 × 844, 1.6 Mbps, 150 ms, 4× CPU | 11,010 → 4,348 ms | 1,922,824 → 587,004 |
+| Tablet | 768 × 1024, 1.6 Mbps, 150 ms, 4× CPU | 10,763 → 4,392 ms | 1,922,824 → 587,004 |
+
+Across the complete preview-only response bodies (dialog shell, React-PDF code,
+worker, and PDF), encoded transfer fell from 1,922,824 bytes to 587,004 bytes
+(**69.5% less**). The two large JavaScript assets alone fell from 1,897,953
+bytes to 560,508 bytes. In the local HTTP run the browser negotiated gzip;
+Brotli is also enabled for clients that request it.
+Every candidate run confirmed that the PDF response remained uncompressed,
+both JavaScript assets were compressed, the page canvas and readable text were
+present, all six page/zoom/download/print buttons remained available, and
+there were no browser or HTTP errors. These results are controlled Chromium
+measurements, not field-device or cross-browser certification.
+
+Run the authenticated comparison with:
+
+```sh
+source scripts/replit_env.sh
+npm run test:pdf-preview-performance
+```
+
+The command builds the browser fixture and runs three samples on each slow
+profile. Raw reports are written under the ignored
+`generated-artifacts/pdf-preview-performance/` directory.
+
+Primary implementation reference: [Fastify compression plugin v9.3.0](https://github.com/fastify/fastify-compress/blob/v9.3.0/README.md).
+It supports Fastify 5, is MIT-licensed, and documents registering the compression
+hook before `@fastify/static`; the application scopes that hook to public web
+files rather than authenticated API or document responses.
