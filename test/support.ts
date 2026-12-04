@@ -530,6 +530,7 @@ export async function bootWorld(
   state?: string,
   documentScanner?:
     import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
+  practiceEmail?: import('../server/routes/hub.js').Deps['practiceEmail'],
 ) {
   const cfg = loadStateConfig(state);
   const scanner = await testScanner();
@@ -555,6 +556,7 @@ export async function bootWorld(
     baseUrl: BASE_URL,
     webRoot: WEB_ROOT,
     documentScanner,
+    practiceEmail,
     secondLookDir,
   });
   built.app.addHook('onClose', (_instance, done) => {
@@ -568,8 +570,14 @@ export async function apiEnv(
   documentScanner?:
     import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
   state?: string,
+  practiceEmail?: import('../server/routes/hub.js').Deps['practiceEmail'],
 ) {
-  const {cfg, db, ...built} = await bootWorld(mut, state, documentScanner);
+  const {cfg, db, ...built} = await bootWorld(
+    mut,
+    state,
+    documentScanner,
+    practiceEmail,
+  );
   const call = async (
     jar: Jar,
     method: string,

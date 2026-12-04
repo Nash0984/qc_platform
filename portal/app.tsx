@@ -106,6 +106,7 @@ const How = lazy(() =>
 const Account = lazy(() =>
   import('@/pages/administration/my_account').then(m => ({default: m.Account})),
 );
+const Practice = lazy(() => import('@/pages/practice'));
 
 /** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
 const hashPath = () => location.hash.replace(/^#/, '').split('?')[0] || '/';
@@ -339,6 +340,16 @@ export default function App() {
           if (!location.hash) go(homeFor());
         }}
       />
+    );
+
+  if (S.me?.practice)
+    return (
+      <ErrorBoundary resetKey={route}>
+        <Suspense fallback={<Loading />}>
+          <Practice />
+        </Suspense>
+        <Toaster />
+      </ErrorBoundary>
     );
 
   const resolvedRoute = canonicalRoutePath(route);

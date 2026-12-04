@@ -100,6 +100,8 @@ import {installGate} from './routes/gate.js';
 import {type Deps, type Hub} from './routes/hub.js';
 import {todayYmd} from './domain/deadlines.js';
 import {registerAuthRoutes} from './routes/auth_routes.js';
+import {registerPracticeRegistration} from './practice/registration.js';
+import {registerPracticeWorkspace} from './practice/workspace.js';
 import {registerDesignSystemRoutes} from './routes/design_system.js';
 import {registerWhiteLabelRoutes} from './routes/white_label.js';
 import {registerReferenceRoutes} from './routes/reference.js';
@@ -351,6 +353,8 @@ async function createCoreServices(d: Deps) {
   };
 
   registerAuthRoutes(hub);
+  registerPracticeRegistration(hub);
+  registerPracticeWorkspace(hub);
   registerDesignSystemRoutes(hub);
   registerWhiteLabelRoutes(hub);
   registerReferenceRoutes(hub);

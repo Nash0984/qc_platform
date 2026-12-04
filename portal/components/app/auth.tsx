@@ -24,6 +24,7 @@ import {Form, Actions, TextField, useCheck} from '@/components/app/form';
 import {KeyRound} from 'lucide-react';
 import {PasskeyHelp} from './passkey_help';
 import {SignInFrame} from './sign_in_frame';
+import {PracticeSignup} from './practice_signup';
 
 /** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
@@ -66,6 +67,16 @@ const Frame = ({children}: {children: ReactNode}) => (
 );
 
 export function Auth({onDone}: {onDone: () => void}) {
+  const [signup, setSignup] = useState(() =>
+    /^#\/register(?:\/|$)/.test(location.hash),
+  );
+  useEffect(() => {
+    const openRegistration = () => {
+      if (/^#\/register(?:\/|$)/.test(location.hash)) setSignup(true);
+    };
+    window.addEventListener('hashchange', openRegistration);
+    return () => window.removeEventListener('hashchange', openRegistration);
+  }, []);
   const [stage, setStage] = useState<Stage>('signin');
   const [err, setErr] = useState('');
   const [providerErr] = useState(signinMessage);
@@ -186,6 +197,16 @@ export function Auth({onDone}: {onDone: () => void}) {
     />
   );
 
+  if (signup && S.pub?.practiceRegistration)
+    return (
+      <PracticeSignup
+        onBack={() => {
+          history.replaceState(null, '', location.pathname);
+          setSignup(false);
+        }}
+      />
+    );
+
   if (stage === 'signin') {
     // Local passwords are limited to demo, the break-glass account, and an explicitly enabled software-owner recovery path.
     const mode: 'off' | 'break_glass_only' | 'demo' =
@@ -297,6 +318,15 @@ export function Auth({onDone}: {onDone: () => void}) {
         {providerButtons}
         {mode === 'demo' && passwordForm}
         {noProvider}
+        {S.pub?.practiceRegistration && (
+          <Button
+            variant="outline"
+            className="mt-6 w-full"
+            onClick={() => setSignup(true)}
+          >
+            Create a practice account
+          </Button>
+        )}
         <p className="mt-6 text-sm text-muted-foreground">
           Don't have an account? Contact your agency administrator to request
           access.

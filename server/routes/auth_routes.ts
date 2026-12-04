@@ -100,6 +100,7 @@ export function registerAuthRoutes(h: Hub): void {
     mfaMethods: d.cfg.auth.mfa.methods,
     localSignIn: d.cfg.auth.localSignIn,
     ownerLocalSignIn: d.cfg.softwareOwnership.localSignIn,
+    practiceRegistration: d.cfg.auth.practiceRegistration,
     // The agency's own time zone, so screens count today, days left and the fiscal year as the server does.
     agencyTimeZone: d.cfg.accountManagement.workHours.timeZone,
   }));
@@ -208,14 +209,16 @@ export function registerAuthRoutes(h: Hub): void {
     const p = s.principal;
     const perms = [...auth.policy.permissionsOf(p)];
     const modules = await new WhiteLabelService(d.db, d.cfg, audit).modules();
-    const pages = pagesFor(perms, {
-      callCenter: !!modules.find(
-        module => module.id === 'call-center' && module.enabled,
-      ),
-      policyChat: !!modules.find(
-        module => module.id === 'policy-chat' && module.enabled,
-      ),
-    });
+    const pages = p.practice
+      ? [{key: 'practice', label: 'Private practice'}]
+      : pagesFor(perms, {
+          callCenter: !!modules.find(
+            module => module.id === 'call-center' && module.enabled,
+          ),
+          policyChat: !!modules.find(
+            module => module.id === 'policy-chat' && module.enabled,
+          ),
+        });
     // The first of the person's roles that sets a menu decides. Keys the person cannot open are dropped, so the menu never widens access.
     const menuRole = p.roles.find(r => d.cfg.roles[r]?.menu);
     const menu = menuRole ? d.cfg.roles[menuRole].menu! : null;
@@ -225,6 +228,7 @@ export function registerAuthRoutes(h: Hub): void {
       .map(([name]) => name);
     return {
       authenticated: true,
+      practice: !!p.practice,
       stage: s.stage,
       csrf: s.csrf,
       user: {

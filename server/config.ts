@@ -319,6 +319,8 @@ export const AgencyConfigSchema = z.object({
   ),
   humanGates: z.array(Gate),
   auth: z.object({
+    /** Explicit opt-in for this service only. Agency deployments stay closed by default. */
+    practiceRegistration: z.boolean().default(false),
     /** Who may sign in with an email and password held by the platform. off: nobody; everyone uses the agency's identity provider. break_glass_only: only the break-glass administrator (NIST 800-53 AC-2(2), DE-7.7). demo: any local account; test and training deployments only. */
     localSignIn: z
       .enum(['off', 'break_glass_only', 'demo'])
@@ -824,6 +826,10 @@ export function validateInvariants(c: AgencyConfig): string[] {
   if (c.auth.localSignIn === 'demo' && c.environment === 'production')
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
+    );
+  if (c.auth.practiceRegistration && c.auth.localSignIn !== 'demo')
+    errs.push(
+      'auth.practiceRegistration requires the explicitly enabled local training sign-in; it does not open agency-managed registration',
     );
   for (const p of [...c.auth.oidc.providers, ...c.auth.saml.providers])
     if (

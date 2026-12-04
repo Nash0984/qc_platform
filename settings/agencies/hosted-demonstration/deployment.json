@@ -29,6 +29,6 @@
   },
   "environment": "training",
   "letters": {"pdfEnabled": false},
-  "auth": {"localSignIn": "demo"},
+  "auth": {"localSignIn": "demo", "practiceRegistration": true},
   "softwareOwnership": {"localSignIn": true, "soloApproval": true}
 }

@@ -66,6 +66,7 @@ const MIGRATIONS = [
   '029_ai_governance_workspace.sql',
   '030_ai_governance_alerts.sql',
   '031_remove_clerk_identity.sql',
+  '032_visitor_practice.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

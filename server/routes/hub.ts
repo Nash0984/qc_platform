@@ -35,6 +35,8 @@ declare module 'fastify' {
 }
 
 export interface Deps {
+  /** Deployment-owned delivery adapter; isolated tests use an in-memory mailbox, never an auth bypass. */
+  practiceEmail?: {send: (email: string, code: string) => Promise<void>};
   /** Deployment-owned scanner implementation. Never populated from request or tenant settings. */
   documentScanner?: DocumentScanner | null;
   /** Deployment-owned artifact directory; isolated tests supply a temporary directory. */
