@@ -368,17 +368,19 @@ test(
             assert.ok(
               (await textLayer.innerText()).includes(fixture.household),
             );
-            const selectedText = await textLayer.evaluate(layer => {
-              const range = layer.ownerDocument.createRange();
+            const selectedText = await page.evaluate<string>(`(() => {
+              const layer = document.querySelector('.react-pdf__Page__textContent');
+              if (!layer) throw new Error('PDF text layer is missing');
+              const range = document.createRange();
               range.selectNodeContents(layer);
-              const selection =
-                layer.ownerDocument.defaultView!.getSelection()!;
+              const selection = window.getSelection();
+              if (!selection) throw new Error('Browser text selection is unavailable');
               selection.removeAllRanges();
               selection.addRange(range);
               const text = selection.toString();
               selection.removeAllRanges();
               return text;
-            });
+            })()`);
             assert.ok(selectedText.includes(fixture.household));
             const toolbar = page.getByRole('toolbar');
             for (const name of [
@@ -483,7 +485,9 @@ test(
                 .waitFor({state: 'visible'});
             }
             const canvas = page.locator('.react-pdf__Page__canvas');
-            const originalWidth = await canvas.evaluate(el => el.clientWidth);
+            const originalWidth = await canvas.evaluate(
+              (el: {clientWidth: number}) => el.clientWidth,
+            );
             await toolbar
               .getByRole('button', {name: 'Make it smaller'})
               .click();
@@ -505,7 +509,7 @@ test(
               `letter-${fixture.reviewNo}.pdf`,
             );
             assert.deepEqual(
-              readFileSync((await download.path())!),
+              readFileSync(await download.path()),
               fixture.bytes,
             );
             samples.push({

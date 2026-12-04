@@ -71,19 +71,31 @@ test('canonical program aliases normalize consistently without merging local pro
     canonicalProgramOf('phl_bsrp').canonicalProgram,
     canonicalProgramOf('phl_homestead').canonicalProgram,
   );
-  assert.equal(canonicalProgramOf('phl_loop').mappingStatus, 'unresolved');
+  assert.equal(
+    canonicalProgramOf('phl_loop').canonicalProgram,
+    'Philadelphia Longtime Owner Occupants Program',
+  );
+  assert.equal(
+    canonicalProgramOf('unknown_local_program').mappingStatus,
+    'unresolved',
+  );
 });
 
 test('program codes accept known jurisdiction suffixes without inventing program or jurisdiction identities', () => {
   for (const label of ['ccdf_az', 'CCDF_AZ', 'ccdf-AZ', 'CCDF AZ']) {
     const mapped = canonicalProgramOf(label);
-    assert.equal(mapped.canonicalProgram, canonicalProgramOf('az_ccdf').canonicalProgram);
+    assert.equal(
+      mapped.canonicalProgram,
+      canonicalProgramOf('az_ccdf').canonicalProgram,
+    );
     assert.equal(mapped.mappingBasis, 'jurisdiction-suffixed alias (az)');
   }
   assert.equal(canonicalProgramOf('unknown_az').mappingStatus, 'unresolved');
   assert.equal(canonicalProgramOf('ccdf_zz').mappingStatus, 'unresolved');
-  assert.notEqual(canonicalProgramOf('medicaid_az').canonicalProgram,
-    canonicalProgramOf('chip_az').canonicalProgram);
+  assert.notEqual(
+    canonicalProgramOf('medicaid_az').canonicalProgram,
+    canonicalProgramOf('chip_az').canonicalProgram,
+  );
 });
 
 test('local discovery includes prior sources outside historical subfolder allowlists', async () => {
@@ -270,22 +282,25 @@ test('wrapped JAWN sources preserve body hashes and keep provenance outside payl
     sources.map((source, index) => [
       source.locator,
       {
-        rules: [{
-          sourceKey: `source-${index}`,
-          sourceId: source.id,
-          representation: 'z3',
-          sourceOccurrences: [{sourceBodySha256: source.sha256}],
-          payload,
-        }],
+        rules: [
+          {
+            sourceKey: `source-${index}`,
+            sourceId: source.id,
+            representation: 'z3',
+            sourceOccurrences: [{sourceBodySha256: source.sha256}],
+            payload,
+          },
+        ],
       },
     ]),
   );
   const captured = captureLocalRuleMetadata(sources, [], snapshots);
   assert.equal(captured.records.length, 2);
   assert.equal(captured.distinctPayloads, 1);
-  assert.equal(captured.records[0]?.contentSha256, createHash('sha256')
-    .update(canonicalJson(payload))
-    .digest('hex'));
+  assert.equal(
+    captured.records[0]?.contentSha256,
+    createHash('sha256').update(canonicalJson(payload)).digest('hex'),
+  );
   assert.equal(captured.records[0]?.canonicalProgram, 'SNAP');
   assert.equal(captured.records[0]?.authorityVerified, false);
   assert.equal(
@@ -293,7 +308,7 @@ test('wrapped JAWN sources preserve body hashes and keep provenance outside payl
       .ownerApprovedTier,
     9,
   );
-  const proposed = prepareCapturedZ3RuleProposal(captured.sourceDetails[0]!);
+  const proposed = prepareCapturedZ3RuleProposal(captured.sourceDetails[0]);
   assert.equal(proposed.available, true);
   if (proposed.available) {
     assert.equal(proposed.record.program, 'SNAP');

@@ -9,17 +9,12 @@
  * Access: the caller opens the Rules workspace; the proposal API enforces `param:propose`.
  * Rule bodies stay as JSON data and are validated by the server. Upload creates proposals only; approval installs them in the database-backed rule store.
  */
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from 'react';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {api, ApiError, S} from '@/lib/api';
 import {useStepUp} from '@/lib/hooks';
 import {Banner} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
+import {AreaField, PickField} from '@/components/app/form';
 import {
   Dialog,
   DialogContent,
@@ -128,46 +123,53 @@ export function RuleBundleImport({
   const [captureJurisdiction, setCaptureJurisdiction] = useState('');
   const [captureLoading, setCaptureLoading] = useState(false);
   const [captureError, setCaptureError] = useState('');
-  const [captureBlocked, setCaptureBlocked] = useState<CapturedAxiomEntry[]>([]);
+  const [captureBlocked, setCaptureBlocked] = useState<CapturedAxiomEntry[]>(
+    [],
+  );
   const [captureOffset, setCaptureOffset] = useState(0);
   const [captureNextOffset, setCaptureNextOffset] = useState<number | null>(
     null,
   );
   const [captureTotal, setCaptureTotal] = useState(0);
   const stepUp = useStepUp();
-  const canActivate = !!S.me?.softwareOwner?.enabled &&
-    !!S.me.softwareOwner.soloApproval;
+  const canActivate =
+    !!S.me?.softwareOwner?.enabled && !!S.me.softwareOwner.soloApproval;
   const [activation, setActivation] = useState<{
     activated: number;
     unchanged: number;
     issues: {sourceKey: string; reason: string}[];
   } | null>(null);
 
-  const loadCaptureOptions = useCallback(async () => {
-    setCaptureError('');
-    setActivation(null);
-    try {
-      const result = await api<CapturedAxiomPage>(
-        'GET',
-        '/api/rules/inventory/jawnarch/axioms?limit=1',
-      );
-      setCaptureOptions({
-        programs: result.programOptions,
-        jurisdictions: result.jurisdictionOptions,
-        capture: result.capture,
-      });
-    } catch (cause) {
-      setCaptureError(
-        cause instanceof Error
-          ? cause.message
-          : 'The captured policy rules could not be loaded.',
-      );
-    }
-  }, []);
-
   useEffect(() => {
-    if (open && !captureOptions) void loadCaptureOptions();
-  }, [open, captureOptions, loadCaptureOptions]);
+    if (!open || captureOptions) return;
+    let ignore = false;
+    void api<CapturedAxiomPage>(
+      'GET',
+      '/api/rules/inventory/jawnarch/axioms?limit=1',
+    ).then(
+      result => {
+        if (ignore) return;
+        setCaptureError('');
+        setActivation(null);
+        setCaptureOptions({
+          programs: result.programOptions,
+          jurisdictions: result.jurisdictionOptions,
+          capture: result.capture,
+        });
+      },
+      (cause: unknown) => {
+        if (ignore) return;
+        setCaptureError(
+          cause instanceof Error
+            ? cause.message
+            : 'The captured policy rules could not be loaded.',
+        );
+      },
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [open, captureOptions]);
 
   const reset = () => {
     setActivation(null);
@@ -265,8 +267,7 @@ export function RuleBundleImport({
         limit: String(MAX_RULES),
       });
       if (captureProgram) query.set('program', captureProgram);
-      if (captureJurisdiction)
-        query.set('jurisdiction', captureJurisdiction);
+      if (captureJurisdiction) query.set('jurisdiction', captureJurisdiction);
       const page = await api<CapturedAxiomPage>(
         'GET',
         `/api/rules/inventory/jawnarch/axioms?${query.toString()}`,
@@ -279,7 +280,10 @@ export function RuleBundleImport({
             proposal: {available: true; record: RuleRecordInput};
           } => entry.proposal.available,
         )
-        .map(entry => ({record: entry.proposal.record, status: 'ready' as const}));
+        .map(entry => ({
+          record: entry.proposal.record,
+          status: 'ready' as const,
+        }));
       setEntries(current => {
         const existing = new Set(
           current.map(entry => identity(entry.record)).filter(Boolean),
@@ -293,7 +297,9 @@ export function RuleBundleImport({
         }
         return append ? [...current, ...additions] : additions;
       });
-      setCaptureBlocked(page.entries.filter(entry => !entry.proposal.available));
+      setCaptureBlocked(
+        page.entries.filter(entry => !entry.proposal.available),
+      );
       setCaptureOffset(offset);
       setCaptureNextOffset(page.nextOffset);
       setCaptureTotal(page.totalMatching);
@@ -363,34 +369,54 @@ export function RuleBundleImport({
     if (busy || captureLoading || reason.trim().length < 5) return;
     setBusy(true);
     setError('');
-    const result = {activated: 0, unchanged: 0, issues: [] as {sourceKey: string; reason: string}[]};
+    const result = {
+      activated: 0,
+      unchanged: 0,
+      issues: [] as {sourceKey: string; reason: string}[],
+    };
     setActivation(result);
     try {
       let offset: number | null = 0;
       while (offset !== null) {
         const page: CapturedAxiomPage = await api(
-          'GET', `/api/rules/inventory/jawnarch/axioms?offset=${offset}&limit=${MAX_RULES}`,
+          'GET',
+          `/api/rules/inventory/jawnarch/axioms?offset=${offset}&limit=${MAX_RULES}`,
         );
         for (let index = 0; index < page.entries.length; index++) {
           const entry = page.entries[index];
-          setProgress(`Activating captured version ${offset + index + 1} of ${page.totalMatching}`);
+          setProgress(
+            `Activating captured version ${offset + index + 1} of ${page.totalMatching}`,
+          );
           if (!entry.proposal.available) {
-            result.issues.push({sourceKey: entry.sourceKey, reason: entry.proposal.reason});
+            result.issues.push({
+              sourceKey: entry.sourceKey,
+              reason: entry.proposal.reason,
+            });
           } else {
             try {
-              const installed = await stepUp(() => api<{status: 'activated' | 'already_active'}>(
-                'POST', `/api/rule-changes/captured/${entry.captureId}/activate`,
-                {reason: reason.trim()},
-              ));
+              const installed = await stepUp(() =>
+                api<{status: 'activated' | 'already_active'}>(
+                  'POST',
+                  `/api/rule-changes/captured/${entry.captureId}/activate`,
+                  {reason: reason.trim()},
+                ),
+              );
               if (installed.status === 'activated') result.activated++;
               else result.unchanged++;
             } catch (cause) {
-              if (cause instanceof ApiError && (cause.status === 409 || cause.status === 422)) {
-                result.issues.push({sourceKey: entry.sourceKey, reason: cause.message});
+              if (
+                cause instanceof ApiError &&
+                (cause.status === 409 || cause.status === 422)
+              ) {
+                result.issues.push({
+                  sourceKey: entry.sourceKey,
+                  reason: cause.message,
+                });
               } else {
                 // Authentication, server, and transport failures stop the run.
                 throw new Error(
                   `${entry.sourceKey}: ${cause instanceof Error ? cause.message : 'Activation failed.'}`,
+                  {cause},
                 );
               }
             }
@@ -463,7 +489,10 @@ export function RuleBundleImport({
             </div>
             {canActivate && (
               <div className="space-y-3 rounded-md border p-3">
-                <label htmlFor="captured-activation-reason" className="block text-sm font-medium">
+                <label
+                  htmlFor="captured-activation-reason"
+                  className="block text-sm font-medium"
+                >
                   Reason for activating the captured rules
                 </label>
                 <textarea
@@ -474,21 +503,26 @@ export function RuleBundleImport({
                   className="min-h-24 w-full rounded-sm border bg-background p-2"
                 />
                 <p className="text-sm text-muted-foreground">
-                  This action includes every captured program and jurisdiction, regardless of
-                  the filters below. Each usable version goes through the existing proposal
-                  and owner approval checks. Missing source details remain unresolved.
-                  Differing installed rules are never overwritten. Second-factor confirmation
-                  may be required.
+                  This action includes every captured program and jurisdiction,
+                  regardless of the filters below. Each usable version goes
+                  through the existing proposal and owner approval checks.
+                  Missing source details remain unresolved. Differing installed
+                  rules are never overwritten. Second-factor confirmation may be
+                  required.
                 </p>
-                <Button type="button" disabled={busy || captureLoading || reason.trim().length < 5}
-                  onClick={() => void activateAll()}>
+                <Button
+                  type="button"
+                  disabled={busy || captureLoading || reason.trim().length < 5}
+                  onClick={() => void activateAll()}
+                >
                   Activate all captured rules
                 </Button>
                 {activation && (
                   <div role="status" className="space-y-2 text-sm">
                     <p>
-                      {activation.activated} activated; {activation.unchanged} already active;
-                      {' '}{activation.issues.length} source versions unresolved.
+                      {activation.activated} activated; {activation.unchanged}{' '}
+                      already active; {activation.issues.length} source versions
+                      unresolved.
                     </p>
                     {!!activation.issues.length && (
                       <details>
@@ -508,52 +542,38 @@ export function RuleBundleImport({
             )}
             {captureOptions && (
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1 text-sm" htmlFor="jawnarch-program">
-                  <span className="block font-medium">Program</span>
-                  <select
-                    id="jawnarch-program"
-                    value={captureProgram}
-                    onChange={event => setCaptureProgram(event.currentTarget.value)}
-                    disabled={busy || captureLoading}
-                    className="min-h-11 w-full rounded-sm border bg-background px-3"
-                  >
-                    <option value="">All programs</option>
-                    {captureOptions.programs.map(program => (
-                      <option key={program} value={program}>
-                        {program}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label
-                  className="space-y-1 text-sm"
-                  htmlFor="jawnarch-jurisdiction"
-                >
-                  <span className="block font-medium">Jurisdiction</span>
-                  <select
-                    id="jawnarch-jurisdiction"
-                    value={captureJurisdiction}
-                    onChange={event =>
-                      setCaptureJurisdiction(event.currentTarget.value)
-                    }
-                    disabled={busy || captureLoading}
-                    className="min-h-11 w-full rounded-sm border bg-background px-3"
-                  >
-                    <option value="">All jurisdictions</option>
-                    {captureOptions.jurisdictions.map(jurisdiction => (
-                      <option key={jurisdiction} value={jurisdiction}>
-                        {jurisdiction}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <PickField
+                  label="Program"
+                  id="jawnarch-program"
+                  value={captureProgram}
+                  onChange={setCaptureProgram}
+                  disabled={busy || captureLoading}
+                  placeholder="All programs"
+                  options={captureOptions.programs.map(program => ({
+                    value: program,
+                    label: program,
+                  }))}
+                />
+                <PickField
+                  label="Jurisdiction"
+                  id="jawnarch-jurisdiction"
+                  value={captureJurisdiction}
+                  onChange={setCaptureJurisdiction}
+                  disabled={busy || captureLoading}
+                  placeholder="All jurisdictions"
+                  options={captureOptions.jurisdictions.map(jurisdiction => ({
+                    value: jurisdiction,
+                    label: jurisdiction,
+                  }))}
+                />
               </div>
             )}
             {captureTotal > 0 && (
               <p className="text-sm" role="status">
-                Showing source page {captureOffset + 1}–{captureOffset + MAX_RULES}{' '}
-                of {captureTotal} matching records. Unsupported entries remain
-                visible below; they are not silently imported.
+                Showing source page {captureOffset + 1}–
+                {captureOffset + MAX_RULES} of {captureTotal} matching records.
+                Unsupported entries remain visible below; they are not silently
+                imported.
               </p>
             )}
             {captureError && (
@@ -575,9 +595,7 @@ export function RuleBundleImport({
                   type="button"
                   variant="outline"
                   disabled={busy || captureLoading || remaining > 0}
-                  onClick={() =>
-                    void loadCapturedPage(captureNextOffset, true)
-                  }
+                  onClick={() => void loadCapturedPage(captureNextOffset, true)}
                 >
                   Load next source page
                 </Button>
@@ -679,13 +697,8 @@ export function RuleBundleImport({
                   })}
                 </ol>
               </div>
-              <label
-                className="block text-sm font-medium"
-                htmlFor="rule-bundle-reason"
-              >
-                Why are these rules being proposed?
-              </label>
-              <textarea
+              <AreaField
+                label="Why are these rules being proposed?"
                 id="rule-bundle-reason"
                 required
                 minLength={5}
@@ -694,7 +707,7 @@ export function RuleBundleImport({
                 onChange={event => setReason(event.currentTarget.value)}
                 disabled={busy}
                 placeholder="Example: Add the approved Medicaid rules from the current source register"
-                className="min-h-24 w-full rounded-sm border bg-background p-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                rows={4}
               />
             </>
           )}

@@ -28,8 +28,11 @@ for Account/Home, followed by two animation frames. Switch times include
 clicking the real navigation and opening the mobile menu where necessary.
 They do not measure completion of every action within a workspace.
 
-The local application server sends these assets without compression. A
-deployment proxy may compress them, changing absolute transfer times. Browser
+The historical baseline below used uncompressed assets. The current application
+server negotiates Brotli or gzip compression. The benchmark checks response
+headers against encoded and decoded body sizes and applies download limits to
+encoded bytes, as defined by [W3C Resource Timing](https://www.w3.org/TR/resource-timing/#dom-performanceresourcetiming-encodedbodysize).
+A deployment proxy may change compression and absolute transfer times. Browser
 resource transfer measurements below exclude the top-level HTML document and
 include API responses, fonts, styles, images, and JavaScript. JavaScript body
 sizes exclude response headers. This small fixture evaluates loading and
@@ -403,11 +406,11 @@ Chromium 155.0.8059.79, real local HTTP, disabled browser cache, normal password
 sign-in and passkey enrollment, and the same saved letter fixture. No response
 was intercepted. Each slow profile had three runs:
 
-| Profile | Conditions | Page ready before → after | Encoded preview body bytes before → after |
-| --- | --- | ---: | ---: |
-| Constrained laptop | 1365 × 900, 1.6 Mbps, 150 ms, 4× CPU | 10,960 → 4,407 ms | 1,922,824 → 587,004 |
-| Phone | 390 × 844, 1.6 Mbps, 150 ms, 4× CPU | 11,010 → 4,348 ms | 1,922,824 → 587,004 |
-| Tablet | 768 × 1024, 1.6 Mbps, 150 ms, 4× CPU | 10,763 → 4,392 ms | 1,922,824 → 587,004 |
+| Profile            | Conditions                           | Page ready before → after | Encoded preview body bytes before → after |
+| ------------------ | ------------------------------------ | ------------------------: | ----------------------------------------: |
+| Constrained laptop | 1365 × 900, 1.6 Mbps, 150 ms, 4× CPU |         10,960 → 4,407 ms |                       1,922,824 → 587,004 |
+| Phone              | 390 × 844, 1.6 Mbps, 150 ms, 4× CPU  |         11,010 → 4,348 ms |                       1,922,824 → 587,004 |
+| Tablet             | 768 × 1024, 1.6 Mbps, 150 ms, 4× CPU |         10,763 → 4,392 ms |                       1,922,824 → 587,004 |
 
 Across the complete preview-only response bodies (dialog shell, React-PDF code,
 worker, and PDF), encoded transfer fell from 1,922,824 bytes to 587,004 bytes
@@ -473,11 +476,11 @@ is for the complete preview interaction through first-page readiness and network
 settling, not just the PDF. It includes the dialog module, renderer, worker, and
 PDF; the full saved PDF is fetched before rendering.
 
-| Profile | Viewport | Short first page | Four-page letter first page | Encoded response-body bytes, short → long | Resource transfer bytes, short → long |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Constrained laptop | 1365 × 900 | 4,481 ms | 4,598 ms | 586,898 → 598,700 | 588,098 → 599,900 |
-| Phone | 390 × 844 | 5,042 ms | 4,462 ms | 586,898 → 598,700 | 588,098 → 599,900 |
-| Tablet | 768 × 1024 | 4,594 ms | 4,921 ms | 586,898 → 598,700 | 588,098 → 599,900 |
+| Profile            | Viewport   | Short first page | Four-page letter first page | Encoded response-body bytes, short → long | Resource transfer bytes, short → long |
+| ------------------ | ---------- | ---------------: | --------------------------: | ----------------------------------------: | ------------------------------------: |
+| Constrained laptop | 1365 × 900 |         4,481 ms |                    4,598 ms |                         586,898 → 598,700 |                     588,098 → 599,900 |
+| Phone              | 390 × 844  |         5,042 ms |                    4,462 ms |                         586,898 → 598,700 |                     588,098 → 599,900 |
+| Tablet             | 768 × 1024 |         4,594 ms |                    4,921 ms |                         586,898 → 598,700 |                     588,098 → 599,900 |
 
 The encoded-body and transfer totals were identical across all nine samples
 for each document. The extra preview body transfer exactly matches the longer
@@ -486,11 +489,11 @@ both authenticated PDFs remain uncompressed.
 
 Individual readiness samples in run order, in milliseconds (one decimal place):
 
-| Profile | Short runs 1 / 2 / 3 | Four-page runs 1 / 2 / 3 |
-| --- | --- | --- |
+| Profile            | Short runs 1 / 2 / 3     | Four-page runs 1 / 2 / 3 |
+| ------------------ | ------------------------ | ------------------------ |
 | Constrained laptop | 4469.2 / 4508.8 / 4480.6 | 4420.6 / 5273.5 / 4598.1 |
-| Phone | 5087.9 / 4449.2 / 5042.2 | 4461.9 / 4500.2 / 4431.4 |
-| Tablet | 4514.5 / 5101.3 / 4594.1 | 4918.4 / 4921.3 / 5178.6 |
+| Phone              | 5087.9 / 4449.2 / 5042.2 | 4461.9 / 4500.2 / 4431.4 |
+| Tablet             | 4514.5 / 5101.3 / 4594.1 | 4918.4 / 4921.3 / 5178.6 |
 
 **Result:** all 18 samples completed without unexpected browser or HTTP errors.
 Every sample checked first-page selectable household text, rendered every page

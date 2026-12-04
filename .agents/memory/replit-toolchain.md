@@ -62,3 +62,14 @@ executable; its assertions correctly exposed the missing prerequisite.
 **How to apply:** Check document-tool availability before a full run and use
 the same Nix tool environment as the application. Do not replace extraction
 with a mock or weaken assertions to accommodate a missing executable.
+
+Serialize ESLint autofix with manual source edits, then prune resolved
+suppressions and format the suppression file before running the full gate.
+
+**Why:** Autofix can overwrite edits made while it was running. Suppression
+pruning omits the final newline required by the repository formatter, so a
+successful prune can otherwise cause the next format check to fail.
+
+**How to apply:** Finish autofix before editing affected files; run the
+formatter on the suppression file after pruning. Do not add suppressions to
+hide newly exposed errors.

@@ -12,7 +12,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {api, errText, fmtM, money, signOut} from '@/lib/api';
 import type {PracticeCase, PracticeWorkspace} from '../../shared/practice.js';
 import {Button} from '@/components/ui/button';
-import {CheckRow} from '@/components/app/form';
+import {AreaField, CheckRow} from '@/components/app/form';
 
 type TourStatus = 'active' | 'skipped' | 'complete';
 
@@ -457,8 +457,9 @@ export default function Practice() {
               <ul className="grid gap-2">
                 {workspace.cases.map(item => (
                   <li key={item.id}>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       className={`min-h-14 w-full rounded-md border p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${selectedCase?.id === item.id ? 'border-primary bg-muted/50' : 'bg-background'}`}
                       aria-current={
                         selectedCase?.id === item.id ? 'true' : undefined
@@ -485,7 +486,7 @@ export default function Practice() {
                         {fmtM(item.sampleMonth)} ·{' '}
                         {item.ready ? 'Ready for review' : 'In progress'}
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -600,36 +601,24 @@ export default function Practice() {
                     next.
                   </p>
                   <div className="mt-4 grid gap-4">
-                    <label
-                      className="grid gap-2 font-medium"
-                      htmlFor="practice-note"
-                    >
-                      Review note
-                      <textarea
-                        id="practice-note"
-                        className="usa-textarea min-h-28 w-full"
-                        value={note}
-                        onChange={event =>
-                          editReview({note: event.target.value})
-                        }
-                        maxLength={4000}
-                      />
-                    </label>
-                    <label
-                      className="grid gap-2 font-medium"
-                      htmlFor="practice-next-action"
-                    >
-                      Next action
-                      <textarea
-                        id="practice-next-action"
-                        className="usa-textarea min-h-24 w-full"
-                        value={nextAction}
-                        onChange={event =>
-                          editReview({nextAction: event.target.value})
-                        }
-                        maxLength={2000}
-                      />
-                    </label>
+                    <AreaField
+                      label="Review note"
+                      id="practice-note"
+                      rows={5}
+                      value={note}
+                      onChange={event => editReview({note: event.target.value})}
+                      maxLength={4000}
+                    />
+                    <AreaField
+                      label="Next action"
+                      id="practice-next-action"
+                      rows={4}
+                      value={nextAction}
+                      onChange={event =>
+                        editReview({nextAction: event.target.value})
+                      }
+                      maxLength={2000}
+                    />
                     <CheckRow
                       label="I reviewed the evidence provided"
                       checked={evidenceReviewed}

@@ -437,19 +437,42 @@ export class PolicyChatService {
       const checkedIds = new Set(checks.map(check => check.ruleId));
       return {
         computed: [
-          fact('scope', `${calculation.program} QC rule checks`,
-            'Independent rule checks only; no combined eligibility decision or benefit amount was calculated.'),
-          ...checks.map(check => fact(check.ruleId, check.title,
-            check.status === 'verified'
-              ? `Predicate ${check.result ? 'satisfied' : 'not satisfied'}. ${check.limitation}`
-              : `${check.status}: ${check.missingFacts?.join(', ') ?? check.limitation}`)),
-          ...(!checks.length ? [fact('gap', 'No applicable rule checks',
-            'No active boolean rules matched this program, jurisdiction, and date. No result was inferred.')] : []),
+          fact(
+            'scope',
+            `${calculation.program} QC rule checks`,
+            'Independent rule checks only; no combined eligibility decision or benefit amount was calculated.',
+          ),
+          ...checks.map(check =>
+            fact(
+              check.ruleId,
+              check.title,
+              check.status === 'verified'
+                ? `Predicate ${check.result ? 'satisfied' : 'not satisfied'}. ${check.limitation}`
+                : `${check.status}: ${check.missingFacts?.join(', ') ?? check.limitation}`,
+            ),
+          ),
+          ...(!checks.length
+            ? [
+                fact(
+                  'gap',
+                  'No applicable rule checks',
+                  'No active boolean rules matched this program, jurisdiction, and date. No result was inferred.',
+                ),
+              ]
+            : []),
         ],
         found: {
-          passages: rules.filter(rule => checkedIds.has(rule.id)).map(rule =>
-            quoteChunk(ruleChunk(rule,
-              jurisdictions.find(j => j.id === rule.jurisdiction)?.name ?? rule.jurisdiction))),
+          passages: rules
+            .filter(rule => checkedIds.has(rule.id))
+            .map(rule =>
+              quoteChunk(
+                ruleChunk(
+                  rule,
+                  jurisdictions.find(j => j.id === rule.jurisdiction)?.name ??
+                    rule.jurisdiction,
+                ),
+              ),
+            ),
           notCoveredBySources: [],
         },
       };

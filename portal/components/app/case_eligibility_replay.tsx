@@ -52,10 +52,7 @@ interface SourceAxiomCheck {
     sourceOccurrenceCount: number;
   };
   status:
-    | 'verified'
-    | 'facts_missing'
-    | 'solver_unavailable'
-    | 'engine_mismatch';
+    'verified' | 'facts_missing' | 'solver_unavailable' | 'engine_mismatch';
   mappedFactUnits: Record<string, string>;
   missingFacts?: string[];
   result?: boolean;
@@ -206,16 +203,30 @@ export function CaseEligibilityReplay({
                 <ProgramRuleFacts
                   caseId={caseId}
                   version={list.data.version}
-                  inputs={(list.data.inputs ?? {}) as Record<string, {
-                    value: number | boolean | string; unit: string;
-                  }>}
-                  missing={(list.data.ruleChecks ?? []).flatMap(check => check.missingFacts ?? [])}
+                  inputs={
+                    (list.data.inputs ?? {}) as Record<
+                      string,
+                      {
+                        value: number | boolean | string;
+                        unit: string;
+                      }
+                    >
+                  }
+                  missing={(list.data.ruleChecks ?? []).flatMap(
+                    check => check.missingFacts ?? [],
+                  )}
                   onSaved={list.reload}
                 />
               )}
-              <Detail label="Current program rule checks" value={list.data.ruleChecks ?? []} />
+              <Detail
+                label="Current program rule checks"
+                value={list.data.ruleChecks ?? []}
+              />
               {!list.data.ruleChecks?.length && (
-                <p>No active boolean rules match this program, jurisdiction, and sample date.</p>
+                <p>
+                  No active boolean rules match this program, jurisdiction, and
+                  sample date.
+                </p>
               )}
             </>
           )}
@@ -226,8 +237,8 @@ export function CaseEligibilityReplay({
               </summary>
               <p>
                 Compare the saved facts and their units with the case evidence
-                and the applicable rule source. Record where you verified them; do not
-                include personal numbers.
+                and the applicable rule source. Record where you verified them;
+                do not include personal numbers.
               </p>
               <Detail
                 label="Current inputs and units"
@@ -247,11 +258,7 @@ export function CaseEligibilityReplay({
                 variant="outline"
                 size="sm"
                 onClick={() => void verify()}
-                disabled={
-                  saving ||
-                  evidence.trim().length < 5 ||
-                  list.loading
-                }
+                disabled={saving || evidence.trim().length < 5 || list.loading}
               >
                 I verified these inputs
               </Button>
@@ -284,8 +291,11 @@ export function CaseEligibilityReplay({
                 {list.data.records.map(r => (
                   <option key={r.id} value={r.id}>
                     {fmtDateTime(r.at)} · version {r.caseVersion} ·{' '}
-                    {r.eligible === null ? 'individual rule checks' :
-                      r.eligible ? 'meets evaluated requirements' : 'does not meet evaluated requirements'}
+                    {r.eligible === null
+                      ? 'individual rule checks'
+                      : r.eligible
+                        ? 'meets evaluated requirements'
+                        : 'does not meet evaluated requirements'}
                   </option>
                 ))}
               </select>
@@ -326,14 +336,18 @@ export function CaseEligibilityReplay({
                 <p>
                   Sample date {current.advice.calculation.scope.rulesInForceOn}{' '}
                   · Case version {current.advice.caseVersion} ·{' '}
-                  {current.advice.calculation.kind === 'program_rules'
-                    ? 'Individual program rule checks; no combined eligibility decision or benefit amount.'
-                    : <>{current.advice.calculation.result.elig
-                    ? 'Meets'
-                    : 'Does not meet'}{' '}
-                  the evaluated requirements ·{' '}
-                  {money(current.advice.calculation.result.allot!)} calculated
-                  allotment.</>}
+                  {current.advice.calculation.kind === 'program_rules' ? (
+                    'Individual program rule checks; no combined eligibility decision or benefit amount.'
+                  ) : (
+                    <>
+                      {current.advice.calculation.result.elig
+                        ? 'Meets'
+                        : 'Does not meet'}{' '}
+                      the evaluated requirements ·{' '}
+                      {money(current.advice.calculation.result.allot!)}{' '}
+                      calculated allotment.
+                    </>
+                  )}
                 </p>
                 <p>
                   Evidence reference:{' '}
@@ -366,8 +380,8 @@ export function CaseEligibilityReplay({
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     These rule checks do not decide a QC finding or change
-                    benefits. A verified predicate is not a complete
-                    program decision or proof of legal authority.
+                    benefits. A verified predicate is not a complete program
+                    decision or proof of legal authority.
                   </p>
                   {current.advice.calculation.result.sourceAxioms?.length ? (
                     <ul className="space-y-3">

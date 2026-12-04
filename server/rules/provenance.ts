@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-/** Shared source-provenance data for rule storage and the review interface. */
+/**
+ * @file Defines source-provenance data shared by rule storage and review screens.
+ * @module rules/provenance
+ * @remarks
+ * Data handled: type declarations for source locators, hashes, and captured copies.
+ * Access: shared types only; no runtime reads, writes, or authorization decisions.
+ */
 export interface RuleSourceOccurrence {
   sourceKey?: string;
   sourceId: string;

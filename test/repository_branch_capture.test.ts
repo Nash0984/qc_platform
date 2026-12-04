@@ -13,7 +13,12 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 
 test('branch capture preserves duplicate tips, checks every page and detects moved tips', () => {
-  const output = execFileSync('python3', ['-I', '-c', String.raw`
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
 import gzip, hashlib, importlib.util, io, json, tarfile, tempfile
 from pathlib import Path
 spec = importlib.util.spec_from_file_location("capture", Path.cwd() / "tools/dev/capture_repository_sources.py")
@@ -108,12 +113,20 @@ with tempfile.TemporaryDirectory() as directory:
         raise AssertionError("Incomplete source capture passed")
     assert register.read_bytes() == saved
 print("branch-capture: ok")
-`], {encoding: 'utf8', timeout: 30_000});
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
   assert.match(output, /branch-capture: ok/);
 });
 
 test('durable rule-source export retains versions and deduplicates identical bodies', () => {
-  const output = execFileSync('python3', ['-I', '-c', String.raw`
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
 import gzip, hashlib, importlib.util, io, json, tarfile, tempfile
 from pathlib import Path
 spec = importlib.util.spec_from_file_location("capture", Path.cwd() / "tools/dev/capture_repository_sources.py")
@@ -226,6 +239,9 @@ with tempfile.TemporaryDirectory() as directory:
     else:
         raise AssertionError("Incomplete source capture passed")
 print("rule-source-export: ok")
-`], {encoding: 'utf8', timeout: 30_000});
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
   assert.match(output, /rule-source-export: ok/);
 });

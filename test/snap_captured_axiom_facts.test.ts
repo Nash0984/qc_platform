@@ -24,7 +24,7 @@ test('SNAP gross and poverty facts retain monthly-cent units', () => {
   const source = jawnarchCapturedAxioms().rules.find(
     rule => rule.ruleId === 'fr_il_snap_bbce_165fpl',
   );
-  if (!source || !source.proposal.available)
+  if (!source?.proposal.available)
     throw new Error('The dated Illinois SNAP source rule must be available.');
   const binding = snapCapturedAxiomFacts({
     rule: source.proposal.record,
@@ -39,10 +39,7 @@ test('SNAP gross and poverty facts retain monthly-cent units', () => {
   });
   assert.equal(binding.facts.monthlyGrossIncome, 166_000);
   assert.equal(binding.facts.federalPovertyLevel, 133_000);
-  assert.equal(
-    binding.units.monthlyGrossIncome,
-    'whole cents per month',
-  );
+  assert.equal(binding.units.monthlyGrossIncome, 'whole cents per month');
   assert.equal(
     binding.units.federalPovertyLevel,
     'whole cents per month; QC net limit is the 100% poverty amount',
@@ -53,7 +50,7 @@ test('household-size tables use dated parameters and the per-member amount above
   const source = jawnarchCapturedAxioms().rules.find(
     rule => rule.ruleId === 'fr_ny_snap_bbce_tier_c_130fpl',
   );
-  if (!source || !source.proposal.available)
+  if (!source?.proposal.available)
     throw new Error('The dated New York SNAP source rule must be available.');
   const binding = snapCapturedAxiomFacts({
     rule: source.proposal.record,
@@ -68,7 +65,10 @@ test('household-size tables use dated parameters and the per-member amount above
   });
   assert.equal(binding.facts.GrossMonthlyIncome, 500_000);
   assert.equal(binding.facts.snapGrossIncomeLimitCents, 726_900);
-  assert.equal(binding.units.snapGrossIncomeLimitCents, 'whole cents per month');
+  assert.equal(
+    binding.units.snapGrossIncomeLimitCents,
+    'whole cents per month',
+  );
 });
 
 test('an absent countable-resource amount is not replaced with zero', () => {

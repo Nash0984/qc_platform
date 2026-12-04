@@ -35,13 +35,19 @@ let savedSourceOccurrenceIndex: SavedSourceOccurrenceIndex | undefined;
 /** Adds exact saved branch/revision lineage to versioned rules that point at captured source files. */
 function savedSourceOccurrences(rule: RuleRecord): RuleRecord {
   const origin = rule.origin;
-  if (!origin || origin.sourceOccurrences?.length || !origin.locator) return rule;
+  if (!origin || origin.sourceOccurrences?.length || !origin.locator)
+    return rule;
   const [sourcePath] = origin.locator.split('#', 1);
   if (!sourcePath) return rule;
-  savedSourceOccurrenceIndex ??= JSON.parse(readFileSync(
-    new URL('../../research/rules-mining/jawnarch-axioms/source-occurrences.json', import.meta.url),
-    'utf8',
-  )) as SavedSourceOccurrenceIndex;
+  savedSourceOccurrenceIndex ??= JSON.parse(
+    readFileSync(
+      new URL(
+        '../../research/rules-mining/jawnarch-axioms/source-occurrences.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  ) as SavedSourceOccurrenceIndex;
   const match = savedSourceOccurrenceIndex.occurrences.filter(
     occurrence =>
       occurrence.path === sourcePath &&
@@ -54,14 +60,16 @@ function savedSourceOccurrences(rule: RuleRecord): RuleRecord {
     ...rule,
     origin: {
       ...origin,
-      sourceOccurrences: [{
-        sourceId: origin.sourceId,
-        sourcePath,
-        branches: [...branches].sort(),
-        revisions: [...revisions].sort(),
-        sourceBodySha256: origin.versionSha256,
-        recordSha256: origin.versionSha256,
-      }],
+      sourceOccurrences: [
+        {
+          sourceId: origin.sourceId,
+          sourcePath,
+          branches: [...branches].sort(),
+          revisions: [...revisions].sort(),
+          sourceBodySha256: origin.versionSha256,
+          recordSha256: origin.versionSha256,
+        },
+      ],
     },
   };
 }

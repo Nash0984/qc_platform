@@ -86,9 +86,7 @@ test('comments and constant declarations do not hide a source rule missing its d
 
 test('different captured bodies with one source key keep separate versions', () => {
   const variants = jawnarchCapturedAxioms().rules.filter(
-    rule =>
-      rule.sourceKey ===
-      'axiomData/ia:fr_ia_snap_resource_waived_bbce',
+    rule => rule.sourceKey === 'axiomData/ia:fr_ia_snap_resource_waived_bbce',
   );
   assert.ok(variants.length > 1);
   assert.equal(

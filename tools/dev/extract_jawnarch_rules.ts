@@ -16,7 +16,8 @@ import {gunzipSync} from 'node:zlib';
 
 const ROOT = process.cwd();
 const REGISTER_PATH = 'research/rules-mining/jawnarch-branch-capture.json';
-const SOURCE_PATH = 'research/rules-mining/jawnarch-axioms/source-occurrences.json';
+const SOURCE_PATH =
+  'research/rules-mining/jawnarch-axioms/source-occurrences.json';
 const OUTPUT_PATH = 'research/rules-mining/jawnarch-axioms/registry-rules.json';
 const REGISTRY =
   'artifacts/jawn-iee/source/api/db/authority/rulesAsCodeSourceRegistry.ts';
@@ -126,12 +127,18 @@ async function readBody(occurrence: SourceOccurrence): Promise<Buffer> {
   const existing = bodyCache.get(occurrence.sha256);
   if (existing) return existing;
   const stored = await readFile(
-    path.resolve(ROOT, 'research/rules-mining/jawnarch-axioms', occurrence.body),
+    path.resolve(
+      ROOT,
+      'research/rules-mining/jawnarch-axioms',
+      occurrence.body,
+    ),
   );
   const bytes =
     occurrence.bodyEncoding === 'gzip' ? gunzipSync(stored) : stored;
   if (sha256(bytes) !== occurrence.sha256)
-    throw new Error(`Saved source body failed its SHA-256 check: ${occurrence.body}`);
+    throw new Error(
+      `Saved source body failed its SHA-256 check: ${occurrence.body}`,
+    );
   totalLiteralBytes += bytes.length;
   if (totalLiteralBytes > 100_000_000)
     throw new Error('Static source input exceeds the 100 MB safety limit.');
@@ -139,7 +146,10 @@ async function readBody(occurrence: SourceOccurrence): Promise<Buffer> {
   return bytes;
 }
 
-async function loadFile(revision: string, requestedPath: string): Promise<ParsedFile> {
+async function loadFile(
+  revision: string,
+  requestedPath: string,
+): Promise<ParsedFile> {
   const candidates = [
     requestedPath,
     `${requestedPath}.ts`,
@@ -157,7 +167,9 @@ async function loadFile(revision: string, requestedPath: string): Promise<Parsed
     }
   }
   if (!occurrence)
-    throw new Error(`Captured module is unavailable at this revision: ${requestedPath}`);
+    throw new Error(
+      `Captured module is unavailable at this revision: ${requestedPath}`,
+    );
   const key = `${revision}:${selectedPath}`;
   const cached = fileCache.get(key);
   if (cached) return cached;
@@ -172,7 +184,9 @@ async function loadFile(revision: string, requestedPath: string): Promise<Parsed
     source as ts.SourceFile & {parseDiagnostics: readonly ts.Diagnostic[]}
   ).parseDiagnostics;
   if (diagnostics.length)
-    throw new Error(`Source module has TypeScript syntax errors: ${selectedPath}`);
+    throw new Error(
+      `Source module has TypeScript syntax errors: ${selectedPath}`,
+    );
   const parsed: ParsedFile = {
     path: selectedPath,
     source,
@@ -191,7 +205,10 @@ async function loadFile(revision: string, requestedPath: string): Promise<Parsed
       ts.isNamedImports(statement.importClause.namedBindings) &&
       ts.isStringLiteral(statement.moduleSpecifier)
     ) {
-      const importedPath = modulePath(parsed.path, statement.moduleSpecifier.text);
+      const importedPath = modulePath(
+        parsed.path,
+        statement.moduleSpecifier.text,
+      );
       for (const specifier of statement.importClause.namedBindings.elements)
         parsed.imports.set(specifier.name.text, {
           path: importedPath,
@@ -204,7 +221,10 @@ async function loadFile(revision: string, requestedPath: string): Promise<Parsed
       statement.moduleSpecifier &&
       ts.isStringLiteral(statement.moduleSpecifier)
     ) {
-      const exportedPath = modulePath(parsed.path, statement.moduleSpecifier.text);
+      const exportedPath = modulePath(
+        parsed.path,
+        statement.moduleSpecifier.text,
+      );
       for (const specifier of statement.exportClause.elements)
         parsed.reexports.set(specifier.name.text, {
           path: exportedPath,
@@ -223,7 +243,8 @@ async function resolveName(
   stack: string[],
 ): Promise<unknown> {
   const key = `${revision}:${file.path}:${name}`;
-  if (stack.includes(key)) throw new Error(`Cyclic static value reference: ${key}`);
+  if (stack.includes(key))
+    throw new Error(`Cyclic static value reference: ${key}`);
   const nextStack = [...stack, key];
   const local = file.variables.get(name);
   if (local) return evaluate(local, file, revision, nextStack);
@@ -254,10 +275,13 @@ async function evaluate(
   if (node.kind === ts.SyntaxKind.NullKeyword) return null;
   if (ts.isPrefixUnaryExpression(node)) {
     const value = await evaluate(node.operand, file, revision, stack);
-    if (typeof value !== 'number') throw new Error('Unary operator is not numeric');
+    if (typeof value !== 'number')
+      throw new Error('Unary operator is not numeric');
     if (node.operator === ts.SyntaxKind.MinusToken) return -value;
     if (node.operator === ts.SyntaxKind.PlusToken) return value;
-    throw new Error(`Unsupported unary operator ${ts.SyntaxKind[node.operator]}`);
+    throw new Error(
+      `Unsupported unary operator ${ts.SyntaxKind[node.operator]}`,
+    );
   }
   if (ts.isIdentifier(node))
     return resolveName(file, node.text, revision, stack);
@@ -266,8 +290,9 @@ async function evaluate(
     for (const item of node.elements) {
       if (ts.isSpreadElement(item)) {
         const spread = await evaluate(item.expression, file, revision, stack);
-        if (!Array.isArray(spread)) throw new Error('Array spread is not a static array');
-        values.push(...spread);
+        if (!Array.isArray(spread))
+          throw new Error('Array spread is not a static array');
+        values.push(...(spread as unknown[]));
       } else values.push(await evaluate(item, file, revision, stack));
     }
     return values;
@@ -276,7 +301,12 @@ async function evaluate(
     const result: Record<string, unknown> = {};
     for (const property of node.properties) {
       if (ts.isSpreadAssignment(property)) {
-        const spread = await evaluate(property.expression, file, revision, stack);
+        const spread = await evaluate(
+          property.expression,
+          file,
+          revision,
+          stack,
+        );
         if (!spread || typeof spread !== 'object' || Array.isArray(spread))
           throw new Error('Object spread is not a static record');
         Object.assign(result, spread);
@@ -288,7 +318,12 @@ async function evaluate(
           !ts.isNumericLiteral(name)
         )
           throw new Error('Computed object keys are unsupported');
-        result[name.text] = await evaluate(property.initializer, file, revision, stack);
+        result[name.text] = await evaluate(
+          property.initializer,
+          file,
+          revision,
+          stack,
+        );
       } else if (ts.isShorthandPropertyAssignment(property)) {
         result[property.name.text] = await resolveName(
           file,
@@ -300,40 +335,64 @@ async function evaluate(
     }
     return result;
   }
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.PlusToken
+  ) {
     const left = await evaluate(node.left, file, revision, stack);
     const right = await evaluate(node.right, file, revision, stack);
     if (typeof left === 'string' || typeof right === 'string')
       return String(left) + String(right);
-    if (typeof left === 'number' && typeof right === 'number') return left + right;
+    if (typeof left === 'number' && typeof right === 'number')
+      return left + right;
     throw new Error('Static addition requires two numbers or string values');
   }
   if (ts.isTemplateExpression(node)) {
     let value = node.head.text;
     for (const span of node.templateSpans) {
-      const expressionValue = await evaluate(span.expression, file, revision, stack);
+      const expressionValue = await evaluate(
+        span.expression,
+        file,
+        revision,
+        stack,
+      );
       if (
         expressionValue === null ||
-        (typeof expressionValue !== 'string' && typeof expressionValue !== 'number')
+        (typeof expressionValue !== 'string' &&
+          typeof expressionValue !== 'number')
       )
         throw new Error('Template interpolation is not a static scalar');
       value += String(expressionValue) + span.literal.text;
     }
     return value;
   }
-  if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'Date') {
-    if (node.arguments?.length !== 1) throw new Error('Date must have one literal argument');
-    const value = await evaluate(node.arguments[0]!, file, revision, stack);
-    if (typeof value !== 'string') throw new Error('Date argument is not a string');
+  if (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'Date'
+  ) {
+    if (node.arguments?.length !== 1)
+      throw new Error('Date must have one literal argument');
+    const value = await evaluate(node.arguments[0], file, revision, stack);
+    if (typeof value !== 'string')
+      throw new Error('Date argument is not a string');
     const date = new Date(value);
-    if (!Number.isFinite(date.getTime())) throw new Error('Invalid source date');
+    if (!Number.isFinite(date.getTime()))
+      throw new Error('Invalid source date');
     return date.toISOString();
   }
-  if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'Set') {
+  if (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'Set'
+  ) {
     if (node.arguments?.length !== 1)
       throw new Error('A static Set must contain one literal array');
-    const values = await evaluate(node.arguments[0]!, file, revision, stack);
-    if (!Array.isArray(values) || values.some(value => typeof value !== 'string'))
+    const values = await evaluate(node.arguments[0], file, revision, stack);
+    if (
+      !Array.isArray(values) ||
+      values.some(value => typeof value !== 'string')
+    )
       throw new Error('A static Set may contain only string identifiers');
     return new Set(values);
   }
@@ -346,35 +405,47 @@ async function evaluate(
       Object.hasOwn(receiver, node.name.text)
     )
       return (receiver as Record<string, unknown>)[node.name.text];
-    throw new Error(`Unsupported static property access ${node.getText(file.source)}`);
+    throw new Error(
+      `Unsupported static property access ${node.getText(file.source)}`,
+    );
   }
-  if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression)
+  ) {
     const method = node.expression.name.text;
     if (method === 'filter') {
-      if (node.arguments.length !== 1 || !ts.isArrowFunction(node.arguments[0]!))
+      if (node.arguments.length !== 1 || !ts.isArrowFunction(node.arguments[0]))
         throw new Error('Static filter requires one approved arrow expression');
       const callback = node.arguments[0];
       if (
         callback.parameters.length !== 1 ||
-        !ts.isIdentifier(callback.parameters[0]!.name) ||
+        !ts.isIdentifier(callback.parameters[0].name) ||
         !ts.isCallExpression(callback.body) ||
         !ts.isPropertyAccessExpression(callback.body.expression) ||
         callback.body.expression.name.text !== 'has' ||
         !ts.isIdentifier(callback.body.expression.expression) ||
-        !ts.isPropertyAccessExpression(callback.body.arguments[0]!) ||
-        !ts.isIdentifier(callback.body.arguments[0]!.expression) ||
-        callback.body.arguments[0]!.expression.text !==
-          callback.parameters[0]!.name.text
+        !ts.isPropertyAccessExpression(callback.body.arguments[0]) ||
+        !ts.isIdentifier(callback.body.arguments[0].expression) ||
+        callback.body.arguments[0].expression.text !==
+          callback.parameters[0].name.text
       )
-        throw new Error('Static filter callback is outside the approved set-membership form');
-      const values = await evaluate(node.expression.expression, file, revision, stack);
+        throw new Error(
+          'Static filter callback is outside the approved set-membership form',
+        );
+      const values = await evaluate(
+        node.expression.expression,
+        file,
+        revision,
+        stack,
+      );
       const allowed = await resolveName(
         file,
         callback.body.expression.expression.text,
         revision,
         stack,
       );
-      const property = callback.body.arguments[0]!.name.text;
+      const property = callback.body.arguments[0].name.text;
       if (
         !Array.isArray(values) ||
         !(allowed instanceof Set) ||
@@ -388,22 +459,24 @@ async function evaluate(
       )
         throw new Error('Static filter values or set are not data records');
       return values.filter(item =>
-        allowed.has((item as Record<string, string>)[property]!),
+        allowed.has((item as Record<string, string>)[property]),
       );
     }
     if (method === 'map') {
       if (
         node.arguments.length !== 1 ||
-        !ts.isArrowFunction(node.arguments[0]!) ||
-        node.arguments[0]!.parameters.length !== 1 ||
-        !ts.isObjectBindingPattern(node.arguments[0]!.parameters[0]!.name) ||
-        !ts.isIdentifier(node.arguments[0]!.body)
+        !ts.isArrowFunction(node.arguments[0]) ||
+        node.arguments[0].parameters.length !== 1 ||
+        !ts.isObjectBindingPattern(node.arguments[0].parameters[0].name) ||
+        !ts.isIdentifier(node.arguments[0].body)
       )
-        throw new Error('Static map callback is outside the approved omission form');
+        throw new Error(
+          'Static map callback is outside the approved omission form',
+        );
       const callback = node.arguments[0];
       const exclusions: string[] = [];
       let restName: string | null = null;
-      const pattern = callback.parameters[0]!.name;
+      const pattern = callback.parameters[0].name;
       if (!ts.isObjectBindingPattern(pattern))
         throw new Error('Static map callback must destructure a source record');
       for (const binding of pattern.elements) {
@@ -430,14 +503,16 @@ async function evaluate(
         callback.body.text !== restName
       )
         throw new Error('Static map must return its remaining source record');
-      const values = await evaluate(node.expression.expression, file, revision, stack);
+      const values = await evaluate(
+        node.expression.expression,
+        file,
+        revision,
+        stack,
+      );
       if (
         !Array.isArray(values) ||
         values.some(
-          item =>
-            !item ||
-            typeof item !== 'object' ||
-            Array.isArray(item),
+          item => !item || typeof item !== 'object' || Array.isArray(item),
         )
       )
         throw new Error('Static map values are not source records');
@@ -450,14 +525,25 @@ async function evaluate(
       );
     }
     if (method !== 'join' || node.arguments.length > 1)
-      throw new Error(`Unsupported data transformation ${node.getText(file.source).slice(0, 120)}`);
-    const receiver = await evaluate(node.expression.expression, file, revision, stack);
-    if (!Array.isArray(receiver) || receiver.some(item => typeof item !== 'string'))
+      throw new Error(
+        `Unsupported data transformation ${node.getText(file.source).slice(0, 120)}`,
+      );
+    const receiver = await evaluate(
+      node.expression.expression,
+      file,
+      revision,
+      stack,
+    );
+    if (
+      !Array.isArray(receiver) ||
+      receiver.some(item => typeof item !== 'string')
+    )
       throw new Error('Only a literal string array may use join');
     const separator = node.arguments.length
-      ? await evaluate(node.arguments[0]!, file, revision, stack)
+      ? await evaluate(node.arguments[0], file, revision, stack)
       : ',';
-    if (typeof separator !== 'string') throw new Error('Join separator is not text');
+    if (typeof separator !== 'string')
+      throw new Error('Join separator is not text');
     return receiver.join(separator);
   }
   throw new Error(
@@ -473,7 +559,8 @@ function stringValue(value: unknown, name: string): string {
 
 function sourceDate(value: unknown, name: string): string | null {
   if (value === null || value === undefined || value === '') return null;
-  if (typeof value !== 'string') throw new Error(`${name} is not a static date`);
+  if (typeof value !== 'string')
+    throw new Error(`${name} is not a static date`);
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) throw new Error(`${name} is invalid`);
   return date.toISOString().slice(0, 10);
@@ -492,7 +579,9 @@ async function sourceNormalizationLabel(
       ts.isFunctionDeclaration(statement) &&
       statement.name?.text === 'normalizeRecord',
   );
-  const normalizedRecords = registry.variables.get('RULES_AS_CODE_SOURCE_RECORDS');
+  const normalizedRecords = registry.variables.get(
+    'RULES_AS_CODE_SOURCE_RECORDS',
+  );
   if (!helper?.body || !normalizedRecords) return null;
   let usedBySourceRecords = false;
   const inspectUse = (node: ts.Node) => {
@@ -527,9 +616,8 @@ async function sourceNormalizationLabel(
   const label = payloadExpression.properties.find(
     property =>
       ts.isPropertyAssignment(property) &&
-      ((ts.isIdentifier(property.name) ||
-        ts.isStringLiteral(property.name)) &&
-        property.name.text === 'ownerApprovedTier'),
+      (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
+      property.name.text === 'ownerApprovedTier',
   );
   if (!label || !ts.isPropertyAssignment(label)) return null;
   const labelValue = await evaluate(label.initializer, registry, revision, []);
@@ -555,24 +643,29 @@ async function extractRevision(
   records: {record: Record<string, unknown>; occurrence: RuleOccurrence}[];
 }> {
   const families: FamilyOccurrence[] = [];
-  const records: {record: Record<string, unknown>; occurrence: RuleOccurrence}[] = [];
+  const records: {
+    record: Record<string, unknown>;
+    occurrence: RuleOccurrence;
+  }[] = [];
   let registry: ParsedFile;
   try {
     registry = await loadFile(revision, REGISTRY);
   } catch (error) {
     return {
-      families: [{
-        sourceId: 'rulesAsCodeSourceRegistry',
-        sourcePath: REGISTRY,
-        exportName: 'RULES_AS_CODE_SOURCE_FAMILIES',
-        ownerProduct: 'jawn_iee',
-        representation: 'z3',
-        revision,
-        branches,
-        sourceBodySha256: '',
-        status: 'unresolved',
-        reason: error instanceof Error ? error.message : String(error),
-      }],
+      families: [
+        {
+          sourceId: 'rulesAsCodeSourceRegistry',
+          sourcePath: REGISTRY,
+          exportName: 'RULES_AS_CODE_SOURCE_FAMILIES',
+          ownerProduct: 'jawn_iee',
+          representation: 'z3',
+          revision,
+          branches,
+          sourceBodySha256: '',
+          status: 'unresolved',
+          reason: error instanceof Error ? error.message : String(error),
+        },
+      ],
       records,
     };
   }
@@ -583,11 +676,15 @@ async function extractRevision(
   if (!ts.isArrayLiteralExpression(array))
     throw new Error(`Source family list is not a literal array at ${revision}`);
   const registryBody = sourceBodies.get(`${revision}:${REGISTRY}`)?.[0];
-  if (!registryBody) throw new Error(`Registry body provenance is missing at ${revision}`);
+  if (!registryBody)
+    throw new Error(`Registry body provenance is missing at ${revision}`);
   const normalizationLabel = await sourceNormalizationLabel(registry, revision);
   for (const expression of array.elements) {
-    if (!ts.isCallExpression(expression) || !ts.isIdentifier(expression.expression) ||
-      expression.expression.text !== 'source') {
+    if (
+      !ts.isCallExpression(expression) ||
+      !ts.isIdentifier(expression.expression) ||
+      expression.expression.text !== 'source'
+    ) {
       families.push({
         sourceId: 'unresolved-source-family',
         sourcePath: REGISTRY,
@@ -598,7 +695,8 @@ async function extractRevision(
         branches,
         sourceBodySha256: registryBody.sha256,
         status: 'unresolved',
-        reason: 'The registry contains a family entry that is not a direct source() declaration.',
+        reason:
+          'The registry contains a family entry that is not a direct source() declaration.',
         sourceExpression: expression.getText(registry.source).slice(0, 1000),
       });
       continue;
@@ -608,10 +706,19 @@ async function extractRevision(
     let sourcePath = REGISTRY;
     let exportName = 'unresolved-export';
     try {
-      sourceId = stringValue(await evaluate(args[0]!, registry, revision, []), 'sourceId');
-      sourcePath = stringValue(await evaluate(args[1]!, registry, revision, []), 'sourcePath');
-      exportName = stringValue(await evaluate(args[2]!, registry, revision, []), 'exportName');
-      const rawRecords = await evaluate(args[3]!, registry, revision, []);
+      sourceId = stringValue(
+        await evaluate(args[0], registry, revision, []),
+        'sourceId',
+      );
+      sourcePath = stringValue(
+        await evaluate(args[1], registry, revision, []),
+        'sourcePath',
+      );
+      exportName = stringValue(
+        await evaluate(args[2], registry, revision, []),
+        'exportName',
+      );
+      const rawRecords = await evaluate(args[3], registry, revision, []);
       const defaults =
         args[4] === undefined
           ? {}
@@ -641,9 +748,13 @@ async function extractRevision(
       };
       families.push(family);
       const sourceModulePath = `${SOURCE_ROOT}${sourcePath}`;
-      const sourceBody = sourceBodies.get(`${revision}:${sourceModulePath}`)?.[0];
+      const sourceBody = sourceBodies.get(
+        `${revision}:${sourceModulePath}`,
+      )?.[0];
       if (!sourceBody)
-        throw new Error(`Source data body is not captured: ${sourceModulePath}`);
+        throw new Error(
+          `Source data body is not captured: ${sourceModulePath}`,
+        );
       for (const item of rawRecords) {
         if (!item || typeof item !== 'object' || Array.isArray(item))
           throw new Error('A registered item is not a static record');
@@ -694,11 +805,13 @@ async function extractRevision(
             : {}),
         };
         const sourceDeclaredDigest = `sha256:${sha256(stable(sourceNormalizedPayload))}`;
-        const recordSha256 = sha256(stable({
-          sourcePayloadSha256,
-          jurisdictionCode,
-          programCode,
-        }));
+        const recordSha256 = sha256(
+          stable({
+            sourcePayloadSha256,
+            jurisdictionCode,
+            programCode,
+          }),
+        );
         const normalized = {
           sourceKey: `${sourceId}:${id}`,
           sourceId,
@@ -746,7 +859,10 @@ async function extractRevision(
         sourceExpression: expression.getText(registry.source).slice(0, 1000),
       });
       const successful = families.at(-2);
-      if (successful?.status === 'extracted' && successful.sourceId === sourceId)
+      if (
+        successful?.status === 'extracted' &&
+        successful.sourceId === sourceId
+      )
         families.splice(-2, 1);
     }
   }
@@ -768,9 +884,9 @@ async function main() {
     throw new Error('A complete matching jawnarch source capture is required.');
   for (const occurrence of capture.occurrences) {
     if (!occurrence.path) continue;
-    const revisions = occurrence.revisions ?? (
-      occurrence.revision ? [occurrence.revision] : []
-    );
+    const revisions =
+      occurrence.revisions ??
+      (occurrence.revision ? [occurrence.revision] : []);
     for (const revision of revisions) {
       const key = `${revision}:${occurrence.path}`;
       const values = sourceBodies.get(key) ?? [];
@@ -785,16 +901,22 @@ async function main() {
     revisionBranches.set(branch.revision, values);
   }
   const families: FamilyOccurrence[] = [];
-  const allRecords: {record: Record<string, unknown>; occurrence: RuleOccurrence}[] = [];
+  const allRecords: {
+    record: Record<string, unknown>;
+    occurrence: RuleOccurrence;
+  }[] = [];
   for (const [revision, branches] of [...revisionBranches.entries()].sort()) {
     const result = await extractRevision(revision, branches.sort());
     families.push(...result.families);
     allRecords.push(...result.records);
   }
-  const grouped = new Map<string, {
-    record: Record<string, unknown>;
-    occurrences: RuleOccurrence[];
-  }>();
+  const grouped = new Map<
+    string,
+    {
+      record: Record<string, unknown>;
+      occurrences: RuleOccurrence[];
+    }
+  >();
   for (const entry of allRecords) {
     const key = entry.occurrence.recordSha256;
     const group = grouped.get(key) ?? {
@@ -837,15 +959,17 @@ async function main() {
     path.resolve(ROOT, OUTPUT_PATH),
     `${JSON.stringify(output, null, 2)}\n`,
   );
-  console.log(JSON.stringify({
-    branchCount: output.branchCount,
-    revisionCount: output.revisionCount,
-    extractedFamilies: output.familyCounts.extracted,
-    unresolvedFamilies: output.familyCounts.unresolved,
-    uniqueRuleBodies: output.uniqueRuleBodies,
-    ruleOccurrences: output.ruleOccurrences,
-    output: OUTPUT_PATH,
-  }));
+  console.log(
+    JSON.stringify({
+      branchCount: output.branchCount,
+      revisionCount: output.revisionCount,
+      extractedFamilies: output.familyCounts.extracted,
+      unresolvedFamilies: output.familyCounts.unresolved,
+      uniqueRuleBodies: output.uniqueRuleBodies,
+      ruleOccurrences: output.ruleOccurrences,
+      output: OUTPUT_PATH,
+    }),
+  );
 }
 
 await main();

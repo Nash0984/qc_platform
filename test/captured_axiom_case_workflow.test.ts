@@ -41,7 +41,7 @@ test('a captured SNAP axiom is approved, calculated, archived, and replayed', as
   const source = jawnarchCapturedAxioms().rules.find(
     rule => rule.ruleId === 'fr_il_snap_bbce_165fpl',
   );
-  if (!source || !source.proposal.available)
+  if (!source?.proposal.available)
     throw new Error('The dated Illinois SNAP source rule must be importable.');
   const capturedRecord = source.proposal.record;
   const proposalResponse = await e.call(
@@ -53,17 +53,19 @@ test('a captured SNAP axiom is approved, calculated, archived, and replayed', as
       reason: 'Test captured-source proposal and case execution',
     },
   );
-  assert.equal(proposalResponse.status, 200, JSON.stringify(proposalResponse.json));
-  const proposal = proposalResponse.json as {id: string; proposed: {origin?: unknown}};
-  const repeated = await e.call(
-    policyJar,
-    'POST',
-    '/api/rule-changes',
-    {
-      record: capturedRecord,
-      reason: 'Confirm repeated source import is not duplicated',
-    },
+  assert.equal(
+    proposalResponse.status,
+    200,
+    JSON.stringify(proposalResponse.json),
   );
+  const proposal = proposalResponse.json as {
+    id: string;
+    proposed: {origin?: unknown};
+  };
+  const repeated = await e.call(policyJar, 'POST', '/api/rule-changes', {
+    record: capturedRecord,
+    reason: 'Confirm repeated source import is not duplicated',
+  });
   assert.equal(repeated.status, 409);
   assert.equal((repeated.json as {error: string}).error, 'open_proposal');
   const proposedDetail = await e.call(
@@ -87,10 +89,7 @@ test('a captured SNAP axiom is approved, calculated, archived, and replayed', as
     decision.status === 403 &&
     (decision.json as {error?: string}).error === 'step_up_required'
   ) {
-    assert.equal(
-      await e.stepUp(scenario.emails.director, directorJar),
-      200,
-    );
+    assert.equal(await e.stepUp(scenario.emails.director, directorJar), 200);
     decision = await e.call(
       directorJar,
       'POST',
@@ -107,7 +106,9 @@ test('a captured SNAP axiom is approved, calculated, archived, and replayed', as
     `/api/rules/${source.proposal.record.id}`,
   );
   assert.equal(version.status, 200);
-  const stored = (version.json as {versions: {origin?: unknown}[]}).versions.find(
+  const stored = (
+    version.json as {versions: {origin?: unknown}[]}
+  ).versions.find(
     item =>
       (item.origin as {versionSha256?: string} | undefined)?.versionSha256 ===
       capturedRecord.origin?.versionSha256,
@@ -178,8 +179,7 @@ test('a captured SNAP axiom is approved, calculated, archived, and replayed', as
     calculation.rules.some(
       rule =>
         rule.id === capturedRecord.id &&
-        rule.origin?.versionSha256 ===
-          capturedRecord.origin?.versionSha256,
+        rule.origin?.versionSha256 === capturedRecord.origin?.versionSha256,
     ),
     'the exact executed source version is in the replay archive',
   );

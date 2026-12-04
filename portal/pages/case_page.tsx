@@ -1341,14 +1341,14 @@ export default function CasePage({
       )}
 
       <CaseEligibilityReplay
-          caseId={id}
-          caseVersion={s.version}
-          editable={editable}
-          canLink={canClear}
-          linkedId={eligibilityLink?.id}
-          onLink={id =>
-            setEligibilityLink(id ? {id, version: s.version} : undefined)
-          }
+        caseId={id}
+        caseVersion={s.version}
+        editable={editable}
+        canLink={canClear}
+        linkedId={eligibilityLink?.id}
+        onLink={id =>
+          setEligibilityLink(id ? {id, version: s.version} : undefined)
+        }
       />
       {(canClear || canReopen || C.clearances.length > 0) && (
         <Panel

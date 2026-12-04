@@ -6,6 +6,7 @@
  * @module jawnarch_all_z3.test
  * @remarks
  * Data handled: captured public policy source records. No database writes.
+ * Access: test-only source readers; no application sessions or hosted data.
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';

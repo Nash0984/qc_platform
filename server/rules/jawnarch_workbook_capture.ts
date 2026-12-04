@@ -5,6 +5,8 @@
  * @file Reads the captured Z3 workbook as JSON data through the existing rule adapter.
  * @module rules/jawnarch_workbook_capture
  * @remarks
+ * Data handled: captured public workbook policy rows and their source provenance.
+ * Access: internal read-only source adapter; does not install or approve rules.
  * Workbook rows remain separate source versions unless their normalized rule
  * version hash matches a registry rule exactly.
  */
@@ -31,7 +33,12 @@ import type {RuleSourceOccurrence} from './types.js';
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 const sourcePointer = z.union([
   z.string().min(1).max(1000),
-  z.object({sheet: z.string().min(1).max(200), row: z.number().int().positive()}).strict(),
+  z
+    .object({
+      sheet: z.string().min(1).max(200),
+      row: z.number().int().positive(),
+    })
+    .strict(),
 ]);
 
 const occurrenceSchema = z

@@ -381,8 +381,7 @@ export function registerRuleRoutes(
       return (
         (!query.data.program ||
           programs.some(
-            value =>
-              value?.toLowerCase() === query.data.program?.toLowerCase(),
+            value => value?.toLowerCase() === query.data.program?.toLowerCase(),
           )) &&
         (!query.data.jurisdiction ||
           jurisdictions.some(

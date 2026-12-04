@@ -6,6 +6,8 @@
  * case facts with the shared evaluator and Z3 solver.
  * @module rules/captured_axioms
  * @remarks
+ * Data handled: source predicates, mapped case facts, and solver evidence.
+ * Access: internal rule evaluator; callers must authorize access to case facts.
  * These checks are supplemental evidence only. They never select or change an
  * official program result.
  */
@@ -23,14 +25,12 @@ const SOURCE_REPOSITORY = 'Nash0984/jawnarch';
 function programIdentity(value: string): string {
   const mapping = canonicalProgramOf(value);
   return (mapping.mappingStatus === 'mapped' ? mapping.canonicalProgram : value)
-    .trim().toLowerCase();
+    .trim()
+    .toLowerCase();
 }
 
 export type CapturedAxiomStatus =
-  | 'verified'
-  | 'facts_missing'
-  | 'solver_unavailable'
-  | 'engine_mismatch';
+  'verified' | 'facts_missing' | 'solver_unavailable' | 'engine_mismatch';
 
 export interface CapturedAxiomCheck {
   ruleId: string;
@@ -70,15 +70,17 @@ function source(rule: RuleRecord) {
       repository: '',
       sourceId: rule.id,
       locator: rule.source.url ?? rule.source.citation,
-      versionSha256: createHash('sha256').update(JSON.stringify(rule)).digest('hex'),
+      versionSha256: createHash('sha256')
+        .update(JSON.stringify(rule))
+        .digest('hex'),
       sourceOccurrenceCount: 0,
     };
   return {
-    repository: rule.origin!.repository,
-    sourceId: rule.origin!.sourceId,
-    locator: rule.origin!.locator,
-    versionSha256: rule.origin!.versionSha256,
-    sourceOccurrenceCount: rule.origin!.sourceOccurrences?.length ?? 0,
+    repository: rule.origin.repository,
+    sourceId: rule.origin.sourceId,
+    locator: rule.origin.locator,
+    versionSha256: rule.origin.versionSha256,
+    sourceOccurrenceCount: rule.origin.sourceOccurrences?.length ?? 0,
   };
 }
 
@@ -110,20 +112,29 @@ export async function executeCapturedAxioms(input: {
   const tree = input.tree ?? new RuleSet(rules).tree;
   const allRules = new RuleSet(rules, tree);
   const jurisdictionChain = scope.jurisdiction
-    ? new Set(tree.chain(scope.jurisdiction).map(jurisdiction => jurisdiction.id))
+    ? new Set(
+        tree.chain(scope.jurisdiction).map(jurisdiction => jurisdiction.id),
+      )
     : new Set(tree.roots());
-  const candidates = rules.filter(
-    rule =>
-      rule.status === 'active' &&
-      rule.kind === 'test' &&
-      rule.unit === 'bool' &&
-       (input.includeNativeRules || rule.origin?.repository === SOURCE_REPOSITORY) &&
-      programIdentity(rule.program) === programIdentity(input.program) &&
-      jurisdictionChain.has(rule.jurisdiction) &&
-      rule.effective.from <= scope.rulesInForceOn &&
-      (!rule.effective.to || rule.effective.to >= scope.rulesInForceOn),
-  ).filter(rule => !input.includeNativeRules || rule.origin?.repository === SOURCE_REPOSITORY ||
-    allRules.resolve(rule.id, scope).rule === rule);
+  const candidates = rules
+    .filter(
+      rule =>
+        rule.status === 'active' &&
+        rule.kind === 'test' &&
+        rule.unit === 'bool' &&
+        ((input.includeNativeRules ?? false) ||
+          rule.origin?.repository === SOURCE_REPOSITORY) &&
+        programIdentity(rule.program) === programIdentity(input.program) &&
+        jurisdictionChain.has(rule.jurisdiction) &&
+        rule.effective.from <= scope.rulesInForceOn &&
+        (!rule.effective.to || rule.effective.to >= scope.rulesInForceOn),
+    )
+    .filter(
+      rule =>
+        !input.includeNativeRules ||
+        rule.origin?.repository === SOURCE_REPOSITORY ||
+        allRules.resolve(rule.id, scope).rule === rule,
+    );
 
   const checks: CapturedAxiomCheck[] = [];
   const consideredRules: RuleRecord[] = [];
@@ -160,24 +171,17 @@ export async function executeCapturedAxioms(input: {
     }
 
     try {
-       const isolated = new RuleSet(
-         [rule, ...rules.filter(other => other.id !== rule.id)],
-         tree,
-       );
-      const evaluated = evaluate(
-        isolated,
-        binding.facts,
-        scope,
-        [rule.id],
-        {minTier: 0, enforceTier: false},
+      const isolated = new RuleSet(
+        [rule, ...rules.filter(other => other.id !== rule.id)],
+        tree,
       );
-      const symbolic = await solve(
-        isolated,
-        binding.facts,
-        scope,
-        [rule.id],
-        {timeoutMs},
-      );
+      const evaluated = evaluate(isolated, binding.facts, scope, [rule.id], {
+        minTier: 0,
+        enforceTier: false,
+      });
+      const symbolic = await solve(isolated, binding.facts, scope, [rule.id], {
+        timeoutMs,
+      });
       const evaluatorResult = evaluated.values[rule.id];
       const solverResult = symbolic.values[rule.id];
       if (evaluatorResult !== solverResult) {
@@ -246,7 +250,11 @@ export function snapCapturedAxiomFacts(input: {
   const set = new RuleSet(input.rules, input.tree);
   const facts: Facts = {};
   const units: Record<string, string> = {};
-  const bind = (names: string[], value: number | boolean | undefined, unit: string) => {
+  const bind = (
+    names: string[],
+    value: number | boolean | undefined,
+    unit: string,
+  ) => {
     if (value === undefined) return;
     for (const name of names) {
       if ((input.rule.inputs ?? []).includes(`fact:${name}`)) {
@@ -262,14 +270,18 @@ export function snapCapturedAxiomFacts(input: {
       return undefined;
     }
   };
-  const tableAmount = (id: string, additionalId: string): number | undefined => {
+  const tableAmount = (
+    id: string,
+    additionalId: string,
+  ): number | undefined => {
     const value = parameter(id)?.value;
     if (typeof value !== 'object' || value === null || Array.isArray(value))
       return undefined;
     const table = value as Record<string, unknown>;
     const size = Math.min(input.householdSize, 8);
     const base = table[String(size)];
-    if (typeof base !== 'number' || !Number.isSafeInteger(base)) return undefined;
+    if (typeof base !== 'number' || !Number.isSafeInteger(base))
+      return undefined;
     if (input.householdSize <= 8) return base;
     const additional = parameter(additionalId)?.value;
     if (typeof additional !== 'number' || !Number.isSafeInteger(additional))
@@ -288,11 +300,7 @@ export function snapCapturedAxiomFacts(input: {
     input.netMonthlyCents,
     'whole cents per month',
   );
-  bind(
-    ['householdSize'],
-    input.householdSize,
-    'number of household members',
-  );
+  bind(['householdSize'], input.householdSize, 'number of household members');
   bind(
     ['ed'],
     input.elderlyOrDisabled,

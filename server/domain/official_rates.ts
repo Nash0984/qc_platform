@@ -88,17 +88,19 @@ export class OfficialRates {
   }
   forNation(fy: number): Published | null {
     const r = this.national.rows.find(x => x.fiscalYear === `FY${fy}`);
-    return r &&
-      r.paymentErrorRatePct !== null &&
-      r.paymentErrorRatePct !== undefined
-      ? {
-          pct: r.paymentErrorRatePct,
-          overPct: r.overpaymentPct ?? null,
-          underPct: r.underpaymentPct ?? null,
-          citation: r.citation ?? 'FNS',
-          tier: r.tier ?? 3,
-        }
-      : null;
+    if (
+      !r ||
+      r.paymentErrorRatePct === null ||
+      r.paymentErrorRatePct === undefined
+    )
+      return null;
+    return {
+      pct: r.paymentErrorRatePct,
+      overPct: r.overpaymentPct ?? null,
+      underPct: r.underpaymentPct ?? null,
+      citation: r.citation ?? 'FNS',
+      tier: r.tier ?? 3,
+    };
   }
   /** Every other jurisdiction's published rate for the year, for ranking. */
   allStates(fy: number): {jurisdiction: string; pct: number}[] {

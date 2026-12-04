@@ -502,6 +502,138 @@
         }
       }
     },
+    "/api/auth/practice/config": {
+      "get": {
+        "tags": ["auth"],
+        "security": [],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/auth/practice/request": {
+      "post": {
+        "tags": ["auth"],
+        "security": [],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/auth/practice/verify": {
+      "post": {
+        "tags": ["auth"],
+        "security": [],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/practice": {
+      "get": {
+        "tags": ["training"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/practice/start": {
+      "post": {
+        "tags": ["training"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/practice/tour": {
+      "put": {
+        "tags": ["training"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/practice/cases/{id}": {
+      "patch": {
+        "tags": ["training"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/practice/cases/{id}/calculate": {
+      "post": {
+        "tags": ["training"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/practice/cases/{id}/ready": {
+      "post": {
+        "tags": ["training"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
     "/api/config/design-system": {
       "get": {
         "tags": ["health"],
@@ -947,6 +1079,33 @@
                     "description": "The fields to save. Required. Unknown fields and wrong values are refused with a message that names them.",
                     "type": "object",
                     "properties": {
+                      "ruleFacts": {
+                        "description": "Explicit named facts and source units for program-scoped QC rule checks.",
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_.-]{1,160}$"
+                        },
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "anyOf": [
+                                {"type": "number"},
+                                {"type": "boolean"},
+                                {"type": "string", "maxLength": 200}
+                              ]
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": ["value", "unit"],
+                          "additionalProperties": false
+                        }
+                      },
                       "disposition": {
                         "description": "Disposition of the review. Active case, FNS-380-1 item 7 (7 CFR 275.12(g)): 1 Complete, 2 Not subject to review, 3 Incomplete or 4 Case deselected. Negative case, FNS-245 item N (7 CFR 275.13(e)): 1 Review completed, 2 Not subject to Review/Listed in Error, 3 Incomplete/Review Not Processed or 4 Case deselected/correction for oversampling.",
                         "type": "string"
@@ -3592,6 +3751,30 @@
         "responses": {
           "200": {"description": "Default Response"},
           "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/rules/inventory/jawnarch/axioms": {
+      "get": {
+        "tags": ["rules"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/rules/inventory/jawnarch/coverage": {
+      "get": {
+        "tags": ["rules"],
+        "responses": {
+          "200": {"description": "Default Response"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
@@ -11048,6 +11231,27 @@
         "tags": ["rules"],
         "responses": {
           "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/rule-changes/captured/{captureId}/activate": {
+      "post": {
+        "tags": ["rules"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "captureId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}

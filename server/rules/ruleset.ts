@@ -23,7 +23,10 @@ function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
   return `{${Object.keys(value)
     .sort()
-    .map(key => `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`)
+    .map(
+      key =>
+        `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`,
+    )
     .join(',')}}`;
 }
 
@@ -43,9 +46,7 @@ export class RuleSet {
   }
   add(r: RuleRecord): void {
     const list = this.byId.get(r.id) ?? [];
-    const duplicate = list.some(
-      x => stableJson(x) === stableJson(r),
-    );
+    const duplicate = list.some(x => stableJson(x) === stableJson(r));
     if (!duplicate) list.push(r);
     this.byId.set(r.id, list);
   }

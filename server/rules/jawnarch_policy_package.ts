@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-/** Prepares captured axioms for explicit installation in the existing database rule store. */
+/**
+ * @file Prepares captured axioms for explicit installation in the database rule store.
+ * @module rules/jawnarch_policy_package
+ * @remarks
+ * Data handled: public policy rules, competing versions, and package fingerprints.
+ * Access: internal package preparation only; callers authorize explicit installation.
+ */
 import {jawnarchAllZ3Axioms} from './jawnarch_all_z3.js';
 import {readJurisdictionFile} from './jurisdictions.js';
 import {validatedPolicyPackage} from '../domain/policy_package.js';
@@ -18,8 +24,11 @@ export function jawnarchPolicyPackage() {
     source.proposal.available ? [source.proposal.record] : [],
   );
   const reusableRules = readRuleFiles()
-    .filter(({file}) => file.endsWith('/education-credits.json') ||
-      file === 'education-credits.json')
+    .filter(
+      ({file}) =>
+        file.endsWith('/education-credits.json') ||
+        file === 'education-credits.json',
+    )
     .map(({rule}) => rule);
   const candidates = [...capturedRules, ...reusableRules];
   const competing = new Set<RuleRecord>();
@@ -33,22 +42,27 @@ export function jawnarchPolicyPackage() {
   for (const group of groups.values()) {
     for (let left = 0; left < group.length; left++) {
       for (let right = left + 1; right < group.length; right++) {
-        const a = group[left], b = group[right];
-        if ((!a.effective.to || a.effective.to >= b.effective.from) &&
-            (!b.effective.to || b.effective.to >= a.effective.from)) {
+        const a = group[left],
+          b = group[right];
+        if (
+          (!a.effective.to || a.effective.to >= b.effective.from) &&
+          (!b.effective.to || b.effective.to >= a.effective.from)
+        ) {
           competing.add(a);
           competing.add(b);
         }
       }
     }
   }
-  const rules: RuleRecord[] = candidates.map(rule => competing.has(rule)
-    ? {
-        ...rule,
-        status: 'draft',
-        notes: `${rule.notes ?? ''} Not activated: captured source versions have overlapping applicability periods; no competing version was chosen.`,
-      }
-    : rule);
+  const rules: RuleRecord[] = candidates.map(rule =>
+    competing.has(rule)
+      ? {
+          ...rule,
+          status: 'draft',
+          notes: `${rule.notes ?? ''} Not activated: captured source versions have overlapping applicability periods; no competing version was chosen.`,
+        }
+      : rule,
+  );
   const pkg = validatedPolicyPackage(rules, readJurisdictionFile());
   return {
     ...pkg,
@@ -56,11 +70,13 @@ export function jawnarchPolicyPackage() {
       captured: capture.rules.length + reusableRules.length,
       active: rules.filter(rule => rule.status === 'active').length,
       draft: rules.filter(rule => rule.status === 'draft').length,
-      unresolved: capture.rules.filter(rule => !rule.proposal.available).map(rule => ({
-        sourceKey: rule.sourceKey,
-        versionSha256: rule.versionSha256,
-        reason: rule.proposal.available ? '' : rule.proposal.reason,
-      })),
+      unresolved: capture.rules
+        .filter(rule => !rule.proposal.available)
+        .map(rule => ({
+          sourceKey: rule.sourceKey,
+          versionSha256: rule.versionSha256,
+          reason: rule.proposal.available ? '' : rule.proposal.reason,
+        })),
     },
   };
 }

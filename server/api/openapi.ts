@@ -208,6 +208,7 @@ const AREA: Record<string, (typeof TAGS)[number]['name']> = {
   'how-it-works': 'health',
   help: 'health',
   auth: 'auth',
+  practice: 'training',
   access: 'admin',
   'access-reviews': 'admin',
   admin: 'admin',

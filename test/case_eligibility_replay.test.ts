@@ -197,8 +197,11 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
     true,
     'a pre-source-check format-1 archive replays with its original result shape',
   );
-  assert.equal(JSON.stringify(legacyAdvice), legacyBytes,
-    'replay does not rewrite the historical archive or its hash');
+  assert.equal(
+    JSON.stringify(legacyAdvice),
+    legacyBytes,
+    'replay does not rewrite the historical archive or its hash',
+  );
   legacyAdvice.calculation.result.L[34]++;
   await assert.rejects(
     () => replayEligibility(legacyAdvice, 2_000),
@@ -206,8 +209,11 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
     'legacy replay still rejects an altered archive with the original hash',
   );
   legacyAdvice.calculationHash = eligibilityDigest(legacyAdvice.calculation);
-  assert.equal(await replayEligibility(legacyAdvice, 2_000), false,
-    'a recomputed hash cannot disguise a result that differs from execution');
+  assert.equal(
+    await replayEligibility(legacyAdvice, 2_000),
+    false,
+    'a recomputed hash cannot disguise a result that differs from execution',
+  );
   assert.ok(
     replay.advice.calculation.evaluations.some((r: {targets: string[]}) =>
       r.targets.includes('snap.param.initial_month_min'),

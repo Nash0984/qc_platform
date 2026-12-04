@@ -177,7 +177,9 @@ def download_blob(repository: str, item: dict, blobs: Path) -> dict:
 
 
 def capture_repository(
-    source: dict, download: bool, tree_path: Path | None = None,
+    source: dict,
+    download: bool,
+    tree_path: Path | None = None,
     verified_blobs: dict | None = None,
 ) -> dict:
     """Reconcile every source blob against the already-saved recursive census."""
@@ -230,7 +232,8 @@ def capture_repository(
         if cached.exists():
             prior = (
                 verified_blobs.get(item["sha"])
-                if verified_blobs is not None else None
+                if verified_blobs is not None
+                else None
             )
             if prior is not None and prior["bytes"] != item["size"]:
                 raise ValueError("Repeated Git blob has conflicting byte sizes")
@@ -373,21 +376,31 @@ def list_branches(repository: str) -> list[dict]:
     branches = {}
     page = 1
     while True:
-        rows = json.loads(subprocess.check_output(
-            ["gh", "api",
-             f"repos/{repository}/branches?per_page=100&page={page}"],
-            text=True, timeout=60,
-        ))
+        rows = json.loads(
+            subprocess.check_output(
+                [
+                    "gh",
+                    "api",
+                    f"repos/{repository}/branches?per_page=100&page={page}",
+                ],
+                text=True,
+                timeout=60,
+            )
+        )
         if not isinstance(rows, list):
             raise ValueError("GitHub did not return a branch page")
         for row in rows:
             name = row.get("name")
             revision = row.get("commit", {}).get("sha", "")
             if (
-                not isinstance(name, str) or not name or name in branches
+                not isinstance(name, str)
+                or not name
+                or name in branches
                 or not re.fullmatch(r"[a-f0-9]{40}", revision)
             ):
-                raise ValueError("Invalid or repeated branch in GitHub pagination")
+                raise ValueError(
+                    "Invalid or repeated branch in GitHub pagination"
+                )
             branches[name] = revision
         if len(rows) < 100:
             break
@@ -407,7 +420,9 @@ def capture_branches(repository: str, download: bool) -> dict:
     register = ROOT / f"research/rules-mining/{name}-branch-capture.json"
     previous = json.loads(register.read_text()) if register.exists() else {}
     if not download and previous.get("branches") != branches:
-        raise ValueError("Branch tips differ from the saved capture; run --capture")
+        raise ValueError(
+            "Branch tips differ from the saved capture; run --capture"
+        )
     verified = {}
     revisions = []
     for revision in sorted({b["revision"] for b in branches}):
@@ -419,15 +434,23 @@ def capture_branches(repository: str, download: bool) -> dict:
             )
         summary = capture_repository(
             {"repository": repository, "revision": revision},
-            download, tree_path, verified,
+            download,
+            tree_path,
+            verified,
         )
         manifest = CACHE / f"repository-content/{name}-{revision}.json"
-        revisions.append({
-            **summary,
-            "manifest": str(manifest.relative_to(ROOT)),
-            "manifestSha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
-            "treeSha256": hashlib.sha256(tree_path.read_bytes()).hexdigest(),
-        })
+        revisions.append(
+            {
+                **summary,
+                "manifest": str(manifest.relative_to(ROOT)),
+                "manifestSha256": hashlib.sha256(
+                    manifest.read_bytes()
+                ).hexdigest(),
+                "treeSha256": hashlib.sha256(
+                    tree_path.read_bytes()
+                ).hexdigest(),
+            }
+        )
         print(json.dumps(summary), flush=True)
     if list_branches(repository) != branches:
         raise ValueError(
@@ -454,12 +477,17 @@ def capture_branches(repository: str, download: bool) -> dict:
     }
     if download:
         register.parent.mkdir(parents=True, exist_ok=True)
-        register.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+        register.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+        )
     elif any(
         previous.get(key) != report[key]
         for key in (
-            "repository", "revisions", "uniqueBlobsCaptured",
-            "uniqueBytesCaptured", "complete",
+            "repository",
+            "revisions",
+            "uniqueBlobsCaptured",
+            "uniqueBytesCaptured",
+            "complete",
         )
     ):
         raise ValueError("Saved branch capture differs from verified evidence")
@@ -495,7 +523,9 @@ def store_source_body(
     source_is_gzip = source_path.endswith(".gz")
     should_compress = len(body_bytes) > 64_000 and not source_is_gzip
     storage_encoding = "gzip" if should_compress else "identity"
-    stored_bytes = gzip.compress(body_bytes, mtime=0) if should_compress else body_bytes
+    stored_bytes = (
+        gzip.compress(body_bytes, mtime=0) if should_compress else body_bytes
+    )
     if source_is_gzip:
         suffix = ".source.gz"
     elif should_compress:
@@ -530,7 +560,10 @@ def export_jawnarch_rule_sources() -> dict:
     for revision in register.get("revisions", []):
         manifest_path = ROOT / revision["manifest"]
         raw_manifest = manifest_path.read_bytes()
-        if hashlib.sha256(raw_manifest).hexdigest() != revision["manifestSha256"]:
+        if (
+            hashlib.sha256(raw_manifest).hexdigest()
+            != revision["manifestSha256"]
+        ):
             raise ValueError("A source manifest changed after branch capture")
         manifest = json.loads(raw_manifest)
         if (
@@ -538,9 +571,12 @@ def export_jawnarch_rule_sources() -> dict:
             or manifest.get("revision") != revision["revision"]
             or manifest.get("filesCaptured") != manifest.get("filesExpected")
         ):
-            raise ValueError("An incomplete or mismatched source manifest was found")
+            raise ValueError(
+                "An incomplete or mismatched source manifest was found"
+            )
         branch_names = sorted(
-            branch["name"] for branch in register["branches"]
+            branch["name"]
+            for branch in register["branches"]
             if branch["revision"] == revision["revision"]
         )
         for entry in manifest["entries"]:
@@ -655,35 +691,50 @@ def export_jawnarch_rule_sources() -> dict:
                     body_contents,
                     member.name,
                 )
-                archive_members.append({
-                    "sourceKind": "embedded_archive_member",
-                    "archivePath": archive["path"],
-                    "archiveSha256": archive["sha256"],
-                    "memberPath": member.name,
-                    "sha256": body_sha,
-                    "bytes": len(content),
-                    "body": body_item["file"],
-                    "bodyEncoding": body_encoding,
-                })
+                archive_members.append(
+                    {
+                        "sourceKind": "embedded_archive_member",
+                        "archivePath": archive["path"],
+                        "archiveSha256": archive["sha256"],
+                        "memberPath": member.name,
+                        "sha256": body_sha,
+                        "bytes": len(content),
+                        "body": body_item["file"],
+                        "bodyEncoding": body_encoding,
+                    }
+                )
         if not archive_members:
-            raise ValueError("The embedded source archive has no rule-source members")
-        embedded_occurrences.extend([{
-            **row,
-            "branches": sorted(archive["branches"]),
-            "revisions": sorted(archive["revisions"]),
-        } for row in archive_members])
-        archive_exports.append({
-            "path": archive["path"],
-            "sha256": archive["sha256"],
-            "gitBlob": archive["gitBlob"],
-            "bytes": archive["bytes"],
-            "branches": sorted(archive["branches"]),
-            "revisions": sorted(archive["revisions"]),
-            "selectedMemberCount": len(archive_members),
-            "selectedMemberBytes": sum(row["bytes"] for row in archive_members),
-        })
+            raise ValueError(
+                "The embedded source archive has no rule-source members"
+            )
+        embedded_occurrences.extend(
+            [
+                {
+                    **row,
+                    "branches": sorted(archive["branches"]),
+                    "revisions": sorted(archive["revisions"]),
+                }
+                for row in archive_members
+            ]
+        )
+        archive_exports.append(
+            {
+                "path": archive["path"],
+                "sha256": archive["sha256"],
+                "gitBlob": archive["gitBlob"],
+                "bytes": archive["bytes"],
+                "branches": sorted(archive["branches"]),
+                "revisions": sorted(archive["revisions"]),
+                "selectedMemberCount": len(archive_members),
+                "selectedMemberBytes": sum(
+                    row["bytes"] for row in archive_members
+                ),
+            }
+        )
     if not archive_exports:
-        raise ValueError("The saved branch capture omitted the required source archive")
+        raise ValueError(
+            "The saved branch capture omitted the required source archive"
+        )
     occurrences = [
         {
             **row,
@@ -712,7 +763,9 @@ def export_jawnarch_rule_sources() -> dict:
                 else existing
             )
             if hashlib.sha256(existing_uncompressed).hexdigest() != body_sha:
-                raise ValueError("An existing source body differs; refusing replacement")
+                raise ValueError(
+                    "An existing source body differs; refusing replacement"
+                )
         target.write_bytes(content)
     export = {
         "schemaVersion": 2,
@@ -746,7 +799,11 @@ def export_jawnarch_rule_sources() -> dict:
             ),
         ),
         "bodies": [
-            {key: value for key, value in bodies[key].items() if key != "gitBlob"}
+            {
+                key: value
+                for key, value in bodies[key].items()
+                if key != "gitBlob"
+            }
             for key in sorted(bodies)
         ],
         "interpretation": "Exact source bytes and branch provenance; not a legal review or an activation record.",
@@ -767,21 +824,38 @@ def main() -> None:
     args = parser.parse_args()
     if args.export_jawnarch_rule_sources:
         result = export_jawnarch_rule_sources()
-        print(json.dumps({
-            key: result[key] for key in (
-                "branchCount", "revisionCount", "occurrenceCount",
-                "distinctBodyCount", "distinctBodyBytes",
-            )
-        }), flush=True)
+        print(
+            json.dumps(
+                {
+                    key: result[key]
+                    for key in (
+                        "branchCount",
+                        "revisionCount",
+                        "occurrenceCount",
+                        "distinctBodyCount",
+                        "distinctBodyBytes",
+                    )
+                }
+            ),
+            flush=True,
+        )
         return
     if args.all_branches:
         report = capture_branches(args.all_branches, args.capture)
-        print(json.dumps({
-            key: report[key] for key in (
-                "repository", "uniqueBlobsCaptured", "uniqueBytesCaptured",
-                "complete",
-            )
-        }), flush=True)
+        print(
+            json.dumps(
+                {
+                    key: report[key]
+                    for key in (
+                        "repository",
+                        "uniqueBlobsCaptured",
+                        "uniqueBytesCaptured",
+                        "complete",
+                    )
+                }
+            ),
+            flush=True,
+        )
         return
     sources = json.loads(CENSUS.read_text())["repositories"]
     incomplete = False

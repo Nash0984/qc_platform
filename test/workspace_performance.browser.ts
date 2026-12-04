@@ -239,8 +239,13 @@ test(
           await publicContext.close();
 
           const page = await context.newPage();
+          const contentEncodings = new Map<string, string>();
           page.on('pageerror', e => errors.push(e.message));
           page.on('response', r => {
+            contentEncodings.set(
+              new URL(r.url()).pathname,
+              r.headers()['content-encoding'] ?? 'identity',
+            );
             if (r.status() >= 400)
               errors.push(`${r.status()} ${new URL(r.url()).pathname}`);
           });
@@ -264,12 +269,18 @@ test(
             r.path.endsWith('.css'),
           );
           assert.ok(startupStyles.length > 0);
-          for (const sheet of startupStyles)
-            assert.equal(
-              sheet.encodedBytes,
-              sheet.decodedBytes,
-              'Local HTTP measurements must not assume proxy compression',
-            );
+          for (const sheet of startupStyles) {
+            assert.ok(sheet.encodedBytes > 0 && sheet.decodedBytes > 0);
+            if (contentEncodings.get(sheet.path) === 'identity') {
+              assert.equal(sheet.encodedBytes, sheet.decodedBytes);
+            } else {
+              assert.match(
+                contentEncodings.get(sheet.path) ?? '',
+                /^(br|gzip)$/,
+              );
+              assert.ok(sheet.encodedBytes < sheet.decodedBytes);
+            }
+          }
           if (run === 1) await screenEvidence(page, `${profile.name}-home`);
           const switches: WorkspaceSample['switches'] = [];
           for (const [path, heading, action] of [
