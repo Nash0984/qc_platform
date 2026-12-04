@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records the actual portal against explicitly populated disposable storage.
- * @module platform_video_recording
- * @remarks Example accounts and cases only; never reads a hosted database or writes startup data.
- * Access: developer-invoked recording, using real native sessions and role gates.
+ * @file Records platform walkthroughs through the application using isolated example data.
+ * @module platform_video_recording.browser
+ * @remarks
+ * Data handled: local account and case fixtures and recorded walkthroughs; no hosted data.
+ * Access: developer-invoked browser recording through the application's actual sign-in and role checks.
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';

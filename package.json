@@ -111,6 +111,7 @@
     "format:check": "prettier --check . && eslint .",
     "analysis:topology": "python3 -I analysis/qc_platform/extract_topology.py .",
     "api:spec": "tsx scripts/api_spec.ts",
+    "videos:render-platform": "python3 -I scripts/render_platform_videos.py",
     "chunks:ingest": "tsx scripts/policy_chunks_ingest.ts",
     "check:api": "tsx scripts/api_spec.ts --check",
     "lint:api": "redocly lint openapi.json",

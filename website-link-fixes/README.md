@@ -8,10 +8,10 @@ They are not application code and must not be imported into `qc_platform`.
 
 Cloudflare Pages currently maps:
 
-| Website | GitHub repository | Production branch |
-| --- | --- | --- |
-| `appliedpolicysystems.com` | `Nash0984/apsllccode` | `main` |
-| `grahamoneill.com` | `Nash0984/graham-oneill-website` | `main` |
+| Website                    | GitHub repository                | Production branch |
+| -------------------------- | -------------------------------- | ----------------- |
+| `appliedpolicysystems.com` | `Nash0984/apsllccode`            | `main`            |
+| `grahamoneill.com`         | `Nash0984/graham-oneill-website` | `main`            |
 
 GitHub code search found the old address once in each repository's default
 branch, in the Tools page changed by its patch. Search indexing is not a
@@ -59,13 +59,13 @@ Cloudflare automatically built the review branches. Neither failure replaced
 the prior successful production build.
 
 - Portfolio: `Tools links the live SNAP quality control review platform and
-  states its limits` still asserted the retired address in
+states its limits` still asserted the retired address in
   `artifacts/personal-portfolio/tests/copy-voice.test.mjs`. The same PR now
   corrects that assertion. Running the selected test body against the changed
   page confirmed that the old assertion fails and the corrected assertion
   passes. Cloudflare then completed the full preview build successfully.
 - APS: compilation and the reported test groups passed; `pnpm audit
-  --audit-level=high` then blocked the build for
+--audit-level=high` then blocked the build for
   [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
   Its lockfile selects vulnerable `ws@8.21.0` through Wrangler/Miniflare.
   The advisory identifies `8.23.0` as the first patched release on major 8.

@@ -63,7 +63,9 @@ const SourceReferenceSchema = z
         try {
           const parsed = new URL(value);
           const secretParameter = [...parsed.searchParams.keys()].some(key =>
-            /token|secret|password|api[_-]?key|authorization|credential/i.test(key),
+            /token|secret|password|api[_-]?key|authorization|credential/i.test(
+              key,
+            ),
           );
           return (
             parsed.protocol === 'https:' &&
@@ -130,10 +132,11 @@ export const AiGovernanceUseCaseSchema = z
     expectedVersion: z.number().int().positive().optional(),
   })
   .strict();
-export const AiGovernanceUseCaseUpdateSchema =
-  AiGovernanceUseCaseSchema.extend({
+export const AiGovernanceUseCaseUpdateSchema = AiGovernanceUseCaseSchema.extend(
+  {
     expectedVersion: z.number().int().positive(),
-  });
+  },
+);
 
 const blank = (max = 3000) => text(max).default('');
 const assessmentSection = <T extends z.ZodRawShape>(shape: T) =>
@@ -167,7 +170,11 @@ export const AiGovernanceAssessmentSchema = z
       privacyImpacts: blank(),
       civilRightsImpacts: blank(),
       civilLibertiesImpacts: blank(),
-    }).default({privacyImpacts: '', civilRightsImpacts: '', civilLibertiesImpacts: ''}),
+    }).default({
+      privacyImpacts: '',
+      civilRightsImpacts: '',
+      civilLibertiesImpacts: '',
+    }),
     mitigations: assessmentSection({
       planned: blank(),
       residualRisks: blank(),
@@ -219,13 +226,21 @@ export const AiGovernanceAssessmentSchema = z
     if (!checked.success)
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Assessment text must not contain case-level details, personal identifiers, or credentials',
+        message:
+          'Assessment text must not contain case-level details, personal identifiers, or credentials',
       });
   });
 
 export const AiGovernanceDeterminationSchema = z
   .object({
-    status: z.enum(['unresolved', 'reviewed', 'accepted', 'restricted', 'suspended', 'retired']),
+    status: z.enum([
+      'unresolved',
+      'reviewed',
+      'accepted',
+      'restricted',
+      'suspended',
+      'retired',
+    ]),
     nistApplicability: applicability,
     ombM2521Applicability: applicability,
     assessmentId: z.string().trim().min(1).max(100).nullable(),
@@ -241,7 +256,8 @@ export const AiGovernanceDeterminationSchema = z
     )
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'An accepted determination requires a residual-risk statement and acceptance rationale',
+        message:
+          'An accepted determination requires a residual-risk statement and acceptance rationale',
       });
   });
 
@@ -358,17 +374,17 @@ function assessmentReadiness(
     missing.push('Impact assessment');
   } else {
     for (const [path, label] of requiredAssessmentPaths)
-      if (typeof atPath(content, path) !== 'string' || !String(atPath(content, path)).trim())
+      if (
+        typeof atPath(content, path) !== 'string' ||
+        !String(atPath(content, path)).trim()
+      )
         missing.push(label);
     for (const [framework, label] of [
       ['nistAiRmf10', 'NIST AI RMF applicability'],
       ['ombM2521', 'OMB M-25-21 applicability'],
     ] as const) {
       const section = content.frameworks[framework];
-      if (
-        section.applicability === 'undetermined' ||
-        !section.rationale.trim()
-      )
+      if (section.applicability === 'undetermined' || !section.rationale.trim())
         missing.push(label);
     }
     if (
@@ -380,9 +396,7 @@ function assessmentReadiness(
       missing.push('Feedback and remedies');
     if (content.reassessmentTriggers.length === 0)
       missing.push('Reassessment triggers');
-    if (
-      content.testing.evidenceReferences.length === 0
-    )
+    if (content.testing.evidenceReferences.length === 0)
       missing.push('Testing evidence references');
   }
   const reviewed = reviews.some(
@@ -429,7 +443,11 @@ export class AiGovernanceService {
       outcome: 'deny',
       detail: {reason: 'permission or human-actor requirement not met'},
     });
-    throw new DomainError('forbidden', 'You do not have permission for this governance action.', 403);
+    throw new DomainError(
+      'forbidden',
+      'You do not have permission for this governance action.',
+      403,
+    );
   }
 
   private canRead(p: Principal): boolean {
@@ -577,7 +595,10 @@ export class AiGovernanceService {
     const result = [];
     const today = todayYmd(this.cfg.accountManagement.workHours.timeZone);
     for (const current of rows) {
-      const detail = await this.getStatus(current.use_case_id, current.lifecycle_status);
+      const detail = await this.getStatus(
+        current.use_case_id,
+        current.lifecycle_status,
+      );
       const nextReviewOn = current.next_review_on
         ? String(current.next_review_on).slice(0, 10)
         : null;
@@ -585,18 +606,19 @@ export class AiGovernanceService {
         ...this.presentUseCase(current),
         reviewDue: Boolean(
           current.lifecycle_status !== 'retired' &&
-            nextReviewOn &&
-            nextReviewOn <= today,
+          nextReviewOn &&
+          nextReviewOn <= today,
         ),
         determination: detail.determination,
-        readiness:
-          detail.assessment?.readiness ?? {
-            status: 'incomplete',
-            missing: ['Impact assessment'],
-            reviewed: false,
-          },
+        readiness: detail.assessment?.readiness ?? {
+          status: 'incomplete',
+          missing: ['Impact assessment'],
+          reviewed: false,
+        },
         nextMonitoringOn: detail.nextMonitoringOn,
-        monitoringDue: Boolean(detail.nextMonitoringOn && detail.nextMonitoringOn <= today),
+        monitoringDue: Boolean(
+          detail.nextMonitoringOn && detail.nextMonitoringOn <= today,
+        ),
       });
     }
     return result;
@@ -630,20 +652,43 @@ export class AiGovernanceService {
   }
 
   async update(p: Principal, useCaseId: string, input: unknown) {
-    await this.mustHave(p, 'ai_governance:manage', 'ai_governance.update', useCaseId);
+    await this.mustHave(
+      p,
+      'ai_governance:manage',
+      'ai_governance.update',
+      useCaseId,
+    );
     const b = AiGovernanceUseCaseUpdateSchema.parse(input);
     if (!b.expectedVersion)
-      throw new DomainError('invalid_input', 'The current version is required to save changes.', 400);
+      throw new DomainError(
+        'invalid_input',
+        'The current version is required to save changes.',
+        400,
+      );
     await this.validateEvidenceLinks(b.evidenceLinks);
     const created = await this.db.transaction(async tx => {
       const current = await this.currentVersion(useCaseId, tx);
       if (!current)
         throw new DomainError('not_found', 'This use case was not found.', 404);
       if (current.lifecycle_status === 'retired')
-        throw new DomainError('conflict', 'A retired use case cannot be reopened. Create a new use case for a new system or purpose.', 409);
+        throw new DomainError(
+          'conflict',
+          'A retired use case cannot be reopened. Create a new use case for a new system or purpose.',
+          409,
+        );
       if (current.version !== b.expectedVersion)
-        throw new DomainError('conflict', 'This use case changed since it was opened. Reload it before saving.', 409);
-      const id = await this.insertUseCaseVersion(tx, p, useCaseId, current.version + 1, b);
+        throw new DomainError(
+          'conflict',
+          'This use case changed since it was opened. Reload it before saving.',
+          409,
+        );
+      const id = await this.insertUseCaseVersion(
+        tx,
+        p,
+        useCaseId,
+        current.version + 1,
+        b,
+      );
       return {id, version: current.version + 1};
     });
     await this.audit.append({
@@ -659,7 +704,12 @@ export class AiGovernanceService {
   }
 
   async createAssessment(p: Principal, useCaseId: string, input: unknown) {
-    await this.mustHave(p, 'ai_governance:manage', 'ai_governance.assessment.create', useCaseId);
+    await this.mustHave(
+      p,
+      'ai_governance:manage',
+      'ai_governance.assessment.create',
+      useCaseId,
+    );
     if (!(await this.hasUseCase(useCaseId)))
       throw new DomainError('not_found', 'This use case was not found.', 404);
     const content = AiGovernanceAssessmentSchema.parse(input);
@@ -673,7 +723,14 @@ export class AiGovernanceService {
       const id = randomUUID();
       await tx.query(
         'INSERT INTO ai_governance_assessments (id,agency_id,use_case_id,version,content,created_by) VALUES ($1,$2,$3,$4,$5::jsonb,$6)',
-        [id, this.cfg.agencyId, useCaseId, version, JSON.stringify(content), p.id],
+        [
+          id,
+          this.cfg.agencyId,
+          useCaseId,
+          version,
+          JSON.stringify(content),
+          p.id,
+        ],
       );
       return {id, version};
     });
@@ -690,7 +747,12 @@ export class AiGovernanceService {
   }
 
   async recordDetermination(p: Principal, useCaseId: string, input: unknown) {
-    await this.mustHave(p, 'ai_governance:decide', 'ai_governance.determination.record', useCaseId);
+    await this.mustHave(
+      p,
+      'ai_governance:decide',
+      'ai_governance.determination.record',
+      useCaseId,
+    );
     const b = AiGovernanceDeterminationSchema.parse(input);
     if (!(await this.hasUseCase(useCaseId)))
       throw new DomainError('not_found', 'This use case was not found.', 404);
@@ -701,7 +763,11 @@ export class AiGovernanceService {
         [this.cfg.agencyId, useCaseId, b.assessmentId],
       );
       if (!assessment)
-        throw new DomainError('not_found', 'The selected assessment version was not found.', 404);
+        throw new DomainError(
+          'not_found',
+          'The selected assessment version was not found.',
+          404,
+        );
     }
     const id = randomUUID();
     await this.db.transaction(async tx => {
@@ -762,7 +828,12 @@ export class AiGovernanceService {
     useCaseId: string,
     input: unknown,
   ) {
-    await this.mustHave(p, 'ai_governance:review', 'ai_governance.review.record', useCaseId);
+    await this.mustHave(
+      p,
+      'ai_governance:review',
+      'ai_governance.review.record',
+      useCaseId,
+    );
     const b = AiGovernanceIndependentReviewSchema.parse(input);
     const assessment = await one<{created_by: string}>(
       this.db,
@@ -771,9 +842,17 @@ export class AiGovernanceService {
       [this.cfg.agencyId, useCaseId, b.assessmentId],
     );
     if (!assessment)
-      throw new DomainError('not_found', 'The selected assessment version was not found.', 404);
+      throw new DomainError(
+        'not_found',
+        'The selected assessment version was not found.',
+        404,
+      );
     if (assessment.created_by === p.id)
-      throw new DomainError('conflict', 'The assessment author cannot independently review their own version.', 409);
+      throw new DomainError(
+        'conflict',
+        'The assessment author cannot independently review their own version.',
+        409,
+      );
     const id = randomUUID();
     await this.db.query(
       `INSERT INTO ai_governance_independent_reviews
@@ -797,13 +876,22 @@ export class AiGovernanceService {
       resourceType: 'ai_governance_independent_review',
       resourceId: id,
       outcome: 'success',
-      detail: {useCaseId, assessmentId: b.assessmentId, reviewOutcome: b.outcome},
+      detail: {
+        useCaseId,
+        assessmentId: b.assessmentId,
+        reviewOutcome: b.outcome,
+      },
     });
     return {id};
   }
 
   async createSchedule(p: Principal, useCaseId: string, input: unknown) {
-    await this.mustHave(p, 'ai_governance:manage', 'ai_governance.schedule.create', useCaseId);
+    await this.mustHave(
+      p,
+      'ai_governance:manage',
+      'ai_governance.schedule.create',
+      useCaseId,
+    );
     if (!(await this.hasUseCase(useCaseId)))
       throw new DomainError('not_found', 'This use case was not found.', 404);
     const b = AiGovernanceScheduleSchema.parse(input);
@@ -837,7 +925,12 @@ export class AiGovernanceService {
       resourceType: 'ai_governance_monitoring_schedule',
       resourceId: id,
       outcome: 'success',
-      detail: {useCaseId, version, status: b.status, cadenceDays: b.cadenceDays},
+      detail: {
+        useCaseId,
+        version,
+        status: b.status,
+        cadenceDays: b.cadenceDays,
+      },
     });
     return {id, version};
   }
@@ -845,9 +938,19 @@ export class AiGovernanceService {
   async recordEvent(p: Principal, useCaseId: string, input: unknown) {
     const b = AiGovernanceEventSchema.parse(input);
     if (b.eventType === 'staff_feedback')
-      await this.mustHave(p, 'ai_governance:feedback', 'ai_governance.feedback.record', useCaseId);
+      await this.mustHave(
+        p,
+        'ai_governance:feedback',
+        'ai_governance.feedback.record',
+        useCaseId,
+      );
     else
-      await this.mustHave(p, 'ai_governance:manage', 'ai_governance.event.record', useCaseId);
+      await this.mustHave(
+        p,
+        'ai_governance:manage',
+        'ai_governance.event.record',
+        useCaseId,
+      );
     if (!(await this.hasUseCase(useCaseId)))
       throw new DomainError('not_found', 'This use case was not found.', 404);
     const id = randomUUID();
@@ -874,13 +977,28 @@ export class AiGovernanceService {
       resourceType: 'ai_governance_event',
       resourceId: id,
       outcome: 'success',
-      detail: {useCaseId, eventType: b.eventType, category: b.category, urgency: b.urgency},
+      detail: {
+        useCaseId,
+        eventType: b.eventType,
+        category: b.category,
+        urgency: b.urgency,
+      },
     });
     return {id};
   }
 
-  async updateEvent(p: Principal, useCaseId: string, eventId: string, input: unknown) {
-    await this.mustHave(p, 'ai_governance:review', 'ai_governance.event.update', eventId);
+  async updateEvent(
+    p: Principal,
+    useCaseId: string,
+    eventId: string,
+    input: unknown,
+  ) {
+    await this.mustHave(
+      p,
+      'ai_governance:review',
+      'ai_governance.event.update',
+      eventId,
+    );
     const b = AiGovernanceEventUpdateSchema.parse(input);
     const event = await one<{id: string}>(
       this.db,
@@ -888,7 +1006,11 @@ export class AiGovernanceService {
       [this.cfg.agencyId, useCaseId, eventId],
     );
     if (!event)
-      throw new DomainError('not_found', 'This governance event was not found.', 404);
+      throw new DomainError(
+        'not_found',
+        'This governance event was not found.',
+        404,
+      );
     if (b.assignedTo) {
       const user = await one(
         this.db,
@@ -896,7 +1018,11 @@ export class AiGovernanceService {
         [this.cfg.agencyId, b.assignedTo],
       );
       if (!user)
-        throw new DomainError('not_found', 'The assigned user was not found in this agency.', 404);
+        throw new DomainError(
+          'not_found',
+          'The assigned user was not found in this agency.',
+          404,
+        );
     }
     const id = randomUUID();
     await this.db.query(
@@ -912,7 +1038,12 @@ export class AiGovernanceService {
       resourceType: 'ai_governance_event_update',
       resourceId: id,
       outcome: 'success',
-      detail: {useCaseId, eventId, status: b.status, assigned: Boolean(b.assignedTo)},
+      detail: {
+        useCaseId,
+        eventId,
+        status: b.status,
+        assigned: Boolean(b.assignedTo),
+      },
     });
     return {id};
   }
@@ -1053,17 +1184,16 @@ export class AiGovernanceService {
             ...this.presentUseCase(versions[0]),
             reviewDue: Boolean(
               versions[0].lifecycle_status !== 'retired' &&
-                versions[0].next_review_on &&
-                String(versions[0].next_review_on).slice(0, 10) <=
-                  todayYmd(this.cfg.accountManagement.workHours.timeZone),
+              versions[0].next_review_on &&
+              String(versions[0].next_review_on).slice(0, 10) <=
+                todayYmd(this.cfg.accountManagement.workHours.timeZone),
             ),
             determination: currentStatus.determination,
-            readiness:
-              currentStatus.assessment?.readiness ?? {
-                status: 'incomplete',
-                missing: ['Impact assessment'],
-                reviewed: false,
-              },
+            readiness: currentStatus.assessment?.readiness ?? {
+              status: 'incomplete',
+              missing: ['Impact assessment'],
+              reviewed: false,
+            },
             nextMonitoringOn: currentStatus.nextMonitoringOn,
             monitoringDue: currentStatus.monitoringDue,
           }
@@ -1225,28 +1355,36 @@ export class AiGovernanceService {
        FROM second_look_settings WHERE agency_id=$1 ORDER BY proposed_at DESC`,
       [this.cfg.agencyId],
     );
-    const [llmSwitch, chatTotals, feedbackTotals, monitoring] = await Promise.all([
-      one<{enabled: boolean; changed_at: Date | string} & Record<string, unknown>>(
-        this.db,
-        'SELECT enabled,changed_at FROM feature_switches WHERE agency_id=$1 AND key=$2',
-        [this.cfg.agencyId, 'llm_assistance'],
-      ),
-      one<{total: number; modelRejected: number}>(
-        this.db,
-        `SELECT count(*)::int AS total,
+    const [llmSwitch, chatTotals, feedbackTotals, monitoring] =
+      await Promise.all([
+        one<
+          {enabled: boolean; changed_at: Date | string} & Record<
+            string,
+            unknown
+          >
+        >(
+          this.db,
+          'SELECT enabled,changed_at FROM feature_switches WHERE agency_id=$1 AND key=$2',
+          [this.cfg.agencyId, 'llm_assistance'],
+        ),
+        one<{total: number; modelRejected: number}>(
+          this.db,
+          `SELECT count(*)::int AS total,
                 count(*) FILTER (WHERE model_rejected_reason IS NOT NULL)::int AS "modelRejected"
          FROM policy_chat_exchanges WHERE agency_id=$1`,
-        [this.cfg.agencyId],
-      ),
-      q<{decision: string; count: number}>(
-        this.db,
-        `SELECT decision,count(*)::int AS count
+          [this.cfg.agencyId],
+        ),
+        q<{decision: string; count: number}>(
+          this.db,
+          `SELECT decision,count(*)::int AS count
          FROM policy_chat_feedback WHERE agency_id=$1 GROUP BY decision ORDER BY decision`,
-        [this.cfg.agencyId],
-      ),
-      this.modelMonitoring.viewForGovernance(p),
-    ]);
-    const linkedSet = new Set(links.map(link => `${link.kind}:${link.recordId ?? ''}`));
+          [this.cfg.agencyId],
+        ),
+        this.modelMonitoring.viewForGovernance(p),
+      ]);
+    const linkedSet = new Set(
+      links.map(link => `${link.kind}:${link.recordId ?? ''}`),
+    );
     return {
       links: [...links],
       linked: {
@@ -1356,7 +1494,11 @@ export class AiGovernanceService {
           [this.cfg.agencyId, assessment[0].id],
         )
       : [];
-    const schedules = await q<{version: number; status: string; next_review_on: string}>(
+    const schedules = await q<{
+      version: number;
+      status: string;
+      next_review_on: string;
+    }>(
       this.db,
       'SELECT version,status,next_review_on FROM ai_governance_monitoring_schedules WHERE agency_id=$1 AND use_case_id=$2 ORDER BY version DESC',
       [this.cfg.agencyId, useCaseId],
@@ -1393,11 +1535,13 @@ export class AiGovernanceService {
           }
         : null,
       nextMonitoringOn:
-        activeSchedule?.status === 'active' ? activeSchedule.next_review_on : null,
+        activeSchedule?.status === 'active'
+          ? activeSchedule.next_review_on
+          : null,
       monitoringDue: Boolean(
         activeSchedule?.status === 'active' &&
-          activeSchedule.next_review_on <=
-            todayYmd(this.cfg.accountManagement.workHours.timeZone),
+        activeSchedule.next_review_on <=
+          todayYmd(this.cfg.accountManagement.workHours.timeZone),
       ),
     };
   }
