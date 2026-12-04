@@ -6996,6 +6996,18 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
+    "/api/second-look/training/reference": {
+      "get": {
+        "tags": ["screening"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
     "/api/pre-approval": {
       "get": {
         "tags": ["screening"],

@@ -1,31 +1,115 @@
 ---
-description: 'Source, license, and modification record for the selected Better Government Lab snap_qc rule-normalization code.'
+description: 'Pinned BGL methodology, Python implementation, dependency terms, public-reference provenance and validation limits.'
 ---
 
-# Better Government Lab `snap_qc` code integration
+# BGL SNAP integration in qc_platform
 
-## Source and permission
+## Source and terms
 
-- Upstream: [Better Government Lab `snap_qc`](https://github.com/giannella/snap_qc), stable release **v2.7.0**, commit [`eedb3f5027d1e22905c69734a96635c46d031033`](https://github.com/giannella/snap_qc/tree/eedb3f5027d1e22905c69734a96635c46d031033).
-- Source file: [`rule_mining_helpers.R`](https://github.com/giannella/snap_qc/blob/eedb3f5027d1e22905c69734a96635c46d031033/rule_mining_helpers.R), function `canonicalize_rule`.
-- License: Apache-2.0. The complete license text is retained in `LICENSES/Apache-2.0.txt` and in the existing vendor folder at `settings/screening/giannella-snap-qc/LICENSE`. No upstream `NOTICE` file was present at this release.
-- The [Better Government Lab SNAP resource page](https://www.bettergovernmentlab.org/resources/snap) describes the code as open-source regression-tree rule mining for state and national rules that agencies may test against their own data. The upstream README says “use and build on the code, ideas, or results freely,” and directs adopters to pin a release and review its changelog. This integration relies on the repository's Apache-2.0 license, not on personal familiarity or an implied endorsement.
+The methodological baseline is Better Government Lab's
+[`snap_qc` v2.7.0](https://github.com/giannella/snap_qc/tree/eedb3f5027d1e22905c69734a96635c46d031033),
+commit `eedb3f5027d1e22905c69734a96635c46d031033`.
+The upstream Apache-2.0 license is retained in `LICENSES/Apache-2.0.txt`
+and `settings/screening/giannella-snap-qc/LICENSE`. No upstream NOTICE
+file was present at this release. Preserve source and modification notices.
+The license permits commercial derivatives subject to its conditions; it
+does not grant trademark rights, endorsement or licenses to unrelated data.
 
-Apache-2.0 permits commercial use and derivative works when its conditions are followed. This project records the source and copyright in the adapted file, identifies the modification here, and retains the license copy. It does not grant Better Government Lab or Georgetown University trademark rights or imply their endorsement. This is an engineering provenance record, not legal advice or a clearance of third-party data or other materials in the upstream repository.
+`bgl_rule_normalization.ts` adapts the typed behavior of
+[`canonicalize_rule`](https://github.com/giannella/snap_qc/blob/eedb3f5027d1e22905c69734a96635c46d031033/rule_mining_helpers.R):
+three-significant-digit thresholds, binary-predicate simplification,
+tightest bounds, contradiction rejection and deterministic ordering.
+It does not execute rule strings.
 
-## What was adapted
+The owner chose Python libraries rather than importing the R runtime.
+`ml_pipeline/bgl_candidate_mining.py` implements ensemble predicate mining
+with scikit-learn **1.9.1** and xgboost-cpu **3.4.1**.
+scikit-learn is BSD-3-Clause; XGBoost is Apache-2.0. Public ingestion uses
+PyArrow **26.0.1**, Apache-2.0. Versions and dependency hashes are tracked
+in `pyproject.toml`, `uv.lock` and the pipeline requirements files.
+Retain each installed distribution's complete notices, including bundled
+native-library terms. No `ranger` code or GPL-licensed R dependency was
+imported. This does not assert that native wheels contain no separately
+licensed runtime components.
 
-`server/domain/bgl_rule_normalization.ts` is a typed TypeScript adaptation of the upstream canonicalizer's narrow rule-normalization behavior:
+## Executable pipeline
 
-- Round cut points to three significant digits.
-- Collapse equivalent predicates for known 0/1 features.
-- Keep the tightest bound in each direction, reject contradictions, and order conditions deterministically.
-- Return typed conditions instead of parsing rule strings; no `eval` or other dynamic execution is used.
+1. Fit 1,000 random-forest and 1,000 boosted trees per eligible household
+   stratum; depth four, seed 117 and one CPU thread.
+2. Extract root-to-node predicates, including internal nodes, from available
+   varying features. Do not impute unavailable values.
+3. Normalize before evaluating; deduplicate text and training coverage;
+   remove exact structural dominance by an equally or higher ranked rule.
+4. Require local training and later-validation support, an empirical
+   Benjamini-Hochberg screen, and confidence-bound performance against the
+   local baseline. Rank by training precision's lower bound.
+5. Freeze selection before the final chronological evaluation. Report
+   inclusion/exclusion reasons, unavailable cases, aggregate subgroup
+   diagnostics and overlap-aware review-capacity sweeps.
+6. Publish an immutable agency candidate and model card, not an active
+   model. Existing evidence and human approval remain necessary.
 
-The existing `second_look_train.ts` now canonicalizes each candidate before measuring it. Training and later-case statistics therefore describe the rounded, deliverable conditions. The helper has no runtime dependencies and handles condition metadata only; it does not receive or store case records.
+The Python process receives numeric feature arrays, not case identifiers.
+It returns predicates and engine metadata, not a fitted model. Node enforces
+the feature/operator allowlist, finite cut points, depth/condition limits,
+bounded output, a timeout and a stripped environment.
 
-## Deliberate limits
+## Deliberate differences and limits
 
-QC Platform already contained the v2.7.0 Delaware rule lists, a 99% Wilson lower-bound learner, a false-discovery pass, and a later-period confirmation gate. This change adds the canonicalization behavior to that existing TypeScript path; it does **not** import the upstream R tree-ensemble drivers, R dependencies, full repository, spreadsheets, data, or fitted model artifacts. The local trainer remains the QC Platform candidate trainer, not a claim of exact parity with BGL's `ranger`/`xgboost` pipeline.
+This is **not an exact reproduction of upstream R/ranger results**.
 
-All new and changed tests use generated synthetic records. No public or agency household data was downloaded, run, or copied. This adaptation alone does not establish production approval, measured model performance, jurisdiction-specific validation, or BGL endorsement; those are separate checks, not a classification of the application as a prototype.
+- scikit-learn replaces ranger; random seeds do not imply cross-engine parity.
+- Random-forest minimum leaf support is 30 rather than upstream's 20.
+  The feature-sampling setting is capped at two and constrained by the
+  available feature count. Boosting uses the recorded CPU histogram setup.
+- Agency features and policy calculations come from the shared governing
+  rules engine and original certified inputs, never reconstructed outcomes.
+  The local `homeless` indicator means the household's reported flag; it
+  does not assert that a homeless shelter deduction was applied.
+- Agency dollars remain nominal for their source period, not converted to
+  upstream's 2026-dollar scale. Do not transplant financial thresholds across
+  these scales without appropriate local evaluation.
+- Capacity analysis admits whole rules in ranking order, counts their union
+  once and skips rules exceeding capacity. It is not upstream's fresh-share
+  optimizer or buffer construction. Unused capacity is reported.
+- The 10% BH screen follows data-dependent ensemble discovery; it is an
+  empirical selection check, **not a proven post-selection FDR guarantee**.
+- Predicate lists are not calibrated case probabilities. There is no
+  probability calibration or AUROC claim for this rule-union classifier.
+- Wilson bounds are unweighted cohort diagnostics, not survey-design,
+  clustered-case, future-performance or causal-effect intervals.
+
+Algorithm tests, source-derived boundary checks and independent confusion
+counts validate the implementation. They do not establish equivalence to
+upstream or an agency's real-world error reduction.
+
+## Separately built public reference
+
+The national hypothesis pool was built from **official USDA downloads**,
+not BGL packaged households, models, national pools or state workbooks.
+`ml_pipeline/public_qc_sources.json` pins FY2022–FY2024 data and technical
+documentation, including the August 2026 FY2024 weight correction.
+The receipt records 130,058 public unit-month rows. The frozen protocol is
+`ml_pipeline/public_reference_protocol.json`.
+
+Only reported `CERTHHSZ` and constructed `LASTCERT` enter the narrow public
+projection. USDA's constructed calendar field is not represented as an
+original pre-decision snapshot. Blank or dot missing values remain missing;
+outcome-based financial reconstruction is prohibited. Other features are
+unavailable. Public STATUS 2/3 means any reported variance, not an official
+payment-error label, ineligibility or fraud.
+
+The checked-in pool contains 945 condition templates and aggregate public
+analysis. It is marked non-deployable. Its broad unrestricted union is not
+an effective operational model or a recommended review workload.
+Agency opt-in transfers only predicates and provenance; public rows,
+labels, scores and public ranks do not enter agency admission or ranking.
+All admission and final evaluation use that agency's eligible local reviews.
+
+Public access is documented by USDA and its data portal; the code's
+Apache license is not a data-license grant. Preserve source attribution and
+the official documentation. No blanket legal clearance or USDA/BGL
+endorsement is asserted.
+
+See [the executable workflow register](../../ml_pipeline/PIPELINE.md) and
+[the external evidence basis](../PREDICTIVE_ANALYTICS_EVIDENCE.md).

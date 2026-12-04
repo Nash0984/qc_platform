@@ -93,6 +93,16 @@ interface Progress {
   outstanding: number;
 }
 interface Trend {
+  window: {
+    current: [string, string];
+    previous: [string, string];
+  };
+  population: {
+    source: string;
+    unit: string;
+    reviews: {current: number; previous: number};
+    limitation: string;
+  };
   elements: {
     element: string | number;
     current: number;
@@ -587,8 +597,8 @@ function Trends() {
   );
   return (
     <Panel
-      title="Which errors are rising, and is there training for them?"
-      hint="Compares the last few months of finished cases with the months before."
+      title="QC finding counts and related training"
+      hint="Compares counted findings across two periods of completed QC reviews. Training coverage is a topic match, not a measured training effect."
     >
       <div className="mb-4 flex flex-wrap gap-4">
         <TextField
@@ -614,55 +624,117 @@ function Trends() {
         <Loading />
       ) : error ? (
         <ErrorBox e={error} />
-      ) : !data!.elements.length ? (
-        <Empty>No errors in this period.</Empty>
       ) : (
         <>
-          {data!.uncovered.length > 0 && (
-            <Banner tone="warn">
-              No training covers element{data!.uncovered.length > 1 ? 's' : ''}{' '}
-              {data!.uncovered.join(', ')}, and errors were found there.
-            </Banner>
+          <div className="mb-4 rounded-md border p-3">
+            <h3 className="font-semibold">
+              Count basis and comparison periods
+            </h3>
+            <dl className="mt-2 grid min-w-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt className="font-semibold">Current period</dt>
+                <dd className="break-words">
+                  {data!.window.current[0]} to {data!.window.current[1]}
+                  {' · '}
+                  {data!.population.reviews.current} cleared QC reviews
+                  {data!.population.reviews.current === 0 &&
+                    ' — no cleared QC reviews are available'}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="font-semibold">Previous period</dt>
+                <dd className="break-words">
+                  {data!.window.previous[0]} to {data!.window.previous[1]}
+                  {' · '}
+                  {data!.population.reviews.previous} cleared QC reviews
+                  {data!.population.reviews.previous === 0 &&
+                    ' — no cleared QC reviews are available'}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="font-semibold">Count source</dt>
+                <dd className="break-words">{data!.population.source}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="font-semibold">Counted unit</dt>
+                <dd className="break-words">{data!.population.unit}</dd>
+              </div>
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="font-semibold">Limitation</dt>
+                <dd className="break-words">{data!.population.limitation}</dd>
+              </div>
+            </dl>
+          </div>
+          {!data!.elements.length ? (
+            <Empty>
+              {data!.population.reviews.current === 0 ||
+              data!.population.reviews.previous === 0
+                ? 'No cleared QC reviews are available in one or both comparison periods, so the finding counts cannot be compared.'
+                : 'No counted findings were returned for these periods.'}
+            </Empty>
+          ) : (
+            <>
+              {data!.uncovered.length > 0 && (
+                <Banner tone="warn">
+                  No training covers element
+                  {data!.uncovered.length > 1 ? 's' : ''}{' '}
+                  {data!.uncovered.join(', ')}. These elements had counted
+                  findings during the selected periods.
+                </Banner>
+              )}
+              <div
+                className="overflow-x-auto"
+                tabIndex={0}
+                role="region"
+                aria-label="Counted QC findings by element and period"
+              >
+                <Table
+                  aria-label="Counted QC findings by element and period"
+                  className="min-w-[42rem]"
+                >
+                  <TableCaption className="sr-only">
+                    Counted findings by element compared with related training
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Element</TableHead>
+                      <TableHead>Current finding count</TableHead>
+                      <TableHead>Previous finding count</TableHead>
+                      <TableHead>Count direction</TableHead>
+                      <TableHead>Related training</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data!.elements.map(e => (
+                      <TableRow key={e.element}>
+                        <TableCell className="font-medium">
+                          {e.element}
+                        </TableCell>
+                        <TableCell>{e.current}</TableCell>
+                        <TableCell>{e.previous}</TableCell>
+                        <TableCell>
+                          {e.trend === 'up' ? (
+                            <Chip tone="bad">More counted</Chip>
+                          ) : e.trend === 'down' ? (
+                            <Chip tone="ok">Fewer counted</Chip>
+                          ) : (
+                            <Chip>Same count</Chip>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {e.modules.length ? (
+                            e.modules.map(m => m.title).join(', ')
+                          ) : (
+                            <Chip tone="warn">None</Chip>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
-          <Table aria-label="Errors by element, now and before">
-            <TableCaption className="sr-only">
-              Errors by element with matching training
-            </TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Element</TableHead>
-                <TableHead>Now</TableHead>
-                <TableHead>Before</TableHead>
-                <TableHead>Direction</TableHead>
-                <TableHead>Training</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data!.elements.map(e => (
-                <TableRow key={e.element}>
-                  <TableCell className="font-medium">{e.element}</TableCell>
-                  <TableCell>{e.current}</TableCell>
-                  <TableCell>{e.previous}</TableCell>
-                  <TableCell>
-                    {e.trend === 'up' ? (
-                      <Chip tone="bad">Going up</Chip>
-                    ) : e.trend === 'down' ? (
-                      <Chip tone="ok">Going down</Chip>
-                    ) : (
-                      <Chip>Steady</Chip>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {e.modules.length ? (
-                      e.modules.map(m => m.title).join(', ')
-                    ) : (
-                      <Chip tone="warn">None</Chip>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
         </>
       )}
     </Panel>

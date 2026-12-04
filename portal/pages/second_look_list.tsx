@@ -165,6 +165,33 @@ interface TrainingMetrics {
   dollarsPerFlag: number | null;
   errorDirections: NonNullable<Back['errorDirections']>;
 }
+interface CapacityAnalysis {
+  method: string;
+  population: string;
+  denominator: number;
+  months: string[];
+  unavailable: number;
+  baseline: {method: string; errorShare: Interval};
+  uncertainty: string;
+  sweeps: {
+    share: number;
+    capacity: number;
+    flagged: number;
+    errorsFound: number;
+    falseFlags: number;
+    precision: Interval;
+    randomExpectedErrors: number | null;
+    missedErrors: number;
+    exclusion: {
+      cases: number;
+      errors: number;
+      errorShare: Interval;
+      note: string;
+    };
+  }[];
+  calibration: {note: string};
+  impact: {note: string};
+}
 interface TrainingRun {
   id: string;
   status: 'candidate' | 'no_result' | 'evidence_failed';
@@ -189,11 +216,29 @@ interface TrainingRun {
       metrics: TrainingMetrics;
     } | null;
     fairness: Fair | null;
+    capacity?: CapacityAnalysis | null;
   };
   skipped: Record<string, number>;
   noResultReason: string | null;
   evidenceFailure: string | null;
   elements: ElementTrainingResult[];
+  modelCard?: {
+    referencePool?: PublicReferenceSource;
+    confidenceBound?: {method: string; z: number};
+    targetDefinition?: {id: string; definition: string};
+  };
+}
+interface PublicReferenceSource {
+  id: string;
+  file: string;
+  sha256: string;
+  datasetSha256: string;
+  protocolSha256: string;
+  nTemplates: number;
+  features: string[];
+  scope: string;
+  targetLimitations: string;
+  use: string;
 }
 interface Run {
   id: string;
@@ -507,6 +552,143 @@ function FairnessSummary({fair}: {fair: Fair}) {
         </p>
       ))}
     </div>
+  );
+}
+
+function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
+  return (
+    <details className="mt-3 rounded border p-3">
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+        Review-capacity analysis
+      </summary>
+      <p className="mt-2 text-sm">
+        Aggregate analysis of a modeled review workload. It does not change QC
+        sampling, required review, or benefit decisions.
+      </p>
+      <dl className="mt-3 grid min-w-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <div className="min-w-0 sm:col-span-2">
+          <dt className="font-semibold">Method</dt>
+          <dd className="break-words">{analysis.method}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="font-semibold">Population</dt>
+          <dd className="break-words">{analysis.population}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="font-semibold">Source months</dt>
+          <dd className="break-words">
+            {analysis.months.length
+              ? analysis.months.join(', ')
+              : 'Not recorded'}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="font-semibold">Denominator</dt>
+          <dd>{analysis.denominator} records</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="font-semibold">Unavailable</dt>
+          <dd>
+            {analysis.unavailable} of {analysis.denominator} records
+          </dd>
+        </div>
+        <div className="min-w-0 sm:col-span-2">
+          <dt className="font-semibold">Random-review baseline</dt>
+          <dd className="break-words">
+            {analysis.baseline.method}; error share{' '}
+            {ci(analysis.baseline.errorShare)}
+          </dd>
+        </div>
+        <div className="min-w-0 sm:col-span-2">
+          <dt className="font-semibold">Uncertainty</dt>
+          <dd className="break-words">{analysis.uncertainty}</dd>
+        </div>
+      </dl>
+      <div
+        className="mt-3 overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Review-capacity shares and aggregate counts"
+      >
+        <table className="w-full min-w-[68rem] text-left text-xs">
+          <caption className="sr-only">
+            Aggregate workload counts and intervals at each review-capacity
+            share
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" className="py-2 pr-3">
+                Capacity share
+              </th>
+              <th scope="col" className="pr-3">
+                Available slots
+              </th>
+              <th scope="col" className="pr-3">
+                Flagged
+              </th>
+              <th scope="col" className="pr-3">
+                Unused slots
+              </th>
+              <th scope="col" className="pr-3">
+                Errors found; precision interval
+              </th>
+              <th scope="col" className="pr-3">
+                False flags
+              </th>
+              <th scope="col" className="pr-3">
+                Missed errors
+              </th>
+              <th scope="col" className="pr-3">
+                Random expected errors
+              </th>
+              <th scope="col" className="pr-3">
+                Excluded cases
+              </th>
+              <th scope="col">Excluded errors; interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            {analysis.sweeps.map(sweep => (
+              <tr key={sweep.share} className="border-t">
+                <td className="py-2 pr-3">{pct(sweep.share)}</td>
+                <td className="pr-3">{sweep.capacity}</td>
+                <td className="pr-3">{sweep.flagged}</td>
+                <td className="pr-3">{sweep.capacity - sweep.flagged}</td>
+                <td className="pr-3">
+                  {sweep.errorsFound}; {ci(sweep.precision)}
+                </td>
+                <td className="pr-3">{sweep.falseFlags}</td>
+                <td className="pr-3">{sweep.missedErrors}</td>
+                <td className="pr-3">
+                  {sweep.randomExpectedErrors === null
+                    ? 'No data'
+                    : sweep.randomExpectedErrors.toLocaleString('en-US', {
+                        maximumFractionDigits: 1,
+                      })}
+                </td>
+                <td className="pr-3">{sweep.exclusion.cases}</td>
+                <td>
+                  {sweep.exclusion.errors}; {ci(sweep.exclusion.errorShare)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-sm">
+        <b>Excluded-workload note:</b>{' '}
+        {analysis.sweeps[0]?.exclusion.note ??
+          'No capacity shares were recorded.'}
+      </p>
+      <div className="mt-3 space-y-2 text-sm">
+        <p className="break-words">
+          <b>Calibration:</b> {analysis.calibration.note}
+        </p>
+        <p className="break-words">
+          <b>Impact:</b> {analysis.impact.note}
+        </p>
+      </div>
+    </details>
   );
 }
 
@@ -1424,14 +1606,20 @@ function TrainingTab({
   onUseCandidate: (run: CandidateReview) => void;
 }) {
   const runs = useApi<TrainingRun[]>('/api/second-look/training');
+  const reference = useApi<PublicReferenceSource>(
+    has('second_look:train') || has('second_look:configure')
+      ? '/api/second-look/training/reference'
+      : null,
+  );
   const [busy, setBusy] = useState(false);
+  const [includePublicReference, setIncludePublicReference] = useState(false);
   const request = async () => {
     setBusy(true);
     try {
       const result = await api<TrainingRun>(
         'POST',
         '/api/second-look/training',
-        {},
+        includePublicReference ? {includePublicReference: true} : {},
       );
       if (result.status === 'evidence_failed')
         toast.error(
@@ -1466,8 +1654,107 @@ function TrainingTab({
       {mayTrain && (
         <Panel
           title="Train from completed reviews"
-          hint="The request excludes cases previously flagged by the list and uses frozen QC findings as labels. Only aggregate run details are retained."
+          hint="The request uses frozen QC findings as labels and excludes cases previously flagged by the list. Only aggregate run details are retained."
         >
+          <div className="mb-4 max-w-3xl space-y-3">
+            <CheckRow
+              label="Include public SNAP reference conditions as hypothesis vocabulary (optional)"
+              checked={includePublicReference}
+              onChange={setIncludePublicReference}
+            />
+            <p className="text-sm text-muted-foreground">
+              Off by default. Public conditions are vocabulary for exploring
+              hypotheses only: public rows are never mixed into training,
+              validation, or evaluation, and public performance is not evidence
+              for this agency. Training remains limited to eligible local,
+              closed random SNAP QC records.
+            </p>
+            {reference.loading ? (
+              <p className="text-sm text-muted-foreground" role="status">
+                Checking the optional public reference. Local-only training
+                remains available.
+              </p>
+            ) : reference.error ? (
+              <div className="rounded-md border border-warn p-3 text-sm">
+                <p>
+                  The optional reference could not be loaded. You can still
+                  request local-only training.
+                </p>
+                <Button
+                  className="mt-2"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void reference.reload()}
+                >
+                  Retry reference
+                </Button>
+              </div>
+            ) : reference.data ? (
+              <div className="rounded-md border p-3 text-sm">
+                <h3 className="font-semibold">Available public reference</h3>
+                <dl className="mt-2 grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <dt className="font-semibold">Source version</dt>
+                    <dd className="break-words">{reference.data.id}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="font-semibold">Source file</dt>
+                    <dd className="break-all font-mono text-xs">
+                      {reference.data.file}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="font-semibold">
+                      Reference artifact SHA-256
+                    </dt>
+                    <dd className="break-all font-mono text-xs">
+                      {reference.data.sha256}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="font-semibold">Dataset SHA-256</dt>
+                    <dd className="break-all font-mono text-xs">
+                      {reference.data.datasetSha256}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="font-semibold">Protocol SHA-256</dt>
+                    <dd className="break-all font-mono text-xs">
+                      {reference.data.protocolSha256}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="font-semibold">Condition templates</dt>
+                    <dd>{reference.data.nTemplates}</dd>
+                  </div>
+                  <div className="min-w-0 sm:col-span-2">
+                    <dt className="font-semibold">Features</dt>
+                    <dd className="break-words">
+                      {reference.data.features.join(', ') || 'Not recorded'}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 sm:col-span-2">
+                    <dt className="font-semibold">Scope and use</dt>
+                    <dd className="break-words">
+                      {reference.data.scope} {reference.data.use}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 sm:col-span-2">
+                    <dt className="font-semibold">Target limitations</dt>
+                    <dd className="break-words">
+                      {reference.data.targetLimitations}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-3 text-sm">
+                  These conditions come from edited public data and may not
+                  represent this agency’s cases or target. Any resulting
+                  candidate requires independent validation using local QC
+                  records and the existing evidence and approval process.
+                </p>
+              </div>
+            ) : null}
+          </div>
           <Button disabled={busy} onClick={() => void request()}>
             {busy ? 'Training…' : 'Request training'}
           </Button>
@@ -1574,6 +1861,78 @@ function TrainingTab({
                   included in the saved fairness evidence.
                 </p>
               </div>
+            )}
+            {run.evaluation.capacity && (
+              <ReviewCapacityAnalysis analysis={run.evaluation.capacity} />
+            )}
+            {(run.modelCard?.referencePool ||
+              run.modelCard?.targetDefinition ||
+              run.modelCard?.confidenceBound) && (
+              <details className="mt-3 rounded border p-3">
+                <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+                  Recorded model-card provenance
+                </summary>
+                {run.modelCard.referencePool && (
+                  <div className="mt-2">
+                    <h3 className="font-semibold">
+                      Public reference recorded for this run
+                    </h3>
+                    <p className="text-sm">
+                      {run.modelCard.referencePool.id} ·{' '}
+                      {run.modelCard.referencePool.nTemplates} condition
+                      templates
+                    </p>
+                    <dl className="mt-2 grid min-w-0 gap-2 text-xs sm:grid-cols-2">
+                      {[
+                        ['Source file', run.modelCard.referencePool.file],
+                        [
+                          'Artifact SHA-256',
+                          run.modelCard.referencePool.sha256,
+                        ],
+                        [
+                          'Dataset SHA-256',
+                          run.modelCard.referencePool.datasetSha256,
+                        ],
+                        [
+                          'Protocol SHA-256',
+                          run.modelCard.referencePool.protocolSha256,
+                        ],
+                      ].map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="font-semibold">{label}</dt>
+                          <dd className="break-all font-mono">{value}</dd>
+                        </div>
+                      ))}
+                      <div className="min-w-0 sm:col-span-2">
+                        <dt className="font-semibold">Scope and use</dt>
+                        <dd className="break-words">
+                          {run.modelCard.referencePool.scope}{' '}
+                          {run.modelCard.referencePool.use}
+                        </dd>
+                      </div>
+                      <div className="min-w-0 sm:col-span-2">
+                        <dt className="font-semibold">Target limitations</dt>
+                        <dd className="break-words">
+                          {run.modelCard.referencePool.targetLimitations}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                )}
+                {run.modelCard.targetDefinition && (
+                  <p className="mt-3 break-words text-sm">
+                    <b>Recorded target:</b> {run.modelCard.targetDefinition.id}{' '}
+                    — {run.modelCard.targetDefinition.definition}
+                  </p>
+                )}
+                {run.modelCard.confidenceBound && (
+                  <p className="mt-2 break-words text-sm">
+                    <b>Recorded confidence bound:</b>{' '}
+                    {run.modelCard.confidenceBound.method}; z ={' '}
+                    {run.modelCard.confidenceBound.z}
+                  </p>
+                )}
+              </details>
             )}
             <ElementTrainingResults
               id={run.id}

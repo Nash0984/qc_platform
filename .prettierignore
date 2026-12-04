@@ -17,6 +17,8 @@ portal/public/
 data/
 test/data/
 settings/screening/giannella-snap-qc/
+# Generated, checksummed public-reference hypotheses; the versioned builder owns their layout.
+settings/screening/snap-public-reference/
 research/
 # Downloaded source copies: their bytes must match the sha256 recorded in settings/sources/manifest.json.
 settings/sources/raw/

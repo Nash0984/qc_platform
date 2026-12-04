@@ -29,11 +29,13 @@ import {
   type FeatureSet,
 } from '../server/domain/second_look_features.js';
 import type {LabelledCase} from '../server/domain/second_look_backtest.js';
-import {emptyCase, has, type CanonicalCase} from '../server/iee/canonical.js';
+import type {CanonicalCase} from '../server/iee/canonical.js';
 import {caseKeyOf} from '../server/iee/mapping.js';
 import type {Principal} from '../server/policy/permissions.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
+import {createTestActor} from './actor_fixture.js';
+import {pendingCase} from './pre_approval_case_fixture.js';
 
 const KEY = '33'.repeat(32);
 const NOW = new Date('2026-10-14T12:00:00Z');
@@ -81,45 +83,7 @@ function mkCase(
   earnedCents: number,
   program = 'SNAP',
 ): CanonicalCase {
-  const c = emptyCase(caseKeyOf(KEY, num), program);
-  const m = (seq: number) => ({
-    seq,
-    ageYears: has(30),
-    disabled: has(false),
-    abawd: has(false),
-  });
-  return {
-    ...c,
-    workerRef: worker,
-    householdSize: has(2),
-    members: [m(1), m(2)],
-    earnedCents: has(earnedCents),
-    unearnedCents: has(0),
-    medicalCents: has(0),
-    dependentCareCents: has(0),
-    childSupportCents: has(0),
-    rentCents: has(80000),
-    utilityCents: has(20000),
-    homeless: has(false),
-    homelessActual: has(false),
-    categorical: has(false),
-    bbce: has(false),
-    expedited: has(false),
-    initialMonth: has(false),
-    monthsSinceCert: has(3),
-    married: has(false),
-    children: has(false),
-    utilityFacts: has({
-      heatCool: true,
-      energyAssistance: false,
-      otherUtility: false,
-      phone: false,
-    }),
-    suaAnchorCents: has(null),
-    reportedAmountsCents: has([earnedCents, 80000, 20000]),
-    agencyAllotmentCents: has(30000),
-    agencyMonthlyIncomeCents: has(earnedCents),
-  };
+  return pendingCase(caseKeyOf(KEY, num), worker, earnedCents, program);
 }
 
 async function world(opts: {on?: boolean; approved?: boolean} = {}) {
@@ -133,7 +97,7 @@ async function world(opts: {on?: boolean; approved?: boolean} = {}) {
   );
   const agency = e.cfg.agencyId;
   const dir = mkdtempSync(join(tmpdir(), 'preapproval-'));
-  const model = learnElementRules({
+  const model = await learnElementRules({
     train: labelled(M1, 600, 1),
     validation: labelled(M2, 600, 2),
     provenance: 'seeded',
@@ -296,6 +260,22 @@ test('a run flags the cases the lists fire on, counts the ones it could not chec
     )
   ).rows[0];
   assert.deepEqual([run.provenance, run.n_cases], ['seeded', 6]);
+  const flag = (await w.svc.forCase(w.w1, '1001')).items[0].flags[0];
+  const bytes = readFileSync(join(w.dir, 'lists', 'learned_el311.csv'));
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  assert.deepEqual(flag.model, {
+    id: 'learned-rules',
+    version: digest.slice(0, 12),
+    listFile: 'learned_el311.csv',
+    sha256: digest,
+    program: 'SNAP',
+    scope: 'element',
+  });
+  assert.deepEqual(
+    (await w.svc.list(w.w1)).items[0].flags[0].model,
+    flag.model,
+    'list and lookup identify the same exact model',
+  );
 });
 
 test('it does nothing unless the State turned it on and published lists', async () => {
@@ -589,9 +569,9 @@ test('the service never names the QC sample, due dates, documents, letters or th
   );
 });
 
-test('published element lists load through the digest check and an altered file is refused', () => {
+test('published element lists load through the digest check and an altered file is refused', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'el-'));
-  const m = learnElementRules({
+  const m = await learnElementRules({
     train: labelled(M1, 600, 1),
     validation: labelled(M2, 600, 2),
     provenance: 'seeded',
@@ -725,6 +705,80 @@ test('an element list is used only while its own approved setting is on; an emer
     null,
     'no element list is left to run',
   );
+  assert.deepEqual((await w.svc.list(w.w1)).items, []);
+  assert.deepEqual((await w.svc.forCase(w.w1, '1001')).items, []);
+});
+
+test('reapproving the same model requires a new run and refuses earlier suggestions until then', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  const first = await w.svc.generate('system', NOW);
+  assert.ok(first?.flags);
+  const original = (await w.svc.forCase(w.w1, '1001')).items[0].flags[0];
+  const settings = new SecondLookSettingsService(
+    w.e.db,
+    w.e.cfg,
+    w.e.audit,
+    w.dir,
+  );
+  const approved = await settings.current('311');
+  assert.ok(approved?.evidenceId);
+  await settings.emergencyOff(
+    w.qdir,
+    'Pause this element for an approval review',
+    '311',
+  );
+  const proposer = await createTestActor(w.e, {
+    name: 'Model settings proposer',
+    roles: ['system_admin'],
+  });
+  const proposal = await settings.propose(proposer.principal, {
+    enabled: true,
+    listFile: approved.listFile,
+    evidenceId: approved.evidenceId,
+    elementCode: '311',
+    reason: 'Resume this same model after reviewing the existing evidence',
+  });
+  await settings.decide(w.qdir, proposal.id, {
+    approve: true,
+    note: 'Reviewed and approved the unchanged model',
+  });
+  const changed = (error: {code?: string}) =>
+    error.code === 'preapproval_approval_changed';
+  await assert.rejects(w.svc.list(w.w1), changed);
+  await assert.rejects(w.svc.forCase(w.w1, '1001'), changed);
+  await assert.rejects(
+    w.svc.respond(w.w1, {
+      flagId: original.id,
+      outcome: 'checked_no_change',
+    }),
+    changed,
+  );
+  const next = await w.svc.generate('system', NOW);
+  assert.ok(next?.created);
+  assert.notEqual(next.runId, first.runId);
+  const refreshed = (await w.svc.forCase(w.w1, '1001')).items[0].flags[0];
+  assert.notEqual(refreshed.id, original.id);
+  assert.deepEqual(
+    refreshed.model,
+    original.model,
+    'the model bytes and version did not change',
+  );
+});
+
+test('a model changed after scoring cannot silently supply different explanations', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  await w.svc.generate('system', NOW);
+  const file = join(w.dir, 'lists', 'learned_el311.csv');
+  require_write(
+    file,
+    readFileSync(file, 'utf8') + '\n# modified after scoring\n',
+  );
+  const unavailable = (error: {code?: string}) =>
+    error.code === 'preapproval_model_unavailable';
+  await assert.rejects(w.svc.list(w.w1), unavailable);
+  await assert.rejects(w.svc.forCase(w.w1, '1001'), unavailable);
 });
 
 test('an element approval is proposed and approved on its own, and it names its list, rule roles core and buffer, and a code in the dictionary', async () => {

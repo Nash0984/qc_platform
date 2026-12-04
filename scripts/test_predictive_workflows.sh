@@ -16,11 +16,13 @@ env -u DATABASE_URL -u DATABASE_URL_DIRECT -u TEST_DATABASE_URL -u TEST_DATABASE
   node --import tsx --test --test-concurrency=1 \
   test/predictive_workflows.test.ts test/predictive_forecasts.test.ts \
   test/second_look_training.test.ts test/second_look_elements.test.ts \
+  test/second_look_train.test.ts test/second_look_capacity.test.ts \
+  test/public_qc_reference.test.ts test/public_qc_hypotheses.test.ts \
   test/second_look_routes.test.ts test/second_look_learned_end_to_end.test.ts \
   test/labelled_cases.verify.test.ts test/pre_approval.test.ts \
   test/model_monitoring.test.ts test/ml_modules.test.ts \
   test/review_intake_forecast.test.ts
-python3 -m pytest -q ml_pipeline/test_guard.py
+npm run --silent ml:test
 # Browser and embedded-database suites intentionally run one after the other.
 bash scripts/browser_tests.sh \
   test/predictive_workflows_ui.browser.ts test/second_look_training_ui.browser.ts \

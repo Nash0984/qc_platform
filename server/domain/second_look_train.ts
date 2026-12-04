@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Learns a short, readable second-look rule list from labelled sampled cases, one household-size group at a time; admits rules with one false-discovery pass on the earlier cases, then keeps only those that also hold on later cases, and ranks them by the lower bound of their earlier-case precision.
+ * @file Evaluates normalized ensemble-mined SNAP rule candidates using training coverage, independent later validation, confidence bounds and readable ranking.
  * @module domain/second_look_train
  * @see docs/SECOND_LOOK_DESIGN.md; docs/ML_PIPELINE_REVIEW_2026-10-14.md; 7 CFR 275.11
  * @remarks
  * Data handled: numeric case features, an error flag and error dollars; no names, addresses or identifiers; nothing is stored here.
- * Access: none - pure computation; the caller decides who may train and where the result goes. A learned list is a candidate only: it still needs the back-test, the promotion gates and a second person.
+ * Access: internal; the caller authorizes training and publication. A learned list remains a candidate requiring evidence and human approval.
  */
 import {createHash} from 'node:crypto';
 import {wilson, type LabelledCase} from './second_look_backtest.js';
 import {canonicalizeBglRuleConditions} from './bgl_rule_normalization.js';
-import {FEATURE_NAMES, type FeatureName} from './second_look_features.js';
+import {type FeatureName} from './second_look_features.js';
+import {mineBglCandidates, type MiningResult} from './bgl_candidate_mining.js';
 import {
   STRATA,
   type Condition,
@@ -20,18 +21,18 @@ import {
   type SecondLookRule,
   type Stratum,
 } from './second_look_rules.js';
+import type {
+  PublicHypothesisSource,
+  PublicHypothesisTemplate,
+} from './public_qc_hypotheses.js';
 
 export const TRAIN_LIMITS = {
-  maxDepth: 3,
+  maxDepth: 4,
   minSupport: 30,
   minValidation: 20,
-  thresholds: 9,
-  maxRulesPerStratum: 6,
   fdrQ: 0.1,
-  minCoverShare: 0.03,
-  minGain: 0.02,
 } as const;
-export type Provenance = 'real' | 'seeded';
+export type Provenance = 'real' | 'seeded' | 'public_reference';
 
 /** One-sided 99 percent z for a rule's lower bound (Better Government Lab snap_qc, 99% Wilson lower bound). The default; a State sets its own in config qcSafeguards.ruleZ and the caller passes it as `z`. */
 export const RULE_Z = 2.326;
@@ -45,6 +46,9 @@ export interface TrainOptions {
   provenance: Provenance;
   /** Width of the interval a rule's later-case precision must clear (default 2.326, the 99 percent one-sided lower bound used by the Better Government Lab rule lists, which held up out of time where raw precision did not). Many rule lists tested at once, as with one per element code, use a wider one. */
   z?: number;
+  additionalCandidates?: readonly PublicHypothesisTemplate[];
+  referencePool?: PublicHypothesisSource;
+  targetDefinition?: {id: string; definition: string};
 }
 
 export interface LearnedRuleEvidence {
@@ -53,9 +57,9 @@ export interface LearnedRuleEvidence {
   text: string;
   train: {n: number; precision: number; low: number};
   validation: {n: number; precision: number | null; low: number | null};
-  /** One-sided exact binomial p value that the rule's earlier-case precision is no higher than the group's base rate. */
+  /** One-sided binomial tail on later validation labels against that group's estimated base rate; an empirical screen, not a post-selection guarantee. */
   pValue: number;
-  /** True when the rule passed the false-discovery check (Benjamini-Hochberg) and had at least `minSupport` earlier cases. */
+  /** Passed validation-label BH screening and the training support threshold. */
   admitted: boolean;
   kept: boolean;
   reason: string;
@@ -67,14 +71,24 @@ export interface ModelCard {
   trainedOn: {n: number; months: string[]; baseRate: number | null};
   validatedOn: {n: number; months: string[]; baseRate: number | null};
   limits: typeof TRAIN_LIMITS;
+  confidenceBound?: {method: 'one_sided_wilson'; z: number};
+  referencePool?: PublicHypothesisSource;
+  targetDefinition?: {id: string; definition: string};
   baseline: {
     name: 'flag at random at the same rate';
     precision: number | null;
   };
-  /** One false-discovery pass over every rule tried in this run. `cutoffP` is the largest p value admitted, or null when none was. */
+  /** One BH screen over coverage-distinct candidates, using validation labels; estimated baseline and dependent tests limit guarantees. */
   fdr: {q: number; tests: number; cutoffP: number | null};
   rules: LearnedRuleEvidence[];
   warnings: string[];
+  mining?: Omit<MiningResult, 'candidates'> & {
+    generated: number;
+    normalized: number;
+    coverageDistinct: number;
+    dominanceDistinct: number;
+    referenceHypotheses: number;
+  };
 }
 export interface TrainResult {
   list: RuleList;
@@ -106,80 +120,6 @@ const months = (cs: readonly LabelledCase[]) =>
   [...new Set(cs.map(c => c.month))].sort();
 const rate = (cs: readonly LabelledCase[]) =>
   cs.length ? cs.filter(c => c.error).length / cs.length : null;
-
-/** Candidate cut points: distinct values at evenly spaced quantiles, so no cut point is an individual's value alone. */
-function cutPoints(cs: readonly LabelledCase[], f: FeatureName): number[] {
-  const v = cs
-    .map(c => num(c, f))
-    .filter((x): x is number => x !== null)
-    .sort((a, b) => a - b);
-  if (v.length < TRAIN_LIMITS.minSupport) return [];
-  const out = new Set<number>();
-  for (let i = 1; i <= TRAIN_LIMITS.thresholds; i++)
-    out.add(
-      v[
-        Math.min(
-          v.length - 1,
-          Math.floor((i * v.length) / (TRAIN_LIMITS.thresholds + 1)),
-        )
-      ],
-    );
-  return [...out];
-}
-
-/** Grows one rule: add the test that most raises the lower bound of the error rate among covered cases, until nothing helps or the depth limit. */
-function growRule(
-  cs: readonly LabelledCase[],
-  floor: number,
-): Condition[] | null {
-  let cover = [...cs];
-  let conds: Condition[] = [];
-  let best = wilson(cover.filter(c => c.error).length, cover.length).low ?? 0;
-  // Broad rules generalise: a rule must cover at least 3% of the group's cases, and each added test must raise the lower bound by at least 0.02.
-  const support = Math.max(
-    TRAIN_LIMITS.minSupport,
-    Math.ceil(TRAIN_LIMITS.minCoverShare * cs.length),
-  );
-  // The gain a test must add scales down for rare outcomes: 2 points suits a 15 percent rate, and would rule out every test for a 1 percent rate.
-  const baseRate = cover.filter(c => c.error).length / (cover.length || 1);
-  const minGain = Math.min(TRAIN_LIMITS.minGain, 0.13 * baseRate);
-  let depth = 0;
-  while (depth < TRAIN_LIMITS.maxDepth) {
-    let pick: {
-      conditions: Condition[];
-      cover: LabelledCase[];
-      low: number;
-    } | null = null;
-    for (const f of FEATURE_NAMES) {
-      if (f === 'HH_size_n') continue;
-      for (const t of cutPoints(cover, f)) {
-        for (const op of ['>', '<='] as const) {
-          const k: Condition = {feature: f, op, value: t};
-          const conditions = canonicalizeBglRuleConditions([...conds, k]);
-          if (
-            !conditions ||
-            JSON.stringify(conditions) === JSON.stringify(conds)
-          )
-            continue;
-          const sub = cover.filter(c =>
-            conditions.every(condition => holds(c, condition)),
-          );
-          if (sub.length < support) continue;
-          const low =
-            wilson(sub.filter(c => c.error).length, sub.length).low ?? 0;
-          if (low > best + minGain && (!pick || low > pick.low))
-            pick = {conditions, cover: sub, low};
-        }
-      }
-    }
-    if (!pick) break;
-    conds = pick.conditions;
-    cover = pick.cover;
-    best = pick.low;
-    depth += 1;
-  }
-  return conds.length && best >= floor ? conds : null;
-}
 
 /** Natural log of the gamma function (Lanczos, g = 7, n = 9). No maintained statistics package is a dependency here; this is the one function the exact binomial test needs. */
 function lnGamma(x: number): number {
@@ -285,19 +225,60 @@ function judge(
   };
 }
 
-export function learnRules(o: TrainOptions): TrainResult {
+export async function learnRules(o: TrainOptions): Promise<TrainResult> {
+  if (o.z !== undefined && (!Number.isFinite(o.z) || o.z <= 0))
+    throw new RangeError('Confidence-bound z must be a finite positive number');
+  const firstLater = months(o.validation)[0];
+  if (firstLater && months(o.train).some(m => m >= firstLater))
+    throw new RangeError(
+      'Validation months must be strictly later than all training months.',
+    );
+  const keys = [...o.train, ...o.validation].map(c => c.key);
+  if (new Set(keys).size !== keys.length)
+    throw new RangeError(
+      'Training and validation case keys must be unique and disjoint.',
+    );
+  const mining = await mineBglCandidates(o.train, TRAIN_LIMITS);
   const warnings: string[] = [];
   const tried: Candidate[] = [];
+  const normalized = new Map<string, {stratum: Stratum; conds: Condition[]}>();
+  for (const candidate of [
+    ...mining.candidates,
+    ...(o.additionalCandidates ?? []),
+  ]) {
+    const conds = canonicalizeBglRuleConditions(candidate.conditions);
+    if (conds)
+      normalized.set(`${candidate.stratum}:${text(conds)}`, {
+        stratum: candidate.stratum,
+        conds,
+      });
+  }
+  // Simpler equivalent predicates win. Coverage is checked on training inputs
+  // only; neither validation nor final evaluation can change this vocabulary.
+  const covered = new Set<string>();
   for (const stratum of STRATA) {
-    let left = o.train.filter(c => stratumOf(c) === stratum);
+    const train = o.train.filter(c => stratumOf(c) === stratum);
     const val = o.validation.filter(c => stratumOf(c) === stratum);
-    const base = rate(left) ?? 0;
-    const floor = base;
-    for (let i = 0; i < TRAIN_LIMITS.maxRulesPerStratum; i++) {
-      const conds = growRule(left, floor);
-      if (!conds) break;
-      const hit = left.filter(c => conds.every(k => holds(c, k)));
-      const tp = wilson(hit.filter(c => c.error).length, hit.length);
+    for (const {conds} of [...normalized.values()]
+      .filter(c => c.stratum === stratum)
+      .sort(
+        (a, b) =>
+          a.conds.length - b.conds.length ||
+          text(a.conds).localeCompare(text(b.conds)),
+      )) {
+      const indices = train.flatMap((c, i) =>
+        conds.every(k => holds(c, k)) ? [i] : [],
+      );
+      if (indices.length < TRAIN_LIMITS.minSupport) continue;
+      const signature = `${stratum}:${indices.join(',')}`;
+      if (covered.has(signature)) continue;
+      covered.add(signature);
+      const hit = indices.map(i => train[i]);
+      const tp = wilson(
+        hit.filter(c => c.error).length,
+        hit.length,
+        o.z ?? RULE_Z,
+      );
       const vh = val.filter(c => conds.every(k => holds(c, k)));
       const vp = wilson(
         vh.filter(c => c.error).length,
@@ -312,17 +293,21 @@ export function learnRules(o: TrainOptions): TrainResult {
         vh,
         vp,
         valBase: rate(val),
-        p: binomialUpperP(hit.filter(c => c.error).length, hit.length, base),
+        // Independent later labels, not adaptively mined training labels.
+        p: binomialUpperP(
+          vh.filter(c => c.error).length,
+          vh.length,
+          rate(val) ?? 0,
+        ),
       });
-      const set = new Set(hit);
-      left = left.filter(c => !set.has(c));
     }
     if (val.length < TRAIN_LIMITS.minValidation * 2)
       warnings.push(
         `Household size ${stratum}: only ${val.length} newer cases were available to test these rules. Check picks for this size by hand.`,
       );
   }
-  // One false-discovery pass over every rule tried, so a search that tries many patterns cannot pass chance finds off as rules. The newer cases then confirm each admitted rule; they are never used to pick among rules.
+  // Training defines the vocabulary; independent later labels screen it.
+  // The final evaluation year is never passed here.
   const fdr = benjaminiHochberg(
     tried.map(t => t.p),
     TRAIN_LIMITS.fdrQ,
@@ -333,15 +318,37 @@ export function learnRules(o: TrainOptions): TrainResult {
     ...judge(t, fdr.admitted.at(i) ?? false),
   }));
   // Rank the kept rules by the lower bound of their earlier-case precision, best first.
-  const keptOrder = judged
+  const ranked = judged
     .filter(x => x.kept)
     .sort((a, b) => (b.t.tp.low ?? 0) - (a.t.tp.low ?? 0) || a.i - b.i);
+  // Exact structural dominance: a broader rule already ranked at least as
+  // highly makes a conjunction containing all its predicates redundant.
+  // No epsilon containment: strict < and <= boundaries remain distinct.
+  const keptOrder: typeof ranked = [];
+  for (const candidate of ranked) {
+    if (
+      keptOrder.some(
+        b =>
+          b.t.stratum === candidate.t.stratum &&
+          b.t.conds.every(k =>
+            candidate.t.conds.some(
+              c =>
+                c.feature === k.feature && c.op === k.op && c.value === k.value,
+            ),
+          ),
+      )
+    ) {
+      candidate.kept = false;
+      candidate.reason =
+        'Dominated by an equally or higher ranked broader rule.';
+    } else keptOrder.push(candidate);
+  }
   const rankOf = new Map(keptOrder.map((x, r) => [x.i, r + 1]));
   const rules: SecondLookRule[] = keptOrder.map(({t}, r) => ({
     rank: r + 1,
     role: 'core',
     stratum: t.stratum,
-    pool: 'state',
+    pool: o.provenance === 'public_reference' ? 'national' : 'state',
     conditions: t.conds,
     text: text(t.conds),
     precisionTrain: t.tp.estimate ?? 0,
@@ -381,7 +388,7 @@ export function learnRules(o: TrainOptions): TrainResult {
   const card: ModelCard = {
     kind: 'second_look_learned_rules',
     provenance: o.provenance,
-    claimAllowed: o.provenance === 'real',
+    claimAllowed: false,
     trainedOn: {n: o.train.length, months: months1, baseRate: rate(o.train)},
     validatedOn: {
       n: o.validation.length,
@@ -389,13 +396,34 @@ export function learnRules(o: TrainOptions): TrainResult {
       baseRate: rate(o.validation),
     },
     limits: TRAIN_LIMITS,
+    confidenceBound: {method: 'one_sided_wilson', z: o.z ?? RULE_Z},
+    ...(o.referencePool ? {referencePool: o.referencePool} : {}),
+    ...(o.targetDefinition ? {targetDefinition: o.targetDefinition} : {}),
     baseline: {
       name: 'flag at random at the same rate',
       precision: rate(o.validation),
     },
     fdr: {q: TRAIN_LIMITS.fdrQ, tests: tried.length, cutoffP: fdr.cutoffP},
     rules: evidence,
-    warnings,
+    mining: {
+      ...(Object.fromEntries(
+        Object.entries(mining).filter(([key]) => key !== 'candidates'),
+      ) as Omit<MiningResult, 'candidates'>),
+      generated: mining.candidates.length,
+      referenceHypotheses: o.additionalCandidates?.length ?? 0,
+      normalized: normalized.size,
+      coverageDistinct: tried.length,
+      dominanceDistinct: keptOrder.length,
+    },
+    warnings: [
+      ...warnings,
+      o.provenance === 'public_reference'
+        ? 'SNAP edited public-reference hypotheses only. Not agency validation or original operational snapshots. Missing financial inputs are not reconstructed from outcomes; no tenant records are included.'
+        : 'SNAP only. Agency-local nominal-dollar features; not CPI-adjusted BGL 2026-dollar thresholds. No public or tenant records are blended.',
+      'Python adaptation uses scikit-learn rather than ranger; engine and float precision differences prevent identical upstream results.',
+      'False-discovery screening uses later validation labels and an estimated base rate. Dependent rules and repeated runs limit any formal FDR guarantee.',
+      'Candidate evaluation is not evidence of error reduction. An independent comparison of operational outcomes is required.',
+    ],
   };
   return {list: {fileSha256: sha, rules}, card};
 }

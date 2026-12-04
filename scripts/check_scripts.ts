@@ -24,6 +24,12 @@ const EXTS = new Set(['.sh', '.py', '.ts', '.mts', '.js', '.mjs']);
 
 /** Helper modules that run only when another program imports them. Each entry says who uses it. */
 const HELPERS: Record<string, string> = {
+  'ml_pipeline/bgl_candidate_mining.py':
+    'executed over private stdin by server/domain/bgl_candidate_mining.ts; not a public CLI or dataset export',
+  'ml_pipeline/export_public_qc.py':
+    'executed as public-data IPC by server/domain/public_qc_reference.ts; the reference builder consumes its rows without logging or retaining them',
+  'ml_pipeline/public_qc_source.py':
+    'imported by build_public_qc.py, export_public_qc.py and the public-reference integrity tests; shared source checksum and archive validation',
   'ml_pipeline/guard.py':
     'imported by the ml-pipeline skill notebooks; copied from the skill, not run on its own',
   'analysis/qc_platform/topology_report.py':

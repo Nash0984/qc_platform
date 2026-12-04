@@ -86,8 +86,8 @@ test('unknown element outcomes are not negative labels and case dollars are not 
   assert.equal(elementLabel(known, '560').errorDollars, 0);
 });
 
-test('every code in the dictionary gets a result row', () => {
-  const m = learnElementRules({
+test('every code in the dictionary gets a result row', async () => {
+  const m = await learnElementRules({
     train: build(M1, 600, 1),
     validation: build(M2, 600, 2),
     provenance: 'seeded',
@@ -97,8 +97,8 @@ test('every code in the dictionary gets a result row', () => {
   assert.equal(m.claimAllowed, false);
 });
 
-test('a code tied to an input gets a rule, and codes with no link are listed as no rule yet', () => {
-  const m = learnElementRules({
+test('a code tied to an input gets a rule, and codes with no link are listed as no rule yet', async () => {
+  const m = await learnElementRules({
     train: build(M1, 600, 1),
     validation: build(M2, 600, 2),
     provenance: 'seeded',

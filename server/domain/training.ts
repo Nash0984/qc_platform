@@ -874,6 +874,16 @@ export class TrainingService {
         current: [curFrom, b.endMonth],
         previous: [prevFrom, shift(b.endMonth, -b.months)],
       },
+      population: {
+        source: 'Cleared QC reviews visible to your role',
+        unit: 'Counted findings, not unique cases',
+        reviews: {
+          current: rows.filter(r => r.sample_month >= curFrom).length,
+          previous: rows.filter(r => r.sample_month < curFrom).length,
+        },
+        limitation:
+          'Descriptive counts only. Review volume and case mix can change. These counts do not measure model accuracy or the effect of training or corrective actions; no uncertainty interval is estimated.',
+      },
       elements: out,
       uncovered: out
         .filter(o => o.current > 0 && o.modules.length === 0)
