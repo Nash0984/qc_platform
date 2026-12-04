@@ -27,6 +27,7 @@ test('coverage reconciles every captured source family and its copies', () => {
   assert.equal(family('ontology')?.records, 463);
   assert.equal(family('workbook_ontology')?.records, 456);
   assert.equal(family('education_credit_rules')?.records, 16);
+  assert.equal(family('federal_eitc_rules')?.records, 20);
   assert.deepEqual(coverage.relations, {
     workbookZ3NormalizedApplicabilityMatches: 131,
     workbookZ3SameIdAndLogic: 531,
@@ -68,6 +69,16 @@ test('the matrix includes every QC jurisdiction for every discovered program', (
     16,
     'source-file rules are available in the package but are not a database installation claim',
   );
+  const eitcFromFiles = coverage.matrix.find(
+    row =>
+      row.program === 'Earned Income Tax Credit' &&
+      row.jurisdiction.id === 'US',
+  );
+  assert.ok(eitcFromFiles);
+  assert.equal(eitcFromFiles.sourceRecords, 33);
+  assert.equal(eitcFromFiles.activeExternalRuleVersions, 20);
+  assert.equal(eitcFromFiles.externalRulesBoundToProgramReview, 16);
+  assert.equal(eitcFromFiles.externalRulesNotBound, 4);
 });
 
 test('installed versions distinguish drafts and expose non-SNAP program review availability', () => {
@@ -112,4 +123,18 @@ test('installed versions distinguish drafts and expose non-SNAP program review a
   assert.ok(sharedTaxCredit);
   assert.equal(sharedTaxCredit.activeRuleVersions, 8);
   assert.equal(sharedTaxCredit.boundToProgramReview, 8);
+  const eitc = coverage.matrix.find(
+    item =>
+      item.program === 'Earned Income Tax Credit' &&
+      item.jurisdiction.id === 'US',
+  );
+  assert.ok(eitc);
+  assert.equal(eitc.sourceRecords, 33);
+  assert.equal(eitc.activeExternalRuleVersions, 0);
+  assert.equal(eitc.externalRulesNotBound, 0);
+  assert.equal(
+    eitc.externalRulesBoundToProgramReview,
+    0,
+    'a source-file candidate is not counted as an installed IRS rule',
+  );
 });

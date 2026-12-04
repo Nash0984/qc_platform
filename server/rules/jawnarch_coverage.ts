@@ -51,7 +51,8 @@ interface CapturedSourceRow {
     | 'workbook_z3'
     | 'ontology'
     | 'workbook_ontology'
-    | 'education_credit_rules';
+    | 'education_credit_rules'
+    | 'federal_eitc_rules';
   sourceKey: string;
   id: string | null;
   program: string | null;
@@ -288,12 +289,30 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
         .update(canonicalJson(rule))
         .digest('hex'),
     }));
+  const federalEitcRows: CapturedSourceRow[] = readRuleFiles()
+    .filter(({file}) => file === 'federal-eitc.json')
+    .map(({rule}) => ({
+      family: 'federal_eitc_rules',
+      sourceKey: `${rule.id}|${rule.effective.from}`,
+      id: rule.id,
+      program: canonicalProgramOf(rule.program).canonicalProgram,
+      sourceProgram: rule.program,
+      jurisdiction: rule.jurisdiction,
+      sourceJurisdiction: rule.jurisdiction,
+      effectiveFrom: rule.effective.from,
+      effectiveTo: rule.effective.to ?? null,
+      logic: canonicalJson(rule.kind === 'parameter' ? rule.value : rule.expr),
+      versionSha256: rule.origin?.versionSha256 ?? createHash('sha256')
+        .update(canonicalJson(rule))
+        .digest('hex'),
+    }));
   const rows = [
     ...registryRows,
     ...z3Rows,
     ...ontologyRows,
     ...workbookOntologyRows,
     ...educationCreditRows,
+    ...federalEitcRows,
   ];
   const registryByPolicy = new Set(registryRows.map(signature));
   const workbookByPolicy = new Set(z3Rows.map(signature));
@@ -343,6 +362,11 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       id: 'education_credit_rules' as const,
       records: educationCreditRows.length,
       occurrences: educationCreditRows.length,
+    },
+    {
+      id: 'federal_eitc_rules' as const,
+      records: federalEitcRows.length,
+      occurrences: federalEitcRows.length,
     },
   ];
   cached = {
@@ -402,6 +426,11 @@ export function buildJawnarchCoverage(
   const installed = ruleRecords.filter(
     rule => rule.origin?.repository === 'Nash0984/jawnarch',
   );
+  const externalActive = ruleRecords.filter(
+    rule =>
+      rule.status === 'active' &&
+      rule.origin?.repository === 'Internal Revenue Service',
+  );
   const programLabel = (value: string) =>
     canonicalProgramOf(value).canonicalProgram.toLowerCase();
   const programs = [
@@ -426,6 +455,11 @@ export function buildJawnarchCoverage(
           programLabel(rule.program) === program.toLowerCase() &&
           rule.jurisdiction.toUpperCase() === jurisdiction.id.toUpperCase(),
       );
+      const activeExternalRows = externalActive.filter(
+        rule =>
+          programLabel(rule.program) === program.toLowerCase() &&
+          rule.jurisdiction.toUpperCase() === jurisdiction.id.toUpperCase(),
+      );
       const snapBindable = activeRows.filter(
         rule =>
           rule.program.toLowerCase() === 'snap' &&
@@ -444,6 +478,18 @@ export function buildJawnarchCoverage(
         rule =>
           (rule.kind === 'test' && rule.unit === 'bool') ||
           referencedByProgramTests.has(rule.id),
+      );
+      const externalReviewRefs = new Set(
+        activeExternalRows
+          .filter(rule => rule.kind === 'test' && rule.unit === 'bool')
+          .flatMap(rule =>
+            (rule.inputs ?? []).filter(input => !input.startsWith('fact:')),
+          ),
+      );
+      const externalProgramReview = activeExternalRows.filter(
+        rule =>
+          (rule.kind === 'test' && rule.unit === 'bool') ||
+          externalReviewRefs.has(rule.id),
       );
       return {
         program,
@@ -472,8 +518,14 @@ export function buildJawnarchCoverage(
           row => row.family === 'workbook_ontology',
         ).length,
         activeRuleVersions: activeRows.length,
+        activeExternalRuleVersions: activeExternalRows.length,
+        externalRulesNotBound: Math.max(
+          0,
+          activeExternalRows.length - externalProgramReview.length,
+        ),
         boundToSnapCase: snapBindable.length,
         boundToProgramReview: programReview.length,
+        externalRulesBoundToProgramReview: externalProgramReview.length,
         workflowStatus:
           activeRows.length === 0
             ? 'not_active'

@@ -1,0 +1,100 @@
+{
+  "source": {
+    "citation": "Internal Revenue Service, Earned Income and Earned Income Tax Credit (EITC) Tables",
+    "url": "https://www.irs.gov/credits-deductions/individuals/earned-income-tax-credit/earned-income-and-earned-income-tax-credit-eitc-tables",
+    "retrievedAt": "2026-12-04",
+    "sourceId": "irs.eitc.tables",
+    "repository": "Internal Revenue Service",
+    "incomeInvestmentScreen": {
+      "id": "federal.eitc.income_and_investment_screen",
+      "title": "EITC income and investment limits",
+      "description": "Checks only the IRS adjusted-gross-income and investment-income limits. It does not decide full EITC eligibility or calculate the credit.",
+      "unit": "bool",
+      "expr": {
+        "op": "and",
+        "args": [
+          {"op": "ge", "args": [{"fact": "qualifyingChildrenCount"}, 0]},
+          {
+            "op": "lt",
+            "args": [
+              {"fact": "adjustedGrossIncomeCents"},
+              {
+                "op": "if",
+                "args": [
+                  {"fact": "marriedFilingJointly"},
+                  {
+                    "op": "lookup",
+                    "table": "federal.eitc.agi_limit.joint",
+                    "key": {"fact": "qualifyingChildrenCount"},
+                    "clamp": 3
+                  },
+                  {
+                    "op": "lookup",
+                    "table": "federal.eitc.agi_limit.nonjoint",
+                    "key": {"fact": "qualifyingChildrenCount"},
+                    "clamp": 3
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "le",
+            "args": [
+              {"fact": "investmentIncomeCents"},
+              {"ref": "federal.eitc.investment_income_limit"}
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:adjustedGrossIncomeCents",
+        "fact:investmentIncomeCents",
+        "fact:qualifyingChildrenCount",
+        "fact:marriedFilingJointly",
+        "federal.eitc.agi_limit.nonjoint",
+        "federal.eitc.agi_limit.joint",
+        "federal.eitc.investment_income_limit"
+      ],
+      "notes": "A threshold screen only. Filing status selection, earned income, qualifying-child tests, age, residency, SSN, and other statutory requirements remain separate."
+    },
+    "years": [
+      {
+        "taxYear": 2023,
+        "investmentIncomeLimitDollars": 11000,
+        "agiLimitDollars": {
+          "nonjoint": [17640, 46560, 52918, 56838],
+          "joint": [24210, 53120, 59478, 63398]
+        },
+        "maximumCreditDollars": [600, 3995, 6604, 7430]
+      },
+      {
+        "taxYear": 2024,
+        "investmentIncomeLimitDollars": 11600,
+        "agiLimitDollars": {
+          "nonjoint": [18591, 49084, 55768, 59899],
+          "joint": [25511, 56004, 62688, 66819]
+        },
+        "maximumCreditDollars": [632, 4213, 6960, 7830]
+      },
+      {
+        "taxYear": 2025,
+        "investmentIncomeLimitDollars": 11950,
+        "agiLimitDollars": {
+          "nonjoint": [19104, 50434, 57310, 61555],
+          "joint": [26214, 57554, 64430, 68675]
+        },
+        "maximumCreditDollars": [649, 4328, 7152, 8046]
+      },
+      {
+        "taxYear": 2026,
+        "investmentIncomeLimitDollars": 12200,
+        "agiLimitDollars": {
+          "nonjoint": [19540, 51593, 58629, 62974],
+          "joint": [26820, 58863, 65899, 70244]
+        },
+        "maximumCreditDollars": [664, 4427, 7316, 8231]
+      }
+    ]
+  }
+}
