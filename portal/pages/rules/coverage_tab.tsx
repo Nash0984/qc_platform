@@ -78,8 +78,11 @@ interface JawnarchCoverageRow {
   ontologyRows: number;
   workbookOntologyRows: number;
   activeRuleVersions: number;
+  activeExternalRuleVersions: number;
+  externalRulesNotBound: number;
   boundToSnapCase: number;
   boundToProgramReview: number;
+  externalRulesBoundToProgramReview: number;
   workflowStatus: string;
 }
 
@@ -379,6 +382,9 @@ export function CoverageTab() {
                           Active here
                         </th>
                         <th scope="col" className="px-2 py-2">
+                          IRS rules
+                        </th>
+                        <th scope="col" className="px-2 py-2">
                           Case binding
                         </th>
                       </tr>
@@ -411,6 +417,12 @@ export function CoverageTab() {
                           </td>
                           <td className="px-2 py-2">
                             {row.activeRuleVersions}
+                          </td>
+                          <td className="px-2 py-2">
+                            {row.activeExternalRuleVersions} active ·{' '}
+                            {row.externalRulesBoundToProgramReview} review-bound
+                            {' · '}
+                            {row.externalRulesNotBound} not bound
                           </td>
                           <td className="px-2 py-2">
                             {row.workflowStatus.replaceAll('_', ' ')}

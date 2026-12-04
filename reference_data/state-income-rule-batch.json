@@ -1,0 +1,19 @@
+{
+  "sources": [
+    {
+      "path": "portal/assets/georgia-peachcare-renewal-income.json",
+      "activation": "draft",
+      "reason": "The source dates identify the checked edition, not when Georgia first adopted the standard."
+    },
+    {
+      "path": "portal/assets/minnesota-chip-fcep-renewal-income.json",
+      "activation": "draft",
+      "reason": "The source dates identify the checked edition, not when Minnesota first adopted the standard."
+    },
+    {
+      "path": "portal/assets/minnesota-medicaid-renewal-income.json",
+      "activation": "active",
+      "reason": "The cited MA income guideline edition provides an explicit July 2026 through June 2027 applicability period."
+    }
+  ]
+}

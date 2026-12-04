@@ -1,0 +1,30 @@
+{
+  "kind": "test",
+  "unit": "bool",
+  "description": "Compares an already verified program-group income percentage with that group's sourced ceiling. This is not a full eligibility decision.",
+  "expr": {
+    "op": "or",
+    "args": [
+      {
+        "op": "ne",
+        "args": [
+          {"fact": "verifiedCoverageGroupCode"},
+          "{{GROUP_CODE}}"
+        ]
+      },
+      {
+        "op": "le",
+        "args": [
+          {"fact": "countableIncomePercentOfFPL"},
+          {"ref": "{{LIMIT_RULE_ID}}"}
+        ]
+      }
+    ]
+  },
+  "inputs": [
+    "fact:verifiedCoverageGroupCode",
+    "fact:countableIncomePercentOfFPL",
+    "{{LIMIT_RULE_ID}}"
+  ],
+  "notes": "Applies only when the reviewer has established the named coverage group and verified the countable income percentage using that program's applicable disregards and income period."
+}
