@@ -1,0 +1,405 @@
+/**
+ * Algorithmic Transparency Registry — Verification Rule 15
+ * JAWN v10.6.0 Federal Standard
+ *
+ * Provides a machine-readable inventory of every AI model, Z3 rule set, and
+ * compliance tier active in this deployment. Required for responsible-AI
+ * governance disclosures under EO 13960 and Beeck Center IEE guidance.
+ *
+ * GET /api/transparency/registry  — public, no auth required
+ */
+import { Router, Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { createLogger } from '../shared/logger.service';
+import {
+  getVerifiedFormalRulesList,
+  getOntologyTermCount,
+} from '../../engine/policy/ontologies/ontologyMatcher.service';
+import { getEnv } from '../infrastructure/envConfig.service';
+import { db } from '../db';
+import { hybridGatewayAuditLogs } from '../../quality-control/prediction/schema/ai.schema';
+import { eq, and, gte, sql } from 'drizzle-orm';
+import { plainLanguageComplianceService } from '../../compliance/notices/plainLanguageCompliance.service';
+
+const routeLogger = createLogger('transparency');
+const router = Router();
+
+const AI_MODULE_REGISTRY = [
+  {
+    moduleId: 'gemini-2.5-flash-neural',
+    displayName: 'Google Gemini 2.5 Flash — Neural Layer',
+    role: 'natural_language_understanding',
+    decisionAuthority: 'ADVISORY_ONLY',
+    description:
+      'Converts statutory text and case narratives into structured facts. NEVER the final decision-maker.',
+    auditRef: 'JAWN-AI-001',
+    govFramework: 'EO 13960 §5(b) — Inventory of AI Use Cases',
+  },
+  {
+    moduleId: 'z3-smt-symbolic',
+    displayName: 'Microsoft Z3 Theorem Prover — Symbolic Layer',
+    role: 'formal_verification',
+    decisionAuthority: 'AUTHORITATIVE',
+    description:
+      'Performs legally grounded eligibility determinations via Z3.Int SMT-LIB2 assertions. Produces a cryptographic proof trail stored in case_assertions.',
+    auditRef: 'JAWN-AI-002',
+    govFramework: '7 CFR 273 — Deterministic calculation mandate',
+  },
+  {
+    moduleId: 'aive-llm-judge',
+    displayName: 'AIVE — LLM-as-Judge Accuracy Gate',
+    role: 'output_validation',
+    decisionAuthority: 'QUALITY_GATE',
+    description:
+      'Runs ground-truth test cases against live output. Enforces ≥95% accuracy threshold per Beeck Center IEE guidance. Fires critical alerts below threshold.',
+    auditRef: 'JAWN-AI-003',
+    govFramework: 'Beeck Center IEE §4.3 — Accuracy Validation',
+  },
+  {
+    moduleId: 'jawn-benefit-calc-guardrail',
+    displayName:
+      'JAWN Benefit Calculation Engine — In-Process Guardrail Cross-Validator',
+    role: 'cross_validation',
+    decisionAuthority: 'ADVISORY_ONLY',
+    description:
+      'Provides a second-opinion benefit estimate using the jawn_main-native jawn_benefit_calculation_engine (in-process, controlled by jawn_use_internal_calculator). Discrepancies surface to eligibility worker for HITL review. Non-binding; no external API calls.',
+    auditRef: 'JAWN-AI-004',
+    govFramework: 'NIST AI RMF — Govern 1.1 Human Oversight',
+  },
+  {
+    moduleId: 'rule-extraction-directed-symbolic',
+    displayName: 'Rule Extraction — Directed Symbolic Prompting',
+    role: 'policy_codification',
+    decisionAuthority: 'DRAFT_ONLY',
+    description:
+      'Converts statutory text to Z3 SMT-LIB2 draft logic using a legal ontology. All output is human-reviewed before activation in formalRules table.',
+    auditRef: 'JAWN-AI-005',
+    govFramework: 'M-25-21/M-25-22 (April 2025, supersedes M-24-10 March 2024)',
+  },
+];
+
+const COMPLIANCE_TIERS = [
+  {
+    tier: 1,
+    name: 'Federal Statutory Floor',
+    citations: ['7 CFR 273', '42 USC 1396a', '45 CFR 260'],
+    status: 'ACTIVE',
+  },
+  {
+    tier: 2,
+    name: 'FNS QC Regulatory Standards',
+    citations: ['7 CFR 275', 'FNS Handbook 310'],
+    status: 'ACTIVE',
+  },
+  {
+    tier: 3,
+    name: 'CMS MAGI Medicaid',
+    citations: ['42 CFR 435.911', 'ACA §2001'],
+    status: 'ACTIVE',
+  },
+  {
+    tier: 4,
+    name: 'Due Process — Adverse Action Notices',
+    citations: ['7 CFR 273.13', '7 CFR 273.15'],
+    status: 'ACTIVE',
+  },
+  {
+    tier: 5,
+    name: 'Responsible AI Governance',
+    citations: [
+      'EO 13960',
+      'NIST AI RMF',
+      'Beeck Center IEE',
+      'M-25-21/M-25-22 (April 2025, supersedes M-24-10 March 2024)',
+    ],
+    status: 'ACTIVE',
+  },
+];
+
+/** @apiDoc {"title":"List Registry","auth":"none","description":"Returns a list of registry records in the Other domain. No authentication required."} */
+router.get(
+  '/registry',
+  asyncHandler(async (_req: Request, res: Response): Promise<unknown> => {
+    let activeZ3Rules: Array<{
+      id: string;
+      ruleName: string;
+      programCode: string;
+      jurisdictionCode: string | null;
+      statutoryCitation: string | null;
+      z3LogicPreview: string;
+      validatedAt: Date | null;
+    }> = [];
+
+    try {
+      const rawRules = await getVerifiedFormalRulesList();
+      activeZ3Rules = rawRules.map((r) => ({
+        id: String(r.id),
+        ruleName: String(r.ruleName),
+        programCode: String(r.programCode),
+        jurisdictionCode:
+          r.jurisdictionCode == null ? null : String(r.jurisdictionCode),
+        statutoryCitation:
+          r.statutoryCitation == null ? null : String(r.statutoryCitation),
+        z3LogicPreview: r.z3Logic == null ? '' : String(r.z3Logic),
+        validatedAt:
+          r.validatedAt instanceof Date
+            ? r.validatedAt
+            : r.validatedAt
+              ? new Date(String(r.validatedAt))
+              : null,
+      }));
+    } catch (_e) {
+      activeZ3Rules = [];
+    }
+
+    let activeOntologyTermCount = 0;
+    try {
+      activeOntologyTermCount = await getOntologyTermCount();
+    } catch (auditErr) {
+      routeLogger.warn('audit log write failed (non-fatal)', {
+        err: String(auditErr),
+      });
+    }
+
+    return res.json({
+      registryVersion: '1.0.0',
+      platformVersion: getEnv().npm_package_version ?? '10.6.0',
+      generatedAt: new Date().toISOString(),
+      aiModules: AI_MODULE_REGISTRY,
+      complianceTiers: COMPLIANCE_TIERS,
+      activeZ3Rules,
+      activeOntologyTermCount,
+      designPrinciple:
+        'Neural Layer extracts facts. Symbolic Layer (Z3) formally verifies. Human eligibility worker finalizes all determinations.',
+      contactEmail: 'ai-transparency@jawnplatform.gov',
+    });
+  }),
+);
+
+/**
+ * GET /api/transparency/consistency-stats
+ *
+ * Returns aggregate counts of CONSISTENCY_VIOLATION events by program and
+ * time period. No PII — counts only. Backed by hybrid_gateway_audit_logs
+ * where operation_type = 'consistency_violation'.
+ *
+ * Public, no auth required (aggregate only — no case-level data).
+ */
+/** @apiDoc {"title":"List Consistency Stats","auth":"none","description":"Returns a list of consistency stats records in the Other domain. No authentication required."} */
+router.get(
+  '/consistency-stats',
+  asyncHandler(async (req: Request, res: Response) => {
+    const days = Math.min(
+      parseInt(String(req.query.days ?? '30'), 10) || 30,
+      365,
+    );
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    let rows: Array<{ programCode: string; count: number }> = [];
+    let totalViolations = 0;
+
+    try {
+      const raw = await db
+        .select({
+          programCode: hybridGatewayAuditLogs.programCode,
+          count: sql<number>`cast(count(*) as int)`,
+        })
+        .from(hybridGatewayAuditLogs)
+        .where(
+          and(
+            eq(hybridGatewayAuditLogs.operationType, 'consistency_violation'),
+            gte(hybridGatewayAuditLogs.createdAt, since),
+          ),
+        )
+        .groupBy(hybridGatewayAuditLogs.programCode);
+
+      rows = raw.map((r) => ({
+        programCode: r.programCode,
+        count: Number(r.count),
+      }));
+      totalViolations = rows.reduce((sum, r) => sum + r.count, 0);
+    } catch (_e) {
+      rows = [];
+    }
+
+    return res.json({
+      windowDays: days,
+      since: since.toISOString(),
+      totalViolations,
+      byProgram: rows,
+      description:
+        'Aggregate counts of neural-symbolic consistency violations detected by the hybrid gateway. ' +
+        'A violation occurs when the neural/RAG explanation contradicts the Z3 symbolic solver ruling ' +
+        '(arXiv:2512.12109v2 §2.7). No PII included.',
+    });
+  }),
+);
+
+/**
+ * GET /api/transparency/model-cards
+ *
+ * Public, no-auth simplified summary of all NIST AI RMF model cards.
+ * Full technical detail available at GET /api/ml/model-cards (supervisor auth).
+ * Mandatory public disclosure per EO 13960 §5(b) and OMB M-24-10.
+ */
+/** @apiDoc {"title":"List Model Cards","auth":"none","description":"Returns a list of model cards records in the Other domain. No authentication required."} */
+router.get(
+  '/model-cards',
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.json({
+      documentVersion: '1.0',
+      generatedAt: new Date().toISOString(),
+      standardsReference: ['NIST AI RMF 1.0', 'OMB M-24-10', 'EO 13960 §5(b)'],
+      fullDocumentation: 'In-product model-card registry',
+      note: 'Simplified public summary. Full technical cards available to authorized staff at GET /api/ml/model-cards.',
+      models: [
+        {
+          modelId: 'feature_engineering_v1',
+          type: 'pipeline',
+          purpose:
+            'Feature extraction — produces structured case feature vectors for downstream ML models.',
+          ombClassification: 'infrastructure',
+          rightsImpacting: false,
+          hitlRequired: false,
+          prohibitedUses: [
+            'Must not assign eligibility status directly.',
+            'Feature vectors must not be shared with third parties.',
+          ],
+        },
+        {
+          modelId: 'churn_disenrollment_v1',
+          type: 'logistic_regression',
+          purpose:
+            'Predict probability that an active case will fail to renew — used to prioritize proactive outreach only.',
+          ombClassification: 'rights-impacting',
+          rightsImpacting: true,
+          hitlRequired: true,
+          hitlNote:
+            'Score is advisory only. No automated action is triggered. EligibilityWorker decides all outreach actions.',
+          prohibitedUses: [
+            'Must not be used to increase verification requirements for any household.',
+            'Must not be used to reduce benefit amounts or shorten certification periods.',
+            'Must not be used as evidence in a fair hearing or adverse action.',
+            'Score purpose is to INCREASE eligibility worker outreach, never to restrict benefit access.',
+          ],
+          regulatoryBasis: ['7 CFR 273.2(j)', '7 CFR 273.14'],
+        },
+        {
+          modelId: 'churn_recidivism_v1',
+          type: 'logistic_regression',
+          purpose:
+            'Predict probability that a recently denied or closed case will reapply within 90 days — used to prioritize re-enrollment support.',
+          ombClassification: 'rights-impacting',
+          rightsImpacting: true,
+          hitlRequired: true,
+          hitlNote:
+            'High reapplication probability should prompt re-enrollment support, not gatekeeping.',
+          prohibitedUses: [
+            "Must not flag households as 'frequent reapplicants' for enhanced scrutiny.",
+            'Must not reduce processing priority of reapplications.',
+            'Score purpose is to INCREASE re-enrollment support, never to restrict access.',
+          ],
+          regulatoryBasis: ['7 CFR 273.2(j)', '7 CFR 273.2(c)'],
+        },
+        {
+          modelId: 'caseload_forecast_v1',
+          type: 'exponential_smoothing',
+          purpose:
+            'Forecast daily case submission volume for agency capacity planning and staffing.',
+          ombClassification: 'neither',
+          rightsImpacting: false,
+          hitlRequired: false,
+          prohibitedUses: [
+            'Must not set individual case processing SLA targets.',
+            'Uncertainty intervals must be communicated alongside point estimates.',
+          ],
+        },
+        {
+          modelId: 'error_rate_forecast_v1',
+          type: 'exponential_smoothing',
+          purpose:
+            'Forecast SNAP payment error rate for QC planning and federal reporting preparation.',
+          ombClassification: 'neither',
+          rightsImpacting: false,
+          hitlRequired: false,
+          prohibitedUses: [
+            'Must not set individual eligibility worker performance targets.',
+            'Forecast error rate must not trigger individual staff actions without human review.',
+          ],
+        },
+        {
+          modelId: 'backlog_forecast_v1',
+          type: 'exponential_smoothing',
+          purpose:
+            'Forecast number of pending cases for staffing and capacity planning.',
+          ombClassification: 'neither',
+          rightsImpacting: false,
+          hitlRequired: false,
+          prohibitedUses: [
+            'Must not be used to set individual case processing deadlines.',
+          ],
+        },
+        {
+          modelId: 'snap_error_v1_md_2017_2023',
+          type: 'regression_tree',
+          purpose:
+            'Estimate SNAP payment error risk for QC case selection — used to allocate pre-issuance review resources. MARYLAND ONLY.',
+          ombClassification: 'rights-adjacent',
+          rightsImpacting: false,
+          hitlRequired: true,
+          hitlNote:
+            'High-risk predictions flag case for QC review by a human eligibility-worker. Model does not modify benefit amounts or generate adverse notices.',
+          prohibitedUses: [
+            'Must not be applied to non-Maryland cases.',
+            'Predicted error amount must not be used to automatically reduce benefit issuance.',
+            'County FIPS risk bands must not be used to apply differential verification requirements to individual households.',
+            'Must not be used as grounds for a fraud referral without independent eligibility worker review.',
+          ],
+          regulatoryBasis: ['7 CFR 275', '7 CFR 275.3', 'FNS Handbook 310'],
+          geographicRestriction: 'Maryland only — FIPS codes 24xxx',
+        },
+      ],
+    });
+  }),
+);
+
+/**
+ * GET /api/transparency/plain-language-badge
+ *
+ * Public, no-auth summary of the latest plain-language readability audit.
+ * Returns the aggregate compliance rate and average Flesch-Kincaid grade level
+ * so the public transparency page can display a "Plain Language" badge when the
+ * platform meets its Grade 6 plain-language standard.
+ */
+/** @apiDoc {"title":"Plain Language Badge","auth":"none","description":"Returns aggregate plain-language readability audit results for the public badge on the transparency page. No authentication required."} */
+router.get(
+  '/plain-language-badge',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const summary = await plainLanguageComplianceService.getSummary('us');
+      const passes =
+        summary.totalAudits > 0 &&
+        summary.avgGradeLevel > 0 &&
+        summary.avgGradeLevel <= summary.targetGradeLevel;
+      return res.json({
+        passes,
+        avgGradeLevel: summary.avgGradeLevel,
+        targetGradeLevel: summary.targetGradeLevel,
+        complianceRate: summary.complianceRate,
+        totalAudits: summary.totalAudits,
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (_e) {
+      return res.json({
+        passes: false,
+        avgGradeLevel: null,
+        targetGradeLevel: 6,
+        complianceRate: 0,
+        totalAudits: 0,
+        generatedAt: new Date().toISOString(),
+      });
+    }
+  }),
+);
+
+export default router;

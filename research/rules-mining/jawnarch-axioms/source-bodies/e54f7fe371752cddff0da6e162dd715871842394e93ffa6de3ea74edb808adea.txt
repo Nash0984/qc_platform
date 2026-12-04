@@ -1,0 +1,71 @@
+import { asc, eq, gt } from 'drizzle-orm';
+import { householdProfiles } from '../../cases/determinations/schema/household.schema';
+import { BaseRepository } from '../shared/base.repository';
+import { db } from '../db';
+
+export class HouseholdProfilesRepository extends BaseRepository<
+  typeof householdProfiles
+> {
+  constructor() {
+    super(householdProfiles);
+  }
+
+  async findByUser(
+    userId: string,
+  ): Promise<(typeof householdProfiles.$inferSelect)[]> {
+    return this.findMany([eq(householdProfiles.userId, userId)]);
+  }
+
+  async findById(
+    id: string,
+  ): Promise<typeof householdProfiles.$inferSelect | null> {
+    return this.findOne([eq(householdProfiles.id, id)]);
+  }
+
+  /** Hard ceiling applied inside the repository regardless of caller input. */
+  static readonly MAX_PAGE_SIZE = 200;
+
+  /**
+   * Paginated list with deterministic ordering.
+   * Limit is clamped to 1–200 to prevent unbounded queries.
+   * Supports both cursor-based and offset-based pagination.
+   *
+   * Cursor mode: pass `cursor` (the last seen household ID from the previous page).
+   *   Results begin strictly after that ID. `offset` is ignored when `cursor` is provided.
+   *
+   * Offset mode: pass `offset` (number of rows to skip). Used for backward compatibility.
+   *
+   * Callers should request limit+1 rows and check length to determine hasMore;
+   * the nextOffset arithmetic lives in the calling layer.
+   */
+  async findManyPaginated(
+    limit: number,
+    offset: number,
+    cursor?: string,
+  ): Promise<(typeof householdProfiles.$inferSelect)[]> {
+    const safeLimit = Math.min(
+      Math.max(1, limit),
+      HouseholdProfilesRepository.MAX_PAGE_SIZE,
+    );
+    const callerFilters = cursor ? [gt(householdProfiles.id, cursor)] : [];
+    const where = this.withScope(callerFilters);
+
+    const query = db
+      .select()
+      .from(householdProfiles)
+      .orderBy(asc(householdProfiles.id))
+      .limit(safeLimit);
+
+    if (cursor) {
+      const rows = where ? await query.where(where) : await query;
+      return rows as (typeof householdProfiles.$inferSelect)[];
+    }
+
+    const safeOffset = Math.max(0, offset);
+    const offsetQuery = query.offset(safeOffset);
+    const rows = where ? await offsetQuery.where(where) : await offsetQuery;
+    return rows as (typeof householdProfiles.$inferSelect)[];
+  }
+}
+
+export const householdProfilesRepository = new HouseholdProfilesRepository();

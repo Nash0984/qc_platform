@@ -1,0 +1,451 @@
+// server/domain/machineLearningAndRisk/riskLogic.service.ts
+// BC-05: MachineLearningAndRisk — Weighted Heuristic & Historic Pattern Risk Engine
+// Enhanced with ALL 22 FNS-380 Error Categories (E01-E22) per FNS Handbook 310 QC requirements.
+//
+// FNS 310 deterministic rule taxonomy (detectFNS310RiskFlags, calculateComprehensiveRisk,
+// getFNS310Summary, FNS310ErrorCode, FNS310RiskFlag) has been extracted to:
+//   @domain/policyAndRules/rules/snapQualityControlRules.service  (BC-02)
+//
+// This file retains: probabilistic scoring, DB-backed heuristics, and historic
+// pattern analysis. FNS310 types are re-exported from snapQualityControlRules for
+// backward-compatible consumers.
+
+import { db } from '../../../api/db';
+import { incomeRecords } from '../../../programs/snap/schema/benefits.schema';
+import { noticeLogs } from '../../../communications/notices/schema/outreach.schema';
+import { transactionLogs } from '../schema/ai.schema';
+import { eq } from 'drizzle-orm';
+import { getJurisdictionProfile } from '../../../api/config/riskProfiles.ts';
+import {
+  calculateComprehensiveRisk as _calculateComprehensiveRisk,
+  type FNS310RiskFlag,
+} from '../../../engine/policy/rules/snapQualityControlRules.service';
+
+// ============================================================================
+// TYPES
+// ============================================================================
+
+interface RiskProfile {
+  score: number;
+  factors: string[];
+  fns310Flags?: FNS310RiskFlag[];
+}
+
+/**
+ * Bridge type: shared between BC-05 (riskLogic) and BC-02 (snapQualityControlRules).
+ * Anchored here; imported by snapQualityControlRules.service.ts.
+ * Will be moved to shared kernel on full domain migration.
+ */
+export interface CaseRiskData {
+  jurisdiction: string;
+  earnedIncome: number;
+  unearnedIncome?: number;
+  benefitAmount?: number;
+  hasShelterDocs: boolean;
+  shelterCost: number | null;
+  uploadDate: Date;
+  householdSize?: number;
+  hasAlienMembers?: boolean;
+  hasStudentMembers?: boolean;
+  hasABAWDMembers?: boolean;
+  abawdMonthsUsed?: number;
+  resourcesTotal?: number;
+  ssnVerified?: boolean;
+  residencyVerified?: boolean;
+  workRegistered?: boolean;
+  hasElderlyOrDisabled?: boolean;
+}
+
+// ============================================================================
+// BC-05 FUNCTIONS: PROBABILISTIC HEURISTIC RISK SCORING
+// ============================================================================
+
+/**
+ * JAWN Config-Driven Risk Factor Calculator v9.0.0
+ * Uses JURISDICTION_RULES from config — NO hard-coded state logic.
+ * Designed for batch processing without database dependencies.
+ */
+export function calculateRiskFactors(caseData: CaseRiskData): string[] {
+  const risks: string[] = [];
+  const profile = getJurisdictionProfile(caseData.jurisdiction);
+
+  if (
+    profile.highEarnerThreshold > 0 &&
+    caseData.earnedIncome > profile.highEarnerThreshold
+  ) {
+    risks.push(`RISK_${caseData.jurisdiction}_HIGH_EARNER`);
+  }
+
+  if (
+    profile.shelterCheckRequired &&
+    caseData.hasShelterDocs &&
+    (caseData.shelterCost === 0 || caseData.shelterCost === null)
+  ) {
+    risks.push(`RISK_${caseData.jurisdiction}_SHELTER_DISCREPANCY`);
+  }
+
+  const daysOld =
+    (new Date().getTime() - new Date(caseData.uploadDate).getTime()) /
+    (1000 * 3600 * 24);
+  if (daysOld > profile.latencyDaysLimit) {
+    risks.push('RISK_LATENCY_STALE_DATA');
+  }
+
+  return risks;
+}
+
+/**
+ * calculateComprehensiveRisk — delegates to BC-02 fns310PolicyRules.service.
+ * Legacy signature preserved; legacyFactors are computed here and passed through.
+ */
+export function calculateComprehensiveRisk(caseData: CaseRiskData): {
+  score: number;
+  factors: string[];
+  fns310Flags: FNS310RiskFlag[];
+  highPriorityErrorScore: number;
+  allErrorsScore: number;
+} {
+  const legacyFactors = calculateRiskFactors(caseData);
+  return _calculateComprehensiveRisk(caseData, legacyFactors);
+}
+
+/**
+ * JAWN Heuristic Risk Engine v9.0.0
+ * Converts data discrepancies into a numeric Risk Score (0-100).
+ *
+ * Rules:
+ *   Rule A: Income Discrepancy (45pts)
+ *   Rule B: Procedural Compliance (30pts)
+ *   Rule C: Agency Latency (15pts)
+ *   Rule D: Velocity Pattern (10pts)
+ */
+export async function calculateCaseRisk(caseId: number): Promise<RiskProfile> {
+  let score = 0;
+  const factors: string[] = [];
+
+  const incomes = await db
+    .select()
+    .from(incomeRecords)
+    .where(eq(incomeRecords.caseId, caseId));
+  const notices = await db
+    .select()
+    .from(noticeLogs)
+    .where(eq(noticeLogs.caseId, caseId));
+  const latency = await db
+    .select()
+    .from(transactionLogs)
+    .where(eq(transactionLogs.caseId, caseId));
+
+  const discrepantRecord = incomes.find((r) => r.isDiscrepant === true);
+  if (discrepantRecord) {
+    score += 45;
+    factors.push('CRITICAL: Verified Income disagrees with Self-Report (>10%)');
+  }
+
+  if (notices.length === 0 && (incomes.length > 0 || latency.length > 0)) {
+    score += 30;
+    factors.push('WARNING: Case active but no procedural notices sent');
+  }
+
+  const slowTransaction = latency.find((t) => t.latencyFlag === true);
+  if (slowTransaction) {
+    score += 15;
+    factors.push('FLAG: Processing delays detected (>10 days)');
+  }
+
+  if (incomes.length > 3) {
+    score += 10;
+    factors.push('Pattern: High velocity of income updates');
+  }
+
+  return { score: Math.min(score, 100), factors };
+}
+
+// ============================================================================
+// PROGRAMMATIC ERROR RISK SCORER  (M5 — Task 49)
+// Internal heuristic only. It is not a federal threshold and cannot block action.
+// Pure TypeScript — zero DB imports; safe for synchronous hot-path use.
+// ============================================================================
+
+export interface ProgrammaticErrorRiskResult {
+  /** Composite PER risk score, 0.0 – 1.0 */
+  score: number;
+  /** Ordered list of activated decision strata */
+  pathway: string[];
+  /** 'low' | 'elevated' | 'high' | 'critical' */
+  riskBand: string;
+}
+
+/**
+ * ProgrammaticErrorRiskScorer
+ *
+ * Applies three federally-grounded decision strata:
+ *   Stratum A — Income Variance (7 CFR 273.10(c)) — weight 0.45
+ *   Stratum B — Household Composition complexity (7 CFR 273.1) — weight 0.30
+ *   Stratum C — Shelter-Cost Plausibility (7 CFR 273.9(d)) — weight 0.25
+ *
+ * Score is an unapproved manual-review candidate signal only.
+ */
+class ProgrammaticErrorRiskScorer {
+  private readonly WEIGHT_INCOME = 0.45;
+  private readonly WEIGHT_HOUSEHOLD = 0.3;
+  private readonly WEIGHT_SHELTER = 0.25;
+
+  /** National FNS QC median household size (FY2023 QC Data Reference). */
+  private readonly MEDIAN_HOUSEHOLD_SIZE = 2.4;
+
+  score(data: CaseRiskData): ProgrammaticErrorRiskResult {
+    const pathway: string[] = [];
+    let incomeScore = 0;
+    let householdScore = 0;
+    let shelterScore = 0;
+
+    // ── Stratum A: Income Variance ───────────────────────────────────────────
+    const totalIncome = (data.earnedIncome ?? 0) + (data.unearnedIncome ?? 0);
+    if (
+      totalIncome > 0 &&
+      data.benefitAmount != null &&
+      data.benefitAmount > 0
+    ) {
+      // Income-to-benefit ratio outside 30-pct expected band signals variance
+      const expectedBandMin = totalIncome * 0.2;
+      const expectedBandMax = totalIncome * 1.5;
+      if (
+        data.benefitAmount < expectedBandMin ||
+        data.benefitAmount > expectedBandMax
+      ) {
+        incomeScore = 1.0;
+        pathway.push(
+          'STRATUM_A: income-to-benefit ratio outside expected band (7 CFR 273.10(c))',
+        );
+      } else if (data.earnedIncome > 2500) {
+        // High earner with shelter docs absent — elevated variance risk
+        incomeScore = 0.6;
+        pathway.push(
+          'STRATUM_A: high earned income — elevated verification required',
+        );
+      } else {
+        incomeScore = 0.2;
+      }
+    } else if (
+      totalIncome === 0 &&
+      data.benefitAmount != null &&
+      data.benefitAmount > 0
+    ) {
+      // Zero income — full benefit — plausible but warrants stratum flag
+      incomeScore = 0.4;
+      pathway.push(
+        'STRATUM_A: zero reported income with active benefit — verify self-declaration',
+      );
+    }
+
+    // ── Stratum B: Household Composition Complexity ───────────────────────────
+    const hhSize = data.householdSize ?? 1;
+    const compositionFlags =
+      (data.hasAlienMembers ? 1 : 0) +
+      (data.hasStudentMembers ? 1 : 0) +
+      (data.hasABAWDMembers ? 1 : 0);
+
+    if (hhSize > this.MEDIAN_HOUSEHOLD_SIZE * 2) {
+      householdScore = 1.0;
+      pathway.push(
+        `STRATUM_B: large household (${hhSize} members) — composition error probability elevated (7 CFR 273.1)`,
+      );
+    } else if (compositionFlags >= 2) {
+      householdScore = 0.75;
+      pathway.push(
+        `STRATUM_B: ${compositionFlags} special-category household members — multi-rule interaction risk`,
+      );
+    } else if (compositionFlags === 1) {
+      householdScore = 0.4;
+      pathway.push(
+        'STRATUM_B: one special-category household member — standard enhanced verification',
+      );
+    } else if (hhSize > this.MEDIAN_HOUSEHOLD_SIZE) {
+      householdScore = 0.2;
+    }
+
+    // ── Stratum C: Shelter-Cost Plausibility ──────────────────────────────────
+    if (data.hasShelterDocs) {
+      if (data.shelterCost === null || data.shelterCost === 0) {
+        shelterScore = 0.9;
+        pathway.push(
+          'STRATUM_C: shelter docs declared but shelter cost is zero — plausibility failure (7 CFR 273.9(d))',
+        );
+      } else if (data.shelterCost > 3000) {
+        shelterScore = 0.6;
+        pathway.push(
+          'STRATUM_C: shelter cost > $3,000/mo — exceeds FY2023 state median, requires third-party verification',
+        );
+      } else if (data.shelterCost > 1200) {
+        shelterScore = 0.3;
+      }
+    } else if (
+      !data.hasShelterDocs &&
+      data.shelterCost != null &&
+      data.shelterCost > 0
+    ) {
+      shelterScore = 0.7;
+      pathway.push(
+        'STRATUM_C: shelter cost declared without supporting documentation',
+      );
+    }
+
+    const compositeScore = Math.min(
+      1.0,
+      incomeScore * this.WEIGHT_INCOME +
+        householdScore * this.WEIGHT_HOUSEHOLD +
+        shelterScore * this.WEIGHT_SHELTER,
+    );
+
+    let riskBand: string;
+    if (compositeScore >= 0.75) riskBand = 'critical';
+    else if (compositeScore >= 0.65) riskBand = 'high';
+    else if (compositeScore >= 0.35) riskBand = 'elevated';
+    else riskBand = 'low';
+
+    return {
+      score: Math.round(compositeScore * 1000) / 1000,
+      pathway,
+      riskBand,
+    };
+  }
+}
+
+export const programmaticErrorRiskScorer = new ProgrammaticErrorRiskScorer();
+
+// ============================================================================
+// RISK SCORE EXPLAINABILITY  (M4 — Task 4)
+// ============================================================================
+
+/**
+ * A named risk factor with its point contribution and percentage of total score.
+ *
+ * Field naming follows the M4 dashboard contract:
+ *   factor       — human-readable factor name
+ *   value        — points actually earned by this case (0 or `weight`)
+ *   weight       — maximum possible points for this rule
+ *   contribution — percentage of total capped score (0-100)
+ *   description  — plain-language explanation
+ *   cfr          — controlling regulatory citation
+ */
+interface RiskFactor {
+  factor: string;
+  value: number;
+  weight: number;
+  contribution: number;
+  description: string;
+  cfr?: string;
+}
+
+/**
+ * explainRiskScore(caseId)
+ *
+ * Breaks down the Rule A/B/C/D scores from calculateCaseRisk() into named
+ * factors with percentage contributions, sorted by descending contribution.
+ *
+ * Rule weights:
+ *   Rule A — Income Discrepancy     45 pts
+ *   Rule B — Procedural Compliance  30 pts
+ *   Rule C — Agency Latency         15 pts
+ *   Rule D — Velocity Pattern       10 pts
+ *
+ * Returns an empty array if the case has no risk signals.
+ */
+export async function explainRiskScore(caseId: number): Promise<{
+  caseId: number;
+  totalScore: number;
+  riskBand: 'low' | 'medium' | 'high' | 'critical';
+  factors: RiskFactor[];
+  computedAt: string;
+}> {
+  const incomes = await db
+    .select()
+    .from(incomeRecords)
+    .where(eq(incomeRecords.caseId, caseId));
+  const notices = await db
+    .select()
+    .from(noticeLogs)
+    .where(eq(noticeLogs.caseId, caseId));
+  const latency = await db
+    .select()
+    .from(transactionLogs)
+    .where(eq(transactionLogs.caseId, caseId));
+
+  const contributions: RiskFactor[] = [];
+  let totalScore = 0;
+
+  const discrepantRecord = incomes.find((r) => r.isDiscrepant === true);
+  if (discrepantRecord) {
+    totalScore += 45;
+    contributions.push({
+      factor: 'Income Discrepancy',
+      value: 45,
+      weight: 45,
+      contribution: 0,
+      description: 'Verified income disagrees with self-report by >10%.',
+      cfr: '7 CFR 273.10(c)',
+    });
+  }
+
+  if (notices.length === 0 && (incomes.length > 0 || latency.length > 0)) {
+    totalScore += 30;
+    contributions.push({
+      factor: 'Procedural Compliance Gap',
+      value: 30,
+      weight: 30,
+      contribution: 0,
+      description: 'Case is active but no procedural notices have been sent.',
+      cfr: '7 CFR 273.13',
+    });
+  }
+
+  const slowTransaction = latency.find((t) => t.latencyFlag === true);
+  if (slowTransaction) {
+    totalScore += 15;
+    contributions.push({
+      factor: 'Agency Latency Flag',
+      value: 15,
+      weight: 15,
+      contribution: 0,
+      description: 'Processing delays detected (>10 days).',
+      cfr: '7 CFR 274.2(c)',
+    });
+  }
+
+  if (incomes.length > 3) {
+    totalScore += 10;
+    contributions.push({
+      factor: 'High Velocity Income Updates',
+      value: 10,
+      weight: 10,
+      contribution: 0,
+      description: `${incomes.length} income records indicate rapid update pattern.`,
+      cfr: '7 CFR 273.12(a)',
+    });
+  }
+
+  const cappedScore = Math.min(totalScore, 100);
+
+  const factors = contributions
+    .map((f) => ({
+      ...f,
+      contribution:
+        cappedScore > 0 ? Math.round((f.value / cappedScore) * 10000) / 100 : 0,
+    }))
+    .sort((a, b) => b.value - a.value);
+
+  let riskBand: 'low' | 'medium' | 'high' | 'critical';
+  if (cappedScore >= 75) riskBand = 'critical';
+  else if (cappedScore >= 50) riskBand = 'high';
+  else if (cappedScore >= 25) riskBand = 'medium';
+  else riskBand = 'low';
+
+  return {
+    caseId,
+    totalScore: cappedScore,
+    riskBand,
+    factors,
+    computedAt: new Date().toISOString(),
+  };
+}

@@ -1,0 +1,15 @@
+phl_homestead.exemption_amount_cents:
+  description: PHL_HOMESTEAD exemption_amount_cents
+  values:
+    - end_date: null
+      jurisdiction_code: PHL
+      jurisdiction_layer: city
+      source_publication: >-
+        Philadelphia OPA Homestead Exemption Program (phila.gov); Ordinance No.
+        220730 (eff. TY2023)
+      start_date: '2023-01-01'
+      status: approved
+      statutory_citation: Phila. Code § 19-1301.1; Philadelphia Ordinance No. 220730
+      value_cents: 10000000
+      value_percent: null
+      value_text: null

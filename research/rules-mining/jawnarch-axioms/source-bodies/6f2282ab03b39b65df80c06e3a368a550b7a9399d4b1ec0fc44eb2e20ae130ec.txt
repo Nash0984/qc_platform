@@ -1,0 +1,27 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_NY_CCDF_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_ny_ccdf_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ny',
+    programCode: 'ccdf_ny',
+    ruleName:
+      'NY CCDF Income Test — 200% FPL @source-cited (18 NYCRR Part 415)',
+    description:
+      'New York Subsidized Child Care (CCDF): household gross monthly income must not exceed ' +
+      '200% of the Federal Poverty Level for the household size. @source-cited — derived from ' +
+      '18 NYCRR Part 415 and the NY OCFS CCDF State Plan FY2024-2025. Administered through ' +
+      'local social services districts. Verify FY2026 OCFS rate schedule annually. ' +
+      'This axiom provides L1 SCREEN-level coverage; full Z3 adapter pending. ' +
+      '100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel (ADR-006 integer cross-multiply).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation:
+      '18 NYCRR Part 415; NY OCFS CCDF State Plan FY2024-2025 @source-cited; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

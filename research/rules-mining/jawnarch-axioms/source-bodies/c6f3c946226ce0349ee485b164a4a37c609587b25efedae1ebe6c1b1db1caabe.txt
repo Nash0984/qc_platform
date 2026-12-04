@@ -1,0 +1,64 @@
+import { createLogger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+
+const logger = createLogger('qcAlertDispatcher');
+
+export interface AlertParams {
+  programCode: string;
+  outOfWindowCount: number;
+  windowDays: number;
+  tenantId?: string;
+}
+
+class QcAlertDispatcherService {
+  private cooldowns = new Map<string, number>();
+
+  get threshold(): number {
+    return getEnv().jawn_qc_out_of_window_alert_threshold ?? 10;
+  }
+
+  resetCooldowns(): void {
+    this.cooldowns.clear();
+  }
+
+  async maybeAlert(params: AlertParams): Promise<void> {
+    const { programCode, outOfWindowCount, windowDays, tenantId } = params;
+
+    if (outOfWindowCount <= this.threshold) return;
+
+    const cooldownKey = `${programCode}:${tenantId ?? ''}`;
+    const cooldownMs = getEnv().jawn_qc_alert_cooldown_ms ?? 3600000;
+    const lastAlert = this.cooldowns.get(cooldownKey);
+
+    if (lastAlert !== undefined && Date.now() - lastAlert < cooldownMs) return;
+
+    this.cooldowns.set(cooldownKey, Date.now());
+
+    const env = getEnv();
+    const webhookUrl = env.jawn_qc_ops_webhook_url ?? env.SLACK_WEBHOOK_URL;
+
+    if (!webhookUrl) return;
+
+    try {
+      const text =
+        `QC Alert: ${programCode} has ${outOfWindowCount} unlabeled rows outside the ` +
+        `${windowDays}-day labeling window (threshold: ${this.threshold})`;
+
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+
+      if (!response.ok) {
+        logger.warn('QC alert webhook returned non-OK status', {
+          status: (response as { status?: number }).status,
+        });
+      }
+    } catch (err) {
+      logger.error('QC alert webhook request failed', { err });
+    }
+  }
+}
+
+export const qcAlertDispatcherService = new QcAlertDispatcherService();

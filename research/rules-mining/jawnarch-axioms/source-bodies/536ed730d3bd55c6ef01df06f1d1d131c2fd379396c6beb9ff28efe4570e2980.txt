@@ -1,0 +1,50 @@
+export interface LifelinePolicyValues {
+  incomeLimitFplPercent: number;
+  monthlyBenefitCents: number;
+}
+
+export interface LifelineIncomeFacts {
+  annualIncomeCents: number;
+  fplAnnualDollars: number;
+  adjunctEligible: boolean;
+}
+
+export interface LifelineEligibilityAmounts {
+  incomeLimitCents: number;
+  incomeEligible: boolean;
+  isEligible: boolean;
+  monthlyBenefitCents: number | undefined;
+}
+
+/** Apply Lifeline policy values supplied by the effective policy reader. */
+export function calculateLifelineEligibilityAmounts(
+  facts: LifelineIncomeFacts,
+  policy: LifelinePolicyValues,
+): LifelineEligibilityAmounts {
+  if (
+    !Number.isSafeInteger(facts.annualIncomeCents) ||
+    !Number.isFinite(facts.fplAnnualDollars) ||
+    facts.fplAnnualDollars < 0 ||
+    !Number.isFinite(policy.incomeLimitFplPercent) ||
+    policy.incomeLimitFplPercent < 0 ||
+    !Number.isSafeInteger(policy.monthlyBenefitCents) ||
+    policy.monthlyBenefitCents < 0
+  ) {
+    throw new Error(
+      'POLICY_CONFIG_ERROR: Lifeline inputs or approved parameters are invalid — manualReviewRequired',
+    );
+  }
+
+  const incomeLimitCents =
+    Math.floor((facts.fplAnnualDollars * policy.incomeLimitFplPercent) / 100) *
+    100;
+  const incomeEligible = facts.annualIncomeCents <= incomeLimitCents;
+  const isEligible = incomeEligible || facts.adjunctEligible;
+
+  return {
+    incomeLimitCents,
+    incomeEligible,
+    isEligible,
+    monthlyBenefitCents: isEligible ? policy.monthlyBenefitCents : undefined,
+  };
+}

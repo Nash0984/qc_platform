@@ -1,0 +1,107 @@
+import type { Express, RequestHandler } from 'express';
+import { internalAccountSanitizer } from '../../middleware/internalAccountSanitizer';
+import eligibilityRoutes from '../eligibility.routes';
+import { eligibilityRouter as caseworkEligibilityRouter } from '../casework.routes';
+import eligibilityDeterminationsRouter from '../eligibilityDeterminations.routes';
+import eligibilityCheckRoutes from '../eligibilityCheck.routes';
+import { eligibilityAdapterRouter } from '../researchPatterns.routes';
+import {
+  crossEnrollmentRouter,
+  incomeRouter,
+  multiProgramRulesRouter,
+  radarRouter,
+  qcRiskDashboardRouter,
+} from '../misc.routes';
+import { acaConsentRouter } from '../crossEnrollmentTrigger.routes';
+import { crossEnrollmentOutcomesRouter } from '../crossEnrollment.routes';
+import crossEnrollmentEngineRoutes from '../crossEnrollmentEngine.routes';
+import { aiRateLimiter } from '../../middleware/enhancedRateLimiting';
+import planChoiceRouter from '../planChoice.routes';
+import ccdfRouter from '../ccdf.routes';
+import { denyPlatformAdminCasework } from '../casework/casework.utils';
+
+type AuthedIsolated = readonly RequestHandler[];
+
+export function registerEligibilityRoutes(
+  app: Express,
+  authedIsolated: AuthedIsolated,
+): void {
+  // internalAccountSanitizer() zeros benefit fields in responses for internal (userType='internal') users (ADR-025b).
+  // Invoked as a factory on each mount so each route group gets its own closure.
+  const sanitizer = internalAccountSanitizer();
+  const operationalCasework = [
+    ...authedIsolated,
+    denyPlatformAdminCasework,
+  ];
+
+  app.use(
+    '/api/eligibility',
+    ...operationalCasework,
+    sanitizer,
+    aiRateLimiter,
+    eligibilityRoutes,
+  );
+  app.use(
+    '/api/eligibility',
+    ...operationalCasework,
+    sanitizer,
+    caseworkEligibilityRouter,
+  );
+  // CCDF direct determination — Task #6261 (42 U.S.C. § 9857; 45 CFR § 98)
+  app.use('/api/eligibility', ...operationalCasework, sanitizer, ccdfRouter);
+  // Applicant eligibility check (Task #755) — stateless, no Z3, debounced by client
+  app.use('/api/eligibility', ...authedIsolated, eligibilityCheckRoutes);
+  app.use(
+    '/api/eligibility-adapters',
+    ...operationalCasework,
+    eligibilityAdapterRouter,
+  );
+  app.use('/api/radar', ...operationalCasework, sanitizer, radarRouter);
+  app.use(
+    '/api/qc/risk-dashboard',
+    ...operationalCasework,
+    sanitizer,
+    qcRiskDashboardRouter,
+  );
+  app.use(
+    '/api/cross-enrollment',
+    ...operationalCasework,
+    sanitizer,
+    crossEnrollmentRouter,
+  );
+  // ACA consent + referral pipeline — 42 CFR § 435.1200; 45 CFR § 155.302(b)
+  app.use(
+    '/api/cross-enrollment',
+    ...operationalCasework,
+    sanitizer,
+    acaConsentRouter,
+  );
+  // Outcome recording + retrieval for triggers — 42 U.S.C. § 18083
+  app.use(
+    '/api/cross-enrollment',
+    ...operationalCasework,
+    sanitizer,
+    crossEnrollmentOutcomesRouter,
+  );
+  app.use(
+    '/api/cross-enrollment-engine',
+    ...operationalCasework,
+    crossEnrollmentEngineRoutes,
+  );
+  app.use(
+    '/api/multi-program-rules',
+    ...authedIsolated,
+    multiProgramRulesRouter,
+  );
+  app.use('/api/income', ...authedIsolated, incomeRouter);
+  // Plan choice, APTC estimation, MCO/CHIP plan comparison — T2-001
+  // 42 CFR § 155.310(b) (APTC), 42 CFR § 438.10/438.54 (MCO), 42 CFR § 457.1210 (CHIP)
+  app.use('/api/plan-choice', ...authedIsolated, sanitizer, planChoiceRouter);
+  // Determination detail with threshold provenance for auditor review — Task #5121
+  app.use(
+    '/api/eligibility-determinations',
+    ...operationalCasework,
+    sanitizer,
+    eligibilityDeterminationsRouter,
+  );
+}

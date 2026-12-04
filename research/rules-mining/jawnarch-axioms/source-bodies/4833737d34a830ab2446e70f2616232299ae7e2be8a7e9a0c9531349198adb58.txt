@@ -1,0 +1,70 @@
+/**
+ * Error Direction Derivation
+ *
+ * Derives the predicted direction of a payment error (overpayment vs underpayment)
+ * from the top-N highest-probability FNS-380 element attribution entries produced
+ * by fnsElementLookup.ts.
+ *
+ * Only the top-N entries by probability are considered. Low-probability elements
+ * are excluded to prevent noise from flipping the direction signal.
+ *
+ * Direction semantics:
+ *   overpayment  — all top-N flagged elements affect overissuance only
+ *   underpayment — all top-N flagged elements affect underissuance only
+ *   mixed        — top-N elements span both directions
+ *   unknown      — no elements present, none carry attribution flags, or all have p=0
+ *
+ * Regulatory basis:
+ *   FNS Handbook 310 Ch. 3 — active-case errors (overpayments)
+ *   FNS Handbook 310 Ch. 7 — negative-case errors (erroneous denials / underpayments)
+ *   7 CFR § 273.18          — SNAP overpayment claim establishment
+ *   7 CFR § 273.17          — Restoration of lost benefits (underpayment correction)
+ */
+
+export type ErrorDirection =
+  'overpayment' | 'underpayment' | 'mixed' | 'unknown';
+
+export interface AttributionEntry {
+  affectsOverissuance: boolean;
+  affectsUnderissuance: boolean;
+  probability?: number;
+}
+
+/** Number of top-probability elements to consider when deriving direction. */
+export const DIRECTION_TOP_N = 5;
+
+/**
+ * Derive error direction from a list of FNS element attribution entries.
+ *
+ * Pure function — no I/O, no side effects. Safe to call in the prediction hot path.
+ *
+ * @param elements - Array of attribution entries from fnsElementLookup enrichment.
+ * @param topN     - Maximum number of highest-probability elements to consider (default 5).
+ * @returns The predicted direction of the payment error.
+ */
+export function deriveErrorDirection(
+  elements: AttributionEntry[],
+  topN: number = DIRECTION_TOP_N,
+): ErrorDirection {
+  if (!elements.length) return 'unknown';
+
+  const candidates = [...elements]
+    .sort((a, b) => (b.probability ?? 0) - (a.probability ?? 0))
+    .slice(0, topN)
+    .filter((el) => (el.probability ?? 1) > 0);
+
+  if (!candidates.length) return 'unknown';
+
+  let hasOver = false;
+  let hasUnder = false;
+
+  for (const el of candidates) {
+    if (el.affectsOverissuance) hasOver = true;
+    if (el.affectsUnderissuance) hasUnder = true;
+    if (hasOver && hasUnder) return 'mixed';
+  }
+
+  if (hasOver) return 'overpayment';
+  if (hasUnder) return 'underpayment';
+  return 'unknown';
+}

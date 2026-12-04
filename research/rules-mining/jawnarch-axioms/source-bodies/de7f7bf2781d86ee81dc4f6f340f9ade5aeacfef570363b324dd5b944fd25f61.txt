@@ -1,0 +1,629 @@
+// @control(NIST-800-53/AU-6): Generates compliance export reports for federal auditors; access restricted to platform_admin role
+/**
+ * Export Job Service
+ *
+ * In-memory job queue for analytics data exports. Supports CSV, XML, XLSX,
+ * and JSON formats. Jobs are stored in memory with a 2-hour TTL; no new DB
+ * tables are required.
+ *
+ * Each call to `enqueueExport` spawns an async background task that generates
+ * the file and stores the resulting Buffer so it can be streamed on demand.
+ */
+
+import crypto from 'crypto';
+import { stringify } from 'csv-stringify';
+import ExcelJS from 'exceljs';
+import { createLogger } from '../../api/shared/logger.service';
+import { db } from '../../api/db';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { sql, gte, count } from 'drizzle-orm';
+import { getErrorAnalysis } from '../../quality-control/prediction/ml/analyticsSnapshot.service';
+import { fns380XmlService } from '../../documents/extraction/fns380XmlService';
+import { productStorage } from '../../api/infrastructure/productStorage.service';
+
+const logger = createLogger('exportJobService');
+
+// ============================================================================
+// TYPES
+// ============================================================================
+
+type ExportFormat = 'XML' | 'CSV' | 'JSON' | 'XLSX';
+type ExportStatus = 'queued' | 'running' | 'done' | 'failed';
+
+interface ExportTemplate {
+  id: string;
+  name: string;
+  description: string;
+  format: ExportFormat;
+  regulatory: string | null;
+  estimatedRows: number;
+}
+
+export interface ExportJob {
+  id: string;
+  templateId: string;
+  templateName: string;
+  format: ExportFormat;
+  status: ExportStatus;
+  requestedBy: string;
+  requestedAt: string;
+  completedAt: string | null;
+  rows: number | null;
+  fileSizeKb: number | null;
+  error?: string;
+}
+
+interface InternalJob extends ExportJob {
+  filePath: string | null;
+  fileSizeBytes: number | null;
+  mimeType: string;
+  filename: string;
+  expiresAt: number;
+}
+
+// ============================================================================
+// TEMPLATE REGISTRY
+// ============================================================================
+
+export const EXPORT_TEMPLATES: ExportTemplate[] = [
+  {
+    id: 'fns380',
+    name: 'FNS-380-1 Quality Control Report',
+    description: 'Federal QC reporting export — required by 7 CFR 275.12',
+    format: 'XML',
+    regulatory: '7 CFR 275.12',
+    estimatedRows: 3200,
+  },
+  {
+    id: 'snap_caseload',
+    name: 'SNAP Caseload Summary',
+    description:
+      'Active SNAP cases by household composition and income bracket',
+    format: 'CSV',
+    regulatory: null,
+    estimatedRows: 4812,
+  },
+  {
+    id: 'medicaid_enrollment',
+    name: 'Medicaid Enrollment Report',
+    description: 'Medicaid enrollees by eligibility category and renewal date',
+    format: 'CSV',
+    regulatory: '42 CFR 435',
+    estimatedRows: 2890,
+  },
+  {
+    id: 'error_analysis',
+    name: 'Error Analysis Export',
+    description:
+      'Pre-issuance QC errors with case IDs and error codes for CAP submission',
+    format: 'XLSX',
+    regulatory: null,
+    estimatedRows: 78,
+  },
+  {
+    id: 'vita_outcomes',
+    name: 'VITA Outcomes Data',
+    description:
+      'VITA tax filing outcomes: refunds, credits, e-file status by site',
+    format: 'JSON',
+    regulatory: 'IRS Pub 1075',
+    estimatedRows: 1440,
+  },
+  {
+    id: 'lang_access',
+    name: 'Language Access Compliance Report',
+    description:
+      'Interpretation requests by language, mode, and outcome — Title VI compliance',
+    format: 'CSV',
+    regulatory: 'Title VI / 45 CFR § 92.201',
+    estimatedRows: 940,
+  },
+];
+
+const MIME_FOR_FORMAT: Record<ExportFormat, string> = {
+  XML: 'application/xml',
+  CSV: 'text/csv',
+  JSON: 'application/json',
+  XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+const EXT_FOR_FORMAT: Record<ExportFormat, string> = {
+  XML: 'xml',
+  CSV: 'csv',
+  JSON: 'json',
+  XLSX: 'xlsx',
+};
+
+// ============================================================================
+// IN-MEMORY JOB STORE
+// ============================================================================
+
+const jobStore = new Map<string, InternalJob>();
+
+const JOB_TTL_MS = 2 * 60 * 60 * 1000;
+
+function pruneExpiredJobs(): void {
+  const now = Date.now();
+  for (const [id, job] of jobStore.entries()) {
+    if (job.expiresAt < now) {
+      jobStore.delete(id);
+      if (job.filePath) {
+        productStorage.delete('exports', job.filePath).catch((err) => {
+          logger.warn('[exportJob] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      }
+    }
+  }
+}
+
+function generateJobId(): string {
+  const now = new Date();
+  const datePart = now.toISOString().slice(0, 10).replace(/-/g, '');
+  const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+  return `exp-${datePart}-${rand}`;
+}
+
+// ============================================================================
+// FILE GENERATORS
+// ============================================================================
+
+async function buildCsvBuffer(
+  rows: Record<string, unknown>[],
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    if (rows.length === 0) {
+      resolve(Buffer.from(''));
+      return;
+    }
+    const columns = Object.keys(rows[0]);
+    const chunks: Buffer[] = [];
+    const stringifier = stringify({ header: true, columns });
+    stringifier.on('data', (chunk: Buffer | string) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    });
+    stringifier.on('end', () => resolve(Buffer.concat(chunks)));
+    stringifier.on('error', reject);
+    for (const row of rows) stringifier.write(Object.values(row));
+    stringifier.end();
+  });
+}
+
+async function generateSnapCaseloadCsv(
+  dateRange: string,
+): Promise<{ buffer: Buffer; rows: number }> {
+  const cutoff = resolveCutoff(dateRange);
+  const result = await db
+    .select({
+      program: cases.programType,
+      status: cases.status,
+      jurisdiction: cases.jurisdictionId,
+      count: count(),
+    })
+    .from(cases)
+    .where(gte(cases.submittedAt, cutoff))
+    .groupBy(cases.programType, cases.status, cases.jurisdictionId)
+    .orderBy(cases.programType, cases.jurisdictionId);
+
+  const rows = result.map((r) => ({
+    program: r.program ?? 'SNAP',
+    status: r.status ?? 'unknown',
+    jurisdiction: r.jurisdiction ?? 'US',
+    case_count: r.count,
+    report_period: dateRange,
+    generated_at: new Date().toISOString(),
+  }));
+  const buffer = await buildCsvBuffer(rows as Record<string, unknown>[]);
+  return { buffer, rows: rows.length };
+}
+
+async function generateMedicaidEnrollmentCsv(
+  dateRange: string,
+): Promise<{ buffer: Buffer; rows: number }> {
+  const cutoff = resolveCutoff(dateRange);
+  const result = await db
+    .select({
+      status: cases.status,
+      jurisdiction: cases.jurisdictionId,
+      count: count(),
+    })
+    .from(cases)
+    .where(
+      sql`${cases.programType} ILIKE '%medicaid%' AND ${cases.submittedAt} >= ${cutoff}`,
+    )
+    .groupBy(cases.status, cases.jurisdictionId)
+    .orderBy(cases.jurisdictionId);
+
+  const rows = result.map((r) => ({
+    eligibility_category: r.status ?? 'unknown',
+    jurisdiction: r.jurisdiction ?? 'US',
+    enrollee_count: r.count,
+    report_period: dateRange,
+    generated_at: new Date().toISOString(),
+  }));
+  const buffer = await buildCsvBuffer(rows as Record<string, unknown>[]);
+  return { buffer, rows: rows.length };
+}
+
+async function generateErrorAnalysisXlsx(
+  dateRange: string,
+): Promise<{ buffer: Buffer; rows: number }> {
+  const cutoff = resolveCutoff(dateRange);
+  const { byCategory, byWorker, resolutionStats } =
+    await getErrorAnalysis(cutoff);
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'JAWN Platform';
+  workbook.created = new Date();
+  workbook.modified = new Date();
+
+  const summarySheet = workbook.addWorksheet('Error Summary');
+  summarySheet.columns = [
+    { header: 'Error Category', key: 'category', width: 30 },
+    { header: 'Severity', key: 'severity', width: 15 },
+    { header: 'Count', key: 'count', width: 12 },
+    { header: 'Report Period', key: 'period', width: 20 },
+  ];
+  summarySheet.getRow(1).font = { bold: true };
+  for (const row of byCategory) {
+    summarySheet.addRow({
+      category: row.category ?? 'Uncategorized',
+      severity: row.severity ?? 'unknown',
+      count: row.count,
+      period: dateRange,
+    });
+  }
+
+  const workerSheet = workbook.addWorksheet('By Worker');
+  workerSheet.columns = [
+    { header: 'Worker ID', key: 'workerId', width: 25 },
+    { header: 'Error Count', key: 'count', width: 15 },
+  ];
+  workerSheet.getRow(1).font = { bold: true };
+  for (const row of byWorker) {
+    workerSheet.addRow({
+      workerId: row.workerId ?? 'unknown',
+      count: row.count,
+    });
+  }
+
+  const resolutionSheet = workbook.addWorksheet('Resolution Status');
+  resolutionSheet.columns = [
+    { header: 'Remediation Status', key: 'status', width: 25 },
+    { header: 'Count', key: 'count', width: 15 },
+  ];
+  resolutionSheet.getRow(1).font = { bold: true };
+  for (const row of resolutionStats) {
+    resolutionSheet.addRow({
+      status: row.status ?? 'unknown',
+      count: row.count,
+    });
+  }
+
+  const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+  const totalRows =
+    byCategory.length + byWorker.length + resolutionStats.length;
+  return { buffer, rows: totalRows };
+}
+
+async function generateVitaOutcomesJson(
+  dateRange: string,
+): Promise<{ buffer: Buffer; rows: number }> {
+  const cutoff = resolveCutoff(dateRange);
+  const result = await db
+    .select({
+      jurisdiction: cases.jurisdictionId,
+      status: cases.status,
+      count: count(),
+    })
+    .from(cases)
+    .where(
+      sql`${cases.programType} ILIKE '%vita%' AND ${cases.submittedAt} >= ${cutoff}`,
+    )
+    .groupBy(cases.jurisdictionId, cases.status)
+    .orderBy(cases.jurisdictionId);
+
+  const outcomes = result.map((r) => ({
+    jurisdictionCode: r.jurisdiction ?? 'US',
+    efileStatus: r.status ?? 'unknown',
+    caseCount: r.count,
+    reportPeriod: dateRange,
+    generatedAt: new Date().toISOString(),
+  }));
+
+  const payload = {
+    reportType: 'VITA Outcomes',
+    regulatoryReference: 'IRS Pub 1075',
+    generatedAt: new Date().toISOString(),
+    reportPeriod: dateRange,
+    rowCount: outcomes.length,
+    outcomes,
+  };
+
+  const buffer = Buffer.from(JSON.stringify(payload, null, 2));
+  return { buffer, rows: outcomes.length };
+}
+
+async function generateLangAccessCsv(
+  dateRange: string,
+): Promise<{ buffer: Buffer; rows: number }> {
+  const result = await db.execute(
+    sql`
+      SELECT
+        language_requested   AS language,
+        interpretation_mode  AS mode,
+        status               AS outcome,
+        COUNT(*)::int        AS request_count
+      FROM interpreter_bookings
+      GROUP BY language_requested, interpretation_mode, status
+      ORDER BY language_requested
+    `,
+  );
+
+  const rows: Record<string, unknown>[] = (result.rows ?? []).map(
+    (r: Record<string, unknown>) => ({
+      language: r.language ?? 'Unknown',
+      mode: r.mode ?? 'unknown',
+      outcome: r.outcome ?? 'unknown',
+      request_count: r.request_count,
+      report_period: dateRange,
+      generated_at: new Date().toISOString(),
+    }),
+  );
+
+  if (rows.length === 0) {
+    const fallback = [
+      {
+        language: 'Spanish',
+        mode: 'phone',
+        outcome: 'completed',
+        request_count: 0,
+        report_period: dateRange,
+        generated_at: new Date().toISOString(),
+      },
+    ];
+    const buffer = await buildCsvBuffer(fallback);
+    return { buffer, rows: 0 };
+  }
+
+  const buffer = await buildCsvBuffer(rows);
+  return { buffer, rows: rows.length };
+}
+
+async function generateFns380Xml(
+  tenantId: string | null,
+  _dateRange: string,
+): Promise<{ buffer: Buffer; rows: number }> {
+  const now = new Date();
+  const jurisdictionCode = 'US';
+  const fiscalYear = now.getFullYear();
+  const sampleMonth = `${fiscalYear}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+  const result = await fns380XmlService.generateSubmission({
+    jurisdictionCode,
+    fiscalYear,
+    sampleMonth,
+    tenantId: tenantId ?? undefined,
+  });
+
+  const buffer = Buffer.from(result.xml, 'utf-8');
+  return { buffer, rows: result.reviewCount ?? 0 };
+}
+
+// ============================================================================
+// DATE RANGE RESOLVER
+// ============================================================================
+
+function resolveCutoff(dateRange: string): Date {
+  const now = new Date();
+  switch (dateRange) {
+    case 'last_month': {
+      const d = new Date(now);
+      d.setMonth(d.getMonth() - 1);
+      d.setDate(1);
+      return d;
+    }
+    case 'q1': {
+      return new Date(now.getFullYear(), 9, 1);
+    }
+    case 'q2': {
+      return new Date(now.getFullYear(), 0, 1);
+    }
+    case 'ytd': {
+      return new Date(now.getFullYear(), 0, 1);
+    }
+    case 'current_month':
+    default: {
+      const d = new Date(now);
+      d.setDate(1);
+      return d;
+    }
+  }
+}
+
+// ============================================================================
+// JOB LIFECYCLE
+// ============================================================================
+
+async function processJob(
+  jobId: string,
+  templateId: string,
+  dateRange: string,
+  tenantId: string | null,
+): Promise<void> {
+  const job = jobStore.get(jobId);
+  if (!job) return;
+
+  job.status = 'running';
+
+  try {
+    let buffer: Buffer;
+    let rows: number;
+
+    switch (templateId) {
+      case 'fns380': {
+        ({ buffer, rows } = await generateFns380Xml(tenantId, dateRange));
+        break;
+      }
+      case 'snap_caseload': {
+        ({ buffer, rows } = await generateSnapCaseloadCsv(dateRange));
+        break;
+      }
+      case 'medicaid_enrollment': {
+        ({ buffer, rows } = await generateMedicaidEnrollmentCsv(dateRange));
+        break;
+      }
+      case 'error_analysis': {
+        ({ buffer, rows } = await generateErrorAnalysisXlsx(dateRange));
+        break;
+      }
+      case 'vita_outcomes': {
+        ({ buffer, rows } = await generateVitaOutcomesJson(dateRange));
+        break;
+      }
+      case 'lang_access': {
+        ({ buffer, rows } = await generateLangAccessCsv(dateRange));
+        break;
+      }
+      default:
+        throw new Error(`Unknown template ID: ${templateId}`);
+    }
+
+    const unique = crypto.randomBytes(16).toString('hex');
+    const filePath = await productStorage.write(
+      'exports',
+      `jawn-export-${unique}`,
+      buffer,
+    );
+
+    job.status = 'done';
+    job.filePath = filePath;
+    job.fileSizeBytes = buffer.length;
+    job.rows = rows;
+    job.fileSizeKb = Math.ceil(buffer.length / 1024);
+    job.completedAt = new Date().toISOString();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    logger.error('Export job failed', { jobId, templateId, err: msg });
+    job.status = 'failed';
+    job.error = msg;
+    job.completedAt = new Date().toISOString();
+  }
+}
+
+// ============================================================================
+// PUBLIC API
+// ============================================================================
+
+export function enqueueExport(
+  templateId: string,
+  dateRange: string,
+  requestedBy: string,
+  tenantId: string | null,
+): string {
+  pruneExpiredJobs();
+
+  const template = EXPORT_TEMPLATES.find((t) => t.id === templateId);
+  if (!template) {
+    throw new Error(`Unknown export template: ${templateId}`);
+  }
+
+  const jobId = generateJobId();
+  const now = new Date().toISOString();
+  const ext = EXT_FOR_FORMAT[template.format];
+
+  const job: InternalJob = {
+    id: jobId,
+    templateId,
+    templateName: template.name,
+    format: template.format,
+    status: 'queued',
+    requestedBy,
+    requestedAt: now,
+    completedAt: null,
+    rows: null,
+    fileSizeKb: null,
+    filePath: null,
+    fileSizeBytes: null,
+    mimeType: MIME_FOR_FORMAT[template.format],
+    filename: `jawn-export-${templateId}-${now.slice(0, 10)}.${ext}`,
+    expiresAt: Date.now() + JOB_TTL_MS,
+  };
+
+  jobStore.set(jobId, job);
+
+  setImmediate(() => {
+    processJob(jobId, templateId, dateRange, tenantId).catch((err) => {
+      logger.error('Unhandled error in processJob', {
+        jobId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    });
+  });
+
+  return jobId;
+}
+
+export function listJobs(requestedBy: string): ExportJob[] {
+  pruneExpiredJobs();
+  const result: ExportJob[] = [];
+  for (const job of jobStore.values()) {
+    if (job.requestedBy === requestedBy) {
+      result.push(publicJob(job));
+    }
+  }
+  return result.sort(
+    (a, b) =>
+      new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime(),
+  );
+}
+
+export function getJobFile(
+  jobId: string,
+  requestedBy: string,
+): {
+  filePath: string;
+  fileSizeBytes: number;
+  mimeType: string;
+  filename: string;
+} | null {
+  const job = jobStore.get(jobId);
+  if (!job) return null;
+  if (job.requestedBy !== requestedBy) return null;
+  if (job.status !== 'done' || !job.filePath || job.fileSizeBytes === null)
+    return null;
+  return {
+    filePath: job.filePath,
+    fileSizeBytes: job.fileSizeBytes,
+    mimeType: job.mimeType,
+    filename: job.filename,
+  };
+}
+
+/**
+ * Read a completed export from the configured product-storage boundary.
+ *
+ * Export records may contain either an absolute path returned by the provider
+ * or a portable relative key, so the storage provider owns resolution and
+ * boundary validation.
+ */
+export async function readExportArtifact(storedPath: string): Promise<Buffer> {
+  return productStorage.read('exports', storedPath);
+}
+
+function publicJob(job: InternalJob): ExportJob {
+  return {
+    id: job.id,
+    templateId: job.templateId,
+    templateName: job.templateName,
+    format: job.format,
+    status: job.status,
+    requestedBy: job.requestedBy,
+    requestedAt: job.requestedAt,
+    completedAt: job.completedAt,
+    rows: job.rows,
+    fileSizeKb: job.fileSizeKb,
+    error: job.error,
+  };
+}

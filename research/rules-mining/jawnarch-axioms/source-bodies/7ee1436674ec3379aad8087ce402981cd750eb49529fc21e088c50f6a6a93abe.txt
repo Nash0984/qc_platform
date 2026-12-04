@@ -1,0 +1,175 @@
+/**
+ * seedRestaurantMealsPrograms — Restaurant Meals Program (RMP) state variants
+ *
+ * SNAP state option (7 CFR § 278.1(m)) that lets elderly (60+), disabled, or
+ * homeless SNAP recipients buy prepared meals at FNS-authorized restaurants.
+ * Currently active in 9 states per the USDA Food and Nutrition Administration
+ * page accessed 2026-07-03.
+ *
+ * Source: USDA FNA "SNAP Restaurant Meals Program"
+ * (https://www.fna.usda.gov/snap/retailer/restaurant-meals-program)
+ *
+ * County restrictions (where applicable) are stored in `restricted_counties`
+ * and are the single source of truth read by getRmpCountyRestrictions().
+ * Drizzle ORM insert is used (not raw sql template) because `restricted_counties`
+ * is a text[] column — interpolating a JS array into a sql template spreads it
+ * into a comma-separated tuple instead of binding it as a single array parameter.
+ *
+ * All inserts are idempotent (ON CONFLICT (code) DO UPDATE).
+ */
+
+import { db } from '../../infrastructure/database';
+import { benefitPrograms } from '../../../programs/catalog/benefitPrograms.schema';
+import { logger } from '../../shared/logger.service';
+import { assertProgramJurisdictions } from './seedUtils';
+
+interface RmpProgramSeed {
+  code: string;
+  name: string;
+  description: string;
+  jurisdiction: string;
+  restrictedCounties?: string[];
+}
+
+const RMP_PROGRAMS: RmpProgramSeed[] = [
+  {
+    code: 'AZ_RMP',
+    name: 'Arizona Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP recipients (and eligible spouses) in Arizona ' +
+      'to buy prepared meals at FNS-authorized restaurants using SNAP benefits. ' +
+      '7 CFR § 278.1(m); administered by AZ DES Family Assistance Administration.',
+    jurisdiction: 'az',
+  },
+  {
+    code: 'CA_RMP',
+    name: 'California Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP (CalFresh) recipients (and eligible spouses) ' +
+      'in California to buy prepared meals at FNS-authorized restaurants using SNAP benefits. ' +
+      '7 CFR § 278.1(m); administered by CA Dept. of Social Services.',
+    jurisdiction: 'ca',
+    restrictedCounties: [
+      'Los Angeles',
+      'San Diego',
+      'San Francisco',
+      'Riverside',
+      'Orange',
+    ],
+  },
+  {
+    code: 'IL_RMP',
+    name: 'Illinois Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP recipients (and eligible spouses) in Cook ' +
+      'and Franklin counties, Illinois, to buy prepared meals at FNS-authorized restaurants using ' +
+      'SNAP benefits. 7 CFR § 278.1(m); administered by IL Dept. of Human Services.',
+    jurisdiction: 'il',
+    restrictedCounties: ['Cook', 'Franklin'],
+  },
+  {
+    code: 'MD_RMP',
+    name: 'Maryland Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP recipients (and eligible spouses) in Maryland ' +
+      'to buy prepared meals at FNS-authorized restaurants using SNAP benefits. ' +
+      '7 CFR § 278.1(m); administered by MD Dept. of Human Services, Office of Benefits Access.',
+    jurisdiction: 'md',
+    restrictedCounties: ['Baltimore City', 'Baltimore County', 'Montgomery'],
+  },
+  {
+    code: 'MA_RMP',
+    name: 'Massachusetts Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP recipients (and eligible spouses) in ' +
+      'Massachusetts to buy prepared meals at FNS-authorized restaurants using SNAP benefits. ' +
+      '7 CFR § 278.1(m); administered by MA Dept. of Transitional Assistance.',
+    jurisdiction: 'ma',
+  },
+  {
+    code: 'MI_RMP',
+    name: 'Michigan Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP recipients (and eligible spouses) in Michigan ' +
+      'to buy prepared meals at FNS-authorized restaurants using SNAP benefits. ' +
+      '7 CFR § 278.1(m); administered by MI Dept. of Health and Human Services.',
+    jurisdiction: 'mi',
+  },
+  {
+    code: 'NY_RMP',
+    name: 'New York Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP recipients (and eligible spouses) in New York ' +
+      'to buy prepared meals at FNS-authorized restaurants using SNAP benefits. ' +
+      '7 CFR § 278.1(m); administered by NY OTDA.',
+    jurisdiction: 'ny',
+  },
+  {
+    code: 'RI_RMP',
+    name: 'Rhode Island Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP recipients (and eligible spouses) in Rhode ' +
+      'Island to buy prepared meals at FNS-authorized restaurants using SNAP benefits. ' +
+      '7 CFR § 278.1(m); administered by RI Dept. of Human Services.',
+    jurisdiction: 'ri',
+  },
+  {
+    code: 'VA_RMP',
+    name: 'Virginia Restaurant Meals Program',
+    description:
+      'Allows elderly (60+), disabled, or homeless SNAP recipients (and eligible spouses) in Virginia ' +
+      'to buy prepared meals at FNS-authorized restaurants using SNAP benefits. ' +
+      '7 CFR § 278.1(m); administered by VA Dept. of Social Services.',
+    jurisdiction: 'va',
+  },
+];
+
+export async function seedRestaurantMealsPrograms(): Promise<void> {
+  let inserted = 0;
+
+  for (const prog of RMP_PROGRAMS) {
+    const rows = await db
+      .insert(benefitPrograms)
+      .values({
+        tenantId: 'us',
+        code: prog.code,
+        name: prog.name,
+        description: prog.description,
+        jurisdiction:
+          prog.jurisdiction as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+        isActive: true,
+        programType:
+          'rmp' as (typeof benefitPrograms.$inferInsert)['programType'],
+        hasBenefitVerification: true,
+        restrictedCounties: prog.restrictedCounties ?? null,
+      })
+      .onConflictDoUpdate({
+        target: benefitPrograms.code,
+        set: {
+          name: prog.name,
+          description: prog.description,
+          restrictedCounties: prog.restrictedCounties ?? null,
+        },
+      })
+      .returning({ id: benefitPrograms.id });
+    if (rows.length > 0) inserted++;
+  }
+
+  logger.info(
+    `[seedRestaurantMealsPrograms] ${RMP_PROGRAMS.length} RMP state variant rows attempted, ` +
+      `${inserted} upserted. ` +
+      `Programs: ${RMP_PROGRAMS.map((p) => p.code).join(', ')}.`,
+  );
+
+  await assertProgramJurisdictions('seedRestaurantMealsPrograms', [
+    { prefix: 'AZ_', expectedJurisdiction: 'az' },
+    { prefix: 'CA_', expectedJurisdiction: 'ca' },
+    { prefix: 'IL_', expectedJurisdiction: 'il' },
+    { prefix: 'MD_', expectedJurisdiction: 'md' },
+    { prefix: 'MA_', expectedJurisdiction: 'ma' },
+    { prefix: 'MI_', expectedJurisdiction: 'mi' },
+    { prefix: 'NY_', expectedJurisdiction: 'ny' },
+    { prefix: 'RI_', expectedJurisdiction: 'ri' },
+    { prefix: 'VA_', expectedJurisdiction: 'va' },
+  ]);
+}

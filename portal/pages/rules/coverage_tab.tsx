@@ -63,6 +63,57 @@ interface Coverage {
   };
 }
 
+interface JawnarchCoverageRow {
+  program: string;
+  jurisdiction: {id: string; name: string; type: string};
+  sourceRecords: number;
+  distinctSourceVersions: number;
+  registryRules: number;
+  registryProposalReady: number;
+  registryProposalBlocked: number;
+  workbookZ3Rows: number;
+  workbookZ3ProposalReady: number;
+  workbookZ3ProposalBlocked: number;
+  ontologyRows: number;
+  workbookOntologyRows: number;
+  activeRuleVersions: number;
+  boundToSnapCase: number;
+  boundToProgramReview: number;
+  workflowStatus: string;
+}
+
+interface JawnarchCoverage {
+  capture: {
+    branchCount: number;
+    revisionCount: number;
+    sourceFileOccurrences: number;
+    distinctSourceFileBodies: number;
+  };
+  families: {id: string; records: number; occurrences: number}[];
+  relations: {
+    workbookZ3NormalizedApplicabilityMatches: number;
+    workbookZ3SameIdAndLogic: number;
+    workbookOntologySameRuleBody: number;
+  };
+  programs: string[];
+  unresolvedProgramLabels: string[];
+  unmappedSourceRecords: number;
+  z3Import: {
+    registryRuleVersions: number;
+    workbookRuleVersions: number;
+    linkedVersionGroups: number;
+    uniquePolicyVersions: number;
+    proposalReady: number;
+    proposalBlocked: number;
+  };
+  jurisdictionCount: number;
+  matrix: JawnarchCoverageRow[];
+  outsideQcTree: {id: string; sourceRecords: number}[];
+  activeJawnarchRuleVersions: number;
+  installedJawnarchRuleVersions: number;
+  draftJawnarchRuleVersions: number;
+}
+
 const statusText = (status: CoverageRow['status']) =>
   status === 'rules_found'
     ? 'Some records resolve'
@@ -75,8 +126,16 @@ export function CoverageTab() {
   const [asOf, setAsOf] = useState('');
   const [program, setProgram] = useState('');
   const [search, setSearch] = useState('');
+  const [sourceProgram, setSourceProgram] = useState('');
   const {data, error, loading} = useApi<Coverage>(
     `/api/rules/coverage${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ''}`,
+  );
+  const {
+    data: sourceCoverage,
+    error: sourceCoverageError,
+    loading: sourceCoverageLoading,
+  } = useApi<JawnarchCoverage>(
+    has('config:read') ? '/api/rules/inventory/jawnarch/coverage' : null,
   );
   const focusSources = useUrlParam('section') === 'sources';
   useEffect(() => {
@@ -107,6 +166,25 @@ export function CoverageTab() {
       )
       .sort((a, b) => a.jurisdictionName.localeCompare(b.jurisdictionName));
   }, [data, selectedProgram, search]);
+  const selectedSourceProgram = useMemo(() => {
+    if (!sourceCoverage?.programs.length) return '';
+    if (sourceCoverage.programs.includes(sourceProgram)) return sourceProgram;
+    return sourceCoverage.programs.find(value => value === 'SNAP') ??
+      sourceCoverage.programs[0];
+  }, [sourceCoverage, sourceProgram]);
+  const sourceRows = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return (sourceCoverage?.matrix ?? [])
+      .filter(row => row.program === selectedSourceProgram)
+      .filter(
+        row =>
+          !needle ||
+          row.jurisdiction.name.toLowerCase().includes(needle) ||
+          row.jurisdiction.id.toLowerCase().includes(needle) ||
+          row.jurisdiction.type.toLowerCase().includes(needle),
+      )
+      .sort((a, b) => a.jurisdiction.name.localeCompare(b.jurisdiction.name));
+  }, [search, selectedSourceProgram, sourceCoverage]);
 
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
@@ -151,6 +229,218 @@ export function CoverageTab() {
         >
           <SourceInventory />
         </section>
+      )}
+      {has('config:read') && (
+        <Panel
+          title="Imported rule coverage"
+          hint="Source presence, import readiness, activation, and case execution are shown separately."
+        >
+          {sourceCoverageLoading ? (
+            <Loading />
+          ) : sourceCoverageError ? (
+            <ErrorBox e={sourceCoverageError} />
+          ) : !sourceCoverage ? null : (
+            <div className="space-y-4">
+              <p className="text-sm">
+                The captured source set covers {sourceCoverage.capture.branchCount}{' '}
+                branches and {sourceCoverage.capture.revisionCount} revisions.
+                It contains {sourceCoverage.capture.sourceFileOccurrences}{' '}
+                source-file occurrences across{' '}
+                {sourceCoverage.capture.distinctSourceFileBodies} distinct file
+                bodies. These counts describe captured material, not active
+                policy.
+              </p>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
+                <Stat
+                  label="Unique Z3 rule versions"
+                  value={sourceCoverage.z3Import.uniquePolicyVersions}
+                />
+                <Stat
+                  label="Ready for governed proposal"
+                  value={sourceCoverage.z3Import.proposalReady}
+                />
+                <Stat
+                  label="Blocked from proposal"
+                  value={sourceCoverage.z3Import.proposalBlocked}
+                  tone={sourceCoverage.z3Import.proposalBlocked ? 'warn' : 'ok'}
+                />
+                <Stat
+                  label="Active imported rule versions"
+                  value={sourceCoverage.activeJawnarchRuleVersions}
+                  tone={
+                    sourceCoverage.activeJawnarchRuleVersions ? 'info' : 'warn'
+                  }
+                />
+              </div>
+              <p className="text-sm">
+                {sourceCoverage.installedJawnarchRuleVersions} source versions
+                are installed in this database, including{' '}
+                {sourceCoverage.draftJawnarchRuleVersions} drafts awaiting
+                resolution. Available program rule reviews use reviewer-verified
+                facts; availability does not mean a case has already been checked.
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {sourceCoverage.z3Import.registryRuleVersions} registry and{' '}
+                {sourceCoverage.z3Import.workbookRuleVersions} workbook Z3
+                versions are reconciled;{' '}
+                {sourceCoverage.z3Import.linkedVersionGroups} matching versions
+                share one proposal identity while retaining both source copies.
+                Matching IDs or logic alone do not merge distinct versions.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
+                  <caption className="sr-only">
+                    Captured JAWN source families and their record counts
+                  </caption>
+                  <thead>
+                    <tr className="border-b">
+                      <th scope="col" className="px-2 py-2">Source family</th>
+                      <th scope="col" className="px-2 py-2">Records</th>
+                      <th scope="col" className="px-2 py-2">Occurrences</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sourceCoverage.families.map(family => (
+                      <tr key={family.id} className="border-b">
+                        <th scope="row" className="px-2 py-2 font-medium">
+                          {family.id.replaceAll('_', ' ')}
+                        </th>
+                        <td className="px-2 py-2">{family.records}</td>
+                        <td className="px-2 py-2">{family.occurrences}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Captured source program" className="w-full">
+                  {attrs => (
+                    <select
+                      {...attrs}
+                      className="usa-select"
+                      value={selectedSourceProgram}
+                      onChange={event =>
+                        setSourceProgram(event.currentTarget.value)
+                      }
+                    >
+                      {sourceCoverage.programs.map(item => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+                <p className="self-end text-sm text-muted-foreground">
+                  Every row is a jurisdiction in this QC tree. Zero source rows
+                  means no rule was found in these captures; it does not mean
+                  the program has no policy there.
+                </p>
+              </div>
+              {sourceRows.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[72rem] border-collapse text-left text-sm">
+                    <caption className="sr-only">
+                      Captured JAWN policy and execution status for{' '}
+                      {selectedSourceProgram}
+                    </caption>
+                    <thead>
+                      <tr className="border-b">
+                        <th scope="col" className="px-2 py-2">Jurisdiction</th>
+                        <th scope="col" className="px-2 py-2">Registry Z3</th>
+                        <th scope="col" className="px-2 py-2">Workbook Z3</th>
+                        <th scope="col" className="px-2 py-2">Ontology</th>
+                        <th scope="col" className="px-2 py-2">Active here</th>
+                        <th scope="col" className="px-2 py-2">Case binding</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sourceRows.map(row => (
+                        <tr
+                          key={`${row.program}|${row.jurisdiction.id}`}
+                          className="border-b align-top"
+                        >
+                          <th scope="row" className="px-2 py-2 font-medium">
+                            {row.jurisdiction.name}
+                            <span className="block font-normal text-muted-foreground">
+                              {row.jurisdiction.id} · {row.jurisdiction.type}
+                            </span>
+                          </th>
+                          <td className="px-2 py-2">
+                            {row.registryRules} found ·{' '}
+                            {row.registryProposalReady} ready ·{' '}
+                            {row.registryProposalBlocked} blocked
+                          </td>
+                          <td className="px-2 py-2">
+                            {row.workbookZ3Rows} found ·{' '}
+                            {row.workbookZ3ProposalReady} ready ·{' '}
+                            {row.workbookZ3ProposalBlocked} blocked
+                          </td>
+                          <td className="px-2 py-2">
+                            {row.ontologyRows} ontology ·{' '}
+                            {row.workbookOntologyRows} workbook
+                          </td>
+                          <td className="px-2 py-2">{row.activeRuleVersions}</td>
+                          <td className="px-2 py-2">
+                            {row.workflowStatus.replaceAll('_', ' ')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Empty>
+                  No jurisdictions match this program and search.
+                </Empty>
+              )}
+              <p className="text-sm">
+                Ontology records remain visible but are not treated as executable
+                Z3 rules. Unsupported expressions, missing dates, and unmapped
+                program labels stay blocked; source labels do not establish
+                authority or applicability.
+              </p>
+              {sourceCoverage.outsideQcTree.length > 0 && (
+                <details>
+                  <summary className="min-h-11 cursor-pointer py-2 font-medium">
+                    Captured jurisdictions outside this QC tree (
+                    {sourceCoverage.outsideQcTree.length})
+                  </summary>
+                  <ul className="list-disc pl-6 text-sm">
+                    {sourceCoverage.outsideQcTree.map(item => (
+                      <li key={item.id}>
+                        {item.id}: {item.sourceRecords} captured records
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    These source jurisdictions are not silently mapped to a
+                    state or added to the hierarchy.
+                  </p>
+                </details>
+              )}
+              {sourceCoverage.unresolvedProgramLabels.length > 0 && (
+                <details>
+                  <summary className="min-h-11 cursor-pointer py-2 font-medium">
+                    Unresolved source program labels (
+                    {sourceCoverage.unresolvedProgramLabels.length})
+                  </summary>
+                  <ul className="columns-1 list-disc pl-6 text-sm sm:columns-2">
+                    {sourceCoverage.unresolvedProgramLabels.map(item => (
+                      <li key={item} className="break-words">{item}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {sourceCoverage.unmappedSourceRecords > 0 && (
+                <p className="text-sm text-destructive">
+                  {sourceCoverage.unmappedSourceRecords} source records have no
+                  program label at all and remain outside the program matrix.
+                </p>
+              )}
+            </div>
+          )}
+        </Panel>
       )}
       <Panel
         title={`U.S. Census Island Areas (${data.islandAreas.missing.length} missing from tree)`}

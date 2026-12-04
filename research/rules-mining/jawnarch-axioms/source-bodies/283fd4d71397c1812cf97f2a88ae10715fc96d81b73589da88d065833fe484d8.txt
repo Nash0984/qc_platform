@@ -1,0 +1,246 @@
+/**
+ * JAWN Schema Overlay Registry
+ *
+ * Developer-annotation index that maps known table names to their legal grounding,
+ * Z3 solver stage, and active benefit programs.
+ *
+ * ADR-002 compliance note: This file is NOT database-driven configuration.
+ * ADR-002 governs user-facing program rules and UI text — things that must be
+ * configurable by administrators without a code deploy. This registry is a
+ * code-level audit artifact, analogous to JSDoc or @control annotations in
+ * api/middleware/auth.ts. It documents which federal regulation grounds each
+ * table and which Z3 solver stage consumes it. Adding a new entry requires
+ * only one object literal — no schema migration, no API change, no config file.
+ *
+ * Z3 stage taxonomy: ABox (instance-level assertions) vs TBox (terminological
+ * / rule axioms). See ADR-028 (policy-analog-format.md) for the distinction.
+ *
+ * Unknown tables return null from lookupOverlay(). The renderer degrades
+ * gracefully — unknown nodes render without badge, legal annotation, or
+ * program color-coding. This file does not need to be exhaustive.
+ */
+
+export interface OverlayEntry {
+  regulation: string;
+  programs: string[];
+  z3Stage: 'abox' | 'tbox' | 'none';
+  description: string;
+}
+
+const OVERLAY_REGISTRY: Record<string, OverlayEntry> = {
+  applications: {
+    regulation: '7 CFR § 273.2',
+    programs: ['snap'],
+    z3Stage: 'abox',
+    description:
+      'SNAP application records — household-level eligibility intake (7 CFR § 273.2)',
+  },
+  households: {
+    regulation: '7 CFR § 273.1',
+    programs: ['snap', 'tanf', 'medicaid', 'ccdf'],
+    z3Stage: 'abox',
+    description:
+      'Household composition — filing unit anchor for cross-program enrollment',
+  },
+  household_members: {
+    regulation: '7 CFR § 273.1(a)',
+    programs: ['snap', 'tanf', 'medicaid', 'ccdf', 'wic'],
+    z3Stage: 'abox',
+    description:
+      'Individual member records within a household, with RLS tenant_id enforcement (FORCE)',
+  },
+  eligibility_determinations: {
+    regulation: '7 CFR § 273.10',
+    programs: ['snap', 'tanf', 'medicaid', 'liheap', 'ssi', 'wic'],
+    z3Stage: 'abox',
+    description:
+      'Z3-grounded eligibility decisions — formal proof evidence attached per row',
+  },
+  benefit_calculations: {
+    regulation: '7 CFR § 273.10(e)',
+    programs: ['snap'],
+    z3Stage: 'abox',
+    description:
+      'SNAP net-income and allotment calculations with CFR citation per row',
+  },
+  snap_income_limits: {
+    regulation: '7 CFR § 273.9',
+    programs: ['snap'],
+    z3Stage: 'tbox',
+    description:
+      'SNAP gross and net income limit tables by household size — TBox rule axioms for Z3',
+  },
+  snap_allotments: {
+    regulation: '7 CFR § 273.10(e)(1)',
+    programs: ['snap'],
+    z3Stage: 'tbox',
+    description:
+      'SNAP maximum allotment and deduction tables — TBox parameter inputs for solver',
+  },
+  snap_deductions: {
+    regulation: '7 CFR § 273.9(d)',
+    programs: ['snap'],
+    z3Stage: 'tbox',
+    description:
+      'SNAP allowable deduction types and amounts — TBox axioms consumed by Z3',
+  },
+  federal_poverty_levels: {
+    regulation: '42 USC § 9902(2)',
+    programs: ['snap', 'tanf', 'medicaid', 'chip', 'liheap', 'wic', 'ccdf'],
+    z3Stage: 'tbox',
+    description:
+      'Annual HHS Federal Poverty Level guidelines — TBox threshold table used by all programs',
+  },
+  medicaid_income_limits: {
+    regulation: '42 CFR § 435.4',
+    programs: ['medicaid'],
+    z3Stage: 'tbox',
+    description:
+      'Medicaid modified adjusted gross income (MAGI) eligibility thresholds by state',
+  },
+  program_rules: {
+    regulation: '7 CFR § 273.12',
+    programs: ['snap', 'tanf', 'medicaid', 'liheap', 'ssi', 'wic', 'ccdf'],
+    z3Stage: 'tbox',
+    description:
+      'Jurisdiction-specific rule overrides applied on top of federal TBox axioms',
+  },
+  renewals: {
+    regulation: '7 CFR § 273.14',
+    programs: ['snap'],
+    z3Stage: 'abox',
+    description:
+      'SNAP certification renewal tracking — periodic re-determination workflow',
+  },
+  documents: {
+    regulation: '7 CFR § 273.2(f)',
+    programs: ['snap', 'tanf', 'medicaid'],
+    z3Stage: 'none',
+    description: 'Verification document uploads and OCR extraction artifacts',
+  },
+  audit_logs: {
+    regulation: '7 CFR § 272.1(f)',
+    programs: ['snap', 'tanf', 'medicaid', 'liheap', 'ssi'],
+    z3Stage: 'none',
+    description:
+      'Immutable audit trail for case actions and admin changes (NIST AU-2)',
+  },
+  tenants: {
+    regulation: '42 USC § 1396a',
+    programs: [
+      'snap',
+      'tanf',
+      'medicaid',
+      'chip',
+      'liheap',
+      'ssi',
+      'wic',
+      'ccdf',
+    ],
+    z3Stage: 'none',
+    description:
+      'Multi-tenant jurisdiction registry — state/territory/local-district boundaries',
+  },
+  jurisdictions: {
+    regulation: '7 CFR 271.2',
+    programs: ['snap', 'tanf', 'medicaid'],
+    z3Stage: 'none',
+    description:
+      'Administrative jurisdiction taxonomy (state-equivalent, county, local district)',
+  },
+  users: {
+    regulation: 'NIST SP 800-53 AC-2',
+    programs: [],
+    z3Stage: 'none',
+    description: 'Platform user accounts — RBAC ten-tier model (ADR-003)',
+  },
+  income_records: {
+    regulation: '7 CFR § 273.9(b)',
+    programs: ['snap', 'tanf', 'medicaid'],
+    z3Stage: 'abox',
+    description:
+      'Household member income declarations used in gross/net income tests',
+  },
+  asset_records: {
+    regulation: '7 CFR § 273.8',
+    programs: ['snap'],
+    z3Stage: 'abox',
+    description:
+      'Countable and excluded asset declarations for SNAP resource tests',
+  },
+  jurisdiction_profiles: {
+    regulation: '7 CFR § 272.2',
+    programs: ['snap', 'tanf'],
+    z3Stage: 'tbox',
+    description:
+      'State-specific option elections (categorical eligibility, broad-based CE, etc.)',
+  },
+  county_tax_rates: {
+    regulation: '26 USC § 32',
+    programs: ['eitc', 'ctc'],
+    z3Stage: 'tbox',
+    description:
+      'Local income tax rates for net-income and EITC calculation pipeline',
+  },
+  supervisor_alerts: {
+    regulation: 'NIST SP 800-53 SI-4',
+    programs: [],
+    z3Stage: 'none',
+    description:
+      'Operational incident alerts including DATABASE_UNAVAILABLE fail-closed events',
+  },
+  z3_verification_cache: {
+    regulation: '7 CFR § 275.12',
+    programs: ['snap', 'tanf', 'medicaid', 'liheap', 'ssi', 'wic', 'ccdf'],
+    z3Stage: 'abox',
+    description:
+      'Cached Z3 SMT solver outputs — formal proof evidence keyed by schemaHash',
+  },
+  rbac_audit_schedules: {
+    regulation: 'NIST SP 800-53 AC-2(4)',
+    programs: [],
+    z3Stage: 'none',
+    description:
+      'Scheduled RBAC access-review audit windows (quarterly, annual)',
+  },
+  partner_organizations: {
+    regulation: '7 CFR § 272.5',
+    programs: ['snap', 'tanf'],
+    z3Stage: 'none',
+    description:
+      'Community-based organization (CBO) partner registry and credential records',
+  },
+  tanf_federal_reports: {
+    regulation: '45 CFR § 265',
+    programs: ['tanf'],
+    z3Stage: 'none',
+    description:
+      'TANF ACF-199 and ACF-196R federal reporting submission records',
+  },
+  wic_certifications: {
+    regulation: '7 CFR § 246.7',
+    programs: ['wic'],
+    z3Stage: 'abox',
+    description:
+      'WIC participant certification records — nutritional risk and income eligibility',
+  },
+  life_events: {
+    regulation: '7 CFR § 273.12',
+    programs: ['snap', 'tanf', 'medicaid'],
+    z3Stage: 'none',
+    description:
+      'Interim change / life-event webhooks that trigger mid-certification reviews',
+  },
+};
+
+/**
+ * Look up the overlay annotation for a table name.
+ * Returns null for unknown tables — the renderer degrades gracefully.
+ */
+export function lookupOverlay(tableName: string): OverlayEntry | null {
+  return OVERLAY_REGISTRY[tableName] ?? null;
+}
+
+export function getAllOverlayTableNames(): string[] {
+  return Object.keys(OVERLAY_REGISTRY);
+}

@@ -1,0 +1,284 @@
+/**
+ * VITA → Benefits Cross-Enrollment Consent Routes
+ *
+ * Mounted at /api/vita/sessions/:sessionId/benefits-consent
+ *
+ * IRS Publication 1075 §4.4: Federal Tax Information (FTI) may not be used for
+ * any purpose other than tax administration without explicit, voluntary, informed
+ * client consent. This route captures that consent at VITA intake, persists it
+ * to vita_intake_sessions.vita_to_benefits_consent, and writes a cryptographically
+ * hashed audit log entry (AU-9 compliance).
+ *
+ * 42 U.S.C. §1320b-7: Cross-program income verification requires affirmative
+ * client authorization. The consent captured here is the legal prerequisite
+ * before BenefitsCrossEnrollmentService.screenForBenefitsFromVita() may be called.
+ *
+ * Routes:
+ *   POST /api/vita/sessions/:sessionId/benefits-consent  — record consent (give or decline)
+ *   GET  /api/vita/sessions/:sessionId/benefits-consent  — query current consent status
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { eq, and } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { gdprService } from '../../compliance/pii/gdpr.service';
+import { db } from '../db';
+import { vitaIntakeSessions } from '../../integrations/state/schema/taxVita.schema';
+import { safeError } from '../utils/safeErrorMessage';
+import { getIeeAuthority } from '../middleware/ieeAuthority';
+import { hasPermission } from '../../shared/permissions';
+import {
+  FTI_CONSENT_LEGAL_BASIS,
+  FTI_CONSENT_PURPOSE,
+  FTI_CONSENT_AUDIT_ACTION_GIVEN,
+  FTI_CONSENT_AUDIT_ACTION_DECLINED,
+  FTI_SCREENED_PROGRAMS,
+  FTI_CONSENT_VERSION,
+} from '../config/ftiConsentPolicy';
+
+const logger = createLogger('vitaConsent');
+const router = Router({ mergeParams: true });
+
+router.use(requireAuth);
+
+/**
+ * Consent request body — POST only.
+ * vitaToBenefitsConsent: true = client consents; false = client declines.
+ * Both values are valid and must be persisted; this is not a toggle.
+ */
+const ConsentBodySchema = z.object({
+  vitaToBenefitsConsent: z.boolean({
+    required_error: 'vitaToBenefitsConsent is required (boolean)',
+  }),
+});
+
+/**
+ * Authorization check — the requesting user must either be the session owner
+ * (applicant) or a staff user (eligibility_worker or above).
+ *
+ * Returns the session row when authorized, or sends a 403/404 and returns null.
+ */
+async function authorizeSessionAccess(
+  req: Request,
+  res: Response,
+  sessionId: string,
+) {
+  const [session] = await db
+    .select({
+      id: vitaIntakeSessions.id,
+      userId: vitaIntakeSessions.userId,
+      tenantId: vitaIntakeSessions.tenantId,
+      vitaToBenefitsConsent: vitaIntakeSessions.vitaToBenefitsConsent,
+      vitaToBenefitsConsentAt: vitaIntakeSessions.vitaToBenefitsConsentAt,
+    })
+    .from(vitaIntakeSessions)
+    .where(and(eq(vitaIntakeSessions.id, sessionId)))
+    .limit(1);
+
+  if (!session) {
+    res.status(404).json({ success: false, error: 'VITA session not found' });
+    return null;
+  }
+
+  const userId = String(req.user?.id ?? '');
+  const authority = userId ? await getIeeAuthority(userId) : null;
+  if (!authority?.tenantId) {
+    res.status(403).json({
+      success: false,
+      error: 'Active tenant-scoped JAWN IEE assignment required',
+    });
+    return null;
+  }
+  const isOwner = session.userId === userId;
+  const isStaff = hasPermission(authority.role, 'cases:read');
+
+  if (!isOwner && !isStaff) {
+    res.status(403).json({
+      success: false,
+      error:
+        'Access denied — you do not have permission to access this VITA session',
+    });
+    return null;
+  }
+
+  // Product-local tenant scope applies to owners and staff alike; no central
+  // users.tenant_id fallback or global-role bypass is permitted.
+  if (session.tenantId !== authority.tenantId) {
+    res.status(403).json({
+      success: false,
+      error: 'Access denied — tenant assignment does not match this session',
+    });
+    return null;
+  }
+  if (isOwner && !hasPermission(authority.role, 'benefits:screen')) {
+    res.status(403).json({
+      success: false,
+      error: 'Access denied — explicit benefits screening permission required',
+    });
+    return null;
+  }
+
+  return session;
+}
+
+/**
+ * GET /api/vita/sessions/:sessionId/benefits-consent
+ *
+ * Returns the current consent status for a VITA session.
+ */
+/** @apiDoc {"title":"List ","auth":"user","description":"Returns a list of vitaconsent records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = String(req.params.sessionId);
+    const session = await authorizeSessionAccess(req, res, sessionId);
+    if (!session) return;
+
+    res.json({
+      success: true,
+      vitaSessionId: session.id,
+      vitaToBenefitsConsent: session.vitaToBenefitsConsent,
+      vitaToBenefitsConsentAt: session.vitaToBenefitsConsentAt,
+    });
+  }),
+);
+
+/**
+ * POST /api/vita/sessions/:sessionId/benefits-consent
+ *
+ * Records the client's decision on FTI cross-enrollment consent.
+ *
+ * Both affirmative consent (true) and declination (false) are persisted and
+ * audit-logged. The audit entry carries an HMAC-SHA256 entry_hash (AU-9).
+ *
+ * On consent (true):
+ *   - vitaIntakeSessions.vitaToBenefitsConsent = true
+ *   - vitaIntakeSessions.vitaToBenefitsConsentAt = now()
+ *   - gdprService.recordConsent() writes a consent record for the GDPR audit trail
+ *   - auditLogService.log() writes VITA_BENEFITS_CONSENT_GIVEN with entry_hash
+ *
+ * On declination (false):
+ *   - vitaIntakeSessions.vitaToBenefitsConsent = false
+ *   - vitaIntakeSessions.vitaToBenefitsConsentAt = null (cleared)
+ *   - auditLogService.log() writes VITA_BENEFITS_CONSENT_DECLINED with entry_hash
+ */
+/** @apiDoc {"title":"Create ","auth":"user","description":"Creates a new vitaconsent record. No authentication required.","requestShape":{"vitaToBenefitsConsent":"required","required_error":"required"}} */
+router.post(
+  '/',
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = String(req.params.sessionId);
+
+    const parsed = ConsentBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+
+    const { vitaToBenefitsConsent: consentGiven } = parsed.data;
+    const session = await authorizeSessionAccess(req, res, sessionId);
+    if (!session) return;
+
+    const consentAt = consentGiven ? new Date() : null;
+
+    try {
+      await db
+        .update(vitaIntakeSessions)
+        .set({
+          vitaToBenefitsConsent: consentGiven,
+          vitaToBenefitsConsentAt: consentAt,
+        })
+        .where(eq(vitaIntakeSessions.id, sessionId));
+    } catch (error) {
+      const msg = safeError(error, 'Failed to persist consent decision');
+      logger.error('[VitaConsent] Failed to update session consent', {
+        sessionId,
+        consentGiven,
+        error: msg,
+      });
+      return res.status(500).json({ success: false, error: msg });
+    }
+
+    const auditAction = consentGiven
+      ? FTI_CONSENT_AUDIT_ACTION_GIVEN
+      : FTI_CONSENT_AUDIT_ACTION_DECLINED;
+
+    // AU-9: audit entry with HMAC entry_hash — fire-and-forget, must not block response
+    auditLogService
+      .log({
+        userId: req.user!.id,
+        action: auditAction,
+        resource: 'vita_intake_sessions',
+        resourceId: sessionId,
+        details: {
+          vitaSessionId: sessionId,
+          consentGiven,
+          consentAt: consentAt?.toISOString() ?? null,
+          consentVersion: FTI_CONSENT_VERSION,
+          legalBasis: FTI_CONSENT_LEGAL_BASIS,
+          programsScreened: consentGiven ? [...FTI_SCREENED_PROGRAMS] : [],
+        },
+        req,
+      })
+      .catch((e) => {
+        logger.error('[VitaConsent] Audit log write failed (non-fatal)', {
+          sessionId,
+          auditAction,
+          error: safeError(e, 'Audit write error'),
+        });
+      });
+
+    // GDPR consent record — only write when client affirmatively consents
+    if (consentGiven && session.userId) {
+      gdprService
+        .recordConsent({
+          userId: session.userId,
+          purpose: FTI_CONSENT_PURPOSE,
+          consentGiven: true,
+          ipAddress: String(req.ip || req.socket?.remoteAddress || 'unknown'),
+          userAgent: String(req.headers['user-agent'] || 'unknown'),
+          consentMethod: 'VITA_INTAKE_PANEL',
+          consentText:
+            'Client affirmatively consented at VITA intake to allow AGI, earned income, ' +
+            'and dependent counts from their tax return to be used for SNAP/TANF/Medicaid/' +
+            'OHEP/SSI eligibility pre-screening. Consent is voluntary; client may withdraw ' +
+            `at any time. Legal basis: ${FTI_CONSENT_LEGAL_BASIS}. ` +
+            `Consent version: ${FTI_CONSENT_VERSION}. VITA session: ${sessionId}.`,
+        })
+        .catch((e) => {
+          logger.error(
+            '[VitaConsent] GDPR consent record write failed (non-fatal)',
+            {
+              sessionId,
+              error: safeError(e, 'GDPR write error'),
+            },
+          );
+        });
+    }
+
+    logger.info('[VitaConsent] Consent decision recorded', {
+      sessionId,
+      consentGiven,
+      userId: req.user!.id,
+      service: 'vitaConsent',
+    });
+
+    res.json({
+      success: true,
+      vitaSessionId: sessionId,
+      vitaToBenefitsConsent: consentGiven,
+      consentAt: consentAt?.toISOString() ?? null,
+      message: consentGiven
+        ? 'Consent recorded. Tax information will be used to screen for benefit programs.'
+        : 'Preference recorded. Tax information will not be used for benefit screening.',
+    });
+  }),
+);
+
+export default router;

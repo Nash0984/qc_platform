@@ -1,0 +1,1135 @@
+/**
+ * Churn & Recidivism Prediction Service
+ * Logistic regression models for:
+ *   1. Disenrollment Risk — likelihood a current case does NOT renew
+ *   2. Recidivism Risk   — likelihood a denied/closed case reapplies within 90 days
+ *
+ * Coefficients are calibrated priors based on welfare literature.
+ * DB-trained weights are loaded at first prediction call (lazy) when ≥100
+ * labeled outcomes exist in prediction_history. Falls back to hardcoded
+ * priors otherwise, with a WARN log. The modelSource field on every
+ * ChurnPrediction indicates which weight set was used.
+ */
+import { db, getTenantDb } from '../../api/db';
+import { eq, sql } from 'drizzle-orm';
+import { mlModels } from './schema/mlPlatform.schema';
+import { insertPredictionHistoryRow } from './insertPredictionHistoryRow';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { logger } from '../../api/shared/logger.service';
+import { z } from 'zod';
+
+/**
+ * Thrown when a model's stored parameter object fails schema validation.
+ * This surfaces schema drift explicitly rather than silently producing NaN
+ * scores when Number() coerces a missing/non-numeric field.
+ */
+export class MLParameterSchemaError extends Error {
+  constructor(
+    public readonly modelName: string,
+    public readonly issues: z.ZodIssue[],
+  ) {
+    super(
+      `[ChurnPrediction] ML parameter schema mismatch for "${modelName}": ` +
+        issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+    );
+    this.name = 'MLParameterSchemaError';
+  }
+}
+
+const DisenrollmentParamsSchema = z.object({
+  intercept: z.number(),
+  daysUntilCertExpiry_norm: z.number(),
+  incomeVolatility: z.number(),
+  priorRenewalCount_inv: z.number(),
+  missedAppointments: z.number(),
+  benefitVariancePct: z.number(),
+  householdInstability: z.number(),
+  priorDenialsCount: z.number(),
+  riskScore_norm: z.number(),
+  // Burden features — optional with default 0 for backward compat with
+  // existing stored weights that pre-date the burden-bridge integration.
+  burdenScore: z.number().optional().default(0),
+  documentsRequired: z.number().optional().default(0),
+  contactsMade: z.number().optional().default(0),
+  eligibilityUncertaintyScore: z.number().optional().default(0),
+  documentInsufficiencyRate: z.number().optional().default(0),
+});
+
+const RecidivismParamsSchema = z.object({
+  intercept: z.number(),
+  incomeBelowLimit_norm: z.number(),
+  priorApprovalHistory: z.number(),
+  recentDenial: z.number(),
+  timeSinceLastEnrollment_inv: z.number(),
+  householdSize_norm: z.number(),
+  hasChildren: z.number(),
+  priorDenialsCount_inv: z.number(),
+});
+
+export type RiskBand = 'low' | 'medium' | 'high' | 'unknown';
+
+/**
+ * A single ranked burden component and its scalar contribution to the
+ * disenrollment risk score (feature_value × coefficient).
+ * Stored as JSONB in predictive_profiles.top_burden_attribution.
+ */
+export interface BurdenAttribution {
+  component: string;
+  contribution: number;
+}
+
+/**
+ * Burden features extracted from admin_burden_assessments for a case.
+ * Null is returned by getBurdenFeatures when no assessment row exists or on DB error,
+ * so that callers can distinguish "no data" from "zero-burden assessment exists".
+ */
+export interface CaseBurdenFeatures {
+  burdenScore: number;
+  documentsRequired: number;
+  contactsMade: number;
+  eligibilityUncertaintyScore: number;
+  documentInsufficiencyRate: number;
+}
+
+const ZERO_BURDEN_FEATURES: CaseBurdenFeatures = {
+  burdenScore: 0,
+  documentsRequired: 0,
+  contactsMade: 0,
+  eligibilityUncertaintyScore: 0,
+  documentInsufficiencyRate: 0,
+};
+
+export interface ChurnPrediction {
+  caseId: string;
+  score: number | null;
+  riskBand: RiskBand;
+  topFactors: string[];
+  predictedAt: string;
+  modelName: string;
+  modelVersion: string;
+  modelSource: 'db_trained' | 'hardcoded_priors';
+  predictionStatus?: 'available' | 'unavailable';
+  /**
+   * Ranked burden contributions for this prediction (populated by predictDisenrollment only).
+   * Null when no admin_burden_assessments row exists for the case.
+   */
+  topBurdenAttribution?: BurdenAttribution[] | null;
+}
+
+export interface BatchChurnResult {
+  caseId: string;
+  score: number;
+  riskBand: RiskBand;
+  predictionStatus?: 'available' | 'unavailable';
+  program: string;
+}
+
+const MODEL_VERSION = 'v1.0.0';
+
+/** Minimum number of labeled outcome rows required before switching to DB weights. */
+const MIN_LABELED_OUTCOMES = 100;
+
+function sigmoid(z: number): number {
+  return 1 / (1 + Math.exp(-z));
+}
+
+function toBand(score: number): RiskBand {
+  if (score >= 0.65) return 'high';
+  if (score >= 0.35) return 'medium';
+  return 'low';
+}
+
+/**
+ * Disenrollment model coefficients (calibrated priors from welfare retention research).
+ * Positive coefficient = increases disenrollment risk.
+ *
+ * Burden feature priors are initialized to 0 — they accumulate signal from real
+ * data via retraining. Order must stay aligned with extractDisenrollmentVector().
+ */
+export const DISENROLLMENT_COEFFS_DEFAULT = {
+  intercept: -1.2,
+  daysUntilCertExpiry_norm: -0.8,
+  incomeVolatility: 0.9,
+  priorRenewalCount_inv: 0.7,
+  missedAppointments: 1.1,
+  benefitVariancePct: 0.4,
+  householdInstability: 0.6,
+  priorDenialsCount: 0.5,
+  riskScore_norm: 0.3,
+  // Burden features — priors start at 0 for backward compatibility.
+  // Positive values = higher burden increases disenrollment risk.
+  burdenScore: 0,
+  documentsRequired: 0,
+  contactsMade: 0,
+  eligibilityUncertaintyScore: 0,
+  documentInsufficiencyRate: 0,
+};
+const DISENROLLMENT_COEFFS = DISENROLLMENT_COEFFS_DEFAULT;
+
+/**
+ * Recidivism model coefficients (calibrated priors from reapplication literature).
+ * Positive = increases likelihood of reapplication.
+ */
+export const RECIDIVISM_COEFFS_DEFAULT = {
+  intercept: -0.9,
+  incomeBelowLimit_norm: 1.4,
+  priorApprovalHistory: 1.0,
+  recentDenial: 0.8,
+  timeSinceLastEnrollment_inv: 0.6,
+  householdSize_norm: 0.4,
+  hasChildren: 0.7,
+  priorDenialsCount_inv: -0.3,
+};
+const RECIDIVISM_COEFFS = RECIDIVISM_COEFFS_DEFAULT;
+
+type DisenrollmentCoeffs = typeof DISENROLLMENT_COEFFS;
+type RecidivismCoeffs = typeof RECIDIVISM_COEFFS;
+
+interface TrainedWeights {
+  disenrollment: DisenrollmentCoeffs;
+  recidivism: RecidivismCoeffs;
+}
+
+/** Module-level mutable weight store. Null until first load attempt. */
+let trainedWeights: TrainedWeights | null = null;
+/** Timestamp of last weight load so callers can inspect freshness. */
+let weightsLoadedAt: Date | null = null;
+/** Tracks whether a load has been attempted (avoids repeated DB calls when no weights exist). */
+let weightsLoadAttempted = false;
+
+/**
+ * Attempt to load trained logistic regression weights from the ml_models table.
+ * Requirements:
+ *  - ≥MIN_LABELED_OUTCOMES rows in prediction_history must have actual_outcome set.
+ *  - Both churn_disenrollment_v1 and churn_recidivism_v1 must have a non-empty
+ *    parameters jsonb stored in ml_models (populated by the training pipeline).
+ * Falls back to hardcoded priors on any failure or insufficient data.
+ */
+export async function loadTrainedWeights(): Promise<void> {
+  weightsLoadAttempted = true;
+  try {
+    const countResult = await db.execute(sql`
+      SELECT COUNT(*)::int AS labeled_count
+      FROM prediction_history
+      WHERE actual_outcome IS NOT NULL
+    `);
+    const labeledCount = Number(
+      (countResult.rows[0] as { labeled_count?: number | string } | undefined)
+        ?.labeled_count ?? 0,
+    );
+
+    if (labeledCount < MIN_LABELED_OUTCOMES) {
+      logger.warn(
+        `[ChurnPrediction] Fewer than ${MIN_LABELED_OUTCOMES} labeled outcomes (found ${labeledCount}) — using hardcoded priors`,
+      );
+      trainedWeights = null;
+      return;
+    }
+
+    const [disenrollmentModel, recidivismModel] = await Promise.all([
+      db.query.mlModels.findFirst({
+        where: eq(mlModels.name, 'churn_disenrollment_v1'),
+      }),
+      db.query.mlModels.findFirst({
+        where: eq(mlModels.name, 'churn_recidivism_v1'),
+      }),
+    ]);
+
+    if (!disenrollmentModel?.parameters || !recidivismModel?.parameters) {
+      logger.warn(
+        '[ChurnPrediction] DB model parameters missing for one or both churn models — using hardcoded priors',
+      );
+      trainedWeights = null;
+      return;
+    }
+
+    const dRaw = disenrollmentModel.parameters as Record<string, unknown>;
+    const rRaw = recidivismModel.parameters as Record<string, unknown>;
+
+    if (
+      typeof dRaw !== 'object' ||
+      dRaw === null ||
+      Object.keys(dRaw).length === 0 ||
+      typeof rRaw !== 'object' ||
+      rRaw === null ||
+      Object.keys(rRaw).length === 0
+    ) {
+      logger.warn(
+        '[ChurnPrediction] DB model parameters are empty — using hardcoded priors',
+      );
+      trainedWeights = null;
+      return;
+    }
+
+    // Validate parameter schemas before any Number() coercion.
+    // MLParameterSchemaError is logged and causes graceful fallback to hardcoded
+    // priors rather than silently producing NaN scores from Number(undefined).
+    const dParsed = DisenrollmentParamsSchema.safeParse(dRaw);
+    if (!dParsed.success) {
+      const err = new MLParameterSchemaError(
+        'churn_disenrollment_v1',
+        dParsed.error.issues,
+      );
+      logger.warn(`[ChurnPrediction] ${err.message} — using hardcoded priors`);
+      trainedWeights = null;
+      return;
+    }
+
+    const rParsed = RecidivismParamsSchema.safeParse(rRaw);
+    if (!rParsed.success) {
+      const err = new MLParameterSchemaError(
+        'churn_recidivism_v1',
+        rParsed.error.issues,
+      );
+      logger.warn(`[ChurnPrediction] ${err.message} — using hardcoded priors`);
+      trainedWeights = null;
+      return;
+    }
+
+    const dParams = dParsed.data;
+    const rParams = rParsed.data;
+
+    trainedWeights = {
+      disenrollment: {
+        intercept: dParams.intercept,
+        daysUntilCertExpiry_norm: dParams.daysUntilCertExpiry_norm,
+        incomeVolatility: dParams.incomeVolatility,
+        priorRenewalCount_inv: dParams.priorRenewalCount_inv,
+        missedAppointments: dParams.missedAppointments,
+        benefitVariancePct: dParams.benefitVariancePct,
+        householdInstability: dParams.householdInstability,
+        priorDenialsCount: dParams.priorDenialsCount,
+        riskScore_norm: dParams.riskScore_norm,
+        // Burden features — default to 0 when loading pre-bridge model weights.
+        burdenScore: dParams.burdenScore ?? 0,
+        documentsRequired: dParams.documentsRequired ?? 0,
+        contactsMade: dParams.contactsMade ?? 0,
+        eligibilityUncertaintyScore: dParams.eligibilityUncertaintyScore ?? 0,
+        documentInsufficiencyRate: dParams.documentInsufficiencyRate ?? 0,
+      },
+      recidivism: {
+        intercept: rParams.intercept,
+        incomeBelowLimit_norm: rParams.incomeBelowLimit_norm,
+        priorApprovalHistory: rParams.priorApprovalHistory,
+        recentDenial: rParams.recentDenial,
+        timeSinceLastEnrollment_inv: rParams.timeSinceLastEnrollment_inv,
+        householdSize_norm: rParams.householdSize_norm,
+        hasChildren: rParams.hasChildren,
+        priorDenialsCount_inv: rParams.priorDenialsCount_inv,
+      },
+    };
+
+    weightsLoadedAt = new Date();
+    logger.info(
+      `[ChurnPrediction] Loaded DB-trained weights for both churn models (${labeledCount} labeled outcomes, loaded at ${weightsLoadedAt.toISOString()})`,
+    );
+  } catch (err) {
+    logger.warn(
+      '[ChurnPrediction] Failed to load DB weights — falling back to hardcoded priors',
+      {
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    trainedWeights = null;
+  }
+}
+
+/**
+ * Expose weight-store state for testing and diagnostics.
+ * Do not call in production prediction paths.
+ */
+export function _resetWeightsForTesting(): void {
+  trainedWeights = null;
+  weightsLoadedAt = null;
+  weightsLoadAttempted = false;
+}
+
+/**
+ * Reset the in-process weight store so the next prediction call re-loads
+ * weights from the DB. Called by the retraining service after a successful
+ * model upsert so new coefficients are picked up without a server restart.
+ */
+export function resetWeightStore(): void {
+  trainedWeights = null;
+  weightsLoadedAt = null;
+  weightsLoadAttempted = false;
+}
+
+export function _getWeightsLoadedAt(): Date | null {
+  return weightsLoadedAt;
+}
+
+/**
+ * Ensures weights have been loaded at least once before reading status.
+ * Safe to call from diagnostic/status endpoints — respects the one-attempt guard
+ * so it does not re-query the DB on every status poll once weights are settled.
+ */
+export async function ensureChurnWeightsLoaded(): Promise<void> {
+  if (!weightsLoadAttempted) {
+    await loadTrainedWeights();
+  }
+}
+
+export function _getTrainedWeightsForTesting(): TrainedWeights | null {
+  return trainedWeights;
+}
+
+export interface MissedAppointmentEvent {
+  date: string;
+  eventType: string;
+  source: 'case_events' | 'appointments';
+  description: string | null;
+  appointmentType: string | null;
+}
+
+export interface MissedAppointmentHistory {
+  totalCount: number;
+  isHighRisk: boolean;
+  events: MissedAppointmentEvent[];
+}
+
+/**
+ * Returns the full list of missed appointment events for a case, combining:
+ *  1. case_events rows with appointment-related missed event types (by caseId)
+ *  2. appointments rows with status='no_show'/'missed' (by clientIdentifier)
+ *
+ * Each source is queried independently — a failure in one does not abort the other.
+ * Results are sorted by date descending (most recent first).
+ * isHighRisk is true when totalCount >= 2 (matches churn model threshold).
+ */
+export async function getMissedAppointmentHistory(
+  caseId: string,
+  clientIdentifier: string | null | undefined,
+): Promise<MissedAppointmentHistory> {
+  const events: MissedAppointmentEvent[] = [];
+
+  try {
+    const eventsResult = await db.execute(sql`
+      SELECT event_type, created_at, description
+      FROM case_events
+      WHERE case_id = ${caseId}
+        AND event_type IN (
+          'appointment_missed',
+          'appointment_no_show',
+          'missed_appointment',
+          'no_show',
+          'interview_missed'
+        )
+      ORDER BY created_at DESC
+    `);
+
+    for (const row of eventsResult.rows as Array<{
+      event_type: string;
+      created_at: string | Date;
+      description: string | null;
+    }>) {
+      events.push({
+        date:
+          row.created_at instanceof Date
+            ? row.created_at.toISOString()
+            : String(row.created_at),
+        eventType: row.event_type,
+        source: 'case_events',
+        description: row.description ?? null,
+        appointmentType: null,
+      });
+    }
+  } catch (err) {
+    logger.warn(
+      '[ChurnPrediction] getMissedAppointmentHistory case_events query failed',
+      {
+        caseId,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+  }
+
+  if (clientIdentifier) {
+    try {
+      const apptResult = await db.execute(sql`
+        SELECT status, start_time, appointment_type
+        FROM appointments
+        WHERE client_id = ${clientIdentifier}
+          AND status IN ('no_show', 'missed', 'cancelled_no_show')
+          AND deleted_at IS NULL
+        ORDER BY start_time DESC
+      `);
+
+      for (const row of apptResult.rows as Array<{
+        status: string;
+        start_time: string | Date;
+        appointment_type: string | null;
+      }>) {
+        events.push({
+          date:
+            row.start_time instanceof Date
+              ? row.start_time.toISOString()
+              : String(row.start_time),
+          eventType: row.status,
+          source: 'appointments',
+          description: null,
+          appointmentType: row.appointment_type ?? null,
+        });
+      }
+    } catch (err) {
+      logger.warn(
+        '[ChurnPrediction] getMissedAppointmentHistory appointments query failed',
+        {
+          caseId,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+    }
+  }
+
+  events.sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+  );
+
+  return {
+    totalCount: events.length,
+    isHighRisk: events.length >= 2,
+    events,
+  };
+}
+
+/**
+ * Returns null when no assessment row exists for the case, or when the DB query fails.
+ * Callers must treat null as "no burden data" — not as zero burden — so that
+ * topBurdenAttribution is stored as null and excluded from attribution aggregation.
+ */
+export async function getBurdenFeatures(
+  caseId: string,
+): Promise<CaseBurdenFeatures | null> {
+  try {
+    const result = await db.execute(sql`
+      SELECT
+        total_burden_score,
+        documents_required,
+        documents_submitted,
+        contacts_made,
+        eligibility_uncertainty_score
+      FROM admin_burden_assessments
+      WHERE case_id = ${caseId}
+      ORDER BY assessment_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length === 0) {
+      logger.debug(
+        '[ChurnPrediction] getBurdenFeatures: no assessment row found — attribution null',
+        {
+          caseId,
+          outcome: 'no_assessment_row',
+        },
+      );
+      return null;
+    }
+
+    const row = result.rows[0] as {
+      total_burden_score: string | null;
+      documents_required: number | null;
+      documents_submitted: number | null;
+      contacts_made: number | null;
+      eligibility_uncertainty_score: string | null;
+    };
+
+    const docsRequired = row.documents_required ?? 0;
+    const docsSubmitted = row.documents_submitted ?? 0;
+    const docInsufficiencyRate =
+      docsRequired > 0
+        ? Math.min(1, (docsRequired - docsSubmitted) / docsRequired)
+        : 0;
+
+    return {
+      burdenScore: Math.min(1, parseFloat(row.total_burden_score ?? '0') / 10),
+      documentsRequired: Math.min(1, docsRequired / 20),
+      contactsMade: Math.min(1, (row.contacts_made ?? 0) / 10),
+      eligibilityUncertaintyScore: Math.min(
+        1,
+        parseFloat(row.eligibility_uncertainty_score ?? '0'),
+      ),
+      documentInsufficiencyRate: Math.max(0, docInsufficiencyRate),
+    };
+  } catch (err) {
+    logger.warn(
+      '[ChurnPrediction] getBurdenFeatures query failed — returning null (no attribution)',
+      {
+        caseId,
+        outcome: 'query_error',
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return null;
+  }
+}
+
+/**
+ * Minimum absolute contribution required for attribution to be considered meaningful.
+ * Below this threshold all contributions are treated as zero-signal (pre-retrain state).
+ */
+const ATTRIBUTION_EPSILON = 1e-9;
+
+export function computeTopBurdenAttribution(
+  burdenFeatures: CaseBurdenFeatures | null,
+  coeffs: typeof DISENROLLMENT_COEFFS_DEFAULT,
+): BurdenAttribution[] | null {
+  if (!burdenFeatures) return null;
+  const candidates: BurdenAttribution[] = [
+    {
+      component: 'documentation_burden',
+      contribution: burdenFeatures.burdenScore * coeffs.burdenScore,
+    },
+    {
+      component: 'documents_required',
+      contribution: burdenFeatures.documentsRequired * coeffs.documentsRequired,
+    },
+    {
+      component: 'contact_overload',
+      contribution: burdenFeatures.contactsMade * coeffs.contactsMade,
+    },
+    {
+      component: 'eligibility_uncertainty',
+      contribution:
+        burdenFeatures.eligibilityUncertaintyScore *
+        coeffs.eligibilityUncertaintyScore,
+    },
+    {
+      component: 'document_insufficiency',
+      contribution:
+        burdenFeatures.documentInsufficiencyRate *
+        coeffs.documentInsufficiencyRate,
+    },
+  ];
+  // Return null when all contributions are zero-signal (e.g. pre-retrain coefficients are 0).
+  // Persisting a ranked list of zero-contribution components would produce misleading reports.
+  const hasSignal = candidates.some(
+    (c) => Math.abs(c.contribution) > ATTRIBUTION_EPSILON,
+  );
+  if (!hasSignal) return null;
+  return candidates
+    .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
+    .slice(0, 3);
+}
+
+async function getCaseContext(caseId: string): Promise<{
+  program: string;
+  status: string;
+  submittedAt: Date | null;
+  certificationEndDate: Date | null;
+  householdId: number | null;
+  clientIdentifier: string | null;
+  appData: Record<string, unknown>;
+} | null> {
+  const caseRecord = await db.query.cases.findFirst({
+    where: eq(cases.id, parseInt(caseId)),
+  });
+  if (!caseRecord) return null;
+  return {
+    program: caseRecord.program || 'unknown',
+    status: caseRecord.status || 'unknown',
+    submittedAt: caseRecord.submittedAt
+      ? new Date(caseRecord.submittedAt)
+      : null,
+    certificationEndDate: caseRecord.certificationEndDate
+      ? new Date(caseRecord.certificationEndDate)
+      : null,
+    householdId: caseRecord.householdId ?? null,
+    clientIdentifier:
+      ((caseRecord as Record<string, unknown>).clientIdentifier as
+        string | null) ?? null,
+    appData: (caseRecord.applicationData as Record<string, unknown>) || {},
+  };
+}
+
+/**
+ * Counts missed appointments for a case using two DB sources:
+ *  1. case_events rows with appointment-related missed event types (direct caseId link)
+ *  2. appointments rows with status='no_show', queried by case_id when available,
+ *     falling back to clientIdentifier for older records that pre-date the FK column.
+ *
+ * When case_id is present on the appointments table it is used as the primary join
+ * (indexed integer FK, reliable even when clientIdentifier is null or stale).
+ * clientIdentifier fallback catches legacy rows created before the FK migration.
+ * The two result sets are combined with UNION so no appointment is double-counted.
+ *
+ * @legacy-fallback clientIdentifier — The `client_id = clientIdentifier` join in the
+ * UNION branch below is a legacy path for appointment rows where case_id IS NULL.
+ * After running `npm run db:backfill-appointments-case-id`, the only rows with
+ * case_id = NULL are appointments that have no matching case (e.g. VITA intake,
+ * navigator scheduling without an associated case). This fallback may be removed
+ * once clientIdentifier is fully deprecated as a join key for appointments.
+ *
+ * Returns 0 on any query failure so the prediction path is never blocked.
+ * This is the authoritative source; applicationData.missedAppointments is
+ * treated as a fallback for cases where neither DB source has records yet.
+ */
+export async function getMissedAppointmentCount(
+  caseId: string,
+  clientIdentifier: string | null | undefined,
+): Promise<number> {
+  try {
+    const eventsResult = await db.execute(sql`
+      SELECT COUNT(*)::int AS missed_count
+      FROM case_events
+      WHERE case_id = ${caseId}
+        AND event_type IN (
+          'appointment_missed',
+          'appointment_no_show',
+          'missed_appointment',
+          'no_show'
+        )
+    `);
+    const eventsCount = Number(
+      (eventsResult.rows[0] as { missed_count?: number | string } | undefined)
+        ?.missed_count ?? 0,
+    );
+
+    // Query appointments table using case_id FK (primary, indexed) with a
+    // UNION fallback to client_id for rows that pre-date the FK migration.
+    // UNION (not UNION ALL) deduplicates rows that match both predicates.
+    const caseIdInt = parseInt(caseId, 10);
+    let apptCount = 0;
+
+    if (!isNaN(caseIdInt)) {
+      // Case ID is available — use indexed FK path, supplemented by clientIdentifier
+      // fallback for legacy rows (pre-migration) where case_id IS NULL.
+      const apptResult = await db.execute(sql`
+        SELECT COUNT(*)::int AS missed_count
+        FROM (
+          SELECT id FROM appointments
+          WHERE case_id = ${caseIdInt}
+            AND status IN ('no_show', 'missed', 'cancelled_no_show')
+            AND deleted_at IS NULL
+          ${
+            clientIdentifier
+              ? sql`UNION
+              SELECT id FROM appointments
+              WHERE client_id = ${clientIdentifier}
+                AND case_id IS NULL
+                AND status IN ('no_show', 'missed', 'cancelled_no_show')
+                AND deleted_at IS NULL`
+              : sql``
+          }
+        ) missed_appts
+      `);
+      apptCount = Number(
+        (apptResult.rows[0] as { missed_count?: number | string } | undefined)
+          ?.missed_count ?? 0,
+      );
+    } else if (clientIdentifier) {
+      // No valid integer case ID — fall back to clientIdentifier only.
+      const apptResult = await db.execute(sql`
+        SELECT COUNT(*)::int AS missed_count
+        FROM appointments
+        WHERE client_id = ${clientIdentifier}
+          AND status IN ('no_show', 'missed', 'cancelled_no_show')
+          AND deleted_at IS NULL
+      `);
+      apptCount = Number(
+        (apptResult.rows[0] as { missed_count?: number | string } | undefined)
+          ?.missed_count ?? 0,
+      );
+    }
+
+    return eventsCount + apptCount;
+  } catch (err) {
+    logger.warn(
+      '[ChurnPrediction] getMissedAppointmentCount failed — returning 0',
+      {
+        caseId,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return 0;
+  }
+}
+
+async function getHouseholdPriorHistory(
+  householdId: number,
+  program: string,
+): Promise<{
+  priorDenials: number;
+  priorApprovals: number;
+  timesRenewed: number;
+}> {
+  const result = await db.execute(sql`
+    SELECT
+      COUNT(*) FILTER (WHERE status = 'denied')::int as prior_denials,
+      COUNT(*) FILTER (WHERE status = 'approved')::int as prior_approvals,
+      COUNT(*)::int as times_renewed
+    FROM cases
+    WHERE household_id = ${householdId} AND program = ${program}
+  `);
+  const row =
+    (result.rows[0] as
+      | {
+          prior_denials?: number | string;
+          prior_approvals?: number | string;
+          times_renewed?: number | string;
+        }
+      | undefined) || {};
+  return {
+    priorDenials: Number(row.prior_denials) || 0,
+    priorApprovals: Number(row.prior_approvals) || 0,
+    timesRenewed: Number(row.times_renewed) || 0,
+  };
+}
+
+export async function predictDisenrollment(
+  caseId: string,
+  tenantId: string,
+): Promise<ChurnPrediction> {
+  if (!weightsLoadAttempted) await loadTrainedWeights();
+
+  const ctx = await getCaseContext(caseId);
+  if (!ctx) {
+    return {
+      caseId,
+      score: null,
+      riskBand: 'unknown',
+      predictionStatus: 'unavailable',
+      topFactors: ['Insufficient case data'],
+      predictedAt: new Date().toISOString(),
+      modelName: 'churn_disenrollment_v1',
+      modelVersion: MODEL_VERSION,
+      modelSource: 'hardcoded_priors',
+    };
+  }
+
+  const appData = ctx.appData;
+  const history = ctx.householdId
+    ? await getHouseholdPriorHistory(ctx.householdId, ctx.program)
+    : { priorDenials: 0, priorApprovals: 0, timesRenewed: 0 };
+
+  const daysActive = ctx.submittedAt
+    ? (Date.now() - ctx.submittedAt.getTime()) / 86400000
+    : 0;
+
+  const daysUntilCertExpiry = ctx.certificationEndDate
+    ? (ctx.certificationEndDate.getTime() - Date.now()) / 86400000
+    : 365 - (daysActive % 365);
+  const incomeVolatility = Number(
+    appData.incomeVolatility || appData.income_volatility || 0,
+  );
+  const benefitVariancePct = Number(appData.benefitVariancePct || 0);
+  const householdInstability =
+    appData.frequentAddressChanges || appData.housingUnstable ? 1 : 0;
+
+  // Prefer real DB-sourced missed appointment count over applicationData blob.
+  // getMissedAppointmentCount queries case_events (by caseId) and the appointments
+  // table (by clientIdentifier) — both return 0 gracefully on query failure.
+  const dbMissedAppts = await getMissedAppointmentCount(
+    caseId,
+    ctx.clientIdentifier,
+  );
+  const appDataMissedAppts = Number(
+    appData.missedAppointments || appData.missed_appointments || 0,
+  );
+  const missedAppointments =
+    dbMissedAppts > 0 ? dbMissedAppts : appDataMissedAppts;
+
+  // Burden features from admin_burden_assessments.
+  // null = no assessment row exists; use zero-safe fallback for z-score only.
+  // topBurdenAttribution is stored as null so aggregation excludes cases without assessments.
+  const burdenFeatures = await getBurdenFeatures(caseId);
+  const bf = burdenFeatures ?? ZERO_BURDEN_FEATURES;
+
+  const c = trainedWeights?.disenrollment ?? DISENROLLMENT_COEFFS;
+  const modelSource: 'db_trained' | 'hardcoded_priors' =
+    trainedWeights !== null ? 'db_trained' : 'hardcoded_priors';
+
+  const certExpiryNorm = 1 - Math.min(1, daysUntilCertExpiry / 365);
+  const missedApptNorm = Math.min(1, missedAppointments / 5);
+  const riskScore_norm = Math.min(
+    1,
+    0.4 * certExpiryNorm +
+      0.3 * Math.min(1, incomeVolatility) +
+      0.3 * missedApptNorm,
+  );
+
+  const z =
+    c.intercept +
+    c.daysUntilCertExpiry_norm * certExpiryNorm +
+    c.incomeVolatility * Math.min(1, incomeVolatility) +
+    c.priorRenewalCount_inv * (1 / (1 + history.timesRenewed)) +
+    c.benefitVariancePct * Math.min(1, benefitVariancePct) +
+    c.householdInstability * householdInstability +
+    c.priorDenialsCount * Math.min(1, history.priorDenials / 3) +
+    c.riskScore_norm * riskScore_norm +
+    c.burdenScore * bf.burdenScore +
+    c.documentsRequired * bf.documentsRequired +
+    c.contactsMade * bf.contactsMade +
+    c.eligibilityUncertaintyScore * bf.eligibilityUncertaintyScore +
+    c.documentInsufficiencyRate * bf.documentInsufficiencyRate;
+
+  const score = sigmoid(z);
+  const riskBand = toBand(score);
+
+  const factors: string[] = [];
+  if (daysUntilCertExpiry < 60)
+    factors.push(
+      `Certification expires in ${Math.round(daysUntilCertExpiry)} days`,
+    );
+  if (incomeVolatility > 0.3) factors.push('Volatile income pattern');
+  if (history.timesRenewed === 0) factors.push('No prior renewal history');
+  if (householdInstability) factors.push('Unstable housing');
+  if (history.priorDenials > 0)
+    factors.push(`${history.priorDenials} prior denial(s)`);
+  if (missedAppointments > 0)
+    factors.push(`${missedAppointments} missed appointment(s)`);
+  if (bf.burdenScore > 0.5) factors.push('High administrative burden score');
+  if (bf.documentInsufficiencyRate > 0.3)
+    factors.push('Documentation gap — insufficient documents submitted');
+  if (factors.length === 0) factors.push('Baseline risk profile');
+
+  // Rank burden contributions for attribution storage.
+  // Pass the raw burdenFeatures (may be null) — null produces null attribution,
+  // which is stored in predictive_profiles and excluded from aggregation queries.
+  const topBurdenAttribution = computeTopBurdenAttribution(burdenFeatures, c);
+
+  await insertPredictionHistoryRow(getTenantDb(), {
+    tenantId,
+    predictionType: 'disenrollment_risk',
+    entityType: 'case',
+    entityId: caseId,
+    prediction: { score, riskBand, topFactors: factors },
+    confidence: score,
+    features: {
+      daysUntilCertExpiry,
+      incomeVolatility,
+      missedAppointments,
+      benefitVariancePct,
+      householdInstability,
+      priorDenials: history.priorDenials,
+      timesRenewed: history.timesRenewed,
+      burdenScore: bf.burdenScore,
+      documentsRequired: bf.documentsRequired,
+      contactsMade: bf.contactsMade,
+      eligibilityUncertaintyScore: bf.eligibilityUncertaintyScore,
+      documentInsufficiencyRate: bf.documentInsufficiencyRate,
+    },
+    modelName: 'churn_disenrollment_v1',
+    modelVersion: MODEL_VERSION,
+    metadata: {
+      program: ctx.program,
+      predictedAt: new Date().toISOString(),
+      modelSource,
+    },
+  });
+
+  return {
+    caseId,
+    score,
+    riskBand,
+    topFactors: factors,
+    predictedAt: new Date().toISOString(),
+    modelName: 'churn_disenrollment_v1',
+    modelVersion: MODEL_VERSION,
+    modelSource,
+    topBurdenAttribution,
+  };
+}
+
+export async function predictRecidivism(
+  caseId: string,
+  tenantId: string,
+): Promise<ChurnPrediction> {
+  if (!weightsLoadAttempted) await loadTrainedWeights();
+
+  const ctx = await getCaseContext(caseId);
+  if (!ctx) {
+    return {
+      caseId,
+      score: null,
+      riskBand: 'unknown',
+      predictionStatus: 'unavailable',
+      topFactors: ['Insufficient case data'],
+      predictedAt: new Date().toISOString(),
+      modelName: 'churn_recidivism_v1',
+      modelVersion: MODEL_VERSION,
+      modelSource: 'hardcoded_priors',
+    };
+  }
+
+  const appData = ctx.appData;
+  const history = ctx.householdId
+    ? await getHouseholdPriorHistory(ctx.householdId, ctx.program)
+    : { priorDenials: 0, priorApprovals: 0, timesRenewed: 0 };
+
+  const daysSinceDenial = ctx.submittedAt
+    ? (Date.now() - ctx.submittedAt.getTime()) / 86400000
+    : 90;
+
+  const householdSize = Number(appData.householdSize || 1);
+  const hasChildren = Boolean(
+    appData.hasChildren || appData.has_children || householdSize > 2,
+  );
+  const monthlyIncome = Number(
+    appData.grossMonthlyIncome || appData.monthly_income || 0,
+  );
+  const snapLimit = 1580 + (householdSize - 1) * 433;
+  const incomeBelowLimit =
+    monthlyIncome < snapLimit ? 1 - monthlyIncome / snapLimit : 0;
+
+  const c = trainedWeights?.recidivism ?? RECIDIVISM_COEFFS;
+  const modelSource: 'db_trained' | 'hardcoded_priors' =
+    trainedWeights !== null ? 'db_trained' : 'hardcoded_priors';
+
+  const z =
+    c.intercept +
+    c.incomeBelowLimit_norm * Math.min(1, incomeBelowLimit) +
+    c.priorApprovalHistory * Math.min(1, history.priorApprovals / 3) +
+    c.recentDenial *
+      (daysSinceDenial < 30 ? 1 : daysSinceDenial < 90 ? 0.5 : 0) +
+    c.timeSinceLastEnrollment_inv * (1 / (1 + daysSinceDenial / 90)) +
+    c.householdSize_norm * Math.min(1, (householdSize - 1) / 5) +
+    c.hasChildren * (hasChildren ? 1 : 0) +
+    c.priorDenialsCount_inv * Math.min(1, history.priorDenials / 5);
+
+  const score = sigmoid(z);
+  const riskBand = toBand(score);
+
+  const factors: string[] = [];
+  if (incomeBelowLimit > 0.5) factors.push('Income still below program limit');
+  if (history.priorApprovals > 0)
+    factors.push(`Previously approved ${history.priorApprovals} time(s)`);
+  if (daysSinceDenial < 30) factors.push('Denied very recently');
+  if (hasChildren) factors.push('Household with children');
+  if (householdSize >= 4) factors.push('Large household');
+  if (factors.length === 0) factors.push('Baseline recidivism profile');
+
+  await insertPredictionHistoryRow(getTenantDb(), {
+    tenantId,
+    predictionType: 'recidivism_risk',
+    entityType: 'case',
+    entityId: caseId,
+    prediction: { score, riskBand, topFactors: factors },
+    confidence: score,
+    features: {
+      daysSinceDenial,
+      incomeBelowLimit,
+      priorApprovals: history.priorApprovals,
+      hasChildren,
+      householdSize,
+      priorDenials: history.priorDenials,
+    },
+    modelName: 'churn_recidivism_v1',
+    modelVersion: MODEL_VERSION,
+    metadata: {
+      program: ctx.program,
+      predictedAt: new Date().toISOString(),
+      modelSource,
+    },
+  });
+
+  return {
+    caseId,
+    score,
+    riskBand,
+    topFactors: factors,
+    predictedAt: new Date().toISOString(),
+    modelName: 'churn_recidivism_v1',
+    modelVersion: MODEL_VERSION,
+    modelSource,
+  };
+}
+
+export async function recordOutcome(
+  caseId: string,
+  predictionType: 'disenrollment_risk' | 'recidivism_risk',
+  actualOutcome: Record<string, unknown>,
+): Promise<void> {
+  try {
+    const rows = await db.execute(sql`
+      SELECT id, prediction->>'score' as score
+      FROM prediction_history
+      WHERE entity_id = ${caseId} AND prediction_type = ${predictionType}
+      ORDER BY created_at DESC
+      LIMIT 1
+    `);
+
+    if (rows.rows.length === 0) return;
+
+    const row = rows.rows[0] as { id: string; score: string };
+    const predictedScore = parseFloat(row.score) || 0.5;
+    const actualHappened = actualOutcome.occurred === true ? 1 : 0;
+    const accuracy = 1 - Math.abs(predictedScore - actualHappened);
+
+    await db.execute(sql`
+      UPDATE prediction_history
+      SET actual_outcome = ${JSON.stringify(actualOutcome)}::jsonb,
+          outcome_recorded_at = NOW(),
+          prediction_accuracy = ${accuracy}
+      WHERE id = ${row.id}
+    `);
+  } catch (err) {
+    logger.warn('[ChurnPrediction] Failed to record outcome', {
+      caseId,
+      predictionType,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+export async function getBatchChurnPredictions(
+  program?: string,
+  riskBand?: RiskBand,
+  limit = 50,
+): Promise<BatchChurnResult[]> {
+  const since = new Date(Date.now() - 7 * 86400000);
+
+  const _query = sql`
+    SELECT DISTINCT ON (ph.entity_id)
+      ph.entity_id as case_id,
+      (ph.prediction->>'score')::real as score,
+      ph.prediction->>'riskBand' as risk_band,
+      c.program
+    FROM prediction_history ph
+    JOIN cases c ON c.id::text = ph.entity_id
+    WHERE ph.prediction_type = 'disenrollment_risk'
+      AND ph.created_at >= ${since}
+  `;
+
+  const result = await db.execute(sql`
+    SELECT DISTINCT ON (ph.entity_id)
+      ph.entity_id as case_id,
+      (ph.prediction->>'score')::real as score,
+      ph.prediction->>'riskBand' as risk_band,
+      c.program
+    FROM prediction_history ph
+    JOIN cases c ON c.id::text = ph.entity_id
+    WHERE ph.prediction_type = 'disenrollment_risk'
+      AND ph.created_at >= ${since}
+      AND (${program ? sql`c.program = ${program}` : sql`TRUE`})
+      AND (${riskBand ? sql`ph.prediction->>'riskBand' = ${riskBand}` : sql`TRUE`})
+    ORDER BY ph.entity_id, ph.created_at DESC
+    LIMIT ${limit}
+  `);
+
+  return (
+    result.rows as Array<{
+      case_id: string;
+      score: number | string;
+      risk_band: string;
+      program: string | null;
+    }>
+  ).map((r) => ({
+    caseId: r.case_id,
+    score: r.score == null ? null : Number(r.score),
+    riskBand: (r.risk_band as RiskBand) || 'unknown',
+    predictionStatus:
+      r.risk_band && r.risk_band !== 'unknown' ? 'available' : 'unavailable',
+    program: r.program || 'unknown',
+  }));
+}
+
+export const churnPredictionService = {
+  predictDisenrollment,
+  predictRecidivism,
+  recordOutcome,
+  getBatchChurnPredictions,
+  loadTrainedWeights,
+  ensureChurnWeightsLoaded,
+  getMissedAppointmentHistory,
+};

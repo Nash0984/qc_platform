@@ -26,6 +26,7 @@ export interface CapturedZ3RulePreview {
   citation: string;
   sourceEffectiveFrom: string | null;
   sourceEffectiveTo: string | null;
+  sourceTaxYear: number | null;
   inputTypes: Record<string, SourceFactType>;
   sourceId: string;
   locator: string;
@@ -35,7 +36,7 @@ export interface CapturedZ3RulePreview {
 
 export interface CompiledCapturedZ3Rule extends CapturedZ3RulePreview {
   rule: RuleRecord;
-  testDateBasis: 'source_effective_date' | 'user_selected_test_date';
+  testDateBasis: 'source_effective_date' | 'source_tax_year' | 'user_selected_test_date';
 }
 
 export type CapturedZ3RuleProposal =
@@ -77,11 +78,22 @@ const validIsoDate = (value: string): boolean => {
   );
 };
 
-const sourceRecord = (detail: CapturedRuleSourceDetail) =>
-  isObject(detail.capturedValue) ? detail.capturedValue : null;
+const sourceRecord = (detail: CapturedRuleSourceDetail) => {
+  const capturedValue = isObject(detail.capturedValue)
+    ? detail.capturedValue
+    : null;
+  if (detail.capturedValueIsSourceRecord && capturedValue) return capturedValue;
+  return isObject(detail.sourceRecord)
+    ? detail.sourceRecord
+    : capturedValue;
+};
 
 const sourcePayload = (detail: CapturedRuleSourceDetail) =>
-  isObject(detail.policyPayload) ? detail.policyPayload : null;
+  isObject(detail.policyPayload)
+    ? detail.policyPayload
+    : isObject(detail.capturedValue)
+      ? detail.capturedValue
+      : null;
 
 function sourceString(
   record: Record<string, unknown> | null,
@@ -92,6 +104,24 @@ function sourceString(
     candidate => typeof candidate === 'string' && candidate.trim().length > 0,
   );
   return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function sourceLogic(
+  record: Record<string, unknown>,
+  payload: Record<string, unknown>,
+): string | string[] | null {
+  const value = [own(record, 'z3Logic'), own(payload, 'z3Logic')].find(
+    candidate =>
+      (typeof candidate === 'string' && candidate.trim().length > 0) ||
+      (Array.isArray(candidate) &&
+        candidate.length > 0 &&
+        candidate.every(
+          item => typeof item === 'string' && item.trim().length > 0,
+        )),
+  );
+  if (typeof value === 'string') return value.trim();
+  if (Array.isArray(value)) return value.map(item => (item as string).trim());
+  return null;
 }
 
 function sourceDate(
@@ -116,6 +146,112 @@ function sourceDate(
   return day;
 }
 
+function sourceTaxYear(
+  record: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  program: string,
+): number | null {
+  const canonicalProgram = canonicalProgramOf(program).canonicalProgram;
+  if (
+    !/^(?:tax_|tax$|aotc$|llc$|eitc$|vita$)/i.test(program.trim()) &&
+    !/(?:tax|credit)/i.test(canonicalProgram)
+  )
+    return null;
+  const years = new Set<number>();
+  const inspectYear = (value: unknown) => {
+    if (typeof value === 'number' && Number.isInteger(value) &&
+        value >= 1900 && value <= 2100)
+      years.add(value);
+    if (typeof value === 'string' && /^20\d{2}$/.test(value))
+      years.add(Number(value));
+  };
+  for (const source of [record, payload]) {
+    inspectYear(own(source, 'taxYear'));
+    inspectYear(own(source, 'tax_year'));
+    for (const key of ['ruleName', 'description', 'full_source_snippet']) {
+      const text = own(source, key);
+      if (typeof text !== 'string') continue;
+      for (const match of text.matchAll(/\bTY\s*[- ]?(20\d{2})\b/gi))
+        years.add(Number(match[1]));
+      for (const match of text.matchAll(/\btax[ -]year\s*(20\d{2})\b/gi))
+        years.add(Number(match[1]));
+      for (const match of text.matchAll(/\btaxYear\s*:\s*(20\d{2})\b/g))
+        years.add(Number(match[1]));
+    }
+    const nested = own(source, 'sourcePayload');
+    if (isObject(nested)) {
+      inspectYear(own(nested, 'taxYear'));
+      inspectYear(own(nested, 'tax_year'));
+      const snippet = own(nested, 'full_source_snippet');
+      if (typeof snippet === 'string') {
+        for (const match of snippet.matchAll(/\bTY\s*[- ]?(20\d{2})\b/gi))
+          years.add(Number(match[1]));
+        for (const match of snippet.matchAll(/\btax[ -]year\s*(20\d{2})\b/gi))
+          years.add(Number(match[1]));
+        for (const match of snippet.matchAll(/\btaxYear\s*:\s*(20\d{2})\b/g))
+          years.add(Number(match[1]));
+      }
+    }
+  }
+  return years.size === 1 ? [...years][0] : null;
+}
+
+function sourceProgramCode(
+  record: Record<string, unknown>,
+  payload: Record<string, unknown>,
+): string | null {
+  const explicit = sourceString(record, payload, 'programCode');
+  if (explicit) return explicit;
+  const id = sourceString(record, payload, 'id')?.toLowerCase() ?? '';
+  const title = sourceString(record, payload, 'ruleName')?.toUpperCase() ?? '';
+  if (id.startsWith('fr_fed_cross_') && title.startsWith('CROSS_ENROLLMENT:'))
+    return 'cross_enrollment';
+  return null;
+}
+
+function sourceJurisdictionCode(
+  record: Record<string, unknown>,
+  payload: Record<string, unknown>,
+): string | null {
+  const explicit = sourceString(record, payload, 'jurisdictionCode');
+  if (explicit) return explicit;
+  const id = sourceString(record, payload, 'id')?.toLowerCase() ?? '';
+  const program = sourceString(record, payload, 'programCode')?.toUpperCase() ?? '';
+  if (program.startsWith('COOK_') || id.startsWith('fr_chi_cook_') ||
+      id.startsWith('fr_cook_'))
+    return 'COOK';
+  if (id.startsWith('fr_fed_cross_') || program.startsWith('CROSS_ENROLLMENT_'))
+    return 'US';
+  return null;
+}
+
+function sourceRuleTitle(
+  record: Record<string, unknown>,
+  payload: Record<string, unknown>,
+): string | null {
+  const explicit = sourceString(record, payload, 'ruleName');
+  if (explicit) return explicit;
+  const id = sourceString(record, payload, 'id')?.toLowerCase();
+  const derivedTitles: Record<string, string> = {
+    fr_wa_ccdf_60smi: 'Washington CCDF 60% SMI income test',
+    fr_fed_chip_income_200: 'Federal CHIP 200% FPL income test',
+    fr_fed_wic_nutritional_risk: 'Federal WIC nutritional-risk condition',
+    fr_fed_wic_participant_category: 'Federal WIC participant-category condition',
+  };
+  return id ? derivedTitles[id] ?? null : null;
+}
+
+function sourceCitation(
+  record: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  title: string | null,
+): string | null {
+  const explicit = sourceString(record, payload, 'statutoryCitation');
+  if (explicit) return explicit;
+  const citation = title?.match(/\(([^()]*§[^()]*)\)/u)?.[1]?.trim();
+  return citation || null;
+}
+
 function lex(source: string): string[] {
   if (source.length > 16_000)
     throw new CapturedZ3RuleError('The captured logic exceeds the test limit.');
@@ -126,10 +262,11 @@ function lex(source: string): string[] {
       at++;
       continue;
     }
-    if (source[at] === ';')
-      throw new CapturedZ3RuleError(
-        'Comments in the captured logic must be reviewed before testing.',
-      );
+    if (source[at] === ';') {
+      // SMT-LIB comments extend through the end of the line, not the expression.
+      while (at < source.length && source[at] !== '\n' && source[at] !== '\r') at++;
+      continue;
+    }
     if (source[at] === '(' || source[at] === ')') {
       tokens.push(source[at]);
       at++;
@@ -280,6 +417,13 @@ function compileTerm(term: SExpr): Expr {
         op: operator === '+' ? 'add' : 'mul',
         args: args.map(compileTerm),
       };
+    case 'div':
+      requireArity(operator, args, 2);
+      return {op: 'div', args: [compileTerm(args[0]), compileTerm(args[1])]};
+    case 'min':
+    case 'max':
+      requireArity(operator, args, 2, 100);
+      return {op: operator, args: args.map(compileTerm)};
     case '-':
       requireArity(operator, args, 1, 100);
       if (args.length === 1) {
@@ -305,10 +449,17 @@ function compileTerm(term: SExpr): Expr {
   }
 }
 
-function inferTypes(expression: Expr): Record<string, SourceFactType> {
+function inferTypes(
+  expression: Expr,
+  declared: Map<string, SourceFactType>,
+): Record<string, SourceFactType> {
   const types = new Map<string, InferredType>();
   const assign = (name: string, type: SourceFactType): void => {
     const previous = types.get(name);
+    if (declared.has(name) && declared.get(name) !== type)
+      throw new CapturedZ3RuleError(
+        `The declared type for "${name}" conflicts with its use in the captured logic.`,
+      );
     if (previous && previous !== 'unknown' && previous !== type)
       throw new CapturedZ3RuleError(
         `The captured logic uses "${name}" as both a number and a true/false fact.`,
@@ -323,6 +474,8 @@ function inferTypes(expression: Expr): Record<string, SourceFactType> {
         'Text values are not supported in this captured logic tester.',
       );
     if ('fact' in node) {
+      const declaration = declared.get(node.fact);
+      if (declaration) assign(node.fact, declaration);
       if (expected) assign(node.fact, expected);
       else if (!types.has(node.fact)) types.set(node.fact, 'unknown');
       return types.get(node.fact) ?? 'unknown';
@@ -376,6 +529,7 @@ function inferTypes(expression: Expr): Record<string, SourceFactType> {
       node.op === 'add' ||
       node.op === 'sub' ||
       node.op === 'mul' ||
+      node.op === 'div' ||
       node.op === 'min' ||
       node.op === 'max'
     ) {
@@ -406,23 +560,54 @@ function inferTypes(expression: Expr): Record<string, SourceFactType> {
   return result;
 }
 
-function parseAssertions(source: string): Expr {
+function parseAssertions(
+  source: string,
+  declared: Map<string, SourceFactType>,
+): Expr {
   const forms = parse(source);
   if (forms.length === 0)
     throw new CapturedZ3RuleError(
       'The captured record contains no assertions.',
     );
-  const assertions = forms.map(form => {
+  const assertions: Expr[] = [];
+  for (const form of forms) {
     const list = requireList(form);
+    if (list[0] === 'declare-const') {
+      const [, name, sort] = list;
+      if (list.length !== 3 || typeof name !== 'string' ||
+          !/^[A-Za-z_][A-Za-z0-9_.-]{0,159}$/.test(name) ||
+          (sort !== 'Int' && sort !== 'Bool'))
+        throw new CapturedZ3RuleError(
+          'Captured declarations must name an Int or Bool constant.',
+        );
+      if (declared.has(name))
+        throw new CapturedZ3RuleError(`The captured constant "${name}" is declared more than once.`);
+      declared.set(name, sort === 'Int' ? 'number' : 'boolean');
+      continue;
+    }
     if (list[0] !== 'assert' || list.length !== 2)
       throw new CapturedZ3RuleError(
-        'Only top-level assert expressions are supported; declarations and solver commands are not executed.',
+        'Only assert expressions and Int/Bool constant declarations are supported; solver commands are not executed.',
       );
-    return compileTerm(list[1]);
-  });
+    assertions.push(compileTerm(list[1]));
+  }
+  if (!assertions.length)
+    throw new CapturedZ3RuleError('The captured record contains no assertions.');
   return assertions.length === 1
     ? assertions[0]
     : {op: 'and', args: assertions};
+}
+
+function parseSourceLogic(
+  source: string | string[],
+  declared = new Map<string, SourceFactType>(),
+): Expr {
+  const expressions = (Array.isArray(source) ? source : [source]).map(
+    item => parseAssertions(item, declared),
+  );
+  return expressions.length === 1
+    ? expressions[0]
+    : {op: 'and', args: expressions};
 }
 
 function jurisdictionId(sourceCode: string): string {
@@ -451,12 +636,12 @@ export function inspectCapturedZ3Rule(
     throw new CapturedZ3RuleError(
       'This captured record is not represented as a Z3 expression.',
     );
-  const ruleId = sourceString(wrapper, payload, 'id');
-  const sourceProgram = sourceString(wrapper, payload, 'programCode');
-  const sourceJurisdiction = sourceString(wrapper, payload, 'jurisdictionCode');
-  const title = sourceString(wrapper, payload, 'ruleName');
-  const citation = sourceString(wrapper, payload, 'statutoryCitation');
-  const logic = sourceString(wrapper, payload, 'z3Logic');
+  const ruleId = sourceString(wrapper, payload, 'id')?.toLowerCase();
+  const sourceProgram = sourceProgramCode(wrapper, payload);
+  const sourceJurisdiction = sourceJurisdictionCode(wrapper, payload);
+  const title = sourceRuleTitle(wrapper, payload);
+  const citation = sourceCitation(wrapper, payload, title);
+  const logic = sourceLogic(wrapper, payload);
   if (!ruleId || !/^[a-z][a-z0-9_.]{2,100}$/.test(ruleId))
     throw new CapturedZ3RuleError(
       'The captured rule identifier does not match the engine format.',
@@ -480,6 +665,7 @@ export function inspectCapturedZ3Rule(
     throw new CapturedZ3RuleError('The captured rule has no Z3 logic field.');
   const sourceEffectiveFrom = sourceDate(wrapper, payload, 'effectiveDate');
   const sourceEffectiveTo = sourceDate(wrapper, payload, 'expirationDate');
+  const taxYear = sourceTaxYear(wrapper, payload, sourceProgram ?? '');
   if (
     sourceEffectiveFrom &&
     sourceEffectiveTo &&
@@ -488,8 +674,9 @@ export function inspectCapturedZ3Rule(
     throw new CapturedZ3RuleError(
       'The captured source expiration date precedes its effective date.',
     );
-  const expr = parseAssertions(logic);
-  const inputTypes = inferTypes(expr);
+  const declared = new Map<string, SourceFactType>();
+  const expr = parseSourceLogic(logic, declared);
+  const inputTypes = inferTypes(expr, declared);
   return {
     ruleId,
     title,
@@ -498,6 +685,7 @@ export function inspectCapturedZ3Rule(
     citation,
     sourceEffectiveFrom,
     sourceEffectiveTo,
+    sourceTaxYear: taxYear,
     inputTypes,
     sourceId: detail.sourceId,
     locator: detail.locator,
@@ -527,7 +715,7 @@ export function compileCapturedZ3Rule(
     sourceString(wrapper, payload, 'description') ??
     'Test-only evaluation of a captured source expression.';
   const ruleType = sourceString(wrapper, payload, 'ruleType');
-  const expr = parseAssertions(sourceString(wrapper, payload, 'z3Logic')!);
+  const expr = parseSourceLogic(sourceLogic(wrapper, payload)!);
   const rule: RuleRecord = {
     id: preview.ruleId,
     jurisdiction: preview.jurisdiction,
@@ -543,11 +731,34 @@ export function compileCapturedZ3Rule(
     expr,
     inputs: Object.keys(preview.inputTypes).map(name => `fact:${name}`),
     source: {citation: preview.citation, tier: 3},
+    origin: {
+      repository: 'Nash0984/jawnarch',
+      sourceId: preview.sourceId,
+      locator: `${preview.locator}#${preview.jsonPointer}`,
+      versionSha256:
+        detail.policyVersionSha256 ?? preview.contentSha256,
+      ...(detail.captureSourceRecordSha256
+        ? {captureSourceRecordSha256: detail.captureSourceRecordSha256}
+        : {}),
+      ...(detail.sourcePayloadSha256
+        ? {sourcePayloadSha256: detail.sourcePayloadSha256}
+        : {}),
+      sourceRecordJson: JSON.stringify(sourcePayload(detail)),
+      ...(detail.sourceOccurrences
+        ? {sourceOccurrences: detail.sourceOccurrences}
+        : {}),
+      ...(detail.sourceRecordCopies?.length
+        ? {sourceRecordCopies: detail.sourceRecordCopies}
+        : {}),
+    },
     status: 'active',
     notes: [
       'Ephemeral source-rule test only; this record is not installed.',
       `Source occurrence: ${detail.sourceId} ${detail.locator}#${detail.jsonPointer}.`,
       `Captured payload SHA-256: ${detail.contentSha256}.`,
+      ...(detail.policyVersionSha256
+        ? [`QC rule-version SHA-256: ${detail.policyVersionSha256}.`]
+        : []),
       preview.sourceEffectiveFrom
         ? 'Test date is within the source-declared period.'
         : 'The source did not record an effective date; the selected date is only a test input and does not establish legal applicability.',
@@ -564,8 +775,9 @@ export function compileCapturedZ3Rule(
 
 /**
  * Projects a captured predicate into QC rule data only when the source has an
- * effective start date and its program label has an existing inventory mapping.
- * The result remains a proposal until a human approves it in the Rules UI.
+ * explicit effective date or a single, explicit tax year, and its program label
+ * has an existing inventory mapping. The result remains governed rule data;
+ * imports do not grant evidence authority or make an eligibility decision.
  */
 export function prepareCapturedZ3RuleProposal(
   detail: CapturedRuleSourceDetail,
@@ -579,7 +791,7 @@ export function prepareCapturedZ3RuleProposal(
         'The captured program label has no approved mapping in the source register.',
       programMapping,
     };
-  if (!preview.sourceEffectiveFrom)
+  if (!preview.sourceEffectiveFrom && !preview.sourceTaxYear)
     return {
       available: false,
       reason:
@@ -587,19 +799,48 @@ export function prepareCapturedZ3RuleProposal(
       programMapping,
     };
 
-  const compiled = compileCapturedZ3Rule(detail, preview.sourceEffectiveFrom);
+  const from = preview.sourceEffectiveFrom ??
+    `${preview.sourceTaxYear}-01-01`;
+  const to = preview.sourceEffectiveTo ??
+    (preview.sourceTaxYear ? `${preview.sourceTaxYear}-12-31` : null);
+  const compiled = compileCapturedZ3Rule(detail, from);
+  const sourceTaxYearScoped = !preview.sourceEffectiveFrom &&
+    preview.sourceTaxYear !== null;
   const record: RuleRecord = {
     ...compiled.rule,
     program: programMapping.canonicalProgram,
     kind: 'test',
+    effective: {
+      from,
+      ...(to ? {to} : {}),
+    },
     inputs: Object.keys(preview.inputTypes).map(name => `fact:${name}`),
     notes: [
       'Standalone predicate compiled from a captured source expression; this is not a complete program eligibility decision.',
       `Source program label "${preview.program}" maps to "${programMapping.canonicalProgram}" (${programMapping.mappingBasis}).`,
       `Source occurrence: ${preview.sourceId} ${preview.locator}#${preview.jsonPointer}.`,
       `Captured payload SHA-256: ${preview.contentSha256}.`,
+      ...(sourceTaxYearScoped
+        ? [`The source explicitly identifies tax year ${preview.sourceTaxYear}; this version is limited to that tax year.`]
+        : []),
+      ...(detail.policyVersionSha256
+        ? [`QC rule-version SHA-256: ${detail.policyVersionSha256}.`]
+        : []),
       'Solver agreement checks evaluator implementation, not source authority or current legal effect.',
     ].join(' '),
+    origin: {
+      ...compiled.rule.origin!,
+      ...(sourceTaxYearScoped
+        ? {
+            sourceTaxYear: preview.sourceTaxYear!,
+            effectiveDateBasis: 'source_tax_year' as const,
+          }
+        : {}),
+    },
   };
-  return {available: true, record, programMapping};
+  return {
+    available: true,
+    record,
+    programMapping,
+  };
 }

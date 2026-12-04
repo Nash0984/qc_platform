@@ -1,0 +1,23 @@
+/**
+ * seedSebtProgramLimits — no-op stub.
+ *
+ * Data has been promoted to migration 20260724150004_seed_sebt_program_limits.sql.
+ * 10 idempotent rows (us, ca, dc, in, md, mi, nm, pa, ut, va) are applied at
+ * deploy time by the Drizzle migration runner, not by the seed runner.
+ *
+ * This stub is retained so that existing callers in seed-critical.ts and
+ * seed.ts continue to compile without modification.
+ *
+ * To update SEBT benefit amounts or add jurisdictions: create a new numbered
+ * migration using WHERE NOT EXISTS (tenant_id, fiscal_year).
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedSebtProgramLimits');
+
+export async function seedSebtProgramLimits(): Promise<void> {
+  logger.info(
+    '[seedSebtProgramLimits] no-op: data managed by migration 20260724150004',
+  );
+}

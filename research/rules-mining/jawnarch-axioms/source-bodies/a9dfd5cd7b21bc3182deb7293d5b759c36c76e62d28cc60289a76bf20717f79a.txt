@@ -1,0 +1,184 @@
+/**
+ * JAWN CASL Ability Factory — Canonical Authorization Engine
+ *
+ * Translates the pre-computed ROLE_PERMISSIONS map into a CASL MongoAbility
+ * instance.  Every route and UI component that needs a permission check
+ * imports from here — not from shared/permissions.ts directly.
+ *
+ * Mapping convention:
+ *   JAWN permission string "domain:action"  →  CASL can(action, domain)
+ *   e.g.  "cases:read"                      →  can('read', 'cases')
+ *         "tax:submit"                      →  can('submit', 'tax')
+ *
+ * Special cases:
+ *   platform_admin  → can('manage', 'all')   (CASL superuser convention)
+ *
+ * Role inheritance graph (v2.0 — CASL Chain Model):
+ *   Privilege flows only through edges declared in ROLE_INHERITANCE_PARENTS.
+ *   There is no implicit numeric comparison; domain-isolated roles (formerly
+ *   "lateral") simply declare no parents and therefore cannot accumulate
+ *   operational permissions through hierarchy.
+ *
+ *   Hierarchical chain:
+ *     applicant → community_navigator → eligibility_worker →
+ *     qc_reviewer → supervisor → program_admin → jurisdiction_admin →
+ *     {security_admin, platform_admin}
+ *
+ *   Domain-isolated (no parents in graph — 15 roles):
+ *     call_center_rep, partner, municipal_navigator, vita_site_coordinator,
+ *     vita_volunteer, vita_preparer, vita_quality_reviewer, interpreter_services,
+ *     municipal_eligibility_worker, training_staff, data_analyst, qc_supervisor,
+ *     hearing_officer, alj, compliance_officer
+ *
+ *   Note: security_admin is hierarchical (parent: jurisdiction_admin). SoD is
+ *   enforced through its base-permission set, not through graph isolation.
+ *
+ * CASL docs: https://casl.js.org/v7/en/
+ */
+
+import {
+  AbilityBuilder,
+  createMongoAbility,
+  type MongoAbility,
+} from '@casl/ability';
+import { ROLE_PERMISSIONS, type Permission } from '../permissions';
+import type { UserRole } from '../schema/enums';
+
+// ============================================================
+// ABILITY TYPE
+// ============================================================
+
+/**
+ * action  — the right-hand side of a JAWN permission string (e.g. 'read',
+ *           'write', 'submit', 'prepare', 'manage')
+ * subject — the left-hand side of a JAWN permission string (e.g. 'cases',
+ *           'tax', 'platform') OR the CASL wildcard 'all'
+ */
+export type AppAction = string;
+export type AppSubject = string;
+export type AppAbility = MongoAbility<[AppAction, AppSubject]>;
+
+// ============================================================
+// PERMISSION PARSER
+// ============================================================
+
+/**
+ * Split a JAWN permission string into a [action, subject] CASL tuple.
+ *
+ * "cases:read"  →  ["read",  "cases"]
+ * "master:all"  →  ["all",   "master"]
+ */
+function parsePermission(p: Permission): [AppAction, AppSubject] {
+  const colonIdx = p.indexOf(':');
+  if (colonIdx === -1) return [p, 'all'];
+  return [p.slice(colonIdx + 1), p.slice(0, colonIdx)];
+}
+
+// ============================================================
+// USER INTERFACE (minimal — avoids coupling to full DB User)
+// ============================================================
+
+export interface AbilityUser {
+  role: string;
+  id?: string | null;
+  tenantId?: string | null;
+  isImpersonating?: boolean;
+  originalRole?: string;
+  qcCertified?: boolean | null;
+  eligibilityCertified?: boolean | null;
+}
+
+// ============================================================
+// ABILITY FACTORY
+// ============================================================
+
+/**
+ * Build a CASL MongoAbility instance for the given user.
+ *
+ * The ability encodes every permission the user holds (including inherited
+ * permissions for hierarchical roles) as individual CASL `can` rules.
+ *
+ * For platform_admin:  can('manage', 'all') — the CASL superuser grant.
+ *
+ * For all other roles: each permission in ROLE_PERMISSIONS[role] is
+ * converted to a can(action, subject) pair via parsePermission().
+ *
+ * Lateral-role isolation is already handled inside ROLE_PERMISSIONS —
+ * lateral roles have no inherited permissions from the hierarchy.
+ *
+ * Staff designations (qcCertified, eligibilityCertified) add extra
+ * permissions on top of the base role grants.
+ */
+export function defineAbilityFor(user: AbilityUser): AppAbility {
+  const { can, build } = new AbilityBuilder<AppAbility>(createMongoAbility);
+
+  const role = user.role as UserRole;
+
+  if (role === 'platform_admin') {
+    can('manage', 'all');
+    return build();
+  }
+
+  const rolePerms = ROLE_PERMISSIONS[role];
+  if (rolePerms) {
+    for (const perm of rolePerms) {
+      const [action, subject] = parsePermission(perm as Permission);
+      can(action, subject);
+    }
+  }
+
+  // Staff designations supplement the base role grants.
+  // These mirror the hasDesignation() logic in shared/permissions.ts.
+  if (user.qcCertified === true) {
+    can('read', 'qc');
+    can('review', 'qc');
+    can('bar', 'qc');
+  }
+  if (user.eligibilityCertified === true) {
+    can('review', 'cases');
+  }
+
+  return build();
+}
+
+// ============================================================
+// INHERITANCE GRAPH RE-EXPORT
+// ============================================================
+
+/**
+ * Re-exported here so all application code can import the canonical role
+ * inheritance graph from the single RBAC entry point (@shared/auth/rbac).
+ *
+ * The source of truth is shared/schema/enums.ts:ROLE_INHERITANCE_PARENTS.
+ * Import via: import { ROLE_INHERITANCE_PARENTS } from './rbac'
+ */
+export { ROLE_INHERITANCE_PARENTS } from '../schema/enums';
+
+// ============================================================
+// CONVENIENCE HELPERS
+// ============================================================
+
+/**
+ * Check whether an ability instance allows a JAWN permission string.
+ *
+ * Usage:  canPermission(ability, 'cases:read')
+ * Equivalent to calling ability.can('read', 'cases') directly.
+ */
+export function canPermission(
+  ability: AppAbility,
+  permission: Permission,
+): boolean {
+  const [action, subject] = parsePermission(permission);
+  return ability.can(action, subject);
+}
+
+/**
+ * Build a permission string back from CASL action + subject.
+ * Inverse of parsePermission().
+ */
+export function toPermissionString(
+  action: AppAction,
+  subject: AppSubject,
+): string {
+  return `${subject}:${action}`;
+}

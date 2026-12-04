@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, mock, test } from 'node:test';
+
+// getEnv() validates the whole environment; no database is opened here.
+process.env.DATABASE_URL ??= 'postgresql://jawn_iee_runtime@localhost/jawn_iee';
+
+const savedAppUrl = process.env.APP_URL;
+
+let sentSms: string[];
+let loggedRows: Array<Record<string, unknown>>;
+let twilioConfigured: boolean;
+
+beforeEach(() => {
+  sentSms = [];
+  loggedRows = [];
+  twilioConfigured = true;
+});
+
+afterEach(() => {
+  if (savedAppUrl === undefined) delete process.env.APP_URL;
+  else process.env.APP_URL = savedAppUrl;
+});
+
+mock.module('../../api/db', {
+  namedExports: {
+    db: {
+      execute: async () => ({
+        rows: [
+          {
+            primary_user_id: 'user-3',
+            sms_opt_out: false,
+            primary_language_code: 'en',
+            phone: '+15555550103',
+          },
+        ],
+      }),
+      insert: () => ({
+        values: async (row: Record<string, unknown>) => {
+          loggedRows.push(row);
+        },
+      }),
+    },
+  },
+});
+
+mock.module('../../communications/channels/twilioConfig.service', {
+  namedExports: {
+    getTwilioConfig: () =>
+      twilioConfigured
+        ? { isConfigured: true, phoneNumber: '+15555550199' }
+        : { isConfigured: false, reason: 'TWILIO_ACCOUNT_SID is not set' },
+    getTwilioClient: () => ({
+      messages: {
+        create: async ({ body }: { body: string }) => {
+          sentSms.push(body);
+          return { status: 'queued' };
+        },
+      },
+    }),
+  },
+});
+
+const { sendRmpAutoGrantSms, buildRmpSmsMessage } =
+  await import('./rmpSmsOutreach.service');
+
+const household = { caseId: 3, householdId: 30, tenantId: 'tenant-1' };
+
+test('Restaurant Meals text links to the program page at APP_URL', async () => {
+  process.env.APP_URL = 'https://benefits.agency.example';
+  assert.equal(await sendRmpAutoGrantSms(household), 'sent');
+  assert.equal(sentSms.length, 1);
+  assert.match(
+    sentSms[0],
+    /Learn more: https:\/\/benefits\.agency\.example\/portal\/restaurant-meals-program$/,
+  );
+  assert.doesNotMatch(sentSms[0], /jawn\.gov/);
+});
+
+test('Spanish Restaurant Meals text keeps its wording around the link', () => {
+  const url = 'https://benefits.agency.example/portal/restaurant-meals-program';
+  assert.match(
+    buildRmpSmsMessage(url, 'es'),
+    /Más información: https:\/\/benefits\.agency\.example\//,
+  );
+});
+
+test('the length of APP_URL does not change the reading grade of the text', async () => {
+  const { readabilityService } =
+    await import('../../engine/policy/research/readability.service');
+  const grade = (url: string) =>
+    readabilityService.validateNoticeReadability(
+      buildRmpSmsMessage(url, 'en'),
+      'en',
+    ).metrics.fleschKincaidGrade;
+  assert.equal(
+    grade('https://a.example/portal/restaurant-meals-program'),
+    grade(
+      'https://benefits.department-of-human-services.agency.example/portal/restaurant-meals-program',
+    ),
+  );
+});
+
+test('Restaurant Meals text is refused and logged as skipped_no_app_url when APP_URL is unset', async () => {
+  delete process.env.APP_URL;
+  assert.equal(await sendRmpAutoGrantSms(household), 'skipped_no_app_url');
+  assert.equal(sentSms.length, 0);
+  assert.deepEqual(loggedRows, [
+    {
+      caseId: 3,
+      householdId: 30,
+      deliveryStatus: 'skipped_no_app_url',
+      optOutFlag: false,
+      tenantId: 'tenant-1',
+    },
+  ]);
+});
+
+test('a missing APP_URL is logged as skipped_no_app_url even when Twilio is also unset', async () => {
+  delete process.env.APP_URL;
+  twilioConfigured = false;
+  assert.equal(await sendRmpAutoGrantSms(household), 'skipped_no_app_url');
+  assert.equal(sentSms.length, 0);
+  assert.deepEqual(
+    loggedRows.map((row) => row.deliveryStatus),
+    ['skipped_no_app_url'],
+  );
+});
+
+test('with APP_URL set and Twilio unset the text is logged as skipped_no_twilio', async () => {
+  process.env.APP_URL = 'https://benefits.agency.example';
+  twilioConfigured = false;
+  assert.equal(await sendRmpAutoGrantSms(household), 'skipped_no_twilio');
+  assert.equal(sentSms.length, 0);
+  assert.deepEqual(
+    loggedRows.map((row) => row.deliveryStatus),
+    ['skipped_no_twilio'],
+  );
+});

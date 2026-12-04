@@ -1,0 +1,312 @@
+/**
+ * Thesis Evaluation Service
+ *
+ * Implements the evaluation metrics from the thesis:
+ * "A Neuro-Symbolic Framework for Accountability in Public-Sector AI"
+ *
+ * Key metrics:
+ * 1. Violation F1 Score - How accurately JAWN identifies violated statutes
+ * 2. SMT Accuracy - Whether Z3 verdicts match expected legal outcomes
+ *
+ * Target benchmarks from thesis (Table 4.4):
+ * - Overall SMT Accuracy: 97.7% (42/43 cases)
+ * - Student Status F1: 0.64
+ * - Income F1: 0.51
+ * - Residency F1: 0.79
+ * - Citizenship F1: 0.83
+ * - Resources F1: 0.72
+ */
+
+import { ThesisTestCase, CALFRESH_TEST_CASES, getTestCaseStats } from './calFreshTestCases';
+
+export interface VerificationResult {
+  caseId: string;
+  actualOutcome: 'SAT' | 'UNSAT';
+  actualViolatedRules: string[];
+  processingTimeMs: number;
+  error?: string;
+}
+
+export interface CategoryMetrics {
+  category: string;
+  totalCases: number;
+  correctOutcomes: number;
+  smtAccuracy: number;
+  violationPrecision: number;
+  violationRecall: number;
+  violationF1: number;
+}
+
+export interface ThesisEvaluationReport {
+  timestamp: string;
+  totalCases: number;
+  overallSmtAccuracy: number;
+  categoryMetrics: CategoryMetrics[];
+  passedCases: string[];
+  failedCases: Array<{
+    caseId: string;
+    expected: 'SAT' | 'UNSAT';
+    actual: 'SAT' | 'UNSAT';
+    expectedRules: string[];
+    actualRules: string[];
+    reason: string;
+  }>;
+  thesisBenchmarks: {
+    targetSmtAccuracy: number;
+    meetsTarget: boolean;
+    categoryComparison: Array<{
+      category: string;
+      thesisF1: number;
+      jawnF1: number;
+      delta: number;
+    }>;
+  };
+}
+
+const THESIS_BENCHMARKS = {
+  overallSmtAccuracy: 0.977,
+  categoryF1: {
+    student_status: 0.64,
+    income: 0.51,
+    residency: 0.79,
+    citizenship: 0.83,
+    resources: 0.72,
+  },
+};
+
+// @feature(policyEngine/thesisEvaluation): Academic thesis benchmark evaluator — Violation F1, SMT accuracy, and CalFresh neuro-symbolic test-case runner
+export class ThesisEvaluationService {
+  calculateF1Score(precision: number, recall: number): number {
+    if (precision + recall === 0) return 0;
+    return (2 * precision * recall) / (precision + recall);
+  }
+
+  calculateViolationMetrics(
+    expectedRules: string[],
+    actualRules: string[],
+  ): { precision: number; recall: number; f1: number } {
+    if (expectedRules.length === 0) {
+      return { precision: 1, recall: 1, f1: 1 };
+    }
+
+    const expectedSet = new Set(expectedRules.map((r) => this.normalizeRuleCitation(r)));
+    const actualSet = new Set(actualRules.map((r) => this.normalizeRuleCitation(r)));
+
+    let truePositives = 0;
+    Array.from(actualSet).forEach((rule) => {
+      if (expectedSet.has(rule)) {
+        truePositives++;
+      }
+    });
+
+    const precision = actualSet.size > 0 ? truePositives / actualSet.size : 0;
+    const recall = expectedSet.size > 0 ? truePositives / expectedSet.size : 0;
+    const f1 = this.calculateF1Score(precision, recall);
+
+    return { precision, recall, f1 };
+  }
+
+  normalizeRuleCitation(citation: string): string {
+    return citation.replace(/\s+/g, '').replace(/§/g, 'S').replace(/MPP/gi, '').toLowerCase();
+  }
+
+  evaluateResults(
+    testCases: ThesisTestCase[],
+    results: VerificationResult[],
+  ): ThesisEvaluationReport {
+    const resultMap = new Map(results.map((r) => [r.caseId, r]));
+
+    const passedCases: string[] = [];
+    const failedCases: ThesisEvaluationReport['failedCases'] = [];
+
+    const categoryGroups = new Map<
+      string,
+      {
+        cases: ThesisTestCase[];
+        results: VerificationResult[];
+        correctOutcomes: number;
+        totalPrecision: number;
+        totalRecall: number;
+        unsatCount: number;
+      }
+    >();
+
+    for (const tc of testCases) {
+      if (!categoryGroups.has(tc.category)) {
+        categoryGroups.set(tc.category, {
+          cases: [],
+          results: [],
+          correctOutcomes: 0,
+          totalPrecision: 0,
+          totalRecall: 0,
+          unsatCount: 0,
+        });
+      }
+
+      const group = categoryGroups.get(tc.category)!;
+      group.cases.push(tc);
+
+      const result = resultMap.get(tc.caseId);
+      if (result) {
+        group.results.push(result);
+
+        const outcomeMatches = result.actualOutcome === tc.expectedOutcome;
+        if (outcomeMatches) {
+          group.correctOutcomes++;
+          passedCases.push(tc.caseId);
+        } else {
+          failedCases.push({
+            caseId: tc.caseId,
+            expected: tc.expectedOutcome,
+            actual: result.actualOutcome,
+            expectedRules: tc.expectedViolatedRules || [],
+            actualRules: result.actualViolatedRules,
+            reason: `Outcome mismatch: expected ${tc.expectedOutcome}, got ${result.actualOutcome}`,
+          });
+        }
+
+        if (tc.expectedOutcome === 'UNSAT' && tc.expectedViolatedRules) {
+          group.unsatCount++;
+          const metrics = this.calculateViolationMetrics(
+            tc.expectedViolatedRules,
+            result.actualViolatedRules,
+          );
+          group.totalPrecision += metrics.precision;
+          group.totalRecall += metrics.recall;
+        }
+      }
+    }
+
+    const categoryMetrics: CategoryMetrics[] = [];
+    for (const [category, group] of Array.from(categoryGroups)) {
+      const smtAccuracy = group.cases.length > 0 ? group.correctOutcomes / group.cases.length : 0;
+
+      const avgPrecision = group.unsatCount > 0 ? group.totalPrecision / group.unsatCount : 0;
+      const avgRecall = group.unsatCount > 0 ? group.totalRecall / group.unsatCount : 0;
+      const violationF1 = this.calculateF1Score(avgPrecision, avgRecall);
+
+      categoryMetrics.push({
+        category,
+        totalCases: group.cases.length,
+        correctOutcomes: group.correctOutcomes,
+        smtAccuracy,
+        violationPrecision: avgPrecision,
+        violationRecall: avgRecall,
+        violationF1,
+      });
+    }
+
+    const totalCorrect = categoryMetrics.reduce((sum, m) => sum + m.correctOutcomes, 0);
+    const overallSmtAccuracy = testCases.length > 0 ? totalCorrect / testCases.length : 0;
+
+    const categoryComparison = categoryMetrics.map((m) => ({
+      category: m.category,
+      thesisF1:
+        THESIS_BENCHMARKS.categoryF1[m.category as keyof typeof THESIS_BENCHMARKS.categoryF1] || 0,
+      jawnF1: m.violationF1,
+      delta:
+        m.violationF1 -
+        (THESIS_BENCHMARKS.categoryF1[m.category as keyof typeof THESIS_BENCHMARKS.categoryF1] ||
+          0),
+    }));
+
+    return {
+      timestamp: new Date().toISOString(),
+      totalCases: testCases.length,
+      overallSmtAccuracy,
+      categoryMetrics,
+      passedCases,
+      failedCases,
+      thesisBenchmarks: {
+        targetSmtAccuracy: THESIS_BENCHMARKS.overallSmtAccuracy,
+        meetsTarget: overallSmtAccuracy >= THESIS_BENCHMARKS.overallSmtAccuracy,
+        categoryComparison,
+      },
+    };
+  }
+
+  generateReport(report: ThesisEvaluationReport): string {
+    const lines: string[] = [
+      '═══════════════════════════════════════════════════════════════════════════════',
+      '                    JAWN THESIS EVALUATION REPORT',
+      '        Based on: "A Neuro-Symbolic Framework for Accountability',
+      '                   in Public-Sector AI" (UMD, 2025)',
+      '═══════════════════════════════════════════════════════════════════════════════',
+      '',
+      `Evaluation Date: ${report.timestamp}`,
+      `Total Test Cases: ${report.totalCases}`,
+      '',
+      '┌─────────────────────────────────────────────────────────────────────────────┐',
+      '│                          OVERALL SMT ACCURACY                               │',
+      '├─────────────────────────────────────────────────────────────────────────────┤',
+      `│  JAWN Accuracy:   ${(report.overallSmtAccuracy * 100).toFixed(1)}%                                                │`,
+      `│  Thesis Target:   ${(report.thesisBenchmarks.targetSmtAccuracy * 100).toFixed(1)}%                                                │`,
+      `│  Status:          ${report.thesisBenchmarks.meetsTarget ? '✓ MEETS BENCHMARK' : '✗ BELOW BENCHMARK'}                                     │`,
+      '└─────────────────────────────────────────────────────────────────────────────┘',
+      '',
+      '┌─────────────────────────────────────────────────────────────────────────────┐',
+      '│                       CATEGORY PERFORMANCE                                  │',
+      '├─────────────────┬─────────┬─────────────┬──────────────┬───────────────────┤',
+      '│ Category        │ Cases   │ SMT Acc.    │ Violation F1 │ vs Thesis         │',
+      '├─────────────────┼─────────┼─────────────┼──────────────┼───────────────────┤',
+    ];
+
+    for (const m of report.categoryMetrics) {
+      const comparison = report.thesisBenchmarks.categoryComparison.find(
+        (c) => c.category === m.category,
+      );
+      const delta = comparison ? comparison.delta : 0;
+      const deltaStr =
+        delta >= 0 ? `+${(delta * 100).toFixed(0)}%` : `${(delta * 100).toFixed(0)}%`;
+      const statusIcon = delta >= 0 ? '↑' : '↓';
+
+      lines.push(
+        `│ ${m.category.padEnd(15)} │ ${String(m.totalCases).padStart(7)} │ ${(m.smtAccuracy * 100).toFixed(1).padStart(10)}% │ ${m.violationF1.toFixed(2).padStart(12)} │ ${statusIcon} ${deltaStr.padStart(14)} │`,
+      );
+    }
+
+    lines.push(
+      '└─────────────────┴─────────┴─────────────┴──────────────┴───────────────────┘',
+      '',
+    );
+
+    if (report.failedCases.length > 0) {
+      lines.push(
+        '┌─────────────────────────────────────────────────────────────────────────────┐',
+        '│                          FAILED CASES                                       │',
+        '├─────────────────────────────────────────────────────────────────────────────┤',
+      );
+
+      for (const fc of report.failedCases.slice(0, 10)) {
+        lines.push(`│ ${fc.caseId}: ${fc.reason.substring(0, 60).padEnd(60)} │`);
+      }
+
+      if (report.failedCases.length > 10) {
+        lines.push(
+          `│ ... and ${report.failedCases.length - 10} more failed cases                                      │`,
+        );
+      }
+
+      lines.push('└─────────────────────────────────────────────────────────────────────────────┘');
+    }
+
+    lines.push(
+      '',
+      '═══════════════════════════════════════════════════════════════════════════════',
+      `Passed: ${report.passedCases.length}/${report.totalCases} cases (${((report.passedCases.length / report.totalCases) * 100).toFixed(1)}%)`,
+      '═══════════════════════════════════════════════════════════════════════════════',
+    );
+
+    return lines.join('\n');
+  }
+
+  getTestCases(): ThesisTestCase[] {
+    return CALFRESH_TEST_CASES;
+  }
+
+  getStats() {
+    return getTestCaseStats();
+  }
+}
+
+export const thesisEvaluationService = new ThesisEvaluationService();

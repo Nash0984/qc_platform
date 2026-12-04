@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+import type {CaseRiskData} from '../../../quality-control/prediction/ml/riskLogic.service';
+import {detectFNS310RiskFlags} from './snapQualityControlRules.service';
+
+const baseCaseData: CaseRiskData = {
+  jurisdiction: 'PA',
+  earnedIncome: 0,
+  hasShelterDocs: false,
+  shelterCost: null,
+  uploadDate: new Date('2025-12-31T12:00:00.000Z'),
+  resourcesTotal: 1000000,
+  hasElderlyOrDisabled: false,
+};
+
+test('uses an effective federal SNAP resource limit for QC resource flags', () => {
+  const flags = detectFNS310RiskFlags(baseCaseData);
+
+  assert.equal(flags.some((flag) => flag.code === 'E07'), true);
+});
+
+test('requires the elderly-or-disabled case fact before applying the limit', () => {
+  assert.throws(
+    () =>
+      detectFNS310RiskFlags({
+        ...baseCaseData,
+        hasElderlyOrDisabled: undefined,
+      }),
+    ManualReviewRequiredError,
+  );
+});

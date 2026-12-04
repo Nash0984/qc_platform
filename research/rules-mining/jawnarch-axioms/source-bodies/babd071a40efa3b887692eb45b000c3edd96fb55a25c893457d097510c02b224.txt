@@ -1,0 +1,28 @@
+/**
+ * shared/constants/fnsEtActivityCodes.test.ts
+ *
+ * Each activity code cites the paragraph that lists it. Source checked: eCFR
+ * 7 CFR 273.7(e)(2)(i)-(ix) for E&T components and 7 CFR 273.24(a)(2) for work.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FNS_ET_ACTIVITY_CODES } from './fnsEtActivityCodes';
+
+void test('every E&T component code cites 7 CFR 273.7(e)(2)', () => {
+  for (const entry of Object.values(FNS_ET_ACTIVITY_CODES).filter((e) => e.code !== 'CSR')) {
+    assert.match(entry.cfrCitation, /^7 CFR 273\.7\(e\)\(2\)/, entry.code);
+  }
+});
+
+void test('named components cite their exact paragraph', () => {
+  assert.equal(FNS_ET_ACTIVITY_CODES.JSS.cfrCitation, '7 CFR 273.7(e)(2)(i)-(ii)');
+  assert.equal(FNS_ET_ACTIVITY_CODES.WKF.cfrCitation, '7 CFR 273.7(e)(2)(iii)');
+  assert.equal(FNS_ET_ACTIVITY_CODES.WEX.cfrCitation, '7 CFR 273.7(e)(2)(iv)');
+  assert.equal(FNS_ET_ACTIVITY_CODES.OJT.cfrCitation, '7 CFR 273.7(e)(2)(iv)(A)(2)');
+  assert.equal(FNS_ET_ACTIVITY_CODES.EDU.cfrCitation, '7 CFR 273.7(e)(2)(vi)');
+  assert.equal(FNS_ET_ACTIVITY_CODES.VTR.cfrCitation, '7 CFR 273.7(e)(2)(vi)(A)');
+});
+
+void test('community service cites unpaid work, not an E&T component', () => {
+  assert.equal(FNS_ET_ACTIVITY_CODES.CSR.cfrCitation, '7 CFR 273.24(a)(2)(iii)');
+});

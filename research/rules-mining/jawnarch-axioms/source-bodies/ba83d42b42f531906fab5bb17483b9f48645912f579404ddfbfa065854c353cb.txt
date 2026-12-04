@@ -1,0 +1,353 @@
+/**
+ * Caseload Digital Twin API Routes — Task #804
+ *
+ * POST /api/admin/caseload-twin/snapshot         — create a named snapshot dataset
+ * GET  /api/admin/caseload-twin/snapshots        — list recent snapshots
+ * GET  /api/admin/caseload-twin/snapshots/:id    — get a single snapshot
+ * POST /api/admin/caseload-twin/run              — trigger a parameterised twin run
+ * GET  /api/admin/caseload-twin/results/:runId   — fetch results for a completed run
+ * GET  /api/admin/caseload-twin/runs             — list recent runs (admin dashboard)
+ * GET  /api/admin/caseload-twin/latest           — latest completed run summary
+ *
+ * All endpoints require platform_admin role.
+ *
+ * Chaos mode:
+ *   chaosConfig.target selects the system whose integration boundary is
+ *   simulated as down (beacon / calSAWS / ndnh / z3).  For selected
+ *   scenarios a ChaosInjectionError (ETIMEDOUT / ECONNREFUSED / HTTP_503)
+ *   is thrown before the gateway call — real failure, not annotation.
+ *
+ * Replay mode:
+ *   Set replaySourceRunId to replay the exact scenario sequence recorded in
+ *   a prior run's caseload_twin_results corpus.  Omit for load-test behaviour.
+ */
+import {
+  Router,
+  type Request,
+  type Response,
+  type NextFunction,
+} from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { z } from 'zod';
+import { PROGRAM_CODES } from '../../shared/schema/programs';
+import { caseloadTwinService } from '../../cases/caseload/caseloadTwin.service';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const log = createLogger('caseload-twin-routes');
+
+export const caseloadTwinRouter = Router();
+
+caseloadTwinRouter.use(requireAuth, requireRole('platform_admin'));
+
+// ---------------------------------------------------------------------------
+// Shared schemas
+// ---------------------------------------------------------------------------
+
+const ChaosConfigSchema = z.object({
+  target: z.enum(['beacon', 'calSAWS', 'ndnh', 'z3']),
+  failureMode: z.enum(['timeout', 'refused', '5xx']),
+  injectRate: z.number().min(0).max(1),
+});
+
+const RunBodySchema = z.object({
+  jurisdictionCode: z.string().min(2).max(16).default('us'),
+  mode: z.enum(['replay', 'chaos', 'load']).default('replay'),
+  caseCount: z.number().int().min(1).max(5000).default(10),
+  concurrencyLevel: z.number().int().min(1).max(200).default(5),
+  programs: z.array(z.enum(PROGRAM_CODES)).optional(),
+  /**
+   * replay mode: if set, load scenario tuples from this prior run's result
+   * corpus and re-execute them (true recorded-sequence replay).
+   * Omit to fall back to fresh synthetic generation (load-test behaviour).
+   */
+  replaySourceRunId: z.string().min(1).max(64).optional(),
+  /**
+   * If set, load pre-generated households from this snapshot instead of
+   * regenerating at run time.  Enables repeatable, comparable runs.
+   */
+  snapshotId: z.string().min(1).max(64).optional(),
+  chaosConfig: ChaosConfigSchema.optional(),
+});
+
+const SnapshotBodySchema = z.object({
+  jurisdictionCode: z.string().min(2).max(16).default('us'),
+  caseCount: z.number().int().min(1).max(5000).default(100),
+  label: z.string().min(1).max(255).optional(),
+});
+
+// ---------------------------------------------------------------------------
+// POST /snapshot — create a named caseload snapshot
+// ---------------------------------------------------------------------------
+
+/** @apiDoc {"title":"Create Snapshot","auth":"none","description":"Creates a new snapshot record. No authentication required."} */
+caseloadTwinRouter.post(
+  '/snapshot',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = SnapshotBodySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: parsed.error.issues,
+        });
+      }
+
+      const { jurisdictionCode, caseCount, label } = parsed.data;
+      const userId = req.user?.id ? String(req.user.id) : 'unknown';
+
+      log.info('Caseload twin snapshot requested', {
+        jurisdictionCode,
+        caseCount,
+        userId,
+      });
+
+      const report = await caseloadTwinService.snapshotTwin({
+        jurisdictionCode,
+        caseCount,
+        label,
+        triggeredBy: userId,
+      });
+
+      auditLogService
+        .log({
+          userId,
+          action: 'CREATE',
+          resource: 'CaseloadTwinSnapshot',
+          resourceId: report.snapshotId,
+          details: { jurisdictionCode, caseCount, label },
+          req,
+        })
+        .catch((err) => {
+          log.warn('[caseloadTwin] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      return res.status(201).json({ success: true, snapshot: report });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// GET /snapshots — list recent snapshots
+// ---------------------------------------------------------------------------
+
+/** @apiDoc {"title":"List Snapshots","auth":"none","description":"Returns a list of snapshots records in the Case Management domain. No authentication required."} */
+caseloadTwinRouter.get(
+  '/snapshots',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const limit = Math.min(Number(req.query.limit) || 20, 100);
+      const snapshots = await caseloadTwinService.getRecentSnapshots(limit);
+      return res.json({ success: true, snapshots, total: snapshots.length });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// GET /snapshots/:snapshotId — get a single snapshot (metadata only, no JSONB)
+// ---------------------------------------------------------------------------
+
+/** @apiDoc {"title":"Get Snapshot","auth":"none","description":"Returns a single snapshots record by the provided identifier. No authentication required."} */
+caseloadTwinRouter.get(
+  '/snapshots/:snapshotId',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const snapshotId = Array.isArray(req.params.snapshotId)
+        ? req.params.snapshotId[0]
+        : req.params.snapshotId;
+      const snapshot = await caseloadTwinService.getSnapshot(snapshotId);
+      if (!snapshot) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Snapshot not found' });
+      }
+      // Return metadata only — omit householdsJson (potentially large)
+      const { householdsJson: _omit, ...meta } = snapshot;
+      return res.json({ success: true, snapshot: meta });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// POST /run — trigger a twin simulation run
+// ---------------------------------------------------------------------------
+
+/** @apiDoc {"title":"Run","auth":"none","description":"Creates a new run record. No authentication required."} */
+caseloadTwinRouter.post(
+  '/run',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = RunBodySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: parsed.error.issues,
+        });
+      }
+
+      const {
+        jurisdictionCode,
+        mode,
+        caseCount,
+        concurrencyLevel,
+        programs,
+        chaosConfig,
+        replaySourceRunId,
+        snapshotId,
+      } = parsed.data;
+
+      if (mode === 'chaos' && !chaosConfig) {
+        return res.status(400).json({
+          success: false,
+          error: 'chaosConfig is required when mode is "chaos"',
+        });
+      }
+
+      if (mode === 'replay' && replaySourceRunId) {
+        // Validate that the source run exists before starting
+        const sourceRun =
+          await caseloadTwinService.getRunById(replaySourceRunId);
+        if (!sourceRun) {
+          return res.status(404).json({
+            success: false,
+            error: `replaySourceRunId "${replaySourceRunId}" not found`,
+          });
+        }
+      }
+
+      const userId = req.user?.id ? String(req.user.id) : 'unknown';
+      const tenantId = req.user?.tenantId ?? undefined;
+
+      log.info('Caseload twin run requested', {
+        jurisdictionCode,
+        mode,
+        caseCount,
+        concurrencyLevel,
+        replaySourceRunId,
+        snapshotId,
+        userId,
+      });
+
+      const report = await caseloadTwinService.runTwin({
+        jurisdictionCode,
+        mode,
+        caseCount,
+        concurrencyLevel,
+        programs,
+        chaosConfig: chaosConfig
+          ? {
+              target: chaosConfig.target,
+              failureMode: chaosConfig.failureMode,
+              injectRate: chaosConfig.injectRate,
+            }
+          : undefined,
+        replaySourceRunId,
+        snapshotId,
+        triggeredBy: userId,
+        tenantId,
+      });
+
+      auditLogService
+        .log({
+          userId,
+          action: 'CREATE',
+          resource: 'CaseloadTwinRun',
+          resourceId: report.runId,
+          details: {
+            jurisdictionCode,
+            mode,
+            caseCount,
+            concurrencyLevel,
+            replaySourceRunId,
+          },
+          req,
+        })
+        .catch((err) => {
+          log.warn('[caseloadTwin] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      return res.status(202).json({ success: true, report });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// GET /results/:runId — fetch scenario results for a completed run
+// ---------------------------------------------------------------------------
+
+/** @apiDoc {"title":"Get Result","auth":"none","description":"Returns a single results record by the provided identifier. No authentication required."} */
+caseloadTwinRouter.get(
+  '/results/:runId',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const runId = Array.isArray(req.params.runId)
+        ? req.params.runId[0]
+        : req.params.runId;
+      const run = await caseloadTwinService.getRunById(runId);
+      if (!run) {
+        return res.status(404).json({ success: false, error: 'Run not found' });
+      }
+
+      const results = await caseloadTwinService.getResultsForRun(runId, 200);
+
+      return res.json({
+        success: true,
+        run,
+        results,
+        resultCount: results.length,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// GET /runs — list recent runs
+// ---------------------------------------------------------------------------
+
+/** @apiDoc {"title":"List Runs","auth":"none","description":"Returns a list of runs records in the Case Management domain. No authentication required."} */
+caseloadTwinRouter.get(
+  '/runs',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const limit = Math.min(Number(req.query.limit) || 10, 50);
+      const runs = await caseloadTwinService.getRecentRuns(limit);
+      return res.json({ success: true, runs, total: runs.length });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// GET /latest — latest completed run summary (AI Monitoring dashboard widget)
+// ---------------------------------------------------------------------------
+
+/** @apiDoc {"title":"List Latest","auth":"none","description":"Returns a list of latest records in the Case Management domain. No authentication required."} */
+caseloadTwinRouter.get(
+  '/latest',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const run = await caseloadTwinService.getLatestCompletedRun();
+      return res.json({ success: true, run });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);

@@ -1,0 +1,25 @@
+import type { StateAxiomSeed } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const GA_WA_CO_NJ_DE_MA_NC_TN_AZ_GA_TANF_VARIANT_2_RULES: StateAxiomSeed[] =
+  [
+    {
+      id: 'fr_ga_tanf_income_gross',
+      tenantId: 'us',
+      jurisdictionCode: 'ga',
+      programCode: 'ga_tanf',
+      ruleName:
+        'Georgia TANF — Gross Income Test Against Payment Standard (O.C.G.A. § 49-4-183)',
+      description:
+        'Georgia TANF gross monthly income must not exceed the Gross Income Ceiling for the ' +
+        'household size, stored in tanf_income_limits (jurisdictionCode=GA). ' +
+        'Source: GA DFCS TANF Policy Manual Appendix A (MT 82, eff. March 2026). ' +
+        'Income limit ≈ 18% FPL — among the most restrictive nationally. ' +
+        'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+      eligibilityDomain: 'income',
+      ruleType: 'eligibility_test',
+      z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+      statutoryCitation: 'O.C.G.A. § 49-4-183; 45 CFR 260.30',
+      effectiveDate: FY2026,
+    },
+  ];

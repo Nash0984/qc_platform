@@ -1,0 +1,141 @@
+// @control(7CFR/273.2-j): Minnesota SNAP broad-based categorical eligibility (BBCE) — gross income limit raised to 165% FPL, asset test eliminated, per Minn. Stat. § 256D.024 and 7 CFR 273.2(j)
+// @control(42CFR/435.912): Minnesota Medicaid (Medical Assistance) — ACA expansion state; adults 138% FPL under Minn. Stat. § 256B.055 and 42 CFR 435.912
+// @control(42USC/608a7): Minnesota TANF (MFIP) — 60-month federal lifetime limit (Minn. Stat. § 256J.42; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Minnesota jurisdiction record scopes all eligibility workers to MN cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/MN.ts
+ *
+ * Minnesota — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Minnesota DHS (Department of Human Services) administers SNAP, TANF (MFIP — Minnesota
+ *   Family Investment Programme), and Medical Assistance (Medicaid) through county and tribal
+ *   human services agencies. Minnesota has 87 counties and 11 federally recognised tribes,
+ *   each administering benefits locally. LIHEAP is administered through DHS and CAAs.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — MinnesotaRulesEngine):
+ *   SNAP     — BBCE at 165% FPL; asset test eliminated (Minn. Stat. § 256D.024; 7 CFR 273.2(j))
+ *   TANF     — MFIP; 60-month federal limit; SSI supplement $66/month (Minn. Stat. § 256J.42; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — Medical Assistance; ACA expansion; adults 138% FPL (Minn. Stat. § 256B.055; ACA § 2001)
+ *              Children <19: 275% FPL (CHIP); Pregnant: 278% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child Care Assistance Programme (CCAP); income ceiling per MN state plan
+ *   LIHEAP   — Energy Assistance Programme administered through DHS/CAAs
+ *   SSI      — State supplement of $66/month for SSI recipients (Minn. Stat. § 256D.44)
+ */
+
+/** Base JurisdictionRecord for Minnesota — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_MN',
+  code: 'MN',
+  name: 'Minnesota',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Minnesota SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * Minnesota holds a statewide BBCE waiver raising the gross income test to 165% FPL
+ * and eliminating the asset test. Net income test (100% FPL) still applies.
+ *
+ * Citation: Minn. Stat. § 256D.024; 7 CFR 273.2(j).
+ */
+export const MN_SNAP_OVERRIDES = {
+  bbceEnabled: true,
+  /** Gross income limit as a FPL percentage multiplier. */
+  grossIncomeLimitFplPct: 165,
+  /** Net income limit remains standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test waived under BBCE. */
+  assetTestWaived: true,
+  citations: ['Minn. Stat. § 256D.024', '7 CFR 273.2(j)'],
+} as const;
+
+/**
+ * Minnesota TANF (MFIP) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MinnesotaRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Minnesota applies the full federal 60-month limit. MFIP provides a combined cash and
+ * food support benefit. Minnesota also provides a state SSI supplement of $66/month
+ * to SSI recipients (Minn. Stat. § 256D.44).
+ *
+ * Citation: Minn. Stat. § 256J.42; 42 U.S.C. § 608(a)(7).
+ */
+export const MN_TANF_OVERRIDES = {
+  programName: 'Minnesota Family Investment Programme (MFIP)',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months (federal 60-month; Minnesota applies full federal limit). */
+  lifetimeMonthLimit: 60,
+  citations: ['Minn. Stat. § 256J.42', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Minnesota Medicaid (Medical Assistance) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MinnesotaRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Minnesota is an ACA expansion state. Medical Assistance (MA) covers adults 19–64 at
+ * or below 138% FPL. MinnesotaCare provides coverage for those above 138% FPL up to 200%.
+ *
+ * Citations: Minn. Stat. § 256B.055; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const MN_MEDICAID_OVERRIDES = {
+  programName: 'Minnesota Medical Assistance (MA)',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (CHIP). */
+  childrenFplPct: 275,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 278,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['Minn. Stat. § 256B.055', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * Minnesota SSI state supplement overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Minnesota provides a state supplement to federal SSI of $66/month per recipient.
+ *
+ * Citation: Minn. Stat. § 256D.44.
+ */
+export const MN_SSI_SUPPLEMENT_OVERRIDES = {
+  /** Monthly state SSI supplement amount in cents. */
+  monthlySupplementCents: 6_600,
+  citations: ['Minn. Stat. § 256D.44'],
+} as const;
+
+/**
+ * Minnesota LIHEAP (Energy Assistance Programme) overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MinnesotaRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Minnesota Energy Assistance Programme is administered through DHS and CAAs.
+ *
+ * Citation: 42 U.S.C. § 8624; Minnesota LIHEAP State Plan.
+ */
+export const MN_LIHEAP_OVERRIDES = {
+  programName: 'Minnesota Energy Assistance Programme',
+  administeredBy: 'Minnesota DHS / Community Action Agencies',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'Minnesota LIHEAP State Plan'],
+} as const;

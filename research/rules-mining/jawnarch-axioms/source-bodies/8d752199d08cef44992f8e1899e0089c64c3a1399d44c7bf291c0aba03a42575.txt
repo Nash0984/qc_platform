@@ -1,0 +1,38 @@
+kind = "api"
+previewPath = "/api"
+title = "jawn_iee"
+version = "1.0.0"
+id = "3B4_FFSkEVBkAeYMFRJ2e"
+
+[[services]]
+localPort = 8080
+name = "jawn_iee"
+paths = ["/api"]
+
+[services.development]
+run = "pnpm --filter @workspace/jawn_iee run dev"
+
+[services.production]
+
+[services.production.build]
+args = ["pnpm", "--filter", "@workspace/jawn_iee", "run", "build"]
+
+[services.production.build.env]
+NODE_ENV = "production"
+
+[services.production.run]
+# we don't run through pnpm to make startup faster in production
+args = ["node", "--enable-source-maps", "artifacts/jawn-iee/dist/index.mjs"]
+
+[services.production.run.env]
+PORT = "8080"
+NODE_ENV = "production"
+
+[services.production.health.startup]
+path = "/api/health"
+
+[services.env]
+jawn_iee_database_role = "jawn_iee_runtime"
+jawn_iee_rls_enabled = "true"
+PORT = "8080"
+BASE_PATH = "/api"

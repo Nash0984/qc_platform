@@ -1,0 +1,152 @@
+/**
+ * nv.rules.ts — Z3 SMT-LIB formal rules for Nevada (NV) benefit programs.
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Nevada operates Broad-Based Categorical Eligibility (BBCE) statewide
+ *   via a USDA FNS waiver under 7 CFR 273.2(j). The gross income limit is raised to
+ *   200% FPL and the asset test is eliminated for BBCE-eligible households.
+ *   Authority: NAC 422A.540; 7 CFR 273.2(j); Nevada DWSS SNAP Manual.
+ *   Confirmed by seedStateSnapOptions (hasBbce: true, bbceGrossLimitPct: 200).
+ *
+ * TANF: Nevada DHHS / Division of Welfare and Supportive Services (DWSS) administers
+ *   the Nevada POWER (Putting Opportunities and Work for Everyone to Reality) program.
+ *   Nevada conforms to the 60-month federal lifetime limit (45 CFR 264.0(b)(1)). The
+ *   POWER payment standard for a family of three corresponds to approximately 37% of
+ *   the Federal Poverty Level ($2,072/month at 100% FPL for a 3-person household in 2025).
+ *   Authority: NRS § 422.3965; NAC 422.350; 45 CFR 260.30.
+ *
+ * MEDICAID: Nevada adopted full ACA Medicaid expansion in 2013 (effective 2014).
+ *   Adults 19–64 are eligible at ≤138% FPL MAGI under Nevada Medicaid managed care.
+ *   The 5% income disregard is folded into the 138% threshold per 42 CFR 435.603(d)(4).
+ *   Authority: NRS § 422.270; 42 CFR 435.603; 42 U.S.C. § 1396a.
+ *
+ * INTEGER-MATH MANDATE (ADR-006)
+ * All monetary comparisons use the cross-multiply Z3 pattern to avoid
+ * floating-point arithmetic:  (assert (<= (* 100 var) (* M federalPovertyLevel)))
+ *
+ * @see api/db/seeds/seedCtIaKsMsNeNvOkZ3Axioms.ts (seeds these axioms into the DB)
+ */
+
+import type {StateAxiomSeed} from './ga.rules';
+export {FY2026} from './ga.rules';
+import {FY2026} from './ga.rules';
+
+/**
+ * Nevada Z3 SMT-LIB axioms.
+ * Covers: nv_snap (2), nv_tanf (2), nv_medicaid (1).
+ * Total: 5 axioms.
+ */
+export const NV_AXIOMS: StateAxiomSeed[] = [
+  // ── NEVADA SNAP — BBCE 200% FPL (nv_snap) ────────────────────────────────
+  {
+    id: 'fr_nv_snap_bbce_gross_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nv',
+    programCode: 'nv_snap',
+    ruleName:
+      'Nevada SNAP — BBCE Gross Income Test (200% FPL; NAC 422A.540; 7 CFR 273.2(j))',
+    description:
+      'Nevada SNAP Broad-Based Categorical Eligibility: households must not exceed 200% of the ' +
+      'Federal Poverty Level in gross monthly income. Nevada holds a statewide USDA FNS BBCE ' +
+      'waiver (7 CFR 273.2(j); NAC 422A.540) administered by DWSS. The asset test is eliminated ' +
+      'for all BBCE-eligible households (see fr_nv_snap_resource_waived_bbce). ' +
+      'Confirmed by state SNAP options registry (hasBbce: true, bbceGrossLimitPct: 200). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation:
+      '7 CFR 273.2(j); NAC 422A.540; 7 CFR 273.9; Nevada DWSS SNAP Manual',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nv_snap_resource_waived_bbce',
+    tenantId: 'us',
+    jurisdictionCode: 'nv',
+    programCode: 'nv_snap',
+    ruleName:
+      'Nevada SNAP — Resource Test Waived under BBCE (NAC 422A.540; 7 CFR 273.2(j)(2)(i))',
+    description:
+      'Nevada SNAP BBCE policy eliminates the standard SNAP asset test for all households covered ' +
+      'by the statewide BBCE waiver (NAC 422A.540). No liquid resource or asset limit applies. ' +
+      'The Z3 axiom records the resource waiver without a numeric sentinel. ' +
+      'Encoded as a formal axiom for audit completeness and due-process-trace generation.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert true)',
+    statutoryCitation:
+      '7 CFR 273.2(j)(2)(i); NAC 422A.540; Nevada DWSS SNAP Manual',
+    effectiveDate: FY2026,
+  },
+
+  // ── NEVADA TANF / POWER (nv_tanf) ─────────────────────────────────────────
+  {
+    id: 'fr_nv_tanf_lifetime_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'nv',
+    programCode: 'nv_tanf',
+    ruleName:
+      'Nevada POWER — 60-Month Federal Lifetime Limit (NRS § 422.3965; 45 CFR 264.0(b)(1))',
+    description:
+      'Nevada POWER (Putting Opportunities and Work for Everyone to Reality) countable months of ' +
+      'TANF-funded assistance must not exceed 60 months over a lifetime, conforming to the federal ' +
+      'ceiling (45 CFR 264.0(b)(1); 42 U.S.C. § 608(a)(7)). NRS § 422.3965 governs POWER ' +
+      'eligibility and work requirements. Nevada DHHS/DWSS administers POWER under NAC 422.350. ' +
+      'Nevada does not impose a shorter state-specific time limit beyond the federal 60-month ' +
+      'ceiling.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      'NRS § 422.3965; NAC 422.350; 45 CFR 264.0(b)(1); 42 U.S.C. § 608(a)(7)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nv_tanf_income_37fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nv',
+    programCode: 'nv_tanf',
+    ruleName:
+      'Nevada POWER — Gross Income Screen (~37% FPL; Nevada DWSS Payment Standard; NRS § 422.3965)',
+    description:
+      'Nevada POWER gross income ceiling: gross monthly income must not exceed the Nevada DWSS ' +
+      'POWER payment standard, which for a family of three corresponds to approximately 37% of ' +
+      'the Federal Poverty Level ($2,072/month at 100% FPL for a 3-person household in 2025). ' +
+      'POWER grants are differential payments: benefit = standard − income. Income at or above ' +
+      'the standard produces zero benefit and categorical ineligibility. Actual amount is ' +
+      'DB-backed at runtime per ADR-010 (fail-closed). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 37 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 37 federalPovertyLevel)))',
+    statutoryCitation:
+      'NRS § 422.3965; NAC 422.350; Nevada DWSS POWER Policy Manual; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── NEVADA MEDICAID — ACA EXPANSION (nv_medicaid) ─────────────────────────
+  {
+    id: 'fr_nv_medicaid_magi_138fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nv',
+    programCode: 'nv_medicaid',
+    ruleName:
+      'Nevada Medicaid — MAGI Income Test (138% FPL; ACA Expansion; NRS § 422.270; 42 CFR 435.603)',
+    description:
+      'Nevada Medicaid ACA expansion: adults 19–64 are eligible at ≤138% FPL MAGI under Nevada ' +
+      'Medicaid managed care. Nevada adopted full ACA Medicaid expansion in 2013 (effective 2014; ' +
+      '42 U.S.C. § 1396a). DHHS administers Nevada Medicaid under NRS § 422.270. The 5% income ' +
+      'disregard is folded into the 138% threshold per CMS guidance (42 CFR 435.603(d)(4)). ' +
+      'Managed care organizations (MCOs) deliver services under contract with DHHS. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation:
+      'NRS § 422.270; NAC 422.382; 42 CFR 435.603(d)(3); 42 U.S.C. § 1396a',
+    effectiveDate: FY2026,
+  },
+];

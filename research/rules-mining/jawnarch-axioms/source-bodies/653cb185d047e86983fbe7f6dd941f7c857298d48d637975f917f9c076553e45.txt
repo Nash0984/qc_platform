@@ -1,0 +1,342 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import {
+  Router,
+  type Request,
+  type Response,
+  type NextFunction,
+} from 'express';
+import { ontologyMatcherService } from '../../engine/policy/ontologies/ontologyMatcher.service';
+import {
+  getApprovedOntologyVersion,
+  isOntologyProjectionReady,
+} from '../../engine/policy/ontologies/ontologyPublication.service';
+import { caseDataService } from '../../cases/determinations/caseData.service';
+import { requireAuth } from '../middleware/auth';
+
+import { z } from 'zod';
+import { normalizeStateCode } from './platformConfig.routes';
+
+const OntologyPostSchema = z.object({
+  text: z.string(),
+  domain: z.string().optional(),
+});
+
+const OntologyPostSchema2 = z.object({
+  conceptIds: z.array(z.string()),
+  program: z.string().optional(),
+  jurisdiction: z.string().optional(),
+});
+
+const OntologyPostSchema3 = z.object({
+  clause: z.string(),
+});
+
+const router = Router();
+
+const requirePublishedOntology = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  const publication = await getApprovedOntologyVersion('jawn_iee_ontology');
+  if (!publication || !(await isOntologyProjectionReady(publication.id))) {
+    res.status(503).json({
+      success: false,
+      error: 'ONTOLOGY_PUBLICATION_UNAVAILABLE',
+      message: 'No approved effective ontology publication is available.',
+    });
+    return;
+  }
+  next();
+};
+
+const requireRole = (allowedRoles: string[]) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res
+          .status(401)
+          .json({ success: false, error: 'Authentication required' });
+      }
+      const profile = await caseDataService.getUserProfileByUserId(userId);
+      if (!profile || !allowedRoles.includes(profile.role)) {
+        return res
+          .status(403)
+          .json({ success: false, error: 'Insufficient permissions' });
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+};
+
+const adminRoles = ['supervisor', 'program_admin', 'platform_admin'];
+const staffRoles = [
+  'eligibility_worker',
+  'qc_reviewer',
+  'qc_supervisor',
+  ...adminRoles,
+];
+
+/** @apiDoc {"title":"List Concepts","auth":"user","description":"Returns a list of concepts records in the Other domain. Requires authentication."} */
+router.get(
+  '/concepts',
+  requireAuth,
+  requirePublishedOntology,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { domain, program, jurisdiction } = req.query;
+      const filtered = await ontologyMatcherService.getConcepts({
+        domain: domain ? String(domain) : undefined,
+        program: program ? String(program) : undefined,
+        jurisdiction: jurisdiction ? String(jurisdiction) : undefined,
+      });
+      res.json(filtered);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Concept","auth":"user","description":"Returns a single concepts record by the provided identifier. Requires authentication."} */
+router.get(
+  '/concepts/:conceptId',
+  requireAuth,
+  requirePublishedOntology,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const conceptIdParam = req.params.conceptId as string;
+      const concept =
+        await ontologyMatcherService.getConceptById(conceptIdParam);
+      if (!concept) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Concept not found' });
+      }
+      const hierarchy =
+        await ontologyMatcherService.getConceptHierarchy(conceptIdParam);
+      res.json({ concept, hierarchy });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Rules","auth":"user","description":"Returns a list of rules records in the Other domain. Requires authentication."} */
+router.get(
+  '/rules',
+  requireAuth,
+  requirePublishedOntology,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { domain, program, jurisdiction, citation } = req.query;
+      const filtered = await ontologyMatcherService.getRules({
+        program: program ? String(program) : undefined,
+        jurisdiction: jurisdiction ? String(jurisdiction) : undefined,
+        citation: citation ? String(citation) : undefined,
+      });
+      let result = filtered;
+      if (domain) result = result.filter((r) => r.domain === domain);
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Rule","auth":"user","description":"Returns a single rules record by the provided identifier. Requires authentication."} */
+router.get(
+  '/rules/:ruleId',
+  requireAuth,
+  requirePublishedOntology,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const ruleIdParam = req.params.ruleId as string;
+      const rule = await ontologyMatcherService.getRuleById(ruleIdParam);
+      if (!rule) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Rule not found' });
+      }
+      res.json(rule);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Program","auth":"user","description":"Returns a single program record by the provided identifier. Requires authentication."} */
+router.get(
+  '/rules/program/:program',
+  requireAuth,
+  requirePublishedOntology,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const programParam = req.params.program as string;
+      const jurisdiction = req.query.jurisdiction as string | undefined;
+      const rules =
+        await ontologyMatcherService.getRulesByProgram(programParam);
+      let filtered = rules;
+      if (jurisdiction) {
+        // Normalize so 'US' is treated as equivalent to 'federal' (the pgEnum value
+        // used in stored rules). normalizeStateCode maps 'federal' → 'US' — invert
+        // to get the DB-side value: if the caller sends 'US', denormalize to 'federal'
+        // for the first check; also keep the federal fallback for rules stored without
+        // an explicit jurisdiction. Without this, federal rules are omitted when
+        // jurisdiction='US' is sent (first condition misses, second catches only
+        // rules with r.jurisdiction === 'us').
+        const normalizedRequestJurisdiction =
+          normalizeStateCode(jurisdiction) ?? jurisdiction;
+        filtered = rules.filter((r) => {
+          const normalizedRuleJurisdiction =
+            normalizeStateCode(r.jurisdiction) ?? r.jurisdiction;
+          return (
+            normalizedRuleJurisdiction === normalizedRequestJurisdiction ||
+            r.jurisdiction === 'us' ||
+            normalizeStateCode(r.jurisdiction) === 'US'
+          );
+        });
+      }
+      res.json(filtered);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Match Concept","auth":"role-restricted","description":"Creates a new concepts record. Requires appropriate role.","requestShape":{"text":"required","domain":"required"}} */
+router.post(
+  '/match/concepts',
+  requireAuth,
+  requireRole(staffRoles),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const _parsed0 = OntologyPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { text, domain } = req.body;
+      if (!text) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Text is required' });
+      }
+      const matches = await ontologyMatcherService.matchConceptSemantically(
+        text,
+        domain,
+      );
+      res.json({ query: text, matches: matches.slice(0, 10) });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Match Rule","auth":"role-restricted","description":"Creates a new rules record. Requires appropriate role.","requestShape":{"conceptIds":"required","program":"required","jurisdiction":"required"}} */
+router.post(
+  '/match/rules',
+  requireAuth,
+  requireRole(staffRoles),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const _parsed1 = OntologyPostSchema2.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const { conceptIds, program, jurisdiction } = req.body;
+      if (!conceptIds || !Array.isArray(conceptIds)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'conceptIds array is required' });
+      }
+      const matches = await ontologyMatcherService.findRelevantRules(
+        conceptIds,
+        program,
+        jurisdiction,
+      );
+      res.json({ conceptIds, matches });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Normalize Clause","auth":"role-restricted","description":"Creates a new normalize clause record. Requires appropriate role.","requestShape":{"clause":"required"}} */
+router.post(
+  '/normalize-clause',
+  requireAuth,
+  requireRole(staffRoles),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const _parsed2 = OntologyPostSchema3.safeParse(req.body);
+      if (!_parsed2.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed2.error.issues,
+        });
+      const { clause } = req.body;
+      if (!clause) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Clause is required' });
+      }
+      const result =
+        await ontologyMatcherService.normalizeClauseToAssertion(clause);
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Fpl","auth":"role-restricted","description":"Returns a single fpl record by the provided identifier. Requires appropriate role."} */
+router.get(
+  '/fpl/:year',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const year = parseInt(req.params.year as string, 10);
+      if (isNaN(year) || year < 1900 || year > 2100) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid year parameter',
+        });
+      }
+      const fplData = await ontologyMatcherService.getFPLDataByYear(year);
+      if (fplData.length === 0) {
+        return res.status(404).json({
+          success: false,
+          error: `FPL data not found for year ${year}`,
+        });
+      }
+      res.json(fplData);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"user","description":"Returns a list of stats records in the Other domain. Requires authentication."} */
+router.get(
+  '/stats',
+  requireAuth,
+  requirePublishedOntology,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json(await ontologyMatcherService.getOntologyStats());
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+export default router;

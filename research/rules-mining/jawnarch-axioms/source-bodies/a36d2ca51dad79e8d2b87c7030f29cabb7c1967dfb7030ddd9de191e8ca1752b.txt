@@ -1,0 +1,921 @@
+/**
+ * programDisplayConfigs.ts — Static display-configuration matrix for all active benefit programs.
+ *
+ * This file is intentionally DB-free so it can be imported by unit tests and
+ * by seedProgramDisplayConfig.ts without pulling in a database connection.
+ *
+ * Covers all 75 active programs in benefit_programs.
+ * When a new program is added via any seed file, add a matching entry here.
+ * auto-discovers all seed files and enforces that every seeded code has a
+ * corresponding DisplayConfig entry.  The missingBenefitProgramsMatrix unit
+ * test validates existing entries are well-formed.
+ *
+ * Task #8856, Task #9215.
+ */
+
+export interface DisplayConfig {
+  code: string;
+  name?: string;
+  jurisdiction?: string;
+  displayCategory: string;
+  estBenefitLabel?: string;
+  governingCitation?: string;
+  ctaHref: string;
+  displayOrder?: number;
+  isLandingVisible?: boolean;
+}
+
+export const DISPLAY_CONFIGS: DisplayConfig[] = [
+  // ── Federal food programs ─────────────────────────────────────────────────
+  {
+    code: 'SNAP',
+    displayCategory: 'food',
+    estBenefitLabel: 'Up to $292/mo (1 person) · $975/mo (4 people)',
+    governingCitation: '7 USC § 2011–2036 · 7 CFR Part 273',
+    ctaHref: '/apply/snap',
+    displayOrder: 1,
+  },
+  {
+    code: 'WIC',
+    displayCategory: 'food',
+    estBenefitLabel: 'Nutrition benefits, infant formula, and support',
+    governingCitation: '42 USC § 1786 · 7 CFR Part 246',
+    ctaHref: '/apply/wic',
+    displayOrder: 2,
+  },
+  {
+    code: 'NSLP',
+    displayCategory: 'food',
+    estBenefitLabel: 'Free lunch or $0.40 reduced-price meals at school',
+    governingCitation: '42 USC § 1751 · 7 CFR 245.6',
+    ctaHref: '/apply/nslp',
+    displayOrder: 3,
+  },
+  {
+    code: 'SEBT',
+    displayCategory: 'food',
+    estBenefitLabel:
+      '$40/child (ages 6–18) per month, June–August (Summer EBT)',
+    governingCitation: 'Pub. L. 117-328 § 502(c) · 42 U.S.C. § 1762',
+    ctaHref: '/apply/summer-ebt',
+    displayOrder: 4,
+  },
+
+  // ── Federal health programs ───────────────────────────────────────────────
+  {
+    code: 'MEDICAID',
+    displayCategory: 'health',
+    estBenefitLabel: 'Free or very low-cost health coverage',
+    governingCitation: '42 USC § 1396 · 42 CFR § 435',
+    ctaHref: '/apply/medicaid',
+    displayOrder: 1,
+  },
+  {
+    code: 'CHIP',
+    displayCategory: 'health',
+    estBenefitLabel:
+      'Low-cost health coverage for children (up to 200–400% FPL)',
+    governingCitation: '42 USC § 1397aa · 42 CFR 457.310',
+    ctaHref: '/apply/chip',
+    displayOrder: 2,
+  },
+  {
+    code: 'ACA_MARKETPLACE',
+    displayCategory: 'health',
+    estBenefitLabel: 'Income-based premium tax credits (APTC)',
+    governingCitation: 'IRC § 36B · 45 CFR § 155.310',
+    ctaHref: '/apply/medicaid',
+    displayOrder: 3,
+  },
+  {
+    code: 'MARKETPLACE',
+    displayCategory: 'health',
+    estBenefitLabel: 'Income-based premium tax credits (APTC)',
+    governingCitation: 'IRC § 36B · 45 CFR § 155.310',
+    ctaHref: '/apply/medicaid',
+    displayOrder: 4,
+    isLandingVisible: false,
+  },
+
+  // ── Federal income support programs ──────────────────────────────────────
+  {
+    code: 'TANF',
+    displayCategory: 'income_support',
+    estBenefitLabel: 'Varies by state — temporary cash assistance for families',
+    governingCitation: '42 USC § 601–619 · 45 CFR Parts 260–265',
+    ctaHref: '/apply/tanf',
+    displayOrder: 1,
+  },
+  {
+    code: 'SSI',
+    displayCategory: 'income_support',
+    estBenefitLabel: 'Up to $943/mo federal benefit rate (2024)',
+    governingCitation: '42 USC § 1381–1383f · 20 CFR Part 416',
+    ctaHref: '/apply/ssi',
+    displayOrder: 2,
+  },
+  {
+    code: 'LIFELINE',
+    displayCategory: 'income_support',
+    estBenefitLabel: '$9.25/mo off phone or broadband internet service',
+    governingCitation: '47 CFR 54.409',
+    ctaHref: '/apply/lifeline',
+    displayOrder: 3,
+  },
+
+  // ── Federal housing programs ──────────────────────────────────────────────
+  {
+    code: 'SECTION8',
+    displayCategory: 'housing',
+    estBenefitLabel: 'Pays the majority of rent — amount varies by area',
+    governingCitation: '42 USC § 1437f · 24 CFR Part 982',
+    ctaHref: '/apply/section-8',
+    displayOrder: 1,
+  },
+
+  // ── Federal energy assistance ─────────────────────────────────────────────
+  {
+    code: 'LIHEAP',
+    displayCategory: 'energy',
+    estBenefitLabel:
+      'Heating and cooling bill assistance — amount varies by state',
+    governingCitation: '42 USC § 8621–8630 · 45 CFR Part 96',
+    ctaHref: '/apply/liheap',
+    displayOrder: 1,
+  },
+
+  // ── Federal childcare ─────────────────────────────────────────────────────
+  {
+    code: 'CCDF',
+    displayCategory: 'childcare',
+    estBenefitLabel: 'Child care subsidy — amount varies by state',
+    governingCitation: '42 USC § 9858 · 45 CFR Part 98',
+    ctaHref: '/apply/multi',
+    displayOrder: 1,
+  },
+
+  // ── Federal tax credits — landing-visible ─────────────────────────────────
+  {
+    code: 'VITA',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Free federal and state tax filing — claim EITC, CTC, AOTC, and more',
+    governingCitation: 'IRC §§ 21, 24, 25A, 32 · IRS Pub 1084',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+  {
+    code: 'EITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: 'Up to $7,830 (3+ children) · $632 (no children) — 2024',
+    governingCitation: 'IRC § 32 · 26 CFR § 1.32',
+    ctaHref: '/tax-prep',
+    displayOrder: 2,
+  },
+  {
+    code: 'CTC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: 'Up to $2,000 per qualifying child',
+    governingCitation: 'IRC § 24 · 26 CFR § 1.24',
+    ctaHref: '/tax-prep',
+    displayOrder: 3,
+  },
+  {
+    code: 'AOTC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Up to $2,500 per student for first 4 years of college (40% refundable)',
+    governingCitation: 'IRC § 25A(b)',
+    ctaHref: '/tax-prep',
+    displayOrder: 4,
+  },
+  {
+    code: 'TAX_CREDITS',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: 'Federal and state tax credits for eligible households',
+    governingCitation: 'Internal Revenue Code',
+    ctaHref: '/apply/multi',
+    displayOrder: 5,
+    isLandingVisible: false,
+  },
+  {
+    code: 'CDCC',
+    displayCategory: 'childcare',
+    estBenefitLabel: 'Up to $1,050 (one child) · $2,100 (two or more children)',
+    governingCitation: 'IRC § 21 · 26 CFR § 1.21',
+    ctaHref: '/tax-prep',
+    displayOrder: 2,
+  },
+
+  // ── Federal tax filing paths — NOT landing-visible (surfaced via VITA card) ──
+  {
+    code: 'TAX_AOC',
+    name: 'American Opportunity Tax Credit (AOTC)',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: 'Up to $2,500 per student per year (40% refundable)',
+    governingCitation: 'IRC § 25A(b)',
+    ctaHref: '/tax-prep',
+    displayOrder: 10,
+    isLandingVisible: false,
+  },
+  {
+    code: 'TAX_LLC',
+    name: 'Lifetime Learning Credit',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: 'Up to $2,000 per return — any post-secondary education',
+    governingCitation: 'IRC § 25A(c)',
+    ctaHref: '/tax-prep',
+    displayOrder: 11,
+    isLandingVisible: false,
+  },
+  {
+    code: 'TAX_SAVERS_CREDIT',
+    name: "Saver's Credit (Retirement Savings Contributions)",
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Up to $1,000 single · $2,000 married (10–50% of contributions)',
+    governingCitation: 'IRC § 25B',
+    ctaHref: '/tax-prep',
+    displayOrder: 12,
+    isLandingVisible: false,
+  },
+  {
+    code: 'TAX_DEPENDENT_CARE',
+    name: 'Child and Dependent Care Credit (CDCC)',
+    displayCategory: 'childcare',
+    estBenefitLabel: 'Up to $1,050 (one dependent) · $2,100 (two or more)',
+    governingCitation: 'IRC § 21',
+    ctaHref: '/tax-prep',
+    displayOrder: 13,
+    isLandingVisible: false,
+  },
+
+  // ── Federal tax filing — IRS Direct File ─────────────────────────────────
+  {
+    code: 'DIRECT_FILE',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Free federal tax filing directly from the IRS — no third-party software required',
+    governingCitation: 'IRS Direct File · IRC § 6011 · Pub. L. 117-169 § 10301',
+    ctaHref: '/tax-prep',
+    displayOrder: 6,
+    isLandingVisible: false,
+  },
+
+  // ── Maryland state programs ───────────────────────────────────────────────
+  {
+    code: 'MD_SNAP',
+    displayCategory: 'food',
+    estBenefitLabel: 'Monthly food benefits — Maryland Food Supplement Program',
+    governingCitation: 'COMAR 07.02.02 · 7 CFR 273.10',
+    ctaHref: '/apply/snap',
+    displayOrder: 1,
+  },
+  {
+    code: 'MD_MEDICAID',
+    displayCategory: 'health',
+    estBenefitLabel:
+      'Free health coverage — Maryland HealthChoice (up to 138% FPL)',
+    governingCitation: 'COMAR 10.09.24 · 42 CFR 435.603',
+    ctaHref: '/apply/medicaid',
+    displayOrder: 1,
+  },
+  {
+    code: 'MD_TANF',
+    displayCategory: 'income_support',
+    estBenefitLabel: 'Temporary Cash Assistance — up to 60 lifetime months',
+    governingCitation: 'COMAR 07.03.03 · Md. Code, Human Services § 5-304',
+    ctaHref: '/apply/tanf',
+    displayOrder: 1,
+  },
+  {
+    code: 'MD_LIHEAP',
+    name: 'Maryland OHEP — Home Energy Programs (LIHEAP)',
+    displayCategory: 'energy',
+    estBenefitLabel:
+      'Heating/cooling bill assistance — at or below 60% State Median Income',
+    governingCitation: 'COMAR 07.01.10 · Md. Code, Human Services § 5-514',
+    ctaHref: '/apply/liheap',
+    displayOrder: 1,
+  },
+  {
+    code: 'MD_EITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Up to 50% of federal EITC — refundable for childless workers',
+    governingCitation: 'Md. Code Tax Gen. § 10-704 · IRC § 32',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+  {
+    code: 'OHEP',
+    displayCategory: 'energy',
+    estBenefitLabel:
+      'Maryland energy assistance — heating, cooling, and weatherization',
+    governingCitation: 'COMAR 07.03.20 · 42 USC § 8624',
+    ctaHref: '/apply/liheap',
+    displayOrder: 2,
+  },
+
+  // ── Maryland energy assistance programs ──────────────────────────────────
+  {
+    code: 'LIHEAP_MD',
+    jurisdiction: 'md',
+    displayCategory: 'energy',
+    estBenefitLabel:
+      'Maryland home energy assistance — heating, cooling, and crisis grants',
+    governingCitation: 'COMAR 07.01.10 · 42 USC § 8624',
+    ctaHref: '/apply/liheap',
+    displayOrder: 3,
+    isLandingVisible: false,
+  },
+  {
+    code: 'MD_ENERGY',
+    displayCategory: 'energy',
+    estBenefitLabel:
+      'Maryland energy assistance — heating, cooling, and weatherization',
+    governingCitation: 'COMAR 07.03.20 · 42 USC § 8624',
+    ctaHref: '/apply/liheap',
+    displayOrder: 4,
+    isLandingVisible: false,
+  },
+  {
+    code: 'MD_OHEP',
+    displayCategory: 'energy',
+    estBenefitLabel:
+      'Maryland OHEP — home energy assistance, weatherization, and crisis grants',
+    governingCitation: 'COMAR 07.03.20 · Md. Code, Human Services § 5-514',
+    ctaHref: '/apply/liheap',
+    displayOrder: 5,
+    isLandingVisible: false,
+  },
+
+  // ── Maryland health programs ──────────────────────────────────────────────
+  {
+    code: 'MD_MCHP',
+    displayCategory: 'health',
+    estBenefitLabel:
+      'Free health coverage for children — Maryland MCHP (up to 200% FPL)',
+    governingCitation: 'COMAR 10.09.77 · 42 USC § 1397aa',
+    ctaHref: '/apply/medicaid',
+    displayOrder: 2,
+  },
+
+  // ── Maryland food programs ────────────────────────────────────────────────
+  {
+    code: 'MD_WIC',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Nutrition benefits for women, infants, and children — Maryland WIC',
+    governingCitation: 'COMAR 10.46.01 · 42 USC § 1786 · 7 CFR Part 246',
+    ctaHref: '/apply/wic',
+    displayOrder: 2,
+  },
+
+  // ── Maryland tax credit programs ──────────────────────────────────────────
+  {
+    code: 'MD_VITA',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: 'Free federal and state tax filing — Maryland VITA sites',
+    governingCitation: 'IRC §§ 32, 24 · IRS Pub 1084',
+    ctaHref: '/tax-prep',
+    displayOrder: 2,
+  },
+  {
+    code: 'MD_TAX_CREDITS',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Maryland state tax credits and property tax relief programs',
+    governingCitation: 'Md. Code Tax Gen. §§ 10-700 et seq.',
+    ctaHref: '/tax-prep',
+    displayOrder: 3,
+    isLandingVisible: false,
+  },
+  {
+    code: 'STATE_EITC',
+    jurisdiction: 'md',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Up to 45% of federal EITC — Maryland state earned income credit',
+    governingCitation: 'Md. Code Tax Gen. § 10-704 · IRC § 32',
+    ctaHref: '/tax-prep',
+    displayOrder: 4,
+  },
+  {
+    code: 'COUNTY_TAX_CREDIT',
+    jurisdiction: 'md',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Maryland county income tax credit — amount varies by county',
+    governingCitation: 'Md. Code Tax Gen. § 10-706',
+    ctaHref: '/tax-prep',
+    displayOrder: 5,
+    isLandingVisible: false,
+  },
+
+  // ── Maryland housing / property tax programs ──────────────────────────────
+  {
+    code: 'PROPERTY_TAX_CREDIT',
+    jurisdiction: 'md',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      "Property tax reduction for homeowners — Maryland Homeowners' Tax Credit",
+    governingCitation: 'Md. Code Tax-Prop. § 9-104 · COMAR 18.03.02',
+    ctaHref: '/apply/multi',
+    displayOrder: 6,
+  },
+  {
+    code: 'RENT_TAX_CREDIT',
+    jurisdiction: 'md',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      "Up to $1,000 property tax credit for renters — Maryland Renters' Tax Credit",
+    governingCitation: 'Md. Code Tax-Prop. § 9-102 · COMAR 18.03.02',
+    ctaHref: '/apply/multi',
+    displayOrder: 7,
+  },
+
+  // ── State EITC variants ───────────────────────────────────────────────────
+  {
+    code: 'CA_CALEITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Up to $3,529 (3+ children) · $255 (no children) — CA 2024',
+    governingCitation: 'Cal. Rev. & Tax. Code § 17052',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+  {
+    code: 'DC_EITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: '70% of federal EITC (100% for workers without children)',
+    governingCitation: 'D.C. Code § 47-1806.04(f)',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+  {
+    code: 'VA_EITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: '15% of federal EITC — fully refundable (TY2022+)',
+    governingCitation: 'Va. Code § 58.1-339.8',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+  {
+    code: 'IN_EITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: '9% of federal EITC — non-refundable',
+    governingCitation: 'IC § 6-3-3-9',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+  {
+    code: 'MI_EITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: '30% of federal EITC — fully refundable',
+    governingCitation: 'MCL § 206.272',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+  {
+    code: 'NM_EITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: '25% of federal EITC — refundable',
+    governingCitation: 'NMSA § 7-2-18.15',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+  {
+    code: 'PA_EITC',
+    displayCategory: 'tax_credits',
+    estBenefitLabel: 'PA EITC — see current year income limits',
+    governingCitation: '72 P.S. § 8906-C',
+    ctaHref: '/tax-prep',
+    displayOrder: 1,
+  },
+
+  // ── Philadelphia city programs ────────────────────────────────────────────
+  {
+    code: 'PHL_HOMESTEAD',
+    displayCategory: 'housing',
+    estBenefitLabel: 'Reduces assessed home value by $100,000 for property tax',
+    governingCitation: 'Philadelphia Code § 19-1303.4',
+    ctaHref: '/apply/multi',
+    displayOrder: 1,
+  },
+  {
+    code: 'PHL_LOOP',
+    displayCategory: 'housing',
+    estBenefitLabel: 'Caps property tax increases for longtime homeowners',
+    governingCitation: 'Philadelphia Code § 19-1303.6',
+    ctaHref: '/apply/multi',
+    displayOrder: 2,
+  },
+  {
+    code: 'PHL_SENIOR_FREEZE',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      'Freezes property taxes for seniors (age 65+ · income ≤ $35K)',
+    governingCitation: 'Philadelphia Code § 19-1303.8',
+    ctaHref: '/apply/multi',
+    displayOrder: 3,
+  },
+  {
+    code: 'PHL_TAX_FREEZE',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      'Freezes property taxes for low-income seniors (income ≤ $33,500)',
+    governingCitation: 'Philadelphia Code § 19-1303.8',
+    ctaHref: '/apply/multi',
+    displayOrder: 4,
+  },
+  {
+    code: 'PHL_TAP',
+    displayCategory: 'energy',
+    estBenefitLabel: 'Discounted water and sewer bills — income ≤ $40,000',
+    governingCitation: 'Philadelphia Water Department',
+    ctaHref: '/apply/multi',
+    displayOrder: 1,
+  },
+  {
+    code: 'PHL_WRAP',
+    displayCategory: 'energy',
+    estBenefitLabel: 'Income-based water bill reduction — at or below 150% FPL',
+    governingCitation: 'Philadelphia Water Revenue Bureau',
+    ctaHref: '/apply/multi',
+    displayOrder: 2,
+  },
+  {
+    code: 'PHL_UESF',
+    displayCategory: 'energy',
+    estBenefitLabel: 'Emergency utility shutoff prevention — income ≤ 250% FPL',
+    governingCitation: '52 Pa. Code § 56 · UESF Operating Agreement',
+    ctaHref: '/apply/multi',
+    displayOrder: 3,
+  },
+  {
+    code: 'PHL_WAGE_TAX_REFUND',
+    displayCategory: 'tax_credits',
+    estBenefitLabel:
+      'Partial refund of Philadelphia Wage Tax — income ≤ $16,750',
+    governingCitation: 'Philadelphia Code § 19-1502',
+    ctaHref: '/apply/multi',
+    displayOrder: 1,
+  },
+  {
+    code: 'PHL_BIRT_EXEMPT',
+    displayCategory: 'business',
+    estBenefitLabel:
+      'BIRT exemption on first $100,000 of gross business receipts',
+    governingCitation: 'Philadelphia Code § 19-2601',
+    ctaHref: '/apply/multi',
+    displayOrder: 1,
+  },
+  {
+    code: 'PHL_BSRP',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      'Free essential home system repairs for low-income homeowners',
+    governingCitation: 'Philadelphia DHCD — BSRP Program Guidelines',
+    ctaHref: '/apply/multi',
+    displayOrder: 5,
+  },
+  {
+    code: 'PHL_CITY_ID',
+    displayCategory: 'other',
+    estBenefitLabel:
+      'Free city ID for all Philadelphia residents — no immigration status check',
+    governingCitation: 'Philadelphia Code § 9-3200',
+    ctaHref: '/apply/multi',
+    displayOrder: 1,
+  },
+  {
+    code: 'PHL_SPLASH',
+    displayCategory: 'other',
+    estBenefitLabel: 'Summer water access program for children and families',
+    governingCitation: 'Philadelphia Water Department',
+    ctaHref: '/apply/multi',
+    displayOrder: 2,
+    isLandingVisible: false,
+  },
+  {
+    code: 'PHL_TRIBAL_TANF',
+    displayCategory: 'income_support',
+    estBenefitLabel:
+      'Navigation and referral for tribal TANF-enrolled Philadelphia residents',
+    governingCitation: '45 CFR § 286 · 7 CFR § 273.3',
+    ctaHref: '/apply/multi',
+    displayOrder: 5,
+  },
+
+  // ── Pennsylvania statewide programs ──────────────────────────────────────
+  {
+    code: 'PA_PACE',
+    displayCategory: 'health',
+    estBenefitLabel:
+      'Prescription assistance — PACE (income ≤ $14,500) · PACENET up to $23,500',
+    governingCitation: 'PA Act 169 of 1984 · 62 P.S. § 2901',
+    ctaHref: '/apply/multi',
+    displayOrder: 3,
+  },
+
+  // ── New York City HRA programs ────────────────────────────────────────────
+  // SEEDING INVARIANT (Task #9502): jurisdiction='nyc' only — never 'ny'.
+  // SNA has no NY State (OTDA) counterpart; NYC HRA FIA is the sole authority.
+  // governingCitation MUST cite HRA FIA policy directives, not OTDA policy manual.
+  {
+    code: 'NYC_SNA',
+    name: 'Safety Net Assistance (SNA)',
+    jurisdiction: 'nyc',
+    displayCategory: 'income_support',
+    estBenefitLabel:
+      'Cash assistance — amount varies by household composition and exempt status · 24-month cash limit for non-exempt recipients',
+    governingCitation:
+      'NY SSL §§ 157–165 · 18 NYCRR Part 352 · HRA FIA Policy Directive #12-24-ELI',
+    ctaHref: '/apply/tanf',
+    displayOrder: 4,
+  },
+  {
+    code: 'NYC_EMERGENCY_AID',
+    name: 'HRA Emergency Assistance (One-Shot Deal)',
+    jurisdiction: 'nyc',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      'One-time emergency payment for rent arrears, security deposit, or utility shutoff prevention',
+    governingCitation:
+      'NY SSL § 350-j · 18 NYCRR § 352.7 · HRA FIA Policy Directive #23-01-OPS',
+    ctaHref: '/apply/multi',
+    displayOrder: 2,
+  },
+
+  // ── Chicago city-funded programs ─────────────────────────────────────────
+  // SEEDING INVARIANT: jurisdiction='chi' for CHI_* programs (City of Chicago DFSS).
+  // COOK_* programs use jurisdiction='cook' — see entries below (ADR-094).
+  {
+    code: 'CHI_UBR',
+    name: 'Chicago Utility Billing Relief (UBR)',
+    jurisdiction: 'chi',
+    displayCategory: 'energy',
+    estBenefitLabel:
+      '50% reduction on water and sewer bills — income ≤ 400% FPL',
+    governingCitation: 'MCC § 11-12-565 · City of Chicago Ord. O2019-4604',
+    ctaHref: '/apply/multi',
+    displayOrder: 1,
+  },
+  {
+    code: 'CHI_CITYKEY',
+    name: 'Chicago CityKey',
+    jurisdiction: 'chi',
+    displayCategory: 'other',
+    estBenefitLabel:
+      'Free municipal ID — accepted at City services, CPL, pharmacies, and banks',
+    governingCitation: 'MCC § 2-8-130 · City of Chicago Ord. O2019-2819',
+    ctaHref: '/apply/multi',
+    displayOrder: 1,
+  },
+  {
+    code: 'CHI_EMERGENCY_AID',
+    name: 'DFSS Emergency Assistance',
+    jurisdiction: 'chi',
+    displayCategory: 'income_support',
+    estBenefitLabel:
+      'One-time emergency payment for eviction, utility shutoff, or basic needs — income ≤ 200% FPL',
+    governingCitation: 'MCC § 2-200-010',
+    ctaHref: '/apply/multi',
+    displayOrder: 6,
+  },
+  // ── Cook County Assessor property tax exemptions (ADR-094) ───────────────
+  // SEEDING INVARIANT: jurisdiction='cook' — administered by CCAO (35 ILCS 200).
+  // Separate from CHI_* programs above; Cook County ≠ City of Chicago.
+  // ctaHref links directly to cookcountyassessor.com — CCAO is the sole application
+  // portal for all four property tax exemptions (35 ILCS 200/15-168, 15-170, 15-172, 15-175).
+  // Do NOT use '/apply/multi': the multi-benefit wizard is a JAWN-internal flow and
+  // does not route applicants to the CCAO online portal.
+  //
+  // Canonical CCAO URL format: https://www.cookcountyassessor.com/exemptions/<page>
+  // Verified against seedCookCountyJurisdiction.ts (exemptions base URL) and
+  // BenefitScreener.tsx (lines 2668, 2693, 2718). Do not use the legacy
+  // /homeowner-exemption style paths — they are the older format.
+  {
+    code: 'COOK_HOMEOWNER_EXEMPTION',
+    name: 'Cook County Homeowner Exemption',
+    jurisdiction: 'cook',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      'Reduces assessed home value (EAV) by $10,000 — owner-occupied primary residence',
+    governingCitation: '35 ILCS 200/15-175',
+    ctaHref: 'https://www.cookcountyassessor.com/exemptions/homeowner',
+    displayOrder: 6,
+  },
+  {
+    code: 'COOK_SENIOR_EXEMPTION',
+    name: 'Cook County Senior Exemption',
+    jurisdiction: 'cook',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      'Reduces assessed home value (EAV) by $8,000 — homeowners age 65+ · income ≤ $65,000/yr (35 ILCS 200/15-170(c))',
+    governingCitation: '35 ILCS 200/15-170',
+    ctaHref: 'https://www.cookcountyassessor.com/exemptions/senior-citizen',
+    displayOrder: 7,
+  },
+  {
+    code: 'COOK_SENIOR_FREEZE',
+    name: 'Cook County Senior Freeze Exemption',
+    jurisdiction: 'cook',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      'Freezes assessed home value — seniors age 65+, income ≤ $65,000',
+    governingCitation: '35 ILCS 200/15-172',
+    ctaHref: 'https://www.cookcountyassessor.com/exemptions/senior-freeze',
+    displayOrder: 8,
+  },
+  {
+    code: 'COOK_DISABILITY_EXEMPTION',
+    name: 'Cook County Person with Disabilities Exemption',
+    jurisdiction: 'cook',
+    displayCategory: 'housing',
+    estBenefitLabel:
+      'Reduces assessed home value (EAV) by $2,000 — qualifying disability documentation required',
+    governingCitation: '35 ILCS 200/15-168',
+    ctaHref:
+      'https://www.cookcountyassessor.com/exemptions/persons-with-disabilities',
+    displayOrder: 9,
+  },
+
+  // ── State SNAP variants ───────────────────────────────────────────────────
+  {
+    code: 'SNAP-CA',
+    jurisdiction: 'ca',
+    displayCategory: 'food',
+    estBenefitLabel: 'Monthly food benefits — California CalFresh (SNAP)',
+    governingCitation: 'Cal. Welf. & Inst. Code § 18900 · 7 CFR Part 273',
+    ctaHref: '/apply/snap',
+    displayOrder: 2,
+    isLandingVisible: false,
+  },
+  {
+    code: 'SNAP-DC',
+    jurisdiction: 'dc',
+    displayCategory: 'food',
+    estBenefitLabel: 'Monthly food benefits — District of Columbia SNAP',
+    governingCitation: 'D.C. Code § 4-261.21 · 7 CFR Part 273',
+    ctaHref: '/apply/snap',
+    displayOrder: 2,
+    isLandingVisible: false,
+  },
+  {
+    code: 'SNAP-NM',
+    jurisdiction: 'nm',
+    displayCategory: 'food',
+    estBenefitLabel: 'Monthly food benefits — New Mexico SNAP',
+    governingCitation: 'NMSA § 27-2A-1 · 7 CFR Part 273',
+    ctaHref: '/apply/snap',
+    displayOrder: 2,
+    isLandingVisible: false,
+  },
+  {
+    code: 'SNAP-PA',
+    jurisdiction: 'pa',
+    displayCategory: 'food',
+    estBenefitLabel: 'Monthly food benefits — Pennsylvania SNAP',
+    governingCitation: '55 Pa. Code § 501.1 · 7 CFR Part 273',
+    ctaHref: '/apply/snap',
+    displayOrder: 2,
+    isLandingVisible: false,
+  },
+  {
+    code: 'SNAP-VA',
+    jurisdiction: 'va',
+    displayCategory: 'food',
+    estBenefitLabel: 'Monthly food benefits — Virginia SNAP',
+    governingCitation: 'Va. Code § 63.2-800 · 7 CFR Part 273',
+    ctaHref: '/apply/snap',
+    displayOrder: 2,
+    isLandingVisible: false,
+  },
+
+  // ── Restaurant Meals Program (RMP) state variants — Task #10443 ────────────
+  // Catalog-level, display-only. SNAP state option (7 CFR § 278.1(m)) letting
+  // elderly, disabled, or homeless SNAP recipients buy prepared meals at
+  // FNS-authorized restaurants. Source: USDA FNA "SNAP Restaurant Meals
+  // Program" (fna.usda.gov/snap/retailer/restaurant-meals-program), page
+  // updated 2025-05-29, accessed 2026-07-03. Shown on jurisdiction program
+  // pages alongside other state-specific programs.
+  {
+    code: 'AZ_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'az',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with SNAP at participating restaurants',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 5,
+  },
+  {
+    code: 'CA_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'ca',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with CalFresh at participating restaurants',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 5,
+  },
+  {
+    code: 'IL_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'il',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with SNAP — Cook and Franklin counties',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 5,
+  },
+  {
+    code: 'MD_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'md',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with SNAP at participating restaurants',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 6,
+  },
+  {
+    code: 'MA_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'ma',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with SNAP at participating restaurants',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 5,
+  },
+  {
+    code: 'MI_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'mi',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with SNAP at participating restaurants',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 5,
+  },
+  {
+    code: 'NY_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'ny',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with SNAP at participating restaurants',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 5,
+  },
+  {
+    code: 'RI_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'ri',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with SNAP at participating restaurants',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 5,
+  },
+  {
+    code: 'VA_RMP',
+    name: 'Restaurant Meals Program',
+    jurisdiction: 'va',
+    displayCategory: 'food',
+    estBenefitLabel:
+      'Buy prepared meals with SNAP at participating restaurants',
+    governingCitation: '7 CFR § 278.1(m)',
+    ctaHref: '/programs',
+    displayOrder: 5,
+  },
+];
+
+export const DISPLAY_CONFIG_CODES: ReadonlySet<string> = new Set(
+  DISPLAY_CONFIGS.map((c) => c.code),
+);
+
+export const VALID_DISPLAY_CATEGORIES = [
+  'food',
+  'health',
+  'income_support',
+  'housing',
+  'energy',
+  'childcare',
+  'tax_credits',
+  'business',
+  'other',
+] as const;
+
+export type DisplayCategory = (typeof VALID_DISPLAY_CATEGORIES)[number];

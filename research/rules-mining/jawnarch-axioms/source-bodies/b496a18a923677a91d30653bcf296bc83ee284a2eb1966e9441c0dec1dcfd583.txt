@@ -1,0 +1,27 @@
+import { EventEmitter } from 'events';
+import type { DomainEvent } from './DomainEvents';
+
+type EventHandler<T extends DomainEvent> = (event: T) => void | Promise<void>;
+
+class DomainEventBusImpl extends EventEmitter {
+  publish<T extends DomainEvent>(event: T): void {
+    this.emit(event.type, event);
+  }
+
+  subscribe<T extends DomainEvent>(
+    eventType: T['type'],
+    handler: EventHandler<T>,
+  ): void {
+    this.on(eventType, handler as EventHandler<DomainEvent>);
+  }
+
+  unsubscribe<T extends DomainEvent>(
+    eventType: T['type'],
+    handler: EventHandler<T>,
+  ): void {
+    this.off(eventType, handler as EventHandler<DomainEvent>);
+  }
+}
+
+export const domainEventBus = new DomainEventBusImpl();
+export type { EventHandler };

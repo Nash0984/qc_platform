@@ -1,0 +1,437 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFAssetLimitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  loadWicAdjunctPrograms,
+  regulationReference,
+} from '../jurisdictionRulesEngines.shared';
+
+export class MarylandRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    const snapData = await loadSNAPDataBundle(
+      input.jurisdictionCode,
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+    );
+
+    breakdown.push(`Maryland SNAP Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+    );
+    breakdown.push(`Data source: ${snapData.dataSource}`);
+
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('MD');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+
+    breakdown.push(
+      `Gross income limit (${snapBbcePct}% FPL - BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (100% FPL): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds ${snapBbcePct}% FPL`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses) {
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    }
+
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      const halfIncome = Math.floor(incomeAfterDeductions / 2);
+      const excessShelter = Math.max(0, input.shelterCosts - halfIncome);
+      const shelterCap =
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap;
+      shelterDeduction = Math.min(excessShelter, shelterCap);
+    }
+
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+
+    breakdown.push(`Total deductions: $${(totalDeductions / 100).toFixed(2)}`);
+    breakdown.push(`Net income: $${(netIncome / 100).toFixed(2)}`);
+
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL limit`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const maxAllotment = snapData.maxAllotment;
+      monthlyBenefit = Math.max(0, maxAllotment - Math.floor(netIncome * 0.3));
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: input.jurisdictionCode,
+      stateProgramName: 'Maryland SNAP',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Maryland SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'COMAR 07.03.17',
+          title: 'Maryland SNAP',
+          description:
+            'Maryland uses BBCE with 200% FPL gross income limit, no asset test',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Maryland Temporary Cash Assistance (TCA) Eligibility`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+
+    // ADR-010 fail-closed: max benefit loaded from tanf_income_limits DB table.
+    // Throws DATABASE_UNAVAILABLE on connectivity failure — no static fallback.
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'MD',
+      input.householdSize,
+    );
+
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('MD');
+    const incomeLimit =
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100;
+    // ADR-010 fail-closed: asset limit loaded from program_parameters DB table.
+    // Seeded by seedProgramParameters.ts (TANF/asset_limit_cents/MD). (Md. Code, Fam. Law § 5-311)
+    const assetLimit = await loadTANFAssetLimitFromDB('MD');
+
+    breakdown.push(`Maximum benefit: $${(maxBenefit / 100).toFixed(2)}`);
+    breakdown.push(
+      `Income limit (185% FPL): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(`Asset limit: $${(assetLimit / 100).toFixed(2)}`);
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds 185% FPL limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    let assetsPassed = true;
+    if (input.assets !== undefined && input.assets > assetLimit) {
+      assetsPassed = false;
+      ineligibilityReasons.push(`Assets exceed $2,000 limit`);
+      breakdown.push(`✗ Asset test failed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`TANF requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible: boolean = incomePassed && assetsPassed && hasChildren;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('MD'); // DB-driven, ADR-010; 45 CFR § 260.30
+      const earnedIncomeDisregard = Math.floor(
+        input.earnedIncome * (eidGrossPct / 100),
+      );
+      const countableIncome = Math.max(
+        0,
+        input.grossMonthlyIncome - earnedIncomeDisregard,
+      );
+      monthlyBenefit = Math.max(0, maxBenefit - countableIncome);
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: input.jurisdictionCode,
+      stateProgramName: 'Maryland Temporary Cash Assistance (TCA)',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Maryland TCA'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      assetTest: {
+        passed: assetsPassed,
+        limit: assetLimit,
+        actual: input.assets || 0,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'COMAR 07.03.03',
+          title: 'Maryland TCA',
+          description: '60-month lifetime limit, 185% FPL income test',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Maryland HealthChoice Medicaid Eligibility`);
+
+    let incomeLimit: number;
+    let category: string;
+
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('MD'),
+        )) * 100;
+      category = 'Pregnant Women';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('MD'),
+        )) * 100;
+      category = 'Children (MCHP)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('MD'),
+        )) * 100;
+      category = 'Adult Expansion';
+    }
+
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}/month`);
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(
+      `MAGI income (after 5% disregard): $${(magiIncome / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI income exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const isEligible = incomePassed;
+
+    return {
+      isEligible,
+      program: 'MEDICAID',
+      jurisdictionCode: input.jurisdictionCode,
+      stateProgramName: 'Maryland HealthChoice',
+      reason: isEligible
+        ? `Eligible for Maryland HealthChoice (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'COMAR 10.09.24',
+          title: 'Maryland Medicaid',
+          description: 'HealthChoice managed care program',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // MD WIC — FULL determination: income test (≤185% FPL per 7 CFR 246.7(d)(1)) +
+    // adjunct eligibility extended to CHIP/MCHP via loadWicAdjunctPrograms('MD') (COMAR 10.09.05;
+    // MD WIC State Plan) + categorical requirement (pregnant, breastfeeding, or child <5 per
+    // 7 CFR 246.7(b)) + food package assignment (7 CFR 246.10) + monthly benefit estimate.
+    // DB-first income limit lookup (wic_income_limits jurisdictionCode=MD); falls back to 185% FPL.
+    // Z3 axioms: fr_fed_wic_income_185 (income test) + fr_wic_chip_adjunct_md (CHIP qualifier,
+    // seeded from WIC_CHIP_ADJUNCT_RULE_MD in seedZ3FormalRules.ts).
+    // FULL determination — Defect #157 CLOSED for WIC (Task #5704, May 2026).
+    const wicAdjunctPrograms = await loadWicAdjunctPrograms('MD');
+    return calculateWICEligibility({
+      ...input,
+      wicAdjunctPrograms,
+    });
+  }
+
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // MD Child Care Subsidy — 60% SMI income ceiling per COMAR 07.04.03 (45 CFR 98.20).
+    // CCDF_STATE_THRESHOLDS['MD'] = { type: 'SMI', percent: 60, citation: 'COMAR 07.04.03 (60% SMI)' }
+    // This is a full state-specific determination: income test + activity requirement + child age test
+    // + sliding-fee copay (45 CFR 98.45). Defect #157 PARTIALLY CLOSED for MD (Task #5397).
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'MD' });
+  }
+
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // MD Housing Choice Voucher — full HUD income test + subsidy formula per 24 CFR 982.201/505/514.
+    // Income ceiling: 50% AMI (very low income); ELI preference at 30% AMI (24 CFR 982.201(b)(2)).
+    // Subsidy: HAP = min(paymentStandard, grossRent) − tenantPayment (30% adj monthly income).
+    // DB-first: section8_income_schedule (jurisdictionCode=MD); fallback to AMI calculation + national FMR.
+    // FULL determination — Defect #157 CLOSED for Section 8 (Task #5452, May 2026).
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'MD' });
+  }
+
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input });
+  }
+
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // MD OHEP 60% SMI income test per COMAR 07.01.10.07; 42 U.S.C. § 8624
+    // Z3 axiom: fr_md_ohep_60smi  (assert (<= (* 100 grossIncomeCents) (* 60 smiMonthlyCents)))
+    // DB-driven: reads from smi_thresholds via regulationReference (ADR-010 / T1-002c)
+    const threshold60SmiCents = await regulationReference.getSMICentsAt60Pct(
+      'US',
+      new Date().getFullYear(),
+      input.householdSize,
+    );
+    const incomePassed = input.grossMonthlyIncome <= threshold60SmiCents;
+    const breakdown: string[] = [
+      'Maryland OHEP Eligibility — 60% SMI Threshold (COMAR 07.01.10.07)',
+      `Household size: ${input.householdSize}`,
+      `60% SMI monthly threshold: $${(threshold60SmiCents / 100).toFixed(2)}`,
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+      incomePassed ? '✓ Income test passed' : '✗ Income test failed',
+    ];
+    return {
+      isEligible: incomePassed,
+      program: 'LIHEAP',
+      jurisdictionCode: 'MD',
+      stateProgramName: 'Maryland OHEP',
+      monthlyBenefit: 0,
+      reason: incomePassed
+        ? 'Eligible for Maryland OHEP'
+        : 'Gross income exceeds 60% SMI threshold (COMAR 07.01.10.07)',
+      ineligibilityReasons: incomePassed
+        ? undefined
+        : ['Gross income exceeds 60% SMI threshold (COMAR 07.01.10.07)'],
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: threshold60SmiCents,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'COMAR 07.01.10.07; 42 U.S.C. § 8624',
+          title: 'MD OHEP Income Test — 60% SMI',
+          description:
+            'Maryland OHEP gross income must not exceed 60% of CY2025 State Median Income',
+        },
+      ],
+    };
+  }
+}
+
+export const marylandRulesEngine = new MarylandRulesEngine();

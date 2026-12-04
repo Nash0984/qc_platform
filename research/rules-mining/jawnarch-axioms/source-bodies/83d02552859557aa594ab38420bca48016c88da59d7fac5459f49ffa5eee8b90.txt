@@ -1,0 +1,332 @@
+/**
+ * chi.rules.ts — Z3 SMT-LIB formal rules for Chicago / Cook County (CHI).
+ *
+ * STATIC REFERENCE COPY (ADR-066)
+ * ─────────────────────────────────
+ * This file is a static data reference only. The Z3 runtime solver does NOT
+ * import from this directory — it reads approved rules from the canonical
+ * `jawn_iee.rac_rules` projection at runtime.
+ *
+ * New source authoring belongs in api/db/authority/sources/axiomData/chi.rules.ts,
+ * not in this historical reference copy.
+ *
+ * POLICY NOTES
+ * ─────────────
+ * CHI is a PURELY ADDITIVE municipal jurisdiction. Chicago residents receive
+ * Illinois state rules for SNAP, Medicaid, and TANF through the existing IL
+ * rules engine unchanged — the CHI Z3 axioms do NOT override any IL state
+ * program rules. This is the key distinction from NYC, where HRA near-state
+ * autonomy (NY SSL § 62) overrides three state program rules for NYC residents.
+ *
+ * CHI axioms encode only the 7 city/county-specific programs administered by
+ * the City of Chicago (DFSS, City Clerk, Dept. of Finance) and the Cook County
+ * Assessor's Office. State-administered programs (SNAP, Medicaid, TANF) for
+ * Chicago residents are handled exclusively by the IL rules engine.
+ *
+ * For state programs (SNAP, Medicaid, TANF), the solver falls back to IL axioms
+ * via the MUNICIPAL_PARENT_JURISDICTIONS dispatch in z3Solver.service.ts.
+ *
+ * PROGRAMS COVERED (7 programs, 10 axioms in CHI_AXIOMS)
+ * ──────────────────────────────────────────────────────
+ *   CHI_UBR                  (1) — Income ≤ 400% FPL (MCC § 11-12-565)
+ *   CHI_CITYKEY               (1) — Universal/trivially-satisfied (MCC § 2-8-130)
+ *   CHI_EMERGENCY_AID         (2) — Income ≤ 200% FPL + documentedEmergency (MCC § 2-200-010)
+ *   COOK_HOMEOWNER_EXEMPTION  (1) — isHomeowner && isPrimaryResidence (35 ILCS 200/15-175)
+ *   COOK_SENIOR_EXEMPTION     (2) — applicantAge ≥ 65 && isPrimaryResidence && income ≤ $65,000/yr (35 ILCS 200/15-170(c))
+ *   COOK_SENIOR_FREEZE        (2) — Age ≥ 65 + annualHouseholdIncomeCents ≤ 6,500,000 (35 ILCS 200/15-172)
+ *   COOK_DISABILITY_EXEMPTION (1) — hasQualifyingDisability && isPrimaryResidence (35 ILCS 200/15-168)
+ *
+ * INTEGER-MATH MANDATE (ADR-006)
+ * All monetary comparisons use the cross-multiply Z3 pattern to avoid
+ * floating-point arithmetic:  (assert (<= (* 100 var) (* M federalPovertyLevel)))
+ * Dollar caps (COOK_SENIOR_EXEMPTION and COOK_SENIOR_FREEZE, both $65,000) are encoded in cents.
+ *
+ * @see api/db/authority/sources/axiomData/chi.rules.ts (canonical source definition)
+ * @see api/db/seeds/seedChicagoPrograms.ts (benefit_programs rows with MCC citations)
+ * @see engine/z3/z3Solver.service.ts (MUNICIPAL_PARENT_JURISDICTIONS: CHI → IL)
+ */
+
+import type {StateAxiomSeed} from './ga.rules';
+export {FY2026} from './ga.rules';
+import {FY2026} from './ga.rules';
+
+// ── CHI threshold constants — single source of truth ─────────────────────────
+
+/**
+ * CHI_UBR — Utility Billing Relief gross income limit: 400% FPL.
+ * Authority: MCC § 11-12-565; City of Chicago Ord. O2019-4604.
+ */
+export const CHI_UBR_INCOME_FPL_PCT = 4.0;
+
+/**
+ * CHI_EMERGENCY_AID — DFSS Emergency Assistance gross income limit: 200% FPL.
+ * Authority: MCC § 2-200-010 (DFSS enabling ordinance).
+ */
+export const CHI_EMERGENCY_AID_INCOME_FPL_PCT = 2.0;
+
+/**
+ * COOK_SENIOR_EXEMPTION / COOK_SENIOR_FREEZE — minimum age: 65 years.
+ * Authority: 35 ILCS 200/15-170 (Senior Exemption); 35 ILCS 200/15-172 (Senior Freeze).
+ */
+export const COOK_SENIOR_AGE_FLOOR = 65;
+
+/**
+ * COOK_SENIOR_EXEMPTION — annual household income cap: $65,000 encoded in cents.
+ * This is a flat dollar cap per 35 ILCS 200/15-170(c) — NOT an FPL percentage.
+ * ADR-006 integer-math: 6,500,000 cents = $65,000.00.
+ */
+export const COOK_SENIOR_EXEMPTION_INCOME_CAP_CENTS = 6_500_000; // $65,000.00
+
+/**
+ * COOK_SENIOR_FREEZE — annual household income cap: $65,000 encoded in cents.
+ * This is a flat dollar cap per 35 ILCS 200/15-172 — NOT an FPL percentage.
+ * ADR-006 integer-math: 6,500,000 cents = $65,000.00.
+ */
+export const COOK_SENIOR_FREEZE_INCOME_CAP_CENTS = 6_500_000; // $65,000.00
+
+/**
+ * Chicago / Cook County Z3 SMT-LIB axioms.
+ * Covers: CHI_UBR (1), CHI_CITYKEY (1), CHI_EMERGENCY_AID (2),
+ *         COOK_HOMEOWNER_EXEMPTION (1), COOK_SENIOR_EXEMPTION (2),
+ *         COOK_SENIOR_FREEZE (2), COOK_DISABILITY_EXEMPTION (1).
+ * Total: 10 axioms across 7 programs.
+ */
+export const CHI_AXIOMS: StateAxiomSeed[] = [
+  // ── CHI UTILITY BILLING RELIEF (CHI_UBR) ─────────────────────────────────
+
+  {
+    id: 'fr_chi_ubr_income_400fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'CHI',
+    programCode: 'CHI_UBR',
+    ruleName:
+      'CHI UBR — Gross Income Test (400% FPL; MCC § 11-12-565; City of Chicago Ord. O2019-4604)',
+    description:
+      'Chicago Utility Billing Relief (UBR): household gross monthly income must not ' +
+      'exceed 400% of the Federal Poverty Level to qualify for the 50% water and sewer ' +
+      'bill discount. Administered by the Chicago Department of Finance. Program is open ' +
+      'to all Chicago residents with a City water/sewer account who meet the income test. ' +
+      'No resource test applies. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 400 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 400 federalPovertyLevel)))',
+    statutoryCitation: 'MCC § 11-12-565; City of Chicago Ord. O2019-4604',
+    effectiveDate: FY2026,
+  },
+
+  // ── CHI CITYKEY (CHI_CITYKEY) ─────────────────────────────────────────────
+
+  {
+    id: 'fr_chi_citykey_universal_eligibility',
+    tenantId: 'US',
+    jurisdictionCode: 'CHI',
+    programCode: 'CHI_CITYKEY',
+    ruleName:
+      'CHI CityKey — Universal Eligibility (No Income Test; MCC § 2-8-130; City of Chicago Ord. O2019-2819)',
+    description:
+      'Chicago CityKey municipal identification card is available to all Chicago residents ' +
+      'regardless of age, immigration status, housing status, or involvement in the criminal ' +
+      'justice system. No income test, resource test, or categorical requirement applies. ' +
+      'Administered by the Chicago City Clerk. ' +
+      'The Z3 assertion is trivially satisfied (always SAT) for audit trail completeness — ' +
+      'a formal proof record is required for every screener determination even when eligibility ' +
+      'is unconditional. The Z3 axiom records this result as a tautology for audit-trail completeness.',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert true)',
+    statutoryCitation: 'MCC § 2-8-130; City of Chicago Ord. O2019-2819',
+    effectiveDate: FY2026,
+  },
+
+  // ── CHI EMERGENCY ASSISTANCE (CHI_EMERGENCY_AID) ─────────────────────────
+
+  {
+    id: 'fr_chi_emergency_aid_income_200fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'CHI',
+    programCode: 'CHI_EMERGENCY_AID',
+    ruleName:
+      'CHI DFSS Emergency Aid — Gross Income Test (200% FPL; MCC § 2-200-010)',
+    description:
+      'Chicago DFSS Emergency Assistance one-time payment: household gross monthly income ' +
+      'must not exceed 200% of the Federal Poverty Level. Program covers rent arrears, ' +
+      'utility shutoff prevention, and basic needs for households facing an acute crisis. ' +
+      'Administered by the Chicago Department of Family and Support Services (DFSS). ' +
+      'Both the income test (this axiom) and the documented-emergency flag ' +
+      '(fr_chi_emergency_aid_documented_emergency) must be satisfied for eligibility. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'MCC § 2-200-010 (DFSS enabling ordinance)',
+    effectiveDate: FY2026,
+  },
+
+  {
+    id: 'fr_chi_emergency_aid_documented_emergency',
+    tenantId: 'US',
+    jurisdictionCode: 'CHI',
+    programCode: 'CHI_EMERGENCY_AID',
+    ruleName:
+      'CHI DFSS Emergency Aid — Documented Emergency Required (MCC § 2-200-010)',
+    description:
+      'Chicago DFSS Emergency Assistance requires documentation of an acute emergency ' +
+      'condition (risk of eviction, imminent utility shutoff, or inability to meet basic ' +
+      'needs). The boolean flag documentedEmergency must be true. Screener collects ' +
+      'emergency type and supporting documentation before the Z3 solver is invoked. ' +
+      'This axiom enforces the documented-emergency precondition as a formal boolean ' +
+      'constraint alongside the income test (fr_chi_emergency_aid_income_200fpl). ' +
+      'Both axioms must be simultaneously satisfied (SAT) for eligibility.',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert documentedEmergency)',
+    statutoryCitation: 'MCC § 2-200-010 (DFSS enabling ordinance)',
+    effectiveDate: FY2026,
+  },
+
+  // ── COOK HOMEOWNER EXEMPTION (COOK_HOMEOWNER_EXEMPTION) ──────────────────
+
+  {
+    id: 'fr_cook_homeowner_exemption_eligibility',
+    tenantId: 'US',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor (35 ILCS 200/15-175); not CHI
+    programCode: 'COOK_HOMEOWNER_EXEMPTION',
+    ruleName:
+      'Cook County Homeowner Exemption — Owner-Occupancy Test (35 ILCS 200/15-175)',
+    description:
+      'Cook County Homeowner Exemption reduces the equalized assessed value (EAV) of an ' +
+      'owner-occupied primary residence by $10,000, lowering the property tax bill. ' +
+      'Eligibility requires both: (1) applicant is the homeowner of record, and ' +
+      "(2) the property is the applicant's primary residence as of January 1 of the tax year. " +
+      "Administered by the Cook County Assessor's Office. No income test applies. " +
+      'The Z3 boolean conjunction asserts both conditions simultaneously.',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (and isHomeowner isPrimaryResidence))',
+    statutoryCitation: '35 ILCS 200/15-175',
+    effectiveDate: FY2026,
+  },
+
+  // ── COOK SENIOR EXEMPTION (COOK_SENIOR_EXEMPTION) ────────────────────────
+
+  {
+    id: 'fr_cook_senior_exemption_eligibility',
+    tenantId: 'US',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor (35 ILCS 200/15-170); not CHI
+    programCode: 'COOK_SENIOR_EXEMPTION',
+    ruleName:
+      'Cook County Senior Exemption — Age 65+ and Primary-Residence Test (35 ILCS 200/15-170)',
+    description:
+      'Cook County Senior Exemption reduces the EAV of a primary residence by $8,000 for ' +
+      'qualifying residents age 65 or older. Eligibility requires: (1) applicant age ' +
+      'is at least 65 years as of January 1 of the tax year, and (2) the property is the ' +
+      "applicant's primary residence. An income cap applies: annual household income must not " +
+      'exceed $65,000 (grossAnnualIncomeCents ≤ 6,500,000; 35 ILCS 200/15-170(c)), encoded in ' +
+      'CHI_CITY_AXIOMS as fr_chi_cook_senior_exemption_income. ' +
+      'Both this categorical axiom (fr_cook_senior_exemption_eligibility) and the income-cap ' +
+      'axiom (fr_cook_senior_exemption_income_cap) must be simultaneously satisfied (SAT). ' +
+      "Administered by the Cook County Assessor's Office. " +
+      'The Z3 conjunction: (>= applicantAge 65) AND isPrimaryResidence.',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (and (>= applicantAge 65) isPrimaryResidence))',
+    statutoryCitation: '35 ILCS 200/15-170',
+    effectiveDate: FY2026,
+  },
+
+  {
+    id: 'fr_cook_senior_exemption_income_cap',
+    tenantId: 'US',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor (35 ILCS 200/15-170(c)); not CHI
+    programCode: 'COOK_SENIOR_EXEMPTION',
+    ruleName:
+      'Cook County Senior Exemption — Annual Household Income Cap ($65,000; 35 ILCS 200/15-170(c))',
+    description:
+      'Cook County Senior Exemption income test: annual household income must not exceed ' +
+      '$65,000. This is a flat dollar cap per 35 ILCS 200/15-170(c) — NOT an FPL percentage. ' +
+      'Encoded in cents per ADR-006 integer-math mandate (6,500,000 cents = $65,000.00). ' +
+      'Both this income-cap axiom (fr_cook_senior_exemption_income_cap) and the categorical ' +
+      'axiom (fr_cook_senior_exemption_eligibility) must be simultaneously satisfied (SAT). ' +
+      'Z3 assertion: annualHouseholdIncomeCents ≤ 6,500,000 (integer comparison; cents).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= annualHouseholdIncomeCents 6500000))',
+    statutoryCitation: '35 ILCS 200/15-170(c)',
+    effectiveDate: FY2026,
+  },
+
+  // ── COOK SENIOR FREEZE (COOK_SENIOR_FREEZE) ──────────────────────────────
+
+  {
+    id: 'fr_cook_senior_freeze_age_65',
+    tenantId: 'US',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor (35 ILCS 200/15-172); not CHI
+    programCode: 'COOK_SENIOR_FREEZE',
+    ruleName:
+      'Cook County Senior Freeze — Age 65+ Requirement (35 ILCS 200/15-172)',
+    description:
+      'Cook County Senior Freeze Exemption freezes the EAV of a primary residence to ' +
+      'prevent property tax increases for qualifying low-income seniors. Age requirement: ' +
+      'applicant must be at least 65 years old as of January 1 of the tax year. ' +
+      'Both this age axiom (fr_cook_senior_freeze_age_65) and the income cap axiom ' +
+      '(fr_cook_senior_freeze_income_cap) must be simultaneously satisfied (SAT). ' +
+      'Additional requirements (primary residency, minimum one-year ownership) are ' +
+      'verified at the application layer before Z3 invocation.',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (>= applicantAge 65))',
+    statutoryCitation: '35 ILCS 200/15-172',
+    effectiveDate: FY2026,
+  },
+
+  {
+    id: 'fr_cook_senior_freeze_income_cap',
+    tenantId: 'US',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor (35 ILCS 200/15-172); not CHI
+    programCode: 'COOK_SENIOR_FREEZE',
+    ruleName:
+      'Cook County Senior Freeze — Annual Household Income Cap ($65,000; 35 ILCS 200/15-172)',
+    description:
+      'Cook County Senior Freeze Exemption income test: annual household income must not ' +
+      'exceed $65,000. This is a flat dollar cap, NOT an FPL percentage — encoded in cents ' +
+      'per ADR-006 integer-math mandate (6,500,000 cents = $65,000.00). ' +
+      'Authority: 35 ILCS 200/15-172. ' +
+      'Both this income-cap axiom (fr_cook_senior_freeze_income_cap) and the age axiom ' +
+      '(fr_cook_senior_freeze_age_65) must be simultaneously satisfied (SAT). ' +
+      'Z3 assertion: annualHouseholdIncomeCents ≤ 6,500,000 (integer comparison; cents).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= annualHouseholdIncomeCents 6500000))',
+    statutoryCitation: '35 ILCS 200/15-172',
+    effectiveDate: FY2026,
+  },
+
+  // ── COOK DISABILITY EXEMPTION (COOK_DISABILITY_EXEMPTION) ────────────────
+
+  {
+    id: 'fr_cook_disability_exemption_eligibility',
+    tenantId: 'US',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor (35 ILCS 200/15-168); not CHI
+    programCode: 'COOK_DISABILITY_EXEMPTION',
+    ruleName:
+      'Cook County Person with Disabilities Exemption — Qualifying Disability and Primary-Residence Test (35 ILCS 200/15-168)',
+    description:
+      'Cook County Person with Disabilities Exemption reduces the EAV of a primary ' +
+      'residence by $2,000 for homeowners with a qualifying disability as defined under ' +
+      '35 ILCS 200/15-168. Eligibility requires both: (1) applicant has a qualifying ' +
+      'disability (documented via SSA disability award letter, VA disability rating, or ' +
+      'physician certification per 35 ILCS 200/15-168), and (2) the property is the ' +
+      "applicant's primary residence. " +
+      "Administered by the Cook County Assessor's Office. No income test applies. " +
+      'Documentation-upload flow is handled at the application layer (out of Z3 scope). ' +
+      'The Z3 conjunction: hasQualifyingDisability AND isPrimaryResidence.',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (and hasQualifyingDisability isPrimaryResidence))',
+    statutoryCitation: '35 ILCS 200/15-168',
+    effectiveDate: FY2026,
+  },
+];

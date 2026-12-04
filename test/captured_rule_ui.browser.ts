@@ -89,10 +89,11 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
       .fill('fr_ga_chip_income_247fpl');
     await page
       .getByRole('heading', {name: 'fr_ga_chip_income_247fpl'})
+      .first()
       .waitFor();
-    const showSource = page.getByRole('button', {
-      name: 'Show citation, logic, and full record',
-    });
+    const showSource = page.locator(
+      `button[aria-controls=${JSON.stringify(`source-record-${source.occurrenceId}`)}]`,
+    );
     await showSource.focus();
     await page.keyboard.press('Enter');
     await page.getByRole('heading', {name: 'Try this captured rule'}).waitFor();

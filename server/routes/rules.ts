@@ -40,6 +40,8 @@ import {
 import {utilityStandard} from '../domain/utility.js';
 import {inventoryExportStream} from '../rules/inventory_export.js';
 import {getCapturedInventoryAssetDetail} from '../rules/inventory_asset_detail.js';
+import {jawnarchAllZ3Axioms} from '../rules/jawnarch_all_z3.js';
+import {buildJawnarchCoverage} from '../rules/jawnarch_coverage.js';
 
 export interface RuleRouteDeps {
   db: Db;
@@ -328,6 +330,120 @@ export function registerRuleRoutes(
       }
     },
   );
+
+  app.get('/api/rules/inventory/jawnarch/axioms', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    d.need(req);
+    await d.needInventory(req);
+    const query = z
+      .object({
+        program: z.string().trim().min(1).max(40).optional(),
+        jurisdiction: z.string().trim().min(1).max(40).optional(),
+        offset: z.coerce.number().int().min(0).default(0),
+        limit: z.coerce.number().int().min(1).max(100).default(100),
+      })
+      .strict()
+      .safeParse(req.query);
+    if (!query.success)
+      return reply.status(400).send({
+        error: 'invalid_source_filter',
+        message: 'Choose a valid program, jurisdiction, and page range.',
+      });
+
+    const captured = jawnarchAllZ3Axioms();
+    const programOptions = [
+      ...new Set(
+        captured.rules
+          .map(rule => rule.canonicalProgram ?? rule.program)
+          .filter((value): value is string => !!value),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+    const jurisdictionOptions = [
+      ...new Set(
+        captured.rules.flatMap(rule =>
+          rule.proposal.available
+            ? [rule.canonicalJurisdiction ?? rule.jurisdiction].filter(
+                (value): value is string => !!value,
+              )
+            : rule.jurisdiction
+              ? [rule.jurisdiction]
+              : [],
+        ),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+    const filtered = captured.rules.filter(rule => {
+      const programs = [rule.program, rule.canonicalProgram];
+      const jurisdictions = [rule.jurisdiction, rule.canonicalJurisdiction];
+      if (rule.proposal.available) {
+        programs.push(rule.proposal.record.program);
+        jurisdictions.push(rule.proposal.record.jurisdiction);
+      }
+      return (
+        (!query.data.program ||
+          programs.some(
+            value =>
+              value?.toLowerCase() === query.data.program?.toLowerCase(),
+          )) &&
+        (!query.data.jurisdiction ||
+          jurisdictions.some(
+            value =>
+              value?.toLowerCase() === query.data.jurisdiction?.toLowerCase(),
+          ))
+      );
+    });
+    const page = filtered.slice(
+      query.data.offset,
+      query.data.offset + query.data.limit,
+    );
+    return {
+      source: 'Nash0984/jawnarch',
+      capture: {
+        branchCount: captured.branchCount,
+        revisionCount: captured.revisionCount,
+        totalRules: captured.rules.length,
+        registryRuleVersions: captured.registryRuleVersions,
+        workbookRuleVersions: captured.workbookRuleVersions,
+        linkedVersionGroups: captured.linkedVersionGroups,
+      },
+      programOptions,
+      jurisdictionOptions,
+      totalMatching: filtered.length,
+      offset: query.data.offset,
+      limit: query.data.limit,
+      nextOffset:
+        query.data.offset + page.length < filtered.length
+          ? query.data.offset + page.length
+          : null,
+      entries: page.map(rule => ({
+        captureId: rule.captureId,
+        sourceKey: rule.sourceKey,
+        ruleId: rule.ruleId,
+        program: rule.program,
+        canonicalProgram: rule.canonicalProgram,
+        jurisdiction: rule.jurisdiction,
+        canonicalJurisdiction: rule.canonicalJurisdiction,
+        title: rule.title,
+        contentSha256: rule.contentSha256,
+        versionSha256: rule.versionSha256,
+        sourceOccurrenceCount: rule.sourceOccurrenceCount,
+        sourceFamily: rule.sourceFamily,
+        sourcePayloadSha256: rule.sourcePayloadSha256,
+        captureSourceRecordSha256: rule.captureSourceRecordSha256,
+        sourceOccurrences: rule.sourceOccurrences,
+        sourceRecordJson: rule.sourceRecordJson,
+        sourceRecordCopies: rule.sourceRecordCopies,
+        proposal: rule.proposal,
+      })),
+    };
+  });
+
+  app.get('/api/rules/inventory/jawnarch/coverage', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    d.need(req);
+    await d.needInventory(req);
+    const rules = await loadRuleRecords(d.db);
+    return buildJawnarchCoverage(rules, currentJurisdictions());
+  });
 
   app.post(
     '/api/rules/inventory/records/:occurrenceId/test',

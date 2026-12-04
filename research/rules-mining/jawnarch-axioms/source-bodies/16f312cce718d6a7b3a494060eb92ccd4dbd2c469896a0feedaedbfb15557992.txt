@@ -1,0 +1,50 @@
+import {
+  resolveBenefitIncomeFplZ3Parameters,
+  type IncomeFplRule,
+  type CaseAssertion,
+  type PercentResolver,
+  type CcdfLimitResolver,
+} from './benefitIncomeFplParameterBinding';
+import {
+  resolveMedicaidIncomeZ3Parameters,
+  type MedicaidParameterResolver,
+} from './medicaidIncomeZ3ParameterBinding';
+import {normalizeFplParameterProgramCode} from './fplProgramIdentity';
+
+interface IncomeFplBindingResolvers {
+  percent?: PercentResolver;
+  medicaid?: MedicaidParameterResolver;
+  ccdf?: CcdfLimitResolver;
+}
+
+/** The solver's binding path, shared with registry-record integration tests. */
+export async function resolveIncomeFplPolicyParameters<
+  Rule extends IncomeFplRule,
+>(
+  rules: readonly Rule[],
+  jurisdictionCode: string,
+  sourceProgramCode: string,
+  asOfDate: string,
+  assertions: readonly CaseAssertion[],
+  resolvers: IncomeFplBindingResolvers = {},
+): Promise<Array<Rule & {resolvedFplPolicyExpressions?: readonly string[]}>> {
+  const programCode = normalizeFplParameterProgramCode(sourceProgramCode);
+  let resolved: Rule[] = [...rules];
+  if (programCode === 'MEDICAID') {
+    resolved = await resolveMedicaidIncomeZ3Parameters(
+      resolved,
+      jurisdictionCode,
+      asOfDate,
+      resolvers.medicaid,
+    );
+  }
+  return resolveBenefitIncomeFplZ3Parameters(
+    resolved,
+    jurisdictionCode,
+    programCode,
+    asOfDate,
+    assertions,
+    resolvers.percent,
+    resolvers.ccdf,
+  );
+}

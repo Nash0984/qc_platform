@@ -1,0 +1,59 @@
+import { getDb } from './../../api/infrastructure/database.ts';
+import { crossEnrollmentOpportunities, crossEnrollmentAuditEvents, type CrossEnrollmentOpportunity, type InsertCrossEnrollmentOpportunity, type CrossEnrollmentAuditEvent, type InsertCrossEnrollmentAuditEvent } from '../../quality-control/prediction/schema/eligibilityEngineEvaluation.schema';
+import { eq, and } from 'drizzle-orm';
+
+export async function createCrossEnrollmentOpportunity(
+  data: InsertCrossEnrollmentOpportunity,
+): Promise<CrossEnrollmentOpportunity> {
+  const [opp] = await getDb()
+    .insert(crossEnrollmentOpportunities)
+    .values(data)
+    .returning();
+  return opp;
+}
+
+export async function getCrossEnrollmentOpportunities(filters: {
+  eeClientId?: string;
+  clientCaseId?: string;
+  outreachStatus?: string;
+}): Promise<CrossEnrollmentOpportunity[]> {
+  const conditions = [];
+  if (filters.eeClientId)
+    conditions.push(
+      eq(crossEnrollmentOpportunities.eeClientId, filters.eeClientId),
+    );
+  if (filters.clientCaseId)
+    conditions.push(
+      eq(crossEnrollmentOpportunities.clientCaseId, filters.clientCaseId),
+    );
+  if (filters.outreachStatus)
+    conditions.push(
+      eq(crossEnrollmentOpportunities.outreachStatus, filters.outreachStatus),
+    );
+  return getDb()
+    .select()
+    .from(crossEnrollmentOpportunities)
+    .where(conditions.length > 0 ? and(...conditions) : undefined);
+}
+
+export async function updateCrossEnrollmentOpportunity(
+  id: string,
+  data: Partial<InsertCrossEnrollmentOpportunity>,
+): Promise<CrossEnrollmentOpportunity | null> {
+  const [updated] = await getDb()
+    .update(crossEnrollmentOpportunities)
+    .set({ ...data, updatedAt: new Date() })
+    .where(eq(crossEnrollmentOpportunities.id, id))
+    .returning();
+  return updated || null;
+}
+
+export async function createCrossEnrollmentAuditEvent(
+  data: InsertCrossEnrollmentAuditEvent,
+): Promise<CrossEnrollmentAuditEvent> {
+  const [event] = await getDb()
+    .insert(crossEnrollmentAuditEvents)
+    .values(data)
+    .returning();
+  return event;
+}

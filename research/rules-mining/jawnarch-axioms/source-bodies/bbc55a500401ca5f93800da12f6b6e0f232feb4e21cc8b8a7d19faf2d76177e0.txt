@@ -1,0 +1,26 @@
+/**
+ * Config Lookup Service
+ * Extracted from config.routes.ts to satisfy ADR-043 domain service separation.
+ */
+
+import { db } from '../../api/db';
+import { eq } from 'drizzle-orm';
+import { programRules } from '../../programs/snap/schema/programRules.schema';
+
+export async function getFnsPerBenchmark(): Promise<{
+  per: number;
+  configuredAt: Date | null;
+}> {
+  const [row] = await db
+    .select()
+    .from(programRules)
+    .where(eq(programRules.ruleKey, 'fns.per.national_reference'))
+    .limit(1);
+
+  const per =
+    row && typeof (row.value as Record<string, unknown>)?.per === 'number'
+      ? ((row.value as Record<string, unknown>).per as number)
+      : 3.8;
+
+  return { per, configuredAt: row?.updatedAt ?? null };
+}

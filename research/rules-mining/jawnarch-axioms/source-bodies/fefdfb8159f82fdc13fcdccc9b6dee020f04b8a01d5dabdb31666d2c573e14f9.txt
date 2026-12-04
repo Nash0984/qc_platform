@@ -1,0 +1,67 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { calFreshOntologyService } from '../../engine/policy/ontologies/calFreshOntology.service';
+import { ontologyMatcherService } from '../../engine/policy/ontologies/ontologyMatcher.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const logger = createLogger('legalOntology');
+const router = Router();
+
+router.use(requireAuth);
+router.use(
+  requireRole(
+    'qc_reviewer',
+    'qc_supervisor',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+    'platform_admin',
+  ),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"user","description":"Returns a list of stats records in the Other domain. No authentication required."} */
+router.get(
+  '/stats',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const stats = await ontologyMatcherService.getOntologyStats();
+      res.json(stats);
+    } catch (error) {
+      logger.error('Failed to fetch ontology stats', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Calfresh","auth":"user","description":"Returns a list of calfresh records in the Other domain. No authentication required."} */
+router.get(
+  '/calfresh',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const domain = req.query.domain as string | undefined;
+      if (domain) {
+        const concepts =
+          await calFreshOntologyService.getConceptsByDomain(domain);
+        res.json({ concepts, count: concepts.length, domain });
+      } else {
+        const tree = await calFreshOntologyService.getConceptTree();
+        const stats = calFreshOntologyService.getOntologyStats();
+        res.json({ tree, stats, domain: 'all' });
+      }
+    } catch (error) {
+      logger.error('Failed to fetch CalFresh ontology', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch CalFresh ontology' });
+    }
+  }),
+);
+
+export default router;

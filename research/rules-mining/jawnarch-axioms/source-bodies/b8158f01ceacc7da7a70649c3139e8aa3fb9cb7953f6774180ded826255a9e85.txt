@@ -1,0 +1,201 @@
+/**
+ * Propel Partnership — Bi-Directional API Types
+ * JAWN v10.6.0 Federal Standard — Verification Rule 13
+ *
+ * Propel (propelcard.com) is a fintech platform that provides EBT balance
+ * lookup, SNAP issuance notifications, and benefits navigator features.
+ * This module defines the canonical inbound/outbound payload shapes for
+ * the JAWN ↔ Propel data-sharing partnership.
+ *
+ * Data sharing is governed by:
+ *   - Propel Data Use Agreement (DUA) v2.1
+ *   - 7 CFR 272.1(c) — EBT system interoperability
+ *   - State EBT processor authorization (FNS-147 waiver)
+ *
+ * IMPORTANT: No PII transmitted without explicit household consent.
+ * Consent is validated against the cross_jurisdiction_consents table.
+ */
+
+export type PropelBenefitProgram = 'SNAP' | 'TANF' | 'WIC' | 'CCDF' | 'LIHEAP';
+
+export type PropelEBTStatus =
+  'active' | 'suspended' | 'cancelled' | 'pending_issuance';
+
+export type PropelOutboundStatus =
+  | 'eligible_pending'
+  | 'eligible_active'
+  | 'ineligible'
+  | 'deferred_hitl'
+  | 'recertification_required';
+
+/**
+ * PropelInboundPayload — data Propel sends TO JAWN.
+ * Used by POST /api/partners/propel/sync
+ */
+export interface PropelInboundPayload {
+  propelUserId: string;
+  ebtAccountNumber: string;
+  ebtStatus: PropelEBTStatus;
+  currentBalanceCents: number;
+  lastTransactionDate: string | null;
+  jurisdictionCode: string;
+  program: PropelBenefitProgram;
+  requestedAction: 'balance_check' | 'eligibility_pre_screen' | 'renewal_alert';
+  consentToken: string;
+  requestTimestamp: string;
+}
+
+/**
+ * PropelOutboundPayload — data JAWN sends TO Propel.
+ * Returned by POST /api/partners/propel/sync and
+ * GET  /api/partners/propel/status/:propelUserId
+ */
+export interface PropelOutboundPayload {
+  jawnCaseRef: string | null;
+  propelUserId: string;
+  program: PropelBenefitProgram;
+  jurisdictionCode: string;
+  eligibilityStatus: PropelOutboundStatus;
+  monthlyBenefitAmountCents: number | null;
+  certificationExpiresAt: string | null;
+  nextRecertificationDueAt: string | null;
+  isExpedited: boolean;
+  z3VerificationStatus: 'verified' | 'unverified' | 'not_applicable';
+  aiModelUsed: 'gemini-2.5-flash' | 'rules_engine_only';
+  determinationTimestamp: string;
+  auditTraceId: string;
+  dataShareConsent: {
+    consentGranted: boolean;
+    consentTimestamp: string | null;
+    consentVersion: string;
+  };
+}
+
+/**
+ * PropelWebhookEvent — pushed to JAWN by Propel for real-time events.
+ */
+export interface PropelWebhookEvent {
+  eventType:
+    | 'balance_depleted'
+    | 'benefits_loaded'
+    | 'account_suspended'
+    | 'recert_deadline_approaching';
+  propelUserId: string;
+  program: PropelBenefitProgram;
+  jurisdictionCode: string;
+  eventData: Record<string, unknown>;
+  eventTimestamp: string;
+  webhookSignature: string;
+}
+
+/**
+ * PropelLockCardWebhookPayload — sent by Propel to request EBT card lock.
+ * Used by POST /api/partners/propel/webhook/lock-card
+ *
+ * Propel initiates a card lock when:
+ *  - The cardholder reports the card lost or stolen via the Propel app.
+ *  - Propel detects suspicious transaction activity.
+ *  - The cardholder requests a replacement card.
+ *
+ * JAWN responds by flagging the case for EBT processor notification and
+ * creating an audit log entry.
+ */
+export interface PropelLockCardWebhookPayload {
+  propelUserId: string;
+  ebtAccountNumber: string;
+  jurisdictionCode: string;
+  program: PropelBenefitProgram;
+  lockReason:
+    | 'lost_stolen'
+    | 'suspicious_activity'
+    | 'replacement_requested'
+    | 'cardholder_request';
+  reportedAt: string;
+  consentToken: string;
+  webhookSignature: string;
+}
+
+/**
+ * PropelLockCardWebhookResponse — JAWN's response to Propel lock-card request.
+ */
+export interface PropelLockCardWebhookResponse {
+  locked: boolean;
+  jawnCaseRef: string | null;
+  lockedAt: string;
+  auditTraceId: string;
+  nextSteps: string;
+}
+
+/**
+ * PROPEL_CARD_OP_STATUS_CODES — canonical status code map for ICD §5.11 sync check.
+ *
+ * Covers the discrete status strings returned by PIN-reset and card-activation
+ * operations.  Every key here must have a corresponding row in ICD §5.11
+ * Propel EBT Card Status Codes, and every code in that table must appear as
+ * a key here.  scripts/check-icd-error-codes.ts enforces this bidirectional
+ * invariant.
+ */
+export const PROPEL_CARD_OP_STATUS_CODES: Record<string, string> = {
+  completed: 'PIN reset successfully initiated via the live Propel API.',
+  activated: 'EBT card successfully activated via the live Propel API.',
+  pending_partner_integration:
+    'PROPEL_API_KEY absent or Propel API unavailable; operation queued for partner integration. HTTP 503 returned; audit log always written.',
+};
+
+/**
+ * PropelPinResetRequest — payload for POST /api/partners/propel/card/pin-reset.
+ * Initiates a PIN reset for the cardholder's EBT card via the Propel API.
+ *
+ * Governed by Propel DUA v2.1 / 7 CFR 272.1(c).
+ * IMPORTANT: No EBT card numbers are included in audit log entries.
+ */
+export interface PropelPinResetRequest {
+  propelUserId: string;
+  consentToken: string;
+  jurisdictionCode: string;
+  program: PropelBenefitProgram;
+}
+
+/**
+ * PropelPinResetResponse — JAWN's response to a PIN reset request.
+ *
+ * When Propel API is live: reflects the upstream result.
+ * When Propel API is unconfigured: returns a structured pending response
+ * (never silent success).
+ */
+export interface PropelPinResetResponse {
+  success: boolean;
+  status: 'completed' | 'pending_partner_integration';
+  message: string;
+  auditTraceId: string;
+  initiatedAt: string;
+}
+
+/**
+ * PropelCardActivationRequest — payload for POST /api/partners/propel/card/activate.
+ * Activates an issued EBT card via the Propel API.
+ *
+ * Governed by Propel DUA v2.1 / 7 CFR 272.1(c).
+ * IMPORTANT: No EBT card numbers are included in audit log entries.
+ */
+export interface PropelCardActivationRequest {
+  propelUserId: string;
+  consentToken: string;
+  jurisdictionCode: string;
+  program: PropelBenefitProgram;
+}
+
+/**
+ * PropelCardActivationResponse — JAWN's response to a card activation request.
+ *
+ * When Propel API is live: reflects the upstream result.
+ * When Propel API is unconfigured: returns a structured pending response
+ * (never silent success).
+ */
+export interface PropelCardActivationResponse {
+  success: boolean;
+  status: 'activated' | 'pending_partner_integration';
+  message: string;
+  auditTraceId: string;
+  activatedAt: string | null;
+}

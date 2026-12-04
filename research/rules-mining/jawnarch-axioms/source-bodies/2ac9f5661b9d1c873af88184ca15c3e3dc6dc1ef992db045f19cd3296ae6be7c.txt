@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import ts from 'typescript';
+import {
+  RULES_AS_CODE_SOURCE_FAMILIES,
+  RULES_AS_CODE_SOURCE_RECORDS,
+  summarizeRulesAsCodeSources,
+} from './rulesAsCodeSourceRegistry';
+import { HIGH_GAP_AXIOMS } from '../seeds/seedHighGapAxioms';
+
+const ARTIFACT_ROOT = resolve(import.meta.dirname, '../../../..');
+
+test('historical rule seed files remain source-only and their unmatched candidates remain reviewable', () => {
+  const files = [
+    'seedAllAxioms.ts',
+    'seedCaTxFlOhPaZ3Axioms.ts',
+    'seedChiZ3Axioms.ts',
+    'seedCtIaKsMsNeNvOkZ3Axioms.ts',
+    'seedFedZ3Axioms.ts',
+    'seedHighGapAxioms.ts',
+    'seedMnWiOrWvKyMoLaScAlArZ3Axioms.ts',
+    'seedNyZ3Axioms.ts',
+    'seedNycZ3Axioms.ts',
+    'seedZ3Axioms.ts',
+  ];
+  for (const name of files) {
+    const text = readFileSync(
+      resolve(ARTIFACT_ROOT, 'source/api/db/seeds', name),
+      'utf8',
+    );
+    assert.doesNotMatch(text, /\.insert\(formalRules\)|INSERT INTO formal_rules|\.delete\(formalRules\)/);
+  }
+  assert.equal(HIGH_GAP_AXIOMS.length, 6);
+  const unmatched = RULES_AS_CODE_SOURCE_RECORDS.filter(
+    (record) => record.sourceId === 'axiomData/high-gap-candidates',
+  );
+  assert.deepEqual(
+    unmatched.map((record) => record.id).sort(),
+    [
+      'fr_us_eitc_childless_eligible_workers_gate',
+      'fr_us_wic_adjunct_eligible_categorical',
+    ],
+  );
+  assert.ok(unmatched.every((record) => record.effectiveDate === null));
+});
+
+function exportedNames(sourcePath: string): Set<string> {
+  const absolutePath = resolve(ARTIFACT_ROOT, sourcePath);
+  const parsed = ts.createSourceFile(
+    absolutePath,
+    readFileSync(absolutePath, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const names = new Set<string>();
+  for (const statement of parsed.statements) {
+    if (
+      !statement.modifiers?.some(
+        (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+      )
+    ) {
+      continue;
+    }
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) names.add(declaration.name.text);
+      }
+    } else if (
+      (ts.isFunctionDeclaration(statement) ||
+        ts.isClassDeclaration(statement) ||
+        ts.isInterfaceDeclaration(statement) ||
+        ts.isTypeAliasDeclaration(statement) ||
+        ts.isEnumDeclaration(statement)) &&
+      statement.name
+    ) {
+      names.add(statement.name.text);
+    }
+  }
+  return names;
+}
+
+test('the source registry is explicit and contains no empty source families', () => {
+  assert.equal(RULES_AS_CODE_SOURCE_FAMILIES.length, 56);
+  assert.ok(
+    RULES_AS_CODE_SOURCE_FAMILIES.every((family) => family.records.length > 0),
+  );
+  assert.ok(
+    RULES_AS_CODE_SOURCE_FAMILIES.every(
+      (family) =>
+        (family.sourcePath.startsWith('source/api/db/authority/sources/') ||
+          family.sourcePath.startsWith('source/engine/policy/governedRules/')) &&
+        family.exportName.length > 0,
+    ),
+  );
+});
+
+test('source records retain provenance without hardcoded policy copies', () => {
+  assert.ok(RULES_AS_CODE_SOURCE_RECORDS.length > 0);
+  assert.equal(
+    new Set(RULES_AS_CODE_SOURCE_RECORDS.map((record) => record.sourceKey))
+      .size,
+    RULES_AS_CODE_SOURCE_RECORDS.length,
+  );
+  assert.ok(
+    RULES_AS_CODE_SOURCE_RECORDS.every((record) =>
+      record.sourceDigest.startsWith('sha256:'),
+    ),
+  );
+  assert.ok(
+    RULES_AS_CODE_SOURCE_RECORDS.every(
+      (record) => record.payload.id === record.id,
+    ),
+  );
+  assert.ok(
+    RULES_AS_CODE_SOURCE_RECORDS.every(
+      (record) =>
+        record.sourceKey === `${record.sourceId}:${record.id}` &&
+        record.sourceDigest.startsWith('sha256:'),
+    ),
+  );
+  assert.ok(
+    RULES_AS_CODE_SOURCE_FAMILIES.every(
+      (family) => !family.sourcePath.startsWith('source/api/db/seeds/'),
+    ),
+  );
+  assert.ok(
+    RULES_AS_CODE_SOURCE_RECORDS.every(
+      (record) =>
+        record.jurisdictionCode === record.jurisdictionCode.toLowerCase() &&
+        record.programCode === record.programCode.toLowerCase(),
+    ),
+  );
+});
+
+test('every source family names a real file export', () => {
+  for (const family of RULES_AS_CODE_SOURCE_FAMILIES) {
+    const absolutePath = resolve(ARTIFACT_ROOT, family.sourcePath);
+    assert.ok(existsSync(absolutePath), `missing source file ${family.sourcePath}`);
+    assert.ok(
+      exportedNames(family.sourcePath).has(family.exportName),
+      `${family.sourcePath} does not export ${family.exportName}`,
+    );
+  }
+});
+
+test('coverage summary exposes duplicates instead of applying last-wins behavior', () => {
+  const summary = summarizeRulesAsCodeSources();
+  assert.equal(summary.records, RULES_AS_CODE_SOURCE_RECORDS.length);
+  assert.equal(summary.datedRecords + summary.undatedRecords, summary.records);
+  assert.ok(Object.keys(summary.bySource).length === summary.families);
+  assert.ok(Object.keys(summary.duplicateOriginalIds).length >= 0);
+});

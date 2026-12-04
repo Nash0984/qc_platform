@@ -1,0 +1,369 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+} from '../jurisdictionRulesEngines.shared';
+
+/**
+ * FederalBaselineRulesEngine — Layer 3 adapter for jurisdictionCode='US' (ADR-016, ADR-073).
+ *
+ * Replaces the Utah-as-US alias (utahRulesEngine aliased as the federal engine — ADR-073 §Context)
+ * that incorrectly served Utah DB rows (FEP payment standards, UT TANF asset limits, Utah
+ * Admin Code citations) for federal-baseline queries. This engine reads only from federal-
+ * keyed rows (tenantId/jurisdictionCode='US') and returns only federal-law citations.
+ *
+ * Key design decisions:
+ *   - SNAP: calls loadSNAPDataBundle('US', ...) — DB-first, fail-closed (ADR-010).
+ *     snap_asset_limits must have tenantId='US' rows seeded (seedFederalBenefitParams).
+ *     Federal SNAP: 130% gross / 100% net FPL per 7 CFR 273.10(e)(1)–(2).
+ *   - TANF: returns isEligible=false — TANF is a block grant (42 U.S.C. § 601) with
+ *     NO federal payment standard. Serving Utah FEP amounts as "federal" is a
+ *     policy-correctness error. Callers must resubmit with a specific jurisdictionCode.
+ *   - Medicaid: applies ACA expansion floors per 42 U.S.C. § 1396a(a)(10)(A)(i).
+ *   - WIC / CCDF / Section 8 / SSI / LIHEAP: delegate to shared federal functions
+ *     with jurisdictionCode='US'.
+ */
+export class FederalBaselineRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    // Load federal SNAP data bundle — uses tenantId='US' rows in snap_income_limits,
+    // snap_allotments, snap_deductions, and snap_asset_limits (not Utah/UT rows).
+    const snapData = await loadSNAPDataBundle(
+      'US',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+    );
+
+    breakdown.push(`Federal SNAP Baseline Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+    );
+    breakdown.push(`Data source: ${snapData.dataSource}`);
+
+    const grossLimit = snapData.grossMonthlyLimitCents;
+    const netLimit = snapData.netMonthlyLimitCents;
+    const grossPct = Math.round(snapData.grossIncomeLimit * 100);
+    const netPct = Math.round(snapData.netIncomeLimit * 100);
+
+    breakdown.push(
+      `Gross income limit (${grossPct}% FPL / snap_income_limits jurisdictionCode=US): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (${netPct}% FPL / snap_income_limits jurisdictionCode=US): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    const assetLimit = snapData.assetLimit;
+    let assetTestPassed = true;
+
+    if (input.assets !== undefined) {
+      if (input.assets > assetLimit) {
+        assetTestPassed = false;
+        ineligibilityReasons.push(
+          `Assets ($${(input.assets / 100).toFixed(2)}) exceed federal limit ($${(assetLimit / 100).toFixed(2)}) (7 CFR 273.8)`,
+        );
+        breakdown.push(`✗ Asset test failed`);
+      } else {
+        breakdown.push(
+          `✓ Asset test passed: $${(input.assets / 100).toFixed(2)} ≤ $${(assetLimit / 100).toFixed(2)}`,
+        );
+      }
+    }
+
+    let grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (input.hasElderly || input.hasDisabled) {
+      grossTestPassed = true;
+      breakdown.push(
+        `✓ Gross income test bypassed (elderly/disabled household — 7 CFR 273.10(e)(1)(i))`,
+      );
+    } else if (!grossTestPassed) {
+      ineligibilityReasons.push(
+        `Gross income exceeds 130% FPL limit (7 CFR 273.10(e)(1)(i))`,
+      );
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses) {
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    }
+
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      const halfIncome = Math.floor(incomeAfterDeductions / 2);
+      const excessShelter = Math.max(0, input.shelterCosts - halfIncome);
+      const shelterCap =
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap;
+      shelterDeduction = Math.min(excessShelter, shelterCap);
+    }
+
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+
+    breakdown.push(`Total deductions: $${(totalDeductions / 100).toFixed(2)}`);
+    breakdown.push(`Net income: $${(netIncome / 100).toFixed(2)}`);
+
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(
+        `Net income exceeds 100% FPL limit (7 CFR 273.10(e)(2))`,
+      );
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = assetTestPassed && grossTestPassed && netTestPassed;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const maxAllotment = snapData.maxAllotment;
+      monthlyBenefit = Math.max(0, maxAllotment - Math.floor(netIncome * 0.3));
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'US',
+      stateProgramName: 'Federal SNAP Baseline',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Federal SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      assetTest: {
+        passed: assetTestPassed,
+        limit: assetLimit,
+        actual: input.assets || 0,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '7 CFR 273.10',
+          title: 'Federal SNAP Eligibility',
+          description:
+            'Federal SNAP: 130% gross / 100% net FPL income tests; federal asset limits per 7 CFR 273.8',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // TANF is a block grant (42 U.S.C. § 601). There is no federal income limit, payment
+    // standard, or asset test. States have complete discretion over benefit amounts and
+    // eligibility rules. Returning Utah FEP values as a "federal baseline" is a
+    // policy-correctness error. Callers must resubmit with a specific jurisdictionCode.
+    return {
+      isEligible: false,
+      program: 'TANF',
+      jurisdictionCode: 'US',
+      stateProgramName: 'Federal TANF (Block Grant — No Federal Standard)',
+      monthlyBenefit: 0,
+      reason:
+        'No federal TANF standard — TANF is a state-administered block grant (42 U.S.C. § 601). ' +
+        'Eligibility rules and payment amounts are entirely state-determined. ' +
+        'Resubmit with a specific jurisdictionCode.',
+      incomeTest: {
+        passed: false,
+        grossLimit: 0,
+        actualGross: input.grossMonthlyIncome,
+      },
+      assetTest: {
+        passed: false,
+        limit: 0,
+        actual: input.assets || 0,
+      },
+      calculationBreakdown: [
+        'Federal TANF Baseline — Not Applicable',
+        'TANF is a block grant per 42 U.S.C. § 601; no federal income limit or payment standard exists.',
+        'Resubmit with a specific jurisdictionCode to obtain a state-plan TANF determination.',
+      ],
+      policyCitations: [
+        {
+          code: '42 U.S.C. § 601',
+          title: 'Temporary Assistance for Needy Families',
+          description:
+            'TANF is a block grant — eligibility and payment standards are entirely state-determined (42 U.S.C. § 601; 45 CFR § 260.10)',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Federal Medicaid Baseline Eligibility Calculation`);
+
+    let incomeLimit: number;
+    let category: string;
+    let citation: string;
+
+    if (input.isPregnant) {
+      // Federal floor: 138% FPL per 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); states may exceed this.
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('US'),
+        )) * 100;
+      category = 'Pregnant Women (Federal Floor 138% FPL)';
+      citation = '42 U.S.C. § 1396a(a)(10)(A)(i)(IV)';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      // Children: 200% FPL per 42 U.S.C. § 1396a(a)(10)(A)(i)(III)
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('US'),
+        )) * 100;
+      category = 'Children (200% FPL)';
+      citation = '42 U.S.C. § 1396a(a)(10)(A)(i)(III)';
+    } else {
+      // ACA expansion adults: 138% FPL per 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('US'),
+        )) * 100;
+      category = 'Adult Expansion (ACA 138% FPL)';
+      citation = '42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)';
+    }
+
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}/month`);
+
+    // 5% FPL MAGI income disregard per 42 CFR 435.603(d)(4)
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(
+      `MAGI income (after 5% disregard per 42 CFR 435.603(d)(4)): $${(magiIncome / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(
+        `MAGI income exceeds federal ${category} limit`,
+      );
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const isEligible = incomePassed;
+
+    return {
+      isEligible,
+      program: 'MEDICAID',
+      jurisdictionCode: 'US',
+      stateProgramName: 'Federal Medicaid Baseline (ACA Expansion)',
+      reason: isEligible
+        ? `Eligible for Federal Medicaid (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: citation,
+          title: 'Federal Medicaid Baseline',
+          description:
+            'Federal Medicaid ACA expansion per 42 U.S.C. § 1396 / 42 CFR 435; MAGI 5% disregard per 42 CFR 435.603(d)(4)',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'US' });
+  }
+
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'US' });
+  }
+
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'US' });
+  }
+
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'US' });
+  }
+
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateLIHEAPEligibility({ ...input, jurisdictionCode: 'US' });
+  }
+}
+
+export const federalBaselineRulesEngine = new FederalBaselineRulesEngine();

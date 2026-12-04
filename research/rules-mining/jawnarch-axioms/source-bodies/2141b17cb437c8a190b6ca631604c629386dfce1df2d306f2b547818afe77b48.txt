@@ -1,0 +1,36 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { createLogger } from '../shared/logger.service';
+import {
+  attachExecutionContext,
+  requireExecutionContext,
+} from '../middleware/executionContext';
+import { getLocalOffices } from '../infrastructure/publicContent.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const logger = createLogger('localOffices');
+const router = Router();
+
+/** @apiDoc {"title":"List ","auth":"none","description":"Returns a list of localoffices records in the Other domain. No authentication required."} */
+router.get(
+  '/',
+  attachExecutionContext,
+  asyncHandler(
+    async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const ctx = requireExecutionContext();
+        const jurisdictionCode =
+          ctx.jurisdictionCode || ctx.jurisdictionId || 'us';
+        const offices = await getLocalOffices(jurisdictionCode);
+        res.json(offices);
+      } catch (error) {
+        logger.error('Failed to fetch local offices', {
+          error: safeError(error, 'Internal server error'),
+        });
+        next(error);
+      }
+    },
+  ),
+);
+
+export default router;

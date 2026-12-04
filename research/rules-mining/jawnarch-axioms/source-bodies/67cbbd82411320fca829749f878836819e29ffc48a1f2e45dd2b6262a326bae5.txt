@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, mock, test } from 'node:test';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import express from 'express';
+
+type EvaluationMode = 'missing' | 'malformed' | 'unavailable' | 'zero';
+let evaluationMode: EvaluationMode = 'missing';
+
+const baseEvaluation = {
+  eligible: true,
+  caseId: 42,
+  reason: 'eligible',
+  confidenceScore: 0.99,
+  riskScore: 0,
+  riskAvailable: true,
+  manualReviewRequired: false,
+  documentCompleteness: 1,
+  missingVerifications: [],
+  processingTimeMs: 1,
+  legalCitation: '7 CFR 273.10',
+  resolvedThresholds: {
+    MIN_CONFIDENCE_SCORE: 0.95,
+    MAX_RISK_SCORE: 0.15,
+    MIN_DOCUMENT_COMPLETENESS: 1,
+    REQUIRED_VERIFICATIONS: ['income', 'identity', 'residency'],
+  },
+  thresholdProvenance: {
+    jurisdictionCode: 'MD',
+    usedStateOverride: false,
+    stateOverriddenKeys: [],
+  },
+};
+
+mock.module('../middleware/errorHandler', {
+  namedExports: { asyncHandler: (handler: express.RequestHandler) => handler },
+});
+mock.module('../middleware/auth', {
+  namedExports: {
+    requireAuth: (
+      _req: express.Request,
+      _res: express.Response,
+      next: express.NextFunction,
+    ) => next(),
+    requireRole:
+      () =>
+      (
+        req: express.Request,
+        _res: express.Response,
+        next: express.NextFunction,
+      ) => {
+        req.user = { id: '7', role: 'platform_admin' } as Express.User;
+        next();
+      },
+  },
+});
+mock.module('../shared/logger.service', {
+  namedExports: {
+    logger: {
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    },
+  },
+});
+mock.module('../../cases/applications/autoPopulate.service', {
+  namedExports: { autoPopulateService: {} },
+});
+mock.module('../../cases/determinations/gatedWorkflow.service', {
+  namedExports: { gatedWorkflowService: {} },
+});
+mock.module('../../compliance/audit/auditLog.service', {
+  namedExports: { auditLogService: { log: async () => undefined } },
+});
+mock.module('../../cases/determinations/rpaNoTouch.service', {
+  namedExports: {
+    rpaNoTouchService: {
+      evaluateCaseForNoTouch: async () => {
+        if (evaluationMode === 'zero') return { ...baseEvaluation };
+        if (evaluationMode === 'unavailable') {
+          return {
+            ...baseEvaluation,
+            eligible: false,
+            riskScore: 1,
+            riskAvailable: false,
+            manualReviewRequired: true,
+          };
+        }
+        if (evaluationMode === 'malformed') {
+          return {
+            ...baseEvaluation,
+            riskScore: Number.NaN,
+            riskAvailable: true,
+          };
+        }
+        return {
+          ...baseEvaluation,
+          riskScore: undefined,
+          riskAvailable: undefined,
+          manualReviewRequired: undefined,
+        };
+      },
+      queueForPriorityHumanReview: async () => ({
+        success: true,
+        message: 'queued',
+        hitlQueued: true,
+      }),
+      processBatch: async () => ({
+        totalEvaluated: 3,
+        priorityHumanReviewQueued: 2,
+        routedToReview: 1,
+        denied: 0,
+        averageProcessingTimeMs: 4,
+      }),
+      getThresholds: () => ({}),
+    },
+  },
+});
+
+const { rpaRouter } = await import('./automation.routes');
+
+async function request(path: string, body: object) {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/rpa', rpaRouter);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  try {
+    return await fetch(`http://127.0.0.1:${address.port}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+}
+
+beforeEach(() => {
+  evaluationMode = 'missing';
+});
+after(() => mock.restoreAll());
+
+for (const mode of ['missing', 'malformed', 'unavailable'] as const) {
+  test(`RPA evaluation fails closed for ${mode} risk evidence`, async () => {
+    evaluationMode = mode;
+    const response = await request('/api/rpa/evaluate', { caseId: 42 });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.eligible, false);
+    assert.equal(body.riskAvailable, false);
+    assert.equal(body.manualReviewRequired, true);
+    assert.equal(body.riskScore, 1);
+    assert.equal('autoApproved' in body, false);
+    assert.match(body.reason, /manual review required/i);
+  });
+}
+
+test('RPA evaluation preserves explicit available zero-risk evidence', async () => {
+  evaluationMode = 'zero';
+  const response = await request('/api/rpa/evaluate', { caseId: 42 });
+  const body = await response.json();
+  assert.equal(body.eligible, true);
+  assert.equal(body.riskScore, 0);
+  assert.equal(body.riskAvailable, true);
+  assert.equal(body.manualReviewRequired, false);
+  assert.equal('autoApproved' in body, false);
+});
+
+test('priority human-review route queues only mandatory human review', async () => {
+  const response = await request('/api/rpa/priority-human-review', {
+    caseId: 42,
+  });
+  assert.equal(response.status, 202);
+  const body = await response.json();
+  assert.equal(body.hitlQueued, true);
+  assert.equal(body.humanReviewQueued, true);
+  assert.equal(body.manualReviewRequired, true);
+  assert.equal('autoApproved' in body, false);
+  assert.match(body.note, /human review/i);
+  assert.match(body.note, /confirmation required/i);
+});
+
+test('retired legacy RPA alias is not routed', async () => {
+  const response = await request('/api/rpa/auto-approve', { caseId: 42 });
+  assert.equal(response.status, 404);
+});
+
+test('RPA batch reports only priority human-review queue counts', async () => {
+  const response = await request('/api/rpa/process-batch', { batchSize: 3 });
+  const body = await response.json();
+  assert.equal(body.priorityHumanReviewQueued, 2);
+  assert.equal('autoApproved' in body, false);
+  assert.equal(body.manualReviewRequired, true);
+  assert.equal(body.routedToReview, 1);
+});
+
+test('OpenAPI documents only the priority human-review route', () => {
+  const contract = JSON.parse(
+    readFileSync(
+      new URL('../contracts/openapi.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const priorityOperation =
+    contract.paths['/api/rpa/priority-human-review'].post;
+  const batchSchema =
+    contract.components.schemas.PriorityHumanReviewBatchResponse.properties;
+
+  assert.match(priorityOperation.description, /never approves/i);
+  assert.equal('/api/rpa/auto-approve' in contract.paths, false);
+  assert.ok(batchSchema.priorityHumanReviewQueued);
+  assert.equal('autoApproved' in batchSchema, false);
+  assert.equal(batchSchema.manualReviewRequired.enum[0], true);
+});

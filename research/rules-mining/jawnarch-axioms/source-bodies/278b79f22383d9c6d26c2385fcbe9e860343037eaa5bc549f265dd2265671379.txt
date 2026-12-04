@@ -1,0 +1,955 @@
+import assert from 'node:assert/strict';
+import { after, before, mock, test } from 'node:test';
+import express from 'express';
+import { createServer } from 'node:http';
+import { pgTable, serial, text, integer, timestamp } from 'drizzle-orm/pg-core';
+import * as domainContracts from '@workspace/domain-contracts';
+
+const cases = pgTable('cases', {
+  id: serial('id').primaryKey(),
+  tenantId: text('tenant_id'),
+  deletedAt: timestamp('deleted_at'),
+  householdId: integer('household_id'),
+  caseNumber: text('case_number'),
+  clientIdentifier: text('client_identifier'),
+  createdAt: timestamp('created_at'),
+  jurisdictionCode: text('jurisdiction_code'),
+  program: text('program'),
+  status: text('status'),
+  householdSize: integer('household_size'),
+  benefitAmount: text('benefit_amount'),
+  effectiveDate: timestamp('effective_date'),
+  expirationDate: timestamp('expiration_date'),
+  applicationData: text('application_data'),
+  submittedAt: timestamp('submitted_at'),
+  determinationDate: timestamp('determination_date'),
+  certificationStartDate: timestamp('certification_start_date'),
+  certificationEndDate: timestamp('certification_end_date'),
+  assignedEligibilityWorkerId: text('assigned_eligibility_worker_id'),
+  verificationStatus: text('verification_status'),
+});
+const households = pgTable('households', {
+  id: serial('id').primaryKey(),
+  tenantId: text('tenant_id'),
+  deletedAt: timestamp('deleted_at'),
+  householdSize: integer('household_size'),
+  totalMonthlyIncome: integer('total_monthly_income'),
+  totalAssets: integer('total_assets'),
+  jurisdictionId: text('jurisdiction_id'),
+});
+const householdMembers = pgTable('household_members', {
+  id: serial('id').primaryKey(),
+  householdId: integer('household_id'),
+  tenantId: text('tenant_id'),
+  deletedAt: timestamp('deleted_at'),
+  firstName: text('first_name'),
+  lastName: text('last_name'),
+  relationship: text('relationship'),
+  isCitizen: text('is_citizen'),
+  hasDisability: text('has_disability'),
+  isStudent: text('is_student'),
+});
+const incomeRecords = pgTable('income_records', {
+  id: serial('id').primaryKey(),
+  caseId: integer('case_id'),
+  tenantId: text('tenant_id'),
+  sourceType: text('source_type'),
+  amount: integer('amount'),
+  frequency: text('frequency'),
+  verifiedVia: text('verified_via'),
+});
+const eligibilityDeterminations = pgTable('eligibility_determinations', {
+  id: serial('id').primaryKey(),
+  caseId: integer('case_id'),
+  program: text('program'),
+  isEligible: text('is_eligible'),
+  determinationType: text('determination_type'),
+  confidenceScore: text('confidence_score'),
+  humanReviewRequired: text('human_review_required'),
+  humanApproved: text('human_approved'),
+  humanReviewedAt: timestamp('human_reviewed_at'),
+  cfrCitation: text('cfr_citation'),
+  benefitCalculationResult: text('benefit_calculation_result'),
+  deletedAt: timestamp('deleted_at'),
+  createdAt: timestamp('created_at'),
+});
+const caseStateTransitions = pgTable('case_state_transitions', {
+  id: serial('id').primaryKey(),
+  caseId: integer('case_id'),
+  eventType: text('event_type'),
+  fromState: text('from_state'),
+  toState: text('to_state'),
+  actorId: text('actor_id'),
+  reason: text('reason'),
+  traceId: text('trace_id'),
+  tenantId: text('tenant_id'),
+  authorizationContext: text('authorization_context'),
+  createdAt: timestamp('created_at'),
+});
+const caseLifecycleEvents = pgTable('case_lifecycle_events', {
+  id: serial('id').primaryKey(),
+  caseId: integer('case_id'),
+  checkpointType: text('checkpoint_type'),
+  expectedDate: timestamp('expected_date'),
+  actualDate: timestamp('actual_date'),
+  completedBy: text('completed_by'),
+  notes: text('notes'),
+  metadata: text('metadata'),
+  createdAt: timestamp('created_at'),
+});
+const caseEvents = pgTable('case_events', {
+  id: serial('id').primaryKey(),
+  caseId: text('case_id'),
+  eventType: text('event_type'),
+  previousStatus: text('previous_status'),
+  newStatus: text('new_status'),
+  actorId: text('actor_id'),
+  actorRole: text('actor_role'),
+  description: text('description'),
+  metadata: text('metadata'),
+  traceId: text('trace_id'),
+  tenantId: text('tenant_id'),
+  createdAt: timestamp('created_at'),
+});
+const caseActivityEvents = pgTable('case_activity_events', {
+  id: serial('id').primaryKey(),
+  caseId: text('case_id'),
+  navigatorId: text('navigator_id'),
+  eventType: text('event_type'),
+  eventData: text('event_data'),
+  occurredAt: timestamp('occurred_at'),
+  createdAt: timestamp('created_at'),
+});
+
+let selectRows: unknown[][] = [];
+let selectCalls = 0;
+let contractApproved = false;
+const db = {
+  select: () => {
+    const rows = selectRows[selectCalls++] ?? [];
+    const query = {
+      from: () => query,
+      where: () => query,
+      orderBy: () => query,
+      limit: async () => rows,
+      then: (
+        resolve: (value: unknown[]) => unknown,
+        reject?: (reason: unknown) => unknown,
+      ) => Promise.resolve(rows).then(resolve, reject),
+    };
+    return query;
+  },
+};
+
+const requestedScopes: string[] = [];
+const actualContractApproval =
+  domainContracts.isCrossProductContractApproved;
+mock.module('@workspace/domain-contracts', {
+  namedExports: {
+    ...domainContracts,
+    isCrossProductContractApproved: (contractId: string) =>
+      contractApproved || actualContractApproval(contractId),
+  },
+});
+mock.module('../db', {
+  namedExports: {
+    db,
+    getTenantDb: () => db,
+  },
+});
+mock.module('../../shared/schema', {
+  namedExports: {
+    cases,
+    households,
+    householdMembers,
+    incomeRecords,
+    eligibilityDeterminations,
+    caseStateTransitions,
+    caseLifecycleEvents,
+    caseEvents,
+    caseActivityEvents,
+  },
+});
+mock.module('../middleware/apiKeyAuth', {
+  namedExports: {
+    requireApiKey: (scope: string) => {
+      requestedScopes.push(scope);
+      return (
+        req: express.Request,
+        res: express.Response,
+        next: express.NextFunction,
+      ) => {
+        const key = req.header('x-test-api-key');
+        if (!key) return res.status(401).json({ error: 'UNAUTHORIZED' });
+        if (key === 'without-scope')
+          return res.status(403).json({ error: 'FORBIDDEN' });
+        req.apiTenantId = 'tenant-a';
+        next();
+      };
+    },
+    trackApiUsage:
+      () =>
+      (
+        _req: express.Request,
+        _res: express.Response,
+        next: express.NextFunction,
+      ) =>
+        next(),
+  },
+});
+
+const {
+  default: caseDataContractRouter,
+  JAWN_IEE_CASE_CONTRACT_VERSION,
+  JAWN_IEE_CASE_CONTRACT_PROVENANCE,
+  JAWN_IEE_CASE_CONTRACT_SCOPE,
+} = await import('./caseDataContract.routes');
+
+const validHeaders = {
+  'content-type': 'application/json',
+  'x-test-api-key': 'valid-key',
+  'x-jawn-contract-version': JAWN_IEE_CASE_CONTRACT_VERSION,
+  'x-jawn-contract-provenance': JAWN_IEE_CASE_CONTRACT_PROVENANCE,
+  'x-jawn-contract-scope': JAWN_IEE_CASE_CONTRACT_SCOPE,
+};
+
+function approvedTest(name: string, run: () => void | Promise<void>) {
+  test(name, async () => {
+    contractApproved = true;
+    try {
+      await run();
+    } finally {
+      contractApproved = false;
+    }
+  });
+}
+
+async function withServer<T>(run: (baseUrl: string) => Promise<T>): Promise<T> {
+  const app = express();
+  app.use(express.json());
+  app.use('/v1/case-data', caseDataContractRouter);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  try {
+    return await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+}
+
+function setCaseRows() {
+  selectCalls = 0;
+  selectRows = [
+    [
+      {
+        id: 7,
+        tenantId: 'tenant-a',
+        householdId: 11,
+        program: 'snap',
+        status: 'approved',
+        jurisdictionCode: 'PA',
+        householdSize: 2,
+        applicationData: { shelterCostCents: 55000 },
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        submittedAt: new Date('2026-01-02T00:00:00Z'),
+        determinationDate: new Date('2026-01-03T00:00:00Z'),
+        caseNumber: 'PA-7',
+        clientIdentifier: 'client-7',
+        assignedEligibilityWorkerId: 'worker-1',
+      },
+    ],
+    [
+      {
+        id: 11,
+        tenantId: 'tenant-a',
+        householdSize: 2,
+        totalMonthlyIncome: 120000,
+        totalAssets: 50000,
+        jurisdictionId: 'PA',
+      },
+    ],
+    [
+      {
+        id: 21,
+        tenantId: 'tenant-a',
+        firstName: 'A',
+        lastName: 'Applicant',
+        relationship: 'head',
+        isCitizen: true,
+        hasDisability: false,
+        isStudent: false,
+      },
+    ],
+    [
+      {
+        sourceType: 'wages',
+        amount: 120000,
+        frequency: 'monthly',
+        verifiedVia: 'wage_match',
+      },
+    ],
+  ];
+}
+
+test('case-read route requests the qc:case-read scope', () => {
+  assert.deepEqual(requestedScopes, ['qc:case-read']);
+});
+
+test('case-read route rejects missing or insufficient API-key authorization', async () => {
+  await withServer(async (baseUrl) => {
+    const body = JSON.stringify({
+      operation: 'fetch_case',
+      tenantId: 'tenant-a',
+      input: {},
+    });
+    const missing = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: { ...validHeaders, 'x-test-api-key': '' },
+      body,
+    });
+    assert.equal(missing.status, 401);
+
+    const insufficient = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: { ...validHeaders, 'x-test-api-key': 'without-scope' },
+      body,
+    });
+    assert.equal(insufficient.status, 403);
+  });
+});
+
+test('case-read route returns unavailable when the cross-product contract is unapproved before database reads', async () => {
+  contractApproved = false;
+  assert.equal(
+    actualContractApproval('jawn.iee.case-data-read.v1'),
+    false,
+    'the deployment contract must be unapproved for this unavailable-path proof',
+  );
+  selectCalls = 0;
+  selectRows = [];
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case',
+        tenantId: 'tenant-a',
+        input: { caseId: '7' },
+      }),
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      error: 'CASE_DATA_CONTRACT_UNAVAILABLE',
+      message: 'The cross-product case-data contract is not approved',
+    });
+  });
+  assert.equal(selectCalls, 0);
+});
+
+approvedTest('case-read route rejects tenant mismatch before reading case data', async () => {
+  selectCalls = 0;
+  selectRows = [];
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case',
+        tenantId: 'tenant-b',
+        input: {},
+      }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(selectCalls, 0);
+  });
+});
+
+approvedTest('case-read route returns the versioned provenance envelope and tenant-bound data', async () => {
+  setCaseRows();
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case',
+        tenantId: 'tenant-a',
+        input: { caseId: '7' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      contractVersion: JAWN_IEE_CASE_CONTRACT_VERSION,
+      provenance: JAWN_IEE_CASE_CONTRACT_PROVENANCE,
+      tenantId: 'tenant-a',
+      data: {
+        caseId: '7',
+        programCode: 'SNAP',
+        jurisdictionCode: 'PA',
+        householdSize: 2,
+        householdMembers: [
+          {
+            personId: '21',
+            firstName: 'A',
+            lastName: 'Applicant',
+            relationshipToHead: 'head',
+            isCitizen: true,
+            isDisabled: false,
+            isStudent: false,
+          },
+        ],
+        grossMonthlyIncomeCents: 120000,
+        incomeRecords: [
+          {
+            source: 'wages',
+            grossAmountCents: 120000,
+            frequency: 'monthly',
+            verified: true,
+          },
+        ],
+        benefitIssuances: [],
+        shelterCostCents: 55000,
+        assetTotalCents: 50000,
+        status: 'active',
+        applicationDate: '2026-01-02T00:00:00.000Z',
+        determinationDate: '2026-01-03T00:00:00.000Z',
+        determinationOutcome: 'eligible',
+        workerRecord: { workerId: 'worker-1' },
+        metadata: {
+          source: 'jawn_iee.cases',
+          operation: 'fetch_case',
+          caseNumber: 'PA-7',
+          clientIdentifier: 'client-7',
+        },
+      },
+    });
+  });
+});
+
+approvedTest('case-read qc_identity returns only identity fields for non-SNAP cases and null when absent', async () => {
+  setCaseRows();
+  (selectRows[0][0] as Record<string, unknown>).program = 'medicaid';
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case',
+        tenantId: 'tenant-a',
+        input: { caseId: '7', projection: 'qc_identity' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tenantId, 'tenant-a');
+    assert.deepEqual(body.data, {
+      caseId: '7',
+      programCode: 'MEDICAID',
+      jurisdictionCode: 'PA',
+    });
+  });
+
+  selectCalls = 0;
+  selectRows = [[]];
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case',
+        tenantId: 'tenant-a',
+        input: { caseId: 'missing-case', projection: 'qc_identity' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tenantId, 'tenant-a');
+    assert.equal(body.data, null);
+    assert.equal(selectCalls, 1);
+  });
+});
+
+approvedTest('case-read route rejects version, provenance, and scope changes before reading case data', async () => {
+  for (const [header, value] of [
+    ['x-jawn-contract-version', 'jawn-iee.case-read.2.0.0'],
+    ['x-jawn-contract-provenance', 'stale.case-data.v0'],
+    ['x-jawn-contract-scope', 'qc:read'],
+  ] as const) {
+    selectCalls = 0;
+    selectRows = [];
+    await withServer(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+        method: 'POST',
+        headers: { ...validHeaders, [header]: value },
+        body: JSON.stringify({
+          operation: 'fetch_case',
+          tenantId: 'tenant-a',
+          input: {},
+        }),
+      });
+      assert.equal(response.status, 412);
+    });
+    assert.equal(selectCalls, 0);
+  }
+});
+
+approvedTest('case-read returns authoritative eligibility outcomes for the tenant-bound case', async () => {
+  setCaseRows();
+  selectRows = [
+    selectRows[0],
+    [
+      {
+        id: 31,
+        caseId: 7,
+        program: 'snap',
+        isEligible: true,
+        determinationType: 'initial',
+        confidenceScore: '0.9750',
+        humanReviewRequired: false,
+        humanApproved: true,
+        humanReviewedAt: new Date('2026-01-04T00:00:00Z'),
+        cfrCitation: '7 CFR 273.10',
+        createdAt: new Date('2026-01-03T00:00:00Z'),
+        benefitCalculationResult: { benefitAmountCents: 25000 },
+      },
+    ],
+  ];
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case_outcomes',
+        tenantId: 'tenant-a',
+        input: { caseId: '7' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.data, [
+      {
+        caseId: '7',
+        determinationId: '31',
+        programCode: 'SNAP',
+        outcome: 'eligible',
+        determinationType: 'initial',
+        confidenceScore: 0.975,
+        humanReviewRequired: false,
+        humanApproved: true,
+        humanReviewedAt: '2026-01-04T00:00:00.000Z',
+        cfrCitation: '7 CFR 273.10',
+        createdAt: '2026-01-03T00:00:00.000Z',
+        benefitAmountCents: 25000,
+      },
+    ]);
+  });
+});
+
+approvedTest('case-read keeps every history source tenant-isolated when identifiers overlap', async () => {
+  selectCalls = 0;
+  selectRows = [
+    [
+      {
+        id: 7,
+        tenantId: 'tenant-a',
+        householdId: 11,
+        program: 'snap',
+        status: 'approved',
+        jurisdictionCode: 'PA',
+        caseNumber: 'SHARED-CASE-001',
+        clientIdentifier: 'SHARED-CLIENT-001',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      },
+      {
+        id: 8,
+        tenantId: 'tenant-b',
+        householdId: 12,
+        program: 'snap',
+        status: 'approved',
+        jurisdictionCode: 'PA',
+        caseNumber: 'SHARED-CASE-001',
+        clientIdentifier: 'SHARED-CLIENT-001',
+        createdAt: new Date('2026-01-02T00:00:00Z'),
+      },
+    ],
+    [
+      {
+        id: 41,
+        caseId: 7,
+        eventType: 'submitted',
+        fromState: 'draft',
+        toState: 'submitted',
+        actorId: 'worker-1',
+        reason: 'application submitted',
+        traceId: 'trace-1',
+        tenantId: 'tenant-a',
+        createdAt: new Date('2026-01-02T00:00:00Z'),
+      },
+      {
+        id: 42,
+        caseId: 8,
+        eventType: 'submitted',
+        fromState: 'draft',
+        toState: 'submitted',
+        actorId: 'worker-b',
+        tenantId: 'tenant-b',
+        createdAt: new Date('2026-01-02T01:00:00Z'),
+      },
+    ],
+    [
+      {
+        id: 43,
+        caseId: 7,
+        checkpointType: 'interview',
+        actualDate: new Date('2026-01-02T12:00:00Z'),
+        completedBy: 'worker-1',
+        notes: 'Interview complete',
+        createdAt: new Date('2026-01-02T11:00:00Z'),
+      },
+      {
+        id: 44,
+        caseId: 8,
+        checkpointType: 'interview',
+        actualDate: new Date('2026-01-02T13:00:00Z'),
+        completedBy: 'worker-b',
+        notes: 'Tenant B interview',
+        createdAt: new Date('2026-01-02T12:00:00Z'),
+      },
+    ],
+    [
+      {
+        id: 45,
+        caseId: '7',
+        eventType: 'notice_sent',
+        previousStatus: 'submitted',
+        newStatus: 'approved',
+        actorId: 'worker-1',
+        actorRole: 'eligibility_worker',
+        description: 'Approval notice sent',
+        traceId: 'trace-2',
+        tenantId: 'tenant-a',
+        createdAt: new Date('2026-01-03T00:00:00Z'),
+      },
+      {
+        id: 46,
+        caseId: '8',
+        eventType: 'notice_sent',
+        previousStatus: 'submitted',
+        newStatus: 'approved',
+        actorId: 'worker-b',
+        tenantId: 'tenant-b',
+        createdAt: new Date('2026-01-03T01:00:00Z'),
+      },
+    ],
+    [
+      {
+        id: 47,
+        caseId: '7',
+        navigatorId: 'navigator-1',
+        eventType: 'document_uploaded',
+        eventData: { documentType: 'wage_verification' },
+        occurredAt: new Date('2026-01-01T12:00:00Z'),
+      },
+      {
+        id: 48,
+        caseId: '8',
+        navigatorId: 'navigator-2',
+        eventType: 'document_uploaded',
+        eventData: { documentType: 'tenant_b_document' },
+        occurredAt: new Date('2026-01-01T13:00:00Z'),
+      },
+    ],
+  ];
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case_history',
+        tenantId: 'tenant-a',
+        input: { caseNumber: 'SHARED-CASE-001' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(
+      body.data.map((event: { eventId: string }) => event.eventId),
+      [
+        'case-event:45',
+        'case-lifecycle:43',
+        'case-state-transition:41',
+        'case-activity:47',
+      ],
+    );
+    assert.equal(
+      body.data.every((event: { caseId: string }) => event.caseId === '7'),
+      true,
+    );
+    assert.equal(JSON.stringify(body.data).includes('tenant-b'), false);
+    assert.equal(JSON.stringify(body.data).includes('Tenant B'), false);
+    assert.equal(body.data[0].toStatus, 'approved');
+    assert.equal(body.data[1].description, 'Interview complete');
+    assert.equal(body.data[2].fromStatus, 'draft');
+    assert.equal(body.data[3].eventType, 'document_uploaded');
+  });
+});
+
+approvedTest('case-read returns unavailable when any history source lacks an authoritative timestamp', async () => {
+  const missingTimestampRows = [
+    {
+      label: 'state transition',
+      rows: [
+        {
+          id: 51,
+          caseId: 7,
+          eventType: 'submitted',
+          fromState: 'draft',
+          toState: 'submitted',
+          actorId: 'worker-1',
+          tenantId: 'tenant-a',
+          createdAt: null,
+        },
+      ],
+    },
+    {
+      label: 'lifecycle checkpoint',
+      rows: [
+        {
+          id: 52,
+          caseId: 7,
+          checkpointType: 'interview',
+          actualDate: null,
+          expectedDate: null,
+          createdAt: null,
+        },
+      ],
+    },
+    {
+      label: 'case event',
+      rows: [
+        {
+          id: 53,
+          caseId: '7',
+          eventType: 'notice_sent',
+          tenantId: 'tenant-a',
+          createdAt: null,
+        },
+      ],
+    },
+    {
+      label: 'case activity',
+      rows: [
+        {
+          id: 54,
+          caseId: '7',
+          navigatorId: 'navigator-1',
+          eventType: 'document_uploaded',
+          occurredAt: null,
+          createdAt: null,
+        },
+      ],
+    },
+  ];
+
+  for (const { label, rows } of missingTimestampRows) {
+    setCaseRows();
+    selectRows = [selectRows[0], [], [], [], []];
+    const sourceIndex =
+      missingTimestampRows.findIndex((source) => source.label === label) + 1;
+    selectRows[sourceIndex] = rows;
+
+    await withServer(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+        method: 'POST',
+        headers: validHeaders,
+        body: JSON.stringify({
+          operation: 'fetch_case_history',
+          tenantId: 'tenant-a',
+          input: { caseId: '7' },
+        }),
+      });
+      assert.equal(response.status, 503, label);
+      assert.deepEqual(await response.json(), {
+        error: 'CASE_DATA_UNAVAILABLE',
+        message: 'The API-owned case-data source is unavailable',
+      });
+    });
+  }
+});
+
+approvedTest('case-read emits an issuance only when amount and issuance period are authoritative', async () => {
+  setCaseRows();
+  const caseRow = selectRows[0][0] as Record<string, unknown>;
+  caseRow['benefitAmount'] = '250.00';
+  caseRow['effectiveDate'] = new Date('2026-01-03T00:00:00Z');
+  caseRow['expirationDate'] = new Date('2026-12-31T00:00:00Z');
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case',
+        tenantId: 'tenant-a',
+        input: { caseId: '7' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.data.benefitIssuances, [
+      {
+        caseId: '7',
+        programCode: 'SNAP',
+        benefitAmountCents: 25000,
+        issuedAt: '2026-01-03T00:00:00.000Z',
+        periodStart: '2026-01-03T00:00:00.000Z',
+        periodEnd: '2026-12-31T00:00:00.000Z',
+      },
+    ]);
+  });
+});
+
+approvedTest('case-read returns every valid persisted issuance and excludes cross-tenant records', async () => {
+  setCaseRows();
+  const caseRow = selectRows[0][0] as Record<string, unknown>;
+  caseRow['benefitAmount'] = '999.00';
+  caseRow['effectiveDate'] = new Date('2026-01-03T00:00:00Z');
+  caseRow['expirationDate'] = new Date('2026-12-31T00:00:00Z');
+  caseRow['applicationData'] = {
+    benefitIssuances: [
+      {
+        caseId: '7',
+        tenantId: 'tenant-a',
+        programCode: 'snap',
+        benefitAmountCents: 12500,
+        issuedAt: '2026-01-03T00:00:00Z',
+        periodStart: '2026-01-01T00:00:00Z',
+        periodEnd: '2026-01-31T23:59:59Z',
+      },
+      {
+        caseId: '7',
+        tenantId: 'tenant-b',
+        programCode: 'snap',
+        benefitAmountCents: 25000,
+        issuedAt: '2026-02-03T00:00:00Z',
+        periodStart: '2026-02-01T00:00:00Z',
+        periodEnd: '2026-02-28T23:59:59Z',
+      },
+      {
+        caseId: 'other-case',
+        tenantId: 'tenant-a',
+        programCode: 'snap',
+        benefitAmountCents: 50000,
+        issuedAt: '2026-03-03T00:00:00Z',
+        periodStart: '2026-03-01T00:00:00Z',
+        periodEnd: '2026-03-31T23:59:59Z',
+      },
+      {
+        caseId: '7',
+        tenantId: 'tenant-a',
+        programCode: 'snap',
+        benefitAmountCents: 15000,
+        issuedAt: '2026-02-03T00:00:00Z',
+        periodStart: '2026-02-01T00:00:00Z',
+        periodEnd: '2026-02-28T23:59:59Z',
+      },
+    ],
+  };
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case',
+        tenantId: 'tenant-a',
+        input: { caseId: '7', projection: 'benefit_issuances' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.data, [
+      {
+        caseId: '7',
+        programCode: 'SNAP',
+        benefitAmountCents: 12500,
+        issuedAt: '2026-01-03T00:00:00.000Z',
+        periodStart: '2026-01-01T00:00:00.000Z',
+        periodEnd: '2026-01-31T23:59:59.000Z',
+      },
+      {
+        caseId: '7',
+        programCode: 'SNAP',
+        benefitAmountCents: 15000,
+        issuedAt: '2026-02-03T00:00:00.000Z',
+        periodStart: '2026-02-01T00:00:00.000Z',
+        periodEnd: '2026-02-28T23:59:59.000Z',
+      },
+    ]);
+  });
+});
+
+approvedTest('case-read does not recreate an aggregate issuance when a persisted source is empty', async () => {
+  setCaseRows();
+  const caseRow = selectRows[0][0] as Record<string, unknown>;
+  caseRow['benefitAmount'] = '250.00';
+  caseRow['effectiveDate'] = new Date('2026-01-03T00:00:00Z');
+  caseRow['expirationDate'] = new Date('2026-12-31T00:00:00Z');
+  caseRow['applicationData'] = { payments: [] };
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case',
+        tenantId: 'tenant-a',
+        input: { caseId: '7', projection: 'benefit_issuances' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).data, []);
+  });
+});
+
+approvedTest('case-read maps the API-owned SNAP feature projection', async () => {
+  setCaseRows();
+  const caseRow = selectRows[0][0] as Record<string, unknown>;
+  caseRow['applicationData'] = {
+    shelterCostCents: 55000,
+    lastActionMessage: 'VERIFICATION_PENDING',
+    featureVector: {
+      unitMode: 'ratio',
+      utilities: 2,
+      rawben_rel_max: 0.5,
+    },
+  };
+  selectRows = [selectRows[0], selectRows[1], selectRows[2], selectRows[3]];
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+      method: 'POST',
+      headers: validHeaders,
+      body: JSON.stringify({
+        operation: 'fetch_case_features',
+        tenantId: 'tenant-a',
+        input: { caseId: '7', projection: 'snap_qc_prediction' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.data.caseId, '7');
+    assert.equal(body.data.lastActionMessage, 'VERIFICATION_PENDING');
+    assert.equal(body.data.featureVector.unitMode, 'ratio');
+    assert.equal(body.data.featureVector.utilities, 2);
+    assert.equal(body.data.featureVector.rawben_rel_max, 0.5);
+    assert.equal(body.data.featureVector.cert_HH_size_FS_n, 2);
+  });
+});
+
+after(() => mock.restoreAll());

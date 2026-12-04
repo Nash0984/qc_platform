@@ -1,0 +1,375 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  regulationReference,
+} from '../jurisdictionRulesEngines.shared';
+
+export class NorthCarolinaRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    const snapData = await loadSNAPDataBundle(
+      'NC',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+      input.asOfDate,
+    );
+    breakdown.push(`North Carolina SNAP Eligibility`);
+
+    // Federal floor — DB-driven (non-BBCE state, 7 CFR 273.9(a)):
+    // Gross: 130% FPL (7 CFR 273.10(e)(1)(i)); Net: 100% FPL (7 CFR 273.9(a))
+    const snapFederalGrossPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'gross_income_limit_pct',
+    );
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalGrossPct)) *
+      100;
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+    breakdown.push(
+      `Gross income limit (130% FPL — no BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+
+    let grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (input.hasElderly || input.hasDisabled) {
+      grossTestPassed = true;
+      breakdown.push(`✓ Gross income test bypassed (elderly/disabled)`);
+    } else if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 130% FPL`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses)
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      shelterDeduction = Math.min(
+        Math.max(0, input.shelterCosts - Math.floor(incomeAfterDeductions / 2)),
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap,
+      );
+    }
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible)
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment -
+          Math.floor(netIncome * snapData.netIncomeAllotmentRate),
+      );
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'NC',
+      stateProgramName: 'North Carolina SNAP',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for North Carolina SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '10A NCAC 97B; NCGS § 108A-51',
+          title: 'North Carolina SNAP',
+          description: '130% FPL; no BBCE; resource test applies',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`North Carolina Work First (TANF) Eligibility`);
+
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'NC',
+      input.householdSize,
+    );
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('NC');
+    const incomeLimit =
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100;
+    breakdown.push(
+      `Income limit (~49% FPL): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ~49% FPL Work First limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`Work First requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible = incomePassed && hasChildren;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('NC'); // DB-driven, ADR-010; 45 CFR § 260.30
+      monthlyBenefit = Math.max(
+        0,
+        maxBenefit -
+          Math.max(
+            0,
+            input.grossMonthlyIncome -
+              Math.floor(input.earnedIncome * (eidGrossPct / 100)),
+          ),
+      );
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'NC',
+      stateProgramName: 'North Carolina Work First',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for NC Work First'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'NCGS § 108A-27; 10A NCAC 71A',
+          title: 'Work First',
+          description:
+            '~49% FPL income limit; 60-month federal limit; 24-month state limit',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(
+      `North Carolina Medicaid Expansion Eligibility (effective Oct 2023)`,
+    );
+
+    let incomeLimit: number;
+    let category: string;
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('NC'),
+        )) * 100;
+      category = 'Pregnant Women (196% FPL)';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('NC'),
+        )) * 100;
+      category = 'Children (211% FPL — NC Health Choice CHIP)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('NC'),
+        )) * 100;
+      category = 'Adults (138% FPL — ACA expansion, Oct 2023)';
+    }
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`MAGI income: $${(magiIncome / 100).toFixed(2)}`);
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'NC',
+      stateProgramName: 'North Carolina Medicaid',
+      reason: incomePassed
+        ? `Eligible for NC Medicaid (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'NCGS § 108A-54.3B; S.L. 2023-7',
+          title: 'NC Medicaid Expansion',
+          description:
+            '138% FPL ACA expansion (Oct 2023); 211% children; 196% pregnant',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'NC' });
+  }
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'NC' });
+  }
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'NC' });
+  }
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'NC' });
+  }
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const threshold60SmiCents =
+      await regulationReference.getLIHEAPIncomeLimitCents(
+        input.jurisdictionCode,
+        input.householdSize,
+        input.asOfDate ?? '',
+      );
+    const incomePassed = input.grossMonthlyIncome <= threshold60SmiCents;
+    const breakdown: string[] = [
+      'North Carolina LIEAP / LIHEAP Eligibility — 60% SMI Threshold (NC DHHS LIEAP State Plan CY2025; NCGS § 108A-55.1)',
+      `Household size: ${input.householdSize}`,
+      `60% SMI monthly threshold: $${(threshold60SmiCents / 100).toFixed(2)}`,
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+      incomePassed ? '✓ Income test passed' : '✗ Income test failed',
+    ];
+    return {
+      isEligible: incomePassed,
+      program: 'LIHEAP',
+      jurisdictionCode: 'NC',
+      stateProgramName: 'North Carolina LIEAP',
+      monthlyBenefit: 0,
+      reason: incomePassed
+        ? 'Eligible for North Carolina LIEAP'
+        : 'Gross income exceeds 60% SMI threshold (NC DHHS LIEAP State Plan CY2025; NCGS § 108A-55.1)',
+      ineligibilityReasons: incomePassed
+        ? undefined
+        : [
+            'Gross income exceeds 60% SMI threshold (NC DHHS LIEAP State Plan CY2025; NCGS § 108A-55.1)',
+          ],
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: threshold60SmiCents,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'NC DHHS LIEAP State Plan CY2025; NCGS § 108A-55.1; 42 U.S.C. § 8624(b)(2)',
+          title: 'North Carolina LIEAP Income Test — 60% SMI',
+          description:
+            'North Carolina LIEAP gross income must not exceed 60% State Median Income',
+        },
+      ],
+    };
+  }
+}
+
+// ============================================================================
+// Tennessee Rules Engine (Task #6211 — GAP-JUR-008)
+// SNAP: 130% FPL (no BBCE). TANF: 17% FPL (Families First). Medicaid: no expansion;
+// TennCare children 250% FPL, pregnant 195% FPL.
+// Authority: Tenn. Code Ann. § 71-5-101; § 71-3-124; TN DHS TANF State Plan.
+// ============================================================================
+export const northCarolinaRulesEngine = new NorthCarolinaRulesEngine();

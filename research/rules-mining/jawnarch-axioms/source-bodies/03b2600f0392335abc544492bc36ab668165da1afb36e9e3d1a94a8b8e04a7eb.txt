@@ -1,0 +1,24 @@
+import type { StateAxiomSeed } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const GA_WA_CO_NJ_DE_MA_NC_TN_AZ_TN_TANF_VARIANT_2_RULES: StateAxiomSeed[] =
+  [
+    {
+      id: 'fr_tn_tanf_income_gis',
+      tenantId: 'us',
+      jurisdictionCode: 'tn',
+      programCode: 'tn_tanf',
+      ruleName:
+        'Tennessee Families First — Gross Income Standard (GIS) Test (T.C.A. § 71-3-154)',
+      description:
+        'Tennessee Families First gross monthly income must not exceed the Gross Income Standard (GIS) ' +
+        'for the household size, stored as maxGrossIncome in tanf_income_limits (jurisdictionCode=TN). ' +
+        'Source: TN DHS Families First Income Standards and Allotments PDF (FF Gross column, eff. 7/1/2021). ' +
+        'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+      eligibilityDomain: 'income',
+      ruleType: 'eligibility_test',
+      z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+      statutoryCitation: 'T.C.A. § 71-3-154; T.C.A. § 71-3-124; 45 CFR 260.30',
+      effectiveDate: FY2026,
+    },
+  ];

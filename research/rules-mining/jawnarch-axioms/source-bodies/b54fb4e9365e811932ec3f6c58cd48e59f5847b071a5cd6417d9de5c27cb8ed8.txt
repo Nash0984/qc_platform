@@ -1,0 +1,801 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { adminBurdenReductionService } from '../../cases/determinations/adminBurdenReduction.service';
+import { createLogger } from '../shared/logger.service';
+import {
+  requireAuth,
+  requireAdmin,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { noticeGenerationService } from '../../communications/notices/noticeGeneration.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { explicitTenantScopeId } from '../middleware/explicitTenantScope';
+
+const routeLogger = createLogger('adminBurden');
+
+const router = Router();
+
+const NomiNoticeItemSchema = z
+  .object({
+    dateGenerated: z.union([z.string(), z.date()]).optional(),
+  })
+  .passthrough();
+
+const AdminBurdenCreateSchema = z
+  .object({
+    simplificationStatus: z.string().optional(),
+    verificationMethod: z.string().optional(),
+  })
+  .passthrough();
+const AdminBurdenUpdateSchema = z
+  .object({
+    caseId: z.string().optional(),
+    applicationId: z.string().optional(),
+    staffId: z.string().optional(),
+    officeId: z.string().optional(),
+    interactionType: z.string(),
+    courtesyRating: z.number().int().min(1).max(5),
+    helpfulnessRating: z.number().int().min(1).max(5),
+    clarityRating: z.number().int().min(1).max(5),
+    comments: z.string().optional(),
+    submittedAt: z.string().optional(),
+  })
+  .passthrough();
+const AdminBurdenMeasureSchema = z
+  .object({
+    status: z.string().optional(),
+    actualReductionPct: z.number().min(0).max(100).optional(),
+  })
+  .passthrough();
+
+router.use(requireAuth, requireAdmin);
+router.use(requireMinimumRole('supervisor'));
+router.use((req: Request, res: Response, next) => {
+  if (!explicitTenantScopeId(req.user?.tenantId)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Tenant context is required for this operation',
+      code: 'TENANT_SCOPE_REQUIRED',
+    });
+  }
+  next();
+});
+
+function getTenantId(req: Request): string {
+  return req.user!.tenantId!;
+}
+
+/** @apiDoc {"title":"List Config","auth":"none","description":"Returns a list of config records in the Admin domain. No authentication required."} */
+router.get(
+  '/config',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const config = await adminBurdenReductionService.getConfig(tenantId);
+      res.json(config);
+    } catch (error) {
+      routeLogger.error('Error fetching burden config', {
+        action: 'fetchConfig',
+        route: '/api/admin-burden/config',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch burden config' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Summary","auth":"none","description":"Returns a list of summary records in the Admin domain. No authentication required."} */
+router.get(
+  '/summary',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const summary = await adminBurdenReductionService.getSummary(tenantId);
+      res.json(summary);
+    } catch (error) {
+      routeLogger.error('Error fetching burden summary', {
+        action: 'fetchSummary',
+        route: '/api/admin-burden/summary',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch burden summary' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Components","auth":"none","description":"Returns a list of components records in the Admin domain. No authentication required."} */
+router.get(
+  '/components',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const { category } = req.query;
+
+      if (category) {
+        const components =
+          await adminBurdenReductionService.getComponentsByCategory(
+            tenantId,
+            category as string,
+          );
+        res.json(components);
+      } else {
+        const components =
+          await adminBurdenReductionService.getBurdenComponents(tenantId);
+        res.json(components);
+      }
+    } catch (error) {
+      routeLogger.error('Error fetching burden components', {
+        action: 'fetchComponents',
+        route: '/api/admin-burden/components',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch burden components' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Assessments","auth":"none","description":"Returns a list of assessments records in the Admin domain. No authentication required."} */
+router.get(
+  '/assessments',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const { programType, burdenLevel, limit } = req.query;
+
+      const assessments = await adminBurdenReductionService.getAssessments(
+        tenantId,
+        {
+          programType: programType as string,
+          burdenLevel: burdenLevel as string,
+          limit: limit ? parseInt(limit as string) : undefined,
+        },
+      );
+      res.json(assessments);
+    } catch (error) {
+      routeLogger.error('Error fetching assessments', {
+        action: 'fetchAssessments',
+        route: '/api/admin-burden/assessments',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch assessments' });
+    }
+  }),
+);
+
+// #273 — Zod validation schema for POST /assessments
+const assessmentSchema = z
+  .object({
+    componentScores: z.record(z.number().min(0).max(10)).optional(),
+    totalBurdenScore: z.number().min(0).max(10).optional(),
+    burdenLevel: z.enum(['low', 'moderate', 'high', 'severe']).optional(),
+    notes: z.string().max(2000).optional(),
+  })
+  .passthrough();
+
+/** @apiDoc {"title":"Create Assessment","auth":"none","description":"Creates a new assessments record. No authentication required.","requestShape":{"componentScores":"required","totalBurdenScore":"required","burdenLevel":"required","notes":"required"}} */
+router.post(
+  '/assessments',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+
+      // #273 — Validate before passing to service
+      const parsed = assessmentSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res
+          .status(422)
+          .json({ success: false, errors: parsed.error.issues });
+      }
+
+      const assessment = await adminBurdenReductionService.createAssessment(
+        tenantId,
+        parsed.data as Parameters<
+          typeof adminBurdenReductionService.createAssessment
+        >[1],
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ADMIN_BURDEN_ASSESS',
+          resource: 'admin_burden_assessment',
+          details: { tenantId, body: parsed.data },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json(assessment);
+    } catch (error) {
+      routeLogger.error('Error creating assessment', {
+        action: 'createAssessment',
+        route: '/api/admin-burden/assessments',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create assessment' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Equity Metrics","auth":"none","description":"Returns a list of equity metrics records in the Admin domain. No authentication required."} */
+router.get(
+  '/equity-metrics',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const { reportingPeriod } = req.query;
+
+      const metrics = await adminBurdenReductionService.getEquityMetrics(
+        tenantId,
+        reportingPeriod as string,
+      );
+      res.json(metrics);
+    } catch (error) {
+      routeLogger.error('Error fetching equity metrics', {
+        action: 'fetchEquityMetrics',
+        route: '/api/admin-burden/equity-metrics',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch equity metrics' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Disparities","auth":"none","description":"Returns a list of disparities records in the Admin domain. No authentication required."} */
+router.get(
+  '/disparities',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const disparities =
+        await adminBurdenReductionService.getDisparities(tenantId);
+      res.json(disparities);
+    } catch (error) {
+      routeLogger.error('Error fetching disparities', {
+        action: 'fetchDisparities',
+        route: '/api/admin-burden/disparities',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch disparities' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Document Requirements","auth":"none","description":"Returns a list of document requirements records in the Admin domain. No authentication required."} */
+router.get(
+  '/document-requirements',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const { programType } = req.query;
+
+      const requirements =
+        await adminBurdenReductionService.getDocumentRequirements(
+          tenantId,
+          programType as string,
+        );
+      res.json(requirements);
+    } catch (error) {
+      routeLogger.error('Error fetching document requirements', {
+        action: 'fetchDocumentRequirements',
+        route: '/api/admin-burden/document-requirements',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch document requirements',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Document Requirement","auth":"none","description":"Partially updates the document requirements record identified by the path parameter. No authentication required.","requestShape":{"simplificationStatus":"required","verificationMethod":"required"}} */
+router.patch(
+  '/document-requirements/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const { id } = req.params;
+      const _autoSp = AdminBurdenCreateSchema.safeParse(req.body);
+      if (!_autoSp.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _autoSp.error.issues,
+        });
+      const { simplificationStatus, verificationMethod } = req.body;
+
+      const updated =
+        await adminBurdenReductionService.updateDocumentSimplification(
+          tenantId,
+          parseInt(id as string),
+          simplificationStatus,
+          verificationMethod,
+        );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ADMIN_BURDEN_UPDATE_DOC_REQUIREMENT',
+          resource: 'admin_burden_document_requirement',
+          resourceId: String(id),
+          details: { tenantId, simplificationStatus, verificationMethod },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Error updating document requirement', {
+        action: 'updateDocumentRequirement',
+        route: '/api/admin-burden/document-requirements/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to update document requirement',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Staff Feedback","auth":"none","description":"Returns a list of staff feedback records in the Admin domain. No authentication required."} */
+router.get(
+  '/staff-feedback',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const { staffId, officeId, limit } = req.query;
+
+      const feedback = await adminBurdenReductionService.getStaffFeedback(
+        tenantId,
+        {
+          staffId: staffId as string,
+          officeId: officeId as string,
+          limit: limit ? parseInt(limit as string) : undefined,
+        },
+      );
+      res.json(feedback);
+    } catch (error) {
+      routeLogger.error('Error fetching staff feedback', {
+        action: 'fetchStaffFeedback',
+        route: '/api/admin-burden/staff-feedback',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch staff feedback' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Staff Feedback","auth":"none","description":"Creates a new staff feedback record. No authentication required.","requestShape":{"caseId":"required","applicationId":"required","staffId":"required","officeId":"required","interactionType":"required","courtesyRating":"required","helpfulnessRating":"required","clarityRating":"required","comments":"required","submittedAt":"required"}} */
+router.post(
+  '/staff-feedback',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = AdminBurdenUpdateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const tenantId = getTenantId(req);
+      const feedback = await adminBurdenReductionService.createStaffFeedback(
+        tenantId,
+        req.body,
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ADMIN_BURDEN_CREATE_FEEDBACK',
+          resource: 'admin_burden_staff_feedback',
+          details: { tenantId, body: req.body },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json(feedback);
+    } catch (error) {
+      routeLogger.error('Error creating staff feedback', {
+        action: 'createStaffFeedback',
+        route: '/api/admin-burden/staff-feedback',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create staff feedback' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Staff Courtesy Stats","auth":"none","description":"Returns a list of staff courtesy stats records in the Admin domain. No authentication required."} */
+router.get(
+  '/staff-courtesy-stats',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const stats =
+        await adminBurdenReductionService.getStaffCourtesyStats(tenantId);
+      res.json(stats);
+    } catch (error) {
+      routeLogger.error('Error fetching staff courtesy stats', {
+        action: 'fetchStaffCourtesyStats',
+        route: '/api/admin-burden/staff-courtesy-stats',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch staff courtesy stats',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Uncertainty Factors","auth":"none","description":"Returns a list of uncertainty factors records in the Admin domain. No authentication required."} */
+router.get(
+  '/uncertainty-factors',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const { programType } = req.query;
+
+      const factors = await adminBurdenReductionService.getUncertaintyFactors(
+        tenantId,
+        programType as string,
+      );
+      res.json(factors);
+    } catch (error) {
+      routeLogger.error('Error fetching uncertainty factors', {
+        action: 'fetchUncertaintyFactors',
+        route: '/api/admin-burden/uncertainty-factors',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch uncertainty factors' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Initiatives","auth":"none","description":"Returns a list of initiatives records in the Admin domain. No authentication required."} */
+router.get(
+  '/initiatives',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const { status } = req.query;
+
+      const initiatives = await adminBurdenReductionService.getInitiatives(
+        tenantId,
+        status as string,
+      );
+      res.json(initiatives);
+    } catch (error) {
+      routeLogger.error('Error fetching initiatives', {
+        action: 'fetchInitiatives',
+        route: '/api/admin-burden/initiatives',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch initiatives' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Initiative","auth":"none","description":"Partially updates the initiatives record identified by the path parameter. No authentication required.","requestShape":{"status":"required","actualReductionPct":"required"}} */
+router.patch(
+  '/initiatives/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = AdminBurdenMeasureSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const tenantId = getTenantId(req);
+      const { id } = req.params;
+      const { status } = req.body;
+
+      const updated = await adminBurdenReductionService.updateInitiativeStatus(
+        tenantId,
+        parseInt(id as string),
+        status,
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ADMIN_BURDEN_UPDATE_INITIATIVE',
+          resource: 'admin_burden_initiative',
+          resourceId: String(id),
+          details: { tenantId, status },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Error updating initiative', {
+        action: 'updateInitiative',
+        route: '/api/admin-burden/initiatives/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update initiative' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Nomi Scan Summary","auth":"none","description":"Returns a list of nomi scan summary records in the Admin domain. No authentication required."} */
+router.get(
+  '/nomi-scan-summary',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const nomiNotices = await noticeGenerationService.getNomiNotices();
+
+      const now = new Date();
+      const tenDaysAgo = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
+
+      const totalNomiNotices = nomiNotices.length;
+      const pendingNotices = nomiNotices.filter(
+        (n: Record<string, unknown>) =>
+          n.status === 'SENT' &&
+          new Date(n.dateGenerated as string) >= tenDaysAgo,
+      ).length;
+      const resolvedNotices = nomiNotices.filter(
+        (n: Record<string, unknown>) => n.status === 'RESOLVED',
+      ).length;
+      const overdueNotices = nomiNotices.filter(
+        (n: Record<string, unknown>) =>
+          n.status === 'SENT' &&
+          new Date(n.dateGenerated as string) < tenDaysAgo,
+      ).length;
+
+      const recentNotices = nomiNotices
+        .slice(0, 10)
+        .map((n: Record<string, unknown>) => ({
+          id: n.id,
+          caseId: n.caseId,
+          householdId: n.householdId,
+          noticeType: n.noticeType,
+          dateGenerated: new Date(n.dateGenerated as string).toISOString(),
+          status:
+            new Date(n.dateGenerated as string) < tenDaysAgo &&
+            (n.status as string) === 'SENT'
+              ? 'OVERDUE'
+              : (n.status as string),
+          z3TraceId: n.z3TraceId,
+        }));
+
+      res.json({
+        totalNomiNotices,
+        pendingNotices,
+        resolvedNotices,
+        overdueNotices,
+        recentNotices,
+        scanSchedule: 'Daily at 6:00 AM ET',
+        alertRecipients: ['Supervisors', 'QC Reviewers', 'County Directors'],
+        lastScanAt:
+          nomiNotices.length > 0
+            ? (() => {
+                const d = NomiNoticeItemSchema.parse(
+                  nomiNotices[0],
+                ).dateGenerated;
+                return d ? new Date(d).toISOString() : null;
+              })()
+            : null,
+        nextScanAt: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching NOMI scan summary', {
+        action: 'fetchNomiSummary',
+        route: '/api/admin-burden/nomi-scan-summary',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch missing information notice scan summary',
+      });
+    }
+  }),
+);
+
+// ── GET /api/admin-burden/indicators ───────────────────────────────────────
+// Returns the six canonical administrative-burden indicators aggregated from
+// the cases, admin_burden_assessments, and admin_burden_staff_feedback tables.
+// No new DB tables are required.
+// Optional query param: lookbackDays (default 90) — controls the trend window.
+/** @apiDoc {"title":"Get Burden Indicators","auth":"user","description":"Returns aggregated administrative-burden indicators for the requesting tenant: re-application rate, median time-to-determination, churn rate by program, staff interventions per case, average burden score, and abandoned-case count. Includes a 'trend' array of weekly buckets for the lookbackDays window (default 90)."} */
+router.get(
+  '/indicators',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const lookbackDays = Math.min(
+        365,
+        Math.max(
+          7,
+          parseInt((req.query.lookbackDays as string) || '90', 10) || 90,
+        ),
+      );
+      const [indicators, trend] = await Promise.all([
+        adminBurdenReductionService.getIndicators(tenantId),
+        adminBurdenReductionService.getIndicatorTrend(tenantId, lookbackDays),
+      ]);
+      res.json({ success: true, data: { ...indicators, trend } });
+    } catch (error) {
+      routeLogger.error('Error fetching burden indicators', {
+        action: 'fetchIndicators',
+        route: '/api/admin-burden/indicators',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch burden indicators' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Sufficiency Rates","auth":"supervisor","description":"Returns first-submission document acceptance rates by type, requirement, and program. Requires supervisor role."} */
+router.get(
+  '/sufficiency-rates',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+
+      const startDate = req.query.startDate
+        ? new Date(String(req.query.startDate))
+        : undefined;
+      const endDate = req.query.endDate
+        ? new Date(String(req.query.endDate))
+        : undefined;
+      const programCodes = req.query.programCodes
+        ? String(req.query.programCodes)
+            .split(',')
+            .map((p) => p.trim().toUpperCase())
+            .filter(Boolean)
+        : undefined;
+
+      const data = await adminBurdenReductionService.getSufficiencyRates(
+        tenantId,
+        {
+          startDate,
+          endDate,
+          programCodes,
+        },
+      );
+
+      res.json({ success: true, data });
+    } catch (error) {
+      routeLogger.error('Error fetching sufficiency rates', {
+        action: 'fetchSufficiencyRates',
+        route: '/api/admin-burden/sufficiency-rates',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch sufficiency rates' });
+    }
+  }),
+);
+
+// #274 — EO 14058 metrics endpoint
+/** @apiDoc {"title":"List Eo14058 Metrics","auth":"none","description":"Returns a list of eo14058 metrics records in the Admin domain. No authentication required."} */
+router.get(
+  '/eo14058-metrics',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const metrics =
+        await adminBurdenReductionService.getEO14058Metrics(tenantId);
+      res.json({ metrics });
+    } catch (error) {
+      routeLogger.error('Error fetching EO14058 metrics', {
+        action: 'fetchEO14058Metrics',
+        route: '/api/admin-burden/eo14058-metrics',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch EO 14058 metrics' });
+    }
+  }),
+);
+
+/**
+ * GET /api/admin-burden/churn-attribution
+ *
+ * Returns a ranked breakdown of the top burden component driving disenrollment
+ * predictions across cases in the requested period.
+ *
+ * Query params:
+ *   startDate  ISO-8601 date string (YYYY-MM-DD), required
+ *   endDate    ISO-8601 date string (YYYY-MM-DD), required
+ *
+ * Response: { periodStart, periodEnd, totalCases, attribution[] }
+ * where each attribution element: { component, count, percentage }
+ *
+ * Role: supervisor+ (requireRole enforced above for the entire router).
+ */
+router.get(
+  '/churn-attribution',
+  asyncHandler(async (req: Request, res: Response) => {
+    const { startDate, endDate } = req.query as Record<
+      string,
+      string | undefined
+    >;
+    if (!startDate || !endDate) {
+      res.status(400).json({
+        success: false,
+        error: 'startDate and endDate query params are required',
+      });
+      return;
+    }
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+    if (!isoDate.test(startDate) || !isoDate.test(endDate)) {
+      res.status(400).json({
+        success: false,
+        error: 'startDate and endDate must be YYYY-MM-DD',
+      });
+      return;
+    }
+    if (startDate > endDate) {
+      res
+        .status(400)
+        .json({ success: false, error: 'startDate must not be after endDate' });
+      return;
+    }
+    try {
+      const tenantId = getTenantId(req);
+      const data = await adminBurdenReductionService.getChurnAttribution(
+        tenantId,
+        startDate,
+        endDate,
+      );
+      res.json(data);
+    } catch (error) {
+      routeLogger.error('Error fetching churn attribution', {
+        action: 'fetchChurnAttribution',
+        route: '/api/admin-burden/churn-attribution',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch churn attribution data',
+      });
+    }
+  }),
+);
+
+export default router;

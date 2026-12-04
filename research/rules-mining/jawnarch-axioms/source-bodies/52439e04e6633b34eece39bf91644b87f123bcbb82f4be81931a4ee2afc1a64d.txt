@@ -1,0 +1,16 @@
+import { HIGH_GAP_AXIOMS } from '../../../seeds/seedHighGapAxioms';
+
+/**
+ * Two candidates not already in the federal corpus. The other four historical
+ * variants stay in the source file for comparison, but must not be registered
+ * as competing versions of the same rule ID. The FY2026 date was a blanket
+ * seed assumption, not a verified effective date, so no date is projected.
+ */
+const unregisteredIds = new Set([
+  'fr_us_wic_adjunct_eligible_categorical',
+  'fr_us_eitc_childless_eligible_workers_gate',
+]);
+
+export const HIGH_GAP_NEW_CANDIDATES = HIGH_GAP_AXIOMS.filter((rule) =>
+  unregisteredIds.has(rule.id),
+).map(({ effectiveDate: _unverifiedDate, ...rule }) => rule);

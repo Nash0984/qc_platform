@@ -164,6 +164,40 @@ test('effective dates choose the version in force on the day; a nearer jurisdict
   );
 });
 
+test('same-start source variants remain distinct and block ambiguous execution', () => {
+  const first = P('income.limit', 130, {
+    effective: {from: '2025-10-01'},
+    origin: {
+      repository: 'Nash0984/jawnarch',
+      sourceId: 'source-a',
+      locator: 'capture#a',
+      versionSha256: 'a'.repeat(64),
+    },
+  });
+  const second = P('income.limit', 185, {
+    effective: {from: '2025-10-01'},
+    origin: {
+      repository: 'Nash0984/jawnarch',
+      sourceId: 'source-b',
+      locator: 'capture#b',
+      versionSha256: 'b'.repeat(64),
+    },
+  });
+  const rules = new RuleSet([first, second]);
+
+  assert.equal(rules.versions('income.limit').length, 2);
+  assert.throws(
+    () =>
+      evaluate(
+        rules,
+        {},
+        {rulesInForceOn: '2025-10-01', jurisdiction: 'US'},
+        ['income.limit'],
+      ),
+    (error: {code?: string}) => error.code === 'ambiguous',
+  );
+});
+
 test('retired and draft rules are never used', () => {
   const rs = new RuleSet([P('x', 1, {status: 'draft'})]);
   assert.throws(

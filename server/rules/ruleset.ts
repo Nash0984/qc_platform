@@ -16,6 +16,17 @@ import {
 } from './jurisdictions.js';
 import {RuleError, type RuleRecord, type Scope} from './types.js';
 
+function stableJson(value: unknown): string {
+  if (value === undefined) return 'undefined';
+  if (value === null || typeof value !== 'object')
+    return JSON.stringify(value) ?? 'undefined';
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  return `{${Object.keys(value)
+    .sort()
+    .map(key => `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`)
+    .join(',')}}`;
+}
+
 const inForce = (r: RuleRecord, rulesInForceOn: string) =>
   r.status === 'active' &&
   r.effective.from <= rulesInForceOn &&
@@ -32,13 +43,10 @@ export class RuleSet {
   }
   add(r: RuleRecord): void {
     const list = this.byId.get(r.id) ?? [];
-    const dup = list.findIndex(
-      x =>
-        x.jurisdiction === r.jurisdiction &&
-        x.effective.from === r.effective.from,
+    const duplicate = list.some(
+      x => stableJson(x) === stableJson(r),
     );
-    if (dup >= 0) list[dup] = r;
-    else list.push(r);
+    if (!duplicate) list.push(r);
     this.byId.set(r.id, list);
   }
   all(): RuleRecord[] {
@@ -105,6 +113,18 @@ export class RuleSet {
     const rivals = new Set(
       cands.filter(x => near(x) === near(rule)).map(x => x.jurisdiction),
     );
+    const sameStartVersions = cands.filter(
+      x =>
+        near(x) === near(rule) &&
+        x.jurisdiction === rule.jurisdiction &&
+        x.effective.from === rule.effective.from,
+    );
+    if (new Set(sameStartVersions.map(stableJson)).size > 1)
+      throw new RuleError(
+        'ambiguous',
+        `Rule "${id}" has different active versions for ${rule.jurisdiction} beginning ${rule.effective.from}. Resolve the source conflict before using it.`,
+        id,
+      );
     if (rivals.size > 1)
       throw new RuleError(
         'ambiguous',

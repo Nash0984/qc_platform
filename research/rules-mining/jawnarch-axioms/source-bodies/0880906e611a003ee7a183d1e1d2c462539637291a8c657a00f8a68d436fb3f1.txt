@@ -1,0 +1,76 @@
+/**
+ * Public Citations Route
+ *
+ * Exposes the DB-first citation registry to the browser so that standalone
+ * application pages (SNAP, Medicaid, TANF, WIC, CHIP) can display the
+ * admin-overridable regulatory citation for the applicant's jurisdiction
+ * instead of a hardcoded CFR string.
+ *
+ * Route: GET /api/citations/program?code=SNAP&jurisdiction=PA
+ *
+ * Auth:  none — citations are public regulatory information, not PII.
+ *        Rate-limited via the shared publicRateLimiter at the route-group level.
+ *
+ * @control(NIST-800-53/AC-3): Returns only non-PII regulatory citation data.
+ * No applicant records, eligibility outcomes, or household data are exposed.
+ * @apiDoc { "title": "Resolve Program Citation", "auth": "none", "description": "Returns the most-specific regulatory citation for a program × jurisdiction pair. Queries the admin-overridable program_jurisdiction_citations DB table first; falls back to the in-process federal-floor citation. Used by standalone application pages to display live, jurisdiction-aware CFR references without hardcoding.", "requestShape": { "code": "string (required) — program code, e.g. SNAP, MEDICAID, TANF, WIC, CHIP", "jurisdiction": "string (required) — ISO 3166-2 state code or local code, e.g. PA, PHL, US" } }
+ */
+
+import { Router } from 'express';
+import { z } from 'zod';
+import { asyncHandler } from '../middleware/errorHandler';
+import { resolveCitationFromDb } from '../../compliance/notices/citationRegistry.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { createLogger } from '../shared/logger.service';
+
+const logger = createLogger('publicCitations');
+
+const QuerySchema = z.object({
+  code: z.string().min(1).max(50),
+  jurisdiction: z.string().min(1).max(10),
+});
+
+const router = Router();
+
+/**
+ * GET /api/citations/program?code=SNAP&jurisdiction=PA
+ *
+ * Returns the resolved regulatory citation for a program × jurisdiction pair.
+ * Queries program_jurisdiction_citations (admin-overridable) first; falls back
+ * to the federal CFR floor in shared/citations/citationResolver.ts.
+ */
+router.get(
+  '/program',
+  asyncHandler(async (req, res) => {
+    const parsed = QuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error:
+          'Missing or invalid query parameters: code and jurisdiction are required.',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { code, jurisdiction } = parsed.data;
+
+    try {
+      const citation = await resolveCitationFromDb(code, jurisdiction);
+      return res.json({ success: true, data: citation });
+    } catch (err) {
+      logger.warn(
+        '[publicCitations] resolveCitationFromDb failed, returning error',
+        {
+          code,
+          jurisdiction,
+          error: safeError(err, 'citation lookup failed'),
+        },
+      );
+      return res
+        .status(500)
+        .json({ success: false, error: 'Citation lookup failed.' });
+    }
+  }),
+);
+
+export default router;

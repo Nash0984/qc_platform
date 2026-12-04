@@ -1,0 +1,427 @@
+/**
+ * Tests for the old (baseline history) database accounts: they are created
+ * before the 0000 baseline runs, and the two bootstrap-only accounts
+ * (jawn_provisioner, jawn_migrator) are released and dropped safely after it,
+ * including on an existing database. Split from databaseAuthority.test.ts so
+ * each file stays under the 500-line limit of Codacy's Lizard file check.
+ */
+import assert from 'node:assert/strict';
+import { execFile, execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { promisify } from 'node:util';
+import pg from 'pg';
+import {
+  BASELINE_HISTORY_ROLE_CONTRACT,
+  BASELINE_HISTORY_ROLES,
+  baselineHistoryRoleSql,
+  dropBootstrapOnlyRoleSql,
+  planBootstrapOnlyRoleRetirement,
+  releaseBootstrapOnlyRoleSql,
+  retireBaselineHistoryRoleSql,
+  validateBaselineHistoryRoles,
+} from './databaseAuthority';
+
+test('baseline history roles are created before the baseline and the bootstrap-only ones dropped after it', () => {
+  const before = baselineHistoryRoleSql().join('\n');
+  for (const role of BASELINE_HISTORY_ROLES) {
+    const contract = BASELINE_HISTORY_ROLE_CONTRACT[role];
+    assert.match(
+      before,
+      new RegExp(
+        `CREATE ROLE ${role} ${contract.login ? 'LOGIN' : 'NOLOGIN'} ${contract.inherit ? 'INHERIT' : 'NOINHERIT'} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
+      ),
+    );
+  }
+  for (const role of [
+    'jawn_api_migrations',
+    'jawn_migrator',
+    'jawn_provisioner',
+  ]) {
+    assert.match(
+      before,
+      new RegExp(
+        `GRANT ${role} TO jawn_iee_migrations WITH INHERIT TRUE, SET TRUE`,
+      ),
+    );
+  }
+  assert.match(
+    before,
+    /GRANT CREATE ON SCHEMA public TO jawn_iee_migrations WITH GRANT OPTION/,
+  );
+  assert.doesNotMatch(before, /(?<!NO)BYPASSRLS/);
+  const after = [
+    ...retireBaselineHistoryRoleSql(),
+    ...dropBootstrapOnlyRoleSql('jawn_provisioner'),
+    ...dropBootstrapOnlyRoleSql('jawn_migrator'),
+  ].join('\n');
+  for (const role of ['jawn_provisioner', 'jawn_migrator']) {
+    // PostgreSQL 16: REASSIGN OWNED and DROP OWNED before DROP ROLE.
+    assert.ok(
+      after.indexOf(`REASSIGN OWNED BY ${role} TO jawn_iee_migrations`) >= 0,
+    );
+    assert.ok(
+      after.indexOf(`REASSIGN OWNED BY ${role} TO jawn_iee_migrations`) <
+        after.indexOf(`DROP OWNED BY ${role}`),
+    );
+    assert.ok(
+      after.indexOf(`DROP OWNED BY ${role}`) <
+        after.indexOf(`DROP ROLE ${role}`),
+    );
+  }
+  assert.match(
+    after,
+    /REVOKE CREATE ON SCHEMA public FROM jawn_iee_migrations CASCADE/,
+  );
+  assert.doesNotMatch(
+    after,
+    /DROP ROLE jawn_(?:api|app|fixture|retention|policy)/,
+  );
+  assert.doesNotMatch(
+    retireBaselineHistoryRoleSql().join('\n'),
+    /DROP ROLE|REASSIGN OWNED|DROP OWNED/,
+  );
+  assert.doesNotMatch(
+    `${before}\n${after}`,
+    /RENAME|PASSWORD|(?<!NO)SUPERUSER/,
+  );
+});
+
+test('bootstrap-only role release takes and returns the privileges it needs in one transaction', () => {
+  const statements = releaseBootstrapOnlyRoleSql('jawn_migrator');
+  assert.deepEqual(statements, [
+    'GRANT jawn_migrator TO CURRENT_USER WITH INHERIT TRUE, SET FALSE',
+    'GRANT jawn_iee_migrations TO CURRENT_USER WITH INHERIT TRUE, SET TRUE',
+    'REASSIGN OWNED BY jawn_migrator TO jawn_iee_migrations',
+    'DROP OWNED BY jawn_migrator',
+    'REVOKE jawn_iee_migrations FROM CURRENT_USER',
+    'REVOKE jawn_migrator FROM CURRENT_USER',
+  ]);
+});
+
+test('bootstrap-only roles are kept, with a reason, when in use or not administered', () => {
+  const free = { administered: true, memberships: [], other_databases: [] };
+  assert.deepEqual(
+    planBootstrapOnlyRoleRetirement([
+      { rolname: 'jawn_provisioner', ...free },
+      { rolname: 'jawn_migrator', ...free, other_databases: ['jawn_qc'] },
+    ]),
+    { drop: ['jawn_provisioner', 'jawn_migrator'], kept: [] },
+  );
+  const plan = planBootstrapOnlyRoleRetirement([
+    { rolname: 'jawn_provisioner', ...free, administered: false },
+    { rolname: 'jawn_migrator', ...free, memberships: ['jawn_iee_runtime'] },
+  ]);
+  assert.deepEqual(plan.drop, []);
+  assert.match(
+    plan.kept[0]!,
+    /^Kept role jawn_provisioner: this administrator does not hold ADMIN OPTION/,
+  );
+  assert.match(
+    plan.kept[1]!,
+    /^Kept role jawn_migrator: it is still a member of or granted to jawn_iee_runtime\./,
+  );
+  assert.deepEqual(planBootstrapOnlyRoleRetirement([]), { drop: [], kept: [] });
+});
+
+test('baseline history role validation reports missing and drifted roles', () => {
+  const rows = BASELINE_HISTORY_ROLES.map((rolname) => ({
+    rolname,
+    rolcanlogin: BASELINE_HISTORY_ROLE_CONTRACT[rolname].login,
+    rolsuper: false,
+    rolcreaterole: false,
+    rolcreatedb: false,
+    rolreplication: false,
+    rolbypassrls: false,
+    rolinherit: BASELINE_HISTORY_ROLE_CONTRACT[rolname].inherit,
+  }));
+  assert.deepEqual(validateBaselineHistoryRoles(rows), []);
+  assert.match(
+    validateBaselineHistoryRoles(rows.slice(1)).join(' '),
+    /baseline role jawn_api_migrations is absent/,
+  );
+  assert.match(
+    validateBaselineHistoryRoles(
+      rows.map((row) =>
+        row.rolname === 'jawn_app' ? { ...row, rolbypassrls: true } : row,
+      ),
+    ).join(' '),
+    /baseline role jawn_app differs/,
+  );
+});
+
+const execFileAsync = promisify(execFile);
+const postgresAvailable = (() => {
+  try {
+    for (const command of ['initdb', 'pg_ctl', 'postgres']) {
+      execFileSync(command, ['--version'], { stdio: 'ignore' });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+async function availablePort(): Promise<number> {
+  const server = net.createServer();
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  return address.port;
+}
+
+test(
+  "db:authority:provision hands an existing database's bootstrap-only role objects to jawn_iee_migrations before it drops the roles",
+  { skip: !postgresAvailable, timeout: 120_000 },
+  async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'jawn-iee-authority-'));
+    const data = path.join(root, 'postgres');
+    const socket = path.join(root, 'socket');
+    const port = await availablePort();
+    const administrator = os.userInfo().username;
+    const toolEnvironment = {
+      PATH: process.env.PATH ?? '',
+      HOME: process.env.HOME ?? '',
+    };
+    let started = false;
+    const pools = new Map<string, pg.Pool>();
+    const superuser = (database: string) => {
+      let pool = pools.get(database);
+      if (!pool) {
+        pool = new pg.Pool({
+          host: socket,
+          port,
+          user: administrator,
+          database,
+          max: 1,
+        });
+        pools.set(database, pool);
+      }
+      return pool;
+    };
+    const provision = async () => {
+      const result = await execFileAsync(
+        path.resolve('node_modules/.bin/tsx'),
+        [path.resolve('scripts/provision-database-authority.ts')],
+        {
+          env: {
+            ...toolEnvironment,
+            jawn_db_capabilities: 'authority-provisioning',
+            jawn_database_authority_url: `postgresql://jawn_iee_admin@127.0.0.1:${port}/jawn_iee`,
+            jawn_database_identity: 'jawn_iee',
+            jawn_database_identity_mode: 'dedicated',
+          },
+          timeout: 60_000,
+        },
+      );
+      assert.equal(result.stderr, '');
+      return result.stdout;
+    };
+    const owner = async (database: string, relation: string) =>
+      (
+        await superuser(database).query<{ owner: string }>(
+          'SELECT relowner::regrole::text AS owner FROM pg_class WHERE oid = $1::regclass',
+          [relation],
+        )
+      ).rows[0]?.owner;
+    const roles = async () =>
+      (
+        await superuser('postgres').query<{ rolname: string }>(
+          "SELECT rolname FROM pg_roles WHERE rolname IN ('jawn_provisioner', 'jawn_migrator') ORDER BY 1",
+        )
+      ).rows.map(({ rolname }) => rolname);
+
+    try {
+      await mkdir(socket);
+      await execFileAsync(
+        'initdb',
+        ['-D', data, '-A', 'trust', '--no-locale'],
+        { env: toolEnvironment },
+      );
+      await execFileAsync(
+        'pg_ctl',
+        [
+          '-D',
+          data,
+          '-o',
+          `-k ${socket} -p ${port} -h 127.0.0.1`,
+          '-l',
+          path.join(root, 'postgres.log'),
+          '-w',
+          'start',
+        ],
+        { env: toolEnvironment },
+      );
+      started = true;
+      // The hosting provider's part: the non-superuser operator role and the
+      // product database it owns. jawn_qc stands in for another product
+      // database on the same server.
+      await superuser('postgres').query(
+        'CREATE ROLE jawn_iee_admin LOGIN CREATEROLE BYPASSRLS NOSUPERUSER',
+      );
+      await superuser('postgres').query(
+        'CREATE DATABASE jawn_iee OWNER jawn_iee_admin',
+      );
+      await superuser('postgres').query('CREATE DATABASE jawn_qc');
+
+      // First run, before the baseline: creates the bootstrap-only roles.
+      await provision();
+      assert.deepEqual(await roles(), ['jawn_migrator', 'jawn_provisioner']);
+
+      // An existing database: the baseline has run, and the bootstrap-only
+      // roles still own objects and hold privileges here and in jawn_qc.
+      await superuser('jawn_iee').query(`
+        CREATE SCHEMA jawn_iee AUTHORIZATION jawn_iee_migrations;
+        CREATE TABLE jawn_iee.benefit_programs (id integer);
+        ALTER TABLE jawn_iee.benefit_programs OWNER TO jawn_iee_migrations;
+        CREATE TABLE jawn_iee.program_parameters (id integer);
+        ALTER TABLE jawn_iee.program_parameters OWNER TO jawn_migrator;
+        CREATE FUNCTION jawn_iee.app_current_tenant_matches(varchar)
+          RETURNS boolean LANGUAGE sql AS 'SELECT true';
+        ALTER FUNCTION jawn_iee.app_current_tenant_matches(varchar) OWNER TO jawn_provisioner;
+        GRANT SELECT ON jawn_iee.benefit_programs TO jawn_provisioner;
+        ALTER DEFAULT PRIVILEGES FOR ROLE jawn_iee_migrations IN SCHEMA jawn_iee
+          GRANT SELECT ON TABLES TO jawn_migrator;
+      `);
+      await superuser('jawn_qc').query(`
+        CREATE TABLE public.qc_reviews (id integer);
+        ALTER TABLE public.qc_reviews OWNER TO jawn_iee_admin;
+        SET ROLE jawn_iee_admin;
+        GRANT SELECT ON public.qc_reviews TO jawn_migrator;
+        RESET ROLE;
+      `);
+
+      const output = await provision();
+      assert.doesNotMatch(output, /Kept role/);
+      assert.match(
+        output,
+        /Database authority roles provisioned and validated\./,
+      );
+      assert.deepEqual(await roles(), []);
+      assert.equal(
+        await owner('jawn_iee', 'jawn_iee.program_parameters'),
+        'jawn_iee_migrations',
+      );
+      const otherDatabaseGrant = await superuser('jawn_qc').query<{
+        acl: string | null;
+      }>(
+        "SELECT relacl::text AS acl FROM pg_class WHERE oid = 'public.qc_reviews'::regclass",
+      );
+      assert.doesNotMatch(
+        otherDatabaseGrant.rows[0]?.acl ?? '',
+        /jawn_migrator/,
+      );
+      const routine = await superuser('jawn_iee').query<{ owner: string }>(
+        "SELECT proowner::regrole::text AS owner FROM pg_proc WHERE oid = 'jawn_iee.app_current_tenant_matches(varchar)'::regprocedure",
+      );
+      assert.equal(routine.rows[0]?.owner, 'jawn_iee_migrations');
+      // The administrator gave back the privileges it took for the step.
+      const administratorMemberships = await superuser('postgres').query(`
+        SELECT granted.rolname, membership.inherit_option, membership.set_option
+          FROM pg_auth_members membership
+          JOIN pg_roles granted ON granted.oid = membership.roleid
+          JOIN pg_roles member ON member.oid = membership.member
+         WHERE member.rolname = 'jawn_iee_admin'
+           AND (membership.inherit_option OR membership.set_option)
+      `);
+      assert.deepEqual(administratorMemberships.rows, []);
+
+      // A role still granted to another role, and one the administrator did
+      // not create, are kept with a reason and keep what they own.
+      await superuser('postgres').query(`
+        SET ROLE jawn_iee_admin;
+        CREATE ROLE jawn_migrator NOLOGIN NOINHERIT;
+        RESET ROLE;
+        CREATE ROLE jawn_provisioner NOLOGIN NOINHERIT;
+        GRANT jawn_migrator TO jawn_iee_runtime;
+      `);
+      await superuser('jawn_iee').query(
+        'ALTER TABLE jawn_iee.program_parameters OWNER TO jawn_migrator',
+      );
+      const keptOutput = await provision();
+      assert.match(
+        keptOutput,
+        /Kept role jawn_provisioner: this administrator does not hold ADMIN OPTION on it/,
+      );
+      assert.match(
+        keptOutput,
+        /Kept role jawn_migrator: it is still a member of or granted to jawn_iee_runtime\./,
+      );
+      assert.deepEqual(await roles(), ['jawn_migrator', 'jawn_provisioner']);
+      assert.equal(
+        await owner('jawn_iee', 'jawn_iee.program_parameters'),
+        'jawn_migrator',
+      );
+
+      // A grant another role made in another database cannot be revoked by
+      // this administrator, so the role is kept and that database is left
+      // as it was.
+      await superuser('postgres').query(
+        'REVOKE jawn_migrator FROM jawn_iee_runtime',
+      );
+      await superuser('jawn_qc').query(`
+        ALTER TABLE public.qc_reviews OWNER TO ${administrator};
+        GRANT SELECT ON public.qc_reviews TO jawn_migrator;
+      `);
+      const blockedOutput = await provision();
+      assert.match(
+        blockedOutput,
+        /Kept role jawn_migrator: its objects and privileges in database jawn_qc could not be cleared \(1 object or privilege dependencies remain that this administrator cannot hand over or revoke\)/,
+      );
+      assert.deepEqual(await roles(), ['jawn_migrator', 'jawn_provisioner']);
+      assert.equal(
+        await owner('jawn_iee', 'jawn_iee.program_parameters'),
+        'jawn_migrator',
+      );
+
+      // The same in the product database: DROP ROLE fails, the step keeps
+      // the role, undoes its own changes for it, and still completes.
+      await superuser('jawn_qc').query(
+        'REVOKE SELECT ON public.qc_reviews FROM jawn_migrator',
+      );
+      await superuser('jawn_iee').query(`
+        CREATE TABLE jawn_iee.qc_reviews (id integer);
+        GRANT SELECT ON jawn_iee.qc_reviews TO jawn_migrator;
+      `);
+      const productDatabaseOutput = await provision();
+      assert.match(
+        productDatabaseOutput,
+        /Kept role jawn_migrator: it could not be dropped \(role "jawn_migrator" cannot be dropped because some objects depend on it privileges for table jawn_iee\.qc_reviews\)/,
+      );
+      assert.match(
+        productDatabaseOutput,
+        /Database authority roles provisioned and validated\./,
+      );
+      assert.deepEqual(await roles(), ['jawn_migrator', 'jawn_provisioner']);
+      assert.equal(
+        await owner('jawn_iee', 'jawn_iee.program_parameters'),
+        'jawn_migrator',
+      );
+    } finally {
+      try {
+        await Promise.all([...pools.values()].map((pool) => pool.end()));
+      } finally {
+        try {
+          if (started) {
+            await execFileAsync(
+              'pg_ctl',
+              ['-D', data, '-m', 'fast', '-w', 'stop'],
+              { env: toolEnvironment },
+            );
+          }
+        } finally {
+          await rm(root, { recursive: true, force: true });
+        }
+      }
+    }
+  },
+);

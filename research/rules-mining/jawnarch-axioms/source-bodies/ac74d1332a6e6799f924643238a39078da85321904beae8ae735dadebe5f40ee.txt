@@ -1,0 +1,1207 @@
+import { db } from '../../api/db';
+import { benefitPrograms } from '../catalog/benefitPrograms.schema';
+import { getMedicaidLimitsFromParams } from '../../engine/policy/medicaidLimitLookup.service';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { eq } from 'drizzle-orm';
+import { eligibilityEngineFacade } from '../../engine/hybrid/eligibilityEngine/facade';
+import { logger } from '../../api/shared/logger.service';
+import { calculateMagi, type MAGIIncomeComponents } from './calculateMagi';
+import {
+  parseMagiHousehold,
+  type MAGIHouseholdMember,
+} from './magiHouseholdParser.service';
+import {
+  evaluateWithJurisdictionWaiver,
+  type WaiverEligibilityResult,
+} from '../../engine/policy/jurisdictionWaiver.service';
+import { crossEnrollmentTriggerService } from '../../cases/applications/crossEnrollmentTrigger.service';
+import { acaMarketplaceReferrals } from '../../cases/determinations/schema/acaMarketplaceReferral.schema';
+
+/**
+ * Maryland Medicaid Rules Engine
+ *
+ * Implements Maryland's Medicaid eligibility determination with multiple pathways:
+ *
+ * MAGI Pathways (Modified Adjusted Gross Income):
+ * - Adults (19-64): 138% FPL (ACA expansion)
+ * - Children (<19): 322% FPL (includes CHIP)
+ * - Pregnant Women: 264% FPL
+ *
+ * Non-MAGI Pathways:
+ * - SSI Recipients: Automatic eligibility
+ * - Aged/Blind/Disabled (ABD): Asset + income tests
+ *
+ * Maryland is a Medicaid expansion state under the ACA
+ *
+ * Policy References:
+ * - COMAR 10.09.24 (Medicaid Medical Assistance)
+ * - Maryland HealthChoice Manual
+ * - ACA Section 2001, 42 U.S.C. § 1396a
+ */
+
+/** COMAR 10.09.24.04: Medically Needy spenddown ratio — fixed statutory value, not DB-driven */
+const COMAR_MEDICALLY_NEEDY_SPENDDOWN_RATIO = 0.5;
+
+/** COMAR 10.09.24.04: Medically Needy income ceiling multiplier — fixed statutory value, not DB-driven */
+const COMAR_MEDICALLY_NEEDY_CEILING_RATIO = 2;
+
+export interface MedicaidEligibilityInput {
+  // Household Information
+  size: number;
+  age: number;
+  isPregnant?: boolean;
+
+  // Income (in cents)
+  monthlyIncome: number;
+  annualIncome: number;
+
+  // Special Statuses
+  isSSIRecipient?: boolean;
+  isDisabled?: boolean;
+  isBlind?: boolean;
+  isElderly?: boolean; // 65+
+
+  // Assets (for Non-MAGI only, in cents)
+  countableAssets?: number;
+
+  // MAGI-specific
+  magiAdjustments?: number; // Additional MAGI-specific deductions (in cents)
+
+  /**
+   * Pre-computed MAGI income in annual cents, produced by calculateMagi().
+   * When present, applyMAGITest() uses this value directly instead of
+   * deriving a simplified MAGI from monthlyIncome.
+   * When absent, a minimal MAGI = annualIncome − magiAdjustments is used
+   * (legacy path — callers are encouraged to pass magiIncomeCents).
+   *
+   * This field is also forwarded to neuroSymbolicHybridGateway as the
+   * `magiIncomeCents` predicate for Z3 axiom `fr_fed_medicaid_magi_138`.
+   * Passing `grossMonthlyIncomeCents` for MAGI pathways is prohibited.
+   * @unit integer cents (annual)
+   * @see 42 CFR § 435.603; 26 U.S.C. § 36B(d)(2)
+   */
+  magiIncomeCents?: number;
+
+  /**
+   * Structured MAGI income source components per 26 U.S.C. § 36B(d)(2).
+   * When provided, the engine uses these fields to invoke calculateMagi() in-engine
+   * rather than requiring the caller to pre-compute magiIncomeCents.
+   * Priority: magiIncomeCents > magiComponents > annualIncome fallback.
+   * All monetary values are integer cents (annual unless noted).
+   * @see MAGIIncomeComponents for field definitions
+   */
+  magiComponents?: MAGIIncomeComponents;
+
+  /**
+   * Household member array for 42 CFR § 435.603(f) composition parsing.
+   * When provided, parseMagiHousehold() derives adjustedHouseholdSize from
+   * the member graph (tax filing units, spouses, dependents, pregnancy)
+   * instead of using the bare `size` integer.
+   */
+  members?: MAGIHouseholdMember[];
+
+  /**
+   * ID of the applicant within `members` array.  When provided, the
+   * parseMagiHousehold() composition for this member is selected for the
+   * income test.  Defaults to maxAdjustedHouseholdSize when absent.
+   */
+  applicantId?: number;
+
+  /**
+   * USPS two-letter state code (e.g. "CA", "MD").
+   * When provided, used directly for State Waiver Engine routing (BC-03 Gap #3).
+   * When absent and caseId is provided, resolved from the cases table before
+   * waiver evaluation — never silently defaulted to 'US' unless the DB
+   * explicitly returns null for this case's jurisdictionCode.
+   * @see 42 U.S.C. § 1315; 42 U.S.C. § 1396a(e)(14)(A)
+   */
+  jurisdictionCode?: string;
+
+  /**
+   * Primary key of the associated case in the cases table.
+   * Used for DB-based jurisdictionCode resolution when jurisdictionCode is not explicit.
+   * Ignored when jurisdictionCode is already provided.
+   */
+  caseId?: number;
+}
+
+export interface MedicaidHybridVerificationContext {
+  z3SolverRunId?: string;
+  neuralConfidence?: number;
+  ontologyTermsMatched?: string[];
+  unsatCore?: string[];
+  statutoryCitations?: string[];
+  verificationStatus?: 'verified' | 'unverified' | 'conflict' | 'error';
+  grade6Explanation?: string;
+  auditLogId?: string;
+}
+
+export interface MedicaidEligibilityResult {
+  isEligible: boolean;
+  category: string; // MAGI_ADULT, MAGI_CHILD, MAGI_PREGNANT, SSI, ABD
+  categoryName: string;
+  pathway: 'MAGI' | 'Non-MAGI';
+  dataSource: 'database';
+
+  incomeTest: {
+    passed: boolean;
+    testType: 'MAGI' | 'Non-MAGI' | 'SSI_Automatic';
+    monthlyIncome: number;
+    annualIncome: number;
+    incomeLimit: number;
+    percentOfFPL: number;
+  };
+
+  assetTest?: {
+    passed: boolean;
+    countableAssets: number;
+    assetLimit: number;
+  };
+
+  coverageType: 'Full Medicaid' | 'CHIP' | 'Medically Needy' | null;
+  hasSpenddown: boolean;
+  spenddownAmount?: number;
+
+  reason?: string;
+  ineligibilityReasons?: string[];
+
+  /**
+   * When true, this determination was flipped from ineligible to eligible by
+   * a CMS-approved state waiver (category ends in `_WAIVER`).  The case must
+   * pass through `pending_hitl_review` before reaching `approved`.
+   * Waivers expand eligibility but do NOT expand automation authority.
+   * APA § 554; 42 U.S.C. § 1315; 42 U.S.C. § 1396a(e)(14)(A).
+   */
+  requiresHitlReview?: boolean;
+
+  /** Human-readable reason surfaced in the HITL queue for waiver-flipped records. */
+  hitlReason?: string;
+
+  /**
+   * Machine-readable denial code for pipeline routing.
+   * Set to 'INCOME_EXCEEDS_MEDICAID_LIMIT' when MAGI_ADULT income exceeds the
+   * Medicaid expansion threshold AND the Medically Needy ceiling — the applicant
+   * may qualify for ACA marketplace subsidies (26 U.S.C. § 36B PTC band).
+   * Used by the cross-enrollment trigger wiring (42 CFR § 435.1200).
+   */
+  denialCode?: 'INCOME_EXCEEDS_MEDICAID_LIMIT';
+
+  calculationBreakdown: string[];
+  policyCitations: string[];
+  hybridVerification?: MedicaidHybridVerificationContext;
+}
+
+interface IncomeLimitData {
+  category: string;
+  householdSize: number;
+  percentOfFPL: number;
+  monthlyIncomeLimit: number;
+  annualIncomeLimit: number | null;
+  isActive: boolean;
+}
+
+class MedicaidRulesEngine {
+  /**
+   * Load income limit from database — fail-closed if DB unavailable.
+   * Per 42 CFR § 435.907 — income limits must come from certified DB config.
+   */
+  private async loadIncomeLimit(
+    categoryCode: string,
+    householdSize: number,
+  ): Promise<{ data: IncomeLimitData; dataSource: 'database' }> {
+    try {
+      // Migrated from medicaid_income_limits to program_parameters (Task #11800)
+      const medRow = await getMedicaidLimitsFromParams(
+        categoryCode,
+        householdSize,
+      );
+
+      if (medRow) {
+        logger.info('[MedicaidRulesEngine] Income limit loaded from database', {
+          category: categoryCode,
+          householdSize,
+          percentOfFPL: medRow.percentOfFPL,
+          service: 'MedicaidRulesEngine',
+        });
+        return {
+          data: {
+            category: medRow.category,
+            householdSize: medRow.householdSize,
+            percentOfFPL: medRow.percentOfFPL,
+            monthlyIncomeLimit: medRow.monthlyIncomeLimitCents,
+            annualIncomeLimit: medRow.annualIncomeLimitCents ?? null,
+            isActive: true,
+          },
+          dataSource: 'database',
+        };
+      }
+
+      this.buildFailClosedIncomeLimit(categoryCode, householdSize);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.startsWith('DATABASE_CONFIG_ERROR')
+      )
+        throw error;
+      throw new Error(
+        `DATABASE_UNAVAILABLE: Medicaid income limit DB query failed for category=${categoryCode} ` +
+          `householdSize=${householdSize} — manualReviewRequired. (42 CFR § 435.907). ` +
+          `Cause: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    this.buildFailClosedIncomeLimit(categoryCode, householdSize);
+  }
+
+  /**
+   * Build a fail-closed income limit error when database is unavailable.
+   * Per 42 CFR § 435.907 — Medicaid income limits MUST come from federally-certified DB config.
+   * Serving hardcoded FPL percentages on DB failure violates CMS certification requirements.
+   */
+  private buildFailClosedIncomeLimit(
+    categoryCode: string,
+    householdSize: number,
+  ): never {
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: No active Medicaid income limit found for category=${categoryCode} ` +
+        `householdSize=${householdSize}. Seed medicaid_income_limits table. (42 CFR § 435.907) — manualReviewRequired`,
+    );
+  }
+
+  /**
+   * Load asset limit from database — fail-closed if DB unavailable.
+   * Per 42 CFR § 435.601 — asset limit must come from certified DB config, not hardcoded constants.
+   */
+  private async loadAssetLimit(_householdSize: number): Promise<never> {
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: medicaid_income_limits does not store asset limit data — ` +
+        `a dedicated Medicaid ABD asset limit table or column must be seeded and queried here. ` +
+        `(42 CFR § 435.601) — manualReviewRequired`,
+    );
+  }
+
+  /**
+   * Calculate Medicaid eligibility for Maryland
+   *
+   * NOTE: benefit guardrail cross-validation is performed at the HybridGateway level.
+   * All eligibility determinations routed through hybridGateway.verifyEligibility() are automatically
+   * cross-validated. Direct callers of this engine should route through the gateway for guardrail protection.
+   */
+  async calculateEligibility(
+    input: MedicaidEligibilityInput,
+  ): Promise<MedicaidEligibilityResult> {
+    const breakdown: string[] = [];
+    const citations: string[] = [];
+    const dataSource = 'database' as const;
+
+    let medicaidProgram: Awaited<
+      ReturnType<typeof db.query.benefitPrograms.findFirst>
+    > = undefined;
+    try {
+      medicaidProgram = await db.query.benefitPrograms.findFirst({
+        where: eq(benefitPrograms.code, 'MEDICAID'),
+      });
+    } catch (error) {
+      logger.error(
+        '[MedicaidRulesEngine] DB query failed — manualReviewRequired',
+        {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          service: 'MedicaidRulesEngine',
+        },
+      );
+      throw new Error(
+        `DATABASE_UNAVAILABLE: Medicaid program DB query failed — manualReviewRequired. ` +
+          `(COMAR 10.09.24; 42 CFR § 435.601). Cause: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    if (!medicaidProgram) {
+      throw new Error(
+        'DATABASE_CONFIG_ERROR: Medicaid program record not found in benefit_programs table. ' +
+          "Seed benefit_programs with code='MEDICAID'. " +
+          '(COMAR 10.09.24; 42 U.S.C. § 1396a) — manualReviewRequired',
+      );
+    }
+
+    // ── State Waiver Engine — jurisdictionCode resolution (BC-03 Gap #3) ────────────
+    // Mandate: if jurisdictionCode is not explicit AND a caseId is provided, resolve
+    // jurisdictionCode from the cases table. Do NOT default to 'US' unless the DB
+    // explicitly returns null for the case's jurisdictionCode field.
+    // If the DB query throws, re-throw (fail-closed).
+    // Ref: 42 U.S.C. § 1315; 42 U.S.C. § 1396a(e)(14)(A); 42 CFR § 430.25
+    let resolvedStateCode: string | undefined = input.jurisdictionCode;
+    if (!resolvedStateCode && input.caseId != null) {
+      try {
+        const [caseRow] = await db
+          .select({ jurisdictionCode: cases.jurisdictionCode })
+          .from(cases)
+          .where(eq(cases.id, input.caseId))
+          .limit(1);
+        resolvedStateCode =
+          (caseRow?.jurisdictionCode as string | undefined | null) ?? undefined;
+      } catch (err) {
+        const cause = err instanceof Error ? err.message : String(err);
+        logger.error(
+          '[MedicaidRulesEngine] DB error resolving jurisdictionCode from cases table',
+          {
+            caseId: input.caseId,
+            cause,
+          },
+        );
+        throw new Error(
+          `DB_ERROR: Could not resolve jurisdictionCode for caseId=${input.caseId} — ` +
+            `waiver evaluation requires state data. Cause: ${cause}`,
+        );
+      }
+    }
+    // Fall back to 'US' (federal floor) only when DB explicitly has no jurisdictionCode for this case
+    const effectiveStateCode: string = resolvedStateCode ?? 'US';
+
+    breakdown.push(`Maryland Medicaid Eligibility Determination`);
+    breakdown.push(`Household Size: ${input.size}, Age: ${input.age}`);
+
+    const category = this.determineCategory(input);
+    breakdown.push(
+      `Eligibility Category: ${category.categoryName} (${category.pathway})`,
+    );
+    citations.push(`COMAR 10.09.24 - Maryland Medicaid Medical Assistance`);
+
+    if (input.isSSIRecipient) {
+      breakdown.push(`✓ SSI recipient - AUTOMATIC ELIGIBILITY`);
+      citations.push(
+        `42 U.S.C. § 1396a(a)(10)(A)(i)(II) - SSI recipients automatically eligible`,
+      );
+
+      return {
+        isEligible: true,
+        category: 'SSI',
+        categoryName: 'SSI Recipients',
+        pathway: 'Non-MAGI',
+        dataSource,
+        incomeTest: {
+          passed: true,
+          testType: 'SSI_Automatic',
+          monthlyIncome: input.monthlyIncome,
+          annualIncome: input.annualIncome,
+          incomeLimit: 0, // N/A for SSI
+          percentOfFPL: 0,
+        },
+        coverageType: 'Full Medicaid',
+        hasSpenddown: false,
+        calculationBreakdown: breakdown,
+        policyCitations: citations,
+      };
+    }
+
+    let primaryResult: MedicaidEligibilityResult;
+    if (category.pathway === 'MAGI') {
+      primaryResult = await this.applyMAGITest(
+        input,
+        category,
+        breakdown,
+        citations,
+        dataSource,
+      );
+    } else {
+      primaryResult = await this.applyNonMAGITest(
+        input,
+        category,
+        breakdown,
+        citations,
+        dataSource,
+      );
+    }
+
+    // ── Jurisdiction Waiver Engine override (BC-03 Gap #3) ────────────────────
+    // Only MAGI denials are eligible for a waiver override per 42 CFR § 435.603(b)(3).
+    // Non-MAGI (ABD/SSI) and MAGI approvals pass through evaluateWithJurisdictionWaiver()
+    // unchanged — the service enforces this gate internally.
+    // Re-invoke calculateMagi() here (pure function, idempotent) to extract
+    // magiAnnualCents + fplAnnualCents without touching applyMAGITest() internals.
+    const legacyAGICents = Math.max(
+      0,
+      input.annualIncome -
+        (input.magiAdjustments != null ? input.magiAdjustments * 12 : 0),
+    );
+    const waiverMagiComponents: MAGIIncomeComponents = input.magiComponents ?? {
+      adjustedGrossIncomeCents: input.magiIncomeCents ?? legacyAGICents,
+    };
+    const waiverMagiContext = calculateMagi(
+      waiverMagiComponents,
+      category.adjustedHouseholdSize,
+      effectiveStateCode,
+    );
+
+    const finalResult = await evaluateWithJurisdictionWaiver(
+      primaryResult as WaiverEligibilityResult,
+      {
+        magiAnnualCents: waiverMagiContext.magiAnnualCents,
+        fplAnnualCents: waiverMagiContext.fplAnnualCents,
+      },
+      effectiveStateCode,
+    );
+
+    // ── ACA Marketplace Cross-Enrollment Trigger — 42 CFR § 435.1200 ────────────
+    // When Medicaid denies due to income exceeding the expansion threshold AND the
+    // Medically Needy ceiling (INCOME_EXCEEDS_MEDICAID_LIMIT), trigger cross-
+    // enrollment evaluation and insert a PENDING_CONSENT ACA marketplace referral.
+    // This is the "no wrong door" mandate: the agency must assess marketplace
+    // eligibility and notify the applicant, then obtain consent before transferring.
+    //
+    // Only fires when a real caseId is present — prevents side effects from pure
+    // rules-engine test invocations (unit tests, screener calls without a caseId).
+    const typedFinalResult = finalResult as MedicaidEligibilityResult;
+
+    // ── Waiver HITL routing (Task #2174 Gap #2) ─────────────────────────────
+    // When a Section 1115 or 1902(e)(14)(A) waiver flips a MAGI denial to
+    // isEligible=true, the resulting category ends in '_WAIVER'.  Waivers
+    // expand eligibility but do NOT expand automation authority — the
+    // determination must go to `pending_hitl_review` before any approval.
+    //
+    // We annotate the result here; callers that have a caseId also receive a
+    // fire-and-forget case status update.  The eligibility worker confirms before the
+    // case can reach `approved`.
+    //
+    // Statutory authority:
+    //   42 U.S.C. § 1315 — Section 1115 waivers require CMS approval + state oversight
+    //   42 U.S.C. § 1396a(e)(14)(A) — MAGI modification waivers
+    //   APA § 554 — human decision-maker required for benefit determinations
+    if (
+      typedFinalResult.isEligible &&
+      typedFinalResult.category.endsWith('_WAIVER')
+    ) {
+      typedFinalResult.requiresHitlReview = true;
+      typedFinalResult.hitlReason =
+        `Waiver-expanded eligibility (${typedFinalResult.category}) requires eligibility worker ` +
+        `confirmation before approval. APA § 554; 42 U.S.C. § 1315.`;
+
+      if (input.caseId != null) {
+        const { caseLifecycleService } =
+          await import('../../cases/determinations/caseLifecycle.service');
+
+        // Fire-and-forget: route case to pending_hitl_review through the
+        // controlled-amendment path so the DB status write is authorized and
+        // an immutable amendment record is appended.
+        void (async () => {
+          try {
+            await caseLifecycleService.amendStatus(
+              input.caseId!,
+              'pending_hitl_review',
+              {
+                actorId: 'system:medicaid-rules-engine',
+                reason:
+                  'Waiver-flipped case routed to HITL review (APA § 554; 42 U.S.C. § 1315)',
+                // System rules-engine routing; no actor tenant context in scope.
+                tenantId: null,
+              },
+            );
+            logger.info(
+              '[MedicaidRulesEngine] Waiver-flipped case routed to pending_hitl_review',
+              {
+                caseId: input.caseId,
+                category: typedFinalResult.category,
+                citation: 'APA § 554; 42 U.S.C. § 1315',
+              },
+            );
+          } catch (hitlErr) {
+            logger.error(
+              '[MedicaidRulesEngine] Failed to route waiver-flipped case to HITL (non-fatal)',
+              {
+                caseId: input.caseId,
+                error:
+                  hitlErr instanceof Error ? hitlErr.message : String(hitlErr),
+              },
+            );
+          }
+        })();
+      }
+    }
+
+    if (
+      !typedFinalResult.isEligible &&
+      typedFinalResult.denialCode === 'INCOME_EXCEEDS_MEDICAID_LIMIT' &&
+      input.caseId != null
+    ) {
+      // Fire-and-forget: trigger evaluation must not delay the rules engine response.
+      // Failures are logged but not propagated to the caller.
+      void (async () => {
+        try {
+          const trigger =
+            await crossEnrollmentTriggerService.triggerCrossEnrollmentEvaluation(
+              input.caseId!,
+              'system',
+              'system',
+              'manual',
+            );
+          logger.info(
+            '[MedicaidRulesEngine] ACA cross-enrollment trigger created',
+            {
+              caseId: input.caseId,
+              triggerId: trigger.triggerRecordId,
+              citation:
+                '42 CFR § 435.1200 — No wrong door cross-enrollment mandate',
+            },
+          );
+
+          if (trigger.marketplaceResult.marketplaceEligible) {
+            // Insert PENDING_CONSENT ACA marketplace referral
+            const [insertedReferral] = await db
+              .insert(acaMarketplaceReferrals)
+              .values({
+                crossEnrollmentTriggerId: trigger.triggerRecordId,
+                caseId: input.caseId!,
+                status: 'pending_consent',
+                referralPayload: {
+                  denialCode: 'INCOME_EXCEEDS_MEDICAID_LIMIT',
+                  magiAnnualCents: waiverMagiContext.magiAnnualCents,
+                  percentOfFpl:
+                    (waiverMagiContext.magiAnnualCents /
+                      (waiverMagiContext.fplAnnualCents || 1)) *
+                    100,
+                  triggeredBy: 'medicaid_rules_engine',
+                  citation:
+                    '42 CFR § 435.1200(e) — consent required before marketplace transfer',
+                },
+              })
+              .returning({ id: acaMarketplaceReferrals.id });
+
+            logger.info(
+              '[MedicaidRulesEngine] ACA marketplace referral inserted (PENDING_CONSENT)',
+              {
+                caseId: input.caseId,
+                triggerId: trigger.triggerRecordId,
+                referralId: insertedReferral?.id,
+                citation:
+                  '42 CFR § 435.1200(e) — consent gate; 45 CFR § 155.302(b) — referral pathway',
+              },
+            );
+
+            // Pre-compute APTC estimate so the consent banner renders instantly.
+            // Fire-and-forget: failures are logged but must not delay referral creation.
+            if (insertedReferral?.id) {
+              const referralId = insertedReferral.id;
+              const caseId = input.caseId!;
+              import('../aca/acaReferralSweep.service')
+                .then(({ computeAptcEstimateForCase }) =>
+                  computeAptcEstimateForCase(referralId, caseId, 'system'),
+                )
+                .then((estimate) => {
+                  logger.info(
+                    '[MedicaidRulesEngine] APTC estimate pre-computed for referral',
+                    {
+                      referralId,
+                      caseId,
+                      estimatedMonthlyAptcCents:
+                        estimate.estimatedMonthlyAptcCents,
+                      aptcAvailable: estimate.aptcAvailable,
+                      citation:
+                        '42 CFR § 155.310(b) — APTC notice before marketplace transfer',
+                    },
+                  );
+                })
+                .catch((aptcErr) => {
+                  logger.error(
+                    '[MedicaidRulesEngine] APTC pre-computation failed (non-fatal)',
+                    {
+                      referralId,
+                      caseId,
+                      error:
+                        aptcErr instanceof Error
+                          ? aptcErr.message
+                          : String(aptcErr),
+                    },
+                  );
+                });
+            }
+
+            // Generate applicant inbox notice for the consent request (non-blocking).
+            const { generateAcaReferralNotice, denialCodeToReason } =
+              await import('../../communications/notices/acaReferralNotices.service');
+            generateAcaReferralNotice(input.caseId!, 'PENDING_CONSENT').catch(
+              (noticeErr) => {
+                logger.error(
+                  '[MedicaidRulesEngine] ACA_TRANSFER PENDING_CONSENT notice failed (non-fatal)',
+                  {
+                    caseId: input.caseId,
+                    error:
+                      noticeErr instanceof Error
+                        ? noticeErr.message
+                        : String(noticeErr),
+                  },
+                );
+              },
+            );
+
+            // ── CMS Account Transfer (AT) — 42 CFR § 435.1200(f) ──────────────
+            // In parallel with the consent-gate referral, queue the AT payload
+            // for transmission to CMS FFM.  The AT is the electronic account
+            // transfer required by federal mandate.  It is queued here (at_pending)
+            // and the acaReferralSweep.runAtPendingTransmissionSweep() processes it.
+            const { generateAtPayload } =
+              await import('../../integrations/state/accountTransfer.service');
+            const atPayload = generateAtPayload({
+              caseId: input.caseId!,
+              jurisdictionCode: effectiveStateCode,
+              magiAnnualCents: waiverMagiContext.magiAnnualCents,
+              percentOfFpl:
+                (waiverMagiContext.magiAnnualCents /
+                  (waiverMagiContext.fplAnnualCents || 1)) *
+                100,
+              householdSize:
+                input.members != null
+                  ? Math.max(
+                      ...parseMagiHousehold(input.members).compositions.map(
+                        (c) => c.adjustedHouseholdSize,
+                      ),
+                    )
+                  : input.size,
+              denialCode: 'INCOME_EXCEEDS_MEDICAID_LIMIT',
+            });
+
+            const atReferralResult = await db
+              .insert(acaMarketplaceReferrals)
+              .values({
+                crossEnrollmentTriggerId: trigger.triggerRecordId,
+                caseId: input.caseId!,
+                status: 'at_pending',
+                referralPayload: {
+                  ...atPayload,
+                  triggeredBy: 'medicaid_rules_engine',
+                  citation:
+                    '42 CFR § 435.1200(f) — electronic account transfer mandate',
+                },
+              })
+              .returning({ id: acaMarketplaceReferrals.id });
+
+            logger.info(
+              '[MedicaidRulesEngine] AT payload queued (at_pending)',
+              {
+                caseId: input.caseId,
+                triggerId: trigger.triggerRecordId,
+                atReferralId: atReferralResult[0]?.id,
+                transferId: atPayload.transferId,
+                citation:
+                  '42 CFR § 435.1200(f) — electronic account transfer to Exchange; 45 CFR § 155.302(b)',
+              },
+            );
+
+            generateAcaReferralNotice(input.caseId!, 'AT_QUEUED', {
+              denialReason: denialCodeToReason(typedFinalResult.denialCode),
+              referralDate: new Date().toISOString().split('T')[0],
+            }).catch((noticeErr) => {
+              logger.error(
+                '[MedicaidRulesEngine] ACA_TRANSFER AT_QUEUED notice failed (non-fatal)',
+                {
+                  caseId: input.caseId,
+                  error:
+                    noticeErr instanceof Error
+                      ? noticeErr.message
+                      : String(noticeErr),
+                },
+              );
+            });
+          }
+        } catch (err) {
+          logger.error(
+            '[MedicaidRulesEngine] ACA cross-enrollment trigger failed (non-fatal)',
+            {
+              caseId: input.caseId,
+              error: err instanceof Error ? err.message : String(err),
+              citation:
+                '42 CFR § 435.1200 — requires manual follow-up if automated trigger fails',
+            },
+          );
+        }
+      })();
+    }
+
+    return typedFinalResult;
+  }
+
+  /**
+   * Determine which Medicaid category applies (in priority order)
+   *
+   * IMPORTANT: Pregnancy household size adjustment
+   * Medicaid counts a pregnant woman as herself + number of unborn children
+   * For simplicity, we add 1 to household size for pregnant applicants
+   */
+  private determineCategory(input: MedicaidEligibilityInput): {
+    code: string;
+    categoryName: string;
+    pathway: 'MAGI' | 'Non-MAGI';
+    percentOfFPL: number;
+    adjustedHouseholdSize: number; // Adjusted for pregnancy
+  } {
+    // 42 CFR § 435.603(f): prefer parseMagiHousehold() when member graph is available.
+    // Falls back to bare `size` + pregnancy +1 when `members` is absent (legacy callers).
+    let adjustedHouseholdSize: number;
+    if (input.members && input.members.length > 0) {
+      const parseResult = parseMagiHousehold(input.members);
+      if (input.applicantId != null) {
+        const comp = parseResult.compositions.find(
+          (c) => c.memberId === input.applicantId,
+        );
+        adjustedHouseholdSize = comp
+          ? comp.adjustedHouseholdSize
+          : parseResult.maxAdjustedHouseholdSize;
+      } else {
+        adjustedHouseholdSize = parseResult.maxAdjustedHouseholdSize;
+      }
+    } else {
+      adjustedHouseholdSize = input.isPregnant ? input.size + 1 : input.size;
+    }
+
+    if (input.isSSIRecipient) {
+      return {
+        code: 'SSI',
+        categoryName: 'SSI Recipients',
+        pathway: 'Non-MAGI',
+        percentOfFPL: 0,
+        adjustedHouseholdSize,
+      };
+    }
+
+    if (input.isElderly || input.isDisabled || input.isBlind) {
+      return {
+        code: 'ABD',
+        categoryName: 'Aged, Blind, or Disabled',
+        pathway: 'Non-MAGI',
+        percentOfFPL: 0,
+        adjustedHouseholdSize,
+      };
+    }
+
+    if (input.isPregnant) {
+      return {
+        code: 'MAGI_PREGNANT',
+        categoryName: 'Pregnant Women',
+        pathway: 'MAGI',
+        percentOfFPL: 0,
+        adjustedHouseholdSize,
+      };
+    }
+
+    if (input.age < 19) {
+      return {
+        code: 'MAGI_CHILD',
+        categoryName: 'Children',
+        pathway: 'MAGI',
+        percentOfFPL: 0,
+        adjustedHouseholdSize,
+      };
+    }
+
+    return {
+      code: 'MAGI_ADULT',
+      categoryName: 'Adults',
+      pathway: 'MAGI',
+      percentOfFPL: 0,
+      adjustedHouseholdSize,
+    };
+  }
+
+  /**
+   * Apply MAGI (Modified Adjusted Gross Income) eligibility test
+   */
+  private async applyMAGITest(
+    input: MedicaidEligibilityInput,
+    category: {
+      code: string;
+      categoryName: string;
+      pathway: 'MAGI' | 'Non-MAGI';
+      percentOfFPL: number;
+      adjustedHouseholdSize: number;
+    },
+    breakdown: string[],
+    citations: string[],
+    _parentDataSource: 'database',
+  ): Promise<MedicaidEligibilityResult> {
+    const dbCategoryCode = category.code.toLowerCase().replace('magi_', '');
+    const { data: incomeLimit, dataSource: _incomeLimitSource } =
+      await this.loadIncomeLimit(
+        dbCategoryCode,
+        category.adjustedHouseholdSize,
+      );
+
+    const dataSource = 'database' as const;
+
+    // ── MAGI computation per 42 CFR § 435.603 and 26 U.S.C. § 36B(d)(2) ──────
+    // When the caller provides magiIncomeCents (annual, pre-computed via calculateMagi()),
+    // use it directly — this is the authoritative path.
+    // Legacy path: derive from monthlyIncome − magiAdjustments (monthly cents) and
+    // project to annual. Callers are encouraged to pre-compute and pass magiIncomeCents.
+    let magiAnnualCents: number;
+    let magiMonthlyCents: number;
+    let percentOfFPL: number;
+    // isEligibleAt138Pct from calculateMagi() is the decisive pass/fail — it applies the
+    // ACA 5% FPL disregard (42 CFR § 435.603(d)(3)) before the threshold comparison.
+    // Using the DB monthlyIncomeLimit alone OMITS the 5% disregard; do not use it as the
+    // sole determinant.
+    let magiIsEligibleAt138Pct: boolean;
+
+    if (input.magiIncomeCents != null) {
+      // Authoritative path — magiIncomeCents is annual, pre-computed by the caller via
+      // calculateMagi().  Run through calculateMagi() once more to obtain the effective
+      // 143% threshold (138% + 5% disregard) and isEligibleAt138Pct.
+      magiAnnualCents = input.magiIncomeCents;
+      const authResult = calculateMagi(
+        { adjustedGrossIncomeCents: magiAnnualCents },
+        category.adjustedHouseholdSize,
+      );
+      magiMonthlyCents = authResult.magiMonthlyCents;
+      percentOfFPL = authResult.percentOfFPL;
+      magiIsEligibleAt138Pct = authResult.isEligibleAt138Pct;
+
+      breakdown.push(
+        `MAGI (annual, 42 CFR § 435.603): $${(magiAnnualCents / 100).toFixed(2)}`,
+      );
+      breakdown.push(`MAGI (monthly): $${(magiMonthlyCents / 100).toFixed(2)}`);
+      breakdown.push(
+        `Effective threshold (138% + 5% disregard per 42 CFR § 435.603(d)(3)): $${(authResult.effectiveLimitAnnualCents / 100).toFixed(2)}/year`,
+      );
+      breakdown.push(`Citation: 26 U.S.C. § 36B(d)(2); 42 CFR § 435.603`);
+    } else {
+      // Structured-source path / legacy path — compute MAGI via calculateMagi().
+      // Priority: input.magiComponents (structured source fields per 26 U.S.C. § 36B(d)(2))
+      //   > derive from input.annualIncome − magiAdjustments (legacy scalar callers).
+      // Raw gross annualization (monthlyIncome * 12) is PROHIBITED for MAGI.
+      const legacyAGICents = Math.max(
+        0,
+        input.annualIncome -
+          (input.magiAdjustments != null ? input.magiAdjustments * 12 : 0),
+      );
+      const resolvedComponents: MAGIIncomeComponents = input.magiComponents ?? {
+        adjustedGrossIncomeCents: legacyAGICents,
+      };
+      const magiResult = calculateMagi(
+        resolvedComponents,
+        category.adjustedHouseholdSize,
+      );
+      magiAnnualCents = magiResult.magiAnnualCents;
+      magiMonthlyCents = magiResult.magiMonthlyCents;
+      percentOfFPL = magiResult.percentOfFPL;
+      magiIsEligibleAt138Pct = magiResult.isEligibleAt138Pct;
+
+      breakdown.push(
+        `Monthly Income: $${(input.monthlyIncome / 100).toFixed(2)}`,
+      );
+      if (input.magiAdjustments) {
+        breakdown.push(
+          `MAGI Adjustments: -$${(input.magiAdjustments / 100).toFixed(2)}/month (net AGI reduced)`,
+        );
+      }
+      breakdown.push(
+        `MAGI (annual, 42 CFR § 435.603): $${(magiAnnualCents / 100).toFixed(2)}`,
+      );
+      breakdown.push(`MAGI (monthly): $${(magiMonthlyCents / 100).toFixed(2)}`);
+      breakdown.push(
+        `Effective threshold (138% + 5% disregard): $${(magiResult.effectiveLimitAnnualCents / 100).toFixed(2)}/year`,
+      );
+      breakdown.push(
+        `Annual projection per 26 U.S.C. § 36B(d)(2)(B); 5% disregard per 42 CFR § 435.603(d)(3)`,
+      );
+    }
+
+    const magi = magiMonthlyCents;
+    breakdown.push(
+      `Income Limit (DB): ${incomeLimit.percentOfFPL}% FPL = $${(incomeLimit.monthlyIncomeLimit / 100).toFixed(2)}/month`,
+    );
+    breakdown.push(`Household is at ${percentOfFPL}% of Federal Poverty Level`);
+
+    // Category-specific income decisioning per 42 CFR § 435.603:
+    // - MAGI_ADULT: ACA expansion threshold is 138% FPL + mandatory 5% disregard
+    //   (42 CFR § 435.603(d)(3)). calculateMagi().isEligibleAt138Pct applies the
+    //   disregard before comparison — this is the sole authoritative gate.
+    // - MAGI_CHILD / MAGI_PREGNANT: State-configured category limits exceed 138%
+    //   (e.g., children up to 322% FPL for CHIP; pregnant up to 200%+ FPL).
+    //   Using isEligibleAt138Pct here would hard-wire a 143% ceiling and make CHIP
+    //   permanently unreachable. Compare monthly MAGI against the DB-configured
+    //   category-specific monthlyIncomeLimit (which is the authoritative threshold).
+    const incomePassed =
+      category.code === 'MAGI_ADULT'
+        ? magiIsEligibleAt138Pct
+        : magi <= incomeLimit.monthlyIncomeLimit;
+
+    if (incomePassed) {
+      breakdown.push(`✓ Income test PASSED`);
+
+      let coverageType: 'Full Medicaid' | 'CHIP' | 'Medically Needy' =
+        'Full Medicaid';
+      if (category.code === 'MAGI_CHILD' && percentOfFPL > 200) {
+        coverageType = 'CHIP'; // Children >200% FPL typically get CHIP
+        breakdown.push(`Coverage: Children's Health Insurance Program (CHIP)`);
+      } else {
+        breakdown.push(`Coverage: Full Medicaid`);
+      }
+
+      citations.push(
+        `ACA Section 2001 - Medicaid expansion to ${incomeLimit.percentOfFPL}% FPL`,
+      );
+      citations.push(
+        `Maryland HealthChoice Manual - MAGI methodology for ${category.categoryName.toLowerCase()}`,
+      );
+
+      return {
+        isEligible: true,
+        category: category.code,
+        categoryName: category.categoryName,
+        pathway: 'MAGI',
+        dataSource,
+        incomeTest: {
+          passed: true,
+          testType: 'MAGI',
+          monthlyIncome: input.monthlyIncome,
+          annualIncome: input.annualIncome,
+          incomeLimit: incomeLimit.monthlyIncomeLimit,
+          percentOfFPL,
+        },
+        coverageType,
+        hasSpenddown: false,
+        calculationBreakdown: breakdown,
+        policyCitations: citations,
+      };
+    } else {
+      breakdown.push(`✗ Income test FAILED`);
+      const excessIncome = magi - incomeLimit.monthlyIncomeLimit;
+      breakdown.push(
+        `Excess Income: $${(excessIncome / 100).toFixed(2)}/month`,
+      );
+
+      const _medicallyNeedyLimit = Math.round(
+        incomeLimit.monthlyIncomeLimit * COMAR_MEDICALLY_NEEDY_SPENDDOWN_RATIO,
+      );
+      if (
+        magi <=
+        incomeLimit.monthlyIncomeLimit * COMAR_MEDICALLY_NEEDY_CEILING_RATIO
+      ) {
+        breakdown.push(`May qualify for Medically Needy with spenddown`);
+        breakdown.push(
+          `Spenddown Amount: $${(excessIncome / 100).toFixed(2)}/month`,
+        );
+
+        citations.push(
+          `COMAR 10.09.24.04 - Medically Needy Program with spenddown`,
+        );
+
+        return {
+          isEligible: true,
+          category: category.code,
+          categoryName: category.categoryName + ' (Medically Needy)',
+          pathway: 'MAGI',
+          dataSource,
+          incomeTest: {
+            passed: false,
+            testType: 'MAGI',
+            monthlyIncome: input.monthlyIncome,
+            annualIncome: input.annualIncome,
+            incomeLimit: incomeLimit.monthlyIncomeLimit,
+            percentOfFPL,
+          },
+          coverageType: 'Medically Needy',
+          hasSpenddown: true,
+          spenddownAmount: excessIncome,
+          calculationBreakdown: breakdown,
+          policyCitations: citations,
+        };
+      }
+
+      breakdown.push(
+        `Cross-enrollment screening required per 42 CFR § 435.1200 — income may qualify for ACA marketplace subsidies (26 U.S.C. § 36B)`,
+      );
+      citations.push(
+        `42 CFR § 435.1200 — No wrong door: cross-enrollment evaluation required on Medicaid denial`,
+      );
+
+      return {
+        isEligible: false,
+        category: category.code,
+        categoryName: category.categoryName,
+        pathway: 'MAGI',
+        dataSource,
+        incomeTest: {
+          passed: false,
+          testType: 'MAGI',
+          monthlyIncome: input.monthlyIncome,
+          annualIncome: input.annualIncome,
+          incomeLimit: incomeLimit.monthlyIncomeLimit,
+          percentOfFPL,
+        },
+        coverageType: null,
+        hasSpenddown: false,
+        reason: `Income $${(magi / 100).toFixed(2)} exceeds ${incomeLimit.percentOfFPL}% FPL limit of $${(incomeLimit.monthlyIncomeLimit / 100).toFixed(2)}`,
+        ineligibilityReasons: [
+          `Income exceeds ${incomeLimit.percentOfFPL}% FPL limit`,
+          `Too high for Medically Needy spenddown eligibility`,
+        ],
+        denialCode: 'INCOME_EXCEEDS_MEDICAID_LIMIT',
+        calculationBreakdown: breakdown,
+        policyCitations: citations,
+      };
+    }
+  }
+
+  /**
+   * Apply Non-MAGI eligibility test (for Aged, Blind, Disabled)
+   */
+  private async applyNonMAGITest(
+    input: MedicaidEligibilityInput,
+    category: {
+      code: string;
+      categoryName: string;
+      pathway: 'MAGI' | 'Non-MAGI';
+      percentOfFPL: number;
+      adjustedHouseholdSize: number;
+    },
+    _breakdown: string[],
+    _citations: string[],
+    _parentDataSource: 'database',
+  ): Promise<MedicaidEligibilityResult> {
+    await this.loadIncomeLimit(
+      'elderly_disabled',
+      category.adjustedHouseholdSize,
+    );
+
+    // loadAssetLimit always throws DATABASE_CONFIG_ERROR — ABD asset limit requires
+    // a dedicated DB table/column per 42 CFR § 435.601. This call is intentionally
+    // fail-closed and will propagate before any income test logic executes.
+    await this.loadAssetLimit(input.size);
+    throw new Error(
+      'Non-MAGI: loadAssetLimit should have thrown — fail-closed per 42 CFR § 435.601',
+    );
+  }
+
+  /**
+   * Calculate Medicaid eligibility with neuro-symbolic hybrid verification
+   * Wraps calculateEligibility with Gateway verification for formal rule checking
+   */
+  async calculateEligibilityWithHybridVerification(
+    input: MedicaidEligibilityInput,
+    jurisdictionCode: string = 'US',
+    caseId?: string,
+  ): Promise<MedicaidEligibilityResult> {
+    const result = await this.calculateEligibility(input);
+    const effectiveCaseId = caseId || `medicaid-eligibility-${Date.now()}`;
+
+    // Derive the adjusted household size once — used consistently for both MAGI income
+    // computation and the Z3 gateway payload (prevents numerator/denominator mismatch).
+    const z3AdjustedHouseholdSize: number = (() => {
+      if (input.members && input.members.length > 0) {
+        const pr = parseMagiHousehold(input.members);
+        return input.applicantId != null
+          ? (pr.compositions.find((c) => c.memberId === input.applicantId)
+              ?.adjustedHouseholdSize ?? pr.maxAdjustedHouseholdSize)
+          : pr.maxAdjustedHouseholdSize;
+      }
+      return input.isPregnant ? input.size + 1 : input.size;
+    })();
+
+    try {
+      const _medFacadeResult = await eligibilityEngineFacade.adjudicate({
+        caseId: effectiveCaseId,
+        jurisdictionCode,
+        programCode: 'MEDICAID',
+        householdFacts: {
+          // Use parsed/adjusted household size — same denominator as the MAGI computation.
+          // Sending raw input.size would mismatch the FPL denominator for fr_fed_medicaid_magi_138.
+          householdSize: z3AdjustedHouseholdSize,
+          // For MAGI pathways: pass magiIncomeCents (annual, 42 CFR § 435.603) so the
+          // Z3 layer maps it to predicate `magiIncome` for axiom fr_fed_medicaid_magi_138.
+          // Raw gross annualization (monthlyIncome * 12) is PROHIBITED for MAGI.
+          magiIncomeCents: (() => {
+            if (input.magiIncomeCents != null) return input.magiIncomeCents;
+            // Structured components > annualIncome scalar (never raw monthly * 12)
+            const components: MAGIIncomeComponents = input.magiComponents ?? {
+              adjustedGrossIncomeCents: Math.max(
+                0,
+                input.annualIncome -
+                  (input.magiAdjustments != null
+                    ? input.magiAdjustments * 12
+                    : 0),
+              ),
+            };
+            return calculateMagi(
+              components,
+              z3AdjustedHouseholdSize,
+              jurisdictionCode,
+            ).magiAnnualCents;
+          })(),
+          countableResourcesCents: input.countableAssets
+            ? input.countableAssets / 100
+            : undefined,
+          hasElderlyMember: input.isElderly,
+          hasDisabledMember: input.isDisabled,
+          isPregnant: input.isPregnant,
+        },
+        options: {
+          triggeredBy:
+            'medicaidRulesEngine.calculateEligibilityWithHybridVerification',
+        },
+      });
+      if (_medFacadeResult.contract === 'adjudication_failure') {
+        throw new Error(
+          `Eligibility engine circuit breaker tripped: ${_medFacadeResult.reason}`,
+        );
+      }
+      const hybridResult = _medFacadeResult.gatewayResult;
+
+      const ontologyTerms =
+        hybridResult.rulesAsCodeContext?.ontologyTermsMatched || [];
+      const formalRules =
+        hybridResult.rulesAsCodeContext?.formalRulesUsed || [];
+      const statutoryCitations = formalRules
+        .map((r) => r.statutoryCitation)
+        .filter((c): c is string => Boolean(c));
+
+      result.hybridVerification = {
+        z3SolverRunId: hybridResult.symbolicLayer.solverRunId,
+        neuralConfidence: hybridResult.neuralLayer.averageConfidence,
+        ontologyTermsMatched: ontologyTerms.map((t) => t.termName),
+        unsatCore: hybridResult.symbolicLayer.unsatCore,
+        statutoryCitations: statutoryCitations,
+        verificationStatus: hybridResult.symbolicLayer.isSatisfied
+          ? 'verified'
+          : hybridResult.decision.determination === 'error'
+            ? 'error'
+            : 'conflict',
+        grade6Explanation: undefined,
+        auditLogId: hybridResult.gatewayRunId,
+      };
+
+      if (hybridResult.symbolicLayer.isSatisfied) {
+        result.calculationBreakdown.push(
+          `✓ Z3 symbolic verification passed (Run ID: ${hybridResult.symbolicLayer.solverRunId})`,
+        );
+      } else {
+        result.calculationBreakdown.push(
+          `⚠ Z3 verification: ${hybridResult.decision.determination.toUpperCase()}`,
+        );
+        result.calculationBreakdown.push(
+          `  UNSAT core: ${hybridResult.symbolicLayer.unsatCore?.join(', ') || 'N/A'}`,
+        );
+      }
+
+      for (const citation of statutoryCitations) {
+        result.policyCitations.push(
+          `${citation} - Formally verified via Neuro-Symbolic Hybrid Engine`,
+        );
+      }
+    } catch (error) {
+      logger.warn(
+        '[MedicaidRulesEngine] Gateway verification failed, continuing with rules engine result',
+        {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          caseId: effectiveCaseId,
+          service: 'MedicaidRulesEngine',
+        },
+      );
+      result.hybridVerification = {
+        verificationStatus: 'error',
+        grade6Explanation:
+          'The system was unable to complete formal verification. Decision based on rules engine calculation.',
+      };
+    }
+
+    return result;
+  }
+}
+
+export const medicaidRulesEngine = new MedicaidRulesEngine();

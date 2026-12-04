@@ -1,0 +1,27 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_IL_CCDF_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_il_ccdf_185fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'ccdf_il',
+    ruleName:
+      'IL CCDF Income Test — 185% FPL @source-cited (89 Ill. Adm. Code § 50.400)',
+    description:
+      'Illinois Child Care Assistance Program (CCAP/CCDF): household gross monthly income ' +
+      'must not exceed 185% of the Federal Poverty Level for the household size. @source-cited ' +
+      '— derived from 89 Ill. Adm. Code § 50.400 and the IL IDHS CCDF State Plan FY2024-2025. ' +
+      'Child Care Resource and Referral Agencies administer locally. Verify FY2026 schedule. ' +
+      'This axiom provides L1 SCREEN-level coverage; full Z3 adapter pending. ' +
+      '100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel (ADR-006 integer cross-multiply).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation:
+      '89 Ill. Adm. Code § 50.400; IL IDHS CCDF State Plan FY2024-2025 @source-cited; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

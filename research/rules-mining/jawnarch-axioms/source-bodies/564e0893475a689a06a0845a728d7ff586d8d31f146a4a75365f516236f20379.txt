@@ -1,0 +1,124 @@
+-- Migration 0021 preserves the reviewed tenant predicate from the admitted
+-- database history. That predicate can reference either the public helper
+-- from the clean baseline or the jawn_iee-local helper from the dedicated
+-- historical baseline. Grant only the helper each operational policy uses.
+SET search_path TO pg_catalog;
+
+DO $migration$
+DECLARE
+  target_table text;
+  target_policy oid;
+  helper_count integer;
+  helper record;
+  expected_helper_source text := $helper$
+SELECT row_tenant_id IS NOT NULL
+  AND current_setting('app.tenant_id', true) IS NOT NULL
+  AND current_setting('app.tenant_id', true) <> ''
+  AND current_setting('app.tenant_id', true) <> '*'
+  AND current_setting('app.tenant_id', true) = row_tenant_id
+$helper$;
+BEGIN
+  IF to_regrole('jawn_iee_runtime') IS NULL
+     OR to_regrole('jawn_iee_migrations') IS NULL THEN
+    RAISE EXCEPTION 'The jawn_iee runtime or migration role is missing';
+  END IF;
+
+  FOREACH target_table IN ARRAY ARRAY[
+    'admin_config_settings',
+    'prediction_history'
+  ]
+  LOOP
+    target_policy := NULL;
+    SELECT policy.oid
+      INTO target_policy
+      FROM pg_policy policy
+      JOIN pg_class relation ON relation.oid = policy.polrelid
+      JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+     WHERE namespace.nspname = 'jawn_iee'
+       AND relation.relname = target_table
+       AND policy.polname = 'jawn_iee_tenant_access'
+       AND policy.polroles = ARRAY['jawn_iee_runtime'::regrole::oid]
+       AND policy.polpermissive
+       AND policy.polcmd = '*'
+       AND policy.polqual IS NOT NULL
+       AND policy.polwithcheck IS NOT NULL
+       AND EXISTS (
+         SELECT 1
+           FROM pg_policy guard
+          WHERE guard.polrelid = relation.oid
+            AND guard.polname = 'jawn_iee_product_context_guard'
+            AND NOT guard.polpermissive
+            AND guard.polcmd = '*'
+            AND 'jawn_iee_runtime'::regrole::oid = ANY(guard.polroles)
+       );
+
+    IF target_policy IS NULL THEN
+      RAISE EXCEPTION 'Unreviewed tenant policy or product guard on jawn_iee.%', target_table;
+    END IF;
+
+    SELECT count(DISTINCT dependency.refobjid)::integer
+      INTO helper_count
+      FROM pg_depend dependency
+     WHERE dependency.classid = 'pg_policy'::regclass
+       AND dependency.objid = target_policy
+       AND dependency.refclassid = 'pg_proc'::regclass;
+
+    IF helper_count <> 1 THEN
+      RAISE EXCEPTION
+        'Expected one tenant helper dependency on jawn_iee.%, found %',
+        target_table, helper_count;
+    END IF;
+
+    FOR helper IN
+      SELECT function.oid,
+             function.oid::regprocedure AS identity,
+             function.proowner,
+             function.prosecdef,
+             function.provolatile,
+             function.proparallel,
+             function.proconfig,
+             function.pronargs,
+             function.proargtypes[0] AS argument_type,
+             function.prorettype,
+             function.prosrc,
+             function.proname,
+             language.lanname,
+             namespace.nspname
+        FROM pg_depend dependency
+        JOIN pg_proc function ON function.oid = dependency.refobjid
+        JOIN pg_namespace namespace ON namespace.oid = function.pronamespace
+        JOIN pg_language language ON language.oid = function.prolang
+       WHERE dependency.classid = 'pg_policy'::regclass
+         AND dependency.objid = target_policy
+         AND dependency.refclassid = 'pg_proc'::regclass
+    LOOP
+      IF helper.nspname NOT IN ('public', 'jawn_iee')
+         OR helper.proname <> 'app_current_tenant_matches'
+         OR helper.proowner <> 'jawn_iee_migrations'::regrole
+         OR helper.prosecdef
+         OR helper.provolatile <> 's'
+         OR helper.proparallel <> 's'
+         OR helper.proconfig IS NOT NULL
+         OR helper.pronargs <> 1
+         OR helper.argument_type <> 'character varying'::regtype
+         OR helper.prorettype <> 'boolean'::regtype
+         OR helper.lanname <> 'sql'
+         OR regexp_replace(btrim(helper.prosrc), '[[:space:]]+', ' ', 'g')
+            <> regexp_replace(btrim(expected_helper_source), '[[:space:]]+', ' ', 'g') THEN
+        RAISE EXCEPTION
+          'Unreviewed tenant helper % referenced by jawn_iee.%',
+          helper.identity, target_table;
+      END IF;
+
+      EXECUTE format(
+        'GRANT USAGE ON SCHEMA %I TO jawn_iee_runtime',
+        helper.nspname
+      );
+      EXECUTE format(
+        'GRANT EXECUTE ON FUNCTION %s TO jawn_iee_runtime',
+        helper.identity
+      );
+    END LOOP;
+  END LOOP;
+END
+$migration$;

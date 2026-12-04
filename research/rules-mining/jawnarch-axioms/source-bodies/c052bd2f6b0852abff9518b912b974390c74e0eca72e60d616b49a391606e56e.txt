@@ -1,0 +1,59 @@
+import { randomBytes } from 'crypto';
+import { createLogger } from '../../api/shared/logger.service';
+import { productStorage } from '../../api/infrastructure/productStorage.service';
+
+const log = createLogger('noticeStorage');
+
+/**
+ * NoticeStorage — abstract interface for writing generated PDF notices to persistent storage.
+ *
+ * The backing store (a configured product-storage volume for self-hosted deployments)
+ * can be swapped without changing any service code.
+ *
+ * @param tenantId   - Tenant slug; used for directory partitioning.
+ * @param noticeType - Notice type string (e.g. 'SNAP_DENIAL'); used in the filename.
+ * @param pdfBytes   - Raw PDF bytes from pdf-lib's pdfDoc.save().
+ * @returns          - The relative file key written (stored in generated_notices.file_path).
+ */
+export interface NoticeStorage {
+  save(
+    tenantId: string,
+    noticeType: string,
+    pdfBytes: Uint8Array,
+  ): Promise<string>;
+}
+
+/**
+ * DiskNoticeStorage — writes PDF bytes to the configured product-storage volume.
+ *
+ * Storage root: NOTICE_STORAGE_PATH, or PRODUCT_STORAGE_PATH/notices.
+ * Directory layout: <root>/<tenantId>/<noticeType>/<timestamp>-<random>.pdf
+ *
+ * File paths are relative to the storage root and stored in the DB.
+ * The storage root itself is NOT stored — it is resolved at read time using the env var,
+ * which allows the root to change between environments without a DB migration.
+ */
+export class DiskNoticeStorage implements NoticeStorage {
+  async save(
+    tenantId: string,
+    noticeType: string,
+    pdfBytes: Uint8Array,
+  ): Promise<string> {
+    const timestamp = Date.now();
+    const random = randomBytes(4).toString('hex').toUpperCase();
+    const filename = `${timestamp}-${random}.pdf`;
+    const relativePath = `${tenantId}/${noticeType.toLowerCase()}/${filename}`;
+    await productStorage.write('notices', relativePath, pdfBytes);
+
+    log.info('Notice PDF written to disk', {
+      tenantId,
+      noticeType,
+      relativePath,
+      bytes: pdfBytes.length,
+    });
+
+    return relativePath;
+  }
+}
+
+export const diskNoticeStorage = new DiskNoticeStorage();

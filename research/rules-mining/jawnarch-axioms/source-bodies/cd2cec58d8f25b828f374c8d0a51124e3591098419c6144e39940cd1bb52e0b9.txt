@@ -1,0 +1,156 @@
+/**
+ * ia.rules.ts — Z3 SMT-LIB formal rules for Iowa (IA) benefit programs.
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Iowa operates Broad-Based Categorical Eligibility (BBCE) statewide
+ *   via a USDA FNS waiver under 7 CFR 273.2(j). The gross income limit is raised to
+ *   160% FPL and the asset test is eliminated for BBCE-eligible households.
+ *   Authority: Iowa Admin. Code r. 441-65.1; 7 CFR 273.2(j).
+ *   Confirmed by seedStateSnapOptions (hasBbce: true, bbceGrossLimitPct: 160).
+ *
+ * TANF: Iowa HHS (formed 2022 from DHS + IDPH merger) administers the Family
+ *   Investment Program (FIP), Iowa's TANF-funded cash assistance program.
+ *   Iowa conforms to the 60-month federal lifetime limit (42 U.S.C. § 608(a)(7);
+ *   45 CFR 264.0(b)(1)). Iowa does not impose a shorter state time limit.
+ *   The FIP payment standard for a family of three is approximately $426/month
+ *   (Iowa HHS FY2025 FIP schedule), corresponding to approximately 21% of the
+ *   Federal Poverty Level ($2,072/month at 100% FPL for 3-person household in 2025).
+ *   Authority: Iowa Code § 239B.2; Iowa Admin. Code r. 441-41.
+ *
+ * MEDICAID: Iowa adopted full ACA Medicaid expansion in 2014 via the Iowa Health
+ *   and Wellness Plan. Adults 19–64 are eligible at ≤138% FPL MAGI. The 5% income
+ *   disregard is folded into the 138% threshold per 42 CFR 435.603(d)(4).
+ *   Authority: Iowa Code § 249A.3; 42 CFR 435.603; 42 U.S.C. § 1396a.
+ *
+ * INTEGER-MATH MANDATE (ADR-006)
+ * All monetary comparisons use the cross-multiply Z3 pattern to avoid
+ * floating-point arithmetic:  (assert (<= (* 100 var) (* M federalPovertyLevel)))
+ *
+ * @see api/db/seeds/seedCtIaKsMsNeNvOkZ3Axioms.ts (seeds these axioms into the DB)
+ */
+
+import type {StateAxiomSeed} from './ga.rules';
+export {FY2026} from './ga.rules';
+import {FY2026} from './ga.rules';
+
+/**
+ * Iowa Z3 SMT-LIB axioms.
+ * Covers: ia_snap (2), ia_tanf (2), ia_medicaid (1).
+ * Total: 5 axioms.
+ */
+export const IA_AXIOMS: StateAxiomSeed[] = [
+  // ── IOWA SNAP — BBCE (ia_snap) ────────────────────────────────────────────
+  {
+    id: 'fr_ia_snap_bbce_gross_160fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ia',
+    programCode: 'ia_snap',
+    ruleName:
+      'Iowa SNAP — BBCE Gross Income Test (160% FPL; Iowa Admin. Code r. 441-65.1; 7 CFR 273.2(j))',
+    description:
+      'Iowa SNAP Broad-Based Categorical Eligibility: households must not exceed 160% of the ' +
+      'Federal Poverty Level in gross monthly income. Iowa holds a statewide USDA FNS BBCE ' +
+      'waiver (7 CFR 273.2(j); Iowa Admin. Code r. 441-65.1). The asset test is eliminated for ' +
+      'all BBCE-eligible households (see fr_ia_snap_resource_waived_bbce). ' +
+      'Confirmed by state SNAP options registry (bbceGrossLimitPct: 160). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 160 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 160 federalPovertyLevel)))',
+    statutoryCitation:
+      '7 CFR 273.2(j); Iowa Admin. Code r. 441-65.1; 7 CFR 273.9; Iowa HHS SNAP Policy Manual',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ia_snap_resource_waived_bbce',
+    tenantId: 'us',
+    jurisdictionCode: 'ia',
+    programCode: 'ia_snap',
+    ruleName:
+      'Iowa SNAP — Resource Test Waived under BBCE (Iowa Admin. Code r. 441-65.1; 7 CFR 273.2(j)(2)(i))',
+    description:
+      'Iowa SNAP BBCE policy eliminates the standard SNAP asset test for all households covered ' +
+      'by the statewide BBCE waiver (Iowa Admin. Code r. 441-65.1). No liquid resource or ' +
+      'asset limit applies. The Z3 axiom records the resource waiver without a numeric sentinel. ' +
+      'Encoded as a formal axiom for audit completeness and due-process-trace generation.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert true)',
+    statutoryCitation:
+      '7 CFR 273.2(j)(2)(i); Iowa Admin. Code r. 441-65.1; Iowa HHS SNAP Policy Manual',
+    effectiveDate: FY2026,
+  },
+
+  // ── IOWA TANF / FIP (ia_tanf) ─────────────────────────────────────────────
+  {
+    id: 'fr_ia_tanf_lifetime_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'ia',
+    programCode: 'ia_tanf',
+    ruleName:
+      'Iowa FIP — 60-Month Federal Lifetime Limit (Iowa Code § 239B.2; 45 CFR 264.0(b)(1))',
+    description:
+      'Iowa Family Investment Program (FIP) countable months of TANF-funded assistance must not ' +
+      'exceed 60 months over a lifetime, conforming to the federal ceiling (45 CFR 264.0(b)(1); ' +
+      '42 U.S.C. § 608(a)(7)). Iowa Code § 239B.2 governs FIP eligibility and work requirements. ' +
+      'Iowa does not impose a shorter state-specific time limit beyond the federal 60-month ' +
+      'ceiling. Months of safety-net-only assistance (e.g., child-only grants) may not count ' +
+      'toward the federal limit under state policy.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      'Iowa Code § 239B.2; Iowa Admin. Code r. 441-41; 45 CFR 264.0(b)(1); 42 U.S.C. § 608(a)(7)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ia_tanf_income_21fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ia',
+    programCode: 'ia_tanf',
+    ruleName:
+      'Iowa FIP — Gross Income Screen (~21% FPL; Iowa HHS FIP Payment Standard; Iowa Code § 239B.2)',
+    description:
+      'Iowa Family Investment Program (FIP) gross income ceiling: gross monthly income must not ' +
+      'exceed the Iowa HHS FIP payment standard, which for a family of three is approximately ' +
+      '$426/month (Iowa HHS FY2025 FIP payment schedule). This corresponds to approximately 21% ' +
+      'of the Federal Poverty Level for a 3-person household ($2,072/month at 100% FPL in 2025). ' +
+      'FIP grants are differential payments: benefit = payment_standard − income. Income at or ' +
+      'above the payment standard produces zero benefit and categorical ineligibility. ' +
+      'Actual standard is DB-backed at runtime per ADR-010 (fail-closed). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 21 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 21 federalPovertyLevel)))',
+    statutoryCitation:
+      'Iowa Code § 239B.2; Iowa Admin. Code r. 441-41.22; Iowa HHS FIP Policy Manual; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── IOWA MEDICAID — ACA EXPANSION (ia_medicaid) ───────────────────────────
+  {
+    id: 'fr_ia_medicaid_magi_138fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ia',
+    programCode: 'ia_medicaid',
+    ruleName:
+      'Iowa Medicaid (Iowa Health and Wellness Plan) — MAGI Income Test (138% FPL; ACA Expansion; 42 CFR 435.603)',
+    description:
+      'Iowa Medicaid ACA expansion via the Iowa Health and Wellness Plan: MAGI must not exceed ' +
+      '138% of the Federal Poverty Level for adults aged 19–64. Iowa adopted full ACA Medicaid ' +
+      'expansion in 2014 (42 U.S.C. § 1396a). Iowa HHS administers Medicaid under Iowa Code ' +
+      '§ 249A.3. The 5% income disregard is folded into the 138% threshold per CMS guidance ' +
+      '(42 CFR 435.603(d)(4)). Higher thresholds apply for children (HAWK-I/CHIP) and pregnant ' +
+      'women under separate program categories. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation:
+      'Iowa Code § 249A.3; Iowa Admin. Code r. 441-75; 42 CFR 435.603(d)(3); 42 U.S.C. § 1396a',
+    effectiveDate: FY2026,
+  },
+];

@@ -1,0 +1,486 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { taxReturnService } from '../../programs/vita/taxReturn.service';
+import { form8879Service } from '../../programs/vita/form8879.service';
+import { eligibilityEngineFacade } from '../../engine/hybrid/eligibilityEngine/facade';
+import { buildForm1040Pdf } from '../../programs/vita/form1040PdfBuilder';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { encryptionService } from '../../compliance/pii/encryption.service';
+import { z } from 'zod';
+
+const EfileParamSchema = z.object({ id: z.string().min(1) });
+
+const logger = createLogger('efileQueue');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('eligibility_worker'));
+
+/** @apiDoc {"title":"List ","auth":"user","description":"Returns a list of efilequeue records in the Other domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const rows = await taxReturnService.getEfileQueue({
+        tenantId: req.user?.tenantId ?? null,
+        role: req.user?.role ?? '',
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'EFILE_QUEUE_VIEWED',
+          resource: 'efile_queue',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[efileQueue] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(rows);
+    } catch (error) {
+      logger.error('Failed to fetch efile queue', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+// ── GET /api/efile/queue/pending-returns ───────────────────────────────────────
+// Returns federal tax returns in 'pending' or 'draft' efile_status that have NOT
+// yet been submitted to the mef_submission_queue.  Used by the VitaDashboard to
+// show staff all returns ready for review alongside the queue entries.
+/** @apiDoc {"title":"List Pending Returns","auth":"user","description":"Returns a list of pending returns records in the Other domain. No authentication required."} */
+router.get(
+  '/pending-returns',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const rows = await taxReturnService.getPendingAndDraftReturns({
+        tenantId: req.user?.tenantId ?? null,
+        role: req.user?.role ?? '',
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'EFILE_PENDING_RETURNS_VIEWED',
+          resource: 'efile_queue',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[efileQueue] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(rows);
+    } catch (error) {
+      logger.error('Failed to fetch pending returns', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Validate","auth":"user","description":"Validates the supplied validate payload and returns a result. Requires authentication."} */
+router.post(
+  '/validate/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const paramResult = EfileParamSchema.safeParse(req.params);
+      if (!paramResult.success) {
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request parameters',
+          issues: paramResult.error.issues,
+        });
+      }
+      const id = paramResult.data.id;
+      const taxReturn = await taxReturnService.getFederalTaxReturnById(id);
+
+      if (!taxReturn) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Tax return not found' });
+      }
+
+      const validationErrors: string[] = [];
+
+      if (!taxReturn.filingStatus)
+        validationErrors.push('Missing filing status');
+      if (!taxReturn.taxYear) validationErrors.push('Missing tax year');
+      if (taxReturn.grossIncome === null || taxReturn.grossIncome === undefined)
+        validationErrors.push('Missing gross income');
+
+      const isValid = validationErrors.length === 0;
+      const warnings: string[] = [];
+
+      let engineIntegrity: Record<string, unknown> | undefined;
+      if (
+        isValid &&
+        taxReturn.grossIncome !== null &&
+        taxReturn.grossIncome !== undefined
+      ) {
+        try {
+          const _efilePreviewResult = await eligibilityEngineFacade.screen({
+            caseId: `tax-validate-${id}`,
+            jurisdictionCode: 'US',
+            programCode: 'VITA',
+            householdFacts: {
+              householdSize: 1,
+              grossMonthlyIncomeCents: Math.floor(
+                Number(taxReturn.grossIncome) / 12,
+              ),
+              earnedIncomeCents: Math.floor(Number(taxReturn.grossIncome) / 12),
+              filingStatus:
+                (taxReturn.filingStatus as
+                  | 'single'
+                  | 'married_joint'
+                  | 'married_separate'
+                  | 'head_of_household') || 'single',
+            },
+            options: { triggeredBy: 'efile_validation' },
+          });
+          if (_efilePreviewResult.contract === 'advisory_screening_failure') {
+            throw new Error(
+              `Eligibility engine circuit breaker tripped: ${_efilePreviewResult.reason}`,
+            );
+          }
+          const engineResult = _efilePreviewResult.engineResult;
+          engineIntegrity = {
+            engineRunId: engineResult.engineRunId,
+            determination: engineResult.determination,
+            isLegallyGrounded: engineResult.isLegallyGrounded,
+            policySnapshotRulesHash: engineResult.policySnapshot?.rulesHash,
+            stageCount: engineResult.pipelineStages.length,
+          };
+          if (!engineResult.isLegallyGrounded) {
+            warnings.push(
+              'Engine could not fully ground this return legally — manual review recommended',
+            );
+          }
+        } catch (engineErr) {
+          warnings.push(
+            'Engine integrity check unavailable — proceed with manual review',
+          );
+          logger.warn('Engine integrity check failed for tax validation', {
+            returnId: id,
+            error: engineErr,
+          });
+        }
+      }
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'EFILE_QUEUE_VALIDATED',
+          resource: 'efile_queue',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[efileQueue] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json({
+        returnId: id,
+        isValid,
+        errors: validationErrors,
+        warnings,
+        engineIntegrity,
+        validatedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      logger.error('Failed to validate tax return', {
+        returnId: req.params.id,
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to validate tax return' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Xml","auth":"user","description":"Returns a single xml record by the provided identifier. No authentication required."} */
+router.get(
+  '/xml/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const taxReturn = await taxReturnService.getFederalTaxReturnById(id);
+
+      if (!taxReturn) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Tax return not found' });
+      }
+
+      const xmlPreview = {
+        returnId: id,
+        taxYear: taxReturn.taxYear,
+        filingStatus: taxReturn.filingStatus,
+        efileStatus: taxReturn.efileStatus,
+        transmissionId: taxReturn.efileTransmissionId,
+        xmlGenerated: true,
+        generatedAt: new Date().toISOString(),
+      };
+
+      res.json(xmlPreview);
+    } catch (error) {
+      logger.error('Failed to generate XML preview', {
+        returnId: req.params.id,
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to generate XML preview' });
+    }
+  }),
+);
+
+// ── GET /api/efile/queue/form1040/:id/pdf ──────────────────────────────────────
+// GAP-ARC-103: Delivers the Form 1040 PDF generated by form1040Generator.
+// Requires eligibility_worker+ role (via router-level auth above).
+// Fetches the federal tax return, builds Form1040 inputs from formData JSONB,
+// and streams the PDF buffer with Content-Type: application/pdf.
+const Form1040PdfParamSchema = z.object({ id: z.string().min(1) });
+
+/** @apiDoc {"title":"Get Pdf","auth":"user","description":"Returns a single pdf record by the provided identifier. No authentication required."} */
+router.get(
+  '/form1040/:id/pdf',
+  asyncHandler(async (req: Request, res: Response) => {
+    const paramResult = Form1040PdfParamSchema.safeParse(req.params);
+    if (!paramResult.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid return ID',
+        issues: paramResult.error.issues,
+      });
+    }
+    const { id } = paramResult.data;
+
+    const taxReturn = await taxReturnService.getFederalTaxReturnById(id);
+    if (!taxReturn) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Tax return not found' });
+    }
+
+    // Tenant-scoped IDOR guard: platform_admin may access returns across tenants;
+    // all other roles are bound to their own tenantId (set by requireAuth).
+    const userRole = req.user?.role;
+    const userTenantId = req.user?.tenantId;
+    if (userRole !== 'platform_admin' && taxReturn.tenantId && userTenantId) {
+      if (taxReturn.tenantId !== userTenantId) {
+        logger.warn('Cross-tenant Form 1040 PDF access denied', {
+          requestedReturnId: id,
+          returnTenantId: taxReturn.tenantId,
+          userTenantId,
+          userId: req.user?.id,
+        });
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+    }
+
+    await auditLogService.logSensitiveAccess(
+      req.user?.id ?? 'system',
+      'form1040_pdf_download',
+      id,
+      ['ssn', 'wages', 'federalWithholding', 'refund'],
+      req,
+    );
+
+    const preparerName = req.user?.firstName
+      ? `${req.user.firstName} ${req.user.lastName ?? ''}`.trim()
+      : undefined;
+
+    try {
+      const pdfBuffer = await buildForm1040Pdf(taxReturn, {
+        preparerName,
+        preparationDate: new Date(),
+        includeWatermark: true,
+      });
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="form1040-${id}-${taxReturn.taxYear ?? 2025}.pdf"`,
+      );
+      res.setHeader('Content-Length', pdfBuffer.length);
+      return res.end(pdfBuffer);
+    } catch (err) {
+      logger.error('Failed to generate Form 1040 PDF', {
+        returnId: id,
+        error: safeError(err, 'pdf_generation_failed'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to generate Form 1040 PDF' });
+    }
+  }),
+);
+
+// ── GET /api/efile/queue/form1040/:id/preview ─────────────────────────────────
+// Returns a JSON summary card for any federal tax return by ID, regardless of
+// whether it is in the MeF submission queue. Allows staff to pull up returns
+// during client meetings without triggering a full PDF generation.
+// Requires eligibility_worker+ role (via router-level auth above).
+/** @apiDoc {"title":"Get Preview","auth":"user","description":"Returns a single preview record by the provided identifier. No authentication required."} */
+router.get(
+  '/form1040/:id/preview',
+  asyncHandler(async (req: Request, res: Response) => {
+    const paramResult = Form1040PdfParamSchema.safeParse(req.params);
+    if (!paramResult.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid return ID',
+        issues: paramResult.error.issues,
+      });
+    }
+    const { id } = paramResult.data;
+
+    const taxReturn = await taxReturnService.getFederalTaxReturnById(id);
+    if (!taxReturn) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Tax return not found' });
+    }
+
+    const userRole = req.user?.role;
+    const userTenantId = req.user?.tenantId;
+    if (userRole !== 'platform_admin' && taxReturn.tenantId && userTenantId) {
+      if (taxReturn.tenantId !== userTenantId) {
+        logger.warn('Cross-tenant Form 1040 preview access denied', {
+          requestedReturnId: id,
+          returnTenantId: taxReturn.tenantId,
+          userTenantId,
+          userId: req.user?.id,
+        });
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+    }
+
+    auditLogService
+      .log({
+        userId: req.user?.id || 'system',
+        action: 'FORM1040_PREVIEW_VIEWED',
+        resource: 'efile_queue',
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[efileQueue] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    const ssnEncBlob = taxReturn.ssnEncrypted as
+      | { ciphertext: string; iv: string; authTag: string; keyVersion: number }
+      | null
+      | undefined;
+    let ssnDecrypted: string | null = null;
+    if (ssnEncBlob && typeof ssnEncBlob === 'object') {
+      try {
+        ssnDecrypted = encryptionService.decrypt(ssnEncBlob);
+      } catch {
+        ssnDecrypted = null;
+      }
+    }
+    const ssnLast4 =
+      ssnDecrypted && ssnDecrypted.length >= 4 ? ssnDecrypted.slice(-4) : null;
+
+    const preview = {
+      id: taxReturn.id,
+      returnId: taxReturn.id,
+      submissionType: 'federal',
+      status: taxReturn.efileStatus ?? 'draft',
+      submittedAt: taxReturn.efileSubmittedAt?.toISOString() ?? null,
+      createdAt: taxReturn.createdAt?.toISOString() ?? new Date().toISOString(),
+      filerFirstName: taxReturn.firstName ?? null,
+      filerLastName: taxReturn.lastName ?? null,
+      filingStatus: taxReturn.filingStatus ?? null,
+      taxYear: taxReturn.taxYear ?? null,
+      refundAmount:
+        taxReturn.refundAmount !== null && taxReturn.refundAmount !== undefined
+          ? Number(taxReturn.refundAmount)
+          : null,
+      amountOwed:
+        taxReturn.amountOwed !== null && taxReturn.amountOwed !== undefined
+          ? Number(taxReturn.amountOwed)
+          : null,
+      ssnLast4,
+    };
+
+    return res.json(preview);
+  }),
+);
+
+/** @apiDoc {"title":"Submit","auth":"user","description":"Submits the submit for processing. Requires authentication."} */
+router.post(
+  '/submit/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const paramResult = EfileParamSchema.safeParse(req.params);
+      if (!paramResult.success) {
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request parameters',
+          issues: paramResult.error.issues,
+        });
+      }
+      const id = paramResult.data.id;
+      const taxReturn = await taxReturnService.getFederalTaxReturnById(id);
+
+      if (!taxReturn) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Tax return not found' });
+      }
+
+      const form8879Complete = await form8879Service.isForm8879Complete(
+        id,
+        taxReturn,
+      );
+      if (!form8879Complete) {
+        const signatureCurrent =
+          await form8879Service.isTaxpayerSignatureCurrent(id, taxReturn);
+        return res.status(422).json({
+          success: false,
+          error: signatureCurrent
+            ? 'Form 8879 e-file authorization ceremony is incomplete. Both the taxpayer and ERO must sign before transmission (IRC § 6695(b)).'
+            : 'The taxpayer-signed Form 8879 no longer matches the current return or consent. The taxpayer must review and sign the current return before transmission.',
+          code: signatureCurrent
+            ? 'FORM_8879_NOT_SIGNED'
+            : 'FORM_8879_SIGNATURE_MISMATCH',
+        });
+      }
+
+      await taxReturnService.enqueueForEfile(id);
+
+      res.json({
+        success: true,
+        returnId: id,
+        status: 'queued',
+        message: 'Tax return queued for e-file submission',
+        queuedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      logger.error('Failed to submit to efile queue', {
+        returnId: req.params.id,
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to submit to e-file queue' });
+    }
+  }),
+);
+
+export default router;

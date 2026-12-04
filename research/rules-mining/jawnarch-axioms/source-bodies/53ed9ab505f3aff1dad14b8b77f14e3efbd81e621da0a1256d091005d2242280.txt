@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerAdminRoutes } from './adminRoutes';
+
+test('tenantless identity administration is registered before tenant-isolated admin routes', () => {
+  const mounts: Array<{ path: string; handlers: unknown[] }> = [];
+  const app = {
+    use(path: string, ...handlers: unknown[]) {
+      mounts.push({ path, handlers });
+    },
+  };
+  const tenantIsolationSentinel = () => undefined;
+  registerAdminRoutes(app as never, [tenantIsolationSentinel as never]);
+
+  assert.equal(mounts[0]?.path, '/api/admin/identity-admin');
+  assert.equal(mounts[0]?.handlers.includes(tenantIsolationSentinel), false);
+  const generalAdmin = mounts.find((mount) => mount.path === '/api/admin');
+  assert.equal(generalAdmin?.handlers.includes(tenantIsolationSentinel), true);
+});

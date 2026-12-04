@@ -1,0 +1,90 @@
+import { evaluateAdministrativeChurn } from './prediction/administrativeChurnIndex.service';
+import { evaluateCcdfParity } from './prediction/ccdfErrorPrediction.service';
+import { evaluateEitcParity } from './prediction/eitcErrorPrediction.service';
+import { evaluateLiheapPurePrediction } from './prediction/liheapErrorPrediction.service';
+import { evaluateMedicaidPurePrediction } from './prediction/medicaidErrorPrediction.service';
+import { evaluatePhlCityParity } from './prediction/phlCityErrorPrediction.service';
+import { evaluateSection8Parity } from './prediction/section8ErrorPrediction.service';
+import { evaluateSebtParity } from './prediction/sebtErrorPrediction.service';
+import { evaluateSnapPurePrediction } from './prediction/snapErrorPrediction.service';
+import { evaluateSsiParity } from './prediction/ssiErrorPrediction.service';
+import { evaluateTanfPurePrediction } from './prediction/tanfErrorPrediction.service';
+import { evaluateVitaPurePrediction } from './prediction/vitaErrorPrediction.service';
+import { evaluateWicPurePrediction } from './prediction/wicErrorPrediction.service';
+
+export const QC_MODEL_FIXTURE_ID = 'qc-model-pure-v1';
+
+const detailedElements = [{ code: 'M01', probability: 0.8 }, { code: 'M06', probability: 0.6 }];
+const tanfElements = [{ code: 'T01', probability: 0.8 }, { code: 'T04', probability: 0.6 }];
+const thinElements = [
+  { code: 'S01', probability: 0.8 }, { code: 'S02', probability: 0.8 },
+  { code: 'C01', probability: 0.8 }, { code: 'C03', probability: 0.8 },
+  { code: 'H01', probability: 0.8 }, { code: 'H05', probability: 0.8 },
+  { code: 'H03', probability: 0.8 }, { code: 'X01', probability: 0.8 },
+  { code: 'X03', probability: 0.8 }, { code: 'P01', probability: 0.8 },
+  { code: 'B01', probability: 0.8 },
+];
+const snapFeatureVector = {
+  jurisdictionCode: 'MD', unitMode: 'dollar_per_person' as const,
+  earned_by_hh_size: 500, unearned_by_hh_size: 100,
+  deductions_by_hh_size: 200, gross_by_hh_size: 600,
+  shelter_expenses: 900, shelter_to_gross_income_ratio: 0.5,
+  rawben_rel_max: 0.8, utilities: 1 as const, cert_HH_size_FS_n: 3,
+  children_j: 1, cat_stig: 1 as const,
+  snapQcSourceFeatures: {},
+};
+const aciFeatures = {
+  caseId: 'qc-aci-parity-001', historicalChurn: 0.9, adminEventBurden: 0.4,
+  fplCliffProximity: 0.7, outreachNonResponse: 0.2, crossProgramIsolation: 0.1,
+  eligibilityConfidence: 0.8, percentOfFpl: 120, hasRecentLifeEvent: false,
+} as const;
+
+function assertFinite(value: unknown, path = 'result'): void {
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    throw new Error(`non-finite parity output at ${path}`);
+  }
+  if (Array.isArray(value)) value.forEach((item, i) => assertFinite(item, `${path}[${i}]`));
+  else if (value && typeof value === 'object') {
+    Object.entries(value).forEach(([key, item]) => assertFinite(item, `${path}.${key}`));
+  }
+}
+
+export function runQcModelParityFixture(fixtureId = QC_MODEL_FIXTURE_ID) {
+  if (fixtureId !== QC_MODEL_FIXTURE_ID) throw new Error(`unknown QC model fixture: ${fixtureId}`);
+  const thin = (codes: string[]) => ({
+    elements: thinElements.filter(({ code }) => codes.includes(code)),
+    benefitAmountCents: 100_000,
+  });
+  const covered = {
+    snap_error_prediction: evaluateSnapPurePrediction({ jurisdictionCode: 'MD', featureVector: snapFeatureVector }),
+    medicaid_error_prediction: evaluateMedicaidPurePrediction({
+      elements: detailedElements, features: { benefitAmountCents: 10_000, householdSize: 2 },
+    }),
+    tanf_error_prediction: evaluateTanfPurePrediction({
+      elements: tanfElements, features: { benefitAmountCents: 10_000, householdSize: 2 },
+    }),
+    wic_error_prediction: evaluateWicPurePrediction({
+      elements: [{ code: 'W02', probability: 0.8 }], benefitAmountCents: 10_000,
+    }),
+    liheap_error_prediction: evaluateLiheapPurePrediction({
+      elements: [{ code: 'L01', probability: 0.8 }, { code: 'L03', probability: 0.5 }],
+      benefitAmountCents: 10_000,
+    }),
+    ssi_error_prediction: evaluateSsiParity(thin(['S01', 'S02'])),
+    ccdf_error_prediction: evaluateCcdfParity(thin(['C01', 'C03'])),
+    section8_error_prediction: evaluateSection8Parity(thin(['H01', 'H05', 'H03'])),
+    eitc_error_prediction: evaluateEitcParity(thin(['X01', 'X03'])),
+    vita_error_prediction: evaluateVitaPurePrediction({
+      elements: [{ code: 'V01', probability: 0.8 }], features: { benefitAmountCents: 10_000 },
+    }),
+    phl_city_error_prediction: evaluatePhlCityParity(thin(['P01'])),
+    summer_ebt_error_prediction: evaluateSebtParity(thin(['B01'])),
+    administrative_churn_index: evaluateAdministrativeChurn(aciFeatures),
+  };
+  assertFinite(covered);
+  return { fixtureId, covered };
+}
+
+if (process.argv[1]?.endsWith('qcModelParityOutcomes.ts')) {
+  process.stdout.write(`${JSON.stringify(runQcModelParityFixture(process.argv[2]))}\n`);
+}

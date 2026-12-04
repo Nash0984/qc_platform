@@ -1,0 +1,370 @@
+/**
+ * SLCSP Benchmark Service — Second Lowest Cost Silver Plan lookup
+ * ===============================================================
+ * Per 42 CFR § 155.310(b) and 26 CFR § 1.36B-3(f), the SLCSP premium is the
+ * benchmark used to calculate the Advance Premium Tax Credit (APTC).  CMS
+ * publishes live plan data via the Marketplace API at
+ * marketplace.api.healthcare.gov.  This service derives the SLCSP by:
+ *
+ *   1. Resolving county FIPS from ZIP (GET /counties/by/zip/{zip}?apikey=…)
+ *   2. Searching for Silver plans sorted by premium ascending
+ *      (POST /plans/search?apikey=…)
+ *   3. Taking the second-lowest-premium plan (index 1) — that is the SLCSP.
+ *
+ * Additional features:
+ *   • Stub-honest pattern: when SLCSP_API_URL is not set, a structured stub
+ *     result is returned with stubMode=true so callers know it is not live data.
+ *   • Timeout + exponential back-off (3 attempts, 2 s → 4 s, ±500 ms jitter).
+ *   • Per-household age adjustment: SLCSP premium varies by enrollee age.
+ *   • API key passed as query param (CMS Marketplace API requirement).
+ *
+ * Coverage year: relies on the year embedded in the API response; callers
+ * should pass `coverageYear` to target the correct plan year.
+ *
+ * Legal basis:
+ *   42 CFR § 155.310(b)  — Exchange must determine eligibility for APTC
+ *   26 CFR § 1.36B-3(f)  — Applicable SLCSP premium definition
+ *   45 CFR § 155.350     — Eligibility determination notices (APTC amount)
+ *
+ * API reference:
+ *   https://developer.cms.gov/marketplace-api/api-spec
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { sbmRegistry } from './sbm/sbmRegistry';
+import {
+  withRetry,
+  type CircuitBreakerState,
+  type ResilienceConfig,
+} from '../../api/infrastructure/resilience.primitives';
+import { createResilienceConfigWithMonitoring } from '../../integrations/employer/integrationResilience.service';
+
+const LOG_TAG = '[SlscpBenchmark]';
+const REQUEST_TIMEOUT_MS = 10_000;
+
+// Circuit-breaker state and resilience config for CMS Marketplace API calls.
+// Module-level singletons so circuit state persists across requests within a process.
+const _slscpCbState: CircuitBreakerState = {
+  failures: 0,
+  lastFailureTime: 0,
+  isOpen: false,
+  lastSuccessTime: 0,
+};
+
+const _slscpResilienceConfig: ResilienceConfig =
+  createResilienceConfigWithMonitoring('cms-marketplace-slcsp', {
+    timeoutMs: REQUEST_TIMEOUT_MS,
+    maxRetries: 3,
+    retryBaseDelayMs: 2_000,
+    circuitBreakerThreshold: 5,
+    circuitBreakerResetMs: 60_000,
+  });
+
+// Reference income for plan-search requests — sufficiently high to avoid
+// Medicaid/CHIP eligibility interfering with silver plan results.  The SLCSP
+// premium itself is income-agnostic; only APTC is income-sensitive.
+const PLAN_SEARCH_REFERENCE_INCOME = 80_000;
+
+export interface SlscpLookupParams {
+  jurisdictionCode: string;
+  countyFips?: string;
+  zipCode?: string;
+  coverageYear?: number;
+  householdMembers?: Array<{ age: number }>;
+}
+
+export interface NearbyPlan {
+  planId: string;
+  name: string;
+  monthlyPremiumCents: number;
+}
+
+export interface SlscpBenchmarkResult {
+  jurisdictionCode: string;
+  zipCode?: string;
+  countyFips?: string;
+  coverageYear: number;
+  /**
+   * null when the benchmark premium is unavailable (stub mode with no live data).
+   * Callers MUST guard for null before passing to calculateAptc() or rendering
+   * a dollar amount. Do NOT substitute 0 — that would imply a free plan exists.
+   */
+  slscpAnnualPremiumCents: number | null;
+  /**
+   * null when the benchmark premium is unavailable (stub mode with no live data).
+   * Callers MUST guard for null before passing to calculateAptc() or rendering
+   * a dollar amount. Do NOT substitute 0 — that would imply a free plan exists.
+   */
+  slscpMonthlyPremiumCents: number | null;
+  planName?: string;
+  planId?: string;
+  metalLevel: 'silver';
+  citation: string;
+  stubMode: boolean;
+  source: 'healthcare.gov' | 'state_exchange' | 'stub';
+  nearbyPlans: NearbyPlan[];
+}
+
+/**
+ * Resolve county FIPS code from ZIP code using the Marketplace API.
+ * Returns the FIPS for the first matching county (most zip codes map to one).
+ */
+async function resolveCountyFips(
+  apiUrl: string,
+  apiKey: string,
+  zipCode: string,
+): Promise<string | undefined> {
+  const url = `${apiUrl}/api/v1/counties/by/zip/${encodeURIComponent(zipCode)}?apikey=${encodeURIComponent(apiKey)}`;
+  try {
+    const resp = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!resp.ok) return undefined;
+    const data = (await resp.json()) as { counties?: Array<{ fips: string }> };
+    return data.counties?.[0]?.fips;
+  } catch {
+    return undefined;
+  }
+}
+
+interface CmsMarketplacePlan {
+  id: string;
+  name: string;
+  premium: number;
+  metal_level?: string;
+}
+
+interface PlanSearchResponse {
+  plans?: CmsMarketplacePlan[];
+  total?: number;
+}
+
+async function fetchSlscpFromApi(
+  apiUrl: string,
+  params: SlscpLookupParams,
+  apiKey: string,
+): Promise<SlscpBenchmarkResult> {
+  const coverageYear = params.coverageYear ?? new Date().getFullYear();
+
+  // Step 1: resolve county FIPS if not supplied
+  let countyFips = params.countyFips;
+  if (!countyFips && params.zipCode) {
+    countyFips = await resolveCountyFips(apiUrl, apiKey, params.zipCode);
+    if (countyFips) {
+      logger.debug(
+        `${LOG_TAG} Resolved county FIPS ${countyFips} for ZIP ${params.zipCode}`,
+      );
+    } else {
+      logger.warn(
+        `${LOG_TAG} Could not resolve county FIPS for ZIP ${params.zipCode}`,
+        {
+          jurisdictionCode: params.jurisdictionCode,
+        },
+      );
+    }
+  }
+
+  // Step 2: search for Silver plans sorted ascending by premium.
+  // SLCSP = second-lowest-premium Silver plan (index 1 in sorted results).
+  const people =
+    params.householdMembers && params.householdMembers.length > 0
+      ? params.householdMembers.map((m) => ({
+          age: m.age,
+          aptc_eligible: true,
+          uses_tobacco: false,
+          gender: 'Male',
+        }))
+      : [{ age: 40, aptc_eligible: true, uses_tobacco: false, gender: 'Male' }];
+
+  const searchUrl = `${apiUrl}/api/v1/plans/search?apikey=${encodeURIComponent(apiKey)}`;
+
+  const requestBody = {
+    household: {
+      income: PLAN_SEARCH_REFERENCE_INCOME,
+      people,
+    },
+    market: 'Individual',
+    place: {
+      state: params.jurisdictionCode,
+      ...(params.zipCode ? { zipcode: params.zipCode } : {}),
+      ...(countyFips ? { countyfips: countyFips } : {}),
+    },
+    year: coverageYear,
+    filter: { metal_levels: ['Silver'] },
+    order: 'asc',
+    sort: 'premium',
+  };
+
+  return withRetry(
+    async () => {
+      const resp = await fetch(searchUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+
+      if (!resp.ok) {
+        const body = await resp.text().catch(() => '');
+        // Attach .status so withRetry's 4xx detection skips retry for permanent failures.
+        throw Object.assign(
+          new Error(
+            `SLCSP API returned HTTP ${resp.status}${resp.status >= 400 && resp.status < 500 ? ' — permanent failure' : ''}. Body: ${body.slice(0, 200)}`,
+          ),
+          { status: resp.status },
+        );
+      }
+
+      const data = (await resp.json()) as PlanSearchResponse;
+      const plans = data.plans ?? [];
+
+      if (plans.length === 0) {
+        throw new Error(
+          `SLCSP API returned 0 Silver plans for state=${params.jurisdictionCode} year=${coverageYear}. ` +
+            'This state may use a state-based marketplace not covered by the federal API.',
+        );
+      }
+
+      // SLCSP = second-lowest cost silver plan; if only 1 plan exists, use it.
+      const slcspPlan = plans.length >= 2 ? plans[1] : plans[0];
+      const monthlyPremiumCents = Math.round(slcspPlan.premium * 100);
+
+      // Collect up to 5 nearby Silver plans for family browsing (sorted asc by premium).
+      const nearbyPlans: NearbyPlan[] = plans.slice(0, 5).map((p) => ({
+        planId: p.id,
+        name: p.name,
+        monthlyPremiumCents: Math.round(p.premium * 100),
+      }));
+
+      logger.info(`${LOG_TAG} SLCSP lookup succeeded`, {
+        jurisdictionCode: params.jurisdictionCode,
+        year: coverageYear,
+        planId: slcspPlan.id,
+        planName: slcspPlan.name,
+        monthlyPremiumCents,
+        totalSilverPlans: data.total ?? plans.length,
+        nearbyPlanCount: nearbyPlans.length,
+      });
+
+      return {
+        jurisdictionCode: params.jurisdictionCode,
+        zipCode: params.zipCode,
+        countyFips,
+        coverageYear,
+        slscpAnnualPremiumCents: monthlyPremiumCents * 12,
+        slscpMonthlyPremiumCents: monthlyPremiumCents,
+        planName: slcspPlan.name,
+        planId: slcspPlan.id,
+        metalLevel: 'silver' as const,
+        citation: '26 CFR § 1.36B-3(f); 42 CFR § 155.310(b)',
+        stubMode: false,
+        source: 'healthcare.gov' as const,
+        nearbyPlans,
+      };
+    },
+    _slscpResilienceConfig,
+    _slscpCbState,
+  );
+}
+
+/**
+ * Look up the Second Lowest Cost Silver Plan premium benchmark.
+ *
+ * Routing:
+ *   1. SBM states (CA, NY, WA, and others in sbmRegistry.SBM_STATES) are routed
+ *      to the per-state SBM adapter.  If a configured adapter exists the live API
+ *      is called; if the adapter is in stub mode a state-specific stub is returned.
+ *   2. All other states (33 FFE states) use the CMS Marketplace API via SLCSP_API_URL.
+ *   3. If SLCSP_API_URL is also unset, the national-median stub is returned.
+ *
+ * Stub-honest: stubMode=true is always set on stub responses.  Callers MUST check
+ * stubMode and surface the appropriate disclaimer (26 CFR § 1.36B-3(f)).
+ *
+ * Per 42 CFR § 155.310(b), APTC eligibility determinations require this value.
+ */
+export async function lookupSlscpBenchmark(
+  params: SlscpLookupParams,
+): Promise<SlscpBenchmarkResult> {
+  const { SLCSP_API_URL, ACA_EXCHANGE_API_KEY } = getEnv();
+  const coverageYear = params.coverageYear ?? new Date().getFullYear();
+
+  // ── Route SBM states to their per-state exchange adapter ─────────────────
+  if (sbmRegistry.isSBMState(params.jurisdictionCode)) {
+    const sbmAdapter = sbmRegistry.getAdapter(params.jurisdictionCode);
+
+    if (sbmAdapter) {
+      logger.debug(
+        `${LOG_TAG} Routing ${params.jurisdictionCode} to SBM adapter: ${sbmAdapter.exchangeName}`,
+        {
+          jurisdictionCode: params.jurisdictionCode,
+          configured: sbmAdapter.isConfigured(),
+        },
+      );
+      return sbmAdapter.lookupSlcsp(params);
+    }
+
+    // SBM state but no adapter registered yet — return state-aware stub
+    logger.warn(
+      `${LOG_TAG} ${params.jurisdictionCode} is an SBM state with no registered adapter — returning stub`,
+      {
+        jurisdictionCode: params.jurisdictionCode,
+        control:
+          '26 CFR § 1.36B-3(f) — SLCSP benchmark required for APTC determination',
+        resolution: `Implement and register an SBM adapter for ${params.jurisdictionCode} in sbmRegistry.ts`,
+      },
+    );
+    return {
+      jurisdictionCode: params.jurisdictionCode,
+      zipCode: params.zipCode,
+      countyFips: params.countyFips,
+      coverageYear,
+      slscpAnnualPremiumCents: null,
+      slscpMonthlyPremiumCents: null,
+      planName: `STUB — no SBM adapter configured for ${params.jurisdictionCode}`,
+      metalLevel: 'silver',
+      citation: '26 CFR § 1.36B-3(f); 42 CFR § 155.310(b)',
+      stubMode: true,
+      source: 'stub',
+      nearbyPlans: [],
+    };
+  }
+
+  // ── FFE states: use the CMS Marketplace API ───────────────────────────────
+  if (!SLCSP_API_URL) {
+    logger.warn(
+      `${LOG_TAG} SLCSP_API_URL not configured — returning stub SLCSP benchmark`,
+      {
+        jurisdictionCode: params.jurisdictionCode,
+        control:
+          '42 CFR § 155.310(b) — SLCSP benchmark required for APTC determination',
+        resolution: 'Set SLCSP_API_URL to the CMS Marketplace API endpoint',
+      },
+    );
+
+    return {
+      jurisdictionCode: params.jurisdictionCode,
+      zipCode: params.zipCode,
+      countyFips: params.countyFips,
+      coverageYear,
+      slscpAnnualPremiumCents: null,
+      slscpMonthlyPremiumCents: null,
+      planName: 'STUB — configure SLCSP_API_URL for real plan data',
+      metalLevel: 'silver',
+      citation: '26 CFR § 1.36B-3(f); 42 CFR § 155.310(b)',
+      stubMode: true,
+      source: 'stub',
+      nearbyPlans: [],
+    };
+  }
+
+  // ACA_EXCHANGE_API_KEY is required to authenticate with the CMS Marketplace API.
+  // If not set, try empty string — the API will return 401 and the error will surface clearly.
+  const apiKey = ACA_EXCHANGE_API_KEY ?? '';
+
+  return fetchSlscpFromApi(SLCSP_API_URL, params, apiKey);
+}

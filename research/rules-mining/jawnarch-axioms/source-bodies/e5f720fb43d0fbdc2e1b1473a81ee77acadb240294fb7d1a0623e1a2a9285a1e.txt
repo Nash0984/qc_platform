@@ -1,0 +1,557 @@
+/**
+ * QC Statistical Report Service — FNS Forms 810 & 811
+ *
+ * Generates FNS Payment Accuracy Measurement (FNS-810) and QC Review
+ * Summary (FNS-811) reports as required by 7 CFR § 275.1–275.23.
+ *
+ * Data sources (all tenant-scoped):
+ *   review_samples  — QC sample universe: reviewed/accurate/error case COUNTS (FNS-810 §1-3)
+ *                     joined through cases.tenant_id (case_id nullable; NULL rows excluded)
+ *   bar_reviews     — dollar variance amounts (FNS-810 §4),
+ *                     joined through cases for tenant_id;
+ *                     also LATERAL-joined to qc_reviews for FNS-811 error element codes
+ *   qc_reviews      — FNS-811 case-level records (7 CFR § 275.11 QC review data)
+ *                     primary source for FNS-811 (has sampleMonth, householdSize, allotments)
+ *   qc_income_entries — supplemental income discrepancy variance, through qc_reviews.tenant_id
+ *   qc_audit_log    — error category breakdown, joined through qc_reviews.tenant_id
+ *
+ * Monetary values: ALL in integer cents.
+ *   Decimal DB values are converted via decimalToCents() which uses pure
+ *   integer string arithmetic — no floating-point multiplication (ADR-006).
+ *   SQL-side conversion uses ROUND(value::numeric * 100)::bigint on the DB server,
+ *   which is exact in Postgres (numeric arithmetic).
+ *
+ * FNS-811 data source rationale (7 CFR § 275.11):
+ *   qc_reviews is the primary FNS-811 source because it carries the mandatory
+ *   QC review fields: sampleMonth, householdSize, agencyAllotment, correctAllotment,
+ *   varianceAmount, isPaymentError, and z3ProofId (glass-box verification reference).
+ *   bar_reviews is LATERAL-joined to provide error element codes and BAR determination.
+ *   Only qc_reviews rows in the reporting period are included; no bar_review
+ *   requirement (some cases complete QC review without triggering a BAR).
+ *
+ * Legal citations:
+ *   7 CFR § 275.1  — QC review requirements
+ *   7 CFR § 275.11 — Individual case review procedures
+ *   7 CFR § 275.12 — Review sample selection
+ *   7 CFR § 275.21 — Payment accuracy measurement
+ *   FNS QC System Technical Handbook (FNSQC-TH-2023)
+ */
+
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+
+// ── Public types ─────────────────────────────────────────────────────────────
+
+export interface Fns810Report {
+  tenantId: string;
+  reportingPeriod: 'monthly' | 'quarterly';
+  startDate: string;
+  endDate: string;
+  reviewedCasesCount: number;
+  accurateCasesCount: number;
+  errorCasesCount: number;
+  /** Payment accuracy rate in integer basis points (0–10000). ADR-006.
+   *  Case-count based: round(accurateCases × 10000 / totalReviewed). */
+  paymentAccuracyRate: number;
+  /** Dollar-based payment accuracy rate in integer basis points (0–10000). ADR-006.
+   *  Computed as: round((totalBenefitCents − totalVarianceCents) × 10000 / totalBenefitCents).
+   *  Sourced from qc_reviews.agency_allotment aggregated across the reporting period.
+   *  Returns 10000 when no benefit data is available for the period. */
+  dollarAccuracyRateBps: number;
+  errorTypeCounts: {
+    clientError: number;
+    agencyError: number;
+    verificationError: number;
+    other: number;
+  };
+  /** Total dollar variance across all reviewed cases, in integer cents. */
+  totalVarianceCents: number;
+  /** Active (SNAP Positive) cases reviewed in the period per qc_reviews. */
+  activeCasesReviewed: number;
+  /** Negative/suspended/terminated cases reviewed in the period per qc_reviews. */
+  negativeCasesReviewed: number;
+  generatedAt: string;
+}
+
+export interface Fns811CaseRecord {
+  /** QC review master record ID (qc_reviews.id) — 7 CFR § 275.11 primary key. */
+  qcReviewId: string;
+  caseId: number | null;
+  reviewDate: string;
+  /** Sample month in MM/YYYY format — 7 CFR § 275.11 required field. */
+  sampleMonth: string;
+  /** Federal fiscal year of the QC review — 7 CFR § 275.14. */
+  federalFiscalYear: number;
+  /** Household size at time of QC review snapshot — required FNS-811 field. */
+  householdSize: number | null;
+  /** Agency benefit determination in integer cents (ADR-006).
+   *  Corresponds to what the state agency paid or denied. */
+  agencyAllotmentCents: number;
+  /** Corrected (accurate) benefit determination in integer cents (ADR-006).
+   *  What the household should have received per QC reviewer findings. */
+  correctAllotmentCents: number;
+  /** Authorized benefit amount in integer cents, from cases.benefit_amount. */
+  benefitAmountCents: number;
+  /** Dollar error amount in integer cents. 0 if no payment error. */
+  errorAmountCents: number;
+  errorType: string;
+  errorCause: string;
+  /** Whether this case has a payment error per the QC determination. */
+  isPaymentError: boolean;
+  /** SNAP result classification: 'SNAP Positive' (active) or 'SNAP Negative'. */
+  snapResult: string | null;
+  programType: string;
+  jurisdictionCode: string;
+  reviewerId: string;
+  /** Z3 formal verification proof ID — glass-box explainability reference.
+   *  Non-null only when the Z3 SMT solver ran the eligibility proof for this case. */
+  z3ProofId: string | null;
+  /**
+   * Primary CFR citation from the Z3 eligibility-determination trace.
+   * Sourced from eligibility_determinations.cfr_citation for the most recent
+   * determination for this QC case.  Null when no hybrid-gateway determination
+   * exists for the case (e.g. legacy manual determinations).
+   * Task #1501 — 7 CFR § 273.10(e)(1): written notice must cite regulatory basis.
+   */
+  cfrCitation: string | null;
+}
+
+export interface Fns810Params {
+  tenantId: string;
+  reportingPeriod: 'monthly' | 'quarterly';
+  startDate: Date;
+  endDate: Date;
+}
+
+export interface Fns811Params {
+  tenantId: string;
+  startDate: Date;
+  endDate: Date;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/**
+ * Convert a Postgres decimal string to integer cents.
+ *
+ * Uses pure integer string arithmetic — no floating-point multiplication
+ * (ADR-006). Splits on the decimal point and constructs cents from the integer
+ * and fractional parts independently.
+ *
+ * Examples:
+ *   '123.45' → 12345
+ *   '7'      → 700
+ *   '0.09'   → 9
+ */
+function decimalToCents(value: unknown): number {
+  if (value == null) return 0;
+  const str = String(value).trim().replace(/^-/, '');
+  if (!str) return 0;
+  const dotIdx = str.indexOf('.');
+  const intStr = dotIdx >= 0 ? str.slice(0, dotIdx) : str;
+  const fracStr =
+    dotIdx >= 0 ? (str.slice(dotIdx + 1) + '00').slice(0, 2) : '00';
+  const intPart = parseInt(intStr || '0', 10);
+  const fracPart = parseInt(fracStr, 10);
+  if (isNaN(intPart) || isNaN(fracPart)) return 0;
+  return intPart * 100 + fracPart;
+}
+
+function toInt(value: unknown, fallback = 0): number {
+  const n = parseInt(String(value ?? fallback), 10);
+  return isNaN(n) ? fallback : n;
+}
+
+/** Map FNS 310 element code to a human-readable error cause. */
+function deriveErrorCause(errorElementCode: string | null): string {
+  if (!errorElementCode) return 'undetermined';
+  const code = parseInt(errorElementCode.replace(/[^0-9]/g, ''), 10);
+  if (isNaN(code)) return 'undetermined';
+  if (code >= 100 && code < 200) return 'client_error';
+  if (code >= 200 && code < 400) return 'income_resource_error';
+  if (code >= 400 && code < 500) return 'deduction_error';
+  return 'agency_error';
+}
+
+// ── generateFns810 ────────────────────────────────────────────────────────────
+
+/**
+ * Generate an FNS-810 Payment Accuracy Measurement aggregate report.
+ *
+ * Case counts (reviewed / accurate / error) are sourced exclusively from
+ * `review_samples` — the canonical QC sample universe per 7 CFR § 275.12.
+ * `review_samples` rows without a case_id FK are excluded from tenant scoping
+ * and therefore not counted.
+ *
+ * Error determination within review_samples:
+ *   error  = status = 'error' OR error_codes IS NOT NULL with length > 0
+ *   accurate = reviewed − error
+ *
+ * Dollar variance is sourced from bar_reviews (benefit_variance column) and
+ * supplemented by qc_income_entries discrepancy amounts. These sources are
+ * independent of the sample count (one tracks dollar amounts, the other tracks
+ * the sampling universe).
+ *
+ * Dollar accuracy rate (dollarAccuracyRateBps) is derived from qc_reviews
+ * allotment data (agency_allotment aggregated across the period). This measures
+ * the proportion of benefit dollars issued accurately — distinct from the
+ * case-count-based paymentAccuracyRate.
+ *
+ * Active vs negative case breakdown is sourced from qc_reviews.snap_result.
+ *
+ * Tenant scoping:
+ *   review_samples  → JOIN cases ON rs.case_id = c.id WHERE c.tenant_id
+ *   bar_reviews     → same cases JOIN
+ *   qc_income_entries → JOIN qc_reviews WHERE qr.tenant_id
+ *   qc_audit_log    → same qc_reviews JOIN
+ *   qc_reviews      → qr.tenant_id directly
+ *
+ * paymentAccuracyRate = Math.round((accurateCases × 10000) / totalReviewed)
+ * — integer basis points, no floating-point in result (ADR-006).
+ */
+export async function generateFns810(
+  params: Fns810Params,
+): Promise<Fns810Report> {
+  const { tenantId, reportingPeriod, startDate, endDate } = params;
+
+  // 1. Case counts from review_samples — the authoritative QC sample universe.
+  //    Tenant-scoped via JOIN cases ON rs.case_id = c.id WHERE c.tenant_id.
+  //    Error determination: status = 'error' OR non-empty error_codes jsonb array.
+  const sampleAgg = await db.execute<{
+    reviewed: string;
+    error_cases: string;
+  }>(sql`
+    SELECT
+      COUNT(*)                                                        AS reviewed,
+      COUNT(*) FILTER (
+        WHERE rs.status = 'error'
+           OR (
+             rs.error_codes IS NOT NULL
+             AND jsonb_typeof(rs.error_codes) = 'array'
+             AND jsonb_array_length(rs.error_codes) > 0
+           )
+      )                                                               AS error_cases
+    FROM review_samples rs
+    JOIN cases c ON rs.case_id = c.id
+    WHERE c.tenant_id = ${tenantId}
+      AND rs.created_at >= ${startDate}
+      AND rs.created_at < ${endDate}
+  `);
+
+  const sampleRow: { reviewed?: string; error_cases?: string } =
+    sampleAgg.rows[0] ?? {};
+  const reviewedCasesCount = toInt(sampleRow.reviewed);
+  const errorCasesCount = toInt(sampleRow.error_cases);
+  const accurateCasesCount = reviewedCasesCount - errorCasesCount;
+
+  // 2. Dollar variance from bar_reviews, scoped to tenant via cases JOIN.
+  //    Variance converted to cents on the DB side (numeric arithmetic — exact).
+  const barVariance = await db.execute<{ total_variance_cents: string }>(sql`
+    SELECT COALESCE(
+      SUM(
+        CASE WHEN br.benefit_variance IS NOT NULL
+             THEN ROUND(ABS(br.benefit_variance::numeric) * 100)::bigint
+             ELSE 0 END
+      ), 0
+    ) AS total_variance_cents
+    FROM bar_reviews br
+    JOIN cases c ON br.case_id = c.id
+    WHERE c.tenant_id = ${tenantId}
+      AND br.created_at >= ${startDate}
+      AND br.created_at < ${endDate}
+      AND br.status = 'completed'
+  `);
+  let totalVarianceCents = toInt(barVariance.rows[0]?.total_variance_cents);
+
+  // 3. Add income discrepancy variance from qc_income_entries,
+  //    scoped to tenant via qc_reviews.tenant_id.
+  const incomeVariance = await db.execute<{ variance_cents: string }>(sql`
+    SELECT COALESCE(
+      SUM(
+        ROUND(
+          ABS(
+            COALESCE(qie.corrected_amount::numeric, 0) -
+            COALESCE(qie.local_agency_amount::numeric, 0)
+          ) * 100
+        )::bigint
+      ), 0
+    ) AS variance_cents
+    FROM qc_income_entries qie
+    JOIN qc_reviews qr ON qie.qc_review_id = qr.id
+    WHERE qr.tenant_id = ${tenantId}
+      AND qie.is_discrepant = true
+      AND qie.created_at >= ${startDate}
+      AND qie.created_at < ${endDate}
+  `);
+  totalVarianceCents += toInt(incomeVariance.rows[0]?.variance_cents);
+
+  // 4. Error type breakdown from qc_audit_log.actionCategory,
+  //    scoped to tenant via qc_reviews.tenant_id.
+  //    Single authoritative source — avoids double-counting with review_samples.
+  const auditBreakdown = await db.execute<{
+    action_category: string;
+    cnt: string;
+  }>(sql`
+    SELECT al.action_category, COUNT(*) AS cnt
+    FROM qc_audit_log al
+    JOIN qc_reviews qr ON al.qc_review_id = qr.id
+    WHERE qr.tenant_id = ${tenantId}
+      AND al.created_at >= ${startDate}
+      AND al.created_at < ${endDate}
+      AND al.action_category IS NOT NULL
+    GROUP BY al.action_category
+  `);
+
+  const errorTypeCounts = {
+    clientError: 0,
+    agencyError: 0,
+    verificationError: 0,
+    other: 0,
+  };
+
+  for (const row of auditBreakdown.rows) {
+    const cat = String(row.action_category ?? '').toLowerCase();
+    const cnt = toInt(row.cnt);
+    if (cat.includes('client') || cat.includes('applicant')) {
+      errorTypeCounts.clientError += cnt;
+    } else if (
+      cat.includes('agency') ||
+      cat.includes('worker') ||
+      cat.includes('determination')
+    ) {
+      errorTypeCounts.agencyError += cnt;
+    } else if (cat.includes('verif')) {
+      errorTypeCounts.verificationError += cnt;
+    } else {
+      errorTypeCounts.other += cnt;
+    }
+  }
+
+  // 5. Dollar accuracy rate + active/negative case breakdown from qc_reviews.
+  //    agency_allotment is the dollar amount the agency issued; variance against
+  //    the correct allotment is the dollar error. This supports FNS-810 §4
+  //    (dollar-based payment accuracy) as distinct from case-count accuracy.
+  const qcAgg = await db.execute<{
+    total_benefit_cents: string;
+    active_cases: string;
+    negative_cases: string;
+  }>(sql`
+    SELECT
+      COALESCE(SUM(ROUND(qr.agency_allotment::numeric * 100)::bigint), 0) AS total_benefit_cents,
+      COUNT(*) FILTER (WHERE qr.snap_result = 'SNAP Positive')           AS active_cases,
+      COUNT(*) FILTER (WHERE qr.snap_result IS DISTINCT FROM 'SNAP Positive') AS negative_cases
+    FROM qc_reviews qr
+    WHERE qr.tenant_id = ${tenantId}
+      AND qr.created_at >= ${startDate}
+      AND qr.created_at < ${endDate}
+  `);
+
+  const totalBenefitCents = toInt(qcAgg.rows[0]?.total_benefit_cents);
+  const activeCasesReviewed = toInt(qcAgg.rows[0]?.active_cases);
+  const negativeCasesReviewed = toInt(qcAgg.rows[0]?.negative_cases);
+
+  // Dollar accuracy rate: (totalBenefit - totalVariance) / totalBenefit × 10000.
+  // Clamped to [0, 10000]. Returns 10000 (100%) when no benefit data in period.
+  const dollarAccuracyRateBps =
+    totalBenefitCents > 0
+      ? Math.min(
+          10000,
+          Math.max(
+            0,
+            Math.round(
+              ((totalBenefitCents - totalVarianceCents) / totalBenefitCents) *
+                10000,
+            ),
+          ),
+        )
+      : 10000;
+
+  // 6. Payment accuracy rate in integer basis points (no float in output, ADR-006).
+  const paymentAccuracyRate =
+    reviewedCasesCount > 0
+      ? Math.round((accurateCasesCount * 10000) / reviewedCasesCount)
+      : 10000;
+
+  logger.info('[qcStatisticalReport] generateFns810 complete', {
+    tenantId,
+    reviewedCasesCount,
+    accurateCasesCount,
+    paymentAccuracyRate,
+    dollarAccuracyRateBps,
+    totalVarianceCents,
+    activeCasesReviewed,
+    negativeCasesReviewed,
+  });
+
+  return {
+    tenantId,
+    reportingPeriod,
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString(),
+    reviewedCasesCount,
+    accurateCasesCount,
+    errorCasesCount,
+    paymentAccuracyRate,
+    dollarAccuracyRateBps,
+    errorTypeCounts,
+    totalVarianceCents,
+    activeCasesReviewed,
+    negativeCasesReviewed,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+// ── generateFns811 ────────────────────────────────────────────────────────────
+
+/**
+ * Generate FNS-811 QC Review Summary — one record per qc_review in the period.
+ *
+ * Primary source: qc_reviews (7 CFR § 275.11 QC review records).
+ * Each qc_review represents one sampled case reviewed by a QC reviewer and
+ * carries the FNS-811 mandatory fields: sampleMonth, householdSize,
+ * agencyAllotment (what the agency paid), correctAllotment (accurate amount),
+ * isPaymentError, and z3ProofId (glass-box formal verification reference).
+ *
+ * bar_reviews is LATERAL-joined to each qc_review on case_id to provide error
+ * element codes (FNS 310 element series) and BAR determination (determination_match).
+ * The latest completed bar_review in the reporting period for each case is selected.
+ * Cases with no matching bar_review are still included (some QC reviews complete
+ * without triggering a BAR); their error fields derive from qc_reviews.is_payment_error.
+ *
+ * Tenant scoping: qc_reviews.tenant_id (direct, no JOIN needed).
+ * Dollar values are integer cents (ADR-006).
+ */
+export async function generateFns811(
+  params: Fns811Params,
+): Promise<Fns811CaseRecord[]> {
+  const { tenantId, startDate, endDate } = params;
+
+  const rows = await db.execute<{
+    qc_review_id: string;
+    case_id: number | null;
+    created_at: string;
+    sample_month: string;
+    federal_fiscal_year: number;
+    household_size: number | null;
+    snap_result: string | null;
+    is_payment_error: boolean | null;
+    z3_proof_id: string | null;
+    agency_allotment_cents: string;
+    correct_allotment_cents: string;
+    benefit_amount_cents: string;
+    error_element_code: string | null;
+    program: string | null;
+    jurisdiction_code: string | null;
+    reviewer_id: string | null;
+    determination_match: boolean | null;
+    bar_variance: string | null;
+    cfr_citation: string | null;
+  }>(sql`
+    SELECT
+      qr.id                                                                 AS qc_review_id,
+      qr.case_id,
+      qr.created_at,
+      qr.sample_month,
+      qr.federal_fiscal_year,
+      qr.household_size,
+      qr.snap_result,
+      qr.is_payment_error,
+      qr.z3_proof_id,
+      COALESCE(ROUND(qr.agency_allotment::numeric   * 100)::bigint, 0)      AS agency_allotment_cents,
+      COALESCE(ROUND(qr.correct_allotment::numeric * 100)::bigint, 0)      AS correct_allotment_cents,
+      COALESCE(ROUND(c.benefit_amount::numeric     * 100)::bigint, 0)      AS benefit_amount_cents,
+      br.error_element_code,
+      COALESCE(br.program::text, 'snap')                                    AS program,
+      COALESCE(br.jurisdiction_code, ${tenantId})                           AS jurisdiction_code,
+      br.reviewer_id,
+      br.determination_match,
+      br.benefit_variance                                                    AS bar_variance,
+      -- Task #1501: Primary CFR citation from the most recent Z3 eligibility
+      -- determination for this case.  7 CFR § 273.10(e)(1) requires the regulatory
+      -- basis to be cited in written notices; surfacing it here lets QC reviewers
+      -- verify that the gateway used the correct statute for each reviewed case.
+      ed.cfr_citation
+    FROM qc_reviews qr
+    JOIN cases c ON qr.case_id = c.id
+    LEFT JOIN LATERAL (
+      SELECT
+        br2.error_element_code,
+        br2.program,
+        br2.jurisdiction_code,
+        br2.reviewer_id,
+        br2.determination_match,
+        br2.benefit_variance
+      FROM bar_reviews br2
+      WHERE br2.case_id     = qr.case_id
+        AND br2.status      = 'completed'
+        AND br2.created_at >= ${startDate}
+        AND br2.created_at  < ${endDate}
+      ORDER BY br2.created_at DESC
+      LIMIT 1
+    ) br ON true
+    -- Task #1501: Join the most recent eligibility determination for the case
+    -- to pull cfr_citation written by the Hybrid Gateway (Task #1501 wiring).
+    LEFT JOIN LATERAL (
+      SELECT ed2.cfr_citation
+      FROM eligibility_determinations ed2
+      WHERE ed2.case_id = qr.case_id
+      ORDER BY ed2.created_at DESC
+      LIMIT 1
+    ) ed ON true
+    WHERE qr.tenant_id   = ${tenantId}
+      AND qr.created_at >= ${startDate}
+      AND qr.created_at  < ${endDate}
+    ORDER BY qr.created_at ASC
+  `);
+
+  logger.info('[qcStatisticalReport] generateFns811 complete', {
+    tenantId,
+    count: rows.rows.length,
+  });
+
+  return rows.rows.map((row) => {
+    // Error determination: prefer BAR determination_match when available,
+    // fall back to qc_reviews.is_payment_error for cases without a BAR review.
+    const hasBARDetermination =
+      row.determination_match !== null && row.determination_match !== undefined;
+    const isError = hasBARDetermination
+      ? row.determination_match === false
+      : Boolean(row.is_payment_error);
+
+    const errorCode = row.error_element_code as string | null;
+    const benefitAmountCents = toInt(row.benefit_amount_cents);
+
+    return {
+      qcReviewId: String(row.qc_review_id),
+      caseId: row.case_id as number | null,
+      reviewDate: new Date(row.created_at as string).toISOString(),
+      sampleMonth: String(row.sample_month ?? ''),
+      federalFiscalYear: toInt(row.federal_fiscal_year),
+      householdSize:
+        row.household_size != null ? toInt(row.household_size) : null,
+      agencyAllotmentCents: toInt(row.agency_allotment_cents),
+      correctAllotmentCents: toInt(row.correct_allotment_cents),
+      benefitAmountCents,
+      errorAmountCents: isError ? decimalToCents(row.bar_variance) : 0,
+      errorType: isError
+        ? errorCode
+          ? `element_${errorCode}`
+          : 'payment_error'
+        : 'no_error',
+      errorCause: isError ? deriveErrorCause(errorCode) : 'none',
+      isPaymentError: isError,
+      snapResult: (row.snap_result as string | null) ?? null,
+      programType: String(row.program ?? 'snap').toUpperCase(),
+      // Normalize to UPPERCASE: bar_reviews.jurisdiction_code is not bound to the
+      // solver_jurisdiction enum, so it may carry lowercase values written before
+      // the type promotion.  The tenantId fallback (e.g. 'phl') is also lowercased
+      // by convention — consumers grouping by jurisdictionCode must see a consistent
+      // UPPERCASE value to avoid silent empty-group results.
+      jurisdictionCode: String(row.jurisdiction_code ?? tenantId).toUpperCase(),
+      reviewerId: String(row.reviewer_id ?? ''),
+      z3ProofId: (row.z3_proof_id as string | null) ?? null,
+      cfrCitation: (row.cfr_citation as string | null) ?? null,
+    };
+  });
+}

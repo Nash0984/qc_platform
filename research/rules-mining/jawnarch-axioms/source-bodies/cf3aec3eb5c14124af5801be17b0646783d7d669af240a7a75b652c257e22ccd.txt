@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import {
+  IEE_QC_MODEL_IDENTITIES,
+  getIeeModelIdentity,
+} from './modelIdentityRegistry';
+import { isGovernedModelFor } from './snapErrorPrediction.service';
+
+const jurisdiction = 'PA';
+const snapIdentity = IEE_QC_MODEL_IDENTITIES.SNAP;
+
+test('SNAP model digest covers source data and every runtime producer/evaluator', () => {
+  const paths = snapIdentity.implementationPaths;
+  assert.ok(paths);
+  for (const requiredPath of [
+    'source/quality-control/prediction/snapErrorPrediction.service.ts',
+    'source/quality-control/prediction/snapQcEligibilitySignal.ts',
+    'source/quality-control/prediction/snapQcFeatureVector.ts',
+    'source/quality-control/prediction/snapQcTrees.ts',
+    'source/quality-control/prediction/featureEngineering.service.ts',
+    'source/api/routes/caseDataContract.routes.ts',
+    'source/api/routes/misc.routes.ts',
+    'source/engine/hybrid/hybridGateway/index.ts',
+    '../jawn-quality-control/source/ml/snapErrorPrediction.service.ts',
+    '../jawn-quality-control/source/ml/snapQcFeatureVector.ts',
+    '../jawn-quality-control/source/ml/snapQcTrees.ts',
+    '../jawn-quality-control/source/ml/featureEngineering.service.ts',
+    '../jawn-quality-control/source/api/qcEvaluator.ts',
+    '../jawn-quality-control/source/api/types.ts',
+    '../jawn-quality-control/source/routes/predict.routes.ts',
+    '../jawn-quality-control/source/routes/predict.routes.ts',
+    '../jawn-quality-control/source/ml/fnsElementLookup.ts',
+    '../jawn-quality-control/source/ml/deriveErrorDirection.ts',
+    '../../lib/snap-qc-model/source/model.ts',
+    '../../lib/snap-qc-model/source/snapQcSourceTrees.json',
+  ]) {
+    assert.ok(paths.includes(requiredPath), `${requiredPath} is identity-bound`);
+  }
+
+  const root = resolve(import.meta.dirname, '../../..');
+  const manifest = [
+    snapIdentity.modelVersion,
+    ...paths.map(
+      (path) => `${path}\n${readFileSync(resolve(root, path), 'utf8')}`,
+    ),
+  ].join('\n');
+  assert.equal(
+    createHash('sha256').update(manifest).digest('hex'),
+    snapIdentity.modelArtifactDigest,
+  );
+});
+
+for (const [programCode, identity] of Object.entries(IEE_QC_MODEL_IDENTITIES)) {
+  const row = {
+    name: `${programCode.toLowerCase()}_error`,
+    version: identity.modelVersion,
+    parameters: {
+      programCode,
+      jurisdictionCode: jurisdiction,
+      modelVersion: identity.modelVersion,
+      modelArtifactDigest: identity.modelArtifactDigest,
+      implementationPath: identity.implementationPath,
+      configRevisionId: `revision-${programCode}`,
+      approvalStatus: 'approved',
+      activationStatus: 'active',
+    },
+  };
+
+  test(`${programCode} requires exact local executable authority`, () => {
+    assert.equal(getIeeModelIdentity(programCode), identity);
+    assert.equal(isGovernedModelFor(row, identity, jurisdiction), true);
+    assert.equal(
+      isGovernedModelFor(
+        { ...row, parameters: { ...row.parameters, programCode: 'OTHER' } },
+        identity,
+        jurisdiction,
+      ),
+      false,
+    );
+    assert.equal(
+      isGovernedModelFor(
+        { ...row, version: 'wrong-version' },
+        identity,
+        jurisdiction,
+      ),
+      false,
+    );
+    assert.equal(
+      isGovernedModelFor(
+        {
+          ...row,
+          parameters: {
+            ...row.parameters,
+            modelArtifactDigest: '0'.repeat(64),
+          },
+        },
+        identity,
+        jurisdiction,
+      ),
+      false,
+    );
+    assert.equal(isGovernedModelFor(row, identity, 'MD'), false);
+  });
+}

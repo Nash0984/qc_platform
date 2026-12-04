@@ -261,6 +261,53 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   );
 });
 
+test('different imported versions sharing an id and date stay separate drafts', async () => {
+  const e = await withFixture();
+  const policy = await e.policy.signIn();
+  const director = await e.director.signIn();
+  const current = await version(e, policy, TOL, FY27);
+  const proposeVersion = async (digest: string, value: number) => {
+    const record: Ver = {
+      ...current,
+      value,
+      status: 'draft',
+      origin: {
+        repository: 'Nash0984/jawnarch',
+        sourceId: `source-${digest[0]}`,
+        locator: `capture#${digest[0]}`,
+        versionSha256: digest.repeat(64),
+      },
+    };
+    const response = await e.call(policy, 'POST', '/api/rule-changes', {
+      record,
+      reason: 'Preserve a distinct captured version',
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.json.kind, 'new');
+    const decision = await e.call(
+      director,
+      'POST',
+      `/api/rule-changes/${response.json.id}/decide`,
+      {approve: true, note: 'Stored without activating the source conflict'},
+    );
+    assert.equal(decision.status, 200);
+    return record;
+  };
+
+  await proposeVersion('a', 55);
+  await proposeVersion('b', 60);
+  const saved = await e.call(policy, 'GET', `/api/rules/${TOL}`);
+  const variants = (saved.json.versions as Ver[]).filter(
+    rule => rule.origin?.repository === 'Nash0984/jawnarch',
+  );
+  assert.equal(variants.length, 2);
+  assert.deepEqual(
+    variants.map(rule => rule.origin?.versionSha256).sort(),
+    ['a'.repeat(64), 'b'.repeat(64)],
+  );
+  assert.ok(variants.every(rule => rule.status === 'draft'));
+});
+
 test('SOD-4: the proposer cannot decide their own change; only the proposer can withdraw', async () => {
   const e = await withFixture();
   const dir = await e.director.signIn();

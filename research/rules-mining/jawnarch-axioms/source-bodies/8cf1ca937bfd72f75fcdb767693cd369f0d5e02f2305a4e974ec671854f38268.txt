@@ -1,0 +1,24 @@
+/**
+ * seedLiheapBenefitCaps — no-op stub.
+ *
+ * Data has been promoted to migration 20260724150002_seed_liheap_benefit_caps.sql.
+ * 23 idempotent rows (PA, MD, VA, DC, NM, CA, UT, MI, IN, TX, NY, FL, OH, IL,
+ * GA, WA, CO, NJ, DE, MA, NC, TN, AZ) are applied at deploy time by the Drizzle
+ * migration runner, not by the seed runner.
+ *
+ * This stub is retained so that existing callers in seed-critical.ts and
+ * seed.ts continue to compile without modification.
+ *
+ * To update benefit cap amounts: edit the migration and create a new numbered
+ * migration using ON CONFLICT (jurisdiction_code) DO UPDATE SET.
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedLiheapBenefitCaps');
+
+export async function seedLiheapBenefitCaps(): Promise<void> {
+  logger.info(
+    '[seedLiheapBenefitCaps] no-op: data managed by migration 20260724150002',
+  );
+}

@@ -35,6 +35,7 @@ import {
   type RuleRecord,
 } from '../rules/index.js';
 import {todayYmd} from './deadlines.js';
+import {jawnarchAllZ3Axiom, jawnarchAllZ3Axioms} from '../rules/jawnarch_all_z3.js';
 
 const isoDate = z
   .string()
@@ -44,6 +45,21 @@ const isoDate = z
     'Not a real date',
   );
 const text = (max: number) => z.string().trim().max(max);
+const capturedSourceJson = z
+  .string()
+  .max(64_000)
+  .refine(value => {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return (
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        !Array.isArray(parsed)
+      );
+    } catch {
+      return false;
+    }
+  }, 'Captured source record must be a JSON object.');
 const KINDS = [
   'parameter',
   'computation',
@@ -91,6 +107,94 @@ export const ProposedRuleSchema = z
     value: z.unknown().optional(),
     expr: z.unknown().optional(),
     inputs: z.array(text(160)).max(100).optional(),
+    origin: z
+      .object({
+        repository: text(200).min(1),
+        sourceId: text(200).min(1),
+        locator: text(1000).min(1),
+        versionSha256: z.string().regex(/^[a-f0-9]{64}$/),
+        sourceTaxYear: z.number().int().min(1900).max(2100).optional(),
+        effectiveDateBasis: z
+          .enum(['source_date', 'source_tax_year'])
+          .optional(),
+        sourcePayloadSha256: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        captureSourceRecordSha256: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        sourceRecordJson: capturedSourceJson.optional(),
+        sourceRecordCopies: z
+          .array(
+            z
+              .object({
+                family: z.enum(['registry_z3', 'workbook_z3']),
+                sourceKey: text(300).min(1),
+                sourceId: text(300).min(1),
+                sourcePath: text(1000).min(1),
+                sourcePointer: z
+                  .union([
+                    text(1000).min(1),
+                    z
+                      .object({
+                        sheet: text(200).min(1),
+                        row: z.number().int().positive(),
+                      })
+                      .strict(),
+                  ])
+                  .optional(),
+                sourcePayloadSha256: z.string().regex(/^[a-f0-9]{64}$/),
+                captureRecordSha256: text(200),
+                payloadJson: capturedSourceJson,
+              })
+              .strict(),
+          )
+          .max(100)
+          .optional(),
+        sourceOccurrences: z
+          .array(
+            z
+              .object({
+                sourceKey: text(300).min(1).optional(),
+                sourceId: text(300).min(1),
+                sourcePath: text(1000).min(1),
+                exportName: text(200).min(1).optional(),
+                sourcePointer: z
+                  .union([
+                    text(1000).min(1),
+                    z
+                      .object({
+                        sheet: text(200).min(1),
+                        row: z.number().int().positive(),
+                      })
+                      .strict(),
+                  ])
+                  .optional(),
+                revision: z
+                  .string()
+                  .regex(/^[a-f0-9]{40,64}$/)
+                  .optional(),
+                revisions: z
+                  .array(z.string().regex(/^[a-f0-9]{40,64}$/))
+                  .max(100)
+                  .optional(),
+                branches: z.array(text(200).min(1)).max(100),
+                sourceBodySha256: z.string().regex(/^[a-f0-9]{64}$/),
+                sourceRegistryBodySha256: z
+                  .string()
+                  .regex(/^[a-f0-9]{64}$/)
+                  .optional(),
+                recordSha256: z.string().regex(/^[a-f0-9]{64}$/),
+              })
+              .strict(),
+          )
+          .max(100)
+          .optional(),
+      })
+      .strict()
+      .optional(),
     source: z.object({
       citation: text(500).min(3),
       snippet: text(4000).optional(),
@@ -176,6 +280,44 @@ const FIELDS: [string, (r: RuleRecord) => unknown][] = [
   ['source.governing', r => r.source.governing],
   ['source.verifiedBy', r => r.source.verifiedBy],
   ['source.verifiedAt', r => r.source.verifiedAt],
+  [
+    'origin',
+    r =>
+      r.origin
+        ? {
+            repository: r.origin.repository,
+            sourceId: r.origin.sourceId,
+            locator: r.origin.locator,
+            versionSha256: r.origin.versionSha256,
+            sourcePayloadSha256: r.origin.sourcePayloadSha256,
+            captureSourceRecordSha256: r.origin.captureSourceRecordSha256,
+            sourceRecordCopies: r.origin.sourceRecordCopies?.map(
+              ({family, sourceKey, sourceId, sourcePath, sourcePointer}) => ({
+                family,
+                sourceKey,
+                sourceId,
+                sourcePath,
+                sourcePointer,
+              }),
+            ),
+            sourceOccurrences: r.origin.sourceOccurrences?.map(
+              ({
+                revision,
+                revisions,
+                branches,
+                sourcePath,
+                sourceBodySha256,
+              }) => ({
+                revision,
+                revisions,
+                branches,
+                sourcePath,
+                sourceBodySha256,
+              }),
+            ),
+          }
+        : undefined,
+  ],
   ['notes', r => r.notes],
   ['authority', r => r.authority],
 ];
@@ -275,6 +417,81 @@ export class RuleChangeService {
             `Versions starting ${o.a} and ${o.b} overlap; end the earlier one the day before the later one starts`,
         ),
     ];
+  }
+
+  /**
+   * Installs one exact captured version through the normal proposal and decision
+   * path. Repeat requests resume the same pending proposal or report an unchanged
+   * active record; they never overwrite agency edits or reactivate retired rules.
+   */
+  async activateCaptured(
+    p: Principal,
+    captureId: string,
+    explanation: string,
+  ): Promise<{status: 'activated' | 'already_active'; changeId?: string}> {
+    if (!this.policy.soloOwner(p))
+      return this.deny(
+        p, 'rule.capture.activate', captureId,
+        'Captured-rule activation requires the configured solo software owner',
+      );
+    const gate = this.policy.canDecide(p, 'HG-7', {proposedBy: p.id});
+    if (!gate.allow)
+      return this.deny(
+        p, 'rule.capture.activate', captureId, gate.reason,
+        !!gate.needsStepUp,
+      );
+    const why = reason(explanation, 'Say why the captured rules should be activated');
+    const captured = jawnarchAllZ3Axiom(captureId);
+    if (!captured)
+      throw new DomainError('not_found', 'The captured rule version was not found.', 404);
+    if (!captured.proposal.available)
+      throw new DomainError('source_incomplete', captured.proposal.reason, 422);
+    const rec = ProposedRuleSchema.parse(captured.proposal.record) as RuleRecord;
+    const sameRecord = (record: RuleRecord) => {
+      const {changedBy: _by, changedAt: _at, reason: _why, ...body} =
+        ProposedRuleSchema.parse(record);
+      return proposalDigest(body) === proposalDigest(rec);
+    };
+    const key = ruleKey(rec);
+    const installed = (await loadRuleRecords(this.db)).find(r => ruleKey(r) === key);
+    if (installed) {
+      if (installed.status === 'active' && sameRecord(installed))
+        return {status: 'already_active'};
+      throw new DomainError(
+        'installed_version_differs',
+        'This source version already has a differing installed record. Review its changes individually; whole-capture activation will not overwrite it.',
+        409,
+      );
+    }
+    const competing = jawnarchAllZ3Axioms().rules.some(other => {
+      if (!other.proposal.available || other.captureId === captureId) return false;
+      const candidate = other.proposal.record;
+      return candidate.id === rec.id &&
+        candidate.program === rec.program &&
+        candidate.jurisdiction === rec.jurisdiction &&
+        (!candidate.effective.to || candidate.effective.to >= rec.effective.from) &&
+        (!rec.effective.to || rec.effective.to >= candidate.effective.from);
+    });
+    if (competing)
+      throw new DomainError(
+        'source_versions_conflict',
+        'Captured versions overlap for this rule and period. They can be installed as drafts, but whole-capture activation will not choose between them.',
+        422,
+      );
+    const pending = await one<{id: string; proposed: RuleRecord}>(
+      this.db,
+      "SELECT id, proposed FROM rule_changes WHERE rule_key=$1 AND status='proposed'",
+      [key],
+    );
+    if (pending && !sameRecord(pending.proposed))
+      throw new DomainError(
+        'open_proposal',
+        'A differing proposal already exists for this version. Review it individually.',
+        409,
+      );
+    const change = pending ?? await this.propose(p, {record: rec, reason: why});
+    await this.decide(p, change.id, {approve: true, note: why});
+    return {status: 'activated', changeId: change.id};
   }
 
   async propose(

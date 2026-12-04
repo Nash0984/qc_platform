@@ -27,6 +27,7 @@ import {
   EngineMismatch,
   type Decided,
   type Inputs,
+  type RuleContext,
   type Variance,
 } from './calc.js';
 import {FactsNeeded, SolverFailed} from '../rules/solve.js';
@@ -35,11 +36,14 @@ import {eligibilitySchema} from './eligibility.js';
 import {
   advisoryGap,
   calculateEligibility,
+  calculateProgramRules,
+  programRuleFactsSchema,
   eligibilityDigest,
   eligibilityInputs,
   replayEligibility,
   type EligibilityAdvice,
   type EligibilityVerification,
+  type ProgramRuleFacts,
 } from './case_eligibility.js';
 import {QcRules} from './qc_rules.js';
 import {lineLabels, usd} from './lines.js';
@@ -95,6 +99,7 @@ import {proposalDigest} from './rule_changes.js';
 export {DomainError};
 
 export interface CaseData {
+  ruleFacts?: ProgramRuleFacts;
   face: {
     head: string;
     hh: number;
@@ -203,6 +208,7 @@ const INPUTS_SCHEMA = z.object({
 });
 const PATCH_SCHEMA = z
   .object({
+    ruleFacts: programRuleFactsSchema,
     tasks: z.array(
       z.object({
         k: z.string(),
@@ -266,6 +272,7 @@ const PATCH_SCHEMA = z
   .strict();
 
 const WORK_FIELDS = [
+  'ruleFacts',
   'tasks',
   'docs',
   'results',
@@ -285,6 +292,7 @@ const WORK_FIELDS = [
 
 /** What the case history says for each saved field, in words a reviewer uses. */
 const FIELD_LABEL: Record<(typeof WORK_FIELDS)[number], string> = {
+  ruleFacts: 'program rule facts and units',
   tasks: 'to-do list',
   docs: 'document list',
   results: 'element results',
@@ -1237,7 +1245,7 @@ export class CaseService {
     const s = this.shape(r);
     let calculationBlocked: string | null = null;
     let V: Variance | null = null;
-    if (s.case_type !== 'Negative') {
+    if (this.usesSnapWorksheet(s)) {
       try {
         V = await this.vary(s);
       } catch (e) {
@@ -1349,6 +1357,18 @@ export class CaseService {
   }
 
   private adviceInputs(s: CaseShape, ctx = this.ctx(s.sample_month)) {
+    if (!this.usesSnapWorksheet(s)) {
+      const inputs = programRuleFactsSchema.parse(s.data.ruleFacts ?? {});
+      return {
+        inputs,
+        inputHash: eligibilityDigest({
+          program: s.data.face.program,
+          caseType: s.case_type,
+          inputs,
+          scope: ctx.scope,
+        }),
+      };
+    }
     const inputs = eligibilityInputs(
       s.data.sq,
       ctx.scope,
@@ -1365,11 +1385,18 @@ export class CaseService {
   }
 
   private supportsEligibility(s: CaseShape) {
-    return (
-      s.kind === 'qc' &&
-      s.case_type === 'Active' &&
-      s.data.face.program.trim().toUpperCase() === 'SNAP'
-    );
+    return s.kind === 'qc';
+  }
+
+  private usesSnapWorksheet(s: CaseShape) {
+    return s.case_type === 'Active' &&
+      s.data.face.program.trim().toUpperCase() === 'SNAP';
+  }
+
+  private calculateCaseRules(s: CaseShape, ctx: RuleContext) {
+    return this.usesSnapWorksheet(s)
+      ? calculateEligibility(ctx, eligibilityInputs(s.data.sq, ctx.scope, s.data.sqCopied ?? []))
+      : calculateProgramRules(ctx, s.data.face.program.trim(), s.data.ruleFacts ?? {});
   }
 
   private verification(db: Queryable, caseId: string, inputHash: string) {
@@ -1412,7 +1439,7 @@ export class CaseService {
       if (!this.supportsEligibility(s))
         throw new DomainError(
           'eligibility_scope_unsupported',
-          'Only active SNAP QC cases are supported.',
+          'This rule review is available for QC cases.',
           422,
         );
       const {inputHash} = this.adviceInputs(s);
@@ -1449,6 +1476,7 @@ export class CaseService {
     tx?: Queryable,
     ctx = this.ctx(s.sample_month),
   ) {
+    if (!this.usesSnapWorksheet(s)) return;
     if (!s.data.wageEvidenceReviewId) return;
     const evidence = await currentWageFact(
       tx ?? this.db,
@@ -1481,7 +1509,7 @@ export class CaseService {
       return {
         rulesInForceOn,
         status: 'unsupported' as const,
-        message: 'Only active SNAP QC cases are supported.',
+        message: 'This rule review is available for QC cases.',
       };
     try {
       const {inputs, inputHash} = this.adviceInputs(s, ctx);
@@ -1494,7 +1522,7 @@ export class CaseService {
             'The assigned reviewer must verify the case’s current eligibility inputs before using this calculation.',
         };
       await this.assertAdvisoryWage(s, undefined, ctx);
-      const calculation = await calculateEligibility(ctx, inputs);
+      const calculation = await this.calculateCaseRules(s, ctx);
       const advice: EligibilityAdvice = {
         format: 1,
         caseVersion: s.version,
@@ -1558,6 +1586,12 @@ export class CaseService {
     );
     return {
       supported,
+      program: s.data.face.program,
+      usesSnapWorksheet: this.usesSnapWorksheet(s),
+      ruleChecks: supported && !this.usesSnapWorksheet(s)
+        ? (await calculateProgramRules(this.ctx(s.sample_month), s.data.face.program.trim(),
+            verification ? s.data.ruleFacts ?? {} : {})).result.sourceAxioms
+        : undefined,
       version: r.version,
       inputs: prepared?.inputs,
       message,
@@ -1674,7 +1708,7 @@ export class CaseService {
         eligibilityDigest(advice.calculation) === advice.calculationHash
       ) {
         await this.assertAdvisoryWage(s, tx, ctx);
-        const current = await calculateEligibility(ctx, inputs);
+        const current = await this.calculateCaseRules(s, ctx);
         if (eligibilityDigest(current) === advice.calculationHash) return saved;
       }
     } catch (e) {

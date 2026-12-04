@@ -3,6 +3,17 @@ name: Preview network boundary
 description: Replit automatic port discovery and explicit local-only scanner declarations.
 ---
 
+Do not treat a restart reporting a responsive port as proof that the newly
+launched preview is healthy.
+
+**Why:** A previous preview process tree survived a managed restart. The new
+startup failed because the previous scanner still held its log and TLS listener,
+while the old application continued responding on the application port.
+
+**How to apply:** Check current workflow logs and process ownership after
+restart. If cleanup is needed, stop only verified stale repository-owned preview
+processes; do not disable scanning or weaken certificate verification.
+
 Keep explicit port declarations for internal preview listeners without an
 external mapping. Do not merely delete their declarations.
 

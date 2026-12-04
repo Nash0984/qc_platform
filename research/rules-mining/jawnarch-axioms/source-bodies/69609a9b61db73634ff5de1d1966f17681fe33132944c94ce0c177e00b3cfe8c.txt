@@ -1,0 +1,15 @@
+chip.income_limit_fpl_pct:
+  description: CHIP income_limit_fpl_pct
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        CMS CHIP Federal Income Floor — 200% FPL for children under 19
+        (medicaid.gov FY2026)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1397bb; 42 CFR § 457.310
+      value_cents: null
+      value_percent: 200
+      value_text: null

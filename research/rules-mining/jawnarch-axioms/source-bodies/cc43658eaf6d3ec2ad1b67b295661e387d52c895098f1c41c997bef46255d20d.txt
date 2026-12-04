@@ -1,0 +1,263 @@
+import { Request, Response, NextFunction } from 'express';
+import { hasPermission, Permission } from '../../shared/permissions';
+import type { User as AppUser } from '../../shared/models/auth';
+import { db } from '../db';
+import { consentForms } from '../../compliance/reporting/schema/consentForms.schema';
+import { eq, and, gte } from 'drizzle-orm';
+import { explicitTenantScopeId } from './explicitTenantScope';
+
+type User = AppUser;
+
+/**
+ * Navigator Access Control Middleware
+ *
+ * Enforces organization-scoped access for Community Navigators.
+ * This middleware ensures navigators can only access data within their organization.
+ */
+
+/**
+ * Validates that Community Navigator has required organization assignment.
+ * More strict than requireOrganizationAssignment - requires actual organizationId.
+ */
+export function requireStrictOrganizationAssignment(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  if (!req.user) {
+    return res.status(401).json({
+      error: 'Authentication required',
+      message: 'Please log in to access this resource',
+    });
+  }
+
+  const user = req.user as User;
+
+  if (user.role === 'community_navigator') {
+    if (!req.organizationContext?.organizationId) {
+      return res.status(403).json({
+        error: 'Organization assignment required',
+        message:
+          'You must be assigned to a partner organization before performing this action. Please contact your program administrator.',
+        code: 'NAVIGATOR_NO_ORG',
+      });
+    }
+
+    if (!req.organizationContext.isActive) {
+      return res.status(403).json({
+        error: 'Organization inactive',
+        message:
+          'Your partner organization is currently inactive. Please contact your program administrator.',
+        code: 'NAVIGATOR_ORG_INACTIVE',
+      });
+    }
+  }
+
+  next();
+}
+
+/**
+ * Require navigator permission for specific action.
+ * Validates user has the required navigator-specific permission.
+ */
+export function requireNavigatorPermission(permission: Permission) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({
+        error: 'Authentication required',
+        message: 'Please log in to access this resource',
+      });
+    }
+
+    const user = req.user as User;
+
+    if (!hasPermission(user.role, permission)) {
+      return res.status(403).json({
+        error: 'Permission denied',
+        message: `This action requires the '${permission}' permission.`,
+        code: 'MISSING_PERMISSION',
+      });
+    }
+
+    next();
+  };
+}
+
+/**
+ * Validate client consent for on-behalf submissions.
+ * Ensures navigator has documented client consent before submitting.
+ */
+export function validateClientConsent(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  if (!req.user) {
+    return res.status(401).json({
+      error: 'Authentication required',
+      message: 'Please log in to access this resource',
+    });
+  }
+
+  const user = req.user as User;
+
+  if (user.role !== 'community_navigator') {
+    return next();
+  }
+
+  const { clientConsentObtained, clientConsentDate, clientId } = req.body || {};
+
+  // UX field still required as confirmation
+  if (!clientConsentObtained) {
+    return res.status(400).json({
+      error: 'Client consent required',
+      message:
+        'You must confirm client consent before submitting on their behalf.',
+      code: 'MISSING_CONSENT',
+      requiredFields: ['clientConsentObtained'],
+    });
+  }
+
+  if (!clientConsentDate) {
+    req.body.clientConsentDate = new Date().toISOString();
+  }
+
+  // #268 — DB-backed consent record required (async check in middleware)
+  const navigatorId = String(user.id);
+  const tenantId = explicitTenantScopeId(
+    (user as { tenantId?: string }).tenantId,
+  );
+  if (!tenantId) {
+    return res.status(403).json({
+      error: 'Tenant context is required for consent verification',
+      code: 'TENANT_SCOPE_REQUIRED',
+    });
+  }
+  const resolvedClientId = clientId || req.params?.clientId || req.body?.caseId;
+
+  if (!resolvedClientId) {
+    return res.status(400).json({
+      error: 'Client ID required for consent verification',
+      code: 'MISSING_CLIENT_ID',
+    });
+  }
+
+  db.select()
+    .from(consentForms)
+    .where(
+      and(
+        eq(consentForms.navigatorId, navigatorId),
+        eq(consentForms.clientId, String(resolvedClientId)),
+        eq(consentForms.tenantId, tenantId),
+        gte(consentForms.expiresAt, new Date()),
+      ),
+    )
+    .limit(1)
+    .then((records) => {
+      if (!records[0]) {
+        return res.status(400).json({
+          error:
+            'No valid documented consent record found. Consent must be recorded before submitting on behalf of a client.',
+          code: 'CONSENT_RECORD_REQUIRED',
+        });
+      }
+      next();
+    })
+    .catch((_e) => {
+      // Fail-closed: if DB check errors, deny submission
+      return res.status(500).json({
+        error: 'Consent verification failed. Please try again.',
+        code: 'CONSENT_VERIFICATION_ERROR',
+      });
+    });
+  return; // prevent fall-through
+}
+
+/**
+ * Validate that navigator can only access programs allowed by their organization.
+ */
+export function validateAllowedProgram(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  if (!req.user) {
+    return res.status(401).json({
+      error: 'Authentication required',
+      message: 'Please log in to access this resource',
+    });
+  }
+
+  const user = req.user as User;
+
+  if (user.role !== 'community_navigator') {
+    return next();
+  }
+
+  const program =
+    req.body?.program || req.query?.program || req.params?.program;
+
+  if (program && req.organizationContext?.allowedPrograms) {
+    if (!req.organizationContext.allowedPrograms.includes(program)) {
+      return res.status(403).json({
+        error: 'Program not authorized',
+        message: `Your organization is not authorized for the ${program.toUpperCase()} program.`,
+        code: 'PROGRAM_NOT_ALLOWED',
+        allowedPrograms: req.organizationContext.allowedPrograms,
+      });
+    }
+  }
+
+  next();
+}
+
+/**
+ * Build organization-scoped query filter for Community Navigators.
+ * Returns filter conditions to apply to database queries.
+ */
+export function buildNavigatorQueryFilter(req: Request): {
+  assistingOrganizationId?: number;
+  assistedByNavigatorId?: string;
+} | null {
+  if (!req.user) return null;
+
+  const user = req.user as User;
+
+  if (user.role !== 'community_navigator') {
+    return null;
+  }
+
+  if (!req.organizationContext?.organizationId) {
+    return null;
+  }
+
+  return {
+    assistingOrganizationId: req.organizationContext.organizationId,
+  };
+}
+
+/**
+ * Middleware composition helper.
+ * Applies navigator access controls in sequence.
+ */
+export const navigatorAccessGuard = [
+  requireStrictOrganizationAssignment,
+  validateAllowedProgram,
+];
+
+/**
+ * Full submission guard for on-behalf submissions.
+ */
+export const navigatorSubmitGuard = [
+  ...navigatorAccessGuard,
+  requireNavigatorPermission('navigator:submit_on_behalf' as Permission),
+  validateClientConsent,
+];
+
+/**
+ * Upload guard for on-behalf document uploads.
+ */
+export const navigatorUploadGuard = [
+  ...navigatorAccessGuard,
+  requireNavigatorPermission('navigator:upload_on_behalf' as Permission),
+];

@@ -1,0 +1,476 @@
+/**
+ * CMS Account Transfer (AT) Service — Task #1805
+ * ================================================
+ * Generates and transmits CMS-standard Account Transfer payloads when a
+ * state Medicaid agency determines an applicant ineligible and the household
+ * income falls within the APTC-eligible band (>138%–≤400% FPL).
+ *
+ * Legal Framework:
+ *   42 CFR § 435.1200(f) — Agency must electronically transfer the application
+ *                          to the relevant Exchange (FFM or SBE).
+ *   45 CFR § 155.302(b)  — Exchange referral pathway for Medicaid-ineligible applicants.
+ *   42 U.S.C. § 18083    — Streamlined enrollment; no new application form required.
+ *   26 U.S.C. § 36B      — ACA premium tax credit band (>138%–≤400% FPL).
+ *
+ * AT Payload Schema:
+ *   Modeled after the CMS Account Transfer Implementation Guide (ATIG).
+ *   Fields: applicant demographics, household income/FPL, citizenship/immigration
+ *   status, Medicaid denial reason + code, SEP reason (if applicable).
+ *
+ * Transmission Pattern (stub-honesty, identical to avScan.ts and marketplaceTransfer.adapter.ts):
+ *   - ACA_AT_LIVE=true AND CMS_FFM_AT_URL is set → HTTP POST to CMS FFM endpoint
+ *   - Otherwise → payload logged to audit ledger; referral marked at_stub_transmitted
+ *   - The stub NEVER silently succeeds without disclosure; callers see stubMode=true
+ *
+ * Retry Policy:
+ *   5xx / network errors — retried up to MAX_ATTEMPTS with exponential backoff.
+ *   4xx errors           — immediate permanent failure (no retry).
+ *   Failures transition referral to transfer_failed; sweep handles retry.
+ */
+
+import { nanoid } from 'nanoid';
+import crypto from 'crypto';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import {
+  withRetry,
+  type CircuitBreakerState,
+  type ResilienceConfig,
+} from '../../api/infrastructure/resilience.primitives';
+import { createResilienceConfigWithMonitoring } from '../employer/integrationResilience.service';
+
+const LOG_TAG = '[AccountTransfer]';
+
+const REQUEST_TIMEOUT_MS = 20_000;
+
+// Circuit-breaker state and resilience config for CMS FFM Account Transfer endpoint.
+// Module-level singletons so circuit state persists across requests within a process.
+const _atCbState: CircuitBreakerState = {
+  failures: 0,
+  lastFailureTime: 0,
+  isOpen: false,
+  lastSuccessTime: 0,
+};
+
+const _atResilienceConfig: ResilienceConfig =
+  createResilienceConfigWithMonitoring('cms-ffm-account-transfer', {
+    timeoutMs: REQUEST_TIMEOUT_MS,
+    maxRetries: 3,
+    retryBaseDelayMs: 1_000,
+    circuitBreakerThreshold: 5,
+    circuitBreakerResetMs: 120_000,
+  });
+
+// ── AT Payload Type ────────────────────────────────────────────────────────────
+
+/**
+ * CMS Account Transfer JSON payload per the CMS ATIG (Account Transfer
+ * Implementation Guide). All required fields per 45 CFR § 155.302(b).
+ *
+ * Income fields use integer cents (ADR-006) — converted to dollars at
+ * serialization time before transmission to CMS.
+ */
+export interface CmsAccountTransferPayload {
+  transferId: string;
+  transferDate: string;
+  transferringAgencyCode: string;
+  destinationExchange: 'FFM' | string;
+
+  applicant: {
+    firstName: string;
+    lastName: string;
+    middleName?: string;
+    dateOfBirth?: string;
+    ssn?: string;
+    gender?: string;
+    citizenshipStatus?: string;
+    immigrationStatus?: string;
+    preferredLanguage?: string;
+  };
+
+  household: {
+    size: number;
+    annualIncomeDollars: number;
+    magiAnnualDollars: number;
+    percentOfFpl: number;
+  };
+
+  contact?: {
+    address?: {
+      line1?: string;
+      line2?: string;
+      city?: string;
+      state?: string;
+      postalCode?: string;
+    };
+    email?: string;
+    phone?: string;
+  };
+
+  medicaidDenial: {
+    denialDate: string;
+    denialCode: string;
+    denialReason: string;
+    jurisdictionCode: string;
+  };
+
+  sepReason?: string;
+
+  legalAuthority: string[];
+
+  metadata: {
+    generatedBy: string;
+    sourceSystem: string;
+    generatedAt: string;
+    jawnCaseId?: number;
+    jawnReferralId?: number;
+  };
+}
+
+// ── Input / Output types ───────────────────────────────────────────────────────
+
+export interface GenerateAtPayloadInput {
+  caseId: number;
+  referralId?: number;
+  jurisdictionCode: string;
+  magiAnnualCents: number;
+  percentOfFpl: number;
+  householdSize: number;
+  denialCode: string;
+  denialDate?: string;
+
+  applicant?: {
+    firstName?: string;
+    lastName?: string;
+    middleName?: string;
+    dateOfBirth?: string;
+    ssn?: string;
+    gender?: string;
+    citizenshipStatus?: string;
+    immigrationStatus?: string;
+    preferredLanguage?: string;
+  };
+
+  contact?: {
+    address?: {
+      line1?: string;
+      line2?: string;
+      city?: string;
+      state?: string;
+      postalCode?: string;
+    };
+    email?: string;
+    phone?: string;
+  };
+
+  sepReason?: string;
+}
+
+export interface AtTransmissionResult {
+  success: boolean;
+  stubMode: boolean;
+  marketplaceReferenceId?: string;
+  httpStatus?: number;
+  permanentFailure?: boolean;
+  message: string;
+}
+
+// ── Payload Generator ──────────────────────────────────────────────────────────
+
+/**
+ * Build a CMS-standard Account Transfer JSON payload per the ATIG.
+ *
+ * Integer-math constraint (ADR-006): magiAnnualCents divided by 100 at
+ * serialization time to produce dollar values for CMS. No float arithmetic
+ * occurs inside JAWN — the division happens once at the boundary.
+ *
+ * @param input - Denial context + household data
+ * @returns CmsAccountTransferPayload ready for transmission
+ */
+export function generateAtPayload(
+  input: GenerateAtPayloadInput,
+): CmsAccountTransferPayload {
+  const transferDate = new Date().toISOString().split('T')[0];
+  const denialDate = input.denialDate ?? transferDate;
+
+  const magiAnnualDollars = Math.floor(input.magiAnnualCents / 100);
+  const annualIncomeDollars = magiAnnualDollars;
+
+  const denialReason =
+    input.denialCode === 'INCOME_EXCEEDS_MEDICAID_LIMIT'
+      ? 'Household income exceeds Medicaid expansion threshold (138% FPL). ' +
+        'Applicant may be eligible for APTC via the ACA Marketplace (26 U.S.C. § 36B).'
+      : `Medicaid determination: ${input.denialCode}`;
+
+  // IDEMPOTENCY: derive transferId deterministically from caseId + submission date so
+  // retries produce the same ID rather than creating a new one on every call.
+  // This prevents duplicate account-transfer records on the CMS FFM side (42 CFR § 435.1200(f)).
+  const transferIdHash = crypto
+    .createHash('sha256')
+    .update(`AT:${input.caseId}:${transferDate}`)
+    .digest('hex')
+    .slice(0, 16);
+
+  const payload: CmsAccountTransferPayload = {
+    transferId: `AT-${transferIdHash}`,
+    transferDate,
+    transferringAgencyCode: `${input.jurisdictionCode}_MEDICAID`,
+    destinationExchange: 'FFM',
+
+    applicant: {
+      firstName: input.applicant?.firstName ?? 'UNKNOWN',
+      lastName: input.applicant?.lastName ?? 'UNKNOWN',
+      middleName: input.applicant?.middleName,
+      dateOfBirth: input.applicant?.dateOfBirth,
+      ssn: input.applicant?.ssn ? '[MASKED]' : undefined,
+      gender: input.applicant?.gender,
+      citizenshipStatus: input.applicant?.citizenshipStatus,
+      immigrationStatus: input.applicant?.immigrationStatus,
+      preferredLanguage: input.applicant?.preferredLanguage,
+    },
+
+    household: {
+      size: input.householdSize,
+      annualIncomeDollars,
+      magiAnnualDollars,
+      percentOfFpl: Math.round(input.percentOfFpl * 100) / 100,
+    },
+
+    contact: input.contact,
+
+    medicaidDenial: {
+      denialDate,
+      denialCode: input.denialCode,
+      denialReason,
+      jurisdictionCode: input.jurisdictionCode,
+    },
+
+    sepReason: input.sepReason,
+
+    legalAuthority: [
+      '42 CFR § 435.1200(f) — Electronic account transfer mandate',
+      '45 CFR § 155.302(b) — Exchange referral for Medicaid-ineligible applicants',
+      '42 U.S.C. § 18083 — Streamlined enrollment (no new application required)',
+      '26 U.S.C. § 36B — APTC premium tax credit eligibility band',
+    ],
+
+    metadata: {
+      generatedBy: 'JAWN_accountTransfer.service',
+      sourceSystem: 'JAWN',
+      generatedAt: new Date().toISOString(),
+      jawnCaseId: input.caseId,
+      jawnReferralId: input.referralId,
+    },
+  };
+
+  return payload;
+}
+
+// ── Transmitter ────────────────────────────────────────────────────────────────
+
+/**
+ * Execute a single POST attempt to the CMS FFM AT endpoint.
+ */
+async function attemptAtPost(
+  url: string,
+  payload: CmsAccountTransferPayload,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Transmit an AT payload to the CMS FFM endpoint.
+ *
+ * Stub-honesty contract:
+ *   - ACA_AT_LIVE=true AND CMS_FFM_AT_URL is set → live POST to CMS
+ *   - Otherwise → stub: payload logged to audit ledger, stubMode=true in result
+ *
+ * Retry policy:
+ *   5xx / network errors — up to MAX_ATTEMPTS total with exponential backoff
+ *   4xx                  — immediate permanent failure (no retry)
+ *
+ * @param payload - AT payload produced by generateAtPayload()
+ * @param caseId  - for audit logging
+ * @returns AtTransmissionResult with success/failure and marketplace reference ID
+ */
+export async function transmitAtPayload(
+  payload: CmsAccountTransferPayload,
+  caseId: number,
+): Promise<AtTransmissionResult> {
+  const env = getEnv();
+  const isLive = env.ACA_AT_LIVE === 'true' && !!env.CMS_FFM_AT_URL;
+
+  if (!isLive) {
+    logger.warn(
+      `${LOG_TAG} ACA_AT_NOT_CONFIGURED — stub mode: payload logged to audit, referral marked at_stub_transmitted`,
+      {
+        transferId: payload.transferId,
+        caseId,
+        stubReason: !env.ACA_AT_LIVE
+          ? 'ACA_AT_LIVE not set'
+          : env.ACA_AT_LIVE !== 'true'
+            ? 'ACA_AT_LIVE !== "true"'
+            : 'CMS_FFM_AT_URL not set',
+        resolution:
+          'Set ACA_AT_LIVE=true and CMS_FFM_AT_URL to enable real AT transmissions',
+        citation: '42 CFR § 435.1200(f) — account transfer mandate',
+      },
+    );
+
+    auditLogService
+      .log({
+        action: 'ACA_AT_STUB_TRANSMITTED',
+        resource: 'aca_marketplace_referral',
+        resourceId: String(caseId),
+        details: {
+          transferId: payload.transferId,
+          stubMode: true,
+          destinationExchange: payload.destinationExchange,
+          transferringAgencyCode: payload.transferringAgencyCode,
+          householdSize: payload.household.size,
+          percentOfFpl: payload.household.percentOfFpl,
+          denialCode: payload.medicaidDenial.denialCode,
+          citation: '42 CFR § 435.1200(f)',
+        },
+        success: true,
+      })
+      .catch((err) => {
+        logger.warn('[accountTransfer] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    return {
+      success: true,
+      stubMode: true,
+      marketplaceReferenceId: `STUB-AT-${payload.transferId}`,
+      message:
+        'ACA_AT_NOT_CONFIGURED: AT payload logged to audit ledger in stub mode. ' +
+        'Set ACA_AT_LIVE=true and CMS_FFM_AT_URL to enable real CMS FFM transmissions.',
+    };
+  }
+
+  const url = env.CMS_FFM_AT_URL!;
+
+  try {
+    const result = await withRetry(
+      async () => {
+        const fetchResponse = await attemptAtPost(url, payload);
+
+        if (fetchResponse.ok) {
+          const data = (await fetchResponse.json()) as {
+            referenceId?: string;
+            confirmationId?: string;
+            message?: string;
+          };
+          const marketplaceReferenceId =
+            data.referenceId ?? data.confirmationId ?? nanoid(12);
+
+          logger.info(`${LOG_TAG} AT payload transmitted to CMS FFM`, {
+            transferId: payload.transferId,
+            caseId,
+            marketplaceReferenceId,
+            httpStatus: fetchResponse.status,
+            citation: '42 CFR § 435.1200(f)',
+          });
+
+          auditLogService
+            .log({
+              action: 'ACA_AT_TRANSMITTED',
+              resource: 'aca_marketplace_referral',
+              resourceId: String(caseId),
+              details: {
+                transferId: payload.transferId,
+                marketplaceReferenceId,
+                httpStatus: fetchResponse.status,
+                destinationExchange: payload.destinationExchange,
+                householdSize: payload.household.size,
+                percentOfFpl: payload.household.percentOfFpl,
+                citation: '42 CFR § 435.1200(f)',
+              },
+              success: true,
+            })
+            .catch((err) => {
+              logger.warn('[accountTransfer] operation failed', {
+                error: err instanceof Error ? err.message : String(err),
+              });
+            });
+
+          return {
+            success: true,
+            stubMode: false,
+            marketplaceReferenceId,
+            httpStatus: fetchResponse.status,
+            message: data.message ?? 'AT payload transmitted successfully',
+          };
+        }
+
+        // Attach .status so withRetry's 4xx detection skips retry for permanent failures.
+        throw Object.assign(
+          new Error(`CMS FFM returned HTTP ${fetchResponse.status}`),
+          {
+            status: fetchResponse.status,
+          },
+        );
+      },
+      _atResilienceConfig,
+      _atCbState,
+    );
+
+    return result;
+  } catch (err) {
+    const httpStatus = (err as { status?: unknown }).status;
+    const is4xx =
+      typeof httpStatus === 'number' && httpStatus >= 400 && httpStatus < 500;
+    const errorMsg = err instanceof Error ? err.message : String(err);
+
+    if (is4xx) {
+      logger.error(
+        `${LOG_TAG} CMS FFM returned 4xx — permanent failure (no retry)`,
+        {
+          httpStatus,
+          transferId: payload.transferId,
+          caseId,
+          citation: '42 CFR § 435.1200(f)',
+        },
+      );
+      return {
+        success: false,
+        stubMode: false,
+        permanentFailure: true,
+        httpStatus,
+        message: `CMS FFM returned HTTP ${httpStatus} — permanent failure (4xx, no retry)`,
+      };
+    }
+
+    logger.error(`${LOG_TAG} AT transmission permanently failed`, {
+      transferId: payload.transferId,
+      caseId,
+      error: errorMsg,
+      citation: '42 CFR § 435.1200(f) — HITL intervention required',
+    });
+
+    return {
+      success: false,
+      stubMode: false,
+      permanentFailure: true,
+      httpStatus: typeof httpStatus === 'number' ? httpStatus : undefined,
+      message: `AT transmission failed: ${errorMsg}`,
+    };
+  }
+}

@@ -1,0 +1,47 @@
+/**
+ * Section 8 / Housing Choice Voucher Eligibility Rule Definitions — Runtime Engine Parameters
+ * ════════════════════════════════════════════════════════════════════════════════════════════
+ * Housing Choice Voucher Program (HCV) — 42 U.S.C. § 1437f(o)
+ * 24 CFR § 982 (HCV regulations)
+ *
+ * This file owns the non-seed Section 8 policy parameters (income tier thresholds,
+ * family contribution constants) used by the runtime engine.
+ *
+ * PolicyRuleDefinition objects used by the seed pipeline now live in
+ * engine/policy/governedRules/section8Rules.ts — governed rule domain.
+ * The four seed-owned constants are re-exported from this file for backward
+ * compatibility with existing tests; update those test imports to point to
+ * engine/policy/governedRules/section8Rules.ts directly when convenient.
+ *
+ * CFR authority: 24 CFR § 982.201 (eligibility); 24 CFR § 982.4 (definitions)
+ */
+
+export type { PolicyRuleDefinition } from '../policy/governedRules/section8Rules';
+export {
+  SECTION8_INCOME_RULE,
+  SECTION8_ELI_PREFERENCE_RULE,
+  SECTION8_PAYMENT_STANDARD_RULE,
+  SECTION8_CITIZENSHIP_RULE,
+  SECTION8_RULES,
+} from '../policy/governedRules/section8Rules';
+
+/**
+ * Section 8 income tier definitions.
+ * Source: 24 CFR § 5.603; HUD PIH Notice 2024-02.
+ */
+export const SECTION8_INCOME_TIERS = {
+  EXTREMELY_LOW: 30,
+  VERY_LOW: 50,
+  LOW: 80,
+} as const;
+
+/**
+ * Section 8 family contribution formula.
+ * The family pays the greater of: 30% of adjusted monthly income, 10% of gross monthly
+ * income, the welfare rent (if applicable), or the minimum rent (24 CFR § 982.515(a)).
+ */
+export const SECTION8_FAMILY_CONTRIBUTION = {
+  INCOME_PERCENT: 30,
+  GROSS_INCOME_FLOOR_PERCENT: 10,
+  MINIMUM_RENT_DOLLARS: 50,
+} as const;

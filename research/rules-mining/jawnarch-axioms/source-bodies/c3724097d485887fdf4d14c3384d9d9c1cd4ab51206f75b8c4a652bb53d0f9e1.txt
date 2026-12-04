@@ -1,0 +1,304 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {resolveBenefitIncomeFplZ3Parameters} from './benefitIncomeFplParameterBinding';
+import {hasNumericFplPolicyLiteral} from './unresolvedFplPolicyGuard';
+
+test('uses exact-jurisdiction SNAP percentages instead of source literals', async () => {
+  const rule = {
+    ruleName: 'fr_ny_snap_gross_income_200fpl',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+  };
+  const resolved = await resolveBenefitIncomeFplZ3Parameters(
+    [rule],
+    'ny',
+    'SNAP',
+    '2026-10-01',
+    [],
+    async (programCode, parameterKey, jurisdictionCode, asOf) => {
+      assert.equal(programCode, 'SNAP');
+      assert.equal(parameterKey, 'gross_income_limit_pct');
+      assert.equal(jurisdictionCode, 'ny');
+      assert.equal(asOf.asOfDate, '2026-10-01');
+      return 185;
+    },
+  );
+
+  assert.equal(
+    resolved[0]?.z3Logic,
+    '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+  );
+  assert.deepEqual(resolved[0]?.resolvedFplPolicyExpressions, [
+    resolved[0]?.z3Logic,
+  ]);
+});
+
+test('uses net SNAP parameter keys for net-income rules', async () => {
+  let resolvedKey = '';
+  await resolveBenefitIncomeFplZ3Parameters(
+    [
+      {
+        ruleName: 'fr_pa_snap_net_income_test',
+        z3Logic:
+          '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+      },
+    ],
+    'pa',
+    'SNAP',
+    '2026-10-01',
+    [],
+    async (_programCode, parameterKey) => {
+      resolvedKey = parameterKey;
+      return 100;
+    },
+  );
+
+  assert.equal(resolvedKey, 'net_income_limit_pct');
+});
+
+test('Pathways and MEDASSIST resolve their own authority keys, not a generic Medicaid percentage', async () => {
+  for (const [program, jurisdiction, ruleName, key] of [
+    ['MEDICAID', 'ga', 'fr_ga_medicaid_pathways_100fpl', 'pathways_income_limit_fpl_pct'],
+    ['MEDASSIST', 'md', 'fr_md_medassist_magi_138fpl', 'income_limit_fpl_pct'],
+  ] as const) {
+    const [resolved] = await resolveBenefitIncomeFplZ3Parameters(
+      [{ruleName, z3Logic: '(assert (<= (* 100 annualGrossIncome) (* 999 annualFPL)))'}],
+      jurisdiction,
+      program,
+      '2026-02-01',
+      [],
+      async (actualProgram, actualKey, actualJurisdiction) => {
+        assert.equal(actualProgram, program);
+        assert.equal(actualKey, key);
+        assert.equal(actualJurisdiction, jurisdiction);
+        return program === 'MEDICAID' ? 100 : 138;
+      },
+    );
+    assert.ok(!resolved.z3Logic?.includes('999'));
+    await assert.rejects(
+      resolveBenefitIncomeFplZ3Parameters(
+        [{ruleName, z3Logic: '(assert (<= (* 100 annualGrossIncome) (* 999 annualFPL)))'}],
+        jurisdiction, program, '2026-02-01', [],
+        async () => { throw new ManualReviewRequiredError(
+          {key: `${program}.${key}`, jurisdictionCode: jurisdiction, asOfDate: '2026-02-01'},
+          'missing',
+        ); },
+      ),
+      ManualReviewRequiredError,
+    );
+  }
+});
+
+test('SEBT income rules read the US-only federal parameter source', async () => {
+  const [resolved] = await resolveBenefitIncomeFplZ3Parameters(
+    [
+      {
+        jurisdictionCode: 'MD',
+        ruleName: 'summer_ebt_income_test',
+        z3Logic:
+          '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+      },
+    ],
+    'MD',
+    'SEBT',
+    '2026-07-01',
+    [],
+    async () => {
+      throw new Error('SEBT must not use state program-parameter aliases');
+    },
+  );
+
+  assert.equal(
+    resolved?.z3Logic,
+    '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+  );
+  assert.deepEqual(resolved?.resolvedFplPolicyExpressions, [
+    '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+  ]);
+});
+
+test('requires each unsupported program policy instead of retaining its literal', async () => {
+  let lookupCount = 0;
+  for (const separateProgramCode of [
+    'TCA',
+    'OHEP',
+    'HEAP',
+    'MD_TANF',
+  ]) {
+    await assert.rejects(
+      resolveBenefitIncomeFplZ3Parameters(
+        [
+          {
+            ruleName: 'jurisdiction_income_rule',
+            z3Logic:
+              '(assert (<= (* 100 monthlyGrossIncome) (* 138 federalPovertyLevel)))',
+          },
+        ],
+        'md',
+        separateProgramCode,
+        '2026-10-01',
+        [],
+        async () => {
+          lookupCount++;
+          return 200;
+        },
+      ),
+      error =>
+        error instanceof ManualReviewRequiredError &&
+        error.reason === 'missing' &&
+        error.message.includes(separateProgramCode),
+    );
+  }
+  assert.equal(lookupCount, 0);
+});
+
+test('keeps federal and jurisdiction parameters separate within one invocation', async () => {
+  const requests: string[] = [];
+  const resolved = await resolveBenefitIncomeFplZ3Parameters(
+    ['US', 'NY', 'ny'].map(jurisdictionCode => ({
+      jurisdictionCode,
+      ruleName: 'snap_gross_income',
+      z3Logic:
+        '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    })),
+    'ny',
+    'SNAP',
+    '2026-10-01',
+    [],
+    async (_program, _key, jurisdiction) => {
+      requests.push(jurisdiction);
+      return jurisdiction === 'us' ? 130 : 185;
+    },
+  );
+  assert.deepEqual(requests.sort(), ['ny', 'us']);
+  assert.match(resolved[0]!.z3Logic!, /\(\* 130 federalPovertyLevel\)/);
+  assert.match(resolved[1]!.z3Logic!, /\(\* 185 federalPovertyLevel\)/);
+  assert.match(resolved[2]!.z3Logic!, /\(\* 185 federalPovertyLevel\)/);
+});
+
+test('binds fractional percentages without floating-point division', async () => {
+  const [resolved] = await resolveBenefitIncomeFplZ3Parameters(
+    [
+      {
+        ruleName: 'snap_gross_income',
+        z3Logic:
+          '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+      },
+    ],
+    'ny',
+    'SNAP',
+    '2026-10-01',
+    [],
+    async () => 138.5,
+  );
+  assert.equal(
+    resolved?.z3Logic,
+    '(assert (<= (* 1000 monthlyGrossIncome) (* 1385 federalPovertyLevel)))',
+  );
+  assert.equal(hasNumericFplPolicyLiteral(resolved!), false);
+});
+
+test('resolves Maryland LIHEAP using its existing jurisdiction parameter key', async () => {
+  await resolveBenefitIncomeFplZ3Parameters(
+    [
+      {
+        ruleName: 'md_liheap_income',
+        jurisdictionCode: 'MD',
+        z3Logic:
+          '(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel)))',
+      },
+    ],
+    'md',
+    'LIHEAP',
+    '2026-10-01',
+    [],
+    async (program, key, jurisdiction) => {
+      assert.equal(program, 'LIHEAP');
+      assert.equal(key, 'md_income_limit_fpl_pct');
+      assert.equal(jurisdiction, 'md');
+      return 175;
+    },
+  );
+});
+
+test('propagates missing policy rather than retaining the source multiplier', async () => {
+  const missing = new ManualReviewRequiredError(
+    {
+      key: 'SNAP.gross_income_limit_pct',
+      jurisdictionCode: 'ny',
+      asOfDate: '2026-10-01',
+    },
+    'missing',
+  );
+  await assert.rejects(
+    resolveBenefitIncomeFplZ3Parameters(
+      [
+        {
+          ruleName: 'snap_gross_income',
+          z3Logic:
+            '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+        },
+      ],
+      'ny',
+      'SNAP',
+      '2026-10-01',
+      [],
+      async () => {
+        throw missing;
+      },
+    ),
+    error => error === missing,
+  );
+});
+
+test('binds CCDF limits by exact jurisdiction and household size', async () => {
+  const resolved = await resolveBenefitIncomeFplZ3Parameters(
+    [
+      {
+        ruleName: 'fr_mi_ccdf_income_limit',
+        z3Logic:
+          '(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel)))',
+      },
+    ],
+    'mi',
+    'CCDF',
+    '2026-10-01',
+    [{predicateName: 'householdSize', predicateValue: '3'}],
+    async () => {
+      throw new Error('percentage resolver must not be used for CCDF');
+    },
+    async (jurisdictionCode, householdSize, asOf) => {
+      assert.equal(jurisdictionCode, 'mi');
+      assert.equal(householdSize, 3);
+      assert.equal(asOf.asOfDate, '2026-10-01');
+      return 450_000;
+    },
+  );
+
+  assert.equal(resolved[0]?.z3Logic, '(assert (<= monthlyGrossIncome 450000))');
+  assert.deepEqual(resolved[0]?.resolvedFplPolicyExpressions, [
+    resolved[0]?.z3Logic,
+  ]);
+});
+
+test('requires household size for CCDF parameter resolution', async () => {
+  await assert.rejects(
+    resolveBenefitIncomeFplZ3Parameters(
+      [
+        {
+          ruleName: 'fr_mi_ccdf_income_limit',
+          z3Logic:
+            '(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel)))',
+        },
+      ],
+      'mi',
+      'CCDF',
+      '2026-10-01',
+      [],
+      async () => 0,
+      async () => 0,
+    ),
+    ManualReviewRequiredError,
+  );
+});

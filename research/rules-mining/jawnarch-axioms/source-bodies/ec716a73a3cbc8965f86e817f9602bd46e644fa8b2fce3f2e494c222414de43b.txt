@@ -1,0 +1,168 @@
+# `integrations/` — External Integrations Directory
+
+This directory contains all adapters, services, and schemas that connect JAWN to external systems: employer and employment data sources, federal agency APIs, state legacy eligibility systems, community resource networks, and platform tooling integrations. It is organized into subdirectories by integration domain.
+
+---
+
+## Subdirectories
+
+| Directory                | Purpose                                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| [`employer/`](#employer) | Employment verification, life-event monitoring, and integration resilience             |
+| [`federal/`](#federal)   | Federal agency API adapters (CMS, SSA, VA, FDSH, IEVS, ACA Marketplace)                |
+| [`state/`](#state)       | State agency services, community resources, legacy-system adapters, and shared schemas |
+
+---
+
+## `employer/`
+
+Services that connect JAWN to employer data sources for income and employment verification.
+
+| File                                 | What it does                                                                                                                                                                                                               |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `employmentVerification.service.ts`  | Multi-source employment and income verification service that queries the New Hire Registry, Equifax The Work Number (TWN), and NDNH; falls back to document extraction for SNAP ABAWD work-hour compliance (7 CFR 273.24). |
+| `externalDataIntegration.service.ts` | Provides automated FNS Quality Control verification pathway connectors (wage, employment registry) and maps household profiles to the JAWN canonical Data Dictionary (172 fields) for external system interoperability.    |
+| `integrationResilience.service.ts`   | Central circuit-breaker and retry wrapper for all external integrations; writes health events to the `monitoringMetrics` database table for ops dashboarding and alerting.                                                 |
+
+### `employer/externalDataSources/`
+
+| File                  | What it does                                                                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lifeEventMonitor.ts` | Database-backed monitor for employer-reported life events (employment start/end, income changes); ingests events via webhooks and triggers eligibility re-evaluations for high-impact changes per 7 CFR 273.12. |
+| `index.ts`            | Re-exports `LifeEventMonitor` for clean imports elsewhere in the codebase.                                                                                                                                      |
+
+### `employer/schema/`
+
+| File                   | What it does                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `lifeEvents.schema.ts` | Drizzle ORM table definitions for the employer life-event log used by the life-event monitor webhook ingestion pipeline. |
+
+---
+
+## `federal/`
+
+Adapters and services that connect JAWN to federal agency APIs for income verification, health data exchange, veteran status, and ACA Marketplace transfers.
+
+| File                        | What it does                                                                                                                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cmsBlueButton.service.ts`  | Integrates with the CMS Blue Button 2.0 FHIR API to retrieve Medicare/Medicaid Explanation of Benefit (EOB) and Coverage resources for health data exchange and eligibility verification. |
+| `fdshAdapter.service.ts`    | Adapter for the Federal Data Services Hub (FDSH) and Equifax TWN; performs income verification and strictly normalizes results to MAGI components per 42 CFR § 435.945.                   |
+| `fhir.service.ts`           | Utility service for building and transmitting HL7 FHIR R4 resources (Patient, Coverage, Claim, EOB) to external FHIR servers for interoperable health data sharing.                       |
+| `ievsCrossMatch.adapter.ts` | Implements the Income and Eligibility Verification System (IEVS) cross-match required by 42 U.S.C. § 1320b-7, checking applicants against SSA, IRS, and state wage records.               |
+| `ssaDmf.service.ts`         | Adapter for the SSA Death Master File (DMF) via the FDSH DMFBA API; performs "ghost-member" integrity checks to verify household composition per 7 CFR 273.2(f)(8).                       |
+| `vaLighthouse.service.ts`   | Integrates with the VA Lighthouse API to verify veteran status and retrieve disability ratings, used to automate work-requirement exemptions for SNAP and Medicaid.                       |
+
+### `federal/adapters/`
+
+| File                             | What it does                                                                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marketplaceTransfer.adapter.ts` | Transmits applicant account data to the ACA Marketplace (FFM/SBM) when a household is ineligible for Medicaid but eligible for premium tax credits, per 42 CFR § 435.1200(f). |
+
+### `federal/schema/`
+
+| File                             | What it does                                                                                                                                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `veteranVerifications.schema.ts` | Drizzle ORM table that persists VA Lighthouse veteran status verification results (one row per case/ICN pair) so the eligibility worker UI can display a veteran badge without re-querying VA on every page load. |
+
+---
+
+## `state/`
+
+Services that connect JAWN to state-agency systems, community resource networks, and the partner ecosystem, along with the full suite of state legacy-system adapters.
+
+| File                               | What it does                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `accountTransfer.service.ts`       | Generates and transmits CMS-standard Account Transfer (AT) payloads to federal/state exchanges for households in the APTC-eligible income band.                                |
+| `communityResources.service.ts`    | Integrates with findhelp.org and Open211 to provide "warm-handoff" referrals to food, housing, and utility assistance at the point of benefit denial.                          |
+| `cseaAdapter.service.ts`           | Implements the IEVS child-support cross-match (7 CFR § 273.2(f)(1)(vii)), identifying both unearned child-support income received and legally obligated support payments made. |
+| `dataConnectionStatus.service.ts`  | Returns a tri-state status report (`live` / `stub` / `unconfigured`) for all federal and state data connections used by the ex parte renewal engine.                           |
+| `eligibilityChangeEventAdapter.ts` | Listens for external data change events (Wage DB, SSA, FDSH) and triggers proactive Z3 eligibility re-evaluations when the jurisdiction flag is enabled.                       |
+| `hsdsIngestion.service.ts`         | Scheduled service that ingests Open Referral HSDS v3.0 community resource data into the internal `community_partner_orgs` database.                                            |
+| `partnerOrganization.service.ts`   | Manages internal state partner organizations, including API key lookups and activity-submission tracking for community partners.                                               |
+| `propelPartner.types.ts`           | TypeScript type contracts for the bi-directional Propel (EBT balance / fintech) partner API integration per JAWN Federal Standard Verification Rule 13.                        |
+| `UnifiedIngestionService.ts`       | Central normalization boundary for all external data; converts heterogeneous payloads to canonical fields and normalizes all monetary values to integer cents (ADR-006).       |
+| `webhook.repository.ts`            | Data-access layer for the `webhooks` and `webhook_delivery_logs` tables; used by the life-event and eligibility-change webhook pipelines.                                      |
+
+### `state/schema/`
+
+Drizzle ORM table definitions for state-integration data domains:
+
+| File                           | What it does                                                                                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `healthDataExchange.schema.ts` | X12 transaction log tables used by the FHIR/health-data exchange pipeline and the VITA e-file X12 transaction service.                               |
+| `mcoEncounter.schema.ts`       | Managed Care Organization (MCO) encounter record staging tables for the 42 CFR § 438.818 encounter ingestion pipeline.                               |
+| `mef.schema.ts`                | IRS Modernized e-File (MeF) session, submission, and status tracking tables for the VITA tax e-filing workflow.                                      |
+| `taxVita.schema.ts`            | VITA tax return and site tables supporting the tax preparation and e-file submission pipeline.                                                       |
+| `vitaEroAttestation.schema.ts` | IRS Form 8879 Electronic Return Originator (ERO) attestation records, satisfying IRS Publication 1345 §4.2.2 e-signature authorization requirements. |
+| `vitaSponsors.schema.ts`       | VITA sponsor/national-partner organizational records sitting above individual VITA sites in the IRS Publication 1084 §2.1 hierarchy.                 |
+
+### `state/schema/xsd/`
+
+| File                    | What it does                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `efile-return-2024.xsd` | Federal IRS MeF XML schema (tax year 2024) used to validate Form 1040 XML payloads before submission.                     |
+| `md-ifile-502.xsd`      | Maryland state e-file XML schema for Form 502 (Maryland individual income tax return) used to validate state submissions. |
+| `NOTICE.md`             | License and provenance notice for the XSD schema files sourced from IRS and Maryland tax authorities.                     |
+
+---
+
+## `state/stateLegacySystem/`
+
+The state legacy-system sub-layer adapts JAWN to the 20+ heterogeneous eligibility and enrollment (E&E) platforms operated by individual states.
+
+| File                   | What it does                                                                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `adapter.interface.ts` | Defines the `StateLegacySystemAdapter` TypeScript interface that every state-specific adapter must implement (`getMemberData`, `isServiceAvailable`, and related methods). |
+| `registry.ts`          | Central registry for all state E&E adapters; provides jurisdiction-based lookup and health monitoring across all registered state adapters.                                |
+
+### `state/stateLegacySystem/adapters/`
+
+Each file is a concrete adapter for one state's legacy eligibility and enrollment system:
+
+| File                             | State system                                                                                     | Technology                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `arizonaDESONE.adapter.ts`       | Arizona DES ONE (One Network Enterprise) — AZ Dept of Economic Security                          | Accenture/Oracle modernization of legacy AZTECS                               |
+| `calSAWS.adapter.ts`             | California Statewide Automated Welfare System (CalSAWS) — CA DHCS/CDSS                           | Accenture Java/Oracle; replaced C-IV, LRS, CalWIN (2019–2023)                 |
+| `coloradoCBMS.adapter.ts`        | Colorado Benefits Management System (CBMS) — CO DHHS / HCPF                                      | Deloitte Java EE/Oracle                                                       |
+| `floridaACCESS.adapter.ts`       | Florida ACCESS (Automated Community Connection to Economic Self Sufficiency) — FL DCF            | Oracle/Java REST                                                              |
+| `georgiaCompass.adapter.ts`      | Georgia COMPASS (Common Point of Access to Social Services) — GA DHS/DFCS                        | Web-based eligibility platform                                                |
+| `illinoisIES.adapter.ts`         | Illinois Integrated Eligibility System (IES) — IL IDHS                                           | Deloitte-built SNAP/TANF/Medicaid integrated system                           |
+| `maineACES.adapter.ts`           | Maine Automated Client Eligibility System (ACES) — ME DHHS/OFI                                   | IBM mainframe                                                                 |
+| `marylandBeacon.adapter.ts`      | Maryland BEACON — MD Dept of Human Services                                                      | Legacy predecessor to MD THINK; used for historical case data                 |
+| `mdThink.adapter.ts`             | Maryland Total Human-services Integrated NetworK (MD THINK) — MD DHS                             | Current unified eligibility and enrollment system; replaced BEACON            |
+| `minnesotaMAXIS.adapter.ts`      | Minnesota Automated Income Maintenance System (MAXIS) — MN DHS                                   | IBM DB2/CICS mainframe accessed via MIS REST wrapper                          |
+| `missouriFAMIS.adapter.ts`       | Missouri Family Assistance Management Information System (FAMIS) — MO DSS/FSD                    | IBM COBOL mainframe; one of the oldest continuously running state E&E systems |
+| `newJerseyTEPS.adapter.ts`       | NJ Technical Eligibility Processing System (TEPS) — NJ DHS/DFD                                   | IBM AS/400 legacy system                                                      |
+| `newMexicoASPEN.adapter.ts`      | New Mexico ASPEN Eligibility System — NM HSD/ISD                                                 | Deloitte Java/Oracle (Automated System Processing and Entering Notices)       |
+| `newYorkWMS.adapter.ts`          | New York Welfare Management System (WMS) — NY OTDA                                               | IBM z/OS CICS/DB2 mainframe accessed via NYSHelps REST/SOAP gateway           |
+| `northCarolinaNcFast.adapter.ts` | North Carolina NC FAST (Families Accessing Services through Technology) — NC DHHS                | Deloitte IBM/Curam unified eligibility platform                               |
+| `ohioBenefits.adapter.ts`        | Ohio Benefits — OH ODJFS                                                                         | Salesforce/AWS cloud REST; replaced legacy CRIS-E                             |
+| `pennsylvaniaCOMPASS.adapter.ts` | Pennsylvania COMPASS (Client Assistance Management Portal and Automated Support System) — PA DHS | REST system                                                                   |
+| `texasTIERS.adapter.ts`          | Texas Integrated Eligibility Redesign System (TIERS) — TX HHSC                                   | Accenture REST; replaced legacy SAVERR                                        |
+| `virginiaCommonHelp.adapter.ts`  | Virginia CommonHelp — VA VDSS                                                                    | Deloitte IBM/Curam; replaced legacy VaCMS                                     |
+| `washingtonACES.adapter.ts`      | Washington Automated Client Eligibility System (ACES) — WA DSHS                                  | REST with OAuth 2.0 client credentials                                        |
+
+---
+
+## `state/swica/`
+
+SWICA (State Wage Information Collection Agency) adapters for ABAWD work-hour cross-match under **7 CFR 273.24(b)(2)**. Each adapter implements the `SwicaAdapter` interface: stub mode (no env var) returns synthetic records; live mode (env var set) calls the state's REST wage-record endpoint. Live access requires a signed SVES/SWICA MOU with each state agency.
+
+| File                 | What it does                                                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `swica.interface.ts` | `SwicaAdapter` interface + `WageRecord` / `QuarterRange` types shared by all state implementations.                                          |
+| `index.ts`           | Registry — maps two-letter state codes to adapters; exposes `getSwicaAdapter()`, `getSupportedSwicaStates()`, and `getSwicaAdapterStatus()`. |
+
+### `state/swica/stubs/` — dual-mode adapters (stub fallback + live HTTP)
+
+| File              | State agency                                  | Live env var       | Default API base URL                             |
+| ----------------- | --------------------------------------------- | ------------------ | ------------------------------------------------ |
+| `mdSwica.stub.ts` | Maryland BEACON/NDNH — MDOL                   | `BEACON_API_KEY`   | `https://beacon-stub.md.gov/api/v1`              |
+| `paSwica.stub.ts` | Pennsylvania OUC — PA DHS                     | `PA_SWICA_API_KEY` | `https://api.uc.pa.gov/swica/v1`                 |
+| `nySwica.stub.ts` | NY DOL Unemployment Insurance wage records    | `NY_SWICA_API_KEY` | `https://apis.labor.ny.gov/swica/v1`             |
+| `ilSwica.stub.ts` | IL IDES SIDES wage interchange — 820 ILCS 405 | `IL_SWICA_API_KEY` | `https://api2.illinoisworknet.com/ides/swica/v1` |
+| `ohSwica.stub.ts` | Ohio ODJFS WRIS2 — ORC § 4141                 | `OH_SWICA_API_KEY` | `https://jfs.ohio.gov/api/swica/v1`              |
+| `txSwica.stub.ts` | Texas TWC wage records — TX Labor Code § 204  | `TX_SWICA_API_KEY` | `https://api.twc.texas.gov/swica/v1`             |
+| `flSwica.stub.ts` | Florida DEO CONNECT — FL Statute § 443        | `FL_SWICA_API_KEY` | `https://connect.myflorida.com/api/swica/v1`     |
+
+All seven states are **live-capable**: set the corresponding `*_SWICA_API_KEY` (or `BEACON_API_KEY` for MD) environment variable to switch from stub mode to live HTTP cross-match. Call `getSwicaAdapterStatus()` to inspect the current mode for each registered state at runtime.

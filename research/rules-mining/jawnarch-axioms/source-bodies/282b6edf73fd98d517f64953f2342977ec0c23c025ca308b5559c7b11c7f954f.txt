@@ -1,0 +1,196 @@
+/**
+ * backfillVitaPreparerId — One-time idempotent back-fill for
+ * vita_intake_sessions.prepared_by_user_id (Task #4084).
+ *
+ * Context
+ * -------
+ * Task #4063 introduced the `prepared_by_user_id` column and began populating
+ * it on new sessions. Sessions created before that fix have NULL in this
+ * column, which forces the QR9 SoD gate and the review queue UI to fall back
+ * to a slower attestation-table join on every read.
+ *
+ * Strategy (priority order)
+ * -------------------------
+ * 1. PTIN join — vita_intake_sessions.volunteer_ptin →
+ *      vita_preparer_certifications.ptin → vita_preparer_certifications.user_id
+ *    This is the canonical source: the PTIN on the session record directly
+ *    names the volunteer who prepared it.
+ *
+ * 2. ERO attestation join — vita_intake_sessions (user_id + tax_year + tenant_id)
+ *      → federal_tax_returns → vita_ero_attestations.preparer_user_id
+ *    Fallback for sessions that have a completed 8879 ceremony but no PTIN
+ *    recorded (e.g. sessions created before Task #1804).
+ *
+ * 3. If neither source yields a preparer, the row is left NULL and logged at
+ *    WARN level so a human reviewer can handle it.
+ *
+ * Idempotency
+ * -----------
+ * The UPDATE predicates on `prepared_by_user_id IS NULL`, so re-runs are
+ * always safe. A second run will find 0 rows (unless new NULL rows were
+ * created, which should no longer happen after Task #4063).
+ *
+ * IRS / Compliance note
+ * ---------------------
+ * IRS VITA PWS §3.5 / IRC § 6695(b) require that every e-filed VITA return
+ * be attributable to a specific preparer. Populating this column closes the
+ * attribution gap without altering any return data.
+ *
+ * Usage
+ * -----
+ *   # Standalone (admin / ops use):
+ *   npx tsx server/db/seeds/backfillVitaPreparerId.ts
+ *
+ *   # Via unified seed runner (safe to include; is a no-op when column is populated):
+ *   import { backfillVitaPreparerId } from './backfillVitaPreparerId';
+ *   await backfillVitaPreparerId();
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+import { castTo } from '../../utils/castTo';
+
+interface BackfillResult {
+  updatedViaPtin: number;
+  updatedViaAttestation: number;
+  stillNull: number;
+  alreadyPopulated: number;
+}
+export async function backfillVitaPreparerId(): Promise<BackfillResult> {
+  const db = getDb();
+  const tag = '[backfillVitaPreparerId]';
+
+  // ── 0. Count baseline ──────────────────────────────────────────────────────
+  const baselineResult = await db.execute(sql`
+    SELECT
+      COUNT(*) FILTER (WHERE prepared_by_user_id IS NULL)     AS null_count,
+      COUNT(*) FILTER (WHERE prepared_by_user_id IS NOT NULL) AS populated_count
+    FROM vita_intake_sessions
+  `);
+
+  type BaselineRow = { null_count: string; populated_count: string };
+  const baseline = castTo<{ rows: BaselineRow[] }>(baselineResult).rows[0];
+  const nullCount = parseInt(baseline?.null_count ?? '0', 10);
+  const alreadyPopulated = parseInt(baseline?.populated_count ?? '0', 10);
+
+  logger.info(
+    `${tag} Starting back-fill. Sessions with NULL prepared_by_user_id: ${nullCount}; already populated: ${alreadyPopulated}.`,
+  );
+
+  if (nullCount === 0) {
+    logger.info(
+      `${tag} Nothing to back-fill — all sessions already have prepared_by_user_id set.`,
+    );
+    return {
+      updatedViaPtin: 0,
+      updatedViaAttestation: 0,
+      stillNull: 0,
+      alreadyPopulated,
+    };
+  }
+
+  // ── 1. PTIN join: most sessions will be resolved here ─────────────────────
+  // Match vita_intake_sessions.volunteer_ptin → vita_preparer_certifications.ptin
+  // to find the user_id of the volunteer who prepared the return.
+  // We only update sessions where volunteer_ptin is non-empty and a matching
+  // certification row exists; otherwise we fall through to Source 2.
+  const ptinUpdateResult = await db.execute(sql`
+    UPDATE vita_intake_sessions s
+    SET
+      prepared_by_user_id = vpc.user_id,
+      updated_at          = NOW()
+    FROM vita_preparer_certifications vpc
+    WHERE s.prepared_by_user_id IS NULL
+      AND s.volunteer_ptin IS NOT NULL
+      AND s.volunteer_ptin <> ''
+      AND vpc.ptin        = s.volunteer_ptin
+      AND vpc.tenant_id   = s.tenant_id
+  `);
+
+  const updatedViaPtin = ptinUpdateResult.rowCount ?? 0;
+  logger.info(
+    `${tag} Source 1 (PTIN join): updated ${updatedViaPtin} session(s).`,
+  );
+
+  // ── 2. Attestation join: fallback for sessions with no PTIN ───────────────
+  // Join path:
+  //   vita_intake_sessions (user_id + tax_year + tenant_id)
+  //     → federal_tax_returns
+  //     → vita_ero_attestations.preparer_user_id  (most recent attestation)
+  //
+  // We only consider attestations where preparer_user_id is not NULL, meaning
+  // the ERO ceremony was at least partially completed by a known eligibility-worker.
+  // Sessions without a matching federal return / attestation are left NULL.
+  const attestationUpdateResult = await db.execute(sql`
+    UPDATE vita_intake_sessions s
+    SET
+      prepared_by_user_id = sub.preparer_user_id,
+      updated_at          = NOW()
+    FROM (
+      SELECT DISTINCT ON (s2.id)
+        s2.id              AS session_id,
+        vea.preparer_user_id
+      FROM vita_intake_sessions  s2
+      JOIN federal_tax_returns   ftr ON ftr.user_id    = s2.user_id
+                                    AND ftr.tax_year   = s2.tax_year
+                                    AND ftr.tenant_id  = s2.tenant_id
+      JOIN vita_ero_attestations vea ON vea.federal_return_id = ftr.id
+      WHERE s2.prepared_by_user_id IS NULL
+        AND vea.preparer_user_id   IS NOT NULL
+      ORDER BY s2.id, vea.created_at DESC
+    ) sub
+    WHERE s.id = sub.session_id
+      AND s.prepared_by_user_id IS NULL
+  `);
+
+  const updatedViaAttestation = attestationUpdateResult.rowCount ?? 0;
+  logger.info(
+    `${tag} Source 2 (attestation join): updated ${updatedViaAttestation} session(s).`,
+  );
+
+  // ── 3. Count sessions that remain NULL (no recoverable preparer) ───────────
+  const remainderResult = await db.execute(sql`
+    SELECT COUNT(*) AS still_null
+    FROM vita_intake_sessions
+    WHERE prepared_by_user_id IS NULL
+  `);
+
+  type RemainderRow = { still_null: string };
+  const remainder = castTo<{ rows: RemainderRow[] }>(remainderResult).rows[0];
+  const stillNull = parseInt(remainder?.still_null ?? '0', 10);
+
+  if (stillNull > 0) {
+    // Log session IDs (up to 50) so ops can investigate.
+    const sampleResult = await db.execute(sql`
+      SELECT id, user_id, tax_year, tenant_id, volunteer_ptin, created_at
+      FROM vita_intake_sessions
+      WHERE prepared_by_user_id IS NULL
+      ORDER BY created_at DESC
+      LIMIT 50
+    `);
+
+    logger.warn(
+      `${tag} ${stillNull} session(s) remain with NULL prepared_by_user_id — ` +
+        'no preparer could be inferred from PTIN or attestation records. ' +
+        'These sessions will continue to use the slower attestation-table join ' +
+        'in the review queue UI. Manual review may be required. ' +
+        'IRS VITA PWS §3.5: preparer attribution is required before MeF transmission.',
+      {
+        stillNullCount: stillNull,
+        sample: castTo<{ rows: unknown[] }>(sampleResult).rows,
+      },
+    );
+  }
+
+  // ── 4. Final summary ───────────────────────────────────────────────────────
+  logger.info(
+    `${tag} Back-fill complete. ` +
+      `updatedViaPtin=${updatedViaPtin}, ` +
+      `updatedViaAttestation=${updatedViaAttestation}, ` +
+      `stillNull=${stillNull}, ` +
+      `alreadyPopulated=${alreadyPopulated}.`,
+  );
+
+  return { updatedViaPtin, updatedViaAttestation, stillNull, alreadyPopulated };
+}

@@ -1,0 +1,668 @@
+/**
+ * Immigration Eligibility Service
+ * ================================
+ *
+ * Database-driven immigration eligibility determination per H.R.1 and federal law.
+ * Supports tenant/state variability, CHIPRA elections, and multilingual notices.
+ *
+ * Key Features:
+ * - Oct 2026 Medicaid restrictions (H.R.1): LPR/citizen/COFA only
+ * - CHIPRA lawfully residing children/pregnant people options
+ * - FCEP coverage for essential family members
+ * - Clear eligibility notices with due process
+ * - Ex parte review before termination
+ * - Accessible multilingual notices (en, es required)
+ *
+ * Per Beeck Center IEE standards and H.R.1 Top 10 State Advocacy (Dec 2025)
+ */
+
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { eligibilityEngineFacade } from '../../engine/hybrid/eligibilityEngine/facade';
+import { nanoid } from 'nanoid';
+import { requireExecutionContext } from './../../api/middleware/executionContext.ts';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+
+export interface ImmigrationStatus {
+  statusCode: string;
+  statusName: string;
+  isEligible: boolean;
+  waitingPeriodMonths: number;
+  isHr1Restricted: boolean;
+  hr1EffectiveDate: Date | null;
+  effectiveDate: Date;
+  cfrCitation: string | null;
+  stateCitation: string | null;
+  notes: string | null;
+}
+
+export interface CHIPRAOptions {
+  coversLawfullyResidingChildren: boolean;
+  coversLawfullyResidingPregnant: boolean;
+  uses5YearBar: boolean;
+  effectiveDate: Date;
+  cmsCitation: string | null;
+  stateCitation: string | null;
+}
+
+export interface ImmigrationEligibilityResult {
+  personId: string;
+  immigrationStatus: string;
+  programCode: string;
+  isEligible: boolean;
+  waitingPeriodMonths: number;
+  waitingPeriodComplete: boolean;
+  eligibilityReason: string;
+  statutoryCitations: string[];
+  chipraApplies: boolean;
+  hr1Restriction: boolean;
+  exParteReviewRequired: boolean;
+  dueProcessRights: string[];
+  z3TraceId: string | null;
+  stub?: boolean;
+  stubReason?: string;
+}
+
+export interface ImmigrationNotice {
+  subject: string;
+  body: string;
+  dueProcessText: string;
+  cfrCitation: string;
+  languageCode: string;
+}
+
+// Default: VERIFICATION_STUB_MODE = true; set VERIFICATION_STUB_MODE=false to disable
+const VERIFICATION_STUB_MODE = getEnv().VERIFICATION_STUB_MODE !== 'false';
+
+class ImmigrationEligibilityService {
+  private resolveCtx(
+    tenantId?: string,
+    jurisdictionCode?: string,
+  ): { tenantId: string; jurisdictionCode: string } {
+    const ctx = requireExecutionContext();
+    return {
+      tenantId: tenantId ?? ctx.tenantId,
+      jurisdictionCode:
+        jurisdictionCode ?? ctx.jurisdictionCode ?? ctx.jurisdictionId ?? 'US',
+    };
+  }
+
+  async determineEligibility(
+    personId: string,
+    immigrationStatus: string,
+    programCode: string,
+    tenantId?: string,
+    jurisdictionCode?: string,
+    entryDate?: Date,
+    isChild?: boolean,
+    isPregnant?: boolean,
+  ): Promise<ImmigrationEligibilityResult> {
+    const resolved = this.resolveCtx(tenantId, jurisdictionCode);
+    const traceId = nanoid(12);
+    const startTime = Date.now();
+
+    try {
+      const statusConfig = await this.getStatusConfig(
+        resolved.tenantId,
+        resolved.jurisdictionCode,
+        programCode,
+        immigrationStatus,
+      );
+      const chipraOptions = await this.getChipraOptions(
+        resolved.tenantId,
+        resolved.jurisdictionCode,
+      );
+      const dueProcessRights = await this.getDueProcessRights(
+        resolved.tenantId,
+        resolved.jurisdictionCode,
+      );
+
+      let isEligible = statusConfig.isEligible;
+      let eligibilityReason = '';
+      let chipraApplies = false;
+      let hr1Restriction = false;
+      let waitingPeriodComplete = true;
+      const statutoryCitations: string[] = [];
+
+      if (statusConfig.cfrCitation) {
+        statutoryCitations.push(statusConfig.cfrCitation);
+      }
+      if (statusConfig.stateCitation) {
+        statutoryCitations.push(statusConfig.stateCitation);
+      }
+
+      const effectiveWaitingPeriod = chipraOptions.uses5YearBar
+        ? statusConfig.waitingPeriodMonths
+        : 0;
+
+      if (effectiveWaitingPeriod > 0 && entryDate) {
+        const monthsSinceEntry = this.calculateMonthsSince(entryDate);
+        waitingPeriodComplete = monthsSinceEntry >= effectiveWaitingPeriod;
+
+        if (!waitingPeriodComplete) {
+          isEligible = false;
+          const remainingMonths = effectiveWaitingPeriod - monthsSinceEntry;
+          eligibilityReason = `5-year waiting period not complete. ${remainingMonths} months remaining.`;
+        }
+      } else if (
+        !chipraOptions.uses5YearBar &&
+        statusConfig.waitingPeriodMonths > 0
+      ) {
+        waitingPeriodComplete = true;
+        statutoryCitations.push('CHIPRA Section 214 (5-year bar waiver)');
+      }
+
+      if (programCode === 'medicaid' && !isEligible) {
+        if (isChild && chipraOptions.coversLawfullyResidingChildren) {
+          isEligible = true;
+          chipraApplies = true;
+          eligibilityReason =
+            'Eligible under state CHIPRA election for lawfully residing children';
+          statutoryCitations.push('CHIPRA Section 214');
+        } else if (isPregnant && chipraOptions.coversLawfullyResidingPregnant) {
+          isEligible = true;
+          chipraApplies = true;
+          eligibilityReason =
+            'Eligible under state CHIPRA election for lawfully residing pregnant women';
+          statutoryCitations.push('CHIPRA Section 214');
+        }
+      }
+
+      if (statusConfig.isHr1Restricted && statusConfig.hr1EffectiveDate) {
+        const currentDate = new Date();
+        if (currentDate >= statusConfig.hr1EffectiveDate) {
+          hr1Restriction = true;
+          if (!isEligible) {
+            eligibilityReason =
+              'Ineligible under H.R.1 Oct 2026 Medicaid restrictions';
+            statutoryCitations.push('H.R.1; 8 USC 1612');
+          }
+        }
+      }
+
+      if (!eligibilityReason) {
+        eligibilityReason = isEligible
+          ? `Eligible as ${statusConfig.statusName}`
+          : `Ineligible: ${statusConfig.statusName} not covered for ${programCode}`;
+      }
+
+      let z3TraceId: string | null = null;
+
+      if (!VERIFICATION_STUB_MODE) {
+        try {
+          const _immFacadeResult = await eligibilityEngineFacade.adjudicate({
+            caseId: personId,
+            jurisdictionCode: resolved.jurisdictionCode,
+            programCode,
+            householdFacts: {
+              householdSize: 1,
+              grossMonthlyIncomeCents: 0,
+              netMonthlyIncomeCents: 0,
+            },
+            options: { tenantId: resolved.tenantId },
+          });
+          if (_immFacadeResult.contract === 'adjudication_failure') {
+            throw new Error(
+              `Eligibility engine circuit breaker tripped: ${_immFacadeResult.reason}`,
+            );
+          }
+          const z3Result = _immFacadeResult.gatewayResult;
+          z3TraceId = z3Result.gatewayRunId || null;
+          logger.info('Immigration eligibility Z3 verification complete', {
+            personId,
+            z3TraceId,
+            isEligible,
+          });
+        } catch (error) {
+          logger.warn(
+            'Z3 verification failed for immigration eligibility - decision still valid',
+            {
+              personId,
+              error: error instanceof Error ? error.message : String(error),
+            },
+          );
+        }
+      } else {
+        logger.debug(
+          'Immigration eligibility Z3 skipped (VERIFICATION_STUB_MODE)',
+          { personId },
+        );
+      }
+
+      const result: ImmigrationEligibilityResult = {
+        personId,
+        immigrationStatus,
+        programCode,
+        isEligible,
+        waitingPeriodMonths: statusConfig.waitingPeriodMonths,
+        waitingPeriodComplete,
+        eligibilityReason,
+        statutoryCitations,
+        chipraApplies,
+        hr1Restriction,
+        exParteReviewRequired: !isEligible,
+        dueProcessRights,
+        z3TraceId,
+        stub: VERIFICATION_STUB_MODE,
+        stubReason: VERIFICATION_STUB_MODE
+          ? 'Immigration eligibility Z3 verification skipped — VERIFICATION_STUB_MODE active'
+          : undefined,
+      };
+
+      await this.logEligibilityDetermination(
+        result,
+        resolved.tenantId,
+        resolved.jurisdictionCode,
+        Date.now() - startTime,
+        traceId,
+      );
+
+      return result;
+    } catch (error) {
+      logger.error('Immigration eligibility determination failed', {
+        personId,
+        immigrationStatus,
+        programCode,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  private async getStatusConfig(
+    tenantId: string,
+    jurisdictionCode: string,
+    programCode: string,
+    statusCode: string,
+  ): Promise<ImmigrationStatus> {
+    const result = await db.execute(sql`
+      SELECT 
+        status_code, status_name, is_eligible, waiting_period_months,
+        is_hr1_restricted, hr1_effective_date,
+         effective_date, cfr_citation, jurisdiction_citation, notes
+      FROM immigration_status_configs
+      WHERE program_code = ${programCode}
+        AND status_code = ${statusCode}
+        AND ((tenant_id = ${tenantId} AND jurisdiction_code = ${jurisdictionCode}) 
+             OR (tenant_id = 'FEDERAL' AND jurisdiction_code = 'FEDERAL'))
+        AND is_active = true
+        AND effective_date <= NOW()
+        AND (end_date IS NULL OR end_date > NOW())
+      ORDER BY 
+        CASE WHEN tenant_id = ${tenantId} THEN 0 ELSE 1 END,
+        effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows && result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      return {
+        statusCode: row.status_code as string,
+        statusName: row.status_name as string,
+        isEligible: row.is_eligible as boolean,
+        waitingPeriodMonths: (row.waiting_period_months as number) || 0,
+        isHr1Restricted: (row.is_hr1_restricted as boolean) || false,
+        hr1EffectiveDate: row.hr1_effective_date
+          ? new Date(row.hr1_effective_date as string)
+          : null,
+        effectiveDate: new Date(row.effective_date as string),
+        cfrCitation: row.cfr_citation as string | null,
+        stateCitation: row.jurisdiction_citation as string | null,
+        notes: row.notes as string | null,
+      };
+    }
+
+    logger.error('Immigration status config not found - failing closed', {
+      tenantId,
+      jurisdictionCode,
+      programCode,
+      statusCode,
+    });
+    throw new Error(
+      `Immigration status configuration not found for ${statusCode} in ${programCode}. Database seeding required.`,
+    );
+  }
+
+  private async getChipraOptions(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<CHIPRAOptions> {
+    const result = await db.execute(sql`
+      SELECT 
+        covers_lawfully_residing_children,
+        covers_lawfully_residing_pregnant,
+        uses_5_year_bar,
+        effective_date,
+        cms_citation,
+         jurisdiction_citation
+      FROM chipra_options
+      WHERE (tenant_id = ${tenantId} OR tenant_id = 'FEDERAL')
+        AND (state_code = ${jurisdictionCode} OR state_code = 'FEDERAL')
+        AND is_active = true
+      ORDER BY 
+        CASE WHEN tenant_id = ${tenantId} THEN 0 ELSE 1 END
+      LIMIT 1
+    `);
+
+    if (result.rows && result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      return {
+        coversLawfullyResidingChildren:
+          row.covers_lawfully_residing_children as boolean,
+        coversLawfullyResidingPregnant:
+          row.covers_lawfully_residing_pregnant as boolean,
+        uses5YearBar: row.uses_5_year_bar as boolean,
+        effectiveDate: new Date(row.effective_date as string),
+        cmsCitation: row.cms_citation as string | null,
+        stateCitation: row.jurisdiction_citation as string | null,
+      };
+    }
+
+    logger.error('CHIPRA options not found - failing closed', {
+      tenantId,
+      jurisdictionCode,
+    });
+    throw new Error(
+      `CHIPRA options not found for ${jurisdictionCode}. Database seeding required.`,
+    );
+  }
+
+  private async getDueProcessRights(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<string[]> {
+    const result = await db.execute(sql`
+      SELECT right_description, cfr_citation
+      FROM due_process_rights
+      WHERE (tenant_id = ${tenantId} OR tenant_id = 'FEDERAL')
+        AND (state_code = ${jurisdictionCode} OR state_code = 'FEDERAL')
+        AND is_active = true
+      ORDER BY display_order
+    `);
+
+    if (result.rows && result.rows.length > 0) {
+      return (
+        result.rows as Array<{
+          right_description: string;
+          cfr_citation: string | null;
+        }>
+      ).map((row) =>
+        row.cfr_citation
+          ? `${row.right_description} per ${row.cfr_citation}`
+          : row.right_description,
+      );
+    }
+
+    return [];
+  }
+
+  async getNotice(
+    noticeType: string,
+    tenantId?: string,
+    jurisdictionCode?: string,
+    languageCode: string = 'en',
+  ): Promise<ImmigrationNotice> {
+    const resolved = this.resolveCtx(tenantId, jurisdictionCode);
+    const result = await db.execute(sql`
+      SELECT subject, body, due_process_text, cfr_citation, language_code
+      FROM immigration_notices
+      WHERE notice_type = ${noticeType}
+        AND language_code = ${languageCode}
+        AND ((tenant_id = ${resolved.tenantId} AND jurisdiction_code = ${resolved.jurisdictionCode})
+             OR (tenant_id = 'FEDERAL' AND jurisdiction_code = 'FEDERAL'))
+        AND is_active = true
+      ORDER BY 
+        CASE WHEN tenant_id = ${resolved.tenantId} THEN 0 ELSE 1 END
+      LIMIT 1
+    `);
+
+    if (result.rows && result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      return {
+        subject: row.subject as string,
+        body: row.body as string,
+        dueProcessText: (row.due_process_text as string) || '',
+        cfrCitation: (row.cfr_citation as string) || '',
+        languageCode: row.language_code as string,
+      };
+    }
+
+    if (languageCode !== 'en') {
+      return this.getNotice(
+        noticeType,
+        resolved.tenantId,
+        resolved.jurisdictionCode,
+        'en',
+      );
+    }
+
+    logger.error('Immigration notice not found - failing closed', {
+      noticeType,
+      tenantId: resolved.tenantId,
+      jurisdictionCode: resolved.jurisdictionCode,
+      languageCode,
+    });
+    throw new Error(
+      `Immigration notice not found for ${noticeType}. Database seeding required.`,
+    );
+  }
+
+  async getAvailableLanguages(tenantId?: string): Promise<string[]> {
+    const resolved = this.resolveCtx(tenantId);
+    const result = await db.execute(sql`
+      SELECT DISTINCT language_code
+      FROM immigration_notices
+      WHERE (tenant_id = ${resolved.tenantId} OR tenant_id = 'FEDERAL')
+        AND is_active = true
+      ORDER BY language_code
+    `);
+
+    if (result.rows && result.rows.length > 0) {
+      return (result.rows as Array<{ language_code: string }>).map(
+        (row) => row.language_code,
+      );
+    }
+
+    return ['en'];
+  }
+
+  async getEligibleStatuses(
+    tenantId?: string,
+    jurisdictionCode?: string,
+    programCode?: string,
+  ): Promise<ImmigrationStatus[]> {
+    const resolved = this.resolveCtx(tenantId, jurisdictionCode);
+    const result = await db.execute(sql`
+      SELECT 
+        status_code, status_name, is_eligible, waiting_period_months,
+        is_hr1_restricted, hr1_effective_date,
+         effective_date, cfr_citation, jurisdiction_citation, notes
+      FROM immigration_status_configs
+      WHERE program_code = ${programCode}
+        AND is_eligible = true
+        AND ((tenant_id = ${resolved.tenantId} AND jurisdiction_code = ${resolved.jurisdictionCode}) 
+             OR (tenant_id = 'FEDERAL' AND jurisdiction_code = 'FEDERAL'))
+        AND is_active = true
+        AND effective_date <= NOW()
+        AND (end_date IS NULL OR end_date > NOW())
+      ORDER BY 
+        CASE WHEN tenant_id = ${resolved.tenantId} THEN 0 ELSE 1 END,
+        status_name
+    `);
+
+    if (result.rows) {
+      return (result.rows as Array<Record<string, unknown>>).map((row) => ({
+        statusCode: row.status_code as string,
+        statusName: row.status_name as string,
+        isEligible: row.is_eligible as boolean,
+        waitingPeriodMonths: (row.waiting_period_months as number) || 0,
+        isHr1Restricted: (row.is_hr1_restricted as boolean) || false,
+        hr1EffectiveDate: row.hr1_effective_date
+          ? new Date(row.hr1_effective_date as string)
+          : null,
+        effectiveDate: new Date(row.effective_date as string),
+        cfrCitation: row.cfr_citation as string | null,
+        stateCitation: row.jurisdiction_citation as string | null,
+        notes: row.notes as string | null,
+      }));
+    }
+
+    return [];
+  }
+
+  async getChipraOptionsForJurisdiction(): Promise<{
+    jurisdictionCode: string;
+    options: Record<string, unknown>;
+  } | null> {
+    const resolved = this.resolveCtx();
+    const result = await db.execute(sql`
+      SELECT 
+        covers_lawfully_residing_children,
+        covers_lawfully_residing_pregnant,
+        uses_5_year_bar,
+        effective_date,
+        cms_citation,
+         jurisdiction_citation
+      FROM chipra_options
+      WHERE (tenant_id = ${resolved.tenantId} OR tenant_id = 'FEDERAL')
+        AND (state_code = ${resolved.jurisdictionCode} OR state_code = 'FEDERAL')
+        AND is_active = true
+      ORDER BY 
+        CASE WHEN tenant_id = ${resolved.tenantId} THEN 0 ELSE 1 END
+      LIMIT 1
+    `);
+
+    if (!result.rows || result.rows.length === 0) {
+      return null;
+    }
+
+    const row = result.rows[0] as Record<string, unknown>;
+    return {
+      jurisdictionCode: resolved.jurisdictionCode,
+      options: {
+        coversLawfullyResidingChildren: row.covers_lawfully_residing_children,
+        coversLawfullyResidingPregnant: row.covers_lawfully_residing_pregnant,
+        uses5YearBar: row.uses_5_year_bar,
+        effectiveDate: row.effective_date,
+        cmsCitation: row.cms_citation,
+        stateCitation: row.jurisdiction_citation,
+      },
+    };
+  }
+
+  async getHr1ImpactSummary(): Promise<Record<string, unknown>> {
+    const resolved = this.resolveCtx();
+    const result = await db.execute(sql`
+      SELECT 
+        status_code,
+        status_name,
+        is_eligible,
+        waiting_period_months,
+        cfr_citation,
+        notes
+      FROM immigration_status_configs
+      WHERE program_code = 'medicaid'
+        AND ((tenant_id = ${resolved.tenantId} AND jurisdiction_code = ${resolved.jurisdictionCode}) 
+             OR (tenant_id = 'FEDERAL' AND jurisdiction_code = 'FEDERAL'))
+        AND is_active = true
+      ORDER BY is_eligible DESC, status_name
+    `);
+
+    const statuses = result.rows as Array<Record<string, unknown>>;
+    const eligible = statuses.filter((s) => s.is_eligible === true);
+    const ineligible = statuses.filter((s) => s.is_eligible === false);
+
+    return {
+      jurisdictionCode: resolved.jurisdictionCode,
+      hr1EffectiveDate: '2026-10-01',
+      summary: {
+        eligibleStatuses: eligible.map((s) => ({
+          statusCode: s.status_code,
+          statusName: s.status_name,
+          waitingPeriod: s.waiting_period_months
+            ? `${s.waiting_period_months} months`
+            : 'None',
+          citation: s.cfr_citation,
+        })),
+        ineligibleStatuses: ineligible.map((s) => ({
+          statusCode: s.status_code,
+          statusName: s.status_name,
+          citation: s.cfr_citation,
+          notes: s.notes,
+        })),
+        chipraExceptions:
+          'States may elect CHIPRA coverage for lawfully residing children and pregnant women',
+        dueProcessRequired:
+          'Ex parte review required before termination per CMS guidance',
+      },
+    };
+  }
+
+  async requiresExParteReview(
+    currentStatus: string,
+    programCode: string,
+    tenantId?: string,
+    jurisdictionCode?: string,
+  ): Promise<boolean> {
+    const resolved = this.resolveCtx(tenantId, jurisdictionCode);
+    try {
+      const statusConfig = await this.getStatusConfig(
+        resolved.tenantId,
+        resolved.jurisdictionCode,
+        programCode,
+        currentStatus,
+      );
+      return !statusConfig.isEligible;
+    } catch {
+      return true;
+    }
+  }
+
+  private calculateMonthsSince(date: Date): number {
+    const now = new Date();
+    const diffTime = now.getTime() - date.getTime();
+    const diffMonths = diffTime / (1000 * 60 * 60 * 24 * 30.44);
+    return Math.floor(diffMonths);
+  }
+
+  private async logEligibilityDetermination(
+    result: ImmigrationEligibilityResult,
+    tenantId: string,
+    jurisdictionCode: string,
+    processingTimeMs: number,
+    traceId: string,
+  ): Promise<void> {
+    try {
+      await auditLogService.log({
+        userId: 'system',
+        action: 'IMMIGRATION_ELIGIBILITY_DETERMINATION',
+        resource: 'person',
+        resourceId: result.personId,
+        details: {
+          immigrationStatus: result.immigrationStatus,
+          programCode: result.programCode,
+          isEligible: result.isEligible,
+          eligibilityReason: result.eligibilityReason,
+          chipraApplies: result.chipraApplies,
+          hr1Restriction: result.hr1Restriction,
+          statutoryCitations: result.statutoryCitations,
+          z3TraceId: result.z3TraceId,
+          processingTimeMs,
+          traceId,
+          jurisdictionCode,
+          tenantId,
+          verificationStubMode: VERIFICATION_STUB_MODE,
+        },
+      });
+    } catch (error) {
+      logger.warn('Failed to log immigration eligibility determination', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+}
+
+export const immigrationEligibilityService =
+  new ImmigrationEligibilityService();

@@ -1,0 +1,359 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  regulationReference,
+} from '../jurisdictionRulesEngines.shared';
+
+export class ArizonaRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    const snapData = await loadSNAPDataBundle(
+      'AZ',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+    );
+    breakdown.push(`Arizona SNAP Eligibility`);
+
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('AZ');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+    breakdown.push(
+      `Gross income limit (185% FPL BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 185% FPL BBCE limit`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses)
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      shelterDeduction = Math.min(
+        Math.max(0, input.shelterCosts - Math.floor(incomeAfterDeductions / 2)),
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap,
+      );
+    }
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible)
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment - Math.floor(netIncome * 0.3),
+      );
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'AZ',
+      stateProgramName: 'Arizona SNAP',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Arizona SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'A.R.S. § 46-292',
+          title: 'Arizona SNAP',
+          description: '185% FPL BBCE; resource test waived',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Arizona EMPOWER (TANF) Eligibility`);
+
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'AZ',
+      input.householdSize,
+    );
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('AZ');
+    const incomeLimit =
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100;
+    breakdown.push(
+      `Income limit (~46% FPL): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ~46% FPL EMPOWER limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`EMPOWER requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible = incomePassed && hasChildren;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('AZ'); // DB-driven, ADR-010; 45 CFR § 260.30
+      monthlyBenefit = Math.max(
+        0,
+        maxBenefit -
+          Math.max(
+            0,
+            input.grossMonthlyIncome -
+              Math.floor(input.earnedIncome * (eidGrossPct / 100)),
+          ),
+      );
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'AZ',
+      stateProgramName: 'Arizona EMPOWER',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Arizona EMPOWER'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'A.R.S. § 46-292(C)',
+          title: 'EMPOWER',
+          description:
+            '~46% FPL income limit; 12-month state lifetime limit — most restrictive in set',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Arizona AHCCCS (Medicaid) Eligibility`);
+
+    let incomeLimit: number;
+    let category: string;
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('AZ'),
+        )) * 100;
+      category = 'Pregnant Women (156% FPL — AHCCCS)';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('AZ'),
+        )) * 100;
+      category = 'Children (200% FPL — KidsCare CHIP)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('AZ'),
+        )) * 100;
+      category = 'Adults (138% FPL — ACA expansion)';
+    }
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`MAGI income: $${(magiIncome / 100).toFixed(2)}`);
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'AZ',
+      stateProgramName: 'Arizona AHCCCS',
+      reason: incomePassed
+        ? `Eligible for AHCCCS (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'A.R.S. § 36-2901; A.A.C. R9-22-1401',
+          title: 'AHCCCS',
+          description:
+            '138% FPL ACA expansion; 200% children (KidsCare CHIP); 156% pregnant',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'AZ' });
+  }
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'AZ' });
+  }
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'AZ' });
+  }
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'AZ' });
+  }
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // AZ LIHEAP: 60% SMI income test per AZ DES LIHEAP State Plan CY2025; A.R.S. § 46-802; 42 U.S.C. § 8624(b)(2).
+    // Arizona DES administers LIHEAP; cooling assistance particularly important due to desert climate.
+    // Both heating and cooling components available.
+    const threshold60SmiCents = await regulationReference.getSMICentsAt60Pct(
+      'US',
+      new Date().getFullYear(),
+      input.householdSize,
+    );
+    const incomePassed = input.grossMonthlyIncome <= threshold60SmiCents;
+    const breakdown: string[] = [
+      'Arizona LIHEAP Eligibility — 60% SMI Threshold (AZ DES LIHEAP State Plan CY2025; A.R.S. § 46-802)',
+      `Household size: ${input.householdSize}`,
+      `60% SMI monthly threshold: $${(threshold60SmiCents / 100).toFixed(2)}`,
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+      incomePassed ? '✓ Income test passed' : '✗ Income test failed',
+    ];
+    return {
+      isEligible: incomePassed,
+      program: 'LIHEAP',
+      jurisdictionCode: 'AZ',
+      stateProgramName: 'Arizona LIHEAP',
+      monthlyBenefit: 0,
+      reason: incomePassed
+        ? 'Eligible for Arizona LIHEAP'
+        : 'Gross income exceeds 60% SMI threshold (AZ DES LIHEAP State Plan CY2025; A.R.S. § 46-802)',
+      ineligibilityReasons: incomePassed
+        ? undefined
+        : [
+            'Gross income exceeds 60% SMI threshold (AZ DES LIHEAP State Plan CY2025; A.R.S. § 46-802)',
+          ],
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: threshold60SmiCents,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'AZ DES LIHEAP State Plan CY2025; A.R.S. § 46-802; 42 U.S.C. § 8624(b)(2)',
+          title: 'Arizona LIHEAP Income Test — 60% SMI',
+          description:
+            'Arizona LIHEAP gross income must not exceed 60% State Median Income',
+        },
+      ],
+    };
+  }
+}
+export const arizonaRulesEngine = new ArizonaRulesEngine();

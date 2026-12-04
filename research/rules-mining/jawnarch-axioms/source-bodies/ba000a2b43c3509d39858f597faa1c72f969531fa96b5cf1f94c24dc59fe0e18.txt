@@ -1,0 +1,621 @@
+import { asyncHandler } from '../../middleware/errorHandler';
+import { Router } from 'express';
+import { z } from 'zod';
+import { adminService } from '../../admin/admin.service';
+import { requireAdmin, requirePermission } from '../../middleware/auth';
+import { apiKeyService } from '../../infrastructure/apiKey.service';
+
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import { metricsService } from '../../infrastructure/metrics.service';
+
+import { safeError } from '../../utils/safeErrorMessage';
+
+import {
+  AdminBarResolveSchema,
+  AdminBarFlagSchema,
+  AdminBarAssignSchema,
+  routeLogger,
+} from './admin.utils';
+
+const router = Router();
+
+const ApiKeyCreateSchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  tenantId: z.string().trim().min(1).max(64),
+  scopes: z.array(z.string().trim().min(1).max(128)).min(1).max(32),
+  rateLimit: z.number().int().positive().max(100_000).optional(),
+  expiresAt: z.string().datetime().optional(),
+});
+
+/** @apiDoc { "title": "County Analytics Comparison", "auth": "admin", "description": "Returns performance metrics comparison across all counties (total cases, approval rates, benefits secured, response time, active navigators). Query param: periodType (monthly | quarterly | annual)." } */
+router.get(
+  '/county-analytics',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res) => {
+    try {
+      const periodType = (req.query.periodType as string) || 'monthly';
+
+      const { counties, metricsMap } =
+        await adminService.getCountyAnalytics(periodType);
+
+      const comparison = counties.map((county) => {
+        const countyId = String(county.id);
+        const metrics = metricsMap.get(countyId);
+
+        return {
+          county: {
+            id: String(county.id),
+            name: county.name as string,
+            code: county.code as string,
+            region: (county.region as string) || null,
+          },
+          metrics: metrics
+            ? {
+                totalCases: Number(metrics.total_cases) || 0,
+                casesClosed: Number(metrics.cases_closed) || 0,
+                casesApproved: Number(metrics.cases_approved) || 0,
+                totalBenefitsSecured:
+                  Number(metrics.total_benefits_secured) || 0,
+                successRate: Number(metrics.success_rate) || 0,
+                avgResponseTime: Number(metrics.avg_response_time) || 0,
+                activeNavigators: Number(metrics.active_navigators) || 0,
+                avgCasesPerNavigator:
+                  Number(metrics.avg_cases_per_navigator) || 0,
+              }
+            : {
+                totalCases: 0,
+                casesClosed: 0,
+                casesApproved: 0,
+                totalBenefitsSecured: 0,
+                successRate: 0,
+                avgResponseTime: 0,
+                activeNavigators: 0,
+                avgCasesPerNavigator: 0,
+              },
+        };
+      });
+
+      res.json(comparison);
+    } catch (error) {
+      routeLogger.error('Error fetching county analytics', {
+        action: 'fetchCountyAnalytics',
+        route: '/api/admin/county-analytics',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch county analytics' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "BAR Review Statistics", "auth": "admin", "description": "Returns Benefit Accuracy Review (BAR) aggregate statistics including total reviews, accuracy rate, escalation rate, and breakdowns by program and office." } */
+router.get(
+  '/bar/stats',
+  asyncHandler(async (req, res) => {
+    try {
+      const _periodType = (req.query.periodType as string) || 'monthly';
+
+      const { summary, byProgram, byOffice } = await adminService.getBarStats();
+
+      const metrics = {
+        totalReviews: parseInt(String(summary.total_reviews)) || 0,
+        pendingReviews: parseInt(String(summary.pending_reviews)) || 0,
+        completedThisMonth: parseInt(String(summary.completed_reviews)) || 0,
+        averageScore: parseFloat(String(summary.average_score)) || 0,
+        accuracyRate: parseFloat(String(summary.accuracy_rate)) || 0,
+        escalationRate: parseFloat(String(summary.error_rate)) || 0,
+        byProgram: byProgram.map((r) => ({
+          program: r.program,
+          reviews: parseInt(String(r.reviews)) || 0,
+          avgScore: parseFloat(String(r.avg_score)) || 0,
+        })),
+        byOffice: byOffice.map((r) => ({
+          office: r.office,
+          reviews: parseInt(String(r.reviews)) || 0,
+          accuracyRate: parseFloat(String(r.accuracy_rate)) || 0,
+        })),
+      };
+      res.json(metrics);
+    } catch (error) {
+      routeLogger.error('Error fetching BAR stats', {
+        action: 'fetchBarStats',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch BAR stats' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "BAR Review Cases", "auth": "admin", "description": "Returns all Benefit Accuracy Review (BAR) cases with reviewer assignments, AI scores, determination match status, benefit variance, and review notes." } */
+router.get(
+  '/bar/cases',
+  asyncHandler(async (req, res) => {
+    try {
+      const rows = await adminService.getBarCases();
+      const cases = rows.map((row) => ({
+        id: String(row.id),
+        caseNumber: `BAR-${String(row.case_id).padStart(5, '0')}`,
+        caseId: row.case_id,
+        reviewerName: row.reviewer_name || 'Unassigned',
+        program: String(row.program || 'snap').toUpperCase(),
+        localOffice: row.office_name || row.reviewer_office || 'Unassigned',
+        reviewType: row.review_type || 'random_sample',
+        status:
+          row.status === 'completed'
+            ? ('completed' as const)
+            : row.status === 'in_progress'
+              ? ('in_review' as const)
+              : ('pending_review' as const),
+        aiScore: row.score,
+        errorElementCode: row.error_element_code,
+        determinationMatch: row.determination_match,
+        benefitVariance: row.benefit_variance
+          ? parseFloat(String(row.benefit_variance))
+          : null,
+        reviewPeriod: row.review_period,
+        reviewNotes: row.review_notes,
+        createdAt: row.created_at || new Date().toISOString(),
+        completedAt: row.completed_at,
+      }));
+      res.json(cases);
+    } catch (error) {
+      routeLogger.error('Error fetching BAR cases', {
+        action: 'fetchBarCases',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "List Counties", "auth": "admin", "description": "Returns all configured county/jurisdiction entities with branding config, contact info, population, and active/pilot status." } */
+router.get(
+  '/counties',
+  asyncHandler(async (req, res) => {
+    try {
+      const rows = await adminService.getCounties();
+      const counties = rows.map((row) => ({
+        id: String(row.id),
+        name: row.name,
+        code: row.code,
+        countyType: row.county_type || 'county',
+        region: row.region || 'Central',
+        population: parseInt(String(row.population)) || 0,
+        brandingConfig:
+          typeof row.branding_config === 'string'
+            ? JSON.parse(row.branding_config)
+            : row.branding_config || {},
+        contactInfo:
+          typeof row.contact_info === 'string'
+            ? JSON.parse(row.contact_info)
+            : row.contact_info || {},
+        isActive: row.is_active !== false,
+        isPilot: row.is_pilot === true,
+      }));
+      res.json(counties);
+    } catch (error) {
+      routeLogger.error('Error fetching counties', {
+        action: 'fetchCounties',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Resolve BAR Case", "auth": "admin", "description": "Records a quality reviewer's final resolution for a BAR case including score, review notes, and determination match status. Emits a BAR_CASE_RESOLVE audit event.", "requestShape": { "score": "number (optional)", "reviewNotes": "string (optional)", "determinationMatch": "boolean (optional)" } } */
+router.patch(
+  '/bar/cases/:id/resolve',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const _barResolveParsed = AdminBarResolveSchema.safeParse(req.body);
+    if (!_barResolveParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _barResolveParsed.error.issues,
+      });
+    try {
+      const { id } = req.params;
+      const { score, reviewNotes, determinationMatch } = req.body;
+      const found = await adminService.resolveBarCase(
+        parseInt(String(id)),
+        score,
+        reviewNotes,
+        determinationMatch,
+        req.user?.id || null,
+      );
+      if (!found) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'BAR_CASE_RESOLVE',
+          resource: 'bar_case',
+          resourceId: String(id),
+          details: { score, reviewNotes, determinationMatch },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({ success: true, id });
+    } catch (_error) {
+      res.status(500).json({ success: false, error: 'Failed to resolve case' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Flag BAR Case", "auth": "admin", "description": "Flags a BAR case with an FNS error element code and optional review notes. Emits a BAR_CASE_FLAG audit event.", "requestShape": { "errorElementCode": "string (required)", "reviewNotes": "string (optional)" } } */
+router.patch(
+  '/bar/cases/:id/flag',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const _barFlagParsed = AdminBarFlagSchema.safeParse(req.body);
+    if (!_barFlagParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _barFlagParsed.error.issues,
+      });
+    try {
+      const { id } = req.params;
+      const { errorElementCode, reviewNotes } = req.body;
+      const found = await adminService.flagBarCase(
+        parseInt(String(id)),
+        errorElementCode,
+        reviewNotes,
+        req.user?.id || null,
+      );
+      if (!found) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'BAR_CASE_FLAG',
+          resource: 'bar_case',
+          resourceId: String(id),
+          details: { errorElementCode, reviewNotes },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({ success: true, id });
+    } catch (_error) {
+      res.status(500).json({ success: false, error: 'Failed to flag case' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Assign BAR Case to Reviewer", "auth": "admin", "description": "Assigns a BAR case to a specific quality reviewer. Emits a BAR_CASE_ASSIGN audit event.", "requestShape": { "reviewerId": "string (required)" } } */
+router.patch(
+  '/bar/cases/:id/assign',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const _barAssignParsed = AdminBarAssignSchema.safeParse(req.body);
+    if (!_barAssignParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _barAssignParsed.error.issues,
+      });
+    try {
+      const { id } = req.params;
+      const { reviewerId } = req.body;
+      const found = await adminService.assignBarCase(
+        parseInt(String(id)),
+        reviewerId,
+        req.user?.id || null,
+      );
+      if (!found) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'BAR_CASE_ASSIGN',
+          resource: 'bar_case',
+          resourceId: String(id),
+          details: { reviewerId },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({ success: true, id });
+    } catch (_error) {
+      res.status(500).json({ success: false, error: 'Failed to assign case' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "List API Keys", "auth": "admin", "description": "Returns all registered API keys with masked secret values, associated permissions, and active/inactive status. Requires admin:audit permission." } */
+router.get(
+  '/api-keys',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res) => {
+    try {
+      const rows = await adminService.getApiKeys();
+      res.json(rows);
+    } catch (error) {
+      routeLogger.error('Failed to fetch API keys', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create API Key", "auth": "admin", "description": "Creates a tenant-bound API key and returns the raw bearer key once. Requires admin:audit permission." } */
+router.post(
+  '/api-keys',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res) => {
+    const parsed = ApiKeyCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+
+    const { name, tenantId, scopes, rateLimit, expiresAt } = parsed.data;
+    const generated = await apiKeyService.generateApiKey(
+      name,
+      tenantId,
+      scopes,
+      rateLimit,
+      expiresAt ? new Date(expiresAt) : undefined,
+      req.user?.id,
+    );
+
+    res.status(201).json({
+      id: generated.apiKey.id,
+      key: generated.readableKey,
+      keyPrefix: generated.readableKey.slice(0, 20),
+      name: generated.apiKey.name,
+      tenantId: generated.apiKey.tenantId,
+      scopes: generated.apiKey.scopes,
+      status: generated.apiKey.status,
+      expiresAt: generated.apiKey.expiresAt,
+      warning: 'Save this key now. The raw key will not be shown again.',
+    });
+  }),
+);
+
+/** @apiDoc { "title": "Realtime Platform Metrics", "auth": "admin", "description": "Returns current platform health metrics including error rates, security events, performance (p95/p99), e-filing stats, AI invocations, cache hit rates, and active user counts. Requires admin:audit permission." } */
+router.get(
+  '/metrics/realtime',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res) => {
+    try {
+      const realtimeData = await adminService.getRealtimeMetrics();
+      res.json({
+        data: {
+          errors: { totalCount: 0, errorRate: 0, topErrors: [], trend: [] },
+          security: {
+            totalEvents: 0,
+            highSeverityThreats: 0,
+            failedLogins: 0,
+            eventsByType: [],
+          },
+          performance: {
+            avgResponseTime: 0,
+            p95ResponseTime: 0,
+            p99ResponseTime: 0,
+            slowestEndpoints: [],
+          },
+          eFiling: {
+            totalSubmissions: 0,
+            errorRate: 0,
+            avgProcessingTime: null,
+            byStatus: [],
+            recentSubmissions: [],
+          },
+          ai: {
+            totalInvocations: 0,
+            avgLatency: 0,
+            successRate: 0,
+            modelUsage: [],
+            trend: [],
+          },
+          cache: { hitRate: 0, totalRequests: 0, memoryUsage: 0 },
+          health: {
+            uptime: process.uptime(),
+            totalUsers: realtimeData.totalUsers,
+            totalCases: realtimeData.totalCases,
+            activeUsers: realtimeData.activeUsers,
+            databaseStatus: 'healthy',
+            cacheStatus: 'healthy',
+          },
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Failed to fetch realtime metrics', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch metrics' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Circuit Breaker Events", "auth": "admin", "description": "Returns circuit breaker open/close/half-open events within a configurable time window. Query params: hours (1–168, default 24), limit (1–500, default 100). Requires admin:audit permission." } */
+router.get(
+  '/circuit-breaker-events',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res) => {
+    try {
+      const hoursBack = Math.min(Number(req.query['hours'] ?? 24), 168);
+      const limitParam = Math.min(Number(req.query['limit'] ?? 100), 500);
+      const timeRange = {
+        start: new Date(Date.now() - hoursBack * 60 * 60 * 1000),
+        end: new Date(),
+      };
+      const data = await metricsService.getCircuitBreakerEvents(
+        timeRange,
+        limitParam,
+      );
+      res.json({ success: true, data });
+    } catch (error) {
+      routeLogger.error('Failed to fetch circuit-breaker events', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve circuit-breaker events',
+      });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Available Webhook Events", "auth": "admin", "description": "Returns the registry of webhook event types the system can emit, with value and display label. Requires admin:audit permission." } */
+router.get(
+  '/webhooks/available-events',
+  requirePermission('admin:audit'),
+  asyncHandler(async (_req, res) => {
+    res.json([
+      { value: 'sms.received', label: 'SMS Received' },
+      { value: 'sms.sent', label: 'SMS Sent' },
+      { value: 'sms.failed', label: 'SMS Failed' },
+      { value: 'application.submitted', label: 'Application Submitted' },
+      { value: 'application.approved', label: 'Application Approved' },
+      { value: 'application.denied', label: 'Application Denied' },
+      { value: 'document.uploaded', label: 'Document Uploaded' },
+      { value: 'document.verified', label: 'Document Verified' },
+      { value: 'document.rejected', label: 'Document Rejected' },
+      { value: 'document.processed', label: 'Document Processed' },
+      { value: 'eligibility.checked', label: 'Eligibility Checked' },
+      { value: 'eligibility.changed', label: 'Eligibility Changed' },
+      { value: 'case.created', label: 'Case Created' },
+      { value: 'case.updated', label: 'Case Updated' },
+      { value: 'case.closed', label: 'Case Closed' },
+    ]);
+  }),
+);
+
+/** @apiDoc { "title": "List Webhooks", "auth": "admin", "description": "Returns all configured outbound webhook endpoints with URL, event subscriptions, and delivery health status. Requires admin:audit permission." } */
+router.get(
+  '/webhooks',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res) => {
+    try {
+      const rows = await adminService.getWebhooks();
+      res.json(rows);
+    } catch (error) {
+      routeLogger.error('Failed to fetch webhooks', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Webhook Delivery Logs", "auth": "admin", "description": "Returns delivery logs for a specific webhook endpoint, including request/response payloads, HTTP status codes, and retry history. Requires admin:audit permission." } */
+router.get(
+  '/webhooks/:webhookId/logs',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res) => {
+    try {
+      const webhookId = req.params.webhookId as string;
+      const rows = await adminService.getWebhookLogs(webhookId);
+      res.json(rows);
+    } catch (error) {
+      routeLogger.error('Failed to fetch webhook logs', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Remove County User Assignment", "auth": "admin", "description": "Removes a user's county assignment. Emits a COUNTY_USER_REMOVED audit event. Requires admin:users permission." } */
+router.delete(
+  '/county-users/:id',
+  requirePermission('admin:users'),
+  asyncHandler(async (req, res) => {
+    try {
+      const countyUserId = parseInt(String(req.params.id));
+      if (isNaN(countyUserId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid county user ID' });
+      }
+
+      const deleted = await adminService.deleteCountyUser(countyUserId);
+
+      if (!deleted) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'County user assignment not found' });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'COUNTY_USER_REMOVED',
+          resource: 'county_user',
+          resourceId: String(countyUserId),
+          details: { userId: deleted.user_id, countyId: deleted.county_id },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'User removed from county',
+        id: countyUserId,
+      });
+    } catch (error) {
+      routeLogger.error('Error removing county user', {
+        action: 'removeCountyUser',
+        route: '/api/admin/county-users/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to remove county user' });
+    }
+  }),
+);
+
+export default router;

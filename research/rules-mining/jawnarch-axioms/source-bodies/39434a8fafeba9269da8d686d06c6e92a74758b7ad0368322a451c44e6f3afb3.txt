@@ -1,0 +1,409 @@
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { requireAuth, requireRole } from '../../../middleware/auth';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { caseDataService } from '../../../../cases/determinations/caseData.service';
+import { householdService } from '../../../../cases/households/household.service';
+import { documentCompletenessService } from '../../../../documents/verification/documentCompleteness.service';
+import { notificationService } from '../../../../communications/notifications/notification.service';
+import { hitlReviewService } from '../../../../cases/determinations/hitlReview.service';
+import { getUserId } from '../casework.utils';
+import { eq } from 'drizzle-orm';
+import { cases } from '../../../../cases/determinations/schema/eligibility.schema';
+import { households } from '../../../../cases/determinations/schema/household.schema';
+import { logger } from '../../../shared/logger.service';
+import { validateBody } from '../../../middleware/validateBody';
+import { casesRepository } from '../../../repositories/cases.repository';
+
+const router = Router({ mergeParams: true });
+
+const CASE_CONTENT_STAFF_ROLES = new Set([
+  'eligibility_worker',
+  'qc_reviewer',
+  'supervisor',
+  'program_admin',
+  'jurisdiction_admin',
+]);
+const CASE_CONTENT_SELF_SERVICE_ROLES = new Set([
+  'applicant',
+  'call_center_rep',
+  'community_navigator',
+]);
+
+async function findCaseForRequestPrincipal(req: Request, caseId: number) {
+  const role = req.user?.role;
+  if (role && CASE_CONTENT_STAFF_ROLES.has(role)) {
+    try {
+      return await casesRepository.findCaseForStaff(caseId, role);
+    } catch {
+      return null;
+    }
+  }
+  if (!role || !CASE_CONTENT_SELF_SERVICE_ROLES.has(role)) return null;
+
+  const caseData =
+    await caseDataService.getByIdForRequestTenant(caseId);
+  if (!caseData) return null;
+  const userHouseholds = await householdService.getByUserForRequestTenant(
+    getUserId(req),
+  );
+  return userHouseholds.some(
+    (household) => household.id === caseData.householdId,
+  )
+    ? caseData
+    : null;
+}
+
+/** @apiDoc {"title":"Get Provenance","auth":"user","description":"Returns a single provenance record by the provided identifier. Requires authentication."} */
+router.get(
+  '/:id/provenance',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const caseId = parseInt(String(req.params.id));
+
+      if (isNaN(caseId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const caseData = await findCaseForRequestPrincipal(req, caseId);
+      if (!caseData) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const requestDb = req.rlsDb;
+      if (!requestDb) {
+        return res.status(403).json({
+          success: false,
+          error: 'Tenant-scoped case access is required.',
+        });
+      }
+
+      const provenanceChain = await caseDataService.getProvenanceChain(
+        caseId,
+        requestDb,
+      );
+
+      if (provenanceChain.length === 0) {
+        return res.status(404).json({
+          success: false,
+          error: 'No provenance snapshots found for this case',
+        });
+      }
+
+      auditLogService
+        .logSensitiveAccess(
+          userId,
+          'case_provenance',
+          String(caseId),
+          ['policySnapshots', 'statutoryCitations'],
+          req,
+        )
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      res.json({ caseId, provenance: provenanceChain });
+    } catch (error) {
+      logger.error('Error fetching case provenance', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:id/rpa-recommendation
+ *
+ * Returns the most recent rpa_fast_track HITL queue entry metadata for a case.
+ * When no rpa_fast_track entry exists, returns { present: false }.
+ * When found, returns { present: true, ...rpaMetadata }.
+ *
+ * Used by the CaseDetail page to conditionally render the RPA Recommendation panel.
+ */
+/** @apiDoc {"title":"Get Rpa Recommendation","auth":"user","description":"Returns a single rpa recommendation record by the provided identifier. Requires authentication."} */
+router.get(
+  '/:id/rpa-recommendation',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const caseData = await findCaseForRequestPrincipal(req, parsedId);
+      if (!caseData) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const requestDb = req.rlsDb;
+      if (!requestDb) {
+        return res.status(403).json({
+          success: false,
+          error: 'Tenant-scoped case access is required.',
+        });
+      }
+
+      const recommendation =
+        await hitlReviewService.getRpaRecommendationForCase(
+          parsedId,
+          requestDb,
+        );
+
+      if (!recommendation) {
+        return res.json({ present: false });
+      }
+
+      return res.json({ present: true, ...recommendation });
+    } catch (error) {
+      logger.error('Error fetching RPA recommendation for case', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:id/document-completeness
+ *
+ * Returns proof-requirement completeness for the case's program, split into
+ * satisfied / stale / missing buckets plus an overall percentage.
+ *
+ * Used by CaseCard to render the segmented document progress bar.
+ *
+ * Query params:
+ *   ?jurisdictionCode=MD  (optional — defaults to US)
+ *
+ * Response shape:
+ *   {
+ *     satisfied: ProofRequirementType[],
+ *     stale:     ProofRequirementType[],
+ *     missing:   ProofRequirementType[],
+ *     totalRequired: number,
+ *     completenessPercent: number,
+ *   }
+ */
+/** @apiDoc {"title":"Get Document Completenes","auth":"user","description":"Returns a single document completeness record by the provided identifier. Requires authentication."} */
+router.get(
+  '/:id/document-completeness',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const caseData = await findCaseForRequestPrincipal(req, parsedId);
+      if (!caseData) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const requestDb = req.rlsDb;
+      if (!requestDb) {
+        return res.status(403).json({
+          success: false,
+          error: 'Tenant-scoped case access is required.',
+        });
+      }
+
+      const jurisdictionCode = req.query.jurisdictionCode
+        ? String(req.query.jurisdictionCode)
+        : 'US';
+
+      const result = await documentCompletenessService.getCompleteness({
+        caseId: parsedId,
+        programCode: caseData.program ?? 'SNAP',
+        jurisdictionCode,
+      }, requestDb);
+
+      const [caseRow] = await requestDb
+        .select({ applicationData: cases.applicationData })
+        .from(cases)
+        .where(eq(cases.id, parsedId));
+
+      const appData = (caseRow?.applicationData ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const requestedKeys = (appData.documentRequests ?? {}) as Record<
+        string,
+        string
+      >;
+
+      return res.json({ ...result, requestedKeys });
+    } catch (error) {
+      logger.error('Error fetching document completeness for case', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * POST /api/cases/:id/document-request
+ *
+ * Lets a eligibility worker trigger a document-request notification for a single
+ * missing or stale proof requirement on a case.  The applicant receives an
+ * in-app notification with a direct link to the document upload portal.
+ *
+ * Body: { requirementKey: string }
+ *   requirementKey — machine key from REQUIREMENT_LABELS (e.g. "INCOME_VERIFICATION")
+ *
+ * Response: { requested: true, requestedAt: ISO string }
+ *
+ * Auth: eligibility_worker+ (applicants may not self-trigger)
+ */
+const documentRequestBodySchema = z.object({
+  requirementKey: z.string().min(1).max(100),
+});
+
+/** @apiDoc {"title":"Create Document Request","auth":"role-restricted","description":"Creates a new document request record. Requires appropriate role.","requestShape":{"requirementKey":"required"}} */
+router.post(
+  '/:id/document-request',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  validateBody(documentRequestBodySchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const { requirementKey } = req.body as z.infer<
+        typeof documentRequestBodySchema
+      >;
+
+      const authorizedCase = await findCaseForRequestPrincipal(req, parsedId);
+      if (!authorizedCase) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+      const db = req.rlsDb;
+      if (!db) {
+        return res.status(403).json({
+          success: false,
+          error: 'Tenant-scoped case access is required.',
+        });
+      }
+
+      const [caseRow] = await db
+        .select({
+          householdId: cases.householdId,
+          caseNumber: cases.caseNumber,
+          program: cases.program,
+        })
+        .from(cases)
+        .where(eq(cases.id, parsedId))
+        .limit(1);
+
+      if (!caseRow) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const [householdRow] = await db
+        .select({ primaryUserId: households.primaryUserId })
+        .from(households)
+        .where(eq(households.id, caseRow.householdId))
+        .limit(1);
+
+      const applicantUserId = householdRow?.primaryUserId ?? null;
+      const requestedAt = new Date();
+      const caseRef = caseRow.caseNumber ?? `Case #${parsedId}`;
+      const program = caseRow.program ?? 'your program';
+      const labelDisplay = requirementKey
+        .replace(/_/g, ' ')
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+
+      if (applicantUserId) {
+        await notificationService.createNotification({
+          userId: applicantUserId,
+          type: 'documents',
+          title: 'Document requested',
+          message: `Your eligibility worker has requested the following document for ${program} (${caseRef}): ${labelDisplay}. Please upload it to avoid delays.`,
+          priority: 'high',
+          relatedEntityType: 'case',
+          relatedEntityId: String(parsedId),
+          actionUrl: `/upload-documents?caseId=${parsedId}&required=${encodeURIComponent(requirementKey)}`,
+          metadata: { requirementKey, caseRef },
+        });
+      } else {
+        logger.warn(
+          'Document requirement request: no applicant userId found — notification skipped',
+          {
+            caseId: parsedId,
+            requirementKey,
+          },
+        );
+      }
+
+      const [currentCase] = await db
+        .select({ applicationData: cases.applicationData })
+        .from(cases)
+        .where(eq(cases.id, parsedId));
+
+      const existingAppData = (currentCase?.applicationData ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const existingRequests = (existingAppData.documentRequests ??
+        {}) as Record<string, string>;
+      const updatedAppData = {
+        ...existingAppData,
+        documentRequests: {
+          ...existingRequests,
+          [requirementKey]: requestedAt.toISOString(),
+        },
+      };
+      await db
+        .update(cases)
+        .set({ applicationData: updatedAppData })
+        .where(eq(cases.id, parsedId));
+
+      const eligibilityWorkerId = getUserId(req);
+      auditLogService
+        .log({
+          userId: eligibilityWorkerId,
+          action: 'document_requirement_requested',
+          resource: 'case',
+          resourceId: String(parsedId),
+          details: {
+            requirementKey,
+            requestedAt: requestedAt.toISOString(),
+            applicantNotified: !!applicantUserId,
+          },
+        })
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      return res.json({
+        requested: true,
+        requestedAt: requestedAt.toISOString(),
+      });
+    } catch (error) {
+      logger.error('Error sending document requirement request', { error });
+      next(error);
+    }
+  }),
+);
+
+export default router;

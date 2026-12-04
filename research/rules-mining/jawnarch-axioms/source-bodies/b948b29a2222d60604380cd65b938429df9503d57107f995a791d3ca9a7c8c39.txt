@@ -1,0 +1,513 @@
+// @control(NIST-800-53/SI-3): Malware protection gate for uploaded files
+// @control(IRS-1075/9.3.8): AV scanning prevents executable/malware uploads that could exfiltrate FTI
+
+import { Request, Response, NextFunction } from 'express';
+import { logger } from '../shared/logger.service';
+import { getEnv } from '../infrastructure/envConfig.service';
+import { getFileBuffer, cleanupTempFile } from './uploadStorage';
+import { avScanCircuitBreaker } from './avScanCircuitBreaker';
+import {
+  createResiliencePolicy,
+  createResilienceConfig,
+} from '../infrastructure/resilience.primitives';
+
+const AV_SCAN_RETRY_COUNT_DEFAULT = 3;
+const AV_SCAN_RETRY_DELAY_MS_DEFAULT = 500;
+
+/**
+ * Returns true when a required real AV scanner is not configured.
+ * AV_SCAN_URL MUST be set — absence is a configuration error,
+ * not a stub/pass-through situation.
+ */
+export function isAvScanRequired(): boolean {
+  return !getEnv().AV_SCAN_URL;
+}
+
+export interface AvScanResult {
+  clean: boolean;
+  reason?: string;
+  /** True when the scanner itself was unavailable (overloaded, timed out, etc).
+   * Middleware should return HTTP 503, not 422, in this case. */
+  unavailable?: true;
+}
+
+/**
+ * NIST SI-3: Malware Protection
+ *
+ * Scans a file buffer for malware. Behavior depends on AV_SCAN_URL:
+ *   - If AV_SCAN_URL is set: POSTs the raw buffer to that endpoint and parses
+ *     the JSON response.  Two response formats are accepted:
+ *       • benzino77/clamav-rest: { "Status": "OK"|"FOUND", "Description": string }
+ *       • Generic/legacy:        { "clean": boolean, "reason"?: string }
+ *     Compatible with ClamAV REST (clamav-rest), VirusTotal API, or any cloud AV.
+ *   - If AV_SCAN_URL is NOT set: returns { clean: true } and logs a warning.
+ *     This stub pattern is the correct pre-production approach — the wiring is in
+ *     place so enabling a real scanner only requires setting the env var.
+ *
+ * To connect a real ClamAV service:
+ *   AV_SCAN_URL=http://clamav-rest:9000/scan
+ *   The endpoint must accept a multipart/form-data POST with field name "file"
+ *   and return { "Status": "OK", "Description": "" }
+ *                            or { "Status": "FOUND", "Description": "virus-name" }.
+ *
+ * For Replit Autoscale deployment: deploy the clamav + clamav-rest pair on a
+ * Replit Reserved VM and set AV_SCAN_URL to its public /scan endpoint.
+ */
+export async function scanFile(
+  buffer: Buffer,
+  filename?: string,
+): Promise<AvScanResult> {
+  const avScanUrl = getEnv().AV_SCAN_URL;
+
+  if (!avScanUrl) {
+    logger.warn(
+      '[AvScan] AV scanning is not configured — set AV_SCAN_URL to enable real scanning',
+      {
+        service: 'AvScan',
+        control: 'NIST-800-53/SI-3',
+        filename: filename ?? 'unknown',
+      },
+    );
+    return { clean: true };
+  }
+
+  logger.info('[AvScan] AV scanning active — forwarding to scanner', {
+    service: 'AvScan',
+    control: 'NIST-800-53/SI-3',
+    avScanUrl,
+    filename: filename ?? 'unknown',
+  });
+
+  try {
+    const formData = new FormData();
+    const blob = new Blob([new Uint8Array(buffer)]);
+    formData.append('file', blob, filename ?? 'upload');
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+
+    let fetchResponse: Awaited<ReturnType<typeof fetch>>;
+    try {
+      fetchResponse = await fetch(avScanUrl, {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!fetchResponse.ok) {
+      logger.error(
+        '[AvScan] AV scan endpoint returned non-200 — treating as unavailable (fail-closed)',
+        {
+          service: 'AvScan',
+          status: fetchResponse.status,
+          filename: filename ?? 'unknown',
+        },
+      );
+      return {
+        clean: false,
+        reason: `AV scanner returned HTTP ${fetchResponse.status}`,
+        unavailable: true,
+      };
+    }
+
+    // Accept two response shapes:
+    //   benzino77/clamav-rest: { Status: "OK"|"FOUND", Description: string }
+    //   Generic/legacy:        { clean: boolean, reason?: string }
+    const raw = (await fetchResponse.json()) as Record<string, unknown>;
+
+    let clean: boolean;
+    let reason: string | undefined;
+
+    if ('Status' in raw) {
+      // benzino77/clamav-rest response shape
+      clean = raw['Status'] === 'OK';
+      const desc = raw['Description'];
+      reason = clean
+        ? undefined
+        : typeof desc === 'string' && desc
+          ? desc
+          : 'Malware detected';
+    } else {
+      // Generic/legacy shape: { clean: boolean, reason?: string }
+      clean = !!raw['clean'];
+      reason = typeof raw['reason'] === 'string' ? raw['reason'] : undefined;
+    }
+
+    return { clean, reason };
+  } catch (err) {
+    logger.error(
+      '[AvScan] AV scan failed — treating as unavailable (fail-closed)',
+      {
+        service: 'AvScan',
+        error: err instanceof Error ? err.message : String(err),
+        filename: filename ?? 'unknown',
+      },
+    );
+    return {
+      clean: false,
+      reason: 'AV scanner unreachable',
+      unavailable: true,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Retry wrapper — transparently retries on scanner unavailability
+// ---------------------------------------------------------------------------
+
+/**
+ * Wraps scanFile with exponential-backoff retry logic for transient scanner
+ * unavailability (overload, restart, brief network hiccup).
+ *
+ * Only retries when result.unavailable === true.  A real virus detection
+ * (clean: false, unavailable: undefined) is returned immediately without retry.
+ *
+ * Retry behaviour is operator-configurable:
+ *   AV_SCAN_RETRY_COUNT    — max number of retries after the first attempt (default 3)
+ *   AV_SCAN_RETRY_DELAY_MS — initial delay before the first retry in ms (default 500)
+ *                            Each subsequent delay doubles (exponential backoff).
+ *
+ * This function is wrapped by scanFileWithCircuitBreaker which should be the
+ * primary entry-point for middleware. Direct callers of this function bypass
+ * the circuit breaker.
+ */
+export async function scanFileWithRetry(
+  buffer: Buffer,
+  filename?: string,
+): Promise<AvScanResult> {
+  const env = getEnv();
+  const maxRetries = Number(
+    env.AV_SCAN_RETRY_COUNT ?? AV_SCAN_RETRY_COUNT_DEFAULT,
+  );
+  const initialDelayMs = Number(
+    env.AV_SCAN_RETRY_DELAY_MS ?? AV_SCAN_RETRY_DELAY_MS_DEFAULT,
+  );
+
+  const AV_UNAVAILABLE_SIGNAL = 'AV_SCANNER_TEMPORARILY_UNAVAILABLE';
+
+  const config = createResilienceConfig('AvScan', {
+    maxRetries: maxRetries + 1,
+    retryBaseDelayMs: initialDelayMs,
+    timeoutMs: 30_000,
+    circuitBreakerThreshold: maxRetries + 2,
+    circuitBreakerResetMs: 60_000,
+    onCircuitStateChange: (event) => {
+      if (event === 'open') {
+        logger.error(
+          '[AvScan] Scanner unavailable after all retry attempts — fail-closed',
+          {
+            service: 'AvScan',
+            control: 'NIST-800-53/SI-3',
+            totalAttempts: maxRetries + 1,
+            filename: filename ?? 'unknown',
+          },
+        );
+      }
+    },
+  });
+
+  const policy = createResiliencePolicy(config, {
+    shouldRetry: (err) => (err as Error).message === AV_UNAVAILABLE_SIGNAL,
+  });
+
+  let lastResult: AvScanResult = {
+    clean: false,
+    reason: 'AV scanner unavailable',
+    unavailable: true,
+  };
+
+  try {
+    return await policy.execute(async () => {
+      const result = await scanFile(buffer, filename);
+      if (result.unavailable) {
+        lastResult = result;
+        throw new Error(AV_UNAVAILABLE_SIGNAL);
+      }
+      return result;
+    });
+  } catch (err) {
+    if ((err as Error).message === AV_UNAVAILABLE_SIGNAL) {
+      logger.error(
+        '[AvScan] Scanner unavailable after all retry attempts — fail-closed',
+        {
+          service: 'AvScan',
+          control: 'NIST-800-53/SI-3',
+          totalAttempts: maxRetries + 1,
+          filename: filename ?? 'unknown',
+        },
+      );
+      return lastResult;
+    }
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Circuit-breaker wrapper — fail fast when the scanner is persistently down
+// ---------------------------------------------------------------------------
+
+/**
+ * NIST SI-3: Malware Protection — circuit-breaker gate
+ *
+ * Wraps scanFileWithRetry with a circuit-breaker to fail fast during extended
+ * AV scanner outages. When the circuit is open, returns a 503-style result
+ * immediately without burning time on retries.
+ *
+ * Circuit behaviour is operator-configurable:
+ *   AV_SCAN_CB_THRESHOLD   — consecutive unavailable results before opening (default 5)
+ *   AV_SCAN_CB_COOLDOWN_MS — ms before a half-open probe is attempted (default 30 000)
+ *
+ * Middleware should call this function rather than scanFileWithRetry directly.
+ */
+export async function scanFileWithCircuitBreaker(
+  buffer: Buffer,
+  filename?: string,
+): Promise<AvScanResult> {
+  if (avScanCircuitBreaker.isOpen()) {
+    logger.warn('[AvScan] Circuit breaker OPEN — skipping scan, failing fast', {
+      service: 'AvScan',
+      control: 'NIST-800-53/SI-3',
+      filename: filename ?? 'unknown',
+      circuitState: 'open',
+    });
+    return {
+      clean: false,
+      reason: 'AV scanner circuit open — scanner is down',
+      unavailable: true,
+    };
+  }
+
+  const isHalfOpen = avScanCircuitBreaker.getStatus().state === 'half-open';
+  if (isHalfOpen) {
+    avScanCircuitBreaker.beginProbe();
+    logger.info('[AvScan] Circuit breaker half-open — sending probe', {
+      service: 'AvScan',
+      control: 'NIST-800-53/SI-3',
+      filename: filename ?? 'unknown',
+    });
+  }
+
+  const result = await scanFileWithRetry(buffer, filename);
+
+  if (result.unavailable) {
+    avScanCircuitBreaker.recordFailure();
+  } else {
+    avScanCircuitBreaker.recordSuccess();
+  }
+
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Express middleware — single file (req.file)
+// ---------------------------------------------------------------------------
+
+/**
+ * Post-Multer middleware: runs the AV scan stub on req.file.
+ * Fails closed: if AV_SCAN_URL is set and the scanner reports unclean or is
+ * unreachable, the upload is rejected with HTTP 422.
+ * If AV_SCAN_URL is not set in production, the upload is rejected with HTTP 503.
+ * If AV_SCAN_URL is not set in dev/test, the middleware passes through with a logged warning.
+ *
+ * Compatible with both memoryStorage (file.buffer) and diskStorage (file.path) via
+ * the getFileBuffer abstraction.
+ */
+export const avScanMiddleware = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  if (!req.file) {
+    next();
+    return;
+  }
+
+  if (isAvScanRequired()) {
+    logger.error(
+      '[AvScan] AV_SCAN_URL is not configured in production — rejecting upload (NIST SI-3 fail-closed)',
+      {
+        service: 'AvScan',
+        control: 'NIST-800-53/SI-3',
+        filename: req.file.originalname,
+      },
+    );
+    await cleanupTempFile(req.file);
+    res.status(503).json({
+      error:
+        'Document scanning service is unavailable. Please try again later.',
+      code: 'NIST_SI_3_AV_UNCONFIGURED',
+    });
+    return;
+  }
+
+  let buffer: Buffer;
+  try {
+    buffer = await getFileBuffer(req.file);
+  } catch (err) {
+    logger.error('[AvScan] Failed to read file buffer for AV scan', {
+      filename: req.file.originalname,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    await cleanupTempFile(req.file);
+    next(err);
+    return;
+  }
+
+  let result: AvScanResult;
+  try {
+    result = await scanFileWithCircuitBreaker(buffer, req.file.originalname);
+  } catch (err) {
+    logger.error(
+      '[AvScan] Unexpected error during AV scan — cleaning up and rejecting',
+      {
+        filename: req.file.originalname,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    await cleanupTempFile(req.file);
+    next(err);
+    return;
+  }
+
+  if (!result.clean) {
+    await cleanupTempFile(req.file);
+    if (result.unavailable) {
+      logger.error(
+        '[AvScan] Scanner unavailable after retries — rejecting upload (fail-closed)',
+        {
+          filename: req.file.originalname,
+          reason: result.reason,
+          service: 'AvScan',
+          control: 'NIST-800-53/SI-3',
+          metric: 'av_scanner_unavailable',
+        },
+      );
+      res.status(503).json({
+        error:
+          'Your document is being scanned for security. The scanner is temporarily busy — please wait a moment and try again.',
+        code: 'NIST_SI_3_AV_UNAVAILABLE',
+      });
+    } else {
+      logger.warn('[AvScan] File rejected by AV scanner', {
+        filename: req.file.originalname,
+        mimetype: req.file.mimetype,
+        reason: result.reason,
+        service: 'AvScan',
+        control: 'NIST-800-53/SI-3',
+      });
+      res.status(422).json({
+        error: 'Security Violation: Uploaded file failed antivirus scan.',
+        code: 'NIST_SI_3_AV_FAILURE',
+        details: result.reason ?? 'File was flagged as potentially malicious.',
+      });
+    }
+    return;
+  }
+
+  next();
+};
+
+/**
+ * Post-Multer middleware: runs the AV scan stub on each file in req.files (array form).
+ * Compatible with both memoryStorage (file.buffer) and diskStorage (file.path) via
+ * the getFileBuffer abstraction.
+ */
+export const avScanMultipleFilesMiddleware = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  if (!req.files || !Array.isArray(req.files)) {
+    next();
+    return;
+  }
+
+  if (isAvScanRequired()) {
+    logger.error(
+      '[AvScan] AV_SCAN_URL is not configured in production — rejecting upload(s) (NIST SI-3 fail-closed)',
+      {
+        service: 'AvScan',
+        control: 'NIST-800-53/SI-3',
+        fileCount: req.files.length,
+      },
+    );
+    await Promise.all(req.files.map((f) => cleanupTempFile(f)));
+    res.status(503).json({
+      error:
+        'Document scanning service is unavailable. Please try again later.',
+      code: 'NIST_SI_3_AV_UNCONFIGURED',
+    });
+    return;
+  }
+
+  for (const file of req.files) {
+    let buffer: Buffer;
+    try {
+      buffer = await getFileBuffer(file);
+    } catch (err) {
+      logger.error('[AvScan] Failed to read file buffer for AV scan (multi)', {
+        filename: file.originalname,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      await Promise.all(req.files.map((f) => cleanupTempFile(f)));
+      next(err);
+      return;
+    }
+
+    let result: AvScanResult;
+    try {
+      result = await scanFileWithCircuitBreaker(buffer, file.originalname);
+    } catch (err) {
+      logger.error(
+        '[AvScan] Unexpected error during AV scan — cleaning up and rejecting (multi)',
+        {
+          filename: file.originalname,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+      await Promise.all(req.files.map((f) => cleanupTempFile(f)));
+      next(err);
+      return;
+    }
+    if (!result.clean) {
+      await Promise.all(req.files.map((f) => cleanupTempFile(f)));
+      if (result.unavailable) {
+        logger.error(
+          '[AvScan] Scanner unavailable after retries — rejecting upload (fail-closed, multi)',
+          {
+            filename: file.originalname,
+            reason: result.reason,
+            service: 'AvScan',
+            control: 'NIST-800-53/SI-3',
+            metric: 'av_scanner_unavailable',
+          },
+        );
+        res.status(503).json({
+          error:
+            'Your document is being scanned for security. The scanner is temporarily busy — please wait a moment and try again.',
+          code: 'NIST_SI_3_AV_UNAVAILABLE',
+        });
+      } else {
+        logger.warn('[AvScan] File rejected by AV scanner (multi)', {
+          filename: file.originalname,
+          mimetype: file.mimetype,
+          reason: result.reason,
+          service: 'AvScan',
+          control: 'NIST-800-53/SI-3',
+        });
+        res.status(422).json({
+          error: `Security Violation: File "${file.originalname}" failed antivirus scan.`,
+          code: 'NIST_SI_3_AV_FAILURE',
+          details:
+            result.reason ?? 'File was flagged as potentially malicious.',
+        });
+      }
+      return;
+    }
+  }
+
+  next();
+};

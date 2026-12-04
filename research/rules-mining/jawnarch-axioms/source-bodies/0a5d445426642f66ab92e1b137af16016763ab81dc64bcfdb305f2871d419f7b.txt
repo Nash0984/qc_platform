@@ -1,0 +1,229 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { InsertOntologyRule } from '../../schema/policy.schema';
+
+type RuleGroup = InsertOntologyRule[];
+const DATA_DIR = join(dirname(fileURLToPath(import.meta.url)), 'data/state-rules');
+const manifest = JSON.parse(readFileSync(join(DATA_DIR, 'manifest.json'), 'utf8')) as { files: Record<string, { sha256: string; count: number }> };
+function load(name: string): RuleGroup {
+  const file = `${name}.json`;
+  const body = readFileSync(join(DATA_DIR, file), 'utf8');
+  const expected = manifest.files[file];
+  if (!expected) throw new Error(`[stateRules] Missing generated manifest entry: ${file}`);
+  const hash = createHash('sha256').update(body).digest('hex');
+  if (hash !== expected.sha256) throw new Error(`[stateRules] Generated data hash mismatch: ${file}`);
+  const rows = JSON.parse(body) as RuleGroup;
+  if (rows.length !== expected.count) throw new Error(`[stateRules] Generated data count mismatch: ${file}`);
+  return rows;
+}
+
+export const MD_SNAP_RULES: RuleGroup = load('MD_SNAP_RULES');
+export const MD_MEDICAID_RULES: RuleGroup = load('MD_MEDICAID_RULES');
+export const MD_TANF_RULES: RuleGroup = load('MD_TANF_RULES');
+export const UT_SNAP_RULES: RuleGroup = load('UT_SNAP_RULES');
+export const UT_MEDICAID_RULES: RuleGroup = load('UT_MEDICAID_RULES');
+export const IN_SNAP_RULES: RuleGroup = load('IN_SNAP_RULES');
+export const IN_MEDICAID_RULES: RuleGroup = load('IN_MEDICAID_RULES');
+export const MI_SNAP_RULES: RuleGroup = load('MI_SNAP_RULES');
+export const MI_MEDICAID_RULES: RuleGroup = load('MI_MEDICAID_RULES');
+export const UT_TANF_RULES: RuleGroup = load('UT_TANF_RULES');
+export const IN_TANF_RULES: RuleGroup = load('IN_TANF_RULES');
+export const MI_TANF_RULES: RuleGroup = load('MI_TANF_RULES');
+export const MD_LIHEAP_RULES: RuleGroup = load('MD_LIHEAP_RULES');
+export const UT_LIHEAP_RULES: RuleGroup = load('UT_LIHEAP_RULES');
+export const IN_LIHEAP_RULES: RuleGroup = load('IN_LIHEAP_RULES');
+export const MI_LIHEAP_RULES: RuleGroup = load('MI_LIHEAP_RULES');
+export const PA_SNAP_RULES: RuleGroup = load('PA_SNAP_RULES');
+export const VA_SNAP_RULES: RuleGroup = load('VA_SNAP_RULES');
+export const CA_SNAP_RULES: RuleGroup = load('CA_SNAP_RULES');
+export const DC_SNAP_RULES: RuleGroup = load('DC_SNAP_RULES');
+export const PHL_SNAP_RULES: RuleGroup = load('PHL_SNAP_RULES');
+export const PHL_CITY_PROGRAM_RULES: RuleGroup = load('PHL_CITY_PROGRAM_RULES');
+export const NM_SNAP_RULES: RuleGroup = load('NM_SNAP_RULES');
+export const PA_MEDICAID_RULES: RuleGroup = load('PA_MEDICAID_RULES');
+export const PA_TANF_RULES: RuleGroup = load('PA_TANF_RULES');
+export const PA_LIHEAP_RULES: RuleGroup = load('PA_LIHEAP_RULES');
+export const VA_MEDICAID_RULES: RuleGroup = load('VA_MEDICAID_RULES');
+export const VA_TANF_RULES: RuleGroup = load('VA_TANF_RULES');
+export const VA_LIHEAP_RULES: RuleGroup = load('VA_LIHEAP_RULES');
+export const CA_MEDICAID_RULES: RuleGroup = load('CA_MEDICAID_RULES');
+export const CA_TANF_RULES: RuleGroup = load('CA_TANF_RULES');
+export const CA_LIHEAP_RULES: RuleGroup = load('CA_LIHEAP_RULES');
+export const DC_MEDICAID_RULES: RuleGroup = load('DC_MEDICAID_RULES');
+export const DC_TANF_RULES: RuleGroup = load('DC_TANF_RULES');
+export const DC_LIHEAP_RULES: RuleGroup = load('DC_LIHEAP_RULES');
+export const NM_MEDICAID_RULES: RuleGroup = load('NM_MEDICAID_RULES');
+export const NM_TANF_RULES: RuleGroup = load('NM_TANF_RULES');
+export const NM_LIHEAP_RULES: RuleGroup = load('NM_LIHEAP_RULES');
+export const SSI_FEDERAL_RULES: RuleGroup = load('SSI_FEDERAL_RULES');
+export const TX_TANF_RULES: RuleGroup = load('TX_TANF_RULES');
+export const FL_TANF_RULES: RuleGroup = load('FL_TANF_RULES');
+export const OH_TANF_RULES: RuleGroup = load('OH_TANF_RULES');
+export const IL_TANF_RULES: RuleGroup = load('IL_TANF_RULES');
+export const GA_SNAP_RULES: RuleGroup = load('GA_SNAP_RULES');
+export const GA_MEDICAID_RULES: RuleGroup = load('GA_MEDICAID_RULES');
+export const GA_TANF_RULES: RuleGroup = load('GA_TANF_RULES');
+export const WA_SNAP_RULES: RuleGroup = load('WA_SNAP_RULES');
+export const WA_MEDICAID_RULES: RuleGroup = load('WA_MEDICAID_RULES');
+export const WA_TANF_RULES: RuleGroup = load('WA_TANF_RULES');
+export const CO_SNAP_RULES: RuleGroup = load('CO_SNAP_RULES');
+export const CO_MEDICAID_RULES: RuleGroup = load('CO_MEDICAID_RULES');
+export const CO_TANF_RULES: RuleGroup = load('CO_TANF_RULES');
+export const NJ_SNAP_RULES: RuleGroup = load('NJ_SNAP_RULES');
+export const NJ_MEDICAID_RULES: RuleGroup = load('NJ_MEDICAID_RULES');
+export const NJ_TANF_RULES: RuleGroup = load('NJ_TANF_RULES');
+export const DE_SNAP_RULES: RuleGroup = load('DE_SNAP_RULES');
+export const DE_MEDICAID_RULES: RuleGroup = load('DE_MEDICAID_RULES');
+export const DE_TANF_RULES: RuleGroup = load('DE_TANF_RULES');
+export const MA_SNAP_RULES: RuleGroup = load('MA_SNAP_RULES');
+export const MA_MEDICAID_RULES: RuleGroup = load('MA_MEDICAID_RULES');
+export const MA_TANF_RULES: RuleGroup = load('MA_TANF_RULES');
+export const NC_SNAP_RULES: RuleGroup = load('NC_SNAP_RULES');
+export const NC_MEDICAID_RULES: RuleGroup = load('NC_MEDICAID_RULES');
+export const NC_TANF_RULES: RuleGroup = load('NC_TANF_RULES');
+export const TN_SNAP_RULES: RuleGroup = load('TN_SNAP_RULES');
+export const TN_MEDICAID_RULES: RuleGroup = load('TN_MEDICAID_RULES');
+export const TN_TANF_RULES: RuleGroup = load('TN_TANF_RULES');
+export const AZ_SNAP_RULES: RuleGroup = load('AZ_SNAP_RULES');
+export const AZ_MEDICAID_RULES: RuleGroup = load('AZ_MEDICAID_RULES');
+export const AZ_TANF_RULES: RuleGroup = load('AZ_TANF_RULES');
+export const MT_SNAP_RULES: RuleGroup = load('MT_SNAP_RULES');
+export const MT_MEDICAID_RULES: RuleGroup = load('MT_MEDICAID_RULES');
+export const MT_TANF_RULES: RuleGroup = load('MT_TANF_RULES');
+export const ID_SNAP_RULES: RuleGroup = load('ID_SNAP_RULES');
+export const ID_MEDICAID_RULES: RuleGroup = load('ID_MEDICAID_RULES');
+export const ID_TANF_RULES: RuleGroup = load('ID_TANF_RULES');
+export const WY_SNAP_RULES: RuleGroup = load('WY_SNAP_RULES');
+export const WY_MEDICAID_RULES: RuleGroup = load('WY_MEDICAID_RULES');
+export const WY_TANF_RULES: RuleGroup = load('WY_TANF_RULES');
+export const ND_SNAP_RULES: RuleGroup = load('ND_SNAP_RULES');
+export const ND_MEDICAID_RULES: RuleGroup = load('ND_MEDICAID_RULES');
+export const ND_TANF_RULES: RuleGroup = load('ND_TANF_RULES');
+export const SD_SNAP_RULES: RuleGroup = load('SD_SNAP_RULES');
+export const SD_MEDICAID_RULES: RuleGroup = load('SD_MEDICAID_RULES');
+export const SD_TANF_RULES: RuleGroup = load('SD_TANF_RULES');
+export const VT_SNAP_RULES: RuleGroup = load('VT_SNAP_RULES');
+export const VT_MEDICAID_RULES: RuleGroup = load('VT_MEDICAID_RULES');
+export const VT_TANF_RULES: RuleGroup = load('VT_TANF_RULES');
+export const NH_SNAP_RULES: RuleGroup = load('NH_SNAP_RULES');
+export const NH_MEDICAID_RULES: RuleGroup = load('NH_MEDICAID_RULES');
+export const NH_TANF_RULES: RuleGroup = load('NH_TANF_RULES');
+export const ME_SNAP_RULES: RuleGroup = load('ME_SNAP_RULES');
+export const ME_MEDICAID_RULES: RuleGroup = load('ME_MEDICAID_RULES');
+export const ME_TANF_RULES: RuleGroup = load('ME_TANF_RULES');
+export const AK_SNAP_RULES: RuleGroup = load('AK_SNAP_RULES');
+export const AK_MEDICAID_RULES: RuleGroup = load('AK_MEDICAID_RULES');
+export const AK_TANF_RULES: RuleGroup = load('AK_TANF_RULES');
+export const HI_SNAP_RULES: RuleGroup = load('HI_SNAP_RULES');
+export const HI_MEDICAID_RULES: RuleGroup = load('HI_MEDICAID_RULES');
+export const HI_TANF_RULES: RuleGroup = load('HI_TANF_RULES');
+export const RI_SNAP_RULES: RuleGroup = load('RI_SNAP_RULES');
+export const RI_MEDICAID_RULES: RuleGroup = load('RI_MEDICAID_RULES');
+export const RI_TANF_RULES: RuleGroup = load('RI_TANF_RULES');
+
+export const ALL_STATE_RULES: InsertOntologyRule[] = [  ...MD_SNAP_RULES,
+  ...MD_MEDICAID_RULES,
+  ...MD_TANF_RULES,
+  ...UT_SNAP_RULES,
+  ...UT_MEDICAID_RULES,
+  ...IN_SNAP_RULES,
+  ...IN_MEDICAID_RULES,
+  ...MI_SNAP_RULES,
+  ...MI_MEDICAID_RULES,
+  ...UT_TANF_RULES,
+  ...IN_TANF_RULES,
+  ...MI_TANF_RULES,
+  ...MD_LIHEAP_RULES,
+  ...UT_LIHEAP_RULES,
+  ...IN_LIHEAP_RULES,
+  ...MI_LIHEAP_RULES,
+  ...PA_SNAP_RULES,
+  ...VA_SNAP_RULES,
+  ...CA_SNAP_RULES,
+  ...DC_SNAP_RULES,
+  ...PHL_SNAP_RULES,
+  ...PHL_CITY_PROGRAM_RULES,
+  ...NM_SNAP_RULES,
+  ...PA_MEDICAID_RULES,
+  ...PA_TANF_RULES,
+  ...PA_LIHEAP_RULES,
+  ...VA_MEDICAID_RULES,
+  ...VA_TANF_RULES,
+  ...VA_LIHEAP_RULES,
+  ...CA_MEDICAID_RULES,
+  ...CA_TANF_RULES,
+  ...CA_LIHEAP_RULES,
+  ...DC_MEDICAID_RULES,
+  ...DC_TANF_RULES,
+  ...DC_LIHEAP_RULES,
+  ...NM_MEDICAID_RULES,
+  ...NM_TANF_RULES,
+  ...NM_LIHEAP_RULES,
+  ...SSI_FEDERAL_RULES,
+  ...TX_TANF_RULES,
+  ...FL_TANF_RULES,
+  ...OH_TANF_RULES,
+  ...IL_TANF_RULES,
+  ...GA_SNAP_RULES,
+  ...GA_MEDICAID_RULES,
+  ...GA_TANF_RULES,
+  ...WA_SNAP_RULES,
+  ...WA_MEDICAID_RULES,
+  ...WA_TANF_RULES,
+  ...CO_SNAP_RULES,
+  ...CO_MEDICAID_RULES,
+  ...CO_TANF_RULES,
+  ...NJ_SNAP_RULES,
+  ...NJ_MEDICAID_RULES,
+  ...NJ_TANF_RULES,
+  ...DE_SNAP_RULES,
+  ...DE_MEDICAID_RULES,
+  ...DE_TANF_RULES,
+  ...MA_SNAP_RULES,
+  ...MA_MEDICAID_RULES,
+  ...MA_TANF_RULES,
+  ...NC_SNAP_RULES,
+  ...NC_MEDICAID_RULES,
+  ...NC_TANF_RULES,
+  ...TN_SNAP_RULES,
+  ...TN_MEDICAID_RULES,
+  ...TN_TANF_RULES,
+  ...AZ_SNAP_RULES,
+  ...AZ_MEDICAID_RULES,
+  ...AZ_TANF_RULES,
+  ...MT_SNAP_RULES,
+  ...MT_MEDICAID_RULES,
+  ...MT_TANF_RULES,
+  ...ID_SNAP_RULES,
+  ...ID_MEDICAID_RULES,
+  ...ID_TANF_RULES,
+  ...WY_SNAP_RULES,
+  ...WY_MEDICAID_RULES,
+  ...WY_TANF_RULES,
+  ...ND_SNAP_RULES,
+  ...ND_MEDICAID_RULES,
+  ...ND_TANF_RULES,
+  ...SD_SNAP_RULES,
+  ...SD_MEDICAID_RULES,
+  ...SD_TANF_RULES,
+  ...VT_SNAP_RULES,
+  ...VT_MEDICAID_RULES,
+  ...VT_TANF_RULES,
+  ...NH_SNAP_RULES,
+  ...NH_MEDICAID_RULES,
+  ...NH_TANF_RULES,
+  ...ME_SNAP_RULES,
+  ...ME_MEDICAID_RULES,
+  ...ME_TANF_RULES,
+  ...AK_SNAP_RULES,
+  ...AK_MEDICAID_RULES,
+  ...AK_TANF_RULES,
+  ...HI_SNAP_RULES,
+  ...HI_MEDICAID_RULES,
+  ...HI_TANF_RULES,
+  ...RI_SNAP_RULES,
+  ...RI_MEDICAID_RULES,
+  ...RI_TANF_RULES,
+];

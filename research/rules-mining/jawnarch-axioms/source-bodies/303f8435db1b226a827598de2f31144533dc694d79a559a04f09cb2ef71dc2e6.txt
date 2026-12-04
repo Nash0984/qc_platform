@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  assertOperationalDatabaseContract,
+  OPERATIONAL_DATABASE_CONTRACT,
+  type OperationalDatabaseObservation,
+} from './operationalDatabaseGuard';
+
+function completeObservations(): OperationalDatabaseObservation[] {
+  return OPERATIONAL_DATABASE_CONTRACT.map((requirement) => ({
+    table_name: requirement.tableName,
+    table_exists: true,
+    owner_name: 'jawn_iee_migrations',
+    row_security: true,
+    force_row_security: true,
+    privileges: [...requirement.privileges],
+    policy_helpers_executable: true,
+    policies: requirement.policyGroups.map(([policy]) => policy),
+  }));
+}
+
+test('accepts the complete operational database contract', () => {
+  assert.doesNotThrow(() =>
+    assertOperationalDatabaseContract(completeObservations()),
+  );
+});
+
+test('rejects a missing operational table', () => {
+  const observations = completeObservations().filter(
+    ({ table_name }) => table_name !== 'admin_config_settings',
+  );
+  assert.throws(
+    () => assertOperationalDatabaseContract(observations),
+    /admin_config_settings: table is missing/,
+  );
+});
+
+test('rejects missing runtime access and RLS policy evidence', () => {
+  const observations = completeObservations();
+  const readiness = observations.find(
+    ({ table_name }) => table_name === 'external_integration_readiness',
+  )!;
+  readiness.privileges = [];
+  readiness.policies = [];
+  assert.throws(
+    () => assertOperationalDatabaseContract(observations),
+    /lacks SELECT.*missing required policy \(jawn_iee_operational_product_access\)/,
+  );
+});
+
+test('accepts the canonical tenant policy with a product guard', () => {
+  const observations = completeObservations();
+  for (const tableName of ['admin_config_settings', 'prediction_history']) {
+    const observation = observations.find(
+      ({ table_name }) => table_name === tableName,
+    )!;
+    observation.policies = [
+      'jawn_iee_tenant_access',
+      'jawn_iee_product_context_guard',
+    ];
+  }
+
+  assert.doesNotThrow(() => assertOperationalDatabaseContract(observations));
+});
+
+test('rejects inaccessible tenant policy helper functions', () => {
+  const observations = completeObservations();
+  for (const tableName of ['admin_config_settings', 'prediction_history']) {
+    const observation = observations.find(
+      ({ table_name }) => table_name === tableName,
+    )!;
+    observation.policy_helpers_executable = false;
+  }
+
+  assert.throws(
+    () => assertOperationalDatabaseContract(observations),
+    /admin_config_settings: runtime cannot execute the tenant policy helper.*prediction_history: runtime cannot execute the tenant policy helper/,
+  );
+});
+
+test('rejects excessive runtime privileges', () => {
+  const observations = completeObservations();
+  observations[0]!.privileges = [
+    ...(observations[0]!.privileges ?? []),
+    'DELETE',
+  ];
+  assert.throws(
+    () => assertOperationalDatabaseContract(observations),
+    /must not have DELETE/,
+  );
+});
+
+test('rejects an undeclared non-destructive runtime privilege', () => {
+  const observations = completeObservations();
+  const readiness = observations.find(
+    ({ table_name }) => table_name === 'external_integration_readiness',
+  )!;
+  readiness.privileges = [...(readiness.privileges ?? []), 'INSERT'];
+  assert.throws(
+    () => assertOperationalDatabaseContract(observations),
+    /external_integration_readiness: jawn_iee_runtime must not have INSERT/,
+  );
+});
+
+test('rejects unforced row-level security and incorrect ownership', () => {
+  const observations = completeObservations();
+  observations[0]!.owner_name = 'postgres';
+  observations[0]!.force_row_security = false;
+  assert.throws(
+    () => assertOperationalDatabaseContract(observations),
+    /owner must be jawn_iee_migrations.*row-level security must be enabled and forced/,
+  );
+});

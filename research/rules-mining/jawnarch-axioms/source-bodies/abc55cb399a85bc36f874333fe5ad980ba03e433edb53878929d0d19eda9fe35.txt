@@ -1,0 +1,164 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+/**
+ * Medicaid §4001 Community Engagement / Work Hours Tracking Schema
+ *
+ * Persists monthly work-hours compliance data per member so that:
+ *   1. EligibilityWorkers have a full audit trail of §4001 compliance history.
+ *   2. The Z3 engine can receive `medicaidWorkHoursCurrentMonth` and
+ *      `medicaidWorkRequirementExempt` facts at determination time.
+ *
+ * Statutory authority: 42 U.S.C. §1396o-1 as amended by P.L. 119-21 §4001;
+ * 42 CFR 435.603; CMS CMCS Informational Bulletin Jan 2027.
+ *
+ * ADR-006: all monetary columns omitted here (no monetary values in this table).
+ */
+
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+import { jawnIeeSchema } from '../../../shared/schema/jawnIeeSchema';
+
+export const medicaidWorkHoursComplianceStatusEnum = jawnIeeSchema.enum(
+  'medicaid_work_hours_compliance_status',
+  [
+    'compliant',
+    'non_compliant',
+    'exempt',
+    'not_subject',
+    'pending_verification',
+  ],
+);
+
+export const medicaidExemptionCategoryEnum = jawnIeeSchema.enum(
+  'medicaid_exemption_category',
+  [
+    'pregnant',
+    'disability_verified',
+    'full_time_student',
+    'caretaker_child_under_6',
+    'medically_frail',
+  ],
+);
+
+/**
+ * medicaid_work_hours_tracking
+ *
+ * One row per (client_case_id, report_year_month) pair.  Updated in-place each
+ * time the member submits or revises their monthly hours report.  The
+ * `is_current` flag identifies the single authoritative row used by the
+ * Z3 engine for the active determination period.
+ */
+export const medicaidWorkHoursTracking = pgTable(
+  'medicaid_work_hours_tracking',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    clientCaseId: varchar('client_case_id').notNull(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+
+    reportYearMonth: varchar('report_year_month', { length: 7 }).notNull(),
+
+    ageYears: integer('age_years').notNull(),
+    currentMonthHours: integer('current_month_hours').notNull().default(0),
+    requiredMonthlyHours: integer('required_monthly_hours')
+      .notNull()
+      .default(0),
+    hoursDeficit: integer('hours_deficit').notNull().default(0),
+
+    isSubjectToRequirement: boolean('is_subject_to_requirement')
+      .notNull()
+      .default(false),
+    isExempt: boolean('is_exempt').notNull().default(false),
+    isCompliant: boolean('is_compliant').notNull().default(false),
+    requirementInEffect: boolean('requirement_in_effect')
+      .notNull()
+      .default(false),
+
+    activeExemptions: jsonb('active_exemptions')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    complianceStatus: medicaidWorkHoursComplianceStatusEnum('compliance_status')
+      .notNull()
+      .default('pending_verification'),
+
+    statusMessage: text('status_message'),
+    statutoryCitation: varchar('statutory_citation', { length: 512 }),
+    /**
+     * cfr_citation — G-2 (Task #8809)
+     * Machine-queryable CFR citation for audit dashboards.
+     * Populated from `statutory_citation` at migration time.
+     */
+    cfrCitation: text('cfr_citation'),
+    isFormerAbawdAgeExemptCohort: boolean('is_former_abawd_age_exempt_cohort')
+      .notNull()
+      .default(false),
+
+    isCurrent: boolean('is_current').notNull().default(true),
+
+    reportedBy: varchar('reported_by'),
+    verificationMethod: varchar('verification_method', { length: 50 }),
+    evaluationDate: varchar('evaluation_date', { length: 10 }),
+    documentIds: jsonb('document_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    createdBy: varchar('created_by'),
+  },
+  (table) => [
+    index('idx_medicaid_work_hours_case').on(table.clientCaseId),
+    index('idx_medicaid_work_hours_tenant').on(table.tenantId),
+    index('idx_medicaid_work_hours_state').on(table.jurisdictionCode),
+    index('idx_medicaid_work_hours_current').on(
+      table.clientCaseId,
+      table.isCurrent,
+    ),
+    index('idx_medicaid_work_hours_compliance').on(table.complianceStatus),
+    uniqueIndex('idx_medicaid_work_hours_period').on(
+      table.clientCaseId,
+      table.reportYearMonth,
+      table.tenantId,
+    ),
+  ],
+);
+
+export const insertMedicaidWorkHoursTrackingSchema = createInsertSchema(
+  medicaidWorkHoursTracking,
+  {
+    currentMonthHours: z.number().int().min(0),
+    ageYears: z.number().int().min(0).max(130),
+    reportYearMonth: z
+      .string()
+      .regex(/^\d{4}-\d{2}$/, 'Must be YYYY-MM format'),
+  },
+);
+
+export const selectMedicaidWorkHoursTrackingSchema = createSelectSchema(
+  medicaidWorkHoursTracking,
+);
+
+export type MedicaidWorkHoursTracking =
+  typeof medicaidWorkHoursTracking.$inferSelect;
+export type InsertMedicaidWorkHoursTracking =
+  typeof medicaidWorkHoursTracking.$inferInsert;

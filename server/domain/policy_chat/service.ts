@@ -430,7 +430,31 @@ export class PolicyChatService {
         computed: [fact('gap', 'No eligibility result', advisory.message)],
         found: {passages: [], notCoveredBySources: []},
       };
-    const {result, jurisdictions, rules} = advisory.advice.calculation;
+    const calculation = advisory.advice.calculation;
+    if (calculation.kind === 'program_rules') {
+      const {rules, jurisdictions} = calculation;
+      const checks = calculation.result.sourceAxioms;
+      const checkedIds = new Set(checks.map(check => check.ruleId));
+      return {
+        computed: [
+          fact('scope', `${calculation.program} QC rule checks`,
+            'Independent rule checks only; no combined eligibility decision or benefit amount was calculated.'),
+          ...checks.map(check => fact(check.ruleId, check.title,
+            check.status === 'verified'
+              ? `Predicate ${check.result ? 'satisfied' : 'not satisfied'}. ${check.limitation}`
+              : `${check.status}: ${check.missingFacts?.join(', ') ?? check.limitation}`)),
+          ...(!checks.length ? [fact('gap', 'No applicable rule checks',
+            'No active boolean rules matched this program, jurisdiction, and date. No result was inferred.')] : []),
+        ],
+        found: {
+          passages: rules.filter(rule => checkedIds.has(rule.id)).map(rule =>
+            quoteChunk(ruleChunk(rule,
+              jurisdictions.find(j => j.id === rule.jurisdiction)?.name ?? rule.jurisdiction))),
+          notCoveredBySources: [],
+        },
+      };
+    }
+    const {result, jurisdictions, rules} = calculation;
     const exact = new Map<string, RuleRecord>();
     for (const rule of rules) if (!exact.has(rule.id)) exact.set(rule.id, rule);
     const ids = new Set([

@@ -1,0 +1,25 @@
+/**
+ * citationData/ada.citations.ts
+ *
+ * Canonical legal citation strings for ADA / Section 508 compliance deadlines
+ * seeded into the ada_compliance_deadlines table.
+ *
+ * WHY THIS FILE EXISTS
+ * ─────────────────────
+ * ADA accessibility compliance is a legal obligation for federal benefit platforms.
+ * Its citations must have a single auditable home so drift is detectable
+ * (check:citation-seed-values).
+ *
+ * USAGE
+ * ─────
+ *   import { ADA_DEADLINE_CITATIONS } from './citationData/ada.citations';
+ *   legal_citation: ADA_DEADLINE_CITATIONS['ADA Title II Web Accessibility Rule — Large Entities']
+ */
+
+export const ADA_DEADLINE_CITATIONS: Readonly<Record<string, string>> = {
+  'ADA Title II Web Accessibility Rule \u2014 Large Entities':
+    '28 CFR Part 35, § 35.200',
+  'ADA Title II Web Accessibility Rule \u2014 Small Entities':
+    '28 CFR Part 35, § 35.200',
+  'Section 508 Refresh \u2014 WCAG 2.0 Level AA': '36 CFR Part 1194',
+} as const;

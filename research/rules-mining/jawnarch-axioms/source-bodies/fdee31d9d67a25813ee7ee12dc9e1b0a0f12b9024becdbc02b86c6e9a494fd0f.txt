@@ -1,0 +1,274 @@
+import * as jurisdictionProfileRepo from '../../../jurisdictions/registry/jurisdictionProfile.repository';
+import { tenantService } from '../../../users/management/tenant.service';
+import { randomUUID } from 'crypto';
+import type { JurisdictionProfile, InsertJurisdictionProfile } from '../../../users/auth/schema/platform.schema';
+import type { Tenant } from '../../../users/auth/schema/tenancy.schema';
+import type { BenefitProgram } from '../../../programs/catalog/benefitPrograms.schema';
+
+/**
+ * Jurisdiction Profile Service
+ * Manages multi-jurisdiction white-labeling and jurisdiction-specific configurations
+ */
+
+export class JurisdictionProfileService {
+  /**
+   * Get complete jurisdiction profile by tenant ID
+   */
+  async getStateConfigByTenant(tenantId: string): Promise<{
+    tenant: Tenant;
+    stateConfig: JurisdictionProfile;
+    branding?: Record<string, unknown>;
+    programs?: BenefitProgram[];
+  } | null> {
+    const tenant = await tenantService.getTenant(tenantId);
+    if (!tenant) return null;
+
+    const stateConfig =
+      await jurisdictionProfileRepo.getJurisdictionProfileByTenantId(tenantId);
+    if (!stateConfig) return null;
+
+    const branding = await tenantService.getTenantBranding(tenantId);
+    const programs = await jurisdictionProfileRepo.getStateBenefitPrograms(
+      stateConfig.jurisdictionCode || '',
+    );
+
+    return {
+      tenant,
+      stateConfig,
+      branding: branding || undefined,
+      programs,
+    };
+  }
+
+  /**
+   * Get jurisdiction profile by jurisdiction code
+   */
+  async getStateConfigByCode(
+    jurisdictionCode: string,
+  ): Promise<JurisdictionProfile | null> {
+    return await jurisdictionProfileRepo.getJurisdictionProfileByCode(
+      jurisdictionCode,
+    );
+  }
+
+  /**
+   * Get all active jurisdiction profiles
+   */
+  async getActiveStateConfigs(): Promise<JurisdictionProfile[]> {
+    const profiles = await jurisdictionProfileRepo.getJurisdictionProfiles();
+    return profiles.filter((p) => p.isActive);
+  }
+
+  /**
+   * Get jurisdiction profiles by region
+   */
+  async getStateConfigsByRegion(
+    region: string,
+  ): Promise<JurisdictionProfile[]> {
+    const profiles = await jurisdictionProfileRepo.getJurisdictionProfiles();
+    return profiles.filter((p) => p.region === region);
+  }
+
+  /**
+   * Create complete jurisdiction profile with tenant
+   */
+  async createStateConfiguration(data: {
+    tenant: { name: string; slug: string; domain?: string };
+    stateConfig: InsertJurisdictionProfile;
+    branding?: Record<string, unknown>;
+    programs?: {
+      benefitProgramId: string;
+      overrides?: Record<string, unknown>;
+    }[];
+  }): Promise<{
+    tenant: Tenant;
+    stateConfig: JurisdictionProfile;
+    branding?: Record<string, unknown>;
+    programs?: BenefitProgram[];
+  }> {
+    const tenant = await tenantService.createTenant({
+      id: randomUUID(),
+      name: data.tenant.name,
+      slug: data.tenant.slug,
+      type: 'state_agency',
+      domain: data.tenant.domain,
+      status: 'active',
+      config: {},
+    });
+
+    const stateConfig = await jurisdictionProfileRepo.createJurisdictionProfile(
+      {
+        isActive: false,
+        ...data.stateConfig,
+        tenantId: tenant.id,
+      },
+    );
+
+    let branding: Record<string, unknown> | undefined;
+    if (data.branding) {
+      branding = await tenantService.createTenantBranding({
+        tenantId: tenant.id,
+        ...data.branding,
+      });
+    }
+
+    const programs = await jurisdictionProfileRepo.getStateBenefitPrograms(
+      stateConfig.jurisdictionCode || '',
+    );
+
+    return {
+      tenant,
+      stateConfig,
+      branding,
+      programs,
+    };
+  }
+
+  async updateStateConfiguration(
+    id: string,
+    updates: Partial<InsertJurisdictionProfile>,
+  ): Promise<JurisdictionProfile | null> {
+    return await jurisdictionProfileRepo.updateJurisdictionProfile(id, updates);
+  }
+
+  /**
+   * Get available benefit programs for a jurisdiction
+   */
+  async getStateBenefitPrograms(
+    jurisdictionCode: string,
+  ): Promise<BenefitProgram[]> {
+    return await jurisdictionProfileRepo.getStateBenefitPrograms(
+      jurisdictionCode,
+    );
+  }
+
+  /**
+   * Apply jurisdiction-specific eligibility overrides
+   */
+  async applyStateEligibilityRules(
+    jurisdictionCode: string,
+    _benefitProgramId: string,
+    baseEligibility: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const profile = await this.getStateConfigByCode(jurisdictionCode);
+    if (!profile) return baseEligibility;
+
+    return baseEligibility;
+  }
+
+  /**
+   * Get jurisdiction profile for routing
+   */
+  async getStateRoutingInfo(jurisdictionCode: string): Promise<{
+    jurisdictionCode: string;
+    slug: string;
+    name: string;
+    isActive: boolean;
+  } | null> {
+    const profile = await this.getStateConfigByCode(jurisdictionCode);
+    if (!profile || !profile.tenantId) return null;
+
+    const tenant = await tenantService.getTenant(profile.tenantId);
+    if (!tenant) return null;
+
+    return {
+      jurisdictionCode: profile.jurisdictionCode || '',
+      slug: tenant.slug || '',
+      name: profile.jurisdictionName || '',
+      isActive: profile.isActive ?? false,
+    };
+  }
+
+  /**
+   * Get all jurisdictions for selector
+   */
+  async getStatesForSelector(): Promise<
+    {
+      jurisdictionCode: string;
+      stateName: string;
+      region: string;
+      slug: string;
+      isActive: boolean;
+    }[]
+  > {
+    const profiles = await jurisdictionProfileRepo.getJurisdictionProfiles();
+    const results: {
+      jurisdictionCode: string;
+      stateName: string;
+      region: string;
+      slug: string;
+      isActive: boolean;
+    }[] = [];
+
+    for (const profile of profiles) {
+      if (!profile.tenantId) continue;
+
+      const tenant = await tenantService.getTenant(profile.tenantId);
+      if (tenant) {
+        results.push({
+          jurisdictionCode: profile.jurisdictionCode || '',
+          stateName: profile.jurisdictionName || '',
+          region: profile.region || '',
+          slug: tenant.slug || '',
+          isActive: profile.isActive ?? false,
+        });
+      }
+    }
+
+    return results.sort((a, b) => a.stateName.localeCompare(b.stateName));
+  }
+
+  /**
+   * Validate jurisdiction profile completeness
+   */
+  async validateStateConfiguration(profileId: string): Promise<{
+    isComplete: boolean;
+    missingElements: string[];
+  }> {
+    const missingElements: string[] = [];
+
+    const profile =
+      await jurisdictionProfileRepo.getJurisdictionProfile(profileId);
+    if (!profile) {
+      return {
+        isComplete: false,
+        missingElements: ['Jurisdiction profile not found'],
+      };
+    }
+
+    if (!profile.agencyName) missingElements.push('Agency name');
+    if (!profile.agencyWebsite) missingElements.push('Agency website');
+    if (!profile.supportPhone) missingElements.push('Support phone');
+    if (!profile.supportEmail) missingElements.push('Support email');
+
+    const programs = await jurisdictionProfileRepo.getStateBenefitPrograms(
+      profile.jurisdictionCode || '',
+    );
+    if (programs.length === 0) {
+      missingElements.push('At least one benefit program');
+    }
+
+    if (profile.tenantId) {
+      const tenant = await tenantService.getTenant(profile.tenantId);
+      if (tenant) {
+        const branding = await tenantService.getTenantBranding(tenant.id);
+        if (!branding) {
+          missingElements.push('Branding configuration');
+        }
+      }
+    }
+
+    return {
+      isComplete: missingElements.length === 0,
+      missingElements,
+    };
+  }
+}
+
+export const jurisdictionProfileService = new JurisdictionProfileService();
+
+/**
+ * @deprecated Use jurisdictionProfileService instead.
+ * Kept as alias for any import sites migrating incrementally.
+ */
+export const stateConfigurationService = jurisdictionProfileService;

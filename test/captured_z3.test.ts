@@ -69,6 +69,27 @@ after(async () => {
   await stopSolver();
 });
 
+test('rule identifier casing is normalized without changing the original captured body', async () => {
+  const detail = await capturedDetail(files.state, 'fr_ga_chip_income_247fpl');
+  const originalId = 'FR_GA_CHIP_INCOME_247FPL';
+  const upper = {
+    ...detail,
+    capturedValue: {...detail.capturedValue as Record<string, unknown>, id: originalId},
+    policyPayload: {...detail.policyPayload as Record<string, unknown>, id: originalId},
+  };
+  const compiled = compileCapturedZ3Rule(upper, '2026-01-01');
+  assert.equal(compiled.ruleId, originalId.toLowerCase());
+  assert.equal(compiled.rule.id, originalId.toLowerCase());
+  assert.equal(JSON.parse(compiled.rule.origin!.sourceRecordJson!).id, originalId);
+  assert.deepEqual(compiled.rule.expr, compileCapturedZ3Rule(detail, '2026-01-01').rule.expr);
+  const invalid = {
+    ...upper,
+    capturedValue: {...upper.capturedValue, id: 'TAX; DROP TABLE rules'},
+    policyPayload: {...upper.policyPayload, id: 'TAX; DROP TABLE rules'},
+  };
+  assert.throws(() => inspectCapturedZ3Rule(invalid), /identifier does not match/);
+});
+
 test('captured CHIP expression runs through the existing evaluator and Z3', async () => {
   const detail = await capturedDetail(files.state, 'fr_ga_chip_income_247fpl');
   const preview = inspectCapturedZ3Rule(detail);
@@ -125,12 +146,115 @@ test('a missing source effective date remains an explicit user test date', async
   );
 });
 
+test('an explicit tax year creates a tax-year-scoped rule version', async () => {
+  const detail = await capturedDetail(
+    files.federal,
+    'fr_fed_medicaid_magi_138',
+  );
+  const captured = detail.capturedValue as Record<string, unknown>;
+  const payload = detail.policyPayload as Record<string, unknown>;
+  const taxRule = {
+    ...detail,
+    capturedValue: {
+      ...captured,
+      programCode: 'TAX_EITC',
+      ruleName: 'Federal EITC income limit',
+      description: 'This tax rule applies for tax year 2025.',
+      effectiveDate: null,
+    },
+    policyPayload: {
+      ...payload,
+      programCode: 'TAX_EITC',
+      ruleName: 'Federal EITC income limit',
+      description: 'This tax rule applies for tax year 2025.',
+      effectiveDate: null,
+    },
+  };
+  const prepared = prepareCapturedZ3RuleProposal(taxRule);
+  assert.equal(prepared.available, true);
+  if (!prepared.available) return;
+  assert.equal(prepared.record.effective.from, '2025-01-01');
+  assert.equal(prepared.record.effective.to, '2025-12-31');
+  assert.equal(prepared.record.origin?.sourceTaxYear, 2025);
+  assert.equal(prepared.record.origin?.effectiveDateBasis, 'source_tax_year');
+  assert.match(prepared.record.notes ?? '', /limited to that tax year/);
+});
+
+test('a tax-credit program alias can use its explicit source tax year', async () => {
+  const detail = await capturedDetail(
+    files.federal,
+    'fr_fed_medicaid_magi_138',
+  );
+  const captured = detail.capturedValue as Record<string, unknown>;
+  const payload = detail.policyPayload as Record<string, unknown>;
+  const childCareCredit = {
+    ...detail,
+    capturedValue: {
+      ...captured,
+      programCode: 'CDCC',
+      ruleName: 'Child and Dependent Care Credit — TY2024',
+      description: 'Qualifying expense limit for TY2024.',
+      effectiveDate: null,
+    },
+    policyPayload: {
+      ...payload,
+      programCode: 'CDCC',
+      ruleName: 'Child and Dependent Care Credit — TY2024',
+      description: 'Qualifying expense limit for TY2024.',
+      effectiveDate: null,
+    },
+  };
+  const prepared = prepareCapturedZ3RuleProposal(childCareCredit);
+  assert.equal(prepared.available, true);
+  if (!prepared.available) return;
+  assert.equal(prepared.record.program, 'Child and Dependent Care Credit');
+  assert.equal(prepared.record.effective.from, '2024-01-01');
+  assert.equal(prepared.record.effective.to, '2024-12-31');
+  assert.equal(prepared.record.origin?.sourceTaxYear, 2024);
+});
+
+test('a source mentioning competing tax years stays unresolved', async () => {
+  const detail = await capturedDetail(
+    files.federal,
+    'fr_fed_medicaid_magi_138',
+  );
+  const captured = detail.capturedValue as Record<string, unknown>;
+  const payload = detail.policyPayload as Record<string, unknown>;
+  const conflictingYears = {
+    ...detail,
+    capturedValue: {
+      ...captured,
+      programCode: 'TAX_EITC',
+      ruleName: 'EITC limit',
+      description: 'TY2024 source differs from TY2025.',
+      effectiveDate: null,
+    },
+    policyPayload: {
+      ...payload,
+      programCode: 'TAX_EITC',
+      ruleName: 'EITC limit',
+      description: 'TY2024 source differs from TY2025.',
+      effectiveDate: null,
+    },
+  };
+  const preview = inspectCapturedZ3Rule(conflictingYears);
+  assert.equal(preview.sourceTaxYear, null);
+  const prepared = prepareCapturedZ3RuleProposal(conflictingYears);
+  assert.equal(prepared.available, false);
+  if (!prepared.available)
+    assert.match(prepared.reason, /no effective start date/);
+});
+
 test('a dated captured predicate becomes a database proposal; an undated one stays test-only', async () => {
   const chip = await capturedDetail(files.state, 'fr_ga_chip_income_247fpl');
   const prepared = prepareCapturedZ3RuleProposal(chip);
   assert.equal(prepared.available, true);
   if (!prepared.available) return;
   assert.equal(prepared.record.program, 'CHIP');
+  assert.equal(
+    prepared.record.origin?.versionSha256,
+    inspectCapturedZ3Rule(chip).contentSha256,
+  );
   assert.equal(prepared.record.jurisdiction, 'GA');
   assert.equal(prepared.record.kind, 'test');
   assert.equal(prepared.record.effective.from, '2025-10-01');
@@ -219,11 +343,52 @@ test('captured implication is tested as written and does not infer its converse'
   );
 });
 
-test('unsupported solver operators fail visibly rather than being approximated', async () => {
+test('comments, typed declarations and min/max preserve evaluator and solver agreement', async () => {
+  const detail = await capturedDetail(files.state, 'fr_ga_chip_income_247fpl');
+  const payload = detail.policyPayload as Record<string, unknown>;
+  const logic = [
+    '; Declarative source data, never executable JavaScript',
+    '(declare-const amount Int)',
+    '(declare-const permitted Bool)',
+    '(assert (= permitted (<= (min amount 300) (max 100 200)))) ; trailing comment',
+  ].join('\n');
+  const changed = {
+    ...detail,
+    capturedValue: {...detail.capturedValue as object, z3Logic: logic},
+    policyPayload: {...payload, z3Logic: logic},
+  };
+  const compiled = compileCapturedZ3Rule(changed, '2026-01-01');
+  assert.deepEqual(compiled.inputTypes, {amount: 'number', permitted: 'boolean'});
+  const rules = new RuleSet([compiled.rule]);
+  const scope = {rulesInForceOn: '2026-01-01', jurisdiction: 'GA'};
+  for (const [amount, permitted, expected] of [
+    [200, true, true], [201, true, false], [201, false, true],
+  ] as const) {
+    const facts = {amount, permitted};
+    assert.equal(evaluate(rules, facts, scope, [compiled.ruleId]).values[compiled.ruleId], expected);
+    assert.equal((await solve(rules, facts, scope, [compiled.ruleId], {timeoutMs: 2000}))
+      .values[compiled.ruleId], expected);
+  }
+  for (const invalid of [
+    '(declare-const amount Bool) (assert (> amount 1))',
+    '(declare-const amount String) (assert true)',
+    '(declare-const amount Int) (declare-const amount Int) (assert true)',
+    '(assert true) (check-sat)',
+    '; no assertions',
+  ]) {
+    assert.throws(() => inspectCapturedZ3Rule({
+      ...changed,
+      capturedValue: {...changed.capturedValue, z3Logic: invalid},
+      policyPayload: {...changed.policyPayload, z3Logic: invalid},
+    }));
+  }
+});
+
+test('integer division preserves Z3 floor semantics and evaluator agreement', async () => {
   const detail = await capturedDetail(files.state, 'fr_ga_chip_income_247fpl');
   const captured = detail.capturedValue as Record<string, unknown>;
   const payload = captured.payload as Record<string, unknown>;
-  const invalid = {
+  const division = {
     ...detail,
     capturedValue: {
       ...captured,
@@ -234,8 +399,90 @@ test('unsupported solver operators fail visibly rather than being approximated',
       z3Logic: '(assert (= (div monthlyGrossIncome 12) 10))',
     },
   };
+  const compiled = compileCapturedZ3Rule(division, '2026-01-01');
+  const rules = new RuleSet([compiled.rule]);
+  for (const [monthlyGrossIncome, expected] of [
+    [120, true],
+    [131, true],
+    [119, false],
+    [-5, false],
+  ] as const) {
+    const facts = {monthlyGrossIncome};
+    const stepped = evaluate(rules, facts, {
+      rulesInForceOn: '2026-01-01',
+      jurisdiction: 'GA',
+    }, [compiled.ruleId]);
+    const symbolic = await solve(
+      rules,
+      facts,
+      {rulesInForceOn: '2026-01-01', jurisdiction: 'GA'},
+      [compiled.ruleId],
+      {timeoutMs: 2_000},
+    );
+    assert.equal(stepped.values[compiled.ruleId], expected);
+    assert.equal(symbolic.values[compiled.ruleId], expected);
+  }
+  const zeroDivisor = {
+    ...division,
+    capturedValue: {
+      ...captured,
+      z3Logic: '(assert (= (div monthlyGrossIncome divisor) 10))',
+    },
+    policyPayload: {
+      ...payload,
+      z3Logic: '(assert (= (div monthlyGrossIncome divisor) 10))',
+    },
+  };
+  const zeroCompiled = compileCapturedZ3Rule(zeroDivisor, '2026-01-01');
+  const zeroRules = new RuleSet([zeroCompiled.rule]);
   assert.throws(
-    () => inspectCapturedZ3Rule(invalid),
-    /operator "div" is not supported/,
+    () =>
+      evaluate(
+        zeroRules,
+        {monthlyGrossIncome: 120, divisor: 0},
+        {rulesInForceOn: '2026-01-01', jurisdiction: 'GA'},
+        [zeroCompiled.ruleId],
+      ),
+    /div divisor must not be zero/,
   );
+});
+
+test('multiple source assertions are combined without changing their direction', async () => {
+  const detail = await capturedDetail(files.state, 'fr_ga_chip_income_247fpl');
+  const captured = detail.capturedValue as Record<string, unknown>;
+  const payload = captured.payload as Record<string, unknown>;
+  const multiAssertion = {
+    ...detail,
+    capturedValue: {
+      ...captured,
+      z3Logic: [
+        '(assert (<= monthlyGrossIncome 100))',
+        '(assert (>= monthlyGrossIncome 0))',
+      ],
+    },
+    policyPayload: {
+      ...payload,
+      z3Logic: [
+        '(assert (<= monthlyGrossIncome 100))',
+        '(assert (>= monthlyGrossIncome 0))',
+      ],
+    },
+  };
+  const compiled = compileCapturedZ3Rule(multiAssertion, '2026-01-01');
+  const rules = new RuleSet([compiled.rule]);
+  for (const [monthlyGrossIncome, expected] of [
+    [0, true],
+    [100, true],
+    [101, false],
+    [-1, false],
+  ] as const) {
+    const facts = {monthlyGrossIncome};
+    const scope = {rulesInForceOn: '2026-01-01', jurisdiction: 'GA'};
+    const stepped = evaluate(rules, facts, scope, [compiled.ruleId]);
+    const symbolic = await solve(rules, facts, scope, [compiled.ruleId], {
+      timeoutMs: 2_000,
+    });
+    assert.equal(stepped.values[compiled.ruleId], expected);
+    assert.equal(symbolic.values[compiled.ruleId], expected);
+  }
 });

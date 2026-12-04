@@ -1,0 +1,429 @@
+{
+  "_seedSourceNote": "SEED SOURCE ONLY — this file is NOT read at runtime. It was loaded into the zen_decision_tables DB table via migration 20260722000005_zen_decision_tables.sql. Edit this file and re-run the migration (or use PATCH /api/admin/zen-rule-engine/snap/decision-table) to update the live rule. See engine/policy/zenRuleEngine/zenSnapRule.service.ts.",
+  "contentType": "application/vnd.gorules.decision",
+  "nodes": [
+    {
+      "id": "input-node",
+      "name": "Household Input",
+      "type": "inputNode",
+      "position": { "x": 100, "y": 200 },
+      "content": {}
+    },
+    {
+      "id": "snap-gross-income-table",
+      "name": "SNAP Gross Income Test (7 CFR § 273.9(a)(1))",
+      "type": "decisionTableNode",
+      "position": { "x": 400, "y": 200 },
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "id": "col-household-size",
+            "name": "householdSize",
+            "type": "number",
+            "field": "householdSize"
+          },
+          {
+            "id": "col-gross-monthly-income",
+            "name": "grossMonthlyIncomeCents",
+            "type": "number",
+            "field": "grossMonthlyIncomeCents"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out-gross-test",
+            "name": "passesGrossIncomeTest",
+            "type": "boolean",
+            "field": "passesGrossIncomeTest"
+          },
+          {
+            "id": "out-gross-limit",
+            "name": "grossIncomeLimitCents",
+            "type": "number",
+            "field": "grossIncomeLimitCents"
+          },
+          {
+            "id": "out-gross-rule",
+            "name": "appliedRule",
+            "type": "string",
+            "field": "appliedRule"
+          }
+        ],
+        "rules": [
+          {
+            "id": "gross-hh1-pass",
+            "_desc": "HH1 130% FPL $1,580/mo (2025 CONUS) — pass",
+            "col-household-size": "1",
+            "col-gross-monthly-income": "<= 158000",
+            "out-gross-test": "true",
+            "out-gross-limit": "158000",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH1 130% FPL $1,580/mo"
+          },
+          {
+            "id": "gross-hh1-fail",
+            "_desc": "HH1 130% FPL — fail",
+            "col-household-size": "1",
+            "col-gross-monthly-income": "> 158000",
+            "out-gross-test": "false",
+            "out-gross-limit": "158000",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH1 130% FPL $1,580/mo"
+          },
+          {
+            "id": "gross-hh2-pass",
+            "_desc": "HH2 130% FPL $2,137/mo (2025 CONUS) — pass",
+            "col-household-size": "2",
+            "col-gross-monthly-income": "<= 213700",
+            "out-gross-test": "true",
+            "out-gross-limit": "213700",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH2 130% FPL $2,137/mo"
+          },
+          {
+            "id": "gross-hh2-fail",
+            "_desc": "HH2 130% FPL — fail",
+            "col-household-size": "2",
+            "col-gross-monthly-income": "> 213700",
+            "out-gross-test": "false",
+            "out-gross-limit": "213700",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH2 130% FPL $2,137/mo"
+          },
+          {
+            "id": "gross-hh3-pass",
+            "_desc": "HH3 130% FPL $2,694/mo (2025 CONUS) — pass",
+            "col-household-size": "3",
+            "col-gross-monthly-income": "<= 269400",
+            "out-gross-test": "true",
+            "out-gross-limit": "269400",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH3 130% FPL $2,694/mo"
+          },
+          {
+            "id": "gross-hh3-fail",
+            "_desc": "HH3 130% FPL — fail",
+            "col-household-size": "3",
+            "col-gross-monthly-income": "> 269400",
+            "out-gross-test": "false",
+            "out-gross-limit": "269400",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH3 130% FPL $2,694/mo"
+          },
+          {
+            "id": "gross-hh4-pass",
+            "_desc": "HH4 130% FPL $3,250/mo (2025 CONUS) — pass",
+            "col-household-size": "4",
+            "col-gross-monthly-income": "<= 325000",
+            "out-gross-test": "true",
+            "out-gross-limit": "325000",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH4 130% FPL $3,250/mo"
+          },
+          {
+            "id": "gross-hh4-fail",
+            "_desc": "HH4 130% FPL — fail",
+            "col-household-size": "4",
+            "col-gross-monthly-income": "> 325000",
+            "out-gross-test": "false",
+            "out-gross-limit": "325000",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH4 130% FPL $3,250/mo"
+          },
+          {
+            "id": "gross-hh5-pass",
+            "_desc": "HH5 130% FPL $3,807/mo (2025 CONUS) — pass",
+            "col-household-size": "5",
+            "col-gross-monthly-income": "<= 380700",
+            "out-gross-test": "true",
+            "out-gross-limit": "380700",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH5 130% FPL $3,807/mo"
+          },
+          {
+            "id": "gross-hh5-fail",
+            "_desc": "HH5 130% FPL — fail",
+            "col-household-size": "5",
+            "col-gross-monthly-income": "> 380700",
+            "out-gross-test": "false",
+            "out-gross-limit": "380700",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH5 130% FPL $3,807/mo"
+          },
+          {
+            "id": "gross-hh6-pass",
+            "_desc": "HH6 130% FPL $4,364/mo (2025 CONUS) — pass",
+            "col-household-size": "6",
+            "col-gross-monthly-income": "<= 436400",
+            "out-gross-test": "true",
+            "out-gross-limit": "436400",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH6 130% FPL $4,364/mo"
+          },
+          {
+            "id": "gross-hh6-fail",
+            "_desc": "HH6 130% FPL — fail",
+            "col-household-size": "6",
+            "col-gross-monthly-income": "> 436400",
+            "out-gross-test": "false",
+            "out-gross-limit": "436400",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH6 130% FPL $4,364/mo"
+          },
+          {
+            "id": "gross-hh7-pass",
+            "_desc": "HH7 130% FPL $4,921/mo (2025 CONUS) — pass",
+            "col-household-size": "7",
+            "col-gross-monthly-income": "<= 492100",
+            "out-gross-test": "true",
+            "out-gross-limit": "492100",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH7 130% FPL $4,921/mo"
+          },
+          {
+            "id": "gross-hh7-fail",
+            "_desc": "HH7 130% FPL — fail",
+            "col-household-size": "7",
+            "col-gross-monthly-income": "> 492100",
+            "out-gross-test": "false",
+            "out-gross-limit": "492100",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH7 130% FPL $4,921/mo"
+          },
+          {
+            "id": "gross-hh8-pass",
+            "_desc": "HH8 130% FPL $5,478/mo (2025 CONUS) — pass",
+            "col-household-size": "8",
+            "col-gross-monthly-income": "<= 547800",
+            "out-gross-test": "true",
+            "out-gross-limit": "547800",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH8 130% FPL $5,478/mo"
+          },
+          {
+            "id": "gross-hh8-fail",
+            "_desc": "HH8 130% FPL — fail",
+            "col-household-size": "8",
+            "col-gross-monthly-income": "> 547800",
+            "out-gross-test": "false",
+            "out-gross-limit": "547800",
+            "out-gross-rule": "7 CFR § 273.9(a)(1) HH8 130% FPL $5,478/mo"
+          },
+          {
+            "id": "gross-hh-overflow",
+            "_desc": "HH > 8 — not supported in this table; service falls back to arithmetic",
+            "col-household-size": "> 8",
+            "col-gross-monthly-income": "",
+            "out-gross-test": "false",
+            "out-gross-limit": "0",
+            "out-gross-rule": "ZEN_TABLE_OVERFLOW: householdSize > 8 requires arithmetic fallback"
+          }
+        ]
+      }
+    },
+    {
+      "id": "net-income-table",
+      "name": "SNAP Net Income Test (7 CFR § 273.9(a)(2))",
+      "type": "decisionTableNode",
+      "position": { "x": 750, "y": 200 },
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "id": "col-net-hh-size",
+            "name": "householdSize",
+            "type": "number",
+            "field": "householdSize"
+          },
+          {
+            "id": "col-net-monthly-income",
+            "name": "netMonthlyIncomeCents",
+            "type": "number",
+            "field": "netMonthlyIncomeCents"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out-net-test",
+            "name": "passesNetIncomeTest",
+            "type": "boolean",
+            "field": "passesNetIncomeTest"
+          },
+          {
+            "id": "out-net-limit",
+            "name": "netIncomeLimitCents",
+            "type": "number",
+            "field": "netIncomeLimitCents"
+          },
+          {
+            "id": "out-net-rule",
+            "name": "netAppliedRule",
+            "type": "string",
+            "field": "netAppliedRule"
+          }
+        ],
+        "rules": [
+          {
+            "id": "net-hh1-pass",
+            "_desc": "HH1 100% FPL $1,215/mo (2025 CONUS) — pass",
+            "col-net-hh-size": "1",
+            "col-net-monthly-income": "<= 121500",
+            "out-net-test": "true",
+            "out-net-limit": "121500",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH1 100% FPL $1,215/mo"
+          },
+          {
+            "id": "net-hh1-fail",
+            "_desc": "HH1 100% FPL — fail",
+            "col-net-hh-size": "1",
+            "col-net-monthly-income": "> 121500",
+            "out-net-test": "false",
+            "out-net-limit": "121500",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH1 100% FPL $1,215/mo"
+          },
+          {
+            "id": "net-hh2-pass",
+            "_desc": "HH2 100% FPL $1,643/mo (2025 CONUS) — pass",
+            "col-net-hh-size": "2",
+            "col-net-monthly-income": "<= 164300",
+            "out-net-test": "true",
+            "out-net-limit": "164300",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH2 100% FPL $1,643/mo"
+          },
+          {
+            "id": "net-hh2-fail",
+            "_desc": "HH2 100% FPL — fail",
+            "col-net-hh-size": "2",
+            "col-net-monthly-income": "> 164300",
+            "out-net-test": "false",
+            "out-net-limit": "164300",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH2 100% FPL $1,643/mo"
+          },
+          {
+            "id": "net-hh3-pass",
+            "_desc": "HH3 100% FPL $2,072/mo (2025 CONUS) — pass",
+            "col-net-hh-size": "3",
+            "col-net-monthly-income": "<= 207200",
+            "out-net-test": "true",
+            "out-net-limit": "207200",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH3 100% FPL $2,072/mo"
+          },
+          {
+            "id": "net-hh3-fail",
+            "_desc": "HH3 100% FPL — fail",
+            "col-net-hh-size": "3",
+            "col-net-monthly-income": "> 207200",
+            "out-net-test": "false",
+            "out-net-limit": "207200",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH3 100% FPL $2,072/mo"
+          },
+          {
+            "id": "net-hh4-pass",
+            "_desc": "HH4 100% FPL $2,500/mo (2025 CONUS) — pass",
+            "col-net-hh-size": "4",
+            "col-net-monthly-income": "<= 250000",
+            "out-net-test": "true",
+            "out-net-limit": "250000",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH4 100% FPL $2,500/mo"
+          },
+          {
+            "id": "net-hh4-fail",
+            "_desc": "HH4 100% FPL — fail",
+            "col-net-hh-size": "4",
+            "col-net-monthly-income": "> 250000",
+            "out-net-test": "false",
+            "out-net-limit": "250000",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH4 100% FPL $2,500/mo"
+          },
+          {
+            "id": "net-hh5-pass",
+            "_desc": "HH5 100% FPL $2,927/mo (2025 CONUS) — pass",
+            "col-net-hh-size": "5",
+            "col-net-monthly-income": "<= 292700",
+            "out-net-test": "true",
+            "out-net-limit": "292700",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH5 100% FPL $2,927/mo"
+          },
+          {
+            "id": "net-hh5-fail",
+            "_desc": "HH5 100% FPL — fail",
+            "col-net-hh-size": "5",
+            "col-net-monthly-income": "> 292700",
+            "out-net-test": "false",
+            "out-net-limit": "292700",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH5 100% FPL $2,927/mo"
+          },
+          {
+            "id": "net-hh6-pass",
+            "_desc": "HH6 100% FPL $3,355/mo (2025 CONUS) — pass",
+            "col-net-hh-size": "6",
+            "col-net-monthly-income": "<= 335500",
+            "out-net-test": "true",
+            "out-net-limit": "335500",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH6 100% FPL $3,355/mo"
+          },
+          {
+            "id": "net-hh6-fail",
+            "_desc": "HH6 100% FPL — fail",
+            "col-net-hh-size": "6",
+            "col-net-monthly-income": "> 335500",
+            "out-net-test": "false",
+            "out-net-limit": "335500",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH6 100% FPL $3,355/mo"
+          },
+          {
+            "id": "net-hh7-pass",
+            "_desc": "HH7 100% FPL $3,782/mo (2025 CONUS) — pass",
+            "col-net-hh-size": "7",
+            "col-net-monthly-income": "<= 378200",
+            "out-net-test": "true",
+            "out-net-limit": "378200",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH7 100% FPL $3,782/mo"
+          },
+          {
+            "id": "net-hh7-fail",
+            "_desc": "HH7 100% FPL — fail",
+            "col-net-hh-size": "7",
+            "col-net-monthly-income": "> 378200",
+            "out-net-test": "false",
+            "out-net-limit": "378200",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH7 100% FPL $3,782/mo"
+          },
+          {
+            "id": "net-hh8-pass",
+            "_desc": "HH8 100% FPL $4,210/mo (2025 CONUS) — pass",
+            "col-net-hh-size": "8",
+            "col-net-monthly-income": "<= 421000",
+            "out-net-test": "true",
+            "out-net-limit": "421000",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH8 100% FPL $4,210/mo"
+          },
+          {
+            "id": "net-hh8-fail",
+            "_desc": "HH8 100% FPL — fail",
+            "col-net-hh-size": "8",
+            "col-net-monthly-income": "> 421000",
+            "out-net-test": "false",
+            "out-net-limit": "421000",
+            "out-net-rule": "7 CFR § 273.9(a)(2) HH8 100% FPL $4,210/mo"
+          },
+          {
+            "id": "net-hh-overflow",
+            "_desc": "HH > 8 — not supported in this table; service falls back to arithmetic",
+            "col-net-hh-size": "> 8",
+            "col-net-monthly-income": "",
+            "out-net-test": "false",
+            "out-net-limit": "0",
+            "out-net-rule": "ZEN_TABLE_OVERFLOW: householdSize > 8 requires arithmetic fallback"
+          }
+        ]
+      }
+    },
+    {
+      "id": "output-node",
+      "name": "Eligibility Output",
+      "type": "outputNode",
+      "position": { "x": 1100, "y": 200 },
+      "content": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "sourceId": "input-node",
+      "targetId": "snap-gross-income-table"
+    },
+    {
+      "id": "e2",
+      "sourceId": "snap-gross-income-table",
+      "targetId": "net-income-table"
+    },
+    { "id": "e3", "sourceId": "net-income-table", "targetId": "output-node" }
+  ]
+}

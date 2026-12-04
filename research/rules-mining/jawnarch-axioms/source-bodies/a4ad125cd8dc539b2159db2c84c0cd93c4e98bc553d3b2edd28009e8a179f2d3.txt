@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  calculateBenefitOpportunities,
+  generateBenefitCliffSeries,
+} from './crossEnrollmentCalculator.service';
+
+const authority = {
+  federalPovertyLevelAnnual: 20_000,
+  snap: {
+    incomeLimitFplPct: 130,
+    monthlyValue: 300,
+    provenance: { statutoryCitation: '7 CFR § 273.9', authorityId: 'snap-test' },
+  },
+  medicaid: {
+    incomeLimitFplPct: 138,
+    annualValue: 6_000,
+    provenance: { statutoryCitation: '42 CFR § 435.119', authorityId: 'medicaid-test' },
+  },
+  ohepLiheap: {
+    incomeLimitFplPct: 150,
+    annualValue: 1_200,
+    provenance: { statutoryCitation: '42 USC § 8624', authorityId: 'liheap-test' },
+  },
+};
+
+test('calculates governed benefit opportunities with provenance', () => {
+  const result = calculateBenefitOpportunities(
+    { annualIncome: 10_000, householdSize: 1 },
+    authority,
+  );
+  assert.equal(result.percentFpl, 50);
+  assert.equal(result.totalAnnualValue, 10_800);
+  assert.equal(result.opportunities.every((item) => item.availability === 'available'), true);
+  assert.equal(result.opportunities[0]?.provenance?.authorityId, 'snap-test');
+});
+
+test('returns unknown instead of fabricated value when authority is unavailable', () => {
+  const result = calculateBenefitOpportunities(
+    { annualIncome: 10_000, householdSize: 1 },
+    { federalPovertyLevelAnnual: 20_000, medicaid: authority.medicaid },
+  );
+  const snap = result.opportunities.find((item) => item.program === 'SNAP');
+  assert.equal(snap?.availability, 'unknown');
+  assert.equal(snap?.estimatedAnnualValue, null);
+  assert.equal(result.totalAnnualValue, null);
+  assert.deepEqual(result.unknownPrograms, ['SNAP', 'OHEP / LIHEAP']);
+});
+
+test('returns an available opportunity without inventing a monetary estimate', () => {
+  const result = calculateBenefitOpportunities(
+    { annualIncome: 10_000, householdSize: 1 },
+    {
+      federalPovertyLevelAnnual: 20_000,
+      snap: {
+        incomeLimitFplPct: 130,
+        provenance: { authorityId: 'snap-threshold-only' },
+      },
+    },
+  );
+  const snap = result.opportunities.find((item) => item.program === 'SNAP');
+  assert.equal(snap?.availability, 'available');
+  assert.equal(snap?.confidence, 'likely');
+  assert.equal(snap?.estimatedAnnualValue, null);
+  assert.equal(snap?.estimatedMonthlyValue, null);
+  assert.equal(result.totalAnnualValue, null);
+  assert.deepEqual(result.unknownPrograms, ['Medicaid', 'OHEP / LIHEAP']);
+});
+
+test('generates configurable $0-$80,000 cliff points without tax values', () => {
+  const series = generateBenefitCliffSeries(
+    { householdSize: 1 },
+    authority,
+    { startIncome: 0, endIncome: 80_000, step: 2_500 },
+  );
+  assert.equal(series.length, 33);
+  assert.equal(series[0]?.income, 0);
+  assert.equal(series.at(-1)?.income, 80_000);
+  assert.equal(series[0]?.programs.SNAP, 3_600);
+  assert.equal(series[0]?.programs['Medicaid'], 6_000);
+});
+
+test('rejects invalid cliff ranges', () => {
+  assert.throws(() =>
+    generateBenefitCliffSeries(
+      { householdSize: 1 },
+      authority,
+      { startIncome: 1, endIncome: 0, step: 2_500 },
+    ),
+  );
+});

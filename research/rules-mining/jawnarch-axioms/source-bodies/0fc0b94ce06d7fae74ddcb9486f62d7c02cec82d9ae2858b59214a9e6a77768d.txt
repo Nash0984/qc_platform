@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, mock, test } from 'node:test';
+import { createServer } from 'node:http';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
+
+let accessAllowed = true;
+let accessCalls = 0;
+let caseReads = 0;
+let auditCalls = 0;
+let auditFails = false;
+let caseRows: Record<string, unknown>[] = [];
+
+mock.module('../../../middleware/auth', {
+  namedExports: {
+    requireAuth: (req: Request, res: Response, next: NextFunction) => {
+      if (!req.user) {
+        res.status(401).json({ error: 'Authentication required' });
+        return;
+      }
+      next();
+    },
+  },
+});
+mock.module('../../../middleware/productRouteBinding', {
+  namedExports: {
+    requireIeeProductPrincipal: (req: Request, res: Response, next: NextFunction) => {
+      if (!(req.user as Request['user'] & { productAuthorization?: unknown })?.productAuthorization) {
+        res.status(403).json({ error: 'Product authority required' });
+        return;
+      }
+      next();
+    },
+  },
+});
+mock.module('../../../../cases/determinations/caseOwnership.service', {
+  namedExports: {
+    caseOwnershipService: {
+      async verifyClientCaseAccess(userId: string, caseId: number) {
+        accessCalls += 1;
+        assert.equal(userId, 'owner');
+        assert.equal(caseId, 42);
+        return { authorized: accessAllowed };
+      },
+    },
+  },
+});
+mock.module('../../../infrastructure/database', {
+  namedExports: {
+    getDb: () => ({
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => {
+              caseReads += 1;
+              return caseRows;
+            },
+          }),
+        }),
+      }),
+    }),
+  },
+});
+mock.module('../../../../compliance/audit/auditLog.service', {
+  namedExports: {
+    auditLogService: {
+      async log() {
+        auditCalls += 1;
+        if (auditFails) throw new Error('audit persistence failed');
+      },
+    },
+  },
+});
+mock.module('../../../middleware/errorHandler', {
+  namedExports: {
+    asyncHandler:
+      (handler: express.RequestHandler) =>
+      (req: Request, res: Response, next: NextFunction) => {
+        Promise.resolve(handler(req, res, next)).catch(next);
+      },
+  },
+});
+mock.module('../../../middleware/validateBody', {
+  namedExports: {
+    validateBody:
+      (_schema: unknown) =>
+      (_req: Request, _res: Response, next: NextFunction) =>
+        next(),
+  },
+});
+mock.module('../../../../cases/applications/applicationSubmission.service', {
+  namedExports: { applicationSubmissionService: {} },
+});
+mock.module('../casework.utils', {
+  namedExports: { snapApplicationSchema: {}, FEDERAL_DEFAULTS: {} },
+});
+mock.module('../../../../engine/policy/research/researchPatternsIntegration.service', {
+  namedExports: { researchPatternsIntegrationService: {} },
+});
+mock.module('../../../shared/logger.service', {
+  namedExports: { logger: { error: () => undefined } },
+});
+mock.module('../../../utils/safeErrorMessage', {
+  namedExports: { safeError: (error: unknown) => String(error) },
+});
+mock.module('../../../utils/adapterSubmit', {
+  namedExports: { tryAdapterSubmit: async () => ({}) },
+});
+mock.module('@workspace/domain-contracts/language-options', {
+  namedExports: { normaliseToBcp47: (language: string) => language },
+});
+
+const { default: snapApplicationsRouter } =
+  await import('./snapApplications.routes');
+
+beforeEach(() => {
+  accessAllowed = true;
+  accessCalls = 0;
+  caseReads = 0;
+  auditCalls = 0;
+  auditFails = false;
+  caseRows = [];
+});
+after(() => mock.reset());
+
+async function withServer(run: (baseUrl: string) => Promise<void>): Promise<void> {
+  const app = express();
+  // Only this isolated contract harness simulates a signed-in applicant. The
+  // full-app runtime test uses the actual middleware for anonymous requests.
+  app.use((req, _res, next) => {
+    if (req.header('X-Test-Applicant') === 'owner') {
+      req.user = {
+        id: 'owner',
+        productAuthorization: { productId: 'jawn_iee' },
+      } as Request['user'];
+    }
+    next();
+  });
+  app.use('/api/applications', snapApplicationsRouter);
+  app.use(
+    (_error: unknown, _req: Request, res: Response, _next: NextFunction) =>
+      res.status(500).json({ error: 'internal server error' }),
+  );
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    assert(address && typeof address !== 'string');
+    await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+}
+
+test('SSI status denies anonymous and non-owner reads before any case query', async () => {
+  await withServer(async (baseUrl) => {
+    const anonymous = await fetch(`${baseUrl}/api/applications/ssi/42`);
+    assert.equal(anonymous.status, 401);
+    assert.equal(accessCalls, 0);
+
+    accessAllowed = false;
+    const nonOwner = await fetch(`${baseUrl}/api/applications/ssi/42`, {
+      headers: { 'X-Test-Applicant': 'owner' },
+    });
+    assert.equal(nonOwner.status, 404);
+    assert.equal(accessCalls, 1);
+    assert.equal(caseReads, 0);
+    assert.equal(auditCalls, 0);
+  });
+});
+
+test('SSI status returns an owned case only after durable audit', async () => {
+  caseRows = [{
+    id: 42,
+    status: 'submitted',
+    program: 'ssi',
+    submittedAt: new Date('2026-01-01T00:00:00Z'),
+    householdId: 'household-1',
+    jurisdictionCode: 'PA',
+  }];
+  await withServer(async (baseUrl) => {
+    auditFails = true;
+    let response = await fetch(`${baseUrl}/api/applications/ssi/42`, {
+      headers: { 'X-Test-Applicant': 'owner' },
+    });
+    assert.equal(response.status, 500);
+
+    auditFails = false;
+    response = await fetch(`${baseUrl}/api/applications/ssi/42`, {
+      headers: { 'X-Test-Applicant': 'owner' },
+    });
+    assert.equal(response.status, 200);
+    const result = await response.json() as Record<string, unknown>;
+    assert.equal(result.status, 'submitted');
+    assert.equal(result.program, 'ssi');
+    assert.equal(result.householdId, 'household-1');
+    assert.equal(result.jurisdictionCode, 'PA');
+    assert.equal(accessCalls, 2);
+    assert.equal(caseReads, 2);
+    assert.equal(auditCalls, 2);
+  });
+});

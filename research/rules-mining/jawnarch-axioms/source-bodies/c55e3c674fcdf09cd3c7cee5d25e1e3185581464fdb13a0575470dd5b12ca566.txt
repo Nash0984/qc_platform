@@ -1,0 +1,182 @@
+export interface NonSNAPHouseholdFacts {
+  householdSize: number;
+  monthlyIncome: number;
+  assets?: number;
+  federalPovertyLevel?: number;
+  incomeAsPercentFPL?: number;
+  members?: Array<{
+    age?: number;
+    isDisabled?: boolean;
+    isElderly?: boolean;
+    employmentStatus?: string;
+    citizenshipStatus?: string;
+  }>;
+  address?: {
+    state: string;
+    county?: string;
+  };
+  /**
+   * @internal Preloaded by calculateNonSnapEligibility for the 'medicaid' program.
+   * Monthly income limit for children (DB-backed, ADR-010). COMAR 10.09.24.05.
+   */
+  _medicaidChildrenMonthlyLimitDollars?: number;
+  /**
+   * @internal Preloaded by calculateNonSnapEligibility for the 'medicaid' program.
+   * Monthly income limit for adults at 138% FPL (DB-backed, ADR-010). 42 CFR 435.119.
+   */
+  _medicaidAdultsMonthlyLimitDollars?: number;
+}
+
+export interface NonSNAPRule {
+  id: string;
+  name: string;
+  description: string;
+  statutoryCitation: string;
+  evaluate: (facts: NonSNAPHouseholdFacts) => boolean;
+}
+
+export interface RuleEvaluationResult {
+  passedRules: string[];
+  failedRules: string[];
+  isEligible: boolean;
+}
+
+export interface PolicyCitationEntry {
+  sectionNumber: string;
+  sectionTitle: string;
+  ruleType: string;
+  description: string;
+}
+
+export interface NonSNAPDetermination {
+  isEligible: boolean;
+  reason: string;
+  ineligibilityReasons?: string[];
+  grossIncomeTest: {
+    passed: boolean;
+    actual: number;
+    limit: number;
+  };
+  netIncomeTest: {
+    passed: boolean;
+    actual: number;
+    limit: number;
+  };
+  deductions: {
+    standardDeduction: number;
+    earnedIncomeDeduction: number;
+    dependentCareDeduction: number;
+    medicalExpenseDeduction: number;
+    shelterDeduction: number;
+    total: number;
+  };
+  monthlyBenefit: number;
+  maxAllotment: number;
+  calculationBreakdown: string[];
+  policyCitations: PolicyCitationEntry[];
+  rulesSnapshot: {
+    incomeLimitId: string;
+    allotmentId: string;
+    deductionIds: string[];
+  };
+}
+
+export function evaluateRules(
+  facts: NonSNAPHouseholdFacts,
+  rules: NonSNAPRule[],
+): RuleEvaluationResult {
+  const passedRules: string[] = [];
+  const failedRules: string[] = [];
+
+  for (const rule of rules) {
+    let passed: boolean;
+    try {
+      passed = rule.evaluate(facts);
+    } catch {
+      passed = false;
+    }
+    if (passed) {
+      passedRules.push(rule.id);
+    } else {
+      failedRules.push(rule.name);
+    }
+  }
+
+  return {
+    passedRules,
+    failedRules,
+    isEligible: failedRules.length === 0,
+  };
+}
+
+export interface NonSNAPDeterminationOptions {
+  grossIncomeLimitCents?: number;
+  netIncomeLimitCents?: number;
+  monthlyBenefitCents?: number;
+  maxAllotmentCents?: number;
+}
+
+export function buildNonSNAPDetermination(
+  program: string,
+  grossMonthlyIncome: number,
+  ruleResult: RuleEvaluationResult,
+  rules: NonSNAPRule[],
+  rulesEvaluatedCount: number,
+  options?: NonSNAPDeterminationOptions,
+): NonSNAPDetermination {
+  const { isEligible, failedRules, passedRules } = ruleResult;
+
+  const citations: PolicyCitationEntry[] = rules.map((r) => ({
+    sectionNumber: r.statutoryCitation,
+    sectionTitle: r.name,
+    ruleType: 'eligibility_test',
+    description: r.description,
+  }));
+
+  const grossLimit = options?.grossIncomeLimitCents ?? 0;
+  const netLimit = options?.netIncomeLimitCents ?? grossLimit;
+  const monthlyBenefit = options?.monthlyBenefitCents ?? 0;
+  const maxAllotment = options?.maxAllotmentCents ?? 0;
+
+  return {
+    isEligible,
+    reason: isEligible
+      ? `Household appears eligible for ${program.toUpperCase()}`
+      : `Not eligible for ${program.toUpperCase()}: ${failedRules.join('; ')}`,
+    ineligibilityReasons: failedRules.length > 0 ? failedRules : undefined,
+    grossIncomeTest: {
+      passed: isEligible,
+      actual: grossMonthlyIncome,
+      limit: grossLimit,
+    },
+    netIncomeTest: {
+      passed: isEligible,
+      actual: grossMonthlyIncome,
+      limit: netLimit,
+    },
+    deductions: {
+      standardDeduction: 0,
+      earnedIncomeDeduction: 0,
+      dependentCareDeduction: 0,
+      medicalExpenseDeduction: 0,
+      shelterDeduction: 0,
+      total: 0,
+    },
+    monthlyBenefit,
+    maxAllotment,
+    calculationBreakdown: [
+      `Program: ${program.toUpperCase()}`,
+      `Rules evaluated: ${rulesEvaluatedCount}`,
+      `Passed: ${passedRules.length}, Failed: ${failedRules.length}`,
+      ...(grossLimit > 0
+        ? [`Gross income limit: $${(grossLimit / 100).toFixed(2)}/month`]
+        : []),
+    ],
+    policyCitations: citations,
+    rulesSnapshot: {
+      incomeLimitId: 'n/a',
+      allotmentId: 'n/a',
+      deductionIds: [],
+    },
+  };
+}

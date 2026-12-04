@@ -1,0 +1,87 @@
+/**
+ * Eligibility Worker Jurisdiction — GET /api/eligibility-worker/jurisdiction
+ *
+ * Returns the current tenant's jurisdiction metadata including the list of
+ * real-world agencies that administer programs in that jurisdiction.
+ * Consumers: eligibility worker dashboard header, case detail dialog, notice generation
+ * helpers. Backed by the `jurisdictions.associated_agencies` JSONB column
+ * populated in migration task #6968.
+ *
+ * Auth: requireMinimumRole('eligibility_worker') — eligibility workers and above only.
+ * Cache-Control: no-store.
+ */
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { getDb } from '../infrastructure/database';
+import { jurisdictions } from '../../users/auth/schema/jurisdictions.schema';
+import { eq } from 'drizzle-orm';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const router = Router();
+const logger = createLogger('eligibilityWorkerJurisdiction.routes');
+
+router.use(requireAuth, attachExecutionContext);
+
+/** @apiDoc {"title":"Get Jurisdiction Agencies","auth":"min_role:eligibility_worker","description":"Returns the current tenant's jurisdiction code, name, administrative layer, and associated real-world agencies (name, abbreviation, url). Used by the eligibility worker dashboard to surface which agency handles each case."} */
+router.get(
+  '/jurisdiction',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const jurisdictionCode = req.tenant?.tenant?.jurisdictionCode;
+
+    if (!jurisdictionCode) {
+      res.status(404).json({
+        success: false,
+        error: 'Jurisdiction not configured for this tenant',
+      });
+      return;
+    }
+
+    try {
+      const [jurisdiction] = await getDb()
+        .select({
+          code: jurisdictions.code,
+          name: jurisdictions.name,
+          associatedAgencies: jurisdictions.associatedAgencies,
+          administrativeLayer: jurisdictions.administrativeLayer,
+        })
+        .from(jurisdictions)
+        .where(eq(jurisdictions.code, jurisdictionCode))
+        .limit(1);
+
+      if (!jurisdiction) {
+        res.json({
+          code: jurisdictionCode,
+          name: jurisdictionCode,
+          associatedAgencies: [],
+          administrativeLayer: null,
+        });
+        return;
+      }
+
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        code: jurisdiction.code,
+        name: jurisdiction.name,
+        associatedAgencies: jurisdiction.associatedAgencies ?? [],
+        administrativeLayer: jurisdiction.administrativeLayer ?? null,
+      });
+    } catch (error: unknown) {
+      logger.error('Failed to fetch jurisdiction agencies', {
+        action: 'getJurisdictionAgencies',
+        route: '/api/eligibility-worker/jurisdiction',
+        jurisdictionCode,
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to load jurisdiction data' });
+    }
+  }),
+);
+
+export { router as eligibilityWorkerJurisdictionRouter };

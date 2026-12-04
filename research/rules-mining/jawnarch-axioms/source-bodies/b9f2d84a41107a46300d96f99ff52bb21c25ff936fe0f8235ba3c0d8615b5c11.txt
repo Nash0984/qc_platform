@@ -1,0 +1,239 @@
+/**
+ * Marketplace Transfer Adapter — 42 CFR § 435.1200(f)
+ * =====================================================
+ * Transmits an applicant's account data to the ACA marketplace when they
+ * consent to information sharing under the "no wrong door" mandate.
+ *
+ * Legal Framework:
+ *   42 CFR § 435.1200(f) — Agency must transmit account information to the
+ *                           Exchange when the applicant consents.
+ *   45 CFR § 155.302(b)  — Exchange referral pathway for Medicaid-ineligible applicants.
+ *   42 U.S.C. § 18083    — Streamlined enrollment; no new application form required.
+ *
+ * Stub Honesty Pattern (same as avScan.ts):
+ *   - When MARKETPLACE_ADAPTER_URL is set: POSTs referral payload to that endpoint.
+ *   - When MARKETPLACE_ADAPTER_URL is NOT set: logs MARKETPLACE_NOT_CONFIGURED and
+ *     returns a structured stub result indicating the wiring is in place.
+ *   - The stub does NOT silently succeed without disclosure — callers see stubMode=true.
+ *
+ * Retry Policy:
+ *   - 5xx responses and network errors: up to 3 total attempts with exponential
+ *     backoff (1 s → 2 s → abort). Jitter of ±200 ms is applied to prevent
+ *     thundering herd against the CMS endpoint.
+ *   - 4xx responses: no retry — client-error responses will not self-resolve.
+ *   - After all attempts are exhausted: success=false, permanentFailure=true.
+ *     Callers MUST transition the referral status to TRANSFER_FAILED.
+ */
+
+import { logger } from '../../../api/shared/logger.service';
+import { getEnv } from '../../../api/infrastructure/envConfig.service';
+
+const LOG_TAG = '[MarketplaceTransfer]';
+
+const MAX_ATTEMPTS = 3;
+const BASE_BACKOFF_MS = 1_000;
+const JITTER_MS = 200;
+const REQUEST_TIMEOUT_MS = 15_000;
+
+export interface MarketplaceTransferPayload {
+  referralId: number;
+  caseId: number;
+  magiAnnualCents: number;
+  percentOfFpl: number;
+  householdSize?: number;
+  jurisdictionCode?: string;
+}
+
+export interface MarketplaceTransferResult {
+  success: boolean;
+  confirmationId?: string;
+  stubMode: boolean;
+  /** True when the failure is not retryable (4xx) or retries were exhausted (5xx). */
+  permanentFailure?: boolean;
+  /** HTTP status of the final response attempt, when one was received. */
+  httpStatus?: number;
+  message: string;
+}
+
+export class MarketplaceTransferError extends Error {
+  constructor(
+    message: string,
+    public readonly referralId: number,
+    public readonly caseId: number,
+    public readonly httpStatus?: number,
+    public readonly attempt?: number,
+  ) {
+    super(message);
+    this.name = 'MarketplaceTransferError';
+  }
+}
+
+/**
+ * Delay for the given number of milliseconds. Applies ±JITTER_MS random jitter.
+ */
+function backoffDelay(baseMs: number): Promise<void> {
+  const jitter = Math.floor(Math.random() * JITTER_MS * 2) - JITTER_MS;
+  return new Promise((resolve) =>
+    setTimeout(resolve, Math.max(0, baseMs + jitter)),
+  );
+}
+
+/**
+ * Execute a single attempt to POST the payload to the marketplace endpoint.
+ * Returns the raw Response on success, throws on network/timeout error.
+ */
+async function attemptPost(
+  url: string,
+  payload: MarketplaceTransferPayload,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Transfer an applicant's account data to the ACA marketplace.
+ *
+ * Per 42 CFR § 435.1200(f): the agency must transmit account information
+ * to the Exchange upon consent. This adapter is the integration boundary.
+ *
+ * Retry policy:
+ *   5xx / network errors — retried up to MAX_ATTEMPTS total with exponential backoff.
+ *   4xx errors          — immediate permanent failure (no retry).
+ *
+ * @param payload — referral data to transmit
+ * @returns MarketplaceTransferResult — success/failure with audit fields
+ */
+export async function transferToMarketplace(
+  payload: MarketplaceTransferPayload,
+): Promise<MarketplaceTransferResult> {
+  const { MARKETPLACE_ADAPTER_URL } = getEnv();
+
+  if (!MARKETPLACE_ADAPTER_URL) {
+    logger.warn(
+      `${LOG_TAG} MARKETPLACE_NOT_CONFIGURED — MARKETPLACE_ADAPTER_URL not set; returning stub result`,
+      {
+        service: 'MarketplaceTransfer',
+        referralId: payload.referralId,
+        caseId: payload.caseId,
+        control: '42 CFR § 435.1200(f) — account transfer to Exchange',
+        resolution:
+          'Set MARKETPLACE_ADAPTER_URL to enable real marketplace transfers',
+      },
+    );
+    return {
+      success: true,
+      confirmationId: `STUB-${payload.referralId}-${Date.now()}`,
+      stubMode: true,
+      message:
+        'MARKETPLACE_NOT_CONFIGURED: stub result returned. ' +
+        'Set MARKETPLACE_ADAPTER_URL to enable real account transfers to the marketplace.',
+    };
+  }
+
+  let lastHttpStatus: number | undefined;
+  let lastErrorMsg = 'Unknown error';
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      const fetchResponse = await attemptPost(MARKETPLACE_ADAPTER_URL, payload);
+      lastHttpStatus = fetchResponse.status;
+
+      if (fetchResponse.ok) {
+        const data = (await fetchResponse.json()) as {
+          confirmationId?: string;
+          message?: string;
+        };
+
+        logger.info(`${LOG_TAG} Account transferred to marketplace`, {
+          referralId: payload.referralId,
+          caseId: payload.caseId,
+          confirmationId: data.confirmationId,
+          attempt,
+        });
+
+        return {
+          success: true,
+          confirmationId: data.confirmationId,
+          stubMode: false,
+          httpStatus: fetchResponse.status,
+          message: data.message ?? 'Account transferred successfully',
+        };
+      }
+
+      const is4xx = fetchResponse.status >= 400 && fetchResponse.status < 500;
+      if (is4xx) {
+        logger.error(
+          `${LOG_TAG} Marketplace API returned 4xx — permanent failure (no retry)`,
+          {
+            status: fetchResponse.status,
+            referralId: payload.referralId,
+            caseId: payload.caseId,
+            attempt,
+            citation: '42 CFR § 435.1200(f)',
+          },
+        );
+        return {
+          success: false,
+          stubMode: false,
+          permanentFailure: true,
+          httpStatus: fetchResponse.status,
+          message: `Marketplace API returned HTTP ${fetchResponse.status} — permanent failure (4xx, no retry)`,
+        };
+      }
+
+      lastErrorMsg = `HTTP ${fetchResponse.status}`;
+      logger.warn(`${LOG_TAG} Marketplace API returned 5xx — will retry`, {
+        status: fetchResponse.status,
+        referralId: payload.referralId,
+        caseId: payload.caseId,
+        attempt,
+        maxAttempts: MAX_ATTEMPTS,
+      });
+    } catch (err) {
+      lastErrorMsg = err instanceof Error ? err.message : String(err);
+      logger.warn(
+        `${LOG_TAG} Marketplace request failed (network/timeout) — will retry`,
+        {
+          error: lastErrorMsg,
+          referralId: payload.referralId,
+          caseId: payload.caseId,
+          attempt,
+          maxAttempts: MAX_ATTEMPTS,
+        },
+      );
+    }
+
+    if (attempt < MAX_ATTEMPTS) {
+      await backoffDelay(BASE_BACKOFF_MS * Math.pow(2, attempt - 1));
+    }
+  }
+
+  logger.error(
+    `${LOG_TAG} Marketplace transfer permanently failed after ${MAX_ATTEMPTS} attempts`,
+    {
+      referralId: payload.referralId,
+      caseId: payload.caseId,
+      lastHttpStatus,
+      lastErrorMsg,
+      citation: '42 CFR § 435.1200(f) — HITL intervention required',
+    },
+  );
+
+  return {
+    success: false,
+    stubMode: false,
+    permanentFailure: true,
+    httpStatus: lastHttpStatus,
+    message: `Transfer failed after ${MAX_ATTEMPTS} attempts: ${lastErrorMsg}`,
+  };
+}

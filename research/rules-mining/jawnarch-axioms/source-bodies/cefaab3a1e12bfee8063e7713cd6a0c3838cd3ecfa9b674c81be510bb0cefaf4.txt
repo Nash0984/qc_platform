@@ -1,0 +1,170 @@
+/**
+ * Seed: bar_reviews
+ *
+ * Inserts representative Benefits Accuracy Review (BAR) rows so the
+ * admin BAR dashboard is not empty out of the box.
+ *
+ * Per 7 CFR 275.15 — SNAP QC review sample is drawn monthly.
+ * Rows span multiple programs, statuses, and jurisdictions.
+ * Idempotent: checks row count before inserting.
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+const DEMO_REVIEWS = [
+  {
+    program: 'snap',
+    jurisdiction_code: 'MD',
+    review_type: 'random_sample',
+    status: 'completed',
+    score: 92,
+    determination_match: true,
+    benefit_variance: null,
+    review_period: 'FY2026-Q2',
+    fiscal_year: 2026,
+    review_notes:
+      'Household composition and income correctly determined. No errors found.',
+    error_element_code: null,
+  },
+  {
+    program: 'snap',
+    jurisdiction_code: 'MD',
+    review_type: 'random_sample',
+    status: 'completed',
+    score: 74,
+    determination_match: false,
+    benefit_variance: 47.0,
+    review_period: 'FY2026-Q2',
+    fiscal_year: 2026,
+    review_notes:
+      'Net income calculation error — utilities deduction applied twice.',
+    error_element_code: 'E4',
+  },
+  {
+    program: 'medicaid',
+    jurisdiction_code: 'MD',
+    review_type: 'random_sample',
+    status: 'completed',
+    score: 88,
+    determination_match: true,
+    benefit_variance: null,
+    review_period: 'FY2026-Q2',
+    fiscal_year: 2026,
+    review_notes:
+      'MAGI income and household composition verified. Correct determination.',
+    error_element_code: null,
+  },
+  {
+    program: 'tanf',
+    jurisdiction_code: 'MD',
+    review_type: 'targeted',
+    status: 'in_progress',
+    score: null,
+    determination_match: null,
+    benefit_variance: null,
+    review_period: 'FY2026-Q2',
+    fiscal_year: 2026,
+    review_notes:
+      'Review in progress — awaiting employment verification documents.',
+    error_element_code: null,
+  },
+  {
+    program: 'snap',
+    jurisdiction_code: 'MD',
+    review_type: 'random_sample',
+    status: 'pending',
+    score: null,
+    determination_match: null,
+    benefit_variance: null,
+    review_period: 'FY2026-Q3',
+    fiscal_year: 2026,
+    review_notes: null,
+    error_element_code: null,
+  },
+  {
+    program: 'ssi',
+    jurisdiction_code: 'MD',
+    review_type: 'targeted',
+    status: 'completed',
+    score: 96,
+    determination_match: true,
+    benefit_variance: null,
+    review_period: 'FY2026-Q2',
+    fiscal_year: 2026,
+    review_notes:
+      'Disability determination and income limits correctly applied.',
+    error_element_code: null,
+  },
+  {
+    program: 'snap',
+    jurisdiction_code: 'MD',
+    review_type: 'random_sample',
+    status: 'completed',
+    score: 61,
+    determination_match: false,
+    benefit_variance: 128.5,
+    review_period: 'FY2026-Q1',
+    fiscal_year: 2026,
+    review_notes:
+      'Gross income test not applied correctly for categorical eligibility case.',
+    error_element_code: 'E2',
+  },
+  {
+    program: 'medicaid',
+    jurisdiction_code: 'MD',
+    review_type: 'random_sample',
+    status: 'pending',
+    score: null,
+    determination_match: null,
+    benefit_variance: null,
+    review_period: 'FY2026-Q3',
+    fiscal_year: 2026,
+    review_notes: null,
+    error_element_code: null,
+  },
+];
+
+export async function seedBarReviews(): Promise<void> {
+  const db = getDb();
+
+  const existing = await db.execute<{ count: string }>(
+    sql`SELECT COUNT(*) as count FROM bar_reviews`,
+  );
+  const count = parseInt((existing.rows[0]?.count as string) ?? '0', 10);
+
+  if (count >= DEMO_REVIEWS.length) {
+    logger.info(`[seedBarReviews] Already seeded (${count} rows) — skipping`);
+    return;
+  }
+
+  let inserted = 0;
+  for (const review of DEMO_REVIEWS) {
+    await db.execute(sql`
+      INSERT INTO bar_reviews (
+        program, jurisdiction_code, review_type, status,
+        score, determination_match, benefit_variance,
+        review_period, fiscal_year, review_notes, error_element_code,
+        created_at, updated_at
+      ) VALUES (
+        ${review.program},
+        ${review.jurisdiction_code},
+        ${review.review_type},
+        ${review.status},
+        ${review.score},
+        ${review.determination_match},
+        ${review.benefit_variance},
+        ${review.review_period},
+        ${review.fiscal_year},
+        ${review.review_notes},
+        ${review.error_element_code},
+        NOW() - (RANDOM() * INTERVAL '60 days'),
+        NOW()
+      )
+    `);
+    inserted++;
+  }
+
+  logger.info(`[seedBarReviews] Done — inserted ${inserted} BAR review rows`);
+}

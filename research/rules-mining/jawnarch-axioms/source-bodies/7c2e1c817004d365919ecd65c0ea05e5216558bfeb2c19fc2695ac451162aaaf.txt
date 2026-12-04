@@ -1,0 +1,163 @@
+/**
+ * GET /api/health-exchange/x12-logs
+ * GET /api/health-exchange/fhir-logs
+ *
+ * Admin read-only views of X12 EDI transaction logs and FHIR R4 resource logs.
+ * Both endpoints are restricted to program_admin (or higher) and respect
+ * tenant scoping — non-platform_admin users receive only their own tenant's rows
+ * enforced at the database query level (tenantId predicate pushed into WHERE clause).
+ *
+ * Domain boundary: BC-06 (External Integration)
+ * Legal basis: HIPAA §164.312(b) audit controls; 45 CFR 164.530(j) record-keeping
+ *
+ * Architecture: thin routing layer — delegates to x12TransactionService and
+ * hl7FhirService. No business logic lives here.
+ */
+import { Router, type Request, type Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { asyncHandler } from '../middleware/errorHandler';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { x12TransactionService } from '../../programs/vita/x12Transaction.service';
+import { hl7FhirService } from '../../integrations/federal/fhir.service';
+
+const logger = createLogger('healthExchangeLogs');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('program_admin'));
+
+/**
+ * GET /api/health-exchange/x12-logs
+ *
+ * Returns paginated X12 transaction log rows for a given case.
+ * Tenant isolation is enforced at the DB query level: non-platform_admin users
+ * only receive rows matching their tenantId; platform_admin sees all rows.
+ *
+ * Query params:
+ *   caseId  {string}  required  — filter rows by case ID
+ *   limit   {number}  optional  — max rows to return (default 50, max 200)
+ */
+/** @apiDoc {"title":"List X12 Logs","auth":"user","description":"Returns a list of x12 logs records in the Other domain. No authentication required."} */
+router.get(
+  '/x12-logs',
+  asyncHandler(async (req: Request, res: Response): Promise<unknown> => {
+    const { caseId, limit: limitRaw } = req.query as Record<
+      string,
+      string | undefined
+    >;
+
+    if (!caseId) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'caseId query parameter is required' });
+    }
+
+    const limit = Math.min(Math.max(1, Number(limitRaw ?? 50) || 50), 200);
+    const user = req.user!;
+    const isPlatformAdmin = user.role === 'platform_admin';
+    const tenantId = isPlatformAdmin ? undefined : (user.tenantId ?? undefined);
+
+    try {
+      await auditLogService.log({
+        action: 'x12_log_view',
+        userId: String(user.id),
+        resource: 'x12_transaction_log',
+        resourceId: caseId,
+        details: { caseId, limit, tenantId: tenantId ?? null },
+      });
+    } catch {
+      // audit failure must not block reads
+    }
+
+    const rows = await x12TransactionService.getTransactionsByCase(caseId, {
+      limit,
+      tenantId,
+    });
+
+    logger.info('X12 transaction log query', {
+      caseId,
+      limit,
+      returned: rows.length,
+      userId: user.id,
+    });
+
+    return res.json({
+      success: true,
+      data: rows,
+      meta: { caseId, limit, total: rows.length },
+    });
+  }),
+);
+
+/**
+ * GET /api/health-exchange/fhir-logs
+ *
+ * Returns paginated FHIR resource log rows for a given case or Medicaid ID.
+ * Tenant isolation is enforced at the DB query level: non-platform_admin users
+ * only receive rows matching their tenantId; platform_admin sees all rows.
+ * Exactly one of caseId or medicaidId must be supplied.
+ *
+ * Query params:
+ *   caseId     {string}  conditionally required — filter rows by case ID
+ *   medicaidId {string}  conditionally required — filter rows by Medicaid ID
+ *   limit      {number}  optional               — max rows to return (default 50, max 200)
+ */
+/** @apiDoc {"title":"List Fhir Logs","auth":"user","description":"Returns a list of fhir logs records in the Other domain. No authentication required."} */
+router.get(
+  '/fhir-logs',
+  asyncHandler(async (req: Request, res: Response) => {
+    const {
+      caseId,
+      medicaidId,
+      limit: limitRaw,
+    } = req.query as Record<string, string | undefined>;
+
+    if (!caseId && !medicaidId) {
+      return res.status(400).json({
+        success: false,
+        error: 'Either caseId or medicaidId query parameter is required',
+      });
+    }
+
+    const limit = Math.min(Math.max(1, Number(limitRaw ?? 50) || 50), 200);
+    const user = req.user!;
+    const isPlatformAdmin = user.role === 'platform_admin';
+    const tenantId = isPlatformAdmin ? undefined : (user.tenantId ?? undefined);
+
+    try {
+      await auditLogService.log({
+        action: 'fhir_log_view',
+        userId: String(user.id),
+        resource: 'fhir_resource_log',
+        resourceId: caseId ?? medicaidId ?? 'unknown',
+        details: { caseId, medicaidId, limit, tenantId: tenantId ?? null },
+      });
+    } catch {
+      // audit failure must not block reads
+    }
+
+    const rows = caseId
+      ? await hl7FhirService.getResourceLogsByCase(caseId, { limit, tenantId })
+      : await hl7FhirService.getResourceLogsByMedicaidId(medicaidId!, {
+          limit,
+          tenantId,
+        });
+
+    logger.info('FHIR resource log query', {
+      caseId,
+      medicaidId,
+      limit,
+      returned: rows.length,
+      userId: user.id,
+    });
+
+    return res.json({
+      success: true,
+      data: rows,
+      meta: { caseId, medicaidId, limit, total: rows.length },
+    });
+  }),
+);
+
+export default router;

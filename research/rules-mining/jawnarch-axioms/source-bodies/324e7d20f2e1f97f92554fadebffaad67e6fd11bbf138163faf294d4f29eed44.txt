@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  compareReferenceCandidates,
+  renderReferenceConflictReview,
+  type ReferenceCandidate,
+} from './referenceConflictReview';
+test('comparison reports tenant ambiguity, exact field differences, and target-only rows', () => {
+  const candidate: ReferenceCandidate = {
+    source: 'fixture',
+    key: 'SNAP',
+    tenantScope: { kind: 'not-declared' },
+    values: { name: 'Candidate name', effective_date: '2024-01-01' },
+    blockers: ['Tenant scope is not declared.'],
+  };
+  const report = compareReferenceCandidates('benefit-programs', [candidate], [
+    { id: 1, tenant_id: 'us', code: 'SNAP', name: 'Old name', effective_date: new Date('2024-01-01T00:00:00Z') },
+    { id: 2, tenant_id: 'ca', code: 'snap', name: 'Candidate name', effective_date: '2024-01-01' },
+    { id: 3, tenant_id: 'md', code: 'MEDICAID', name: 'Medicaid' },
+  ]);
+  assert.equal(report.candidates[0]?.outcome, 'multiple-possible-matches');
+  assert.deepEqual(
+    report.candidates[0]?.matches[0]?.differences.map(({ field }) => field),
+    ['name'],
+  );
+  assert.deepEqual(report.targetOnly.map(({ code }) => code), ['MEDICAID']);
+  assert.equal(report.counts.candidatesWithBlockers, 1);
+});
+
+test('date-only date objects compare robustly and markdown renders undefined cells', () => {
+  const candidate: ReferenceCandidate = {
+    source: 'fixture',
+    key: '["SNAP","limit",null,"2024-01-01"]',
+    tenantScope: { kind: 'not-declared' },
+    values: { effective_date: '2024-01-01', expires_at: undefined },
+    blockers: [],
+  };
+  const report = compareReferenceCandidates('program-parameters', [candidate], [
+    {
+      id: 4,
+      tenant_id: 'tenant-a',
+      program_code: 'SNAP',
+      parameter_key: 'limit',
+      jurisdiction_code: null,
+      effective_date: new Date('2024-01-01T00:00:00Z'),
+      expires_at: null,
+    },
+  ]);
+  assert.equal(report.candidates[0]?.outcome, 'different-values');
+  assert.deepEqual(
+    report.candidates[0]?.matches[0]?.differences.map(({ field }) => field),
+    ['expires_at'],
+  );
+  const markdown = renderReferenceConflictReview(report, {
+    databaseIdentity: 'jawn_iee',
+    observedAt: '2026-01-01T00:00:00.000Z',
+    accessSnapshot: {},
+  });
+  assert.match(markdown, /<undefined>/u);
+  assert.match(markdown, /Current \| Candidate/u);
+});

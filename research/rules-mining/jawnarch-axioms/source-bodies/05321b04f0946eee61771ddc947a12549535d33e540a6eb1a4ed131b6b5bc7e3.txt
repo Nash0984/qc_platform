@@ -1,0 +1,33 @@
+import { Router } from 'express';
+import { requireMinimumRole } from '../../middleware/auth';
+import { attachExecutionContext } from '../../middleware/executionContext';
+import { requireIeeAuthority } from '../../middleware/ieeAuthority';
+import usersRouter from './adminUsers.routes';
+import analyticsRouter from './adminAnalytics.routes';
+import policyParamsRouter from './adminPolicyParams.routes';
+import featureFlagsTaxParamsRouter from './adminFeatureFlagsTaxParams.routes';
+import benefitParamsCoreRouter from './adminBenefitParamsCore.routes';
+import benefitParamsExtRouter from './adminBenefitParamsExt.routes';
+import programRulesRouter from './adminProgramRules.routes';
+import rbacJurisdictionsRouter from './adminRbacJurisdictions.routes';
+
+const router = Router();
+router.use(requireIeeAuthority());
+router.use((req, res, next) => {
+  if (req.user?.role === 'security_admin')
+    return res.status(403).json({
+      error: 'Identity administrators may only use identity-admin routes',
+    });
+  return requireMinimumRole('supervisor')(req, res, next);
+});
+router.use(attachExecutionContext);
+router.use('/', usersRouter);
+router.use('/', analyticsRouter);
+router.use('/', policyParamsRouter);
+router.use('/', featureFlagsTaxParamsRouter);
+router.use('/', benefitParamsCoreRouter);
+router.use('/', benefitParamsExtRouter);
+router.use('/', programRulesRouter);
+router.use('/', rbacJurisdictionsRouter);
+
+export default router;

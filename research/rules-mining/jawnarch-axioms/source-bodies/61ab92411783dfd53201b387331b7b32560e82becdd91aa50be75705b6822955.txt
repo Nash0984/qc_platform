@@ -1,0 +1,196 @@
+import { Request, Response, NextFunction, RequestHandler } from 'express';
+import { createLogger } from '../shared/logger.service';
+import {
+  getEnv,
+  isDeployedEnvironment,
+} from '../infrastructure/envConfig.service';
+
+const logger = createLogger('turnstile');
+
+const TURNSTILE_VERIFY_URL =
+  'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const TURNSTILE_VERIFY_TIMEOUT_MS = 5_000;
+
+type SiteverifyResult = {
+  success?: unknown;
+  action?: unknown;
+  hostname?: unknown;
+  'error-codes'?: string[];
+};
+
+export function isTurnstileResponseApprovedForForm(
+  result: SiteverifyResult,
+  expectedAction: string,
+  allowedHostnames: readonly string[],
+  allowCloudflareTestResponse = false,
+): boolean {
+  if (result.success !== true) {
+    return false;
+  }
+  if (allowCloudflareTestResponse) {
+    return true;
+  }
+
+  const hostname =
+    typeof result.hostname === 'string'
+      ? result.hostname.toLowerCase()
+      : undefined;
+  const hostnameAllowed =
+    hostname !== undefined &&
+    allowedHostnames.some(
+      (allowedHostname) => allowedHostname.toLowerCase() === hostname,
+    );
+  const actionAllowed =
+    result.action === expectedAction;
+  return (
+    actionAllowed &&
+    hostnameAllowed
+  );
+}
+
+export async function verifyTurnstileToken(
+  token: string,
+  expectedAction: string,
+): Promise<{ success: boolean; errorCodes?: string[] }> {
+  const env = getEnv();
+  const secretKey = env.TURNSTILE_SECRET_KEY;
+  const testModeEnabled = env.TURNSTILE_TEST_MODE === 'true';
+
+  if (
+    testModeEnabled &&
+    (env.NODE_ENV === 'production' || isDeployedEnvironment(env))
+  ) {
+    logger.error('Turnstile test mode is forbidden in a deployed environment', {
+      service: 'turnstile',
+      action: 'configuration_error',
+    });
+    return { success: false, errorCodes: ['test-mode-forbidden'] };
+  }
+
+  if (!secretKey) {
+    logger.error('Turnstile secret key not configured', {
+      service: 'turnstile',
+      action: 'error',
+    });
+    return { success: false, errorCodes: ['missing-secret-key'] };
+  }
+
+  const allowedHostnames = (env.TURNSTILE_HOSTNAMES ?? '')
+    .split(',')
+    .map((hostname) => hostname.trim().toLowerCase())
+    .filter(Boolean);
+  if (
+    allowedHostnames.length === 0 ||
+    (env.NODE_ENV === 'production' &&
+      allowedHostnames.some(
+        (hostname) => hostname === 'localhost' || hostname === '127.0.0.1',
+      ))
+  ) {
+    logger.error('Turnstile approved hostnames not configured safely', {
+      service: 'turnstile',
+      action: 'configuration_error',
+    });
+    return { success: false, errorCodes: ['invalid-hostname-configuration'] };
+  }
+
+  try {
+    const response = await fetch(TURNSTILE_VERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        secret: secretKey,
+        response: token,
+      }),
+      signal: AbortSignal.timeout(TURNSTILE_VERIFY_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      logger.error('Turnstile verification service returned an error', {
+        service: 'turnstile',
+        action: 'service_error',
+        status: response.status,
+      });
+      return {
+        success: false,
+        errorCodes: ['verification-service-unavailable'],
+      };
+    }
+
+    const data = (await response.json()) as SiteverifyResult;
+    const success = isTurnstileResponseApprovedForForm(
+      data,
+      expectedAction,
+      allowedHostnames,
+      testModeEnabled,
+    );
+
+    if (!success) {
+      const responseHostname =
+        typeof data.hostname === 'string'
+          ? data.hostname.toLowerCase()
+          : undefined;
+      logger.warn('Turnstile token rejected', {
+        service: 'turnstile',
+        action: 'verify_failed',
+        siteverifySucceeded: data.success === true,
+        expectedActionMatched: data.action === expectedAction,
+        testModeEnabled,
+        hostnameAllowed:
+          responseHostname !== undefined &&
+          allowedHostnames.includes(responseHostname),
+        errorCodes: data['error-codes'],
+      });
+    }
+
+    return {
+      success,
+      errorCodes: success
+        ? undefined
+        : ['captcha-rejected'],
+    };
+  } catch (error) {
+    logger.error('Turnstile verification request failed', {
+      service: 'turnstile',
+      action: 'request_error',
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { success: false, errorCodes: ['request-failed'] };
+  }
+}
+
+function verifyTurnstileRequest(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  expectedAction: string,
+) {
+  const token = req.body?.turnstileToken || req.body?.['cf-turnstile-response'];
+
+  if (typeof token !== 'string' || token.trim().length === 0) {
+    return res.status(400).json({ error: 'CAPTCHA verification required' });
+  }
+
+  verifyTurnstileToken(token.trim(), expectedAction)
+    .then((result) => {
+      if (result.success) {
+        next();
+      } else {
+        res.status(403).json({
+          error: 'CAPTCHA verification failed',
+          codes: result.errorCodes,
+        });
+      }
+    })
+    .catch(() => {
+      res
+        .status(500)
+        .json({ error: 'CAPTCHA verification service unavailable' });
+    });
+}
+
+export function requireVerifiedTurnstile(
+  expectedAction: string,
+): RequestHandler {
+  return (req, res, next) =>
+    verifyTurnstileRequest(req, res, next, expectedAction);
+}

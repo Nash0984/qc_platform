@@ -1,0 +1,101 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { semanticPolicySearch } from '../../engine/policy/policySearch.service';
+
+const log = createLogger('policySearch');
+const router = Router();
+
+const PolicySearchSchema = z.object({
+  query: z.string().min(1).max(2000),
+  program_code: z.string().max(20).optional().nullable(),
+  state_code: z.string().max(10).optional().nullable(),
+  top_n: z.number().int().min(1).max(50).optional().default(10),
+});
+
+/**
+ * POST /api/policy/search
+ *
+ * Semantic search over policy rules and documents.
+ * Embeds the query via the shared embedding provider (Jina AI / Gemini) and
+ * returns top-N results from:
+ *   - formal_rules  (cosine similarity over real[] embeddings)
+ *   - document_chunks (pgvector <=> cosine distance operator)
+ *
+ * Auth: requires authenticated staff session.
+ *
+ * Request body:
+ *   query        (string, required)  — natural-language policy question
+ *   program_code (string, optional)  — filter formal_rules and rule_fragments by program (e.g. "SNAP")
+ *   state_code   (string, optional)  — filter formal_rules and rule_fragments by state (e.g. "MD")
+ *   top_n        (number, optional)  — results per collection, default 10, max 50
+ *
+ * Response:
+ *   {
+ *     query:           string,
+ *     embedding_model: string | null,
+ *     formal_rules:    FormalRuleResult[],
+ *     document_chunks: DocumentChunkResult[],
+ *     rule_fragments:  RuleFragmentResult[]
+ *   }
+ */
+router.post(
+  '/',
+  requireAuth,
+  asyncHandler(async (req, res): Promise<void> => {
+    const parsed = PolicySearchSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid request body',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const { query, program_code, state_code, top_n } = parsed.data;
+
+    log.info('policy_search_request', {
+      action: 'policy_search_request',
+      userId: req.user?.id,
+      programCode: program_code ?? null,
+      jurisdictionCode: state_code ?? null,
+      topN: top_n,
+    });
+
+    const result = await semanticPolicySearch(
+      query,
+      program_code,
+      state_code,
+      top_n,
+    );
+
+    try {
+      await auditLogService.log({
+        action: 'POLICY_SEARCH',
+        resource: 'policy_search',
+        userId: req.user?.id,
+        details: {
+          programCode: program_code ?? null,
+          jurisdictionCode: state_code ?? null,
+          topN: top_n,
+        },
+      });
+    } catch {
+      // non-blocking audit trail
+    }
+
+    res.json({
+      query: result.query,
+      embedding_model: result.embeddingModel,
+      formal_rules: result.formalRules,
+      document_chunks: result.documentChunks,
+      rule_fragments: result.ruleFragments,
+    });
+  }),
+);
+
+export default router;

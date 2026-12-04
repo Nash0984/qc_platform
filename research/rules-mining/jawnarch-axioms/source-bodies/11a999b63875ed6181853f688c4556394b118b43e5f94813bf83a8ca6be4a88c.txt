@@ -1,0 +1,413 @@
+import assert from 'node:assert/strict';
+import { after, mock, test } from 'node:test';
+import express from 'express';
+
+let configuredToken: string | undefined = 'test-setup-token';
+let legacyBootstrapEnabled = true;
+let identityCount = 0;
+let bootstrapCalls = 0;
+
+type QcAssignmentRow = {
+  userId: string;
+  productId: string;
+  role: string;
+  tenantId: string;
+  isActive: boolean;
+  expiresAt: Date | null;
+};
+let ieeAuthorityRows: Record<string, unknown>[] = [];
+let qcAssignmentRows: QcAssignmentRow[] = [];
+let identityUser: Record<string, unknown> | undefined;
+
+// select().from(table) is awaited directly by the identity count; the login
+// and QC session reads add .where() (QC assignments) and .limit() (WebAuthn).
+const db = {
+  select: () => ({
+    from: () => ({
+      then: (
+        resolve: (rows: unknown[]) => unknown,
+        reject: (error: unknown) => unknown,
+      ) =>
+        Promise.resolve([{ count: String(identityCount) }]).then(
+          resolve,
+          reject,
+        ),
+      where: () => ({
+        limit: async () => [],
+        then: (
+          resolve: (rows: unknown[]) => unknown,
+          reject: (error: unknown) => unknown,
+        ) => Promise.resolve(qcAssignmentRows).then(resolve, reject),
+      }),
+    }),
+  }),
+  execute: async () => ({ rows: ieeAuthorityRows }),
+};
+
+const unexpectedDatabaseCall = () => {
+  throw new Error('Unexpected database call in initial-admin token test');
+};
+mock.module('../db', {
+  namedExports: {
+    db,
+    pool: {},
+    sessionPool: {},
+    connectionString: '',
+    tenantContextStore: { getStore: () => undefined },
+    getTenantDb: unexpectedDatabaseCall,
+    acquireTenantRlsLease: unexpectedDatabaseCall,
+    runWithTenantContext: unexpectedDatabaseCall,
+    queryWithRetry: unexpectedDatabaseCall,
+    verifyConnection: unexpectedDatabaseCall,
+    checkPoolHealth: unexpectedDatabaseCall,
+    getConnectionBudget: unexpectedDatabaseCall,
+    getDbMetrics: unexpectedDatabaseCall,
+    closeDatabasePools: unexpectedDatabaseCall,
+    resolveJawnApiDatabaseIdentityContract: unexpectedDatabaseCall,
+    assertJawnApiStartupEvidence: unexpectedDatabaseCall,
+  },
+});
+mock.module('../../users/auth/auth.service', {
+  namedExports: {
+    authService: {
+      bootstrapInitialSecurityAdmin: async () => {
+        bootstrapCalls += 1;
+        return { success: false, error: 'unexpected bootstrap call' };
+      },
+      login: async () => ({
+        success: true,
+        user: {
+          id: 'qc-user-1',
+          username: 'qc-reviewer',
+          isActive: true,
+          mfaEnabled: true,
+        },
+      }),
+    },
+  },
+});
+mock.module('../../users/management/organization.service', {
+  namedExports: { organizationService: {} },
+});
+mock.module('../shared/logger.service', {
+  namedExports: {
+    createLogger: () => ({ warn: () => {}, error: () => {}, info: () => {} }),
+    logger: { warn: () => {}, error: () => {}, info: () => {} },
+  },
+});
+mock.module('../middleware/turnstile', {
+  namedExports: {
+    requireVerifiedTurnstile:
+      (_action: string) =>
+      (_req: unknown, _res: unknown, next: () => void) =>
+        next(),
+  },
+});
+mock.module('../../compliance/audit/auditLog.service', {
+  namedExports: { auditLogService: { log: async () => {} } },
+});
+mock.module('../middleware/auth', {
+  namedExports: {
+    requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
+    requireIdentitySession: (
+      req: { user?: unknown },
+      _res: unknown,
+      next: () => void,
+    ) => {
+      req.user = identityUser;
+      next();
+    },
+    requireRecentMfa: () => (_req: unknown, _res: unknown, next: () => void) =>
+      next(),
+  },
+});
+mock.module('../../users/auth/webauthn.service', {
+  namedExports: {
+    webAuthnService: {},
+    WebAuthnChallengeError: class WebAuthnChallengeError extends Error {},
+  },
+});
+mock.module('../utils/safeErrorMessage', {
+  namedExports: {
+    safeError: (error: unknown) => String(error),
+    asLogError: (error: unknown) =>
+      error instanceof Error ? error : new Error('non-error test value'),
+  },
+});
+mock.module('../utils/typeUtils', {
+  namedExports: {
+    asRecord: (value: unknown) => value as Record<string, unknown>,
+    asType: (value: unknown) => value,
+  },
+});
+mock.module('../infrastructure/envConfig.service', {
+  namedExports: {
+    getEnv: () => ({
+      JAWN_API_INITIAL_ADMIN_SETUP_TOKEN: configuredToken,
+      JAWN_API_ALLOW_LEGACY_INITIAL_ADMIN_BOOTSTRAP: legacyBootstrapEnabled
+        ? 'true'
+        : 'false',
+    }),
+  },
+});
+mock.module('../middleware/enhancedRateLimiting', {
+  namedExports: {
+    credentialRevokeLimiter: (_req: unknown, _res: unknown, next: () => void) =>
+      next(),
+    passwordResetIpRateLimiter: (
+      _req: unknown,
+      _res: unknown,
+      next: () => void,
+    ) => next(),
+    passwordResetEmailRateLimiter: (
+      _req: unknown,
+      _res: unknown,
+      next: () => void,
+    ) => next(),
+  },
+});
+mock.module('../../users/auth/passwordSecurity.service', {
+  namedExports: {
+    checkPasswordBreached: () => null,
+    validatePasswordStrength: () => ({ isValid: true, errors: [] }),
+  },
+});
+mock.module('../config/timeouts', {
+  namedExports: { TIMEOUTS: { SESSION_ABSOLUTE_MAX_AGE_MS: 1_000 } },
+});
+mock.module('../../shared/schema', {
+  namedExports: {
+    webauthnCredentials: {},
+    users: {},
+    households: {},
+    jawnQcAssignments: {},
+    jawnQcIdentityLifecycleAudit: {},
+  },
+});
+
+const { default: authRouter, initialAdminTokenMatchesValues } =
+  await import('./auth.routes');
+
+let lastSession: Record<string, unknown> = {};
+let sessionAal = 1;
+
+async function request(path: string, options?: RequestInit) {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    const session: Record<string, unknown> = {
+      aal: sessionAal,
+      regenerate: (done: (error?: Error) => void) => done(),
+      save: (done: (error?: Error) => void) => done(),
+    };
+    lastSession = session;
+    (req as unknown as { session: unknown }).session = session;
+    next();
+  });
+  app.use('/api/auth', authRouter);
+  const server = app.listen(0);
+  try {
+    const address = server.address();
+    assert(address && typeof address === 'object');
+    return await fetch(
+      `http://127.0.0.1:${address.port}/api/auth${path}`,
+      options,
+    );
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+test('wrong, missing, and whitespace-only setup secrets fail closed identically', () => {
+  assert.equal(initialAdminTokenMatchesValues(undefined, undefined), false);
+  assert.equal(
+    initialAdminTokenMatchesValues(undefined, 'test-setup-token'),
+    false,
+  );
+  assert.equal(
+    initialAdminTokenMatchesValues('test-setup-token', undefined),
+    false,
+  );
+  assert.equal(
+    initialAdminTokenMatchesValues('   ', 'test-setup-token'),
+    false,
+  );
+  assert.equal(
+    initialAdminTokenMatchesValues('test-setup-token', 'wrong-token'),
+    false,
+  );
+  assert.equal(
+    initialAdminTokenMatchesValues('test-setup-token', ' test-setup-token '),
+    true,
+  );
+});
+
+test('wrong and missing setup tokens produce the same safe unavailable response', async () => {
+  const body = JSON.stringify({
+    username: 'first-admin',
+    email: 'first-admin@example.test',
+    password: 'Long!FirstAdminPassword9',
+    firstName: 'First',
+    lastName: 'Administrator',
+  });
+  configuredToken = 'test-setup-token';
+  const wrong = await request('/initial-admin', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-jawn-initial-admin-token': 'wrong-token',
+    },
+    body,
+  });
+  configuredToken = undefined;
+  const missing = await request('/initial-admin', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body,
+  });
+
+  assert.equal(wrong.status, 404);
+  assert.equal(missing.status, 404);
+  const wrongBody = await wrong.json();
+  const missingBody = await missing.json();
+  assert.deepEqual(wrongBody, missingBody);
+  assert.deepEqual(wrongBody, {
+    success: false,
+    error: 'Initial access is unavailable',
+  });
+  assert.equal(bootstrapCalls, 0);
+});
+
+test('status reports setup unavailable without a token or after an identity exists', async () => {
+  configuredToken = undefined;
+  identityCount = 0;
+  const missingToken = await request('/initial-admin/status');
+  assert.equal(missingToken.status, 200);
+  assert.deepEqual(await missingToken.json(), {
+    available: false,
+    configured: false,
+    identityCount: 0,
+  });
+  assert.equal(missingToken.headers.get('cache-control'), 'no-store');
+
+  configuredToken = 'test-setup-token';
+  identityCount = 1;
+  const existingIdentity = await request('/initial-admin/status');
+  assert.equal(existingIdentity.status, 200);
+  assert.deepEqual(await existingIdentity.json(), {
+    available: false,
+    configured: true,
+    identityCount: 1,
+  });
+});
+
+test('status reports setup available only for a configured empty identity table', async () => {
+  configuredToken = 'test-setup-token';
+  identityCount = 0;
+  const response = await request('/initial-admin/status');
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    available: true,
+    configured: true,
+    identityCount: 0,
+  });
+});
+
+test('legacy first-user bootstrap is retired unless explicitly enabled', async () => {
+  legacyBootstrapEnabled = false;
+  const response = await request('/initial-admin', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      username: 'retired-admin',
+      email: 'retired-admin@example.test',
+      password: 'Long!RetiredAdminPassword9',
+      firstName: 'Retired',
+      lastName: 'Administrator',
+    }),
+  });
+  assert.equal(response.status, 410);
+  assert.deepEqual(await response.json(), {
+    success: false,
+    error:
+      'The legacy first-user bootstrap is retired. Use operator-appointed authority onboarding.',
+  });
+  legacyBootstrapEnabled = true;
+});
+
+const activeQcAssignment = (
+  overrides: Partial<QcAssignmentRow> = {},
+): QcAssignmentRow => ({
+  userId: 'qc-user-1',
+  productId: 'jawn_qc',
+  role: 'qc_reviewer',
+  tenantId: 'agency-a',
+  isActive: true,
+  expiresAt: null,
+  ...overrides,
+});
+
+function login() {
+  return request('/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'qc-reviewer', password: 'secret' }),
+  });
+}
+
+test('an account with only an active QC assignment signs in to the shared session and must complete MFA', async () => {
+  ieeAuthorityRows = [];
+  qcAssignmentRows = [activeQcAssignment()];
+  const response = await login();
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.identityOnly, false);
+  assert.equal(body.mfaRequired, true);
+  assert.equal(body.user.role, null);
+  assert.equal(lastSession.userId, 'qc-user-1');
+  assert.equal(lastSession.aal, 1);
+  assert.equal(lastSession.identityOnly, false);
+  assert.equal(lastSession.identityOnlyTenantId, undefined);
+});
+
+test('an account without IEE authority or an active QC assignment is still refused', async () => {
+  ieeAuthorityRows = [];
+  for (const rows of [
+    [],
+    [activeQcAssignment({ isActive: false })],
+    [activeQcAssignment({ expiresAt: new Date(Date.now() - 1_000) })],
+    [activeQcAssignment({ role: 'eligibility_worker' })],
+    [activeQcAssignment(), activeQcAssignment({ tenantId: 'agency-b' })],
+  ]) {
+    qcAssignmentRows = rows;
+    const response = await login();
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      error: 'This account does not have active JAWN IEE access',
+    });
+  }
+});
+
+test('the QC session projection accepts an identity session at AAL2 without IEE authority', async () => {
+  ieeAuthorityRows = [];
+  qcAssignmentRows = [activeQcAssignment()];
+  identityUser = { id: 'qc-user-1', isActive: true };
+
+  sessionAal = 1;
+  const beforeMfa = await request('/qc/session');
+  assert.equal(beforeMfa.status, 403);
+
+  sessionAal = 2;
+  const afterMfa = await request('/qc/session');
+  assert.equal(afterMfa.status, 200);
+  const projection = await afterMfa.json();
+  assert.equal(projection.productId, 'jawn_qc');
+  assert.equal(projection.role, 'qc_reviewer');
+  assert.equal(projection.tenantId, 'agency-a');
+  sessionAal = 1;
+  identityUser = undefined;
+});
+
+after(() => mock.restoreAll());

@@ -1,0 +1,56 @@
+/**
+ * activateNycJurisdiction.ts — One-time idempotent activation of the NYC
+ * jurisdiction row (Task #6997).
+ *
+ * Context
+ * -------
+ * The NYC row was seeded by seedTerritoryJurisdictions (Task #2935) with
+ * isActive=false while the NycRulesEngine was still under development.
+ * NycRulesEngine is now fully implemented and NYC has been added to the
+ * SUPPORTED_JURISDICTIONS NSE allow-list.  This script flips is_active=true
+ * so NYC HRA eligibility workers can process SNAP, SNA, and Medicaid cases.
+ *
+ * The seedTerritoryJurisdictions ON CONFLICT clause has also been updated
+ * (same task) to propagate is_active on re-seed, so this script is only
+ * needed to fix the already-existing row.
+ *
+ * Legal basis for NYC as an active local social services district
+ * ---------------------------------------------------------------
+ *   NY SSL § 62            — social services districts; NYC is a single district
+ *   7 CFR 273.2(j)         — BBCE waiver authority; OTDA 16-ADM-06 covers all 62 counties
+ *   NY SSL §§ 157–165      — Safety Net Assistance statutory authority
+ *   42 U.S.C. § 1396a      — Medicaid state plan; HRA is the local administering district
+ *
+ * Idempotency
+ * -----------
+ * Uses WHERE is_active = false so a second run is a safe no-op.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('activateNycJurisdiction');
+
+export async function activateNycJurisdiction(): Promise<void> {
+  logger.info('[activateNycJurisdiction] Activating NYC jurisdiction row...');
+
+  const result = await db.execute(sql`
+    UPDATE jurisdictions
+    SET
+      is_active = true,
+      notes     = 'Local social services district (NY SSL § 62) — NYC HRA/DSS administers SNAP (flat 200% FPL BBCE per OTDA 16-ADM-06; 7 CFR 273.2(j)), Medicaid (42 U.S.C. § 1396a; 138% FPL), and Safety Net Assistance (NY SSL §§ 157–165) independently with near-state autonomy. Separate from NY state OTDA. NycRulesEngine activated Task #6997.'
+    WHERE code = 'nyc'
+      AND is_active = false
+  `);
+
+  const rowCount = (result as { rowCount?: number }).rowCount ?? 0;
+
+  if (rowCount === 0) {
+    logger.info('[activateNycJurisdiction] NYC row already active — no-op.');
+  } else {
+    logger.info(
+      '[activateNycJurisdiction] NYC jurisdiction activated (1 row updated).',
+    );
+  }
+}

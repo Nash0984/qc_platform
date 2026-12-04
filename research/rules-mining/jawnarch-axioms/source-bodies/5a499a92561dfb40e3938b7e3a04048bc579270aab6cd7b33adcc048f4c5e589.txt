@@ -1,0 +1,241 @@
+import { sql } from 'drizzle-orm';
+import {
+  index,
+  uniqueIndex,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  boolean,
+  smallint,
+} from 'drizzle-orm/pg-core';
+import {
+  lepStatusEnum,
+  languageSourceEnum,
+  preferredContactChannelEnum,
+  roleEnum,
+} from '../schema/enums';
+
+// Session storage table.
+// (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
+// aal: NIST 800-63B authenticator assurance level (1=password, 2=TOTP, 3=WebAuthn FIDO2).
+export const sessions = pgTable(
+  'sessions',
+  {
+    sid: varchar('sid').primaryKey(),
+    sess: jsonb('sess').notNull(),
+    expire: timestamp('expire').notNull(),
+    aal: smallint('aal').notNull().default(1),
+  },
+  (table) => [index('IDX_session_expire').on(table.expire)],
+);
+
+// User storage table with RBAC support.
+// (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
+export const users = pgTable(
+  'users',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    username: text('username').notNull(),
+    password: text('password').notNull().default(''),
+    email: text('email'),
+    fullName: text('full_name'),
+    firstName: varchar('first_name'),
+    lastName: varchar('last_name'),
+    profileImageUrl: varchar('profile_image_url'),
+    phoneNumber: text('phone'),
+    role: roleEnum('role').notNull().default('applicant'),
+    isActive: boolean('is_active').notNull().default(true),
+    tenantId: varchar('tenant_id'),
+    countyId: varchar('county_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    lastLogin: timestamp('last_login'),
+    failedLoginAttempts: text('failed_login_attempts'),
+    lockedUntil: timestamp('locked_until'),
+    passwordChangedAt: timestamp('password_changed_at'),
+    mfaEnabled: boolean('mfa_enabled').notNull().default(false),
+    mfaSecret: text('mfa_secret'),
+    mfaBackupCodes: jsonb('mfa_backup_codes'),
+    mfaEnrolledAt: timestamp('mfa_enrolled_at'),
+    mfaMethod: text('mfa_method'),
+    globalMpiId: varchar('global_mpi_id', { length: 36 }),
+    deletedAt: timestamp('deleted_at'),
+    officeCode: varchar('office_code', { length: 50 }),
+    preferences: jsonb('preferences'),
+    dhsEmployeeId: text('dhs_employee_id'),
+    officeLocation: text('office_location'),
+    taxslayerRole: text('taxslayer_role'),
+    vitaCertificationLevel: varchar('vita_certification_level', { length: 50 }),
+    vitaCertificationExpiry: timestamp('vita_certification_expiry'),
+    vitaCertificationDate: timestamp('vita_certification_date'),
+    vitaCertificationNumber: varchar('vita_certification_number', {
+      length: 100,
+    }),
+    navigatorCertificationExpiry: timestamp('navigator_certification_expiry'),
+    retentionCategory: text('retention_category'),
+    retentionUntil: timestamp('retention_until'),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    userType: varchar('user_type', { length: 50 })
+      .notNull()
+      .default('standard'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .notNull()
+      .default(false),
+    deletionApprovedBy: varchar('deletion_approved_by'),
+    deletionApprovedAt: timestamp('deletion_approved_at'),
+    legalHold: boolean('legal_hold').default(false),
+    filedAt: timestamp('filed_at'),
+    submittedAt: timestamp('submitted_at'),
+    serviceDate: timestamp('service_date'),
+    passwordResetToken: text('password_reset_token'),
+    passwordResetExpiry: timestamp('password_reset_expiry'),
+    // ── QC / Eligibility Certifications (FNS 7 CFR § 275.11) ──────────────────
+    // Per-person designation flags grantable by admins above supervisor level,
+    // independent of base role.  Allows agencies to comply with FNS QC staffing
+    // requirements without elevating every staff member's role.
+    qcCertified: boolean('qc_certified').notNull().default(false),
+    eligibilityCertified: boolean('eligibility_certified')
+      .notNull()
+      .default(false),
+    // ── Language & Access Profile (ACA § 1557, Title VI, HHS MPI Domain 2) ──
+    // BCP-47 / RFC 5646 primary language code (e.g. 'en', 'es', 'zh').
+    primaryLanguageCode: varchar('primary_language_code', { length: 10 }),
+    // Limited English Proficiency status per HHS OCR guidance.
+    lepStatus: lepStatusEnum('lep_status'),
+    // Whether interpreter services are needed for spoken communication.
+    interpretationNeeded: boolean('interpretation_needed'),
+    // Whether translated written documents are needed.
+    translationNeeded: boolean('translation_needed'),
+    // Client's preferred contact channel for notices and outreach.
+    preferredContactChannel: preferredContactChannelEnum(
+      'preferred_contact_channel',
+    ),
+    // Source authority that established the language preference.
+    languageSource: languageSourceEnum('language_source'),
+  },
+  (table) => [uniqueIndex('users_username_unique').on(table.username)],
+);
+
+/** Product-local human authority. This is intentionally separate from users.role. */
+export const jawnQcAssignments = pgTable(
+  'jawn_qc_assignments',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id),
+    productId: varchar('product_id', { length: 64 })
+      .notNull()
+      .default('jawn_qc'),
+    role: varchar('role', { length: 32 }).notNull(),
+    tenantId: varchar('tenant_id').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    expiresAt: timestamp('expires_at'),
+    createdBy: varchar('created_by'),
+    revokedAt: timestamp('revoked_at'),
+    recoveryRequired: boolean('recovery_required').notNull().default(false),
+    recoveryStartedAt: timestamp('recovery_started_at'),
+    recoveryPasswordResetAt: timestamp('recovery_password_reset_at'),
+    recoveryMfaVerifiedAt: timestamp('recovery_mfa_verified_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('jawn_qc_assignments_user_idx').on(table.userId),
+    index('jawn_qc_assignments_product_tenant_idx').on(
+      table.productId,
+      table.tenantId,
+    ),
+  ],
+);
+
+/** Tenant-scoped JAWN IEE roles; deliberately independent of users.role. */
+export const jawnIeeUserAssignments = pgTable(
+  'jawn_iee_user_assignments',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id),
+    productId: varchar('product_id', { length: 64 })
+      .notNull()
+      .default('jawn_iee'),
+    tenantId: varchar('tenant_id').notNull(),
+    role: varchar('role', { length: 64 }).notNull(),
+    status: varchar('status', { length: 16 }).notNull().default('active'),
+    requiredAal: smallint('required_aal').notNull().default(1),
+    assignmentSource: varchar('assignment_source', { length: 32 }).notNull(),
+    assignedBy: varchar('assigned_by'),
+    reason: text('reason'),
+    evidence: jsonb('evidence').notNull().default(sql`'{}'::jsonb`),
+    revokedAt: timestamp('revoked_at'),
+    revokedBy: varchar('revoked_by'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('jawn_iee_user_assignments_tenant_status_idx').on(
+      table.tenantId,
+      table.status,
+    ),
+    index('jawn_iee_user_assignments_user_idx').on(table.userId),
+    uniqueIndex('jawn_iee_user_assignments_one_active_user_uidx')
+      .on(table.userId, table.productId)
+      .where(sql`${table.status} = 'active'`),
+  ],
+);
+
+export const jawnQcIdentityLifecycleAudit = pgTable(
+  'jawn_qc_identity_lifecycle_audit',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    action: varchar('action', { length: 64 }).notNull(),
+    subjectId: varchar('subject_id').notNull(),
+    actorId: varchar('actor_id').notNull(),
+    productId: varchar('product_id', { length: 64 })
+      .notNull()
+      .default('jawn_qc'),
+    beforeState: jsonb('before_state'),
+    afterState: jsonb('after_state'),
+    metadata: jsonb('metadata').notNull().default({}),
+    occurredAt: timestamp('occurred_at').notNull().defaultNow(),
+  },
+);
+
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+
+/**
+ * AuthUser — session-scoped identity record attached to req.user.
+ *
+ * `jurisdictionCode` is an optional convenience field populated from
+ * TenantContext (req.tenant.tenant.jurisdictionCode) by detectTenantContext.
+ * It is NOT a User DB column — it is a transient annotation added at
+ * request time when tenant middleware runs.
+ *
+ * Route handlers SHOULD prefer reading directly from the tenant context:
+ *   req.tenant?.tenant?.jurisdictionCode ?? 'us'
+ *
+ * `req.user.jurisdictionCode` is available as a shorthand but may be undefined
+ * in single-instance deployments where no tenant is seeded.
+ * Never write: Reflect.get(user, 'jurisdictionCode') — use the typed field.
+ */
+export interface AuthUser extends User {
+  mfaVerified?: boolean;
+  sessionAal?: number;
+  isImpersonating?: boolean;
+  originalRole?: string;
+  /** Jurisdiction code surfaced from TenantContext at request time (GAP-016).
+   *  Populated by detectTenantContext; absent in un-tenanted requests. */
+  jurisdictionCode?: string;
+}

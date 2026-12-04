@@ -1,0 +1,316 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+} from '../jurisdictionRulesEngines.shared';
+
+export class HawaiiRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    const snapData = await loadSNAPDataBundle(
+      'HI',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+      input.asOfDate,
+    );
+    breakdown.push(`Hawaii SNAP Eligibility`);
+
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('HI');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+    breakdown.push(
+      `Gross income limit (200% FPL BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 200% FPL BBCE limit`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses)
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      shelterDeduction = Math.min(
+        Math.max(0, input.shelterCosts - Math.floor(incomeAfterDeductions / 2)),
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap,
+      );
+    }
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible)
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment -
+          Math.floor(netIncome * snapData.netIncomeAllotmentRate),
+      );
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'HI',
+      stateProgramName: 'Hawaii SNAP',
+      monthlyBenefit,
+      reason: isEligible ? 'Eligible for Hawaii SNAP' : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'HAR § 17-671-4',
+          title: 'Hawaii SNAP',
+          description:
+            '200% FPL BBCE; Hawaii FPL thresholds higher (48 U.S.C. § 1469a); resource test waived',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Hawaii FAM (TANF) Eligibility`);
+
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'HI',
+      input.householdSize,
+    );
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('HI');
+    const incomeLimit =
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100;
+    breakdown.push(
+      `Income limit (~45% FPL HI-adjusted): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ~45% FPL FAM limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`Hawaii FAM requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible = incomePassed && hasChildren;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('HI'); // DB-driven, ADR-010; 45 CFR § 260.30
+      monthlyBenefit = Math.max(
+        0,
+        maxBenefit -
+          Math.max(
+            0,
+            input.grossMonthlyIncome -
+              Math.floor(input.earnedIncome * (eidGrossPct / 100)),
+          ),
+      );
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'HI',
+      stateProgramName: 'Hawaii FAM',
+      monthlyBenefit,
+      reason: isEligible ? 'Eligible for Hawaii FAM' : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'HRS § 346-53; HAR § 17-641',
+          title: 'Hawaii FAM (TANF)',
+          description:
+            '~45% FPL income limit (HI-adjusted); 60-month federal lifetime limit',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Hawaii Med-QUEST (Medicaid) Eligibility`);
+
+    let incomeLimit: number;
+    let category: string;
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('HI'),
+        )) * 100;
+      category = 'Pregnant Women (191% FPL)';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('HI'),
+        )) * 100;
+      category = 'Children (317% FPL — CHIP)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('HI'),
+        )) * 100;
+      category = 'Adults (138% FPL — ACA expansion, Quest Integration)';
+    }
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`Category: ${category}`);
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'HI',
+      stateProgramName: 'Hawaii Med-QUEST',
+      reason: incomePassed
+        ? `Eligible for Hawaii Med-QUEST (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'HRS § 346-59.1',
+          title: 'Hawaii Med-QUEST (Medicaid)',
+          description:
+            '138% FPL ACA expansion (Quest Integration); 317% children (CHIP); 191% pregnant',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'HI' });
+  }
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'HI' });
+  }
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'HI' });
+  }
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'HI' });
+  }
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateLIHEAPEligibility({ ...input, jurisdictionCode: 'HI' });
+  }
+}
+
+// ─── RHODE ISLAND ──────────────────────────────────────────────────────────
+// RI — Rhode Island EOHHS. TANF (FIP): 48-month state limit (R.I. Gen. Laws § 40-5.2-12).
+// SNAP: BBCE at 185% FPL (R.I. Gen. Laws § 40-6-8). Medicaid: ACA expansion 138% FPL.
+export const hawaiiRulesEngine = new HawaiiRulesEngine();

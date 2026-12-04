@@ -1,0 +1,696 @@
+/**
+ * Tax Credit Calculator Service
+ * ==============================
+ *
+ * DB-backed EITC / CTC / AOC computation replacing the retired FY2025_CONFIG
+ * hardcoded constants in hybridGateway/taxCredits.ts (Task #149).
+ *
+ * Design:
+ *  - Zero imports from gateway implementation — only type-only imports
+ *    from hybridGateway/types to avoid circular dependency.
+ *  - All monetary DB fields treated as integer cents per JAWN Integer-Cents Mandate.
+ *  - fetchCreditParams() provides a single DB round-trip for the screener loop.
+ *  - calculateCredit() provides DB-backed credit calculation for the hybrid gateway.
+ *
+ * Statutory references:
+ *  - EITC: 26 USC § 32; 26 CFR § 1.32-2
+ *  - CTC:  26 USC § 24; IRC Schedule 8812
+ *  - AOC:  26 USC § 25A(a)(1) and § 25A(d)
+ *
+ * IRS Publication 1075 — FTI Safeguards apply to all credit calculations.
+ */
+
+import { db } from '../../api/db';
+import { eitcTables, ctcRules, educationCreditConfig } from '../../integrations/state/schema/taxVita.schema';
+import { eq, and } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import type {
+  TaxCreditFactsInput,
+  RuleViolation,
+} from '../../engine/hybrid/hybridGateway/types';
+import type { ScreenerCreditParams } from '../../shared/types/taxcredits';
+
+type CreditResult = {
+  isEligible: boolean;
+  creditAmount: number;
+  phaseOutApplied: boolean;
+  phaseOutAmount: number;
+  violations: RuleViolation[];
+  failedPredicates: string[];
+};
+
+class TaxCreditCalculatorService {
+  async calculateCredit(
+    creditType: string,
+    taxFacts: TaxCreditFactsInput,
+  ): Promise<CreditResult> {
+    const violations: RuleViolation[] = [];
+    const failedPredicates: string[] = [];
+
+    switch (creditType.toLowerCase()) {
+      case 'eitc':
+        return this._calculateEITC(taxFacts, violations, failedPredicates);
+      case 'ctc':
+        return this._calculateCTC(taxFacts, violations, failedPredicates);
+      case 'aoc':
+        return this._calculateAOC(taxFacts, violations, failedPredicates);
+      default:
+        violations.push({
+          ruleId: 'unknown_credit_type',
+          ruleName: 'Credit Type Validation',
+          eligibilityDomain: 'tax',
+          statutoryCitation: 'N/A',
+          predicatesFailed: ['creditType'],
+          explanation: `Unknown credit type: ${creditType}`,
+        });
+        return {
+          isEligible: false,
+          creditAmount: 0,
+          phaseOutApplied: false,
+          phaseOutAmount: 0,
+          violations,
+          failedPredicates,
+        };
+    }
+  }
+
+  /**
+   * Fetch EITC and CTC screener parameters in a single parallelized DB round-trip.
+   * All three queries are dispatched concurrently via Promise.all() — effectively
+   * one logical round-trip from the caller's perspective.
+   * Call once before iterating a caseload and pass the result to calculateAllBenefits().
+   */
+  async fetchCreditParams(taxYear: number): Promise<ScreenerCreditParams> {
+    let eitcRows: Array<{
+      qualifyingChildren: number | null;
+      maxCredit: number | null;
+      completedPhaseOut: number | null;
+      maxEarnedIncome: number | null;
+    }>;
+    let ctcSingleRows: Array<{
+      maxCreditPerChild: number | null;
+      phaseOutThreshold: number | null;
+      phaseOutRate: number | null;
+    }>;
+    let ctcJointRows: Array<{ phaseOutThreshold: number | null }>;
+
+    try {
+      [eitcRows, ctcSingleRows, ctcJointRows] = await Promise.all([
+        db
+          .select({
+            qualifyingChildren: eitcTables.qualifyingChildren,
+            maxCredit: eitcTables.maxCredit,
+            completedPhaseOut: eitcTables.completedPhaseOut,
+            maxEarnedIncome: eitcTables.maxEarnedIncome,
+          })
+          .from(eitcTables)
+          .where(
+            and(
+              eq(eitcTables.taxYear, taxYear),
+              eq(eitcTables.filingStatus, 'single'),
+              eq(eitcTables.isActive, true),
+            ),
+          ),
+        db
+          .select({
+            maxCreditPerChild: ctcRules.maxCreditPerChild,
+            phaseOutThreshold: ctcRules.phaseOutThreshold,
+            phaseOutRate: ctcRules.phaseOutRate,
+          })
+          .from(ctcRules)
+          .where(
+            and(
+              eq(ctcRules.taxYear, taxYear),
+              eq(ctcRules.filingStatus, 'single'),
+            ),
+          )
+          .limit(1),
+        db
+          .select({ phaseOutThreshold: ctcRules.phaseOutThreshold })
+          .from(ctcRules)
+          .where(
+            and(
+              eq(ctcRules.taxYear, taxYear),
+              eq(ctcRules.filingStatus, 'married_joint'),
+            ),
+          )
+          .limit(1),
+      ]);
+    } catch (error) {
+      throw new Error(
+        `DATABASE_UNAVAILABLE: Credit screener params lookup failed — manualReviewRequired. ` +
+          `Cause: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    if (eitcRows.length === 0) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No EITC screener params found for taxYear=${taxYear} — manualReviewRequired. ` +
+          `Seed eitc_tables table. (26 CFR § 1.32-2)`,
+      );
+    }
+
+    const ctcSingleRow = ctcSingleRows[0] ?? null;
+    const ctcJointRow = ctcJointRows[0] ?? null;
+
+    if (!ctcSingleRow) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No CTC screener params found for taxYear=${taxYear} — manualReviewRequired. ` +
+          `Seed ctc_rules table. (26 USC § 24)`,
+      );
+    }
+
+    const maxCredits: Record<number, number> = {};
+    const incomeLimits: Record<number, number> = {};
+    for (const row of eitcRows) {
+      const n = row.qualifyingChildren ?? 0;
+      const credit = row.maxCredit;
+      const incomeLimit = row.completedPhaseOut ?? row.maxEarnedIncome;
+      if (credit === null || credit === undefined) {
+        throw new Error(
+          `DATABASE_CONFIG_ERROR: eitc_tables.maxCredit is null for taxYear=${taxYear} ` +
+            `children=${n} — manualReviewRequired. (26 CFR § 1.32-2)`,
+        );
+      }
+      if (incomeLimit === null || incomeLimit === undefined) {
+        throw new Error(
+          `DATABASE_CONFIG_ERROR: eitc_tables income limit columns are null for taxYear=${taxYear} ` +
+            `children=${n} — manualReviewRequired. (26 CFR § 1.32-2)`,
+        );
+      }
+      maxCredits[n] = Math.round(credit / 100);
+      incomeLimits[n] = Math.round(incomeLimit / 100);
+    }
+
+    if (
+      ctcSingleRow.maxCreditPerChild === null ||
+      ctcSingleRow.maxCreditPerChild === undefined
+    ) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: ctc_rules.maxCreditPerChild is null for taxYear=${taxYear} ` +
+          `— manualReviewRequired. (26 USC § 24)`,
+      );
+    }
+    if (
+      ctcSingleRow.phaseOutThreshold === null ||
+      ctcSingleRow.phaseOutThreshold === undefined
+    ) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: ctc_rules.phaseOutThreshold is null for taxYear=${taxYear} ` +
+          `— manualReviewRequired. (26 USC § 24)`,
+      );
+    }
+    if (
+      ctcSingleRow.phaseOutRate === null ||
+      ctcSingleRow.phaseOutRate === undefined
+    ) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: ctc_rules.phaseOutRate is null for taxYear=${taxYear} ` +
+          `— manualReviewRequired. Seed ctc_rules.phase_out_rate. (26 USC § 24(b)(2))`,
+      );
+    }
+
+    logger.debug('[TaxCreditCalculator] fetchCreditParams complete', {
+      taxYear,
+    });
+
+    return {
+      eitc: { maxCredits, incomeLimits },
+      ctc: {
+        amountPerChild: Math.round(ctcSingleRow.maxCreditPerChild / 100),
+        phaseoutStartSingle: Math.round(ctcSingleRow.phaseOutThreshold / 100),
+        phaseoutStartJoint: Math.round(
+          (ctcJointRow?.phaseOutThreshold ?? ctcSingleRow.phaseOutThreshold) /
+            100,
+        ),
+        phaseoutRate: ctcSingleRow.phaseOutRate,
+      },
+    };
+  }
+
+  private async _calculateEITC(
+    taxFacts: TaxCreditFactsInput,
+    violations: RuleViolation[],
+    failedPredicates: string[],
+  ): Promise<CreditResult> {
+    if (taxFacts.itin_only) {
+      violations.push({
+        ruleId: 'eitc_ssn_requirement',
+        ruleName: 'EITC SSN Requirement',
+        eligibilityDomain: 'tax_eitc',
+        statutoryCitation: '26 USC § 32(c)(1)(E)',
+        predicatesFailed: ['valid_ssn'],
+        explanation: 'EITC requires valid Social Security Number (not ITIN)',
+      });
+      failedPredicates.push('valid_ssn');
+      return {
+        isEligible: false,
+        creditAmount: 0,
+        phaseOutApplied: false,
+        phaseOutAmount: 0,
+        violations,
+        failedPredicates,
+      };
+    }
+
+    if (taxFacts.filingStatus === 'married_separate') {
+      violations.push({
+        ruleId: 'eitc_filing_status',
+        ruleName: 'EITC Filing Status Requirement',
+        eligibilityDomain: 'tax_eitc',
+        statutoryCitation: '26 USC § 32(d)',
+        predicatesFailed: ['valid_filing_status'],
+        explanation: 'Married Filing Separately cannot claim EITC',
+      });
+      failedPredicates.push('valid_filing_status');
+      return {
+        isEligible: false,
+        creditAmount: 0,
+        phaseOutApplied: false,
+        phaseOutAmount: 0,
+        violations,
+        failedPredicates,
+      };
+    }
+
+    const childIndex = Math.min(taxFacts.numberOfQualifyingChildren, 3);
+
+    let eitcRow: {
+      maxCredit: number | null;
+      investmentIncomeLimit: number | null;
+      phaseoutStartSingle: number | null;
+      phaseoutStartMarried: number | null;
+    } | null = null;
+
+    try {
+      const rows = await db
+        .select({
+          maxCredit: eitcTables.maxCredit,
+          investmentIncomeLimit: eitcTables.investmentIncomeLimit,
+          phaseoutStartSingle: eitcTables.phaseoutStartSingle,
+          phaseoutStartMarried: eitcTables.phaseoutStartMarried,
+        })
+        .from(eitcTables)
+        .where(
+          and(
+            eq(eitcTables.taxYear, taxFacts.taxYear),
+            eq(eitcTables.filingStatus, taxFacts.filingStatus),
+            eq(eitcTables.qualifyingChildren, childIndex),
+            eq(eitcTables.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      eitcRow = rows[0] ?? null;
+
+      if (!eitcRow) {
+        const fallback = await db
+          .select({
+            maxCredit: eitcTables.maxCredit,
+            investmentIncomeLimit: eitcTables.investmentIncomeLimit,
+            phaseoutStartSingle: eitcTables.phaseoutStartSingle,
+            phaseoutStartMarried: eitcTables.phaseoutStartMarried,
+          })
+          .from(eitcTables)
+          .where(
+            and(
+              eq(eitcTables.taxYear, taxFacts.taxYear),
+              eq(eitcTables.filingStatus, 'single'),
+              eq(eitcTables.qualifyingChildren, childIndex),
+              eq(eitcTables.isActive, true),
+            ),
+          )
+          .limit(1);
+        eitcRow = fallback[0] ?? null;
+      }
+    } catch (error) {
+      throw new Error(
+        `DATABASE_UNAVAILABLE: EITC credit config lookup failed — manualReviewRequired. ` +
+          `Cause: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    if (!eitcRow) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No EITC config for taxYear=${taxFacts.taxYear} ` +
+          `filingStatus=${taxFacts.filingStatus} children=${childIndex} — manualReviewRequired. ` +
+          `Seed eitc_tables. (26 CFR § 1.32-2)`,
+      );
+    }
+
+    if (
+      eitcRow.investmentIncomeLimit === null ||
+      eitcRow.investmentIncomeLimit === undefined
+    ) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: eitc_tables.investmentIncomeLimit is null for taxYear=${taxFacts.taxYear} ` +
+          `filingStatus=${taxFacts.filingStatus} children=${childIndex} — manualReviewRequired. (26 USC § 32(i))`,
+      );
+    }
+    const investmentIncomeLimit = eitcRow.investmentIncomeLimit;
+    if (
+      taxFacts.investmentIncomeCents != null &&
+      taxFacts.investmentIncomeCents > investmentIncomeLimit
+    ) {
+      violations.push({
+        ruleId: 'eitc_investment_income',
+        ruleName: 'EITC Investment Income Limit',
+        eligibilityDomain: 'tax_eitc',
+        statutoryCitation: '26 USC § 32(i)',
+        predicatesFailed: ['investment_income_under_limit'],
+        explanation:
+          `Investment income $${(taxFacts.investmentIncomeCents / 100).toFixed(2)} ` +
+          `exceeds $${(investmentIncomeLimit / 100).toFixed(2)} limit`,
+      });
+      failedPredicates.push('investment_income_under_limit');
+      return {
+        isEligible: false,
+        creditAmount: 0,
+        phaseOutApplied: false,
+        phaseOutAmount: 0,
+        violations,
+        failedPredicates,
+      };
+    }
+
+    if (eitcRow.maxCredit === null || eitcRow.maxCredit === undefined) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: eitc_tables.maxCredit is null for taxYear=${taxFacts.taxYear} ` +
+          `filingStatus=${taxFacts.filingStatus} children=${childIndex} — manualReviewRequired. (26 CFR § 1.32-2)`,
+      );
+    }
+    const phaseOutStartSingle = eitcRow.phaseoutStartSingle;
+    if (phaseOutStartSingle === null || phaseOutStartSingle === undefined) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: eitc_tables.phaseoutStartSingle is null for taxYear=${taxFacts.taxYear} ` +
+          `filingStatus=${taxFacts.filingStatus} children=${childIndex} — manualReviewRequired. (26 CFR § 1.32-2)`,
+      );
+    }
+    const maxCredit = eitcRow.maxCredit;
+    const isJoint = taxFacts.filingStatus === 'married_joint';
+    const phaseOutStart = isJoint
+      ? (eitcRow.phaseoutStartMarried ?? phaseOutStartSingle)
+      : phaseOutStartSingle;
+
+    const phaseOutRate =
+      childIndex === 0 ? 0.0765 : childIndex === 1 ? 0.1598 : 0.2106;
+
+    let creditAmount = maxCredit;
+    let phaseOutApplied = false;
+    let phaseOutAmount = 0;
+
+    if (taxFacts.adjustedGrossIncomeCents > phaseOutStart) {
+      phaseOutAmount = Math.floor(
+        (taxFacts.adjustedGrossIncomeCents - phaseOutStart) * phaseOutRate,
+      );
+      creditAmount = Math.max(0, maxCredit - phaseOutAmount);
+      phaseOutApplied = phaseOutAmount > 0;
+    }
+
+    return {
+      isEligible: creditAmount > 0,
+      creditAmount,
+      phaseOutApplied,
+      phaseOutAmount,
+      violations,
+      failedPredicates,
+    };
+  }
+
+  private async _calculateCTC(
+    taxFacts: TaxCreditFactsInput,
+    violations: RuleViolation[],
+    failedPredicates: string[],
+  ): Promise<CreditResult> {
+    if (taxFacts.numberOfQualifyingChildren === 0) {
+      return {
+        isEligible: false,
+        creditAmount: 0,
+        phaseOutApplied: false,
+        phaseOutAmount: 0,
+        violations,
+        failedPredicates,
+      };
+    }
+
+    let ctcRow: {
+      maxCreditPerChild: number | null;
+      phaseOutThreshold: number | null;
+      phaseOutRate: number | null;
+    } | null = null;
+    try {
+      const rows = await db
+        .select({
+          maxCreditPerChild: ctcRules.maxCreditPerChild,
+          phaseOutThreshold: ctcRules.phaseOutThreshold,
+          phaseOutRate: ctcRules.phaseOutRate,
+        })
+        .from(ctcRules)
+        .where(
+          and(
+            eq(ctcRules.taxYear, taxFacts.taxYear),
+            eq(ctcRules.filingStatus, taxFacts.filingStatus),
+          ),
+        )
+        .limit(1);
+
+      ctcRow = rows[0] ?? null;
+
+      if (!ctcRow) {
+        const fallback = await db
+          .select({
+            maxCreditPerChild: ctcRules.maxCreditPerChild,
+            phaseOutThreshold: ctcRules.phaseOutThreshold,
+            phaseOutRate: ctcRules.phaseOutRate,
+          })
+          .from(ctcRules)
+          .where(
+            and(
+              eq(ctcRules.taxYear, taxFacts.taxYear),
+              eq(ctcRules.filingStatus, 'single'),
+            ),
+          )
+          .limit(1);
+        ctcRow = fallback[0] ?? null;
+      }
+    } catch (error) {
+      throw new Error(
+        `DATABASE_UNAVAILABLE: CTC credit config lookup failed — manualReviewRequired. ` +
+          `Cause: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    if (!ctcRow) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No CTC config for taxYear=${taxFacts.taxYear} ` +
+          `filingStatus=${taxFacts.filingStatus} — manualReviewRequired. ` +
+          `Seed ctc_rules. (26 USC § 24)`,
+      );
+    }
+
+    if (
+      ctcRow.maxCreditPerChild === null ||
+      ctcRow.maxCreditPerChild === undefined
+    ) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: ctc_rules.maxCreditPerChild is null for taxYear=${taxFacts.taxYear} ` +
+          `filingStatus=${taxFacts.filingStatus} — manualReviewRequired. (26 USC § 24)`,
+      );
+    }
+    if (
+      ctcRow.phaseOutThreshold === null ||
+      ctcRow.phaseOutThreshold === undefined
+    ) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: ctc_rules.phaseOutThreshold is null for taxYear=${taxFacts.taxYear} ` +
+          `filingStatus=${taxFacts.filingStatus} — manualReviewRequired. (26 USC § 24)`,
+      );
+    }
+    if (ctcRow.phaseOutRate === null || ctcRow.phaseOutRate === undefined) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: ctc_rules.phaseOutRate is null for taxYear=${taxFacts.taxYear} ` +
+          `filingStatus=${taxFacts.filingStatus} — manualReviewRequired. ` +
+          `Seed ctc_rules.phase_out_rate. (26 USC § 24(b)(2))`,
+      );
+    }
+    const CTC_PER_CHILD = ctcRow.maxCreditPerChild;
+    const phaseOutStart = ctcRow.phaseOutThreshold;
+    // phaseOutRate from DB is dollars per $1,000 income above threshold (IRC § 24(b)(2))
+    // Stored as a real in DB (e.g. 50.0 = $50 per $1,000); converted to cents for int-cent arithmetic
+    const PHASE_OUT_RATE_CENTS = Math.round(ctcRow.phaseOutRate * 100);
+
+    const maxCredit = taxFacts.numberOfQualifyingChildren * CTC_PER_CHILD;
+    let creditAmount = maxCredit;
+    let phaseOutApplied = false;
+    let phaseOutAmount = 0;
+
+    if (taxFacts.adjustedGrossIncomeCents > phaseOutStart) {
+      const excess = taxFacts.adjustedGrossIncomeCents - phaseOutStart;
+      phaseOutAmount = Math.floor(excess / 100000) * PHASE_OUT_RATE_CENTS;
+      creditAmount = Math.max(0, maxCredit - phaseOutAmount);
+      phaseOutApplied = phaseOutAmount > 0;
+    }
+
+    return {
+      isEligible: creditAmount > 0,
+      creditAmount,
+      phaseOutApplied,
+      phaseOutAmount,
+      violations,
+      failedPredicates,
+    };
+  }
+
+  private async _calculateAOC(
+    taxFacts: TaxCreditFactsInput,
+    violations: RuleViolation[],
+    failedPredicates: string[],
+  ): Promise<CreditResult> {
+    if (taxFacts.filingStatus === 'married_separate') {
+      violations.push({
+        ruleId: 'aoc_filing_status',
+        ruleName: 'AOC Filing Status Requirement',
+        eligibilityDomain: 'tax_aoc',
+        statutoryCitation: '26 USC § 25A(g)(6)',
+        predicatesFailed: ['valid_filing_status'],
+        explanation:
+          'Married Filing Separately cannot claim American Opportunity Credit',
+      });
+      failedPredicates.push('valid_filing_status');
+      return {
+        isEligible: false,
+        creditAmount: 0,
+        phaseOutApplied: false,
+        phaseOutAmount: 0,
+        violations,
+        failedPredicates,
+      };
+    }
+
+    if (
+      !taxFacts.qualifiedEducationExpensesCents ||
+      taxFacts.qualifiedEducationExpensesCents === 0
+    ) {
+      return {
+        isEligible: false,
+        creditAmount: 0,
+        phaseOutApplied: false,
+        phaseOutAmount: 0,
+        violations,
+        failedPredicates,
+      };
+    }
+
+    let aocRow: {
+      maxCredit: number;
+      phaseOutStartSingle: number;
+      phaseOutEndSingle: number;
+      phaseOutStartMfj: number;
+      phaseOutEndMfj: number;
+    } | null = null;
+
+    try {
+      const rows = await db
+        .select({
+          maxCredit: educationCreditConfig.maxCredit,
+          phaseOutStartSingle: educationCreditConfig.phaseOutStartSingle,
+          phaseOutEndSingle: educationCreditConfig.phaseOutEndSingle,
+          phaseOutStartMfj: educationCreditConfig.phaseOutStartMfj,
+          phaseOutEndMfj: educationCreditConfig.phaseOutEndMfj,
+        })
+        .from(educationCreditConfig)
+        .where(
+          and(
+            eq(educationCreditConfig.taxYear, taxFacts.taxYear),
+            eq(educationCreditConfig.creditType, 'AOC'),
+            eq(educationCreditConfig.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      aocRow = rows[0] ?? null;
+    } catch (error) {
+      throw new Error(
+        `DATABASE_UNAVAILABLE: AOC credit config lookup failed — manualReviewRequired. ` +
+          `Cause: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    if (!aocRow) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No AOC config for taxYear=${taxFacts.taxYear} — manualReviewRequired. ` +
+          `Seed education_credit_config table. (26 USC § 25A)`,
+      );
+    }
+
+    const MAX_AOC = aocRow.maxCredit;
+    const PHASE_OUT_START_SINGLE = aocRow.phaseOutStartSingle;
+    const PHASE_OUT_START_JOINT = aocRow.phaseOutStartMfj;
+    const PHASE_OUT_RANGE_SINGLE =
+      aocRow.phaseOutEndSingle - aocRow.phaseOutStartSingle;
+    const PHASE_OUT_RANGE_JOINT =
+      aocRow.phaseOutEndMfj - aocRow.phaseOutStartMfj;
+
+    const PHASE_OUT_START: Record<string, number> = {
+      single: PHASE_OUT_START_SINGLE,
+      head_of_household: PHASE_OUT_START_SINGLE,
+      married_joint: PHASE_OUT_START_JOINT,
+      married_separate: 0,
+      qualifying_widow: PHASE_OUT_START_SINGLE,
+    };
+    const PHASE_OUT_RANGE: Record<string, number> = {
+      single: PHASE_OUT_RANGE_SINGLE,
+      head_of_household: PHASE_OUT_RANGE_SINGLE,
+      married_joint: PHASE_OUT_RANGE_JOINT,
+      married_separate: 0,
+      qualifying_widow: PHASE_OUT_RANGE_SINGLE,
+    };
+
+    const students = taxFacts.numberOfStudents || 1;
+    const maxCredit = students * MAX_AOC;
+
+    const perStudentExpenses =
+      taxFacts.qualifiedEducationExpensesCents / students;
+    const FIRST_TIER_CENTS = 200000;
+    const SECOND_TIER_CAP_CENTS = 200000;
+    const perStudentCredit =
+      Math.min(FIRST_TIER_CENTS, perStudentExpenses) +
+      Math.min(
+        SECOND_TIER_CAP_CENTS * 0.25,
+        Math.max(0, perStudentExpenses - FIRST_TIER_CENTS) * 0.25,
+      );
+    let creditAmount = perStudentCredit * students;
+
+    const phaseOutStart =
+      PHASE_OUT_START[taxFacts.filingStatus] ?? PHASE_OUT_START_SINGLE;
+    const phaseOutRange =
+      PHASE_OUT_RANGE[taxFacts.filingStatus] ?? PHASE_OUT_RANGE_SINGLE;
+    let phaseOutApplied = false;
+    let phaseOutAmount = 0;
+
+    if (taxFacts.adjustedGrossIncomeCents > phaseOutStart) {
+      const phaseOutEnd = phaseOutStart + phaseOutRange;
+      if (taxFacts.adjustedGrossIncomeCents >= phaseOutEnd) {
+        phaseOutAmount = creditAmount;
+        creditAmount = 0;
+      } else {
+        const ratio =
+          (phaseOutEnd - taxFacts.adjustedGrossIncomeCents) / phaseOutRange;
+        phaseOutAmount = Math.floor(creditAmount * (1 - ratio));
+        creditAmount = Math.floor(creditAmount * ratio);
+      }
+      phaseOutApplied = true;
+    }
+
+    return {
+      isEligible: creditAmount > 0,
+      creditAmount: Math.min(creditAmount, maxCredit),
+      phaseOutApplied,
+      phaseOutAmount,
+      violations,
+      failedPredicates,
+    };
+  }
+}
+
+export const taxCreditCalculatorService = new TaxCreditCalculatorService();

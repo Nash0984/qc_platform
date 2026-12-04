@@ -1,0 +1,103 @@
+// @adr ADR-024
+/**
+ * BC-01 CaseManagement — Application Progress Service
+ *
+ * Manages draft application progress persistence (save/resume/delete).
+ * Supports multi-program form state for the public-facing application wizard.
+ *
+ * 42 CFR § 435.907 — Application must be available and accepted in multiple modes.
+ */
+import { db } from '../../api/db';
+import type { ProgramCode } from '../../shared/schema/programs';
+import { applicationProgress } from '../../users/auth/schema/tenancy.schema';
+import { eq, and } from 'drizzle-orm';
+
+export type ApplicationProgress = typeof applicationProgress.$inferSelect;
+
+class ApplicationProgressService {
+  async upsert(params: {
+    applicationId: string;
+    programCode: ProgramCode;
+    currentStep?: number;
+    totalSteps?: number;
+    formData?: Record<string, unknown>;
+    language?: string;
+    countyCode?: string;
+    userId?: string | null;
+  }): Promise<void> {
+    const progressId = `${params.applicationId}-${params.programCode}`;
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30);
+
+    await db
+      .insert(applicationProgress)
+      .values({
+        id: progressId,
+        applicationId: params.applicationId,
+        programCode: params.programCode,
+        currentStep: params.currentStep ?? 1,
+        totalSteps: params.totalSteps ?? 7,
+        formData: params.formData ?? {},
+        lastSavedAt: new Date(),
+        expiresAt,
+        language: params.language ?? 'en',
+        countyCode: params.countyCode,
+        userId: params.userId ?? null,
+        isComplete: false,
+      })
+      .onConflictDoUpdate({
+        target: applicationProgress.id,
+        set: {
+          currentStep: params.currentStep ?? 1,
+          formData: params.formData ?? {},
+          lastSavedAt: new Date(),
+          language: params.language ?? 'en',
+          countyCode: params.countyCode,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  async get(
+    applicationId: string,
+    programCode?: ProgramCode,
+  ): Promise<ApplicationProgress[]> {
+    if (programCode) {
+      return db
+        .select()
+        .from(applicationProgress)
+        .where(
+          and(
+            eq(applicationProgress.applicationId, applicationId),
+            eq(applicationProgress.programCode, programCode),
+          ),
+        );
+    }
+    return db
+      .select()
+      .from(applicationProgress)
+      .where(eq(applicationProgress.applicationId, applicationId));
+  }
+
+  async delete(
+    applicationId: string,
+    programCode?: ProgramCode,
+  ): Promise<void> {
+    if (programCode) {
+      await db
+        .delete(applicationProgress)
+        .where(
+          and(
+            eq(applicationProgress.applicationId, applicationId),
+            eq(applicationProgress.programCode, programCode),
+          ),
+        );
+    } else {
+      await db
+        .delete(applicationProgress)
+        .where(eq(applicationProgress.applicationId, applicationId));
+    }
+  }
+}
+
+export const applicationProgressService = new ApplicationProgressService();

@@ -1,0 +1,358 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadTANFMaxBenefitFromDB,
+  loadTANFEarnedIncomeDisregardFlatCentsFromDB,
+  loadTANFEarnedIncomeDisregardRemainderDivisorFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+} from '../jurisdictionRulesEngines.shared';
+import { getTanfLimitsFromParams } from '../../tanfLimitLookup.service';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// AR — Arkansas Rules Engine (TEA TANF; federal SNAP)
+//
+// TANF authority: A.C.A. § 20-76-401 (TEA program); 24-month lifetime limit.
+//   Earned income disregard: DB-driven (DHS policy).
+// SNAP: federal 130% FPL gross / 100% FPL net (no BBCE).
+// Medicaid: ACA expansion (Arkansas Works) at 138% FPL (A.C.A. § 20-77-2201).
+// ═══════════════════════════════════════════════════════════════════════════
+
+export class ArkansasRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    const snapData = await loadSNAPDataBundle(
+      'AR',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+    );
+
+    breakdown.push(`Arkansas SNAP Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(`Data source: ${snapData.dataSource}`);
+
+    const grossLimit = snapData.grossMonthlyLimitCents;
+    const netLimit = snapData.netMonthlyLimitCents;
+
+    breakdown.push(
+      `Gross income limit (130% FPL): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (100% FPL): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    let grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (input.hasElderly || input.hasDisabled) {
+      grossTestPassed = true;
+      breakdown.push(
+        `\u2713 Gross income test bypassed (elderly/disabled household)`,
+      );
+    } else if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 130% FPL`);
+      breakdown.push(`\u2717 Gross income test failed`);
+    } else {
+      breakdown.push(`\u2713 Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    const totalDeductions =
+      standardDeduction + earnedIncomeDeduction + dependentCareDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`\u2717 Net income test failed`);
+    } else {
+      breakdown.push(`\u2713 Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment - Math.floor(netIncome * 0.3),
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'AR',
+      stateProgramName: 'Arkansas SNAP',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Arkansas SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: 0,
+        medical: 0,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'A.C.A. § 20-76-401',
+          title: 'Arkansas SNAP',
+          description:
+            'Arkansas uses federal SNAP eligibility standards (130% FPL gross, 100% FPL net, no BBCE)',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(
+      `Arkansas TEA (Transitional Employment Assistance) Eligibility Calculation`,
+    );
+    breakdown.push(`Household size: ${input.householdSize}`);
+
+    // ADR-010 fail-closed: max benefit loaded from tanf_income_limits DB table.
+    // @source-cited, pending-fy2026-verification — A.C.A. § 20-76-401 amounts.
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'AR',
+      input.householdSize,
+    );
+
+    // Migrated from tanf_income_limits to program_parameters (Task #11800)
+    const arLimits = await getTanfLimitsFromParams(
+      'AR',
+      Math.min(Math.max(input.householdSize, 1), 8),
+    );
+    if (!arLimits || arLimits.maxGrossIncome == null) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No active TANF income limit row for jurisdictionCode=AR householdSize=${input.householdSize}. ` +
+          `Seed program_parameters (TANF). (A.C.A. § 20-76-401) — manualReviewRequired`,
+      );
+    }
+
+    const incomeLimit = arLimits.maxGrossIncome;
+    breakdown.push(
+      `Maximum benefit (payment standard): $${(maxBenefit / 100).toFixed(2)} (DB: tanf_income_limits jurisdictionCode=AR)`,
+    );
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}`);
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Gross income exceeds TEA payment standard`);
+      breakdown.push(`\u2717 Income test failed`);
+    } else {
+      breakdown.push(`\u2713 Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`TEA requires dependent children or pregnancy`);
+      breakdown.push(`\u2717 Must have dependent children or be pregnant`);
+    }
+
+    const isEligible: boolean = incomePassed && hasChildren;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      // Earned income disregard: DB-driven (DHS policy; A.C.A. § 20-76-401)
+      const eidFlatCents =
+        await loadTANFEarnedIncomeDisregardFlatCentsFromDB('AR');
+      const eidRemDivisor =
+        await loadTANFEarnedIncomeDisregardRemainderDivisorFromDB('AR');
+      const baseDisregard = Math.min(input.earnedIncome, eidFlatCents);
+      const remaining = Math.max(0, input.earnedIncome - eidFlatCents);
+      const earnedDisregard =
+        baseDisregard + Math.floor(remaining / eidRemDivisor);
+      const countableIncome = Math.max(
+        0,
+        input.grossMonthlyIncome - earnedDisregard,
+      );
+      monthlyBenefit = Math.max(0, maxBenefit - countableIncome);
+      breakdown.push(
+        `Earned income disregard: $${(earnedDisregard / 100).toFixed(2)} (DHS policy; A.C.A. § 20-76-401)`,
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'AR',
+      stateProgramName: 'Arkansas TEA (Transitional Employment Assistance)',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Arkansas TEA'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        netLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: input.grossMonthlyIncome,
+      },
+      deductions: {
+        standard: 0,
+        earnedIncome: 0,
+        dependentCare: 0,
+        shelter: 0,
+        medical: 0,
+        total: 0,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'A.C.A. § 20-76-401',
+          title: 'Arkansas TEA',
+          description:
+            'Arkansas Transitional Employment Assistance — 24-month lifetime limit (DHS TANF Plan)',
+        },
+      ],
+      dataSource: 'database',
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(
+      `Arkansas Medicaid (Arkansas Works) Eligibility Calculation`,
+    );
+    breakdown.push(`Household size: ${input.householdSize}`);
+
+    const adultFplPct = await loadMedicaidAdultIncomeFplPctFromDB('AR');
+    const childFplPct = await loadMedicaidChildrenIncomeFplPctFromDB('AR');
+    const pregnantFplPct = await loadMedicaidPregnantIncomeFplPctFromDB('AR');
+
+    const applicablePct = input.isPregnant
+      ? pregnantFplPct
+      : (input.childrenUnder18 || 0) > 0
+        ? childFplPct
+        : adultFplPct;
+
+    const fplMonthlyPct = await getMonthlyFPLPercent(
+      input.householdSize,
+      applicablePct,
+    );
+
+    breakdown.push(`Applicable FPL%: ${applicablePct}%`);
+    breakdown.push(
+      `FPL monthly threshold: $${(fplMonthlyPct / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= fplMonthlyPct;
+    if (!incomePassed) {
+      ineligibilityReasons.push(
+        `Gross income exceeds ${applicablePct}% FPL for Medicaid`,
+      );
+      breakdown.push(`\u2717 Income test failed`);
+    } else {
+      breakdown.push(`\u2713 Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'AR',
+      stateProgramName: 'Arkansas Medicaid (Arkansas Works)',
+      monthlyBenefit: 0,
+      reason: incomePassed
+        ? 'Eligible for Arkansas Medicaid'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: fplMonthlyPct,
+        netLimit: fplMonthlyPct,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: input.grossMonthlyIncome,
+      },
+      deductions: {
+        standard: 0,
+        earnedIncome: 0,
+        dependentCare: 0,
+        shelter: 0,
+        medical: 0,
+        total: 0,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'A.C.A. § 20-77-2201',
+          title: 'Arkansas Medicaid Expansion (Arkansas Works)',
+          description: `ACA Medicaid expansion: adults at or below ${applicablePct}% FPL (A.C.A. § 20-77-2201)`,
+        },
+      ],
+      dataSource: 'database',
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'AR' });
+  }
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'AR' });
+  }
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'AR' });
+  }
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'AR' });
+  }
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateLIHEAPEligibility({ ...input, jurisdictionCode: 'AR' });
+  }
+}
+
+// ─── NEW HAMPSHIRE ─────────────────────────────────────────────────────────
+// NH — New Hampshire DHHS. TANF (Family Assistance): 60-month federal limit (N.H. Rev. Stat. § 167:82).
+// SNAP: BBCE at 185% FPL (He-W 706). Medicaid: ACA expansion 138% FPL (RSA 126-AA:4).
+export const arkansasRulesEngine = new ArkansasRulesEngine();

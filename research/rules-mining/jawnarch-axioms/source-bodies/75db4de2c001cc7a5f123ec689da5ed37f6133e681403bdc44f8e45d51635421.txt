@@ -1,0 +1,41 @@
+/**
+ * seedProgramDescriptions — backfill seed that writes descriptions into any
+ * benefit_programs row whose description column is currently NULL or empty.
+ *
+ * Canonical data lives in `api/db/data/benefitProgramDescriptions.ts`.
+ * This runner is append-only: rows that already have a non-empty description
+ * (e.g. admin overrides entered via PATCH /api/benefit-programs/:code) are
+ * never touched.
+ *
+ * Run order: must execute AFTER all program-insert seeds so that every
+ * benefit_programs row already exists before we attempt to UPDATE it.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+import { PROGRAM_DESCRIPTIONS } from '../data/benefitProgramDescriptions';
+
+export async function seedProgramDescriptions(): Promise<void> {
+  let updated = 0;
+  let skipped = 0;
+
+  for (const { code, description } of PROGRAM_DESCRIPTIONS) {
+    const result = await db.execute(sql`
+      UPDATE benefit_programs
+      SET    description = ${description}
+      WHERE  code        = ${code}
+        AND  (description IS NULL OR description = '')
+    `);
+    if ((result.rowCount ?? 0) > 0) {
+      updated++;
+    } else {
+      skipped++;
+    }
+  }
+
+  logger.info(
+    `[seedProgramDescriptions] ${PROGRAM_DESCRIPTIONS.length} canonical entries processed: ` +
+      `${updated} descriptions written, ${skipped} skipped (already populated or code not yet seeded).`,
+  );
+}

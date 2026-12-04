@@ -1,0 +1,548 @@
+import { Router, type Request } from 'express';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import {
+  rulesAsCodeDraftSchema,
+  rulesAsCodeEvaluationRequestSchema,
+} from '@workspace/domain-contracts';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireRole } from '../middleware/auth';
+import { db } from '../db';
+import {
+  rulesAsCodeDrafts,
+  rulesAsCodeReviews,
+} from '../../engine/policy/zenRuleEngine/rulesAsCodeDrafts.schema';
+import { zenEngineService } from '../../engine/policy/zenEngine.service';
+import { getJurisdictionProfiles } from '../../jurisdictions/registry/jurisdictionProfile.repository';
+import { safeError } from '../utils/safeErrorMessage';
+import { PROGRAM_CODES } from '../../shared/schema/programs';
+import {
+  draftSnapshotPayload,
+  snapshotDigest,
+  validateGoverningSources,
+} from '../../engine/policy/racGoverningSources';
+import {
+  canonicalRuleEvaluationErrors,
+  canonicalRuleValidationErrors,
+  isIndependentReviewer,
+  isRecord,
+  type CanonicalRacRule,
+} from './rulesAsCodeCanonical.validation';
+
+const router = Router();
+const authorRoles = ['program_admin', 'platform_admin'] as const;
+const reviewerRoles = [
+  'supervisor',
+  'qc_reviewer',
+  'program_admin',
+  'platform_admin',
+] as const;
+
+const statusQuery = z
+  .enum([
+    'draft',
+    'in_review',
+    'approved_pending_reconciliation',
+    'approved',
+    'deprecated',
+  ])
+  .optional();
+
+function userId(req: Request): string | null {
+  const id = req.user?.id;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
+}
+
+function publicRule(row: CanonicalRacRule) {
+  const errors = canonicalRuleValidationErrors(row);
+  const governingSources = Array.isArray(row.governing_sources)
+    ? row.governing_sources
+    : null;
+  const content = isRecord(row.content) ? row.content : {};
+  const effectiveDate =
+    row.effective_date instanceof Date
+      ? new Date(row.effective_date.getTime())
+      : new Date(row.effective_date);
+  const expirationDate = row.expiration_date
+    ? row.expiration_date instanceof Date
+      ? new Date(row.expiration_date.getTime())
+      : new Date(row.expiration_date)
+    : null;
+  return {
+    id: row.id,
+    ruleSet: row.table_name,
+    ruleType: row.rule_type,
+    ownerProduct: row.owner_product,
+    domain: row.domain,
+    scope: row.scope,
+    jurisdictionCode: row.jurisdiction_code,
+    programCode: row.program_code,
+    version: row.version,
+    status: row.status,
+    representation: row.representation,
+    provenance:
+      row.authority_id && row.source_digest && row.citation
+        ? {
+            sourceIdentity: row.source_identity,
+            sourceLocator: row.source_locator,
+            authorityId: row.authority_id,
+            sourceDigest: row.source_digest,
+            citation: row.citation,
+            formalizationRevision: row.formalization_revision,
+            effectiveDate: Number.isNaN(effectiveDate.getTime())
+              ? null
+              : effectiveDate.toISOString().slice(0, 10),
+            expirationDate:
+              expirationDate && !Number.isNaN(expirationDate.getTime())
+                ? expirationDate.toISOString().slice(0, 10)
+                : null,
+          }
+        : null,
+    governingSources,
+    dependencies: Array.isArray(row.dependencies) ? row.dependencies : [],
+    applicability: isRecord(row.applicability) ? row.applicability : {},
+    payload: content,
+    validation: { valid: errors.length === 0, errors },
+    approvedBy: row.approved_by,
+    approvedAt: row.approved_at,
+  };
+}
+
+router.get(
+  '/catalog',
+  requireRole(...reviewerRoles),
+  asyncHandler(async (_req, res) => {
+    const jurisdictions = await getJurisdictionProfiles();
+    res.json({
+      programs: PROGRAM_CODES,
+      jurisdictions: jurisdictions.map((item) => ({
+        code: item.jurisdictionCode,
+        name: item.jurisdictionName,
+        type: item.region,
+        supportedPrograms: item.supportedPrograms ?? [],
+      })),
+      representations: ['zen', 'z3'],
+      statuses: [
+        'draft',
+        'in_review',
+        'approved_pending_reconciliation',
+        'approved',
+        'deprecated',
+      ],
+    });
+  }),
+);
+
+router.get(
+  '/rules',
+  requireRole(...reviewerRoles),
+  asyncHandler(async (req, res) => {
+    const status = statusQuery.safeParse(req.query.status);
+    if (!status.success) {
+      res
+        .status(400)
+        .json({ error: 'Invalid status filter', details: status.error.issues });
+      return;
+    }
+    const conditions = [sql`true`];
+    if (typeof req.query.jurisdictionCode === 'string') {
+      conditions.push(sql`jurisdiction_code = ${req.query.jurisdictionCode}`);
+    }
+    if (typeof req.query.programCode === 'string') {
+      conditions.push(sql`program_code = ${req.query.programCode}`);
+    }
+    if (typeof req.query.ruleSet === 'string') {
+      conditions.push(sql`table_name = ${req.query.ruleSet}`);
+    }
+    if (status.data) {
+      conditions.push(sql`status = ${status.data}`);
+    }
+    const result = await db.execute(sql`
+      SELECT id::text, jurisdiction_code, program_code, domain, rule_type,
+             owner_product, scope, rule_id, table_name, version, representation,
+             content, effective_date, expiration_date, authority_id, source_digest,
+             citation, source_identity, source_locator, formalization_revision,
+             replay_evidence, governing_sources, dependencies, status,
+             applicability, validation_errors, approved_by, approved_at, created_by
+        FROM jawn_iee.rac_rules
+       WHERE ${sql.join(conditions, sql` AND `)}
+       ORDER BY updated_at DESC
+    `);
+    const rows = result.rows as unknown as CanonicalRacRule[];
+    res.json({ items: rows.map(publicRule), count: rows.length });
+  }),
+);
+
+router.get(
+  '/drafts',
+  requireRole(...reviewerRoles),
+  asyncHandler(async (req, res) => {
+    const conditions = [];
+    if (typeof req.query.domain === 'string')
+      conditions.push(eq(rulesAsCodeDrafts.domain, req.query.domain));
+    if (typeof req.query.status === 'string')
+      conditions.push(eq(rulesAsCodeDrafts.status, req.query.status));
+    const rows = await db
+      .select()
+      .from(rulesAsCodeDrafts)
+      .where(conditions.length ? and(...conditions) : undefined)
+      .orderBy(desc(rulesAsCodeDrafts.updatedAt));
+    const approvingReviews = rows.length
+      ? await db
+          .select()
+          .from(rulesAsCodeReviews)
+          .where(
+            and(
+              inArray(
+                rulesAsCodeReviews.draftId,
+                rows.map((row) => row.id),
+              ),
+              eq(rulesAsCodeReviews.decision, 'approve'),
+            ),
+          )
+          .orderBy(desc(rulesAsCodeReviews.createdAt))
+      : [];
+    const approvalByDraft = new Map<
+      string,
+      (typeof approvingReviews)[number]
+    >();
+    for (const review of approvingReviews) {
+      if (!approvalByDraft.has(review.draftId)) {
+        approvalByDraft.set(review.draftId, review);
+      }
+    }
+    const items = rows.map((row) => {
+      const approval = approvalByDraft.get(row.id);
+      return {
+        ...row,
+        approvalEvidence: approval
+          ? {
+              reviewId: approval.id,
+              approvedBy: approval.reviewerId,
+              approvedAt: approval.createdAt,
+              locator: `/api/admin/rules-as-code/drafts/${row.id}/reviews/${approval.id}/evidence`,
+            }
+          : null,
+      };
+    });
+    res.json({ items, count: items.length });
+  }),
+);
+
+router.get(
+  '/drafts/:draftId/reviews/:reviewId/evidence',
+  requireRole(...reviewerRoles),
+  asyncHandler(async (req, res) => {
+    const [review] = await db
+      .select()
+      .from(rulesAsCodeReviews)
+      .where(
+        and(
+          eq(rulesAsCodeReviews.id, req.params.reviewId),
+          eq(rulesAsCodeReviews.draftId, req.params.draftId),
+          eq(rulesAsCodeReviews.decision, 'approve'),
+        ),
+      )
+      .limit(1);
+    if (!review) {
+      res.status(404).json({ error: 'Approval evidence not found' });
+      return;
+    }
+    res.json({
+      schemaVersion: '1.0.0',
+      kind: 'rules-as-code-approval-evidence',
+      review: {
+        id: review.id,
+        draftId: review.draftId,
+        decision: review.decision,
+        reason: review.reason,
+        reviewerId: review.reviewerId,
+        createdAt: review.createdAt,
+      },
+    });
+  }),
+);
+
+router.post(
+  '/drafts',
+  requireRole(...authorRoles),
+  asyncHandler(async (req, res) => {
+    const parsed = rulesAsCodeDraftSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid Rules as Code draft',
+        details: parsed.error.issues,
+      });
+      return;
+    }
+    const authorId = userId(req);
+    if (!authorId) {
+      res.status(401).json({ error: 'Authenticated principal is required.' });
+      return;
+    }
+    if (parsed.data.representation === 'zen') {
+      const graph = parsed.data.payload.zenGraph;
+      const validation = zenEngineService.validateJdm(
+        JSON.stringify(graph ?? {}),
+      );
+      if (!validation.valid) {
+        res.status(422).json({
+          error: 'Rule graph failed validation',
+          details: [validation.error],
+        });
+        return;
+      }
+    }
+    const [draft] = await db
+      .insert(rulesAsCodeDrafts)
+      .values({
+        ruleSet: parsed.data.ruleSet,
+        domain: parsed.data.domain,
+        ruleType: parsed.data.ruleType,
+        ownerProduct: parsed.data.ownerProduct,
+        scope: parsed.data.scope,
+        jurisdictionCode: parsed.data.jurisdictionCode,
+        programCode: parsed.data.programCode,
+        version: parsed.data.version,
+        representation: parsed.data.representation,
+        sourceIdentity: parsed.data.provenance.sourceIdentity,
+        sourceLocator: parsed.data.provenance.sourceLocator,
+        effectiveDate: new Date(
+          `${parsed.data.provenance.effectiveDate}T00:00:00.000Z`,
+        ),
+        expirationDate: parsed.data.provenance.expirationDate
+          ? new Date(`${parsed.data.provenance.expirationDate}T00:00:00.000Z`)
+          : null,
+        authorityId: parsed.data.provenance.authorityId,
+        sourceDigest: parsed.data.provenance.sourceDigest,
+        citation: parsed.data.provenance.citation,
+        governingSources: parsed.data.governingSources ?? null,
+        formalizationRevision: parsed.data.provenance.formalizationRevision,
+        replayEvidence: parsed.data.replayEvidence,
+        dependencies: parsed.data.dependencies,
+        applicability: parsed.data.applicability,
+        payload: parsed.data.payload,
+        createdBy: authorId,
+      })
+      .returning();
+    res.status(201).json({ item: draft });
+  }),
+);
+
+router.post(
+  '/drafts/:id/submit-review',
+  requireRole(...authorRoles),
+  asyncHandler(async (req, res) => {
+    const [draft] = await db
+      .select()
+      .from(rulesAsCodeDrafts)
+      .where(eq(rulesAsCodeDrafts.id, req.params.id))
+      .limit(1);
+    if (!draft) {
+      res.status(404).json({ error: 'Draft not found' });
+      return;
+    }
+    if (draft.status !== 'draft') {
+      res.status(409).json({
+        error: 'Only draft Rules as Code records can be submitted for review.',
+      });
+      return;
+    }
+    const [submitted] = await db
+      .update(rulesAsCodeDrafts)
+      .set({
+        status: 'in_review',
+        submittedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(rulesAsCodeDrafts.id, req.params.id),
+          eq(rulesAsCodeDrafts.status, 'draft'),
+        ),
+      )
+      .returning();
+    res.json({ item: submitted });
+  }),
+);
+
+router.post(
+  '/drafts/:id/review',
+  requireRole(...reviewerRoles),
+  asyncHandler(async (req, res) => {
+    const parsed = z
+      .object({
+        decision: z.enum(['approve', 'reject']),
+        reason: z.string().min(10).max(2000),
+        governingSources: z.array(z.record(z.unknown())).optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'A review decision and reason are required',
+        details: parsed.error.issues,
+      });
+      return;
+    }
+    const reviewerId = userId(req);
+    if (!reviewerId) {
+      res.status(401).json({ error: 'Authenticated principal is required.' });
+      return;
+    }
+    let updated:
+      | (typeof rulesAsCodeDrafts.$inferSelect)
+      | undefined;
+    try {
+      await db.transaction(async (tx) => {
+        const [draft] = await tx
+          .select()
+          .from(rulesAsCodeDrafts)
+          .where(eq(rulesAsCodeDrafts.id, req.params.id))
+          .limit(1)
+          .for('update');
+        if (!draft) throw Object.assign(new Error('Draft not found'), { status: 404 });
+        if (draft.status !== 'in_review') {
+          throw Object.assign(
+            new Error('Only Rules as Code records in review can receive a decision.'),
+            { status: 409 },
+          );
+        }
+        if (
+          parsed.data.decision === 'approve' &&
+          !isIndependentReviewer(draft.createdBy, reviewerId)
+        ) {
+          throw Object.assign(
+            new Error('A draft author cannot approve their own Rules as Code draft.'),
+            { status: 403 },
+          );
+        }
+        const governingSources =
+          parsed.data.decision === 'approve'
+            ? validateGoverningSources(
+                parsed.data.governingSources,
+                `Rules as Code draft ${draft.id}`,
+              )
+            : draft.governingSources;
+        const snapshot = draftSnapshotPayload(draft, governingSources);
+        await tx.insert(rulesAsCodeReviews).values({
+          draftId: draft.id,
+          decision: parsed.data.decision,
+          reason: parsed.data.reason,
+          reviewerId,
+          draftSnapshotDigest:
+            parsed.data.decision === 'approve'
+              ? snapshotDigest(snapshot)
+              : null,
+        });
+        [updated] = await tx
+          .update(rulesAsCodeDrafts)
+          .set({
+            governingSources,
+            status:
+              parsed.data.decision === 'approve'
+                ? 'approved_pending_reconciliation'
+                : 'draft',
+            updatedAt: new Date(),
+          })
+          .where(eq(rulesAsCodeDrafts.id, draft.id))
+          .returning();
+      });
+    } catch (error) {
+      const status =
+        typeof error === 'object' &&
+        error !== null &&
+        'status' in error &&
+        typeof error.status === 'number'
+          ? error.status
+          : 400;
+      res.status(status).json({
+        error: error instanceof Error ? error.message : 'Rules as Code review failed.',
+      });
+      return;
+    }
+    res.json({
+      item: updated,
+      nextStep:
+        parsed.data.decision === 'approve'
+          ? 'This web approval does not publish runtime rules. Publish approved pending drafts through db:rules-as-code:publish using the dedicated reference-writer lifecycle command.'
+          : 'Revise the draft and submit it for review again.',
+    });
+  }),
+);
+
+router.post(
+  '/evaluate',
+  requireRole(...reviewerRoles),
+  asyncHandler(async (req, res) => {
+    const parsed = rulesAsCodeEvaluationRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid evaluation request',
+        details: parsed.error.issues,
+      });
+      return;
+    }
+    const asOf = parsed.data.asOf
+      ? new Date(`${parsed.data.asOf}T00:00:00.000Z`)
+      : new Date();
+    const result = await db.execute(sql`
+      SELECT id::text, jurisdiction_code, program_code, domain, rule_type,
+             owner_product, scope, rule_id, table_name, version, representation,
+             content, effective_date, expiration_date, authority_id, source_digest,
+             citation, source_identity, source_locator, formalization_revision,
+             replay_evidence, governing_sources, dependencies, status,
+             applicability, validation_errors, approved_by, approved_at, created_by
+        FROM jawn_iee.rac_rules
+       WHERE jurisdiction_code = ${parsed.data.jurisdictionCode}
+         AND program_code = ${parsed.data.programCode}
+         AND table_name = ${parsed.data.ruleSet}
+         AND status = 'approved'
+         AND effective_date <= ${asOf}
+         AND (expiration_date IS NULL OR expiration_date >= ${asOf})
+       ORDER BY version DESC
+       LIMIT 1
+    `);
+    const row = result.rows[0] as unknown as CanonicalRacRule | undefined;
+    if (!row) {
+      res.status(404).json({
+        error:
+          'No approved rule is effective for this jurisdiction, program, and date.',
+        code: 'RULE_NOT_AVAILABLE',
+      });
+      return;
+    }
+    const errors = canonicalRuleEvaluationErrors(row);
+    if (errors.length) {
+      res.status(409).json({
+        error:
+          row.representation !== 'zen'
+            ? 'The selected rule representation is not executable.'
+            : 'The selected approved rule has incomplete approval, effective-date, or provenance evidence.',
+        details: errors,
+      });
+      return;
+    }
+    try {
+      const graph = isRecord(row.content) && isRecord(row.content.zenGraph)
+        ? row.content.zenGraph
+        : row.content;
+      const evaluated = await zenEngineService.evaluate(
+        JSON.stringify(graph),
+        parsed.data.input,
+      );
+      res.json({
+        ok: true,
+        result: evaluated.result,
+        performance: evaluated.performance,
+        rule: publicRule(row),
+      });
+    } catch (error) {
+      res.status(422).json({
+        error: safeError(error, 'Rule evaluation failed'),
+        code: 'RULE_EVALUATION_FAILED',
+      });
+    }
+  }),
+);
+
+export default router;

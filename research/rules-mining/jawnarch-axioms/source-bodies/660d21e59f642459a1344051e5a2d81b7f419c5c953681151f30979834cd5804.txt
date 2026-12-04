@@ -1,0 +1,665 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pgTable, integer, text } from 'drizzle-orm/pg-core';
+import { eq, type SQL } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+
+// ─── Hoisted spy definitions (available inside vi.mock factories) ──────────────
+
+const {
+  mockContextValue,
+  limitSpy,
+  whereAfterLimitSpy,
+  whereOnSelectSpy,
+  insertValuesSpy,
+  insertReturningSpy,
+  updateSetSpy,
+  updateWhereSpy,
+  updateReturningSpy,
+  deleteWhereSpy,
+  deleteReturningSpy,
+} = vi.hoisted(() => {
+  const mockContextValue = { value: null as Record<string, unknown> | null };
+  const limitSpy = vi.fn();
+  const whereAfterLimitSpy = vi.fn().mockResolvedValue([]);
+  const whereOnSelectSpy = vi.fn().mockResolvedValue([]);
+  const insertValuesSpy = vi.fn();
+  const insertReturningSpy = vi.fn().mockResolvedValue([]);
+  const updateSetSpy = vi.fn();
+  const updateWhereSpy = vi.fn();
+  const updateReturningSpy = vi.fn().mockResolvedValue([]);
+  const deleteWhereSpy = vi.fn();
+  const deleteReturningSpy = vi.fn().mockResolvedValue([]);
+  return {
+    mockContextValue,
+    limitSpy,
+    whereAfterLimitSpy,
+    whereOnSelectSpy,
+    insertValuesSpy,
+    insertReturningSpy,
+    updateSetSpy,
+    updateWhereSpy,
+    updateReturningSpy,
+    deleteWhereSpy,
+    deleteReturningSpy,
+  };
+});
+
+// ─── Mocks ────────────────────────────────────────────────────────────────────
+
+vi.mock('../middleware/executionContext', () => ({
+  getExecutionContext: vi.fn(() => mockContextValue.value),
+}));
+
+vi.mock('../db', () => {
+  const makeFromChain = (rows: unknown[] = []) => ({
+    limit: (n: number) => {
+      limitSpy(n);
+      const limitChain = {
+        where: whereAfterLimitSpy,
+        then: (res: (v: unknown) => void, rej?: (e: unknown) => void) =>
+          Promise.resolve(rows).then(res, rej),
+        catch: (rej: (e: unknown) => void) => Promise.resolve(rows).catch(rej),
+      };
+      return limitChain;
+    },
+    where: whereOnSelectSpy,
+    then: (res: (v: unknown) => void, rej?: (e: unknown) => void) =>
+      Promise.resolve(rows).then(res, rej),
+    catch: (rej: (e: unknown) => void) => Promise.resolve(rows).catch(rej),
+  });
+
+  return {
+    db: {
+      select: vi.fn(() => ({ from: vi.fn(() => makeFromChain()) })),
+      insert: vi.fn(() => ({ values: insertValuesSpy })),
+      update: vi.fn(() => ({ set: updateSetSpy })),
+      delete: vi.fn(() => ({ where: deleteWhereSpy })),
+    },
+  };
+});
+
+// ─── Test Schema ──────────────────────────────────────────────────────────────
+
+const scopedTable = pgTable('test_scoped', {
+  id: integer('id').primaryKey(),
+  name: text('name').notNull(),
+  tenantId: text('tenant_id').notNull(),
+  jurisdictionId: text('jurisdiction_id').notNull(),
+});
+
+const tenantOnlyTable = pgTable('test_tenant_only', {
+  id: integer('id').primaryKey(),
+  name: text('name').notNull(),
+  tenantId: text('tenant_id').notNull(),
+});
+
+const unscopedTable = pgTable('test_unscoped', {
+  id: integer('id').primaryKey(),
+  name: text('name').notNull(),
+});
+
+const jurisdictionOnlyTable = pgTable('test_jurisdiction_only', {
+  id: integer('id').primaryKey(),
+  name: text('name').notNull(),
+  jurisdictionId: text('jurisdiction_id').notNull(),
+});
+
+// ─── Concrete Repository Subclasses ───────────────────────────────────────────
+
+import { BaseRepository } from './base.repository';
+
+class ScopedRepo extends BaseRepository<typeof scopedTable> {
+  constructor() {
+    super(scopedTable);
+  }
+}
+class TenantOnlyRepo extends BaseRepository<typeof tenantOnlyTable> {
+  constructor() {
+    super(tenantOnlyTable);
+  }
+}
+class UnscopedRepo extends BaseRepository<typeof unscopedTable> {
+  constructor() {
+    super(unscopedTable);
+  }
+}
+class JurisdictionOnlyRepo extends BaseRepository<
+  typeof jurisdictionOnlyTable
+> {
+  constructor() {
+    super(jurisdictionOnlyTable);
+  }
+}
+
+// ─── Execution Context Fixtures ───────────────────────────────────────────────
+
+const regularUserCtx = {
+  tenantId: 'tenant-abc',
+  jurisdictionId: 'CA',
+  userId: 'user-1',
+  roleLevel: 3,
+  traceId: 'trace-1',
+};
+
+const platformAdminCtx = {
+  tenantId: 'tenant-abc',
+  jurisdictionId: 'CA',
+  userId: 'admin-1',
+  roleLevel: 8,
+  traceId: 'trace-2',
+};
+
+const platformMasterCtx = {
+  tenantId: 'FEDERAL',
+  jurisdictionId: 'FEDERAL',
+  userId: 'master-1',
+  roleLevel: 10,
+  traceId: 'trace-3',
+};
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function setContext(ctx: Record<string, unknown> | null) {
+  mockContextValue.value = ctx;
+}
+
+/**
+ * Renders a Drizzle SQL expression to a real SQL string using Drizzle's own
+ * dialect, without requiring a live database connection.  This is more reliable
+ * than JSON.stringify — which can include the full table object (and therefore
+ * all column names) even for a single-column eq() expression, making it
+ * impossible to distinguish "AND(tenantId, jurisdictionId)" from just
+ * "eq(tenantId, ...)".
+ *
+ * The returned string is the full SQL query text, e.g.:
+ *   select ... from "test_scoped" where ("test_scoped"."tenant_id" = $1 and "test_scoped"."jurisdiction_id" = $2)
+ */
+function toSqlText(table: typeof scopedTable, whereArg: SQL): string {
+  const sqlBuilder = drizzle({} as Parameters<typeof drizzle>[0]);
+  return sqlBuilder.select().from(table).where(whereArg).toSQL().sql;
+}
+
+// ─── Acceptable Stryker survivors (documented) ────────────────────────────────
+//
+// Stryker score after all targeted fixes: 91.38 % (53 killed / 4 survived / 58 total)
+// (ids 34 and 36 are now killed by the serializeSql column-name assertions;
+//  id 35 remains a survivor — see explanation below)
+//
+// The 4 remaining surviving mutants are low-risk and either require fragile
+// implementation-coupling to kill or have no real-world consequence:
+//
+//  id 7  | StringLiteral → ""  | line 31
+//    Mutates the second half of the throw message concatenation to "".
+//    The first half already contains 'SECURITY EXCEPTION', so `.toThrow('SECURITY
+//    EXCEPTION')` still fails as expected. Error-message wording is not a safety
+//    invariant.
+//
+//  id 32 | ConditionalExpression → false | line 56  (all.length === 0 guard)
+//    Skips the early-return-undefined and falls through to
+//    `all.length === 1 ? all[0] : and(...all)`. With an empty array,
+//    `all[0]` is `undefined`, so both paths produce `undefined` and Drizzle
+//    skips the WHERE clause identically. Functionally equivalent.
+//
+//  id 35 | ConditionalExpression → false | line 57  (all.length === 1 ternary)
+//    PROVEN EQUIVALENT MUTANT — cannot be killed without altering source code.
+//    Forces the ternary to always take the `and(...all)` branch. Verified via
+//    Drizzle's toSQL() that `and(eq(col,v)).toSQL().sql` produces byte-for-byte
+//    identical output to `eq(col,v).toSQL().sql` — Drizzle unwraps the single
+//    argument and emits no extra wrapping. No cross-tenant data leaks.
+//
+//  id 39 | ArrayDeclaration → ["Stryker was here"] | line 69
+//    Changes the `callerFilters: SQL[] = []` default parameter. TypeScript's type
+//    system is the primary guard here; the mock infrastructure resolves regardless
+//    of what SQL objects are passed through the WHERE spy.
+//
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─── Tests ────────────────────────────────────────────────────────────────────
+
+describe('BaseRepository', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    // Re-wire chainable stubs after clearAllMocks resets them
+    insertValuesSpy.mockReturnValue({ returning: insertReturningSpy });
+    insertReturningSpy.mockResolvedValue([
+      { id: 1, name: 'item', tenantId: 'tenant-abc', jurisdictionId: 'CA' },
+    ]);
+
+    updateSetSpy.mockReturnValue({ where: updateWhereSpy });
+    updateWhereSpy.mockReturnValue({ returning: updateReturningSpy });
+    updateReturningSpy.mockResolvedValue([
+      { id: 1, name: 'updated', tenantId: 'tenant-abc', jurisdictionId: 'CA' },
+    ]);
+
+    deleteWhereSpy.mockReturnValue({ returning: deleteReturningSpy });
+    deleteReturningSpy.mockResolvedValue([
+      { id: 1, name: 'deleted', tenantId: 'tenant-abc', jurisdictionId: 'CA' },
+    ]);
+
+    whereAfterLimitSpy.mockResolvedValue([]);
+    whereOnSelectSpy.mockResolvedValue([]);
+  });
+
+  // ── Context guard ──────────────────────────────────────────────────────────
+
+  describe('context guard', () => {
+    it('throws a SECURITY EXCEPTION when no ExecutionContext is set', async () => {
+      setContext(null);
+      const repo = new ScopedRepo();
+      await expect(repo.findMany()).rejects.toThrow('SECURITY EXCEPTION');
+    });
+  });
+
+  // ── findMany ───────────────────────────────────────────────────────────────
+
+  describe('findMany', () => {
+    it('calls db.select().from(table) and returns rows', async () => {
+      setContext(regularUserCtx);
+      const { db } = await import('../db');
+      const rows = [
+        { id: 1, name: 'a', tenantId: 'tenant-abc', jurisdictionId: 'CA' },
+      ];
+      whereOnSelectSpy.mockResolvedValue(rows);
+
+      const repo = new ScopedRepo();
+      const result = await repo.findMany();
+
+      expect(db.select).toHaveBeenCalledOnce();
+      expect(result).toEqual(rows);
+    });
+
+    it('does NOT call .limit() — findMany fetches all matching rows, not just one', async () => {
+      setContext(regularUserCtx);
+      const repo = new ScopedRepo();
+      await repo.findMany();
+      expect(limitSpy).not.toHaveBeenCalled();
+    });
+
+    it('passes caller filters to the where clause', async () => {
+      setContext(regularUserCtx);
+      const repo = new ScopedRepo();
+      const filter = eq(scopedTable.name, 'foo');
+      await repo.findMany([filter]);
+      expect(whereOnSelectSpy).toHaveBeenCalled();
+    });
+
+    it('returns an empty array when no rows match', async () => {
+      setContext(regularUserCtx);
+      whereOnSelectSpy.mockResolvedValue([]);
+      const repo = new ScopedRepo();
+      const result = await repo.findMany();
+      expect(result).toEqual([]);
+    });
+  });
+
+  // ── findOne ────────────────────────────────────────────────────────────────
+
+  describe('findOne', () => {
+    it('always calls .limit(1) — never fetches more than one row from the DB', async () => {
+      setContext(regularUserCtx);
+      const repo = new ScopedRepo();
+      await repo.findOne();
+      expect(limitSpy).toHaveBeenCalledOnce();
+      expect(limitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it('returns the first row when one exists', async () => {
+      setContext(regularUserCtx);
+      const row = {
+        id: 42,
+        name: 'only-one',
+        tenantId: 'tenant-abc',
+        jurisdictionId: 'CA',
+      };
+      whereAfterLimitSpy.mockResolvedValue([row]);
+
+      const repo = new ScopedRepo();
+      const result = await repo.findOne();
+      expect(result).toEqual(row);
+    });
+
+    it('returns null when no rows are found', async () => {
+      setContext(regularUserCtx);
+      whereAfterLimitSpy.mockResolvedValue([]);
+      const repo = new ScopedRepo();
+      const result = await repo.findOne();
+      expect(result).toBeNull();
+    });
+
+    it('passes caller filters to the where clause after applying the limit', async () => {
+      setContext(regularUserCtx);
+      const repo = new ScopedRepo();
+      const filter = eq(scopedTable.id, 7);
+      await repo.findOne([filter]);
+      expect(limitSpy).toHaveBeenCalledWith(1);
+      expect(whereAfterLimitSpy).toHaveBeenCalled();
+    });
+
+    it('does not use .limit() in findMany (regression guard: limit is only for findOne)', async () => {
+      setContext(regularUserCtx);
+      const repo = new ScopedRepo();
+      await repo.findMany();
+      expect(limitSpy).not.toHaveBeenCalled();
+
+      vi.clearAllMocks();
+      whereAfterLimitSpy.mockResolvedValue([]);
+      whereOnSelectSpy.mockResolvedValue([]);
+
+      await repo.findOne();
+      expect(limitSpy).toHaveBeenCalledWith(1);
+    });
+  });
+
+  // ── Scope filters ──────────────────────────────────────────────────────────
+
+  describe('scope filters', () => {
+    describe('regular user (roleLevel < 8)', () => {
+      it('applies a WHERE clause when the table has tenantId and jurisdictionId', async () => {
+        setContext(regularUserCtx);
+        const repo = new ScopedRepo();
+        await repo.findMany();
+        expect(whereOnSelectSpy).toHaveBeenCalled();
+        expect(whereOnSelectSpy.mock.calls[0][0]).toBeDefined();
+      });
+
+      it('findMany WHERE clause is an AND of tenant_id and jurisdiction_id for a fully-scoped table', async () => {
+        // Mutation guard: kills mutants 34, 35, 36 — which mutate the
+        // `all.length === 1 ? all[0] : and(...all)` branch in withScope().
+        // Uses Drizzle's own toSQL() so we get the real SQL text, not a
+        // JSON dump of the AST — a single eq(tenantId,...) expression would
+        // NOT contain jurisdiction_id or "and" in the generated SQL.
+        setContext(regularUserCtx);
+        const repo = new ScopedRepo();
+        await repo.findMany();
+
+        expect(whereOnSelectSpy).toHaveBeenCalled();
+        const whereArg = whereOnSelectSpy.mock.calls[0][0] as SQL;
+        const sqlText = toSqlText(scopedTable, whereArg);
+        // Inspect only the WHERE clause — the SELECT clause lists every column
+        // anyway, so checking the full SQL string for column names would not
+        // prove the filter is applied.
+        const whereClause = sqlText.split(' where ')[1] ?? '';
+        expect(whereClause).toContain('"tenant_id"');
+        expect(whereClause).toContain('"jurisdiction_id"');
+        expect(whereClause).toContain(' and ');
+      });
+
+      it('findOne WHERE clause is an AND of tenant_id and jurisdiction_id for a fully-scoped table', async () => {
+        // Companion guard for findOne — same withScope() path, exercises
+        // whereAfterLimitSpy instead of whereOnSelectSpy.
+        setContext(regularUserCtx);
+        const repo = new ScopedRepo();
+        await repo.findOne();
+
+        expect(whereAfterLimitSpy).toHaveBeenCalled();
+        const whereArg = whereAfterLimitSpy.mock.calls[0][0] as SQL;
+        const sqlText = toSqlText(scopedTable, whereArg);
+        const whereClause = sqlText.split(' where ')[1] ?? '';
+        expect(whereClause).toContain('"tenant_id"');
+        expect(whereClause).toContain('"jurisdiction_id"');
+        expect(whereClause).toContain(' and ');
+      });
+
+      it('applies a WHERE clause on a tenant-only table', async () => {
+        setContext(regularUserCtx);
+        const repo = new TenantOnlyRepo();
+        await repo.findMany();
+        expect(whereOnSelectSpy).toHaveBeenCalled();
+      });
+
+      it('applies a WHERE clause on a jurisdiction-only table', async () => {
+        // Mutation guard: verifies that the `!isAdmin` condition (line 47) really does
+        // push the jurisdictionId filter for non-admin users. Kills mutants that
+        // replace the condition with `false` or empty the filter block entirely.
+        setContext(regularUserCtx);
+        const repo = new JurisdictionOnlyRepo();
+        await repo.findMany();
+        expect(whereOnSelectSpy).toHaveBeenCalled();
+      });
+    });
+
+    describe('platform admin (roleLevel === 8)', () => {
+      it('still applies tenantId scope on a fully-scoped table (jurisdictionId is skipped)', async () => {
+        setContext(platformAdminCtx);
+        const repo = new ScopedRepo();
+        await repo.findMany();
+        expect(whereOnSelectSpy).toHaveBeenCalled();
+      });
+
+      it('skips jurisdictionId scope entirely on a jurisdiction-only table', async () => {
+        // Mutation guard: verifies that the `isAdmin` check (roleLevel >= 8) really
+        // does suppress the jurisdictionId filter. Kills mutants that change >= to >
+        // (which would wrongly apply jurisdictionId scope at roleLevel === 8).
+        setContext(platformAdminCtx);
+        const { db } = await import('../db');
+        const rows = [{ id: 1, name: 'item', jurisdictionId: 'CA' }];
+        (db.select as ReturnType<typeof vi.fn>).mockImplementation(() => ({
+          from: vi.fn(() => ({
+            limit: (n: number) => {
+              limitSpy(n);
+              return {
+                where: whereAfterLimitSpy,
+                then: (res: (v: unknown) => void) =>
+                  Promise.resolve(rows).then(res),
+              };
+            },
+            where: whereOnSelectSpy,
+            then: (res: (v: unknown) => void) =>
+              Promise.resolve(rows).then(res),
+          })),
+        }));
+
+        const repo = new JurisdictionOnlyRepo();
+        await repo.findMany();
+        expect(whereOnSelectSpy).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('platform master (roleLevel === 10)', () => {
+      it('skips all scope filters — the query runs without any WHERE clause from scoping', async () => {
+        setContext(platformMasterCtx);
+        const { db } = await import('../db');
+
+        let capturedFromResult: ReturnType<
+          typeof makeUnscopedFromChain
+        > | null = null;
+        function makeUnscopedFromChain() {
+          const rows = [
+            {
+              id: 1,
+              name: 'item-a',
+              tenantId: 'tenant-a',
+              jurisdictionId: 'CA',
+            },
+            {
+              id: 2,
+              name: 'item-b',
+              tenantId: 'tenant-b',
+              jurisdictionId: 'NY',
+            },
+          ];
+          const chain = {
+            limit: (n: number) => {
+              limitSpy(n);
+              return {
+                where: whereAfterLimitSpy,
+                then: (res: (v: unknown) => void) =>
+                  Promise.resolve(rows).then(res),
+              };
+            },
+            where: whereOnSelectSpy,
+            then: (res: (v: unknown) => void) =>
+              Promise.resolve(rows).then(res),
+          };
+          return chain;
+        }
+
+        (db.select as ReturnType<typeof vi.fn>).mockImplementation(() => {
+          capturedFromResult = makeUnscopedFromChain();
+          return { from: vi.fn(() => capturedFromResult) };
+        });
+
+        const repo = new ScopedRepo();
+        await repo.findMany();
+
+        expect(whereOnSelectSpy).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('unscoped table', () => {
+      it('skips WHERE entirely when the table has no tenantId or jurisdictionId', async () => {
+        setContext(regularUserCtx);
+        const { db } = await import('../db');
+
+        const rows = [{ id: 1, name: 'item' }];
+        (db.select as ReturnType<typeof vi.fn>).mockImplementation(() => ({
+          from: vi.fn(() => ({
+            limit: (n: number) => {
+              limitSpy(n);
+              return {
+                where: whereAfterLimitSpy,
+                then: (res: (v: unknown) => void) =>
+                  Promise.resolve(rows).then(res),
+              };
+            },
+            where: whereOnSelectSpy,
+            then: (res: (v: unknown) => void) =>
+              Promise.resolve(rows).then(res),
+          })),
+        }));
+
+        const repo = new UnscopedRepo();
+        const result = await repo.findMany();
+        expect(whereOnSelectSpy).not.toHaveBeenCalled();
+        expect(result).toEqual(rows);
+      });
+    });
+  });
+
+  // ── insert ─────────────────────────────────────────────────────────────────
+
+  describe('insert', () => {
+    it('calls db.insert(table).values(payload).returning() and returns the result', async () => {
+      setContext(regularUserCtx);
+      const { db } = await import('../db');
+      const repo = new ScopedRepo();
+      const result = await repo.insert({ id: 1, name: 'new-item' });
+
+      expect(db.insert).toHaveBeenCalledWith(scopedTable);
+      expect(insertValuesSpy).toHaveBeenCalled();
+      expect(insertReturningSpy).toHaveBeenCalled();
+      expect(result).toEqual([
+        { id: 1, name: 'item', tenantId: 'tenant-abc', jurisdictionId: 'CA' },
+      ]);
+    });
+
+    it('enriches the insert payload with tenantId from the execution context', async () => {
+      setContext(regularUserCtx);
+      const repo = new ScopedRepo();
+      await repo.insert({ id: 2, name: 'enriched' });
+
+      const valuesArg = insertValuesSpy.mock.calls[0][0];
+      expect(valuesArg).toMatchObject({ tenantId: 'tenant-abc' });
+    });
+
+    it('enriches the insert payload with jurisdictionId from the execution context', async () => {
+      setContext(regularUserCtx);
+      const repo = new ScopedRepo();
+      await repo.insert({ id: 3, name: 'enriched' });
+
+      const valuesArg = insertValuesSpy.mock.calls[0][0];
+      expect(valuesArg).toMatchObject({ jurisdictionId: 'CA' });
+    });
+
+    it('does not add tenantId when the table has no tenantId column', async () => {
+      setContext(regularUserCtx);
+      insertReturningSpy.mockResolvedValue([{ id: 1, name: 'item' }]);
+      const repo = new UnscopedRepo();
+      await repo.insert({ id: 1, name: 'no-scope' });
+
+      const valuesArg = insertValuesSpy.mock.calls[0][0];
+      expect(valuesArg).not.toHaveProperty('tenantId');
+      expect(valuesArg).not.toHaveProperty('jurisdictionId');
+    });
+  });
+
+  // ── update ─────────────────────────────────────────────────────────────────
+
+  describe('update', () => {
+    it('calls db.update(table).set(values).where(scope).returning() and returns rows', async () => {
+      setContext(regularUserCtx);
+      const { db } = await import('../db');
+      const repo = new ScopedRepo();
+      const result = await repo.update({ name: 'updated' });
+
+      expect(db.update).toHaveBeenCalledWith(scopedTable);
+      expect(updateSetSpy).toHaveBeenCalledWith({ name: 'updated' });
+      expect(updateWhereSpy).toHaveBeenCalled();
+      expect(updateReturningSpy).toHaveBeenCalled();
+      expect(result).toEqual([
+        {
+          id: 1,
+          name: 'updated',
+          tenantId: 'tenant-abc',
+          jurisdictionId: 'CA',
+        },
+      ]);
+    });
+
+    it('throws when there are no scope filters (unscoped update is prohibited)', async () => {
+      setContext(platformMasterCtx);
+      const repo = new UnscopedRepo();
+      await expect(repo.update({ name: 'danger' })).rejects.toThrow(
+        'Unscoped updates are prohibited',
+      );
+    });
+
+    it('allows update when the caller provides an explicit filter', async () => {
+      setContext(platformMasterCtx);
+      const repo = new UnscopedRepo();
+      const filter = eq(unscopedTable.id, 99);
+      await expect(
+        repo.update({ name: 'safe' }, [filter]),
+      ).resolves.toBeDefined();
+    });
+  });
+
+  // ── delete ─────────────────────────────────────────────────────────────────
+
+  describe('delete', () => {
+    it('calls db.delete(table).where(scope).returning() and returns deleted rows', async () => {
+      setContext(regularUserCtx);
+      const { db } = await import('../db');
+      const repo = new ScopedRepo();
+      const result = await repo.delete();
+
+      expect(db.delete).toHaveBeenCalledWith(scopedTable);
+      expect(deleteWhereSpy).toHaveBeenCalled();
+      expect(deleteReturningSpy).toHaveBeenCalled();
+      expect(result).toEqual([
+        {
+          id: 1,
+          name: 'deleted',
+          tenantId: 'tenant-abc',
+          jurisdictionId: 'CA',
+        },
+      ]);
+    });
+
+    it('throws when there are no scope filters (unscoped delete is prohibited)', async () => {
+      setContext(platformMasterCtx);
+      const repo = new UnscopedRepo();
+      await expect(repo.delete()).rejects.toThrow(
+        'Unscoped deletes are prohibited',
+      );
+    });
+
+    it('allows delete when the caller provides an explicit filter', async () => {
+      setContext(platformMasterCtx);
+      const repo = new UnscopedRepo();
+      const filter = eq(unscopedTable.id, 5);
+      await expect(repo.delete([filter])).resolves.toBeDefined();
+    });
+  });
+});

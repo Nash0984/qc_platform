@@ -1,0 +1,255 @@
+/**
+ * Foster Care CHIP Auto-Trigger Service — GAP-CW-001
+ *
+ * The Fostering Connections to Success and Increasing Adoptions Act of 2008
+ * (§ 501, P.L. 110-351) requires states to make Medicaid/CHIP enrollment
+ * available to children entering foster care without a separate application.
+ *
+ * 42 CFR § 435.145 grants categorical Medicaid/CHIP eligibility to children
+ * in foster care — the income test is WAIVED. This trigger fires automatically
+ * when a eligibility worker confirms a foster care placement.
+ *
+ * Legal Framework:
+ *   Fostering Connections Act § 501, P.L. 110-351 (2008) — mandatory CHIP outreach
+ *   42 CFR § 435.145   — Categorical eligibility for foster care children
+ *   42 U.S.C. § 1397bb — CHIP federal income floor (200% FPL, waived for foster care)
+ *   42 CFR § 435.1200  — No wrong door coordination
+ *
+ * Architecture:
+ *   - triggerFosterCareChip() — exported top-level function
+ *   - Income test is explicitly waived; all children under 19 in the case are
+ *     categorically CHIP-eligible upon placement confirmation
+ *   - On engine failure a supervisorAlert is inserted (severity: high) so no
+ *     child falls through the cracks
+ *   - All trigger events are recorded in the audit log with P.L. 110-351 citation
+ */
+
+import { db } from '../../api/db';
+import {
+  cases,
+  supervisorAlerts,
+} from '../../cases/determinations/schema/eligibility.schema';
+import { householdMembers } from '../../cases/determinations/schema/household.schema';
+import { crossEnrollmentTriggers } from '../../cases/determinations/schema/crossEnrollmentTrigger.schema';
+import { eq } from 'drizzle-orm';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { decryptDOB } from '../../compliance/pii/piiFieldEncryption.service';
+
+const logger = createLogger('fosterCareChipTrigger');
+
+export const FOSTER_CONNECTIONS_CITATION =
+  'Fostering Connections to Success and Increasing Adoptions Act § 501, ' +
+  'P.L. 110-351 (2008); 42 CFR § 435.145 (categorical eligibility — income test waived)';
+
+export interface FosterCareChipResult {
+  triggered: boolean;
+  caseId: number;
+  childrenUnder19: number;
+  triggerRecordId?: number;
+  alertInserted: boolean;
+  /** True when the case ID does not exist — callers should return HTTP 404. */
+  notFound?: boolean;
+  message: string;
+  citation: string;
+}
+
+/**
+ * Automatically trigger CHIP eligibility determination when a foster care
+ * placement is confirmed for a case.
+ *
+ * The income test is waived per 42 CFR § 435.145 — all children under 19
+ * in the household are categorically CHIP-eligible.
+ *
+ * @param caseId    — numeric PK of the case with confirmed placement
+ * @param actorId   — user who confirmed the placement
+ * @param tenantId  — tenant for the case (optional; used for audit context)
+ */
+export async function triggerFosterCareChip(
+  caseId: number,
+  actorId: string,
+  tenantId: string | null,
+): Promise<FosterCareChipResult> {
+  logger.info(
+    '[FosterCareChip] Placement confirmed — initiating CHIP auto-trigger',
+    {
+      caseId,
+      actorId,
+      citation: FOSTER_CONNECTIONS_CITATION,
+    },
+  );
+
+  let childrenUnder19 = 0;
+  let triggerRecordId: number | undefined;
+  let alertInserted = false;
+
+  try {
+    const [caseRow] = await db
+      .select({ id: cases.id, householdId: cases.householdId })
+      .from(cases)
+      .where(eq(cases.id, caseId))
+      .limit(1);
+
+    if (!caseRow) {
+      throw new Error(`CASE_NOT_FOUND: No case with id=${caseId}`);
+    }
+
+    const memberRows = await db
+      .select({
+        dateOfBirthEncrypted: householdMembers.dateOfBirthEncrypted,
+        id: householdMembers.id,
+      })
+      .from(householdMembers)
+      .where(eq(householdMembers.householdId, caseRow.householdId));
+
+    childrenUnder19 = memberRows.filter((m) => {
+      const dob = m.dateOfBirthEncrypted
+        ? decryptDOB(m.dateOfBirthEncrypted)
+        : null;
+      if (!dob) return false;
+      const ageMs = Date.now() - new Date(dob).getTime();
+      return Math.floor(ageMs / (365.25 * 24 * 60 * 60 * 1000)) < 19;
+    }).length;
+
+    // Per 42 CFR § 435.145 — income test waived for foster care children.
+    // All children under 19 are categorically CHIP-eligible upon placement.
+    const chipEligible = childrenUnder19 > 0;
+
+    const [triggerRecord] = await db
+      .insert(crossEnrollmentTriggers)
+      .values({
+        caseId,
+        triggerStatus: chipEligible ? 'chip_referred' : 'not_applicable',
+        triggerSource: 'manual',
+        percentOfFpl: 0, // income test waived — FPL not applicable
+        chipEligible,
+        chipChildCount: childrenUnder19,
+        marketplaceEligible: false,
+        magiAnnualCents: 0, // income test waived — MAGI not applicable
+        actorId,
+        actorRole: 'system',
+      })
+      .returning({ id: crossEnrollmentTriggers.id });
+
+    triggerRecordId = triggerRecord?.id;
+
+    await auditLogService
+      .log({
+        userId: actorId,
+        action: 'FOSTER_CARE_CHIP_TRIGGERED',
+        resource: 'cross_enrollment_triggers',
+        resourceId: String(triggerRecordId ?? caseId),
+        details: {
+          caseId,
+          childrenUnder19,
+          chipEligible,
+          incomeTestWaived: true,
+          citation: FOSTER_CONNECTIONS_CITATION,
+        },
+        success: true,
+      })
+      .catch((err) => {
+        logger.warn('[fosterCareChipTrigger] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    logger.info('[FosterCareChip] CHIP trigger complete', {
+      caseId,
+      childrenUnder19,
+      chipEligible,
+      triggerRecordId,
+    });
+
+    return {
+      triggered: true,
+      caseId,
+      childrenUnder19,
+      triggerRecordId,
+      alertInserted: false,
+      message: chipEligible
+        ? `CHIP auto-enrollment triggered for ${childrenUnder19} child(ren) under 19. ` +
+          'Income test waived per 42 CFR § 435.145.'
+        : 'No children under 19 found in household — CHIP trigger not applicable.',
+      citation: FOSTER_CONNECTIONS_CITATION,
+    };
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+
+    logger.error(
+      '[FosterCareChip] CHIP auto-trigger failed — inserting supervisor alert',
+      {
+        caseId,
+        error: errorMessage,
+      },
+    );
+
+    // FAIL-SAFE: supervisor alert so no child falls through the cracks
+    try {
+      await db.insert(supervisorAlerts).values({
+        caseId,
+        alertType: 'chip_trigger_failure',
+        severity: 'high',
+        title: 'CHIP Auto-Trigger Failed — Manual Action Required',
+        body:
+          `The automatic CHIP enrollment check for foster care placement on case #${caseId} ` +
+          `failed. A manual CHIP eligibility determination must be completed immediately.\n\n` +
+          `Error: ${errorMessage}\n\nLegal basis: ${FOSTER_CONNECTIONS_CITATION}`,
+        statutoryCitation: FOSTER_CONNECTIONS_CITATION,
+        triggeredBy: actorId,
+        status: 'open',
+        metadata: {
+          caseId,
+          actorId,
+          tenantId,
+          error: errorMessage,
+          triggeredAt: new Date().toISOString(),
+        },
+      });
+      alertInserted = true;
+    } catch (alertErr) {
+      logger.error(
+        '[FosterCareChip] CRITICAL: Could not insert supervisor alert',
+        {
+          caseId,
+          error:
+            alertErr instanceof Error ? alertErr.message : String(alertErr),
+        },
+      );
+    }
+
+    await auditLogService
+      .log({
+        userId: actorId,
+        action: 'FOSTER_CARE_CHIP_TRIGGER_FAILED',
+        resource: 'cross_enrollment_triggers',
+        resourceId: String(caseId),
+        details: {
+          caseId,
+          error: errorMessage,
+          alertInserted,
+          citation: FOSTER_CONNECTIONS_CITATION,
+        },
+        success: false,
+      })
+      .catch((err) => {
+        logger.warn('[fosterCareChipTrigger] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    const isCaseNotFound = errorMessage.startsWith('CASE_NOT_FOUND');
+
+    return {
+      triggered: false,
+      caseId,
+      childrenUnder19,
+      alertInserted,
+      ...(isCaseNotFound ? { notFound: true } : {}),
+      message: isCaseNotFound
+        ? `Case id=${caseId} not found.`
+        : `CHIP trigger failed: ${errorMessage}. Supervisor alert created for manual follow-up.`,
+      citation: FOSTER_CONNECTIONS_CITATION,
+    };
+  }
+}

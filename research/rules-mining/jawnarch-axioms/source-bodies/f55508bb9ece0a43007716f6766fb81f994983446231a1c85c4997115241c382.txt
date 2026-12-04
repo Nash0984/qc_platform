@@ -1,0 +1,59 @@
+/**
+ * Admin CRUD routes for chip_income_limits — TOMBSTONED (Task #11800)
+ *
+ * chip_income_limits was consolidated into program_parameters.
+ * All endpoints return 410 Gone.  Admin UI for CHIP limits now reads/writes
+ * the program_parameters table via /api/admin/policy-params.
+ *
+ * Base path (registered in adminRoutes.ts): /api/admin/chip-income-limits
+ * Access: platform_admin only (42 CFR § 457.310 — CMS state plan updates).
+ */
+
+import { Router, Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireRole } from '../middleware/auth';
+
+const router = Router();
+
+router.use(requireRole('platform_admin'));
+
+const GONE_MSG =
+  'chip_income_limits was consolidated into program_parameters (Task #11800). ' +
+  'Use /api/admin/policy-params to manage CHIP income limits.';
+
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.status(410).json({ success: false, error: GONE_MSG });
+  }),
+);
+
+router.get(
+  '/:id',
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.status(410).json({ success: false, error: GONE_MSG });
+  }),
+);
+
+router.post(
+  '/',
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.status(410).json({ success: false, error: GONE_MSG });
+  }),
+);
+
+router.patch(
+  '/:id',
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.status(410).json({ success: false, error: GONE_MSG });
+  }),
+);
+
+router.delete(
+  '/:id',
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.status(410).json({ success: false, error: GONE_MSG });
+  }),
+);
+
+export default router;

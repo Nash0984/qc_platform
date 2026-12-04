@@ -1,0 +1,1591 @@
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { calculateAllBenefits } from '../../engine/policy/fiscalYearParams.service';
+import { fetchBenefitParams } from '../../programs/snap/snapBenefitConfig.service';
+import { taxCalculationService as taxCreditCalculatorService } from '../../programs/vita/taxCalculation.service';
+import { vitaTaxRulesEngine } from '../../programs/vita/vitaTaxRulesEngine.service';
+import { logger } from '../shared/logger.service';
+import { emailService } from '../../communications/notifications/email.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { noticeGenerationService } from '../../communications/notices/noticeGeneration.service';
+import type { NoticeType } from '../../communications/notices/noticeGeneration.service';
+import { householdService } from '../../cases/households/household.service';
+import {
+  calculateStateEligibility,
+  isSupportedProgram,
+} from '../../engine/policy/adapters/jurisdictionRulesEngines.service';
+import { pdfService } from '../../documents/output/pdf.service';
+import { db } from '../db';
+import {
+  cases,
+  cliffCounselingSessions,
+} from '../../cases/determinations/schema/eligibility.schema';
+import { jurisdictionEitcRates } from '../../integrations/state/schema/taxVita.schema';
+import { decryptDOB } from '../../compliance/pii/piiFieldEncryption.service';
+import { eq, and, lte, desc } from 'drizzle-orm';
+import { getProgramParameterPercent } from '../../engine/policy/programParameter.service';
+
+/**
+ * CA Young Child Tax Credit (YCTC) — TY2024 per-child amount in cents.
+ * Cal. Rev. & Tax. Code § 17052.1. Applies when qualifying children > 0.
+ * Note: Strictly requires a qualifying child under age 6; shown here as an estimate
+ * because household age data is not tracked at this level of granularity.
+ */
+const CA_YCTC_PER_CHILD_CENTS = 111_700;
+
+/**
+ * Looks up the most-recent active jurisdiction EITC rate row for a given jurisdictionCode and taxYear.
+ * Returns null when the jurisdiction has no jurisdiction EITC (rate = 0 or no row found).
+ */
+async function lookupJurisdictionEitcRate(
+  jurisdictionCode: string,
+  taxYear: number,
+): Promise<{
+  rateAsFraction: number;
+  statutoryCitation: string | null;
+  isRefundable: boolean;
+} | null> {
+  if (
+    !jurisdictionCode ||
+    jurisdictionCode === 'US' ||
+    jurisdictionCode === 'PHL'
+  )
+    return null;
+  try {
+    const [row] = await db
+      .select({
+        rateAsFraction: jurisdictionEitcRates.rateAsFraction,
+        statutoryCitation: jurisdictionEitcRates.statutoryCitation,
+        isRefundable: jurisdictionEitcRates.isRefundable,
+      })
+      .from(jurisdictionEitcRates)
+      .where(
+        and(
+          eq(
+            jurisdictionEitcRates.jurisdictionCode,
+            jurisdictionCode.toUpperCase(),
+          ),
+          eq(jurisdictionEitcRates.isActive, true),
+          lte(jurisdictionEitcRates.taxYear, taxYear),
+        ),
+      )
+      .orderBy(desc(jurisdictionEitcRates.taxYear))
+      .limit(1);
+    if (!row || row.rateAsFraction <= 0) return null;
+    return row;
+  } catch {
+    return null;
+  }
+}
+
+const benefitsPlanningRouter = Router();
+
+/**
+ * Roles permitted to override the simulation jurisdictionCode.
+ * This is intentionally a restricted subset of STAFF_ROLES — navigator, VITA,
+ * interpreter, and other field-access roles are locked to their tenant jurisdiction
+ * server-side to prevent cross-state simulation drift.  Do NOT replace with the
+ * canonical STAFF_ROLES export from shared/schema/enums; that would expand the
+ * permission boundary to all staff.
+ */
+const STATE_CODE_OVERRIDE_ROLES = new Set<string>([
+  'eligibility_worker',
+  'supervisor',
+  'program_admin',
+  'platform_admin',
+  'qc_reviewer',
+  'alj',
+  'hearing_officer',
+]);
+
+const CliffSimulationBodySchema = z.object({
+  adults: z.number().int().min(1).max(10).default(1),
+  children: z.number().int().min(0).max(10).default(0),
+  householdSize: z.number().int().min(1).max(20).optional(),
+  jurisdictionCode: z.string().trim().min(2).max(10).default('US'),
+  currentIncomeCents: z.number().int().min(0).default(0),
+  enrolledPrograms: z.array(z.string()).default([]),
+  unearnedIncomeCents: z.number().int().min(0).default(0),
+  rentCents: z.number().int().min(0).default(0),
+  utilitiesCents: z.number().int().min(0).default(0),
+  medicalCents: z.number().int().min(0).default(0),
+  childcareCents: z.number().int().min(0).default(0),
+  assetsCents: z.number().int().min(0).default(0),
+  elderlyOrDisabled: z.boolean().default(false),
+  filingStatus: z
+    .enum(['single', 'married_joint', 'married_separate', 'head_of_household'])
+    .default('single'),
+});
+
+interface CliffDataPoint {
+  annualIncomeCents: number;
+  monthlyIncomeCents: number;
+  snapCents: number;
+  medicaidEligible: boolean;
+  tanfCents: number;
+  ssiCents: number;
+  eitcMonthlyCents: number;
+  ctcMonthlyCents: number;
+  /** LIHEAP/home-energy eligibility. In MD, LIHEAP is administered by OHEP. */
+  liheapEligible: boolean;
+  /** Amortized seasonal-grant planning estimate — not a guaranteed entitlement. */
+  liheapMonthlyCents: number;
+  totalBenefitsCents: number;
+  totalResourcesCents: number;
+  eligibleProgramCount: number;
+}
+
+interface StateEligibilityDetail {
+  policyCitations: Array<{ code: string; title: string; description: string }>;
+  incomeTest: { passed: boolean; grossLimit?: number; actualGross: number };
+}
+
+interface CliffPoint {
+  atAnnualIncomeCents: number;
+  programsLost: string[];
+  resourcesDropCents: number;
+  zoneStartAnnualIncomeCents: number;
+  stateEligibilityDetails: Partial<Record<string, StateEligibilityDetail>>;
+}
+
+const ANNUAL_STEP_CENTS = 100_000;
+const MAX_ANNUAL_CENTS = 8_000_000;
+
+const PROGRAM_NOTICE_MAP: Record<
+  string,
+  { noticeType: NoticeType; citations: string[] }
+> = {
+  SNAP: { noticeType: 'SNAP_DENIAL', citations: ['7 CFR § 273.9'] },
+  Medicaid: { noticeType: 'MEDICAID_DENIAL', citations: ['42 CFR § 435.119'] },
+  TANF: { noticeType: 'TANF_DENIAL', citations: ['45 CFR § 265.3'] },
+  SSI: { noticeType: 'DENIAL', citations: ['20 CFR § 416.202'] },
+  EITC: { noticeType: 'DENIAL', citations: ['26 USC § 32'] },
+  CTC: { noticeType: 'DENIAL', citations: ['26 USC § 24'] },
+  // LIHEAP is the federal Low Income Home Energy Assistance Program.
+  // In Maryland it is administered by the Office of Home Energy Programs (OHEP).
+  // MD income limit: 175% FPL (OHEP threshold). Federal floor: 150% FPL or 60% SMI.
+  LIHEAP: {
+    noticeType: 'DENIAL',
+    citations: [
+      '42 U.S.C. § 8624(b)(2)',
+      'Md. Code Ann., Human Services § 5-702 (MD OHEP)',
+    ],
+  },
+};
+
+// Maps display program names to SupportedProgram keys for the state rules engine.
+// SNAP, TANF, MEDICAID, and LIHEAP are handled by the state rules adapter.
+const CLIFF_PROGRAM_TO_STATE_ENGINE: Record<string, string> = {
+  SNAP: 'SNAP',
+  TANF: 'TANF',
+  Medicaid: 'MEDICAID',
+  LIHEAP: 'LIHEAP',
+};
+
+/**
+ * Generates Grade-6 plain-language benefit explanations via the notice generation pipeline.
+ */
+async function generateProgramExplainers(
+  programs: string[],
+): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  await Promise.all(
+    programs.map(async (prog) => {
+      const mapping = PROGRAM_NOTICE_MAP[prog];
+      if (!mapping) return;
+      try {
+        result[prog] = await noticeGenerationService.generateGrade6Explanation(
+          mapping.noticeType,
+          ['income_exceeds_limit'],
+          mapping.citations,
+          prog,
+        );
+      } catch (_err) {
+        // noticeGenerationService returns a template fallback internally;
+        // only land here on truly unexpected errors — skip so other programs complete.
+      }
+    }),
+  );
+  return result;
+}
+
+/**
+ * Enriches detected cliff points with state-specific eligibility determination from
+ * calculateStateEligibility() (jurisdictionRulesEngines.service.ts).
+ *
+ * Called after the income sweep so only cliff boundary income levels are evaluated,
+ * keeping the number of state-engine calls proportional to detected cliffs.
+ */
+async function enrichCliffsWithStateRules(
+  rawCliffPoints: Omit<CliffPoint, 'stateEligibilityDetails'>[],
+  params: {
+    jurisdictionCode: string;
+    householdSize: number;
+    unearnedIncomeCents: number;
+    rentCents: number;
+    utilitiesCents: number;
+    medicalCents: number;
+    childcareCents: number;
+    assetsCents: number;
+    elderlyOrDisabled: boolean;
+  },
+): Promise<CliffPoint[]> {
+  return Promise.all(
+    rawCliffPoints.map(async (cp) => {
+      const details: Partial<Record<string, StateEligibilityDetail>> = {};
+      const grossMonthlyIncome = Math.round(cp.atAnnualIncomeCents / 100 / 12);
+
+      await Promise.all(
+        cp.programsLost.map(async (prog) => {
+          const engineProgram = CLIFF_PROGRAM_TO_STATE_ENGINE[prog];
+          if (!engineProgram || !isSupportedProgram(engineProgram)) return;
+          try {
+            const result = await calculateStateEligibility({
+              jurisdictionCode: params.jurisdictionCode,
+              program: engineProgram as Parameters<
+                typeof calculateStateEligibility
+              >[0]['program'],
+              householdSize: params.householdSize,
+              grossMonthlyIncome,
+              earnedIncome: grossMonthlyIncome,
+              unearnedIncome: params.unearnedIncomeCents / 100,
+              shelterCosts: (params.rentCents + params.utilitiesCents) / 100,
+              medicalExpenses: params.medicalCents / 100,
+              dependentCareExpenses: params.childcareCents / 100,
+              assets: params.assetsCents / 100,
+              hasElderly: params.elderlyOrDisabled,
+              hasDisabled: params.elderlyOrDisabled,
+            });
+            details[prog] = {
+              policyCitations: result.policyCitations,
+              incomeTest: result.incomeTest,
+            };
+          } catch (_err) {
+            // Jurisdiction not configured or engine unavailable — skip enrichment gracefully.
+          }
+        }),
+      );
+
+      return { ...cp, stateEligibilityDetails: details };
+    }),
+  );
+}
+
+async function runSimulation(
+  params: z.infer<typeof CliffSimulationBodySchema>,
+): Promise<{ dataPoints: CliffDataPoint[]; cliffPoints: CliffPoint[] }> {
+  const {
+    jurisdictionCode,
+    unearnedIncomeCents,
+    rentCents,
+    utilitiesCents,
+    medicalCents,
+    childcareCents,
+    assetsCents,
+    elderlyOrDisabled,
+    filingStatus,
+  } = params;
+
+  // householdSize field is an alias: when provided, treat all members as adults.
+  const adults =
+    params.householdSize !== undefined ? params.householdSize : params.adults;
+  const children = params.householdSize !== undefined ? 0 : params.children;
+
+  // LIHEAP income threshold multiplier: 42 U.S.C. § 8624(b)(2) sets a federal floor of 150% FPL.
+  // States may opt up (e.g. MD OHEP uses 175% FPL per Md. Code Ann., Human Services § 5-702).
+  // ADR-002: loaded from program_parameters (LIHEAP / income_limit_fpl_pct) with 1.5 fallback.
+  const taxYear = new Date().getFullYear() - 1;
+  const [creditParams, benefitParamsCfg, liheapFplPct] = await Promise.all([
+    taxCreditCalculatorService.fetchCreditParams(taxYear),
+    fetchBenefitParams(jurisdictionCode),
+    getProgramParameterPercent(
+      'LIHEAP',
+      'income_limit_fpl_pct',
+      150,
+      jurisdictionCode,
+    ),
+  ]);
+  const liheapFplMultiplier = liheapFplPct / 100;
+
+  const steps = MAX_ANNUAL_CENTS / ANNUAL_STEP_CENTS + 1;
+  const dataPoints: CliffDataPoint[] = [];
+
+  for (let i = 0; i < steps; i++) {
+    const annualIncomeCents = i * ANNUAL_STEP_CENTS;
+    const monthlyIncomeCents = Math.round(annualIncomeCents / 12);
+
+    // calculateAllBenefits operates in DOLLARS — divide cents by 100 before calling,
+    // then multiply returned dollar amounts by 100 for ADR-006 cents storage.
+    const result = calculateAllBenefits({
+      adults,
+      children,
+      grossIncome: monthlyIncomeCents / 100,
+      unearnedIncome: unearnedIncomeCents / 100,
+      rent: rentCents / 100,
+      utilities: utilitiesCents / 100,
+      medical: medicalCents / 100,
+      childcare: childcareCents / 100,
+      assets: assetsCents / 100,
+      elderlyOrDisabled,
+      jurisdictionCode: jurisdictionCode,
+      filingStatus,
+      config: benefitParamsCfg,
+      creditParams,
+    });
+
+    const snapCents = Math.round(result.snap.monthlyAmount * 100);
+    const tanfCents = Math.round(result.tanf.monthlyAmount * 100);
+    const ssiCents = Math.round(result.ssi.monthlyAmount * 100);
+    const eitcMonthlyCents = Math.round((result.eitc.annualAmount / 12) * 100);
+    const ctcMonthlyCents = Math.round((result.ctc.annualAmount / 12) * 100);
+
+    // LIHEAP eligibility: compare gross monthly income against FPL-based threshold.
+    // MD OHEP threshold is 175% FPL; all other states use 150% FPL federal floor.
+    const grossMonthlyDollars =
+      monthlyIncomeCents / 100 + unearnedIncomeCents / 100;
+    const liheapEligible =
+      grossMonthlyDollars <= result.monthlyFPL * liheapFplMultiplier;
+    // Amortized planning estimate (~5% of monthly FPL). Not a guaranteed entitlement amount.
+    const liheapMonthlyCents = liheapEligible
+      ? Math.round(result.monthlyFPL * 0.05 * 100)
+      : 0;
+
+    const totalBenefitsCents =
+      Math.round(result.totalMonthlyBenefits * 100) + liheapMonthlyCents;
+    const totalResourcesCents = monthlyIncomeCents + totalBenefitsCents;
+
+    dataPoints.push({
+      annualIncomeCents,
+      monthlyIncomeCents,
+      snapCents,
+      medicaidEligible: result.medicaid.eligible,
+      tanfCents,
+      ssiCents,
+      eitcMonthlyCents,
+      ctcMonthlyCents,
+      liheapEligible,
+      liheapMonthlyCents,
+      totalBenefitsCents,
+      totalResourcesCents,
+      eligibleProgramCount:
+        result.eligibleProgramCount + (liheapEligible ? 1 : 0),
+    });
+  }
+
+  const rawCliffPoints: Omit<CliffPoint, 'stateEligibilityDetails'>[] = [];
+  for (let i = 1; i < dataPoints.length; i++) {
+    const prev = dataPoints[i - 1];
+    const curr = dataPoints[i];
+    const programsLost: string[] = [];
+
+    if (prev.snapCents > 0 && curr.snapCents === 0) programsLost.push('SNAP');
+    if (prev.medicaidEligible && !curr.medicaidEligible)
+      programsLost.push('Medicaid');
+    if (prev.tanfCents > 0 && curr.tanfCents === 0) programsLost.push('TANF');
+    if (prev.ssiCents > 0 && curr.ssiCents === 0) programsLost.push('SSI');
+    if (prev.eitcMonthlyCents > 0 && curr.eitcMonthlyCents === 0)
+      programsLost.push('EITC');
+    if (prev.ctcMonthlyCents > 0 && curr.ctcMonthlyCents === 0)
+      programsLost.push('CTC');
+    if (prev.liheapEligible && !curr.liheapEligible)
+      programsLost.push('LIHEAP');
+
+    if (programsLost.length > 0) {
+      const resourcesDropCents =
+        prev.totalResourcesCents - curr.totalResourcesCents;
+      if (resourcesDropCents > 0) {
+        rawCliffPoints.push({
+          atAnnualIncomeCents: curr.annualIncomeCents,
+          zoneStartAnnualIncomeCents: prev.annualIncomeCents,
+          programsLost,
+          resourcesDropCents,
+        });
+      }
+    }
+  }
+
+  // Enrich cliff points with state-specific policy via calculateStateEligibility()
+  // (jurisdictionRulesEngines.service.ts). Runs only for cliff boundary income levels to
+  // keep query count proportional to detected cliffs (not the full 81-step sweep).
+  const cliffPoints = await enrichCliffsWithStateRules(rawCliffPoints, {
+    jurisdictionCode,
+    householdSize: adults + children,
+    unearnedIncomeCents,
+    rentCents,
+    utilitiesCents,
+    medicalCents,
+    childcareCents,
+    assetsCents,
+    elderlyOrDisabled,
+  });
+
+  return { dataPoints, cliffPoints };
+}
+
+function formatDollars(cents: number): string {
+  return `$${Math.round(cents / 100).toLocaleString('en-US')}`;
+}
+
+/**
+ * Resolves the effective jurisdictionCode for a simulation request.
+ * Elevated roles (eligibility_worker+) may pass any jurisdictionCode.
+ * All other roles have jurisdictionCode locked to the tenant jurisdiction to prevent
+ * cross-state simulation drift.
+ */
+function resolveStateCode(requestedStateCode: string, req: Request): string {
+  const userRole = (req.user as { role?: string } | undefined)?.role ?? '';
+  if (STATE_CODE_OVERRIDE_ROLES.has(userRole)) return requestedStateCode;
+  const tenantStateCode = req.tenant?.tenant?.jurisdictionCode as
+    string | undefined;
+  return tenantStateCode?.toUpperCase() || requestedStateCode;
+}
+
+/** @apiDoc {"title":"Create Cliff Simulation","auth":"user","description":"Creates a new cliff simulation record. Requires authentication.","requestShape":{"adults":"required","children":"required","householdSize":"required","jurisdictionCode":"required","currentIncomeCents":"required","enrolledPrograms":"required","unearnedIncomeCents":"required","rentCents":"required","utilitiesCents":"required","medicalCents":"required","childcareCents":"required","assetsCents":"required","elderlyOrDisabled":"required","filingStatus":"required"}} */
+benefitsPlanningRouter.post(
+  '/cliff-simulation',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = CliffSimulationBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid simulation parameters',
+        details: parsed.error.flatten(),
+      });
+    }
+
+    // Enforce tenant jurisdiction for non-staff roles.
+    const effectiveParams = {
+      ...parsed.data,
+      jurisdictionCode: resolveStateCode(parsed.data.jurisdictionCode, req),
+    };
+
+    const { dataPoints, cliffPoints } = await runSimulation(effectiveParams);
+    const {
+      jurisdictionCode,
+      rentCents,
+      utilitiesCents,
+      elderlyOrDisabled,
+      currentIncomeCents,
+      enrolledPrograms,
+    } = effectiveParams;
+
+    const adults =
+      effectiveParams.householdSize !== undefined
+        ? effectiveParams.householdSize
+        : effectiveParams.adults;
+    const children =
+      effectiveParams.householdSize !== undefined
+        ? 0
+        : effectiveParams.children;
+
+    const cliffPrograms = Array.from(
+      new Set(cliffPoints.flatMap((cp) => cp.programsLost)),
+    );
+
+    const programExplainers = await generateProgramExplainers(cliffPrograms);
+
+    const userId = String(
+      (req.user as { id?: number | string } | undefined)?.id ?? 'unknown',
+    );
+
+    try {
+      await auditLogService.log({
+        action: 'BenefitCliffSimulation',
+        resource: 'BenefitsPlanning',
+        userId,
+        success: true,
+        req,
+        details: {
+          jurisdictionCode,
+          householdSize: adults + children,
+          cliffCount: cliffPoints.length,
+          currentIncomeCents,
+          enrolledPrograms,
+        },
+      });
+    } catch (auditErr) {
+      logger.warn('[benefits-planning] audit log failed (non-fatal)', {
+        error: auditErr,
+      });
+    }
+
+    logger.info('[benefits-planning] cliff-simulation', {
+      jurisdictionCode,
+      householdSize: adults + children,
+      cliffCount: cliffPoints.length,
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        dataPoints,
+        cliffPoints,
+        programExplainers,
+        jurisdictionCode,
+        householdSize: adults + children,
+        paramsSummary: {
+          adults,
+          children,
+          rentCents,
+          utilitiesCents,
+          elderlyOrDisabled,
+          currentIncomeCents,
+          enrolledPrograms,
+        },
+      },
+    });
+  }),
+);
+
+/** @apiDoc {"title":"Create Email Cliff Report","auth":"user","description":"Creates a new email cliff report record. Requires authentication.","requestShape":{"adults":"required","children":"required","householdSize":"required","jurisdictionCode":"required","currentIncomeCents":"required","enrolledPrograms":"required","unearnedIncomeCents":"required","rentCents":"required","utilitiesCents":"required","medicalCents":"required","childcareCents":"required","assetsCents":"required","elderlyOrDisabled":"required","filingStatus":"required"}} */
+benefitsPlanningRouter.post(
+  '/email-cliff-report',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = CliffSimulationBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid simulation parameters',
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const userEmail = (req.user as { email?: string } | undefined)?.email;
+    if (!userEmail) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'User email not available' });
+    }
+
+    if (!emailService.isConfigured()) {
+      return res.status(503).json({
+        success: false,
+        error: 'email_not_configured',
+        message:
+          'Email delivery is not configured on this server. Contact your administrator.',
+      });
+    }
+
+    // Enforce tenant jurisdiction for non-staff roles.
+    const effectiveParams = {
+      ...parsed.data,
+      jurisdictionCode: resolveStateCode(parsed.data.jurisdictionCode, req),
+    };
+
+    const { dataPoints, cliffPoints } = await runSimulation(effectiveParams);
+    const { jurisdictionCode, currentIncomeCents } = effectiveParams;
+
+    const adults =
+      effectiveParams.householdSize !== undefined
+        ? effectiveParams.householdSize
+        : effectiveParams.adults;
+    const children =
+      effectiveParams.householdSize !== undefined
+        ? 0
+        : effectiveParams.children;
+    const householdSize = adults + children;
+
+    const cliffPrograms = Array.from(
+      new Set(cliffPoints.flatMap((cp) => cp.programsLost)),
+    );
+    const programExplainers = await generateProgramExplainers(cliffPrograms);
+
+    // Generate PDF cliff report via pdfService (pdf-lib) and attach to email.
+    const pdfBytes = await pdfService.generateCliffReport({
+      householdSize,
+      jurisdictionCode,
+      currentAnnualIncomeCents: currentIncomeCents,
+      cliffPoints,
+      programExplainers,
+      generatedAt: new Date(),
+    });
+    const pdfBuffer = Buffer.from(pdfBytes);
+
+    const userId = String(
+      (req.user as { id?: number | string } | undefined)?.id ?? 'unknown',
+    );
+
+    try {
+      await auditLogService.log({
+        action: 'BenefitCliffReportEmailed',
+        resource: 'BenefitsPlanning',
+        userId,
+        success: true,
+        req,
+        details: {
+          jurisdictionCode,
+          householdSize,
+          cliffCount: cliffPoints.length,
+          recipientEmail: userEmail,
+        },
+      });
+    } catch (auditErr) {
+      logger.warn('[benefits-planning] audit log failed (non-fatal)', {
+        error: auditErr,
+      });
+    }
+
+    const cliffSummary =
+      cliffPoints.length === 0
+        ? '<p>No major benefit cliffs detected in the $0&ndash;$80k income range for this household configuration.</p>'
+        : cliffPoints
+            .map(
+              (cp) =>
+                `<li>At <strong>${formatDollars(cp.atAnnualIncomeCents)}/year</strong>: lose ${cp.programsLost.join(', ')} &mdash; ${formatDollars(cp.resourcesDropCents)}/month in benefits lost</li>`,
+            )
+            .join('');
+
+    const currentPoint = dataPoints.find(
+      (pt) =>
+        Math.abs(pt.annualIncomeCents - currentIncomeCents) <=
+        ANNUAL_STEP_CENTS / 2,
+    );
+
+    const currentResourcesLine = currentPoint
+      ? `<p>At your current income of <strong>${formatDollars(currentIncomeCents)}/year</strong>, estimated monthly resources: <strong>${formatDollars(currentPoint.totalResourcesCents)}/month</strong>.</p>`
+      : '';
+
+    const explainerRows = cliffPrograms
+      .filter((prog) => programExplainers[prog])
+      .map(
+        (prog) =>
+          `<tr><td style="font-weight:600;padding:4px 8px 4px 0;vertical-align:top;white-space:nowrap;">${prog}</td><td style="padding:4px 0;color:#444;">${programExplainers[prog]}</td></tr>`,
+      )
+      .join('');
+
+    const explainerSection =
+      explainerRows.length > 0
+        ? `<h3 style="margin-top:20px;margin-bottom:6px;">What This Means &mdash; Plain Language Guide</h3>
+           <p style="font-size:12px;color:#666;margin-bottom:8px;">Explanations generated at a 6th-grade reading level per benefit notice standards.</p>
+           <table style="border-collapse:collapse;width:100%;font-size:13px;">${explainerRows}</table>`
+        : '';
+
+    const messageHtml = `
+      <h2 style="color:#1a3a5c;margin-bottom:8px;">Benefits Income Cliff Report</h2>
+      <p>Household: <strong>${householdSize} ${householdSize === 1 ? 'person' : 'people'}</strong> &bull; State: <strong>${jurisdictionCode}</strong></p>
+      ${currentResourcesLine}
+      <h3 style="margin-top:16px;margin-bottom:8px;">Benefit Cliffs Detected (${cliffPoints.length})</h3>
+      ${cliffPoints.length > 0 ? `<ul>${cliffSummary}</ul>` : cliffSummary}
+      ${explainerSection}
+      <p style="margin-top:16px;font-size:12px;color:#666;">This report is for planning purposes only. Actual benefit amounts depend on your full household circumstances and your local agency&apos;s determination. Generated ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}. A PDF copy of this report is attached.</p>
+    `;
+
+    const { html, text } = await emailService.buildNotificationHtml(
+      'Your Benefits Income Cliff Report',
+      messageHtml,
+      undefined,
+      {
+        applicationName: 'jawn_navigator',
+        agencyName: 'Benefits Planning',
+      },
+    );
+
+    await emailService.sendEmail({
+      to: userEmail,
+      subject: 'jawn_navigator: Your Benefits Income Cliff Report',
+      html,
+      text,
+      attachments: [
+        {
+          filename: `benefits-cliff-report-${jurisdictionCode.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.pdf`,
+          content: pdfBuffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    });
+
+    logger.info('[benefits-planning] email-cliff-report sent', {
+      jurisdictionCode,
+      householdSize,
+      cliffCount: cliffPoints.length,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Report sent to your email address.',
+    });
+  }),
+);
+
+/**
+ * GET /case-context/:caseId
+ * Returns household demographics (adults, children) and annual income for a given case.
+ * Used by the eligibility worker simulator to prepopulate the income slider and household fields.
+ *
+ * Requires a staff role. Silently returns empty data for cross-tenant cases (IDOR prevention).
+ * Adults/children are derived from household member date-of-birth; relationship field is used
+ * as fallback when DOB is absent (members under 18, or relationship matches child keywords).
+ */
+/** @apiDoc {"title":"Get Case Context","auth":"role-restricted","description":"Returns a single case context record by the provided identifier. Requires appropriate role."} */
+benefitsPlanningRouter.get(
+  '/case-context/:caseId',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'platform_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const empty = {
+      success: true,
+      data: { householdSize: 1, adults: 1, children: 0, annualIncomeCents: 0 },
+    };
+    const caseIdNum = parseInt(String(req.params.caseId), 10);
+    if (!Number.isFinite(caseIdNum) || caseIdNum <= 0) {
+      return res.json(empty);
+    }
+    try {
+      const [caseRow] = await db
+        .select({
+          householdId: cases.householdId,
+          tenantId: cases.tenantId,
+          assignedEligibilityWorkerId: cases.assignedEligibilityWorkerId,
+        })
+        .from(cases)
+        .where(eq(cases.id, caseIdNum));
+
+      if (!caseRow?.householdId) {
+        return res.json(empty);
+      }
+
+      // IDOR guard: silently return empty for cross-tenant case access.
+      // req.tenant?.tenant?.id is the canonical tenant ID for the authenticated user's context.
+      const userTenantId =
+        req.tenant?.tenant?.id ?? req.organizationContext?.tenantId ?? null;
+      if (
+        caseRow.tenantId &&
+        userTenantId &&
+        caseRow.tenantId !== userTenantId
+      ) {
+        return res.json(empty);
+      }
+
+      const [household, members] = await Promise.all([
+        householdService.getById(caseRow.householdId),
+        householdService.getMembersByHousehold(caseRow.householdId),
+      ]);
+
+      // Derive adults/children from member DOBs (age < 18 = child).
+      // Fallback: use relationship field with child-keyword matching.
+      const today = new Date();
+      const CHILD_REL_KEYWORDS = [
+        'child',
+        'minor',
+        'ward',
+        'dependent',
+        'foster',
+      ];
+      let adults = 0;
+      let children = 0;
+
+      for (const m of members) {
+        const dobStr = m.dateOfBirthEncrypted
+          ? (() => {
+              try {
+                return decryptDOB(m.dateOfBirthEncrypted);
+              } catch {
+                return null;
+              }
+            })()
+          : null;
+        if (dobStr) {
+          const dob = new Date(String(dobStr));
+          const ageYears =
+            (today.getTime() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+          if (ageYears < 18) children++;
+          else adults++;
+        } else {
+          const rel = (m.relationship ?? '').toLowerCase();
+          if (CHILD_REL_KEYWORDS.some((kw) => rel.includes(kw))) children++;
+          else adults++;
+        }
+      }
+
+      // No members found — fall back to household size as adults.
+      if (adults + children === 0) {
+        adults = household?.householdSize ?? 1;
+        children = 0;
+      }
+
+      // totalMonthlyIncome is stored in cents; multiply by 12 for annual income (ADR-006).
+      const annualIncomeCents = (household?.totalMonthlyIncome ?? 0) * 12;
+
+      return res.json({
+        success: true,
+        data: {
+          householdSize: adults + children,
+          adults,
+          children,
+          annualIncomeCents,
+        },
+      });
+    } catch (_err) {
+      return res.json(empty);
+    }
+  }),
+);
+
+/**
+ * GET /my-tax-credit-estimates
+ * Returns estimated federal tax credit amounts (EITC, CTC, Child Care Credit) for the
+ * authenticated applicant based on their household data.
+ *
+ * Uses vitaTaxRulesEngine.calculateTaxCredits() — TY2025 IRS Rev. Proc. 2024-61 parameters.
+ * All monetary values are integer cents (ADR-006).
+ *
+ * These are estimates only — they depend on income and household data from the applicant's
+ * profile and should be clearly labelled as such in the UI.
+ *
+ * Requires only auth — scoped to caller's own household data.
+ */
+/** @apiDoc {"title":"List My Tax Credit Estimates","auth":"user","description":"Returns a list of my tax credit estimates records in the Benefits domain. Requires authentication."} */
+benefitsPlanningRouter.get(
+  '/my-tax-credit-estimates',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const empty = {
+      success: true,
+      data: {
+        eitc: 0,
+        ctc: 0,
+        childCareCredit: 0,
+        totalCredits: 0,
+        eligible: false,
+        taxYear: 2025,
+      },
+    };
+    const userId = String(
+      (req.user as { id?: string | number } | undefined)?.id ?? '',
+    );
+    if (!userId) return res.json(empty);
+    try {
+      const userHouseholds = await householdService.getByUser(userId);
+      if (!userHouseholds.length) return res.json(empty);
+      const hh = userHouseholds[0];
+
+      const annualIncomeCents = (hh.totalMonthlyIncome ?? 0) * 12;
+
+      // Derive qualifying children: household size minus 1 adult (the applicant), floored at 0.
+      const householdSize = hh.householdSize ?? 1;
+      const numberOfQualifyingChildren = Math.max(0, householdSize - 1);
+
+      // Derive filing status: head_of_household when children present, otherwise single.
+      const filingStatus:
+        'single' | 'married_joint' | 'married_separate' | 'head_of_household' =
+        numberOfQualifyingChildren > 0 ? 'head_of_household' : 'single';
+
+      const TAX_YEAR = 2025;
+      const tenantStateCode =
+        (req.tenant?.tenant?.jurisdictionCode as string | undefined) ?? 'US';
+
+      const [result, stateRate] = await Promise.all([
+        vitaTaxRulesEngine.calculateTaxCredits({
+          wages: annualIncomeCents,
+          earnedIncome: annualIncomeCents,
+          adjustedGrossIncome: annualIncomeCents,
+          filingStatus,
+          numberOfQualifyingChildren,
+          taxYear: TAX_YEAR,
+          dependentCareExpenses: 0,
+          numberOfDependentsForCare: numberOfQualifyingChildren,
+        }),
+        lookupJurisdictionEitcRate(tenantStateCode, TAX_YEAR),
+      ]);
+
+      const jurisdictionEitcCents = stateRate
+        ? Math.round(result.eitc * stateRate.rateAsFraction)
+        : null;
+      const jurisdictionCode = tenantStateCode.toUpperCase();
+      const caYctcCents =
+        jurisdictionCode === 'CA' && numberOfQualifyingChildren > 0
+          ? numberOfQualifyingChildren * CA_YCTC_PER_CHILD_CENTS
+          : null;
+
+      const eligible =
+        result.eitc > 0 || result.ctc > 0 || result.childCareCredit > 0;
+
+      return res.json({
+        success: true,
+        data: {
+          eitc: result.eitc,
+          ctc: result.ctc,
+          childCareCredit: result.childCareCredit,
+          totalCredits: result.totalCredits,
+          eligible,
+          taxYear: TAX_YEAR,
+          filingStatus,
+          numberOfQualifyingChildren,
+          citations: result.citations,
+          jurisdictionEitc: jurisdictionEitcCents,
+          jurisdictionEitcRefundable:
+            jurisdictionEitcCents !== null
+              ? (stateRate?.isRefundable ?? true)
+              : null,
+          jurisdictionEitcCitation: stateRate?.statutoryCitation ?? null,
+          jurisdictionCode: jurisdictionCode !== 'US' ? jurisdictionCode : null,
+          caYctc: caYctcCents,
+        },
+      });
+    } catch (err) {
+      logger.error('[benefits-planning] my-tax-credit-estimates failed', {
+        err,
+      });
+      return res.json(empty);
+    }
+  }),
+);
+
+/**
+ * POST /my-tax-credit-estimates
+ * Accepts refined applicant-supplied values (W-2 wages, filing status, qualifying children,
+ * dependent care expenses) and returns updated EITC / CTC / Child Care Credit estimates via
+ * vitaTaxRulesEngine.calculateTaxCredits().
+ *
+ * All monetary values must be integer cents (ADR-006). Requires only auth — scoped to the
+ * caller; no household data is read from the database here.
+ *
+ * Backward-compatibility: the legacy string 'married_filing_jointly' (used by older API clients
+ * and pre-3.x mobile app builds) is silently normalised to 'married_joint' before validation so
+ * those callers receive a 200 rather than a 400.
+ */
+const RefineTaxCreditBodySchema = z.object({
+  wages: z.number().int().min(0).max(50_000_000),
+  filingStatus: z
+    .string()
+    .transform((val) =>
+      val === 'married_filing_jointly' ? 'married_joint' : val,
+    )
+    .pipe(
+      z.enum([
+        'single',
+        'married_joint',
+        'married_separate',
+        'head_of_household',
+      ]),
+    ),
+  numberOfQualifyingChildren: z.number().int().min(0).max(10),
+  dependentCareExpenses: z.number().int().min(0).max(600_000).default(0),
+});
+
+/** @apiDoc {"title":"Create My Tax Credit Estimate","auth":"user","description":"Creates a new my tax credit estimates record. Requires authentication.","requestShape":{"wages":"required","filingStatus":"required","numberOfQualifyingChildren":"required","dependentCareExpenses":"required"}} */
+benefitsPlanningRouter.post(
+  '/my-tax-credit-estimates',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = RefineTaxCreditBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.flatten(),
+      });
+    }
+    const {
+      wages,
+      filingStatus,
+      numberOfQualifyingChildren,
+      dependentCareExpenses,
+    } = parsed.data;
+    const REFINE_TAX_YEAR = 2025;
+    const tenantStateCode =
+      (req.tenant?.tenant?.jurisdictionCode as string | undefined) ?? 'US';
+    try {
+      const [result, stateRate] = await Promise.all([
+        vitaTaxRulesEngine.calculateTaxCredits({
+          wages,
+          earnedIncome: wages,
+          adjustedGrossIncome: wages,
+          filingStatus,
+          numberOfQualifyingChildren,
+          taxYear: REFINE_TAX_YEAR,
+          dependentCareExpenses,
+          numberOfDependentsForCare: numberOfQualifyingChildren,
+        }),
+        lookupJurisdictionEitcRate(tenantStateCode, REFINE_TAX_YEAR),
+      ]);
+      const eligible =
+        result.eitc > 0 || result.ctc > 0 || result.childCareCredit > 0;
+      const jurisdictionCode = tenantStateCode.toUpperCase();
+      const jurisdictionEitcCents = stateRate
+        ? Math.round(result.eitc * stateRate.rateAsFraction)
+        : null;
+      const caYctcCents =
+        jurisdictionCode === 'CA' && numberOfQualifyingChildren > 0
+          ? numberOfQualifyingChildren * CA_YCTC_PER_CHILD_CENTS
+          : null;
+      return res.json({
+        success: true,
+        data: {
+          eitc: result.eitc,
+          ctc: result.ctc,
+          childCareCredit: result.childCareCredit,
+          totalCredits: result.totalCredits,
+          eligible,
+          taxYear: REFINE_TAX_YEAR,
+          filingStatus,
+          numberOfQualifyingChildren,
+          citations: result.citations,
+          jurisdictionEitc: jurisdictionEitcCents,
+          jurisdictionEitcRefundable:
+            jurisdictionEitcCents !== null
+              ? (stateRate?.isRefundable ?? true)
+              : null,
+          jurisdictionEitcCitation: stateRate?.statutoryCitation ?? null,
+          jurisdictionCode: jurisdictionCode !== 'US' ? jurisdictionCode : null,
+          caYctc: caYctcCents,
+          refined: true,
+        },
+      });
+    } catch (err) {
+      logger.error('[benefits-planning] refine-tax-credit-estimates failed', {
+        errMessage: err instanceof Error ? err.message : String(err),
+        errStack: err instanceof Error ? err.stack : undefined,
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Estimate calculation failed' });
+    }
+  }),
+);
+
+/**
+ * GET /case-tax-credit-estimates/:caseId
+ * Returns estimated federal tax credit amounts (EITC, CTC, Child Care Credit) for a specific
+ * case, looked up by caseId. Intended for eligibility workers reviewing a client's benefits summary.
+ *
+ * Requires an elevated staff role (eligibility_worker+). Silently returns eligible:false for
+ * cross-tenant cases (IDOR prevention). Shares the same calculation engine as
+ * /my-tax-credit-estimates (vitaTaxRulesEngine.calculateTaxCredits()).
+ *
+ * All monetary values are integer cents (ADR-006). These are estimates only.
+ */
+/** @apiDoc {"title":"Get Case Tax Credit Estimate","auth":"role-restricted","description":"Returns a single case tax credit estimates record by the provided identifier. Requires appropriate role."} */
+benefitsPlanningRouter.get(
+  '/case-tax-credit-estimates/:caseId',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'platform_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const CASE_ESTIMATE_TAX_YEAR = 2026;
+    const empty = {
+      success: true,
+      data: {
+        eitc: 0,
+        ctc: 0,
+        childCareCredit: 0,
+        totalCredits: 0,
+        eligible: false,
+        taxYear: CASE_ESTIMATE_TAX_YEAR,
+      },
+    };
+
+    const caseIdNum = parseInt(String(req.params.caseId), 10);
+    if (!Number.isFinite(caseIdNum) || caseIdNum <= 0) {
+      return res.json(empty);
+    }
+
+    try {
+      const [caseRow] = await db
+        .select({
+          householdId: cases.householdId,
+          tenantId: cases.tenantId,
+        })
+        .from(cases)
+        .where(eq(cases.id, caseIdNum));
+
+      if (!caseRow?.householdId) return res.json(empty);
+
+      // IDOR guard: silently return empty for cross-tenant case access.
+      const userTenantId =
+        req.tenant?.tenant?.id ?? req.organizationContext?.tenantId ?? null;
+      if (
+        caseRow.tenantId &&
+        userTenantId &&
+        caseRow.tenantId !== userTenantId
+      ) {
+        return res.json(empty);
+      }
+
+      const hh = await householdService.getById(caseRow.householdId);
+      if (!hh) return res.json(empty);
+
+      const annualIncomeCents = (hh.totalMonthlyIncome ?? 0) * 12;
+      const householdSize = hh.householdSize ?? 1;
+      const numberOfQualifyingChildren = Math.max(0, householdSize - 1);
+      const filingStatus:
+        'single' | 'married_joint' | 'married_separate' | 'head_of_household' =
+        numberOfQualifyingChildren > 0 ? 'head_of_household' : 'single';
+
+      const result = await vitaTaxRulesEngine.calculateTaxCredits({
+        wages: annualIncomeCents,
+        earnedIncome: annualIncomeCents,
+        adjustedGrossIncome: annualIncomeCents,
+        filingStatus,
+        numberOfQualifyingChildren,
+        taxYear: CASE_ESTIMATE_TAX_YEAR,
+        dependentCareExpenses: 0,
+        numberOfDependentsForCare: numberOfQualifyingChildren,
+      });
+
+      const eligible =
+        result.eitc > 0 || result.ctc > 0 || result.childCareCredit > 0;
+
+      return res.json({
+        success: true,
+        data: {
+          eitc: result.eitc,
+          ctc: result.ctc,
+          childCareCredit: result.childCareCredit,
+          totalCredits: result.totalCredits,
+          eligible,
+          taxYear: CASE_ESTIMATE_TAX_YEAR,
+          filingStatus,
+          numberOfQualifyingChildren,
+          householdSize,
+          annualIncomeCents,
+          citations: result.citations,
+        },
+      });
+    } catch (err) {
+      logger.error('[benefits-planning] case-tax-credit-estimates failed', {
+        err,
+      });
+      return res.json(empty);
+    }
+  }),
+);
+
+/**
+ * GET /my-household-context
+ * Returns the authenticated user's own household size and annual income (in cents).
+ * Used by the applicant benefits planning tab to seed the cliff simulator with real baseline data.
+ * Requires only auth — no elevated role — because the query is scoped to the caller's own household.
+ */
+/** @apiDoc {"title":"List My Household Context","auth":"user","description":"Returns a list of my household context records in the Benefits domain. Requires authentication."} */
+benefitsPlanningRouter.get(
+  '/my-household-context',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const empty = {
+      success: true,
+      data: {
+        householdSize: 1,
+        annualIncomeCents: 0,
+        zipCode: null as string | null,
+      },
+    };
+    const userId = String(
+      (req.user as { id?: string | number } | undefined)?.id ?? '',
+    );
+    if (!userId) return res.json(empty);
+    try {
+      const households = await householdService.getByUser(userId);
+      if (!households.length) return res.json(empty);
+      const hh = households[0];
+      // totalMonthlyIncome is in cents; multiply by 12 for annual income (ADR-006).
+      const annualIncomeCents = (hh.totalMonthlyIncome ?? 0) * 12;
+      return res.json({
+        success: true,
+        data: {
+          householdSize: hh.householdSize ?? 1,
+          annualIncomeCents,
+          zipCode: (hh as { zipCode?: string | null }).zipCode ?? null,
+        },
+      });
+    } catch (_err) {
+      return res.json(empty);
+    }
+  }),
+);
+
+/**
+ * GET /my-supplemental-eligibility
+ * Returns rules-as-code eligibility estimates for NSLP, Lifeline, CDCC, AOTC, and CHIP
+ * for the authenticated applicant's own household.
+ *
+ * Uses the deterministic state rules engine layer (the same rules-as-code layer underlying
+ * the neuro-symbolic hybrid pipeline). Results are screening estimates — not adjudicated
+ * case decisions. The engine respects integer-math ADR-006 throughout.
+ *
+ * Auth: requireAuth (applicant-scoped; no elevated role required).
+ * Regulatory:
+ *   42 U.S.C. § 1758(b) — NSLP income eligibility
+ *   47 CFR § 54.409(a)(1) — Lifeline income-based eligibility
+ *   26 U.S.C. § 21 — Child and Dependent Care Credit
+ *   26 U.S.C. § 25A — American Opportunity Tax Credit
+ *   42 CFR § 457.310 — CHIP eligibility standards
+ */
+/** @apiDoc {"title":"List My Supplemental Eligibility","auth":"user","description":"Returns a list of my supplemental eligibility records in the Benefits domain. Requires authentication."} */
+benefitsPlanningRouter.get(
+  '/my-supplemental-eligibility',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const empty = { success: true, data: [] as unknown[] };
+    const userId = String(
+      (req.user as { id?: string | number } | undefined)?.id ?? '',
+    );
+    if (!userId) return res.json(empty);
+
+    try {
+      const households = await householdService.getByUser(userId);
+      if (!households.length) return res.json(empty);
+      const hh = households[0];
+
+      // Derive children count from household members by DOB (age < 18 = child).
+      // Falls back to relationship keyword matching when DOB is absent.
+      let children = 0;
+      try {
+        const members = await householdService.getMembersByHousehold(
+          Number((hh as { id: string | number }).id),
+        );
+        const today = new Date();
+        const CHILD_REL_KEYWORDS = [
+          'child',
+          'minor',
+          'ward',
+          'dependent',
+          'foster',
+        ];
+        for (const m of members) {
+          const dobStr = m.dateOfBirthEncrypted
+            ? (() => {
+                try {
+                  return decryptDOB(m.dateOfBirthEncrypted);
+                } catch {
+                  return null;
+                }
+              })()
+            : null;
+          if (dobStr) {
+            const dob = new Date(String(dobStr));
+            const ageYears =
+              (today.getTime() - dob.getTime()) /
+              (365.25 * 24 * 60 * 60 * 1000);
+            if (ageYears < 18) children++;
+          } else {
+            const rel = (m.relationship ?? '').toLowerCase();
+            if (CHILD_REL_KEYWORDS.some((kw) => rel.includes(kw))) children++;
+          }
+        }
+      } catch {
+        // If member lookup fails, default to 0 children.
+        // Programs requiring children will correctly show "not eligible".
+      }
+
+      const householdSize = hh.householdSize ?? 1;
+      const grossMonthlyIncomeCents = hh.totalMonthlyIncome ?? 0;
+
+      // Resolve jurisdiction: tenant context > user profile > federal baseline.
+      const jurisdictionCode =
+        (req.tenant?.tenant as { jurisdictionCode?: string } | null | undefined)
+          ?.jurisdictionCode ??
+        (req.user as { jurisdictionCode?: string } | undefined)
+          ?.jurisdictionCode ??
+        'US';
+
+      const PROGRAMS = [
+        {
+          code: 'NSLP' as const,
+          label: 'School Meals (NSLP/SBP)',
+          citation: '42 U.S.C. § 1758(b)',
+          isHealthCoverage: false,
+        },
+        {
+          code: 'LIFELINE' as const,
+          label: 'Lifeline Broadband/Phone Subsidy',
+          citation: '47 CFR § 54.409',
+          isHealthCoverage: false,
+        },
+        {
+          code: 'CDCC' as const,
+          label: 'Child & Dependent Care Credit',
+          citation: '26 U.S.C. § 21',
+          isHealthCoverage: false,
+        },
+        {
+          code: 'AOTC' as const,
+          label: 'American Opportunity Tax Credit',
+          citation: '26 U.S.C. § 25A',
+          isHealthCoverage: false,
+        },
+        {
+          code: 'CHIP' as const,
+          label: "Children's Health Insurance (CHIP)",
+          citation: '42 CFR § 457.310',
+          isHealthCoverage: true,
+        },
+      ] as const;
+
+      const settled = await Promise.allSettled(
+        PROGRAMS.map(async ({ code }) => {
+          const result = await calculateStateEligibility({
+            jurisdictionCode: jurisdictionCode,
+            program: code as Parameters<
+              typeof calculateStateEligibility
+            >[0]['program'],
+            householdSize,
+            grossMonthlyIncome: grossMonthlyIncomeCents,
+            earnedIncome: grossMonthlyIncomeCents,
+            unearnedIncome: 0,
+            numberOfChildren: children,
+            childrenUnder18: children,
+          });
+          return result;
+        }),
+      );
+
+      const data = PROGRAMS.map(
+        ({ code, label, citation, isHealthCoverage }, i) => {
+          const s = settled[i];
+          if (s.status === 'rejected') {
+            logger.warn(
+              `[benefits-planning/my-supplemental-eligibility] ${code} engine error`,
+              {
+                error:
+                  s.reason instanceof Error
+                    ? s.reason.message
+                    : String(s.reason),
+              },
+            );
+            return {
+              code,
+              label,
+              citation,
+              eligible: false,
+              isHealthCoverage,
+              monthlyBenefitDollars: null as number | null,
+              annualBenefitDollars: null as number | null,
+              reason: 'Unable to determine eligibility at this time',
+              ineligibilityReasons: [] as string[],
+            };
+          }
+          const er = s.value;
+          const eligible = er.isEligible;
+          // Engine returns monthlyBenefit in integer cents (ADR-006); convert to dollars.
+          const rawCents = er.monthlyBenefit ?? 0;
+          const monthlyBenefitDollars =
+            eligible && !isHealthCoverage && rawCents > 0
+              ? Math.round(rawCents) / 100
+              : null;
+          const annualBenefitDollars =
+            monthlyBenefitDollars !== null ? monthlyBenefitDollars * 12 : null;
+          return {
+            code,
+            label,
+            citation,
+            eligible,
+            isHealthCoverage,
+            monthlyBenefitDollars,
+            annualBenefitDollars,
+            reason: er.reason ?? null,
+            ineligibilityReasons: er.ineligibilityReasons ?? [],
+            adjunctProgram: er.adjunctProgram ?? null,
+          };
+        },
+      );
+
+      return res.json({ success: true, data });
+    } catch (err) {
+      logger.error(
+        '[benefits-planning/my-supplemental-eligibility] Unexpected error',
+        { err },
+      );
+      return res.json(empty);
+    }
+  }),
+);
+
+// ── Cliff Counseling Sessions ────────────────────────────────────────────────
+// Task #5923 — EligibilityWorker-led economic mobility counseling sessions.
+// These are NOT eligibility determinations — they are counseling support records.
+
+const CliffCounselingSessionBodySchema = z.object({
+  caseId: z.number().int().positive(),
+  jurisdictionCode: z.string().trim().min(2).max(10).optional(),
+  householdSize: z.number().int().min(1).max(20).optional(),
+  adults: z.number().int().min(1).max(10).default(1),
+  children: z.number().int().min(0).max(10).default(0),
+  currentAnnualIncomeCents: z.number().int().min(0).default(0),
+  proposedAnnualIncomeCents: z.number().int().min(0).optional(),
+  hourlyWageCents: z.number().int().min(0).optional(),
+  hoursPerWeek: z.number().int().min(0).max(168).optional(),
+  childcareMonthlyCents: z.number().int().min(0).default(0),
+  rentCents: z.number().int().min(0).default(0),
+  utilitiesCents: z.number().int().min(0).default(0),
+  elderlyOrDisabled: z.boolean().default(false),
+  incomeScenarios: z.any().optional(),
+  cliffPoints: z.any().optional(),
+  eligibilityWorkerNotes: z.string().max(5000).optional(),
+  clientDecision: z
+    .enum([
+      'accepted_offer',
+      'declined_offer',
+      'needs_more_time',
+      'undecided',
+      'other',
+    ])
+    .optional(),
+  outcome: z.string().max(100).optional(),
+  sessionDurationMinutes: z.number().int().min(0).optional(),
+  printedSummary: z.boolean().default(false),
+});
+
+/** POST /api/benefits-planning/cliff-counseling-sessions — save a completed session */
+/** @apiDoc {"title":"Create Cliff Counseling Session","auth":"role-restricted","description":"Creates a new cliff counseling sessions record. Requires appropriate role.","requestShape":{"caseId":"required","jurisdictionCode":"required","householdSize":"required","adults":"required","children":"required","currentAnnualIncomeCents":"required","proposedAnnualIncomeCents":"required","hourlyWageCents":"required","hoursPerWeek":"required","childcareMonthlyCents":"required","rentCents":"required","utilitiesCents":"required","elderlyOrDisabled":"required","incomeScenarios":"required","cliffPoints":"required","eligibilityWorkerNotes":"required","clientDecision":"required","outcome":"required","sessionDurationMinutes":"required","printedSummary":"required"}} */
+benefitsPlanningRouter.post(
+  '/cliff-counseling-sessions',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'platform_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = CliffCounselingSessionBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid session data',
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const user = req.user as
+      { id?: string | number; username?: string; name?: string } | undefined;
+    const eligibilityWorkerId = String(user?.id ?? 'unknown');
+    const eligibilityWorkerName =
+      (
+        user as
+          { name?: string; fullName?: string; username?: string } | undefined
+      )?.name ??
+      (user as { fullName?: string } | undefined)?.fullName ??
+      (user as { username?: string })?.username ??
+      null;
+
+    const data = parsed.data;
+    const effectiveHouseholdSize =
+      data.householdSize ?? data.adults + data.children;
+
+    const [inserted] = await db
+      .insert(cliffCounselingSessions)
+      .values({
+        caseId: data.caseId,
+        eligibilityWorkerId,
+        eligibilityWorkerName,
+        jurisdictionCode: data.jurisdictionCode ?? 'US',
+        householdSize: effectiveHouseholdSize,
+        adults: data.adults,
+        children: data.children,
+        currentAnnualIncomeCents: data.currentAnnualIncomeCents,
+        proposedAnnualIncomeCents: data.proposedAnnualIncomeCents ?? null,
+        hourlyWageCents: data.hourlyWageCents ?? null,
+        hoursPerWeek: data.hoursPerWeek ?? null,
+        childcareMonthlyCents: data.childcareMonthlyCents,
+        rentCents: data.rentCents,
+        utilitiesCents: data.utilitiesCents,
+        elderlyOrDisabled: data.elderlyOrDisabled,
+        incomeScenarios: data.incomeScenarios ?? null,
+        cliffPoints: data.cliffPoints ?? null,
+        eligibilityWorkerNotes: data.eligibilityWorkerNotes ?? null,
+        clientDecision: data.clientDecision ?? null,
+        outcome: data.outcome ?? null,
+        sessionDurationMinutes: data.sessionDurationMinutes ?? null,
+        printedSummary: data.printedSummary,
+      })
+      .returning();
+
+    try {
+      await auditLogService.log({
+        action: 'CliffCounselingSessionSaved',
+        resource: 'CliffCounselingSession',
+        userId: eligibilityWorkerId,
+        success: true,
+        req,
+        details: {
+          sessionId: inserted.id,
+          caseId: data.caseId,
+          clientDecision: data.clientDecision,
+        },
+      });
+    } catch (auditErr) {
+      logger.warn('[cliff-counseling] audit log failed (non-fatal)', {
+        error: auditErr,
+      });
+    }
+
+    return res.status(201).json({ success: true, data: inserted });
+  }),
+);
+
+/** GET /api/benefits-planning/cliff-counseling-sessions/case/:caseId — list sessions for a case */
+/** @apiDoc {"title":"Get Case","auth":"role-restricted","description":"Returns a single case record by the provided identifier. Requires appropriate role."} */
+benefitsPlanningRouter.get(
+  '/cliff-counseling-sessions/case/:caseId',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'platform_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId) || caseId <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid caseId' });
+    }
+
+    const sessions = await db
+      .select()
+      .from(cliffCounselingSessions)
+      .where(eq(cliffCounselingSessions.caseId, caseId))
+      .orderBy(desc(cliffCounselingSessions.createdAt));
+
+    return res.json({ success: true, data: sessions });
+  }),
+);
+
+/** GET /api/benefits-planning/cliff-counseling-sessions/:id — single session */
+/** @apiDoc {"title":"Get Cliff Counseling Session","auth":"role-restricted","description":"Returns a single cliff counseling sessions record by the provided identifier. Requires appropriate role."} */
+benefitsPlanningRouter.get(
+  '/cliff-counseling-sessions/:id',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'platform_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id) || id <= 0) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'Invalid session id' });
+    }
+
+    const [session] = await db
+      .select()
+      .from(cliffCounselingSessions)
+      .where(eq(cliffCounselingSessions.id, id));
+
+    if (!session) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Session not found' });
+    }
+
+    return res.json({ success: true, data: session });
+  }),
+);
+
+export default benefitsPlanningRouter;

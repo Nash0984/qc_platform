@@ -1,0 +1,310 @@
+// chi-supplemental.rules.ts — Chicago/Cook County supplemental Z3 axioms.
+// Extracted from seedZ3FormalRules.ts (ADR-066).
+
+import type { StateAxiom } from './ga.rules';
+
+export const CHI_CITY_AXIOMS: StateAxiom[] = [
+  // ── CHI_UBR — City of Chicago Utility Billing Relief (MCC § 11-12-545) ────
+  //
+  // SPLIT with axiomData/chi.rules.ts:
+  //   axiomData owns: fr_chi_ubr_income_400fpl (monthly cross-multiply income test)
+  //   This array owns: residency + account-holder procedural conditions (distinct IDs)
+  {
+    id: 'fr_chi_ubr_residency',
+    jurisdictionCode: 'chi',
+    programCode: 'CHI_UBR',
+    ruleName: 'CHI UBR — Chicago Residency Requirement (MCC § 11-12-545(d)(1))',
+    description:
+      'Chicago Utility Billing Relief (UBR): the applicant must be a current City of Chicago ' +
+      'resident (isChicagoResident = true). Residency is verified against City of Chicago ' +
+      'utility billing records and DWM account data. MCC § 11-12-545(d)(1).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isChicagoResident true))',
+    statutoryCitation: 'MCC § 11-12-545(d)(1)',
+  },
+  {
+    id: 'fr_chi_ubr_account_holder',
+    jurisdictionCode: 'chi',
+    programCode: 'CHI_UBR',
+    ruleName:
+      'CHI UBR — Water/Sewer Account Holder Requirement (MCC § 11-12-545(d)(1))',
+    description:
+      'Chicago Utility Billing Relief (UBR): the applicant must be the City of Chicago ' +
+      'Department of Water Management water/sewer account holder or co-applicant of record ' +
+      '(hasWaterSewerAccount = true). Third-party payers not on the account are ineligible. ' +
+      'MCC § 11-12-545(d)(1).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= hasWaterSewerAccount true))',
+    statutoryCitation: 'MCC § 11-12-545(d)(1)',
+  },
+  // ── CHI_CITYKEY — Chicago CityKey Municipal Identification Card (MCC Ch. 2-176, Ord. O2017-1950) ─
+  //
+  // SPLIT with axiomData/chi.rules.ts:
+  //   axiomData owns: fr_chi_citykey_universal_eligibility (trivially-SAT universal eligibility)
+  //   This array owns: residency + guardian-consent procedural conditions (distinct IDs)
+  {
+    id: 'fr_chi_citykey_residency',
+    jurisdictionCode: 'chi',
+    programCode: 'CHI_CITYKEY',
+    ruleName:
+      'CHI CityKey — Chicago Residency Requirement (MCC § 2-176-040, Ord. O2017-1950)',
+    description:
+      'Chicago CityKey: the applicant must be a current City of Chicago resident ' +
+      '(isChicagoResident = true). CityKey is available to all residents regardless of ' +
+      'immigration status, housing status, or criminal record history. MCC § 2-176-040, ' +
+      'Ord. O2017-1950 (Chicago City Council, April 19, 2017, p. 46765).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isChicagoResident true))',
+    statutoryCitation: 'MCC § 2-176-040, Ord. O2017-1950',
+  },
+  {
+    id: 'fr_chi_citykey_guardian_consent',
+    jurisdictionCode: 'chi',
+    programCode: 'CHI_CITYKEY',
+    ruleName:
+      'CHI CityKey — Guardian Consent for Applicants Under Age 14 (MCC § 2-176-040, Ord. O2017-1950)',
+    description:
+      'Chicago CityKey: for applicants under age 14 (age < 14), a parent or legal guardian ' +
+      'must provide notarized written consent (guardianConsentPresent = true OR age ≥ 14). ' +
+      'Z3 encodes the implication: age < 14 → guardianConsentPresent = true. ' +
+      'Applicants aged 14 and older may apply independently. MCC § 2-176-040, ' +
+      'Ord. O2017-1950 (Chicago City Council, April 19, 2017, p. 46765).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (or (>= age 14) (= guardianConsentPresent true)))',
+    statutoryCitation: 'MCC § 2-176-040, Ord. O2017-1950',
+  },
+  // ── CHI_EMERGENCY_AID — DFSS Emergency Assistance (MCC § 2-50-040) ──────────
+  //
+  // SPLIT with axiomData/chi.rules.ts:
+  //   axiomData owns: fr_chi_emergency_aid_income_200fpl (monthly cross-multiply income test)
+  //                   fr_chi_emergency_aid_documented_emergency (boolean flag)
+  //   This array owns: residency condition only (distinct ID fr_chi_emergency_aid_residency)
+  //
+  // fr_chi_emergency_aid_income_200fpl was previously duplicated here with a different
+  // annual-cent encoding. That entry has been removed — axiomData/chi.rules.ts is the
+  // canonical owner of that ID per ADR-066.
+  {
+    id: 'fr_chi_emergency_aid_residency',
+    jurisdictionCode: 'chi',
+    programCode: 'CHI_EMERGENCY_AID',
+    ruleName:
+      'CHI Emergency Aid — Chicago Residency Requirement (MCC § 2-50-040)',
+    description:
+      'DFSS Emergency Assistance: the applicant must be a current City of Chicago resident ' +
+      '(isChicagoResident = true). Emergency funds are city-appropriated and restricted to ' +
+      'Chicago residents experiencing an acute crisis. Administered under the Commissioner ' +
+      "of Family and Support Services' authority to provide human services and crisis " +
+      'intervention. MCC § 2-50-040.',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isChicagoResident true))',
+    statutoryCitation: 'MCC § 2-50-040',
+  },
+  // ── COOK_HOMEOWNER_EXEMPTION — Cook County Homeowner Exemption (35 ILCS 200/15-175) ─
+  //
+  // SPLIT with axiomData/chi.rules.ts:
+  //   axiomData owns: fr_cook_homeowner_exemption_eligibility (composite: isHomeowner && isPrimaryResidence)
+  //   This array owns: owner-occupied and primary-residence as separate axioms (distinct IDs)
+  //   Note: axiomData uses variable `isHomeowner`; this array uses `isOwnerOccupied`
+  {
+    id: 'fr_chi_cook_homeowner_exemption_owner_occupied',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_HOMEOWNER_EXEMPTION',
+    ruleName:
+      'Cook County Homeowner Exemption — Owner-Occupancy Test (35 ILCS 200/15-175(a))',
+    description:
+      'Cook County Homeowner Exemption: the property must be owner-occupied by the applicant ' +
+      '(isOwnerOccupied = true). This exemption reduces the Equalized Assessed Value (EAV) ' +
+      'by $10,000. Rental properties, commercial properties, and properties not occupied by ' +
+      'the owner are ineligible. 35 ILCS 200/15-175(a).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isOwnerOccupied true))',
+    statutoryCitation: '35 ILCS 200/15-175(a)',
+  },
+  {
+    id: 'fr_chi_cook_homeowner_exemption_primary_residence',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_HOMEOWNER_EXEMPTION',
+    ruleName:
+      'Cook County Homeowner Exemption — Primary Residence Test (35 ILCS 200/15-175(b))',
+    description:
+      "Cook County Homeowner Exemption: the property must be the applicant's primary residence " +
+      'as of January 1 of the assessment tax year (isPrimaryResidence = true). The January 1 ' +
+      'ownership and occupancy snapshot date is statutory under 35 ILCS 200/9-175. ' +
+      '35 ILCS 200/15-175(b).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isPrimaryResidence true))',
+    statutoryCitation: '35 ILCS 200/15-175(b)',
+  },
+  // ── COOK_SENIOR_EXEMPTION — Cook County Senior Exemption (35 ILCS 200/15-170) ─
+  //
+  // SPLIT with axiomData/chi.rules.ts:
+  //   axiomData owns: fr_cook_senior_exemption_eligibility (composite: age >= 65 && isPrimaryResidence)
+  //   This array owns: age and primary-residence as separate axioms (distinct IDs)
+  //   Note: axiomData uses variable `applicantAge`; this array uses `age`
+  {
+    id: 'fr_chi_cook_senior_exemption_age',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_SENIOR_EXEMPTION',
+    ruleName: 'Cook County Senior Exemption — Age Test (35 ILCS 200/15-170(a))',
+    description:
+      'Cook County Senior Exemption: the applicant must be age 65 or older as of January 1 ' +
+      'of the assessment year (age ≥ 65). This exemption reduces the EAV by $8,000. ' +
+      'Surviving spouses under 65 are not eligible for the Senior Exemption; ' +
+      'they may qualify for the Surviving Spouse Exemption (35 ILCS 200/15-175). ' +
+      '35 ILCS 200/15-170(a).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (>= age 65))',
+    statutoryCitation: '35 ILCS 200/15-170(a)',
+  },
+  {
+    id: 'fr_chi_cook_senior_exemption_primary_residence',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_SENIOR_EXEMPTION',
+    ruleName:
+      'Cook County Senior Exemption — Primary Residence Test (35 ILCS 200/15-170(b))',
+    description:
+      "Cook County Senior Exemption: the property must be the applicant's primary residence " +
+      'in Cook County as of January 1 of the assessment year (isPrimaryResidence = true). ' +
+      'A senior who owns multiple properties may claim the exemption only on the property ' +
+      'that is their primary domicile. 35 ILCS 200/15-170(b).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isPrimaryResidence true))',
+    statutoryCitation: '35 ILCS 200/15-170(b)',
+  },
+  {
+    id: 'fr_chi_cook_senior_exemption_income',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_SENIOR_EXEMPTION',
+    ruleName:
+      'Cook County Senior Exemption — Income Limit $65,000 (35 ILCS 200/15-170(c))',
+    description:
+      'Cook County Senior Exemption: total gross annual household income must not exceed ' +
+      '$65,000 (grossAnnualIncomeCents ≤ 6500000). This is the same statutory dollar threshold ' +
+      'as the Senior Freeze (35 ILCS 200/15-172(d)) but encoded as a separate axiom ' +
+      '(fr_chi_cook_senior_exemption_income) with its own solver_runs entry so that income ' +
+      'violations are attributed to the correct program in the audit trail. ' +
+      'Integer-cent convention per ADR-006. 35 ILCS 200/15-170(c).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= grossAnnualIncomeCents 6500000))',
+    statutoryCitation: '35 ILCS 200/15-170(c)',
+  },
+  // ── COOK_SENIOR_FREEZE — Cook County Senior Freeze Exemption (35 ILCS 200/15-172) ─
+  //
+  // SPLIT with axiomData/chi.rules.ts:
+  //   axiomData owns: fr_cook_senior_freeze_age_65, fr_cook_senior_freeze_income_cap
+  //                   (age >= 65 and $65k income cap as two axioms)
+  //   This array owns: four granular axioms covering age, primary-residence, residency
+  //                    duration (yearsAtResidence >= 1), and income cap — all with distinct IDs
+  //   Note: axiomData uses `applicantAge` and `annualHouseholdIncomeCents`;
+  //         this array uses `age` and `grossAnnualIncomeCents`
+  {
+    id: 'fr_chi_cook_senior_freeze_age',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_SENIOR_FREEZE',
+    ruleName: 'Cook County Senior Freeze — Age Test (35 ILCS 200/15-172(a))',
+    description:
+      'Cook County Senior Freeze Exemption: the applicant must be age 65 or older as of ' +
+      'January 1 of the assessment year (age ≥ 65). The Freeze locks the EAV at the prior ' +
+      "year's level, preventing tax increases from assessment growth. 35 ILCS 200/15-172(a).",
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (>= age 65))',
+    statutoryCitation: '35 ILCS 200/15-172(a)',
+  },
+  {
+    id: 'fr_chi_cook_senior_freeze_primary_residence',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_SENIOR_FREEZE',
+    ruleName:
+      'Cook County Senior Freeze — Primary Residence Test (35 ILCS 200/15-172(b))',
+    description:
+      "Cook County Senior Freeze Exemption: the property must be the applicant's primary " +
+      'residence in Cook County as of January 1 of the assessment year (isPrimaryResidence = true). ' +
+      '35 ILCS 200/15-172(b).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isPrimaryResidence true))',
+    statutoryCitation: '35 ILCS 200/15-172(b)',
+  },
+  {
+    id: 'fr_chi_cook_senior_freeze_years',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_SENIOR_FREEZE',
+    ruleName:
+      'Cook County Senior Freeze — Residency Duration Test (35 ILCS 200/15-172(c))',
+    description:
+      'Cook County Senior Freeze Exemption: the applicant must have owned and occupied the ' +
+      'property as a primary residence for at least one consecutive year (yearsAtResidence ≥ 1). ' +
+      'First-year owners do not qualify. Integer-math: yearsAtResidence is a whole-number count. ' +
+      '35 ILCS 200/15-172(c).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (>= yearsAtResidence 1))',
+    statutoryCitation: '35 ILCS 200/15-172(c)',
+  },
+  {
+    id: 'fr_chi_cook_senior_freeze_income',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_SENIOR_FREEZE',
+    ruleName:
+      'Cook County Senior Freeze — Income Limit $65,000 (35 ILCS 200/15-172(d))',
+    description:
+      'Cook County Senior Freeze Exemption: total gross household income for the prior calendar ' +
+      'year must not exceed $65,000 (grossAnnualIncomeCents ≤ 6500000). This is a fixed ' +
+      'statutory dollar cap — not an FPL-based percentage — encoded as 6500000 cents per ' +
+      'ADR-006 integer-cent convention. 35 ILCS 200/15-172(d).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= grossAnnualIncomeCents 6500000))',
+    statutoryCitation: '35 ILCS 200/15-172(d)',
+  },
+  // ── COOK_DISABILITY_EXEMPTION — Cook County Person with Disabilities Exemption (35 ILCS 200/15-168) ─
+  //
+  // SPLIT with axiomData/chi.rules.ts:
+  //   axiomData owns: fr_cook_disability_exemption_eligibility
+  //                   (composite: hasQualifyingDisability && isPrimaryResidence)
+  //   This array owns: owner-occupied and primary-residence as separate axioms (distinct IDs)
+  //   Note: axiomData uses `hasQualifyingDisability`; this array checks `isOwnerOccupied`
+  //         (disability documentation is handled at the application layer, outside Z3 scope here)
+  {
+    id: 'fr_chi_cook_disability_exemption_owner_occupied',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_DISABILITY_EXEMPTION',
+    ruleName:
+      'Cook County Disability Exemption — Owner-Occupancy Test (35 ILCS 200/15-168(a))',
+    description:
+      'Cook County Person with Disabilities Exemption: the property must be owner-occupied ' +
+      'by the applicant (isOwnerOccupied = true). This exemption reduces the EAV by $2,000. ' +
+      'The owner must reside in the property; landlord-owned rental properties do not qualify. ' +
+      '35 ILCS 200/15-168(a).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isOwnerOccupied true))',
+    statutoryCitation: '35 ILCS 200/15-168(a)',
+  },
+  {
+    id: 'fr_chi_cook_disability_exemption_primary_residence',
+    jurisdictionCode: 'cook', // ADR-094 — Cook County Assessor; not CHI
+    programCode: 'COOK_DISABILITY_EXEMPTION',
+    ruleName:
+      'Cook County Disability Exemption — Primary Residence Test (35 ILCS 200/15-168(b))',
+    description:
+      "Cook County Person with Disabilities Exemption: the property must be the applicant's " +
+      'primary residence in Cook County as of January 1 of the assessment year ' +
+      '(isPrimaryResidence = true). 35 ILCS 200/15-168(b).',
+    eligibilityDomain: 'categorical',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= isPrimaryResidence true))',
+    statutoryCitation: '35 ILCS 200/15-168(b)',
+  },
+];

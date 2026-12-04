@@ -1,0 +1,192 @@
+/**
+ * Pennsylvania SWICA Adapter — PA Office of Unemployment Compensation (OUC)
+ *
+ * Implements live cross-match via the PA CWDS2 OUC wage-record API (REST/JSON).
+ * Replaces the stub-only implementation in
+ * integrations/state/swica/stubs/paSwica.stub.ts.
+ *
+ * LIVE MODE (PA_SWICA_API_KEY set):
+ *   Posts SSN + quarter range to the PA OUC wage-record endpoint.
+ *   Returns real UI wage records with stub=false.
+ *   Requires a signed SVES/SWICA MOU with PA DHS and a PA CareerLink credential.
+ *
+ * CIRCUIT-BREAKER FALLBACK (5xx or network failure; upstream unavailable):
+ *   Returns synthetic wage records with stub=true.
+ *   SSN is NOT transmitted in stub mode.
+ *   Circuit opens after 3 consecutive upstream failures; half-open after 30 s.
+ *
+ * Error handling:
+ *   Missing PA_SWICA_API_KEY → throws immediately; misconfiguration must never
+ *     be silently masked as stub data (7 CFR 273.24(b)(2) requires live
+ *     cross-match where credentials are configured).
+ *   4xx (auth/client error)  → throws Error immediately.
+ *   5xx or network error     → records circuit failure; returns stubs as fallback.
+ *
+ * Environment variables:
+ *   PA_SWICA_API_KEY  — PA OUC CWDS2 API bearer token (required)
+ *   PA_SWICA_API_URL  — Override base URL (default: https://www.uc.pa.gov/api/v1/swica)
+ *
+ * Reference: 7 CFR 273.24(b)(2); PA Act 60 of 1936 (UC Law)
+ */
+
+import { logger } from '../../../../api/shared/logger.service';
+import { getEnv } from '../../../../api/infrastructure/envConfig.service';
+import type {
+  SwicaAdapter,
+  WageRecord,
+  QuarterRange,
+} from '../swica.interface';
+import { SwicaCircuitBreaker } from '../swica.circuit-breaker';
+
+const LOG_TAG = '[PaSwicaAdapter]';
+const DEFAULT_BASE_URL = 'https://www.uc.pa.gov/api/v1/swica';
+
+const circuit = new SwicaCircuitBreaker({
+  name: 'PA-OUC',
+  failureThreshold: 3,
+  cooldownMs: 30_000,
+});
+
+function stubRecords(quarterRange: QuarterRange): WageRecord[] {
+  return [
+    {
+      jurisdictionCode: 'PA',
+      employerName: 'Giant Food Stores LLC',
+      employerFein: '23-STUB001',
+      quarterYear: quarterRange.startQuarter,
+      wagesEarned: 3_250.0,
+      hoursWorked: 260,
+      stub: true,
+    },
+    {
+      jurisdictionCode: 'PA',
+      employerName: 'UPMC Presbyterian',
+      employerFein: '23-STUB002',
+      quarterYear: quarterRange.endQuarter,
+      wagesEarned: 4_100.0,
+      hoursWorked: 312,
+      stub: true,
+    },
+  ];
+}
+
+class PennsylvaniaSwicaAdapter implements SwicaAdapter {
+  readonly jurisdictionCode = 'PA';
+
+  async lookupWageRecord(
+    ssn: string,
+    jurisdictionCode: string,
+    quarterRange: QuarterRange,
+  ): Promise<WageRecord[]> {
+    const env = getEnv();
+    const apiKey = env.PA_SWICA_API_KEY;
+
+    if (!apiKey) {
+      throw new Error(
+        'PA OUC SWICA: PA_SWICA_API_KEY is required for live cross-match. ' +
+          'Configure the credential (execute SVES/SWICA MOU with PA DHS + obtain CWDS2 key) ' +
+          'or use integrations/state/swica/stubs/paSwica.stub.ts explicitly for synthetic data.',
+      );
+    }
+
+    if (!circuit.shouldAllowRequest()) {
+      logger.warn(
+        `${LOG_TAG} Circuit OPEN — PA OUC SWICA unavailable; returning circuit-breaker stub fallback.`,
+        {
+          jurisdictionCode,
+          quarterRange,
+          circuitState: circuit.currentState,
+        },
+      );
+      return stubRecords(quarterRange);
+    }
+
+    const baseUrl = env.PA_SWICA_API_URL ?? DEFAULT_BASE_URL;
+    const url = `${baseUrl}/wages`;
+
+    logger.info(`${LOG_TAG} Querying PA OUC SWICA wage-record API`, {
+      jurisdictionCode,
+      quarterRange,
+      url,
+    });
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ssn, jurisdictionCode, quarterRange }),
+      });
+    } catch (networkErr) {
+      circuit.recordFailure();
+      logger.error(
+        `${LOG_TAG} PA OUC SWICA network error; circuit recorded failure`,
+        {
+          error:
+            networkErr instanceof Error
+              ? networkErr.message
+              : String(networkErr),
+          jurisdictionCode,
+          quarterRange,
+          circuitState: circuit.currentState,
+        },
+      );
+      return stubRecords(quarterRange);
+    }
+
+    if (response.status >= 400 && response.status < 500) {
+      logger.error(
+        `${LOG_TAG} PA OUC SWICA returned ${response.status}; likely misconfiguration`,
+        {
+          status: response.status,
+          jurisdictionCode,
+          quarterRange,
+        },
+      );
+      throw new Error(
+        `PA OUC SWICA lookup failed: HTTP ${response.status} — check PA_SWICA_API_KEY and request payload`,
+      );
+    }
+
+    if (!response.ok) {
+      circuit.recordFailure();
+      logger.error(
+        `${LOG_TAG} PA OUC SWICA ${response.status}; circuit recorded failure`,
+        {
+          status: response.status,
+          jurisdictionCode,
+          quarterRange,
+          circuitState: circuit.currentState,
+        },
+      );
+      return stubRecords(quarterRange);
+    }
+
+    const data = (await response.json()) as {
+      wageRecords?: Array<{
+        employerName: string;
+        employerFein?: string;
+        quarterYear: string;
+        wagesEarned: number;
+        hoursWorked?: number;
+      }>;
+    };
+
+    circuit.recordSuccess();
+
+    return (data.wageRecords ?? []).map((r) => ({
+      jurisdictionCode: 'PA',
+      employerName: r.employerName,
+      employerFein: r.employerFein,
+      quarterYear: r.quarterYear,
+      wagesEarned: r.wagesEarned,
+      hoursWorked: r.hoursWorked,
+      stub: false,
+    }));
+  }
+}
+
+export const paSwicaAdapter: SwicaAdapter = new PennsylvaniaSwicaAdapter();

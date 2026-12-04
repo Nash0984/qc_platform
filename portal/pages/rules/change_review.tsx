@@ -184,6 +184,164 @@ export function ChangeReview({
                     : 'No approver recorded'}
                 </p>
               </section>
+              {c.proposed.origin?.repository === 'Nash0984/jawnarch' && (
+                <section className="min-w-0 rounded-md border p-3">
+                  <h3 className="text-sm font-semibold">
+                    Captured policy source version
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    The QC rule-version hash identifies the normalized source
+                    policy body. Each captured JSON payload and source-capture
+                    hash is retained separately.
+                  </p>
+                  <dl className="mt-2 grid min-w-0 gap-2 text-xs sm:grid-cols-2">
+                    <div>
+                      <dt className="font-semibold">Source rule</dt>
+                      <dd className="break-all">
+                        {c.proposed.origin.sourceId}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold">Source location</dt>
+                      <dd className="break-all">
+                        {c.proposed.origin.locator}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold">
+                        QC rule-version SHA-256
+                      </dt>
+                      <dd className="break-all font-mono">
+                        {c.proposed.origin.versionSha256}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold">
+                        Captured JSON payload SHA-256
+                      </dt>
+                      <dd className="break-all font-mono">
+                        {c.proposed.origin.sourcePayloadSha256 ??
+                          'Not recorded'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold">
+                        Capture manifest SHA-256
+                      </dt>
+                      <dd className="break-all font-mono">
+                        {c.proposed.origin.captureSourceRecordSha256 ??
+                          'Not recorded'}
+                      </dd>
+                    </div>
+                  </dl>
+                  {c.proposed.origin.sourceOccurrences?.length ? (
+                    <details className="mt-3">
+                      <summary className="min-h-11 cursor-pointer py-2 font-medium">
+                        Source revisions and branches (
+                        {c.proposed.origin.sourceOccurrences.length})
+                      </summary>
+                      <ul className="space-y-2 text-xs">
+                        {c.proposed.origin.sourceOccurrences.map(
+                          (occurrence, index) => (
+                            <li
+                              key={`${occurrence.revision}-${occurrence.sourcePath}-${index}`}
+                              className="min-w-0 border-t pt-2"
+                            >
+                              <p className="break-all">
+                                Revisions:{' '}
+                                {occurrence.revisions?.join(', ') ??
+                                  occurrence.revision ??
+                                  'Not recorded'}
+                              </p>
+                              <p className="break-words">
+                                Branches: {occurrence.branches.join(', ') || 'None recorded'}
+                              </p>
+                              <p className="break-all">
+                                {occurrence.sourcePath}
+                                {occurrence.exportName
+                                  ? ` · ${occurrence.exportName}`
+                                  : ''}
+                                {occurrence.sourcePointer
+                                  ? ` · ${typeof occurrence.sourcePointer === 'string' ? occurrence.sourcePointer : `${occurrence.sourcePointer.sheet} row ${occurrence.sourcePointer.row}`}`
+                                  : ''}
+                              </p>
+                              <p className="break-all font-mono">
+                                Source body SHA-256: {occurrence.sourceBodySha256}
+                              </p>
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </details>
+                  ) : (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      No branch-level source occurrences were captured for this
+                      proposal.
+                    </p>
+                  )}
+                  {c.proposed.origin.sourceRecordCopies?.map((copy, index) => (
+                    <details
+                      key={`${copy.family}-${copy.sourceKey}-${index}`}
+                      className="mt-2"
+                    >
+                      <summary className="min-h-11 cursor-pointer py-2 font-medium">
+                        {copy.family} source copy: {copy.sourceKey}
+                      </summary>
+                      <p className="break-all text-xs">{copy.sourcePath}</p>
+                      <p className="break-all font-mono text-xs">
+                        Captured payload SHA-256: {copy.sourcePayloadSha256}
+                      </p>
+                      <pre
+                        tabIndex={0}
+                        role="region"
+                        aria-label={`Original ${copy.family} rule body`}
+                        className="mono mt-2 max-h-72 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-sm bg-secondary p-2 text-xs"
+                      >
+                        {(() => {
+                          try {
+                            return JSON.stringify(
+                              JSON.parse(copy.payloadJson),
+                              null,
+                              2,
+                            );
+                          } catch {
+                            return copy.payloadJson;
+                          }
+                        })()}
+                      </pre>
+                    </details>
+                  ))}
+                  {c.proposed.origin.sourceRecordJson && (
+                    <details className="mt-2">
+                      <summary className="min-h-11 cursor-pointer py-2 font-medium">
+                        View original source rule body
+                      </summary>
+                      <pre
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Original captured policy source rule"
+                        className="mono max-h-72 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-sm bg-secondary p-2 text-xs"
+                      >
+                        {(() => {
+                          try {
+                            return JSON.stringify(
+                              JSON.parse(c.proposed.origin.sourceRecordJson),
+                              null,
+                              2,
+                            );
+                          } catch {
+                            return c.proposed.origin.sourceRecordJson;
+                          }
+                        })()}
+                      </pre>
+                    </details>
+                  )}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Captured source status and owner labels do not establish
+                    legal authority or upgrade the rule&apos;s evidence tier.
+                  </p>
+                </section>
+              )}
               {c.status === 'proposed' &&
                 c.proposed.status === 'active' &&
                 !c.stale &&

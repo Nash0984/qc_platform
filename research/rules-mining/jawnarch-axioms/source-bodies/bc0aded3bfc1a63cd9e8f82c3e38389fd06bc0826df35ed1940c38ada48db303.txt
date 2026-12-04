@@ -1,0 +1,120 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../middleware/errorHandler';
+import { requireAuth, requireRole } from '../../middleware/auth';
+import { hitlReviewService } from '../../../cases/determinations/hitlReview.service';
+import {
+  caseworkWorkflowService,
+  InvalidCaseTransitionError,
+} from '../../../cases/workflow/caseworkWorkflow.service';
+import { parsePagination } from '../../middleware/pagination';
+import { getUserId } from './casework.utils';
+import { logger } from '../../shared/logger.service';
+import { attachExecutionContext } from '../../middleware/executionContext';
+import { safeError } from '../../utils/safeErrorMessage';
+
+export const hitlRouter = Router();
+hitlRouter.use(attachExecutionContext);
+hitlRouter.get(
+  '/queue',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'qc_reviewer',
+    'qc_supervisor',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const pagination = parsePagination(req);
+      const queue = await hitlReviewService.getQueue(pagination);
+      res.json(queue);
+    } catch (error) {
+      logger.error('Error fetching HITL queue', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/hitl/rpa-fast-track
+ *
+ * Returns all pending HITL queue items whose notes.source === 'rpa_fast_track'.
+ * These are high-confidence cases queued by the RPA no-touch pipeline that require
+ * a single eligibility worker confirmation before transitioning to approved.
+ *
+ * Response includes rpaMetadata with confidenceScore, riskScore, and z3Result
+ * so the eligibility worker can review the RPA recommendation at a glance.
+ *
+ * Roles: eligibility_worker and above.
+ * 7 CFR § 273.2(g); APA § 554.
+ */
+/** @apiDoc {"title":"List Rpa Fast Track","auth":"role-restricted","description":"Returns a list of rpa fast track records in the Case Management domain. Requires appropriate role."} */
+hitlRouter.get(
+  '/rpa-fast-track',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'qc_reviewer',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const items = await hitlReviewService.getRpaFastTrackQueue();
+      res.json(items);
+    } catch (error) {
+      logger.error('Error fetching RPA fast-track HITL queue', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Review","auth":"role-restricted","description":"Creates a new review record. Requires appropriate role.","requestShape":{"decision":"required","notes":"optional"}} */
+hitlRouter.post(
+  '/:id/review',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'qc_reviewer',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const reviewId = parseInt(String(req.params.id));
+      const { decision, notes } = req.body;
+
+      const result = await caseworkWorkflowService.completeHITLReview(
+        reviewId,
+        decision,
+        notes,
+        {
+          actorId: userId,
+          actorRole: req.user?.role ?? 'eligibility_worker',
+        },
+      );
+
+      if (!result)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Review item not found' });
+
+      res.json(result);
+    } catch (error) {
+      if (error instanceof InvalidCaseTransitionError) {
+        return res.status(409).json({
+          success: false,
+          error: safeError(error, 'Case transition failed'),
+          fromState: error.fromState,
+          toState: error.toState,
+        });
+      }
+      logger.error('Error completing HITL review', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Close","auth":"role-restricted","description":"Partially updates the close record identified by the path parameter. Requires appropriate role.","requestShape":{"reason":"optional"}} */

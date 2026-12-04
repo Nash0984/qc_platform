@@ -1,0 +1,567 @@
+/**
+ * Alert Service - Database-Driven Alert Rules System
+ *
+ * Monitors metrics and sends alerts when thresholds are exceeded.
+ * Supports email, SMS, and in-app notifications with cooldown protection.
+ */
+
+import { db } from '../../api/db';
+import { alertRules, alertHistory, type AlertRule, type InsertAlertRule } from '../notices/schema/outreach.schema';
+import { users, jawnIeeUserAssignments } from '../../shared/models/auth';
+import { IEE_USER_ASSIGNMENT_ROLES } from '../../shared/auth/ieeProductAssignments';
+import { eq, and, or, inArray, desc, isNull } from 'drizzle-orm';
+import { metricsService } from '../../api/infrastructure/metrics.service';
+import { notificationService } from './notification.service';
+import { emailService } from './email.service';
+import { logger } from '../../api/shared/logger.service';
+import { maskEmail } from '../../shared/lib/piiMask';
+import type { MonitoringDashboardMetrics } from '../../shared/monitoring';
+
+type ServiceMetrics = MonitoringDashboardMetrics;
+
+export class AlertService {
+  /**
+   * Check all enabled alert rules against current metrics
+   */
+  async evaluateAlerts(tenantId?: string): Promise<void> {
+    try {
+      const rules = await this.getEnabledRules(tenantId);
+
+      if (rules.length === 0) {
+        return;
+      }
+
+      const timeRange = {
+        start: new Date(Date.now() - 5 * 60 * 1000), // Last 5 minutes
+        end: new Date(),
+      };
+
+      const metrics = await metricsService.getAllMetrics(
+        timeRange,
+        tenantId || undefined,
+      );
+
+      for (const rule of rules) {
+        await this.evaluateRule(rule, metrics);
+      }
+    } catch (error) {
+      logger.error('Error evaluating alerts', { error, tenantId });
+    }
+  }
+
+  /**
+   * Get all enabled alert rules
+   */
+  private async getEnabledRules(tenantId?: string): Promise<AlertRule[]> {
+    const conditions = [eq(alertRules.enabled, true)];
+
+    if (tenantId) {
+      conditions.push(eq(alertRules.tenantId, tenantId));
+    }
+
+    return await db.query.alertRules.findMany({
+      where: and(...conditions),
+    });
+  }
+
+  /**
+   * Evaluate single rule against metrics
+   */
+  private async evaluateRule(
+    rule: AlertRule,
+    metrics: ServiceMetrics,
+  ): Promise<void> {
+    try {
+      // Extract metric value based on metricType
+      const metricValue = this.extractMetricValue(rule.metricType, metrics);
+
+      if (metricValue === null || metricValue === undefined) {
+        return; // Metric not available
+      }
+
+      // Check threshold
+      const triggered = this.checkThreshold(
+        metricValue,
+        rule.threshold,
+        rule.comparison,
+      );
+
+      if (triggered) {
+        // Check cooldown
+        if (this.isInCooldown(rule)) {
+          return;
+        }
+
+        // Trigger alert
+        await this.triggerAlert(rule, metricValue);
+      }
+    } catch (error) {
+      logger.error('Error evaluating rule', { ruleId: rule.id, error });
+    }
+  }
+
+  /**
+   * Trigger alert and send notifications
+   */
+  private async triggerAlert(
+    rule: AlertRule,
+    metricValue: number,
+  ): Promise<void> {
+    const message = `Alert: ${rule.name} - ${rule.metricType} is ${metricValue.toFixed(2)} (threshold: ${rule.threshold})`;
+
+    // Record in alert_history
+    await db.insert(alertHistory).values({
+      alertRuleId: rule.id,
+      metricValue,
+      thresholdValue: rule.threshold,
+      severity: rule.severity,
+      message,
+      tenantId: rule.tenantId || null,
+      metadata: { alertType: rule.metricType, channels: rule.channels },
+    });
+
+    // Update lastTriggered
+    await db
+      .update(alertRules)
+      .set({ lastTriggered: new Date() })
+      .where(eq(alertRules.id, rule.id));
+
+    // Send notifications via channels
+    await this.sendNotifications(rule, metricValue, message);
+
+    logger.info('Alert triggered', {
+      ruleName: rule.name,
+      severity: rule.severity,
+      value: metricValue,
+    });
+  }
+
+  /**
+   * Send notifications via email/SMS/in-app
+   */
+  private async sendNotifications(
+    rule: AlertRule,
+    metricValue: number,
+    message: string,
+  ): Promise<void> {
+    try {
+      const channels = rule.channels as string[];
+      const recipients = await this.getRecipients(rule);
+
+      if (recipients.length === 0) {
+        logger.warn('No recipients found for alert rule', {
+          ruleName: rule.name,
+        });
+        return;
+      }
+
+      for (const user of recipients) {
+        // In-app notification
+        if (channels.includes('in_app')) {
+          try {
+            await notificationService.createNotification({
+              userId: user.id,
+              type: 'system_alert',
+              title: `Alert: ${rule.name}`,
+              message: `${rule.metricType} is ${metricValue.toFixed(2)} (threshold: ${rule.threshold})`,
+              priority: rule.severity === 'critical' ? 'urgent' : 'high',
+            });
+          } catch (error) {
+            logger.error('Failed to create in-app notification', {
+              userId: user.id,
+              error,
+            });
+          }
+        }
+
+        // Email notification
+        if (channels.includes('email') && user.email) {
+          try {
+            await emailService.sendNotificationEmail(
+              user.email,
+              `Alert: ${rule.name}`,
+              message,
+            );
+          } catch (error) {
+            logger.error('Failed to send alert email', {
+              contactRef: maskEmail(user.email),
+              error,
+            });
+          }
+        }
+
+        // SMS notification - COMMENTED OUT DURING SCHEMA ROLLBACK
+        // if (channels.includes('sms') && user.phone && rule.tenantId) {
+        //   try {
+        //     await sendSMS(
+        //       user.phone,
+        //       `ALERT: ${rule.name} - ${rule.metricType} is ${metricValue.toFixed(2)}`,
+        //       rule.tenantId
+        //     );
+        //   } catch (error) {
+        //     console.error(`Failed to send SMS to ${user.phone}:`, error);
+        //   }
+        // }
+      }
+    } catch (error) {
+      logger.error('Error sending notifications', {
+        error,
+        ruleName: rule.name,
+      });
+    }
+  }
+
+  /**
+   * Get alert recipients (by user IDs or roles)
+   */
+  private async getRecipients(
+    rule: AlertRule,
+  ): Promise<
+    Array<{ id: string; email: string | null; phoneNumber: string | null }>
+  > {
+    // Alert recipients are always resolved through a current IEE-local
+    // assignment. A rule without a tenant cannot safely route tenant data.
+    if (!rule.tenantId) return [];
+    const assignmentConditions = [
+      eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+      eq(jawnIeeUserAssignments.tenantId, rule.tenantId),
+      eq(jawnIeeUserAssignments.status, 'active'),
+      isNull(jawnIeeUserAssignments.revokedAt),
+      eq(users.isActive, true),
+      inArray(
+        jawnIeeUserAssignments.role,
+        [...IEE_USER_ASSIGNMENT_ROLES],
+      ),
+    ];
+    const recipientConditions = [];
+
+    // Get users by specific IDs
+    if (
+      rule.recipientUserIds &&
+      Array.isArray(rule.recipientUserIds) &&
+      rule.recipientUserIds.length > 0
+    ) {
+      recipientConditions.push(
+        inArray(users.id, rule.recipientUserIds as string[]),
+      );
+    }
+
+    // Get users by roles
+    if (
+      rule.recipientRoles &&
+      Array.isArray(rule.recipientRoles) &&
+      rule.recipientRoles.length > 0
+    ) {
+      const assignedRoles = (rule.recipientRoles as string[]).filter(
+        (role): role is (typeof IEE_USER_ASSIGNMENT_ROLES)[number] =>
+          IEE_USER_ASSIGNMENT_ROLES.includes(
+            role as (typeof IEE_USER_ASSIGNMENT_ROLES)[number],
+          ),
+      );
+      if (assignedRoles.length > 0) {
+        recipientConditions.push(
+          inArray(jawnIeeUserAssignments.role, assignedRoles),
+        );
+      }
+    }
+
+    // If no conditions, return empty array
+    if (recipientConditions.length === 0) {
+      return [];
+    }
+
+    const recipients = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        phoneNumber: users.phoneNumber,
+      })
+      .from(users)
+      .innerJoin(
+        jawnIeeUserAssignments,
+        eq(jawnIeeUserAssignments.userId, users.id),
+      )
+      .where(and(...assignmentConditions, or(...recipientConditions)));
+
+    return recipients;
+  }
+
+  /**
+   * Extract metric value from metrics object based on metricType
+   */
+  private extractMetricValue(
+    metricType: string,
+    metrics: ServiceMetrics,
+  ): number | null {
+    // Map metric types to their locations in the metrics object
+    const metricMap: Record<string, () => number | null> = {
+      // Error metrics
+      error_rate: () => metrics.errors?.errorRate ?? null,
+      error_total: () => metrics.errors?.totalCount ?? null,
+
+      // Performance metrics
+      response_time: () => metrics.performance?.avgResponseTime ?? null,
+      response_time_p95: () => metrics.performance?.p95ResponseTime ?? null,
+      response_time_p99: () => metrics.performance?.p99ResponseTime ?? null,
+      database_query_time: () => metrics.performance?.avgResponseTime ?? null,
+      api_latency: () => metrics.performance?.avgResponseTime ?? null,
+
+      // Security metrics
+      security_events: () => metrics.security?.totalEvents ?? null,
+      failed_logins: () => metrics.security?.failedLogins ?? null,
+      suspicious_activity: () => metrics.security?.highSeverityThreats ?? null,
+
+      // E-Filing metrics
+      efile_submissions: () => metrics.eFiling?.totalSubmissions ?? null,
+      efile_error_rate: () => metrics.eFiling?.errorRate ?? null,
+      efile_processing_time: () => metrics.eFiling?.avgProcessingTime ?? null,
+
+      // AI metrics
+      ai_cost: () => metrics.ai?.totalCost ?? null,
+      ai_calls: () => metrics.ai?.totalCalls ?? null,
+      ai_tokens: () => metrics.ai?.totalTokens ?? null,
+
+    };
+
+    const extractor = metricMap[metricType];
+    if (extractor) {
+      return extractor();
+    }
+
+    logger.warn('Unknown metric type', { metricType });
+    return null;
+  }
+
+  /**
+   * Check if value meets threshold condition
+   */
+  private checkThreshold(
+    value: number,
+    threshold: number,
+    comparison: string,
+  ): boolean {
+    switch (comparison) {
+      case 'greater_than':
+        return value > threshold;
+      case 'less_than':
+        return value < threshold;
+      case 'equals':
+        return value === threshold;
+      case 'greater_than_or_equal':
+        return value >= threshold;
+      case 'less_than_or_equal':
+        return value <= threshold;
+      default:
+        logger.warn('Unknown comparison operator', { comparison });
+        return false;
+    }
+  }
+
+  /**
+   * Check if rule is in cooldown period
+   */
+  private isInCooldown(rule: AlertRule): boolean {
+    if (!rule.lastTriggered || !rule.cooldownMinutes) {
+      return false;
+    }
+
+    const cooldownMs = rule.cooldownMinutes * 60 * 1000;
+    const timeSinceLastTrigger = Date.now() - rule.lastTriggered.getTime();
+
+    return timeSinceLastTrigger < cooldownMs;
+  }
+
+  /** Hard ceiling on any single page of alert history to prevent OOM under large datasets. */
+  private static readonly MAX_ALERT_PAGE_SIZE = 200;
+
+  /**
+   * Get recent alert history with mandatory page-size enforcement.
+   * @param limit  Rows per page (clamped to 1–200; defaults to 50).
+   * @param tenantId  Optional tenant scope.
+   * @param offset Offset for simple pagination (defaults to 0).
+   */
+  async getAlertHistory(
+    limit: number = 50,
+    tenantId?: string,
+    offset: number = 0,
+  ): Promise<{
+    data: Record<string, unknown>[];
+    limit: number;
+    offset: number;
+    nextOffset: number | null;
+  }> {
+    const safLimit = Math.min(
+      Math.max(1, limit),
+      AlertService.MAX_ALERT_PAGE_SIZE,
+    );
+    const safOffset = Math.max(0, offset);
+    const conditions = [];
+
+    if (tenantId) {
+      conditions.push(eq(alertHistory.tenantId, tenantId));
+    }
+
+    const rows =
+      conditions.length > 0
+        ? await db.query.alertHistory.findMany({
+            where: and(...conditions),
+            limit: safLimit + 1,
+            offset: safOffset,
+            orderBy: (alertHistory, { desc }) => [desc(alertHistory.createdAt)],
+          })
+        : await db.query.alertHistory.findMany({
+            limit: safLimit + 1,
+            offset: safOffset,
+            orderBy: (alertHistory, { desc }) => [desc(alertHistory.createdAt)],
+          });
+
+    const hasMore = rows.length > safLimit;
+    return {
+      data: rows.slice(0, safLimit) as Record<string, unknown>[],
+      limit: safLimit,
+      offset: safOffset,
+      nextOffset: hasMore ? safOffset + safLimit : null,
+    };
+  }
+
+  /**
+   * Resolve an alert (for backward compatibility)
+   */
+  async resolveAlert(alertId: string): Promise<void> {
+    await db
+      .update(alertHistory)
+      .set({
+        resolvedAt: new Date(),
+      })
+      .where(eq(alertHistory.id, alertId));
+  }
+
+  /**
+   * Get recent alerts (for backward compatibility — returns data array only).
+   */
+  async getRecentAlerts(
+    limit: number = 50,
+    severity?: string,
+    tenantId?: string | null,
+  ): Promise<Record<string, unknown>[]> {
+    const result = await this.getAlertHistory(limit, tenantId || undefined);
+    return result.data;
+  }
+
+  // =========================================================================
+  // ALERT RULES CRUD
+  // =========================================================================
+
+  async listAlertRules(tenantId?: string): Promise<AlertRule[]> {
+    if (tenantId) {
+      return db
+        .select()
+        .from(alertRules)
+        .where(eq(alertRules.tenantId, tenantId))
+        .orderBy(desc(alertRules.createdAt));
+    }
+    return db.select().from(alertRules).orderBy(desc(alertRules.createdAt));
+  }
+
+  async getAlertRuleById(ruleId: string): Promise<AlertRule | undefined> {
+    const [rule] = await db
+      .select()
+      .from(alertRules)
+      .where(eq(alertRules.id, ruleId))
+      .limit(1);
+    return rule;
+  }
+
+  async createAlertRule(data: InsertAlertRule): Promise<AlertRule> {
+    const [created] = await db.insert(alertRules).values(data).returning();
+    return created;
+  }
+
+  async updateAlertRule(
+    ruleId: string,
+    updates: Partial<InsertAlertRule>,
+  ): Promise<AlertRule> {
+    const [updated] = await db
+      .update(alertRules)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(alertRules.id, ruleId))
+      .returning();
+    return updated;
+  }
+
+  async deleteAlertRule(ruleId: string): Promise<void> {
+    await db.delete(alertRules).where(eq(alertRules.id, ruleId));
+  }
+
+  async toggleAlertRule(ruleId: string): Promise<AlertRule> {
+    const existing = await this.getAlertRuleById(ruleId);
+    if (!existing) throw new Error(`Alert rule ${ruleId} not found`);
+    const [updated] = await db
+      .update(alertRules)
+      .set({ enabled: !existing.enabled, updatedAt: new Date() })
+      .where(eq(alertRules.id, ruleId))
+      .returning();
+    return updated;
+  }
+
+  /**
+   * Notify users in a specific role of an event (used by AIVE, cache health, MEF, etc.)
+   */
+  async notifyRole(
+    role: string,
+    eventCode: string,
+    details: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      logger.warn(`[AlertService] notifyRole: ${eventCode}`, {
+        role,
+        eventCode,
+        details,
+      });
+      // Send in-app notification to all users with the given role
+      if (
+        !IEE_USER_ASSIGNMENT_ROLES.includes(
+          role as (typeof IEE_USER_ASSIGNMENT_ROLES)[number],
+        )
+      ) {
+        return;
+      }
+      const recipients = await db
+        .selectDistinct({ id: users.id, email: users.email })
+        .from(users)
+        .innerJoin(
+          jawnIeeUserAssignments,
+          eq(jawnIeeUserAssignments.userId, users.id),
+        )
+        .where(
+          and(
+            eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+            eq(jawnIeeUserAssignments.status, 'active'),
+            isNull(jawnIeeUserAssignments.revokedAt),
+            eq(jawnIeeUserAssignments.role, role),
+            eq(users.isActive, true),
+          ),
+        );
+      for (const user of recipients) {
+        try {
+          await notificationService.createNotification({
+            userId: String(user.id),
+            type: 'system_alert',
+            title: eventCode,
+            message: JSON.stringify(details),
+          });
+        } catch (_e) {}
+      }
+    } catch (error) {
+      logger.error('[AlertService] notifyRole failed', {
+        role,
+        eventCode,
+        error,
+      });
+    }
+  }
+}
+
+export const alertService = new AlertService();
+
+logger.info('Database-driven Alert Service initialized');

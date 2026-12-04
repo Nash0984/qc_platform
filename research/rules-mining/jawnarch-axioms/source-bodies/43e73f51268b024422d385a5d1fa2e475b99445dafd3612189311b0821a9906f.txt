@@ -1,0 +1,173 @@
+import {
+  getCaliforniaEitcIncomeLimitExclusiveCents,
+  getFederalEitcParameters,
+  getFederalEitcInvestmentIncomeLimit,
+  getIncomeTaxPolicyValue,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+import type {TaxCreditFactsInput} from './types';
+
+export interface TaxPolicyParameterFact {
+  predicateName: string;
+  predicateValue: number;
+  sourceField: string;
+}
+
+interface CaliforniaEitcBracket {
+  minChildren: number;
+  phaseOutEndCents: number;
+}
+
+export function getTaxPolicyParameterFacts(
+  creditType: string,
+  taxFacts: Pick<
+    TaxCreditFactsInput,
+    | 'taxYear'
+    | 'filingStatus'
+    | 'numberOfQualifyingChildren'
+    | 'investmentIncomeCents'
+    | 'stateOfResidence'
+  >,
+): TaxPolicyParameterFact[] {
+  const jurisdictionCode = taxFacts.stateOfResidence?.toUpperCase() || 'US';
+  const normalizedCreditType = creditType.toLowerCase().replace(/^tax_/, '');
+  if (normalizedCreditType.includes('eitc')) {
+    return getEitcPolicyParameterFacts(taxFacts, jurisdictionCode);
+  }
+
+  if (normalizedCreditType.includes('ctc') && jurisdictionCode === 'CA') {
+    return [
+      {
+        predicateName: 'YctcIncomeLimitCents',
+        predicateValue: getCaliforniaEitcIncomeLimitExclusiveCents(
+          'yctc',
+          taxFacts.taxYear,
+        ),
+        sourceField: 'california_yctc_income_limit',
+      },
+    ];
+  }
+
+  return [];
+}
+
+function getEitcPolicyParameterFacts(
+  taxFacts: Pick<
+    TaxCreditFactsInput,
+    | 'taxYear'
+    | 'filingStatus'
+    | 'numberOfQualifyingChildren'
+    | 'investmentIncomeCents'
+  >,
+  jurisdictionCode: string,
+): TaxPolicyParameterFact[] {
+  const childCount = taxFacts.numberOfQualifyingChildren;
+  if (!Number.isSafeInteger(childCount) || childCount < 0) {
+    throw new ManualReviewRequiredError(
+      {
+        key: 'federal.income_tax.eitc.qualifying_children',
+        jurisdictionCode: 'US',
+        asOfDate: `${taxFacts.taxYear}-12-31`,
+      },
+      'invalid',
+    );
+  }
+  if (
+    taxFacts.investmentIncomeCents === undefined ||
+    !Number.isSafeInteger(taxFacts.investmentIncomeCents) ||
+    taxFacts.investmentIncomeCents < 0
+  ) {
+    throw new ManualReviewRequiredError(
+      {
+        key: 'federal.income_tax.eitc.investment_income',
+        jurisdictionCode: 'US',
+        asOfDate: `${taxFacts.taxYear}-12-31`,
+      },
+      'missing',
+    );
+  }
+
+  const childBracket = Math.min(childCount, 3);
+  const federalParameters = getFederalEitcParameters(taxFacts.taxYear)[
+    childBracket
+  ];
+  const filingGroup =
+    taxFacts.filingStatus === 'married_joint' ? 'joint' : 'other';
+  const federalLimitCents = Math.round(
+    federalParameters.phaseOutEnd[filingGroup] * 100,
+  );
+  const investmentIncomeLimitCents =
+    getFederalEitcInvestmentIncomeLimit(taxFacts.taxYear) * 100;
+
+  const statePolicyFacts: TaxPolicyParameterFact[] = [];
+  if (jurisdictionCode === 'CA') {
+    const policyKey = `california.income_tax.eitc.${taxFacts.taxYear}`;
+    const schedule = getIncomeTaxPolicyValue<
+      Record<string, CaliforniaEitcBracket>
+    >(policyKey, 'CA', taxFacts.taxYear, 'USD cents and rates');
+    const bracket = schedule[String(childBracket)];
+    if (
+      !bracket ||
+      bracket.minChildren !== childBracket ||
+      !Number.isSafeInteger(bracket.phaseOutEndCents) ||
+      bracket.phaseOutEndCents <= 0
+    ) {
+      throw new ManualReviewRequiredError(
+        {
+          key: policyKey,
+          jurisdictionCode: 'CA',
+          asOfDate: `${taxFacts.taxYear}-12-31`,
+        },
+        'invalid',
+      );
+    }
+    statePolicyFacts.push({
+      predicateName: 'StateEitcIncomeLimitCents',
+      predicateValue: bracket.phaseOutEndCents,
+      sourceField: 'california_eitc_income_limit',
+    });
+  } else if (jurisdictionCode === 'DC') {
+    // DC's childless worksheet can cover income outside the federal childless
+    // limit. Never substitute that federal limit for a missing DC record.
+    const key = `dc.income_tax.eitc.childless_income_limit_inclusive_cents.${taxFacts.taxYear}`;
+    // Source cap is inclusive. The Z3 rule uses strict < on integer cents,
+    // so add one cent to express exactly the same set of permitted amounts.
+    const stateLimitCents = childCount > 0
+      ? federalLimitCents
+      : getIncomeTaxPolicyValue<number>(
+          key, 'DC', taxFacts.taxYear, 'USD cents per tax year',
+        ) + 1;
+    if (!Number.isSafeInteger(stateLimitCents) || stateLimitCents <= 0) {
+      throw new ManualReviewRequiredError(
+        {key, jurisdictionCode: 'DC', asOfDate: `${taxFacts.taxYear}-12-31`},
+        'invalid',
+      );
+    }
+    statePolicyFacts.push({
+      predicateName: 'StateEitcIncomeLimitCents',
+      predicateValue: stateLimitCents,
+      sourceField: childCount > 0
+        ? 'dc_qualifying_child_federal_eitc_income_limit'
+        : 'dc_childless_eitc_income_limit',
+    });
+  }
+
+  return [
+    {
+      predicateName: 'FederalEitcIncomeLimitCents',
+      predicateValue: federalLimitCents,
+      sourceField: 'federal_eitc_phase_out_limit',
+    },
+    {
+      predicateName: 'FederalEitcMaximumCreditCents',
+      predicateValue: Math.round(federalParameters.maxCredit * 100),
+      sourceField: 'federal_eitc_maximum_credit',
+    },
+    {
+      predicateName: 'FederalEitcInvestmentIncomeLimitCents',
+      predicateValue: investmentIncomeLimitCents,
+      sourceField: 'federal_eitc_investment_income_limit',
+    },
+    ...statePolicyFacts,
+  ];
+}

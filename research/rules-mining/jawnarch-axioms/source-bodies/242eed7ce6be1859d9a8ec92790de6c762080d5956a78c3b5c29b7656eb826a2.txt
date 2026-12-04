@@ -1,0 +1,781 @@
+// @control(NIST-800-53/SA-9): External information system services — data sharing agreements govern third-party access
+// @control(7-CFR-272-1c): EBT system data sharing governed by written agreements per FNS regulatory authority
+// @control(IRS-1075/4.1): Federal Tax Information data use agreements per IRS Publication 1075
+
+/**
+ * DSA Template Engine
+ * Generates legally-grounded data-sharing agreement drafts for five agreement types:
+ *   CMA  — Computer Matching Agreement (Privacy Act 5 U.S.C. § 552a)
+ *   DUA  — Data Use Agreement (7 CFR 272.1(c) / IRS Pub 1075)
+ *   PartnerDataSharing — Community partner agreement (7 CFR 273.2(f))
+ *   ResearchDataUse   — Researcher agreement (NIST 800-53, applicable state law)
+ *   ABAAWDWorkCertificate — ABAWD work participation certificate (7 CFR 273.24)
+ *
+ * Templates are adapted from Bonterms/Common Paper clause patterns for the
+ * federal public-benefit regulatory context (7 CFR, HIPAA, IRS Pub 1075).
+ */
+
+import crypto from 'crypto';
+import { z } from 'zod';
+
+export type DsaTemplateType =
+  | 'CMA'
+  | 'DUA'
+  | 'PartnerDataSharing'
+  | 'ResearchDataUse'
+  | 'ABAAWDWorkCertificate';
+
+export const CmaVariablesSchema = z.object({
+  matchingAgency: z.string(),
+  sourceAgency: z.string(),
+  programName: z.string(),
+  matchingPurpose: z.string(),
+  dataElementsMatched: z.array(z.string()),
+  legalAuthority: z.string(),
+  effectiveDate: z.string(),
+  expirationDate: z.string(),
+  signatoryNameMatchingAgency: z.string(),
+  signatoryNameSourceAgency: z.string(),
+  stateFipsCode: z.string().optional(),
+  tenantId: z.string().optional(),
+});
+export type CmaVariables = z.infer<typeof CmaVariablesSchema>;
+
+export const DuaVariablesSchema = z.object({
+  requestingAgency: z.string(),
+  providingAgency: z.string(),
+  programName: z.string(),
+  dataCategories: z.array(z.string()),
+  purposeDescription: z.string(),
+  legalAuthority: z.string(),
+  duaVersion: z.string(),
+  effectiveDate: z.string(),
+  expirationDate: z.string(),
+  taxDataIncluded: z.boolean(),
+  snapDataIncluded: z.boolean(),
+  signatoryName: z.string(),
+  signatoryTitle: z.string(),
+  tenantId: z.string().optional(),
+});
+export type DuaVariables = z.infer<typeof DuaVariablesSchema>;
+
+export const PartnerDataSharingVariablesSchema = z.object({
+  partnerOrgName: z.string(),
+  partnerOrgType: z.string(),
+  partnerEin: z.string().optional(),
+  stateAgencyName: z.string(),
+  jurisdictionCode: z.string(),
+  allowedActivityTypes: z.array(z.string()),
+  dataCategories: z.array(z.string()),
+  purposeDescription: z.string(),
+  effectiveDate: z.string(),
+  expirationDate: z.string(),
+  contactName: z.string(),
+  contactEmail: z.string(),
+  signatoryName: z.string().optional(),
+  signatoryTitle: z.string().optional(),
+  tenantId: z.string().optional(),
+});
+export type PartnerDataSharingVariables = z.infer<
+  typeof PartnerDataSharingVariablesSchema
+>;
+
+export const ResearchDataUseVariablesSchema = z.object({
+  researcherName: z.string(),
+  researcherAffiliation: z.string(),
+  researcherEmail: z.string(),
+  researchTitle: z.string(),
+  researchPurpose: z.string(),
+  dataCategories: z.array(z.string()),
+  startDate: z.string(),
+  endDate: z.string(),
+  irb: z.string().optional(),
+  jurisdictionCode: z.string(),
+  tenantId: z.string().optional(),
+});
+export type ResearchDataUseVariables = z.infer<
+  typeof ResearchDataUseVariablesSchema
+>;
+
+export const AbawdWorkCertificateVariablesSchema = z.object({
+  participantName: z.string(),
+  participantCaseId: z.string(),
+  jurisdictionCode: z.string(),
+  activityTypeCode: z.string(),
+  activityDescription: z.string(),
+  hoursCertified: z.number(),
+  periodStartDate: z.string(),
+  periodEndDate: z.string(),
+  certifyingOfficialName: z.string(),
+  certifyingOfficialTitle: z.string(),
+  certifyingAgencyName: z.string(),
+  stateCitationCode: z.string(),
+  federalCitationCode: z.string(),
+  z3TraceId: z.string().optional(),
+  submissionId: z.string(),
+  certificationDate: z.string(),
+});
+export type AbawdWorkCertificateVariables = z.infer<
+  typeof AbawdWorkCertificateVariablesSchema
+>;
+
+export interface DsaTemplatePayload {
+  templateType: DsaTemplateType;
+  agreementCode: string;
+  agreementName: string;
+  markdownContent: string;
+  clauseMap: Record<string, string>;
+  metadata: {
+    legalAuthority: string;
+    dataCategories: string[];
+    effectiveDate: string;
+    expirationDate: string;
+    complianceFrameworks: string[];
+  };
+  variables: object;
+}
+
+function generateAgreementCode(type: DsaTemplateType): string {
+  const prefix: Record<DsaTemplateType, string> = {
+    CMA: 'CMA',
+    DUA: 'DUA',
+    PartnerDataSharing: 'PDS',
+    ResearchDataUse: 'RDU',
+    ABAAWDWorkCertificate: 'AWC',
+  };
+  const datestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `${prefix[type]}-${datestamp}-${rand}`;
+}
+
+export function generateCmaTemplate(vars: CmaVariables): DsaTemplatePayload {
+  const agreementCode = generateAgreementCode('CMA');
+
+  const clauses: Record<string, string> = {
+    purpose: `
+## 1. PURPOSE AND LEGAL AUTHORITY
+
+This Computer Matching Agreement (CMA) is executed pursuant to the Computer Matching and Privacy Protection Act of 1988 (Pub. L. 100-503), which amended the Privacy Act of 1974 (5 U.S.C. § 552a). This CMA governs the computerized matching of records between **${vars.matchingAgency}** (the Matching Agency) and **${vars.sourceAgency}** (the Source Agency) for the purpose of:
+
+${vars.matchingPurpose}
+
+**Legal Authority:** ${vars.legalAuthority}
+    `.trim(),
+
+    dataElements: `
+## 2. DATA ELEMENTS AND SYSTEMS OF RECORDS
+
+The following data elements will be matched between the agencies:
+
+${vars.dataElementsMatched.map((el, i) => `${i + 1}. ${el}`).join('\n')}
+
+The Source Agency will provide record extracts from its system(s) of records. The Matching Agency will compare these records against its own system(s) of records solely for the purpose stated in Section 1. No data elements beyond those listed above shall be disclosed or used.
+    `.trim(),
+
+    limitations: `
+## 3. PURPOSE LIMITATION AND USE RESTRICTIONS
+
+3.1 **Minimum Necessary Standard.** Both agencies agree to use only the data elements necessary to accomplish the stated matching purpose. No additional data shall be requested, collected, or retained.
+
+3.2 **Secondary Use Prohibition.** Data received under this CMA shall not be used for any purpose other than the matching purpose described in Section 1, except as expressly permitted by applicable law.
+
+3.3 **Re-disclosure Prohibition.** Neither agency shall re-disclose data received under this CMA to any third party without written authorization from the originating agency and compliance with the Privacy Act.
+    `.trim(),
+
+    security: `
+## 4. SECURITY AND SAFEGUARD REQUIREMENTS
+
+4.1 Both agencies shall maintain safeguards adequate to ensure the security and confidentiality of the matched data, consistent with NIST Special Publication 800-53 Rev. 5 and OMB Circular A-130.
+
+4.2 Access to matched data shall be limited to authorized personnel with a need-to-know for the stated matching purpose.
+
+4.3 Data shall be transmitted using encrypted channels (TLS 1.2 or higher) and stored in encrypted form.
+
+4.4 Each agency shall report any breach or unauthorized disclosure within 72 hours to the other agency's designated point of contact and to the relevant Inspector General as required by OMB M-17-12.
+    `.trim(),
+
+    retention: `
+## 5. DATA RETENTION AND DESTRUCTION
+
+5.1 Matched data shall be retained only as long as necessary to complete the matching program and any resulting administrative action, not to exceed the retention period specified in each agency's applicable records schedule.
+
+5.2 Upon completion of the matching program or expiration of this CMA, all matched data shall be destroyed in accordance with NIST SP 800-88 (media sanitization guidelines).
+
+5.3 Destruction shall be documented and certification of destruction provided to the originating agency within 30 days.
+    `.trim(),
+
+    oversight: `
+## 6. DATA INTEGRITY BOARD REVIEW AND OVERSIGHT
+
+This CMA has been reviewed and approved by the Data Integrity Board (DIB) of the Matching Agency in accordance with 5 U.S.C. § 552a(u). The DIB has determined that:
+
+- The matching program is necessary to meet a programmatic need.
+- The cost of the program is justified by the expected benefits.
+- Adequate notice has been published in the Federal Register.
+
+Program: **${vars.programName}**
+State/Jurisdiction: **${vars.stateFipsCode || 'Federal'}**
+    `.trim(),
+
+    termination: `
+## 7. TERM, RENEWAL, AND TERMINATION
+
+7.1 **Effective Date:** ${vars.effectiveDate}
+7.2 **Expiration Date:** ${vars.expirationDate}
+7.3 This CMA may be renewed by written mutual agreement of both agencies, subject to a new DIB review.
+7.4 Either party may terminate this CMA upon 30 days' written notice.
+7.5 Termination shall not affect any administrative actions properly initiated during the term of this CMA.
+    `.trim(),
+
+    signatures: `
+## 8. SIGNATURES
+
+By signing below, the authorized officials of each agency agree to the terms of this Computer Matching Agreement.
+
+**Matching Agency: ${vars.matchingAgency}**
+Signature: _________________________
+Name: ${vars.signatoryNameMatchingAgency}
+Date: _______________
+
+**Source Agency: ${vars.sourceAgency}**
+Signature: _________________________
+Name: ${vars.signatoryNameSourceAgency}
+Date: _______________
+    `.trim(),
+  };
+
+  const markdownContent = `# COMPUTER MATCHING AGREEMENT
+**Agreement Code:** ${agreementCode}
+**Effective Date:** ${vars.effectiveDate}
+**Expiration Date:** ${vars.expirationDate}
+**Program:** ${vars.programName}
+
+---
+
+${Object.values(clauses).join('\n\n---\n\n')}
+
+---
+*This Computer Matching Agreement is governed by 5 U.S.C. § 552a(o) and the Computer Matching and Privacy Protection Act of 1988.*
+`;
+
+  return {
+    templateType: 'CMA',
+    agreementCode,
+    agreementName: `CMA — ${vars.matchingAgency} / ${vars.sourceAgency} — ${vars.programName}`,
+    markdownContent,
+    clauseMap: clauses,
+    metadata: {
+      legalAuthority: vars.legalAuthority,
+      dataCategories: vars.dataElementsMatched,
+      effectiveDate: vars.effectiveDate,
+      expirationDate: vars.expirationDate,
+      complianceFrameworks: [
+        'Privacy Act 5 U.S.C. § 552a',
+        'NIST 800-53',
+        'OMB A-130',
+      ],
+    },
+    variables: vars,
+  };
+}
+
+export function generateDuaTemplate(vars: DuaVariables): DsaTemplatePayload {
+  const agreementCode = generateAgreementCode('DUA');
+
+  const irs1075Clause = vars.taxDataIncluded
+    ? `
+## IRS PUBLICATION 1075 COMPLIANCE (FEDERAL TAX INFORMATION)
+
+This DUA governs access to Federal Tax Information (FTI) as defined by IRS Publication 1075. Both agencies agree to:
+
+1. Limit FTI use to the tax administration purpose described in Section 1.
+2. Maintain safeguards meeting the requirements of IRS Pub 1075 §§ 4–9.
+3. Submit to IRS safeguard reviews as required under IRC § 6103(p)(4).
+4. Report any unauthorized disclosure of FTI to the IRS within 24 hours per IRS Pub 1075 § 10.3.
+5. Destroy FTI in accordance with IRS Pub 1075 § 9.3 (NIST SP 800-88 compliant destruction).
+
+**FTI Safeguard Program Contact:** _________________________
+**IRS SPEC/VITA Coordinator:** _________________________
+`.trim()
+    : '';
+
+  const snapClause = vars.snapDataIncluded
+    ? `
+## 7 CFR 272.1(c) SNAP DATA COMPLIANCE
+
+SNAP program data disclosed under this DUA is subject to 7 CFR Part 272. Both agencies agree that:
+
+1. SNAP data shall be used only for purposes directly connected to administration of the SNAP program.
+2. SNAP data shall not be disclosed to persons or agencies not connected to SNAP administration.
+3. Data matching against SNAP records shall comply with the requirements of 7 CFR 272.1(c)(1)–(3).
+4. Any breach or unauthorized disclosure of SNAP data shall be reported to the applicable FNS regional office within 48 hours.
+`.trim()
+    : '';
+
+  const markdownContent = `# DATA USE AGREEMENT (DUA)
+**Agreement Code:** ${agreementCode}
+**DUA Version:** ${vars.duaVersion}
+**Effective Date:** ${vars.effectiveDate}
+**Expiration Date:** ${vars.expirationDate}
+
+---
+
+## 1. PARTIES AND PURPOSE
+
+**Providing Agency:** ${vars.providingAgency}
+**Requesting Agency:** ${vars.requestingAgency}
+**Program:** ${vars.programName}
+
+**Legal Authority:** ${vars.legalAuthority}
+
+**Purpose:** ${vars.purposeDescription}
+
+---
+
+## 2. DATA CATEGORIES DISCLOSED
+
+The following categories of data will be disclosed under this DUA:
+
+${vars.dataCategories.map((cat, i) => `${i + 1}. ${cat}`).join('\n')}
+
+---
+
+## 3. PURPOSE LIMITATION
+
+Data disclosed under this DUA shall be used solely for the purpose stated in Section 1. No secondary use, re-disclosure, or data mining is permitted without written amendment to this DUA.
+
+---
+
+## 4. SECURITY AND SAFEGUARDS
+
+4.1 The Requesting Agency shall maintain a comprehensive information security program consistent with NIST SP 800-53 Rev. 5.
+4.2 Data shall be transmitted via encrypted channels (TLS 1.2 minimum) and stored encrypted at rest (AES-256 minimum).
+4.3 The Requesting Agency shall conduct annual security awareness training for all personnel with access to disclosed data.
+4.4 Audit logs of all access to disclosed data shall be maintained for a minimum of 7 years.
+
+---
+
+## 5. DATA RETENTION AND DISPOSAL
+
+5.1 Data shall be retained only as long as necessary for the stated purpose.
+5.2 Upon program completion or DUA expiration, data shall be destroyed per NIST SP 800-88.
+5.3 Destruction certification shall be provided within 30 days of destruction.
+
+---
+
+## 6. BREACH NOTIFICATION
+
+Either party shall notify the other of any breach or suspected breach of data security within 72 hours of discovery, consistent with OMB M-17-12 and applicable state breach notification laws.
+
+---
+
+${irs1075Clause}
+
+${snapClause}
+
+---
+
+## SIGNATURES
+
+**${vars.providingAgency}**
+Signature: _________________________
+Name: ${vars.signatoryName}
+Title: ${vars.signatoryTitle}
+Date: _______________
+
+**${vars.requestingAgency}**
+Signature: _________________________
+Name: ___________________________
+Title: ___________________________
+Date: _______________
+
+---
+*This Data Use Agreement is governed by ${vars.legalAuthority} and all applicable federal and state law.*
+`;
+
+  return {
+    templateType: 'DUA',
+    agreementCode,
+    agreementName: `DUA v${vars.duaVersion} — ${vars.providingAgency} / ${vars.requestingAgency}`,
+    markdownContent,
+    clauseMap: { purpose: markdownContent },
+    metadata: {
+      legalAuthority: vars.legalAuthority,
+      dataCategories: vars.dataCategories,
+      effectiveDate: vars.effectiveDate,
+      expirationDate: vars.expirationDate,
+      complianceFrameworks: [
+        '7 CFR 272.1(c)',
+        ...(vars.taxDataIncluded ? ['IRS Pub 1075'] : []),
+        ...(vars.snapDataIncluded ? ['7 CFR Part 272'] : []),
+        'NIST 800-53',
+      ],
+    },
+    variables: vars,
+  };
+}
+
+export function generatePartnerDataSharingTemplate(
+  vars: PartnerDataSharingVariables,
+): DsaTemplatePayload {
+  const agreementCode = generateAgreementCode('PartnerDataSharing');
+
+  const markdownContent = `# COMMUNITY PARTNER DATA SHARING AGREEMENT
+**Agreement Code:** ${agreementCode}
+**Effective Date:** ${vars.effectiveDate}
+**Expiration Date:** ${vars.expirationDate}
+
+---
+
+## 1. PARTIES
+
+**State Agency:** ${vars.stateAgencyName} (State of ${vars.jurisdictionCode})
+**Community Partner Organization:** ${vars.partnerOrgName}
+  - Organization Type: ${vars.partnerOrgType}
+  ${vars.partnerEin ? `- EIN: ${vars.partnerEin}` : ''}
+  - Primary Contact: ${vars.contactName} (${vars.contactEmail})
+
+---
+
+## 2. PURPOSE AND LEGAL AUTHORITY
+
+This Partner Data Sharing Agreement governs the exchange of client data between the State Agency and the Community Partner Organization for the administration of Employment and Training (E&T) work activity certification under 7 CFR 273.2(f) and 7 CFR 273.24 (ABAWD work requirements).
+
+The Community Partner Organization is authorized to certify the following activity types:
+
+${vars.allowedActivityTypes.map((type, i) => `${i + 1}. ${type}`).join('\n')}
+
+---
+
+## 3. DATA CATEGORIES
+
+The following categories of data may be exchanged under this Agreement:
+
+${vars.dataCategories.map((cat, i) => `${i + 1}. ${cat}`).join('\n')}
+
+**Purpose:** ${vars.purposeDescription}
+
+---
+
+## 4. OBLIGATIONS OF THE COMMUNITY PARTNER ORGANIZATION
+
+4.1 The Partner Organization shall use data received under this Agreement only for purposes directly connected to administration of the authorized activity types listed in Section 2.
+4.2 The Partner Organization shall designate a Privacy Officer responsible for compliance with this Agreement.
+4.3 The Partner Organization shall maintain safeguards appropriate for the sensitivity of data handled, including:
+   - Restricted access to authorized personnel only
+   - Secure transmission of data (TLS 1.2 or higher)
+   - Physical security of paper records
+   - Annual security awareness training
+4.4 The Partner Organization shall report any suspected breach of data security to the State Agency within 24 hours.
+4.5 The Partner Organization shall submit to periodic compliance reviews by the State Agency.
+
+---
+
+## 5. PROHIBITED USES
+
+The Partner Organization shall NOT:
+- Share client data with any person or organization not authorized under this Agreement
+- Use client data for commercial purposes or fundraising
+- Re-disclose data without written authorization from the State Agency
+- Use data for any purpose other than those stated in Section 2
+
+---
+
+## 6. ACCEPTANCE AND ACTIVATION
+
+This Agreement becomes ACTIVE when digitally accepted by an authorized representative of the Community Partner Organization. API access will be granted only upon activation of this Agreement.
+
+---
+
+## 7. TERM AND TERMINATION
+
+7.1 **Effective:** ${vars.effectiveDate}
+7.2 **Expiration:** ${vars.expirationDate}
+7.3 Either party may terminate upon 30 days' written notice.
+7.4 The State Agency may immediately terminate upon material breach.
+7.5 API access will be suspended upon termination or expiration.
+
+---
+
+## 8. SIGNATURE AND ACCEPTANCE
+
+**${vars.stateAgencyName}**
+Signature: _________________________
+${vars.signatoryName ? `Name: ${vars.signatoryName}` : 'Name: _________________________'}
+${vars.signatoryTitle ? `Title: ${vars.signatoryTitle}` : 'Title: _________________________'}
+Date: _______________
+
+**${vars.partnerOrgName}**
+I have read and accept the terms of this Data Sharing Agreement:
+
+☐ I have read this agreement in full.
+☐ I am authorized to bind ${vars.partnerOrgName} to this Agreement.
+
+Signature: _________________________
+Name: ___________________________
+Title: ___________________________
+Date: _______________
+
+---
+*This Agreement is governed by 7 CFR 273.2(f), 7 CFR 273.24, and applicable state law.*
+`;
+
+  return {
+    templateType: 'PartnerDataSharing',
+    agreementCode,
+    agreementName: `Partner DSA — ${vars.partnerOrgName} — ${vars.jurisdictionCode}`,
+    markdownContent,
+    clauseMap: { agreement: markdownContent },
+    metadata: {
+      legalAuthority: '7 CFR 273.2(f); 7 CFR 273.24',
+      dataCategories: vars.dataCategories,
+      effectiveDate: vars.effectiveDate,
+      expirationDate: vars.expirationDate,
+      complianceFrameworks: ['7 CFR 273.2(f)', '7 CFR 273.24', 'NIST 800-53'],
+    },
+    variables: vars,
+  };
+}
+
+export function generateResearchDataUseTemplate(
+  vars: ResearchDataUseVariables,
+): DsaTemplatePayload {
+  const agreementCode = generateAgreementCode('ResearchDataUse');
+  const oneYearFromStart = new Date(vars.endDate);
+
+  const markdownContent = `# RESEARCH DATA USE AGREEMENT
+**Agreement Code:** ${agreementCode}
+**Effective Date:** ${vars.startDate}
+**Expiration Date:** ${vars.endDate}
+
+---
+
+## 1. PARTIES
+
+**Data Provider:** JAWN Integrated Benefits Platform (State of ${vars.jurisdictionCode})
+**Researcher:** ${vars.researcherName}
+  - Affiliation: ${vars.researcherAffiliation}
+  - Email: ${vars.researcherEmail}
+  ${vars.irb ? `- IRB Approval Number: ${vars.irb}` : ''}
+
+---
+
+## 2. RESEARCH PURPOSE
+
+**Research Title:** ${vars.researchTitle}
+
+**Research Purpose:** ${vars.researchPurpose}
+
+---
+
+## 3. DATA ACCESS
+
+The Researcher is authorized to access the following JAWN Research API data categories:
+
+${vars.dataCategories.map((cat, i) => `${i + 1}. ${cat}`).join('\n')}
+
+Access is provided via the JAWN Research API with API key authentication. All data is:
+- **Aggregated** — no individual-level records are disclosed
+- **De-identified** — consistent with HIPAA Safe Harbor (45 CFR § 164.514(b)) and NIST SP 800-188
+- **Suppressed** — cells with fewer than 11 observations are suppressed
+
+---
+
+## 4. SECURITY REQUIREMENTS (NIST 800-53)
+
+4.1 The Researcher shall not attempt to re-identify individuals from de-identified data.
+4.2 The Researcher shall secure all data in accordance with NIST SP 800-53 Rev. 5 controls appropriate for the data sensitivity level.
+4.3 The Researcher's institution shall maintain a current information security program.
+4.4 Data shall not be stored on portable media without encryption (AES-256 minimum).
+4.5 Access credentials (API keys) shall not be shared with any person not named in this Agreement.
+
+---
+
+## 5. PUBLICATION AND DISCLOSURE
+
+5.1 The Researcher shall not publish or disclose any data that could be used to identify an individual.
+5.2 The Researcher shall provide the Data Provider with 30 days' advance notice of any planned publication, presentation, or public disclosure of research findings.
+5.3 Any publication shall acknowledge the JAWN platform as the data source.
+
+---
+
+## 6. DATA RETENTION
+
+6.1 Research data shall be retained only for the period of this Agreement plus 3 years for audit purposes.
+6.2 Upon expiration, data shall be destroyed per NIST SP 800-88.
+6.3 API access will be automatically revoked upon Agreement expiration (${oneYearFromStart.toISOString().slice(0, 10)}).
+
+---
+
+## 7. TERM AND REVOCATION
+
+7.1 This Agreement runs from ${vars.startDate} to ${vars.endDate}.
+7.2 The Data Provider may immediately revoke access for material breach.
+7.3 The Researcher may terminate with 14 days' written notice.
+
+---
+
+## 8. GOVERNING LAW
+
+This Agreement is governed by applicable federal law including NIST SP 800-53, applicable state privacy law (State of ${vars.jurisdictionCode}), and HIPAA (45 CFR Parts 160 and 164) where applicable.
+
+---
+
+## 9. SIGNATURES
+
+**Data Provider**
+Signature: _________________________
+Name: ___________________________
+Title: ___________________________
+Date: _______________
+
+**Researcher: ${vars.researcherName}**
+Signature: _________________________
+Date: _______________
+
+---
+*Unauthorized access to JAWN data systems is a federal crime under 18 U.S.C. § 1030 (Computer Fraud and Abuse Act).*
+`;
+
+  return {
+    templateType: 'ResearchDataUse',
+    agreementCode,
+    agreementName: `Research DUA — ${vars.researcherName} — ${vars.researchTitle}`,
+    markdownContent,
+    clauseMap: { agreement: markdownContent },
+    metadata: {
+      legalAuthority: 'NIST SP 800-53; HIPAA 45 CFR § 164.514(b)',
+      dataCategories: vars.dataCategories,
+      effectiveDate: vars.startDate,
+      expirationDate: vars.endDate,
+      complianceFrameworks: ['NIST 800-53', 'HIPAA', 'NIST SP 800-188'],
+    },
+    variables: vars,
+  };
+}
+
+export function generateAbawdWorkCertificateTemplate(
+  vars: AbawdWorkCertificateVariables,
+): DsaTemplatePayload {
+  const agreementCode = `AWC-${vars.submissionId.slice(0, 12).toUpperCase()}`;
+
+  const markdownContent = `# ABAWD WORK PARTICIPATION CERTIFICATE
+**Certificate ID:** ${agreementCode}
+**Submission ID:** ${vars.submissionId}
+**Certification Date:** ${vars.certificationDate}
+${vars.z3TraceId ? `**JAWN Z3 Trace ID:** ${vars.z3TraceId}` : ''}
+
+---
+
+## PARTICIPANT INFORMATION
+
+| Field | Value |
+|-------|-------|
+| **Participant Name** | ${vars.participantName} |
+| **Case ID** | ${vars.participantCaseId} |
+| **State** | ${vars.jurisdictionCode} |
+
+---
+
+## WORK ACTIVITY CERTIFICATION
+
+This certificate attests that the above-named participant has completed qualifying work activities under the Able-Bodied Adults Without Dependents (ABAWD) work requirement per **${vars.federalCitationCode}** and **${vars.stateCitationCode}**.
+
+| Field | Value |
+|-------|-------|
+| **Activity Type Code** | ${vars.activityTypeCode} |
+| **Activity Description** | ${vars.activityDescription} |
+| **Hours Certified** | **${vars.hoursCertified} hours** |
+| **Period Start** | ${vars.periodStartDate} |
+| **Period End** | ${vars.periodEndDate} |
+
+---
+
+## CERTIFYING OFFICIAL STATEMENT
+
+I, **${vars.certifyingOfficialName}**, **${vars.certifyingOfficialTitle}** at **${vars.certifyingAgencyName}**, hereby certify under penalty of law that:
+
+1. The above-named participant completed the work activities described above during the certification period.
+2. The hours reported are accurate and based on agency records.
+3. I am authorized to certify ABAWD work activity compliance on behalf of ${vars.certifyingAgencyName}.
+4. This certification is made in compliance with 7 CFR 273.24 and ${vars.stateCitationCode}.
+
+**Federal Citation:** ${vars.federalCitationCode} (7 CFR 273.24 — ABAWD work requirements)
+**State Citation:** ${vars.stateCitationCode}
+
+---
+
+## CERTIFYING OFFICIAL SIGNATURE
+
+Signature: _________________________
+Name: **${vars.certifyingOfficialName}**
+Title: **${vars.certifyingOfficialTitle}**
+Agency: **${vars.certifyingAgencyName}**
+Date: **${vars.certificationDate}**
+
+---
+
+## VERIFICATION QR CODE
+
+*Scan to verify this certificate at the JAWN platform:*
+[QR: ${vars.submissionId}]
+
+---
+*This certificate is an official government record. Falsification is a federal offense under 18 U.S.C. § 1001 and may result in disqualification from SNAP benefits per 7 CFR 273.16.*
+
+*Generated by JAWN Integrated Benefits Platform — ABAWD Compliance Module*
+*7 CFR 273.24 | ${vars.stateCitationCode}*
+`;
+
+  const expirationDate = new Date(vars.certificationDate);
+  expirationDate.setFullYear(expirationDate.getFullYear() + 1);
+
+  return {
+    templateType: 'ABAAWDWorkCertificate',
+    agreementCode,
+    agreementName: `ABAWD Work Certificate — ${vars.participantName} — ${vars.certificationDate}`,
+    markdownContent,
+    clauseMap: { certificate: markdownContent },
+    metadata: {
+      legalAuthority: `${vars.federalCitationCode}; ${vars.stateCitationCode}`,
+      dataCategories: ['ABAWD work activity data', 'case identification'],
+      effectiveDate: vars.certificationDate,
+      expirationDate: expirationDate.toISOString().slice(0, 10),
+      complianceFrameworks: ['7 CFR 273.24', vars.stateCitationCode],
+    },
+    variables: vars,
+  };
+}
+
+export const dsaTemplatesService = {
+  generateCmaTemplate,
+  generateDuaTemplate,
+  generatePartnerDataSharingTemplate,
+  generateResearchDataUseTemplate,
+  generateAbawdWorkCertificateTemplate,
+  generate(
+    type: DsaTemplateType,
+    variables: Record<string, unknown>,
+  ): DsaTemplatePayload {
+    switch (type) {
+      case 'CMA':
+        return generateCmaTemplate(CmaVariablesSchema.parse(variables));
+      case 'DUA':
+        return generateDuaTemplate(DuaVariablesSchema.parse(variables));
+      case 'PartnerDataSharing':
+        return generatePartnerDataSharingTemplate(
+          PartnerDataSharingVariablesSchema.parse(variables),
+        );
+      case 'ResearchDataUse':
+        return generateResearchDataUseTemplate(
+          ResearchDataUseVariablesSchema.parse(variables),
+        );
+      case 'ABAAWDWorkCertificate':
+        return generateAbawdWorkCertificateTemplate(
+          AbawdWorkCertificateVariablesSchema.parse(variables),
+        );
+      default:
+        throw new Error(`Unknown DSA template type: ${type as string}`);
+    }
+  },
+};

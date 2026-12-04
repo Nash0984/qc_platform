@@ -1,0 +1,414 @@
+/**
+ * NormalizedIncomeContext — shared income representation for Stage 5 (Z3) and Stage 6 (benefit calc)
+ *
+ * Constructed once after Stage 4 (assertion building) from the household facts and the
+ * resolved fiscal-year configuration. Passed into both Stage 5 and Stage 6 without
+ * re-derivation, ensuring the formal proof and the dollar calculation always use
+ * the same income and threshold values.
+ *
+ * Background (from engine-correctness-spike.md §Gap 2):
+ *   The Stage 5/6 divergence is NOT in income values — both stages read from the same
+ *   householdFacts root. The divergence is in thresholds: three independent sources
+ *   (axiom strings, FY config constants, state_snap_options DB rows) can each produce
+ *   a different limit for the same household. This type anchors the resolved values
+ *   so neither stage re-derives them independently.
+ *
+ * Three-layer legal hierarchy (NYC-specific; generalised to all jurisdictions):
+ *
+ *   Layer 1 — Federal baseline
+ *     SNAP:     130% FPL gross (7 CFR 273.9(a)(1)), 100% FPL net (7 CFR 273.9(a)(2)),
+ *               resource test applies
+ *     Medicaid: 138% FPL MAGI for adults 19–64 (ACA; 42 CFR § 435.119)
+ *     TANF:     60-month federal lifetime limit (45 CFR 264.0; 42 U.S.C. § 608(a)(7))
+ *     LIHEAP:   federal block grant; 60% SMI income test (42 U.S.C. § 8624)
+ *
+ *   Layer 2 — NY State overrides (NY SSL; 18 NYCRR; OTDA admin directives)
+ *     SNAP:     Three-tier BBCE waiver (OTDA 16-ADM-06; 7 CFR 273.2(j); 18 NYCRR § 387.14)
+ *               Tier A 200% FPL (elderly/disabled/dependent child)
+ *               Tier B 150% FPL (earned income; no A markers)
+ *               Tier C 130% FPL (all other; equals federal floor)
+ *               Resource test waived ALL tiers (7 CFR 273.2(j)(2)(i))
+ *               Net income test (100% FPL) still applies after deductions
+ *     Medicaid: 138% FPL adults (42 CFR § 435.119; NY SSL § 366; NYS DOH GIS 24 MA/01)
+ *     TANF:     Family Assistance; ~38% FPL income ceiling; 60-month federal limit applies
+ *               (NY SSL §§ 349–358; 18 NYCRR § 370; NY SSL § 349-w)
+ *     LIHEAP:   NY HEAP; 60% SMI income test (N.Y. Soc. Serv. Law § 97; 18 NYCRR Part 393)
+ *
+ *   Layer 3 — NYC HRA overrides (NY SSL § 62 near-state autonomy)
+ *     SNAP:     Flat 200% FPL for ALL households — collapses NY three-tier into a single
+ *               universal threshold; no tier evaluation for NYC households.
+ *               Resource test waived (inherited from NY BBCE).
+ *               Net income test (100% FPL) still applies.
+ *     Medicaid: Same 138% FPL threshold as NY state; NYC HRA administers locally.
+ *               No threshold override — Layer 2 governs the income limit.
+ *     TANF→SNA: Safety Net Assistance replaces TANF for NYC households:
+ *               (a) adults without dependent children (ineligible for Family Assistance)
+ *               (b) families who exhausted their 60-month FA entitlement
+ *               SNA is 100% state-funded (NY SSL § 157) — NOT subject to federal 60-month
+ *               TANF limit (42 U.S.C. § 608(a)(7) restricts only federally-funded programs).
+ *               SNA cash: 24-month limit (18 NYCRR § 352.2); after 24 months non-cash SNA
+ *               (direct vendor payments) applies with NO further time limit.
+ *               Income test: need-standard based (18 NYCRR § 352.3), not a simple % FPL.
+ *     LIHEAP:   NYC HRA accepts HEAP applications locally (18 NYCRR § 393.3);
+ *               same 60% SMI threshold as upstate NY — no NYC override.
+ *     WIC / CCDF / Section 8 / SSI: NYC inherits NY state rules unchanged.
+ *
+ * @see engine/hybrid/neuroSymbolicEngine/index.ts — build via buildNormalizedIncomeContext()
+ * @see engine/z3/jurisdictionRules/nyc.rules.ts — NYC Layer 3 constants
+ * @see engine/z3/jurisdictionRules/ny.rules.ts  — NY Layer 2 constants
+ * @see engine/policy/adapters/jurisdictionRulesConfig.service.ts — DB-backed config for other states
+ */
+
+import type { HouseholdFactsInput } from '../hybridGateway/types';
+import {
+  getFPL,
+  fetchBenefitParams,
+} from '../../policy/fiscalYearParams.service';
+import type { SnapPolicyAuthority } from './types';
+import { getJurisdictionRulesConfig } from '../../policy/adapters/jurisdictionRulesConfig.service';
+import {
+  NYC_SNAP_BBCE_GROSS_FPL_PCT,
+  NYC_SNAP_BBCE_RESOURCE_TEST_WAIVED,
+  NYC_MEDICAID_ADULT_FPL_PCT,
+  NYC_SNA_INCOME_FPL_PCT_APPROX,
+} from '../../z3/jurisdictionRules/nyc.rules';
+
+/**
+ * Tracks which rule layer resolved the primary income limit.
+ *
+ *   'nyc_flat_bbce'  — Layer 3: NYC HRA flat 200% FPL BBCE for all SNAP households.
+ *                      Collapses NY three-tier into a single universal threshold.
+ *   'ny_state_bbce'  — Layer 2: NY state DB-backed three-tier BBCE (OTDA 16-ADM-06).
+ *                      Tier A (200%) is stored as the maximum; tier selection (A/B/C)
+ *                      happens at case-assertion time based on household composition.
+ *   'state_bbce'     — Layer 2: Another state's BBCE waiver (DB-backed).
+ *   'medicaid_magi'  — Layer 1/2: Medicaid MAGI threshold (ACA; 42 CFR § 435.119).
+ *                      grossIncomeLimitPercent carries the FPL multiplier (e.g. 1.38).
+ *   'sna_need_based' — Layer 3: NYC SNA need-standard income (18 NYCRR § 352.3).
+ *                      grossIncomeLimitPercent is an approximation only (~38% FPL);
+ *                      actual dollar eligibility uses the NYC SNA need standard table.
+ *   'liheap_smi'     — LIHEAP/HEAP 60% SMI income test. SMI ≠ FPL; grossIncomeLimitPercent
+ *                      is 0 (sentinel) — callers must use an SMI lookup instead.
+ *   'db'             — Generic DB-backed state rule (not BBCE-specific).
+ *   'federal_default'— Layer 1: Federal baseline, returned on DB error (fail-closed).
+ */
+export type IncomeLimitSource =
+  | 'nyc_flat_bbce'
+  | 'ny_state_bbce'
+  | 'state_bbce'
+  | 'medicaid_magi'
+  | 'sna_need_based'
+  | 'liheap_smi'
+  | 'db'
+  | 'federal_default';
+
+export interface NormalizedIncomeContext {
+  readonly fiscalYear: string;
+
+  readonly monthlyGrossIncomeCents: number;
+  readonly monthlyEarnedIncomeCents: number;
+  readonly monthlyUnearnedIncomeCents: number;
+  readonly countableResourcesCents: number;
+
+  readonly householdSize: number;
+  readonly jurisdictionCode: string;
+  readonly programCode: string;
+
+  readonly fplAnnualCents: number;
+  readonly fplMonthlyCents: number;
+
+  /**
+   * Primary income limit as a multiple of the monthly FPL for this program and jurisdiction.
+   *
+   * Semantics vary by program:
+   *   SNAP      — gross income FPL multiplier (BBCE override or federal 130% floor)
+   *   Medicaid  — MAGI FPL multiplier (ACA 138% for adults; same for NY and NYC)
+   *   TANF/SNA  — income ceiling FPL approximation (~38% FPL for NY FA; see 'sna_need_based')
+   *   LIHEAP    — 0 (sentinel; LIHEAP uses 60% SMI, not FPL — see incomeLimitSource)
+   *
+   * grossIncomeLimitCents = Math.round(fplMonthlyCents × grossIncomeLimitPercent)
+   * For LIHEAP (source='liheap_smi') grossIncomeLimitCents is 0; use an SMI lookup.
+   */
+  readonly grossIncomeLimitPercent: number;
+  readonly grossIncomeLimitCents: number;
+
+  /**
+   * SNAP federal net income test limit (100% FPL; 7 CFR 273.9(a)(2)).
+   * Applies even when BBCE raises the gross income limit.
+   * For non-SNAP programs this field carries fplMonthlyCents as a convention.
+   */
+  readonly netIncomeLimitCents: number;
+
+  /**
+   * True when a BBCE waiver (7 CFR 273.2(j)) overrides the federal 130% FPL gross
+   * income test. BBCE is a SNAP-specific concept; always false for Medicaid, TANF, LIHEAP.
+   */
+  readonly bbceApplied: boolean;
+
+  /**
+   * True when the SNAP resource/asset test is waived under BBCE (7 CFR 273.2(j)(2)(i)).
+   * Applies to all households in NY and NYC regardless of BBCE tier.
+   * Always false for non-SNAP programs.
+   */
+  readonly resourceTestWaived: boolean;
+
+  /**
+   * Which rule layer resolved grossIncomeLimitPercent. Used for audit traces and
+   * Stage 5/6 diagnostic logging. See IncomeLimitSource for full semantics.
+   */
+  readonly incomeLimitSource: IncomeLimitSource;
+
+  readonly resolvedAt: string;
+  readonly snapAuthority?: SnapPolicyAuthority;
+}
+
+// ─── Internal resolution types ───────────────────────────────────────────────
+
+interface ResolvedIncomeLimit {
+  grossIncomeLimitPercent: number;
+  bbceApplied: boolean;
+  resourceTestWaived: boolean;
+  incomeLimitSource: IncomeLimitSource;
+}
+
+// ─── Three-layer resolution ───────────────────────────────────────────────────
+
+/**
+ * Resolve the primary income limit for a given jurisdiction and program.
+ *
+ * Applies the three-layer hierarchy in strict order:
+ *   Layer 3 (NYC) → Layer 2 (NY state) → Layer 1 (federal / DB-backed)
+ *
+ * Programs not explicitly overridden at a layer inherit from the layer below.
+ */
+async function resolveIncomeLimits(
+  jurisdictionCode: string,
+  programCode: string,
+): Promise<ResolvedIncomeLimit> {
+  const program = programCode.toUpperCase();
+
+  // ── Layer 3: NYC HRA overrides (NY SSL § 62) ─────────────────────────────
+  if (jurisdictionCode === 'NYC') {
+    if (program === 'SNAP' || program === 'NYC_SNAP') {
+      // NYC HRA applies the NY statewide BBCE waiver (OTDA 16-ADM-06) at a flat 200% FPL
+      // for ALL households — no tier evaluation. This supersedes NY's three-tier system
+      // (Tier A 200% / Tier B 150% / Tier C 130%) for every NYC household.
+      // The same constant (NYC_SNAP_BBCE_GROSS_FPL_PCT) drives Z3 axiom
+      // fr_nyc_snap_bbce_flat_200fpl, guaranteeing Stage 5 and Stage 6 cannot diverge.
+      // Resource test waived (7 CFR 273.2(j)(2)(i); OTDA 16-ADM-06).
+      // Net income test (100% FPL; 7 CFR 273.9(a)(2)) still applies after deductions.
+      // Authority: 7 CFR 273.2(j); NY SSL § 95; 18 NYCRR § 387.14; OTDA 16-ADM-06.
+      return {
+        grossIncomeLimitPercent: NYC_SNAP_BBCE_GROSS_FPL_PCT,
+        bbceApplied: true,
+        resourceTestWaived: NYC_SNAP_BBCE_RESOURCE_TEST_WAIVED,
+        incomeLimitSource: 'nyc_flat_bbce',
+      };
+    }
+
+    if (program === 'MEDICAID' || program === 'NYC_MEDICAID') {
+      // NYC Medicaid: same 138% FPL MAGI threshold as NY state (42 CFR § 435.119).
+      // NYC HRA administers enrollment, renewals, and case management locally under the
+      // NY state plan (42 U.S.C. § 1396a; NY SSL § 366; NYS DOH GIS 24 MA/01).
+      // Layer 3 governs administration only — Layer 2 (NY state) governs the threshold.
+      // BBCE is a SNAP-specific concept; no resource test for Medicaid (MAGI-based).
+      return {
+        grossIncomeLimitPercent: NYC_MEDICAID_ADULT_FPL_PCT,
+        bbceApplied: false,
+        resourceTestWaived: false,
+        incomeLimitSource: 'medicaid_magi',
+      };
+    }
+
+    if (program === 'TANF' || program === 'NYC_SNA') {
+      // NYC: Safety Net Assistance (SNA) substitutes TANF for most households:
+      //   (a) Adults without dependent children — ineligible for NY Family Assistance
+      //   (b) Families who exhausted their 60-month FA entitlement
+      // SNA is 100% state-funded (NY SSL § 157) → NOT subject to federal 60-month TANF
+      // limit (42 U.S.C. § 608(a)(7) restricts only federally-funded assistance).
+      // SNA cash: 24-month limit (18 NYCRR § 352.2); non-cash SNA after that has no limit.
+      // Income test: need-standard based (18 NYCRR § 352.3), NOT a simple % FPL.
+      // NYC_SNA_INCOME_FPL_PCT_APPROX is an interface approximation only; actual case
+      // eligibility resolves the dollar need standard at assertion time.
+      // Z3 axiom fr_nyc_sna_cash_24month_limit enforces the time-limit test.
+      // Authority: NY SSL §§ 157–165; NY SSL § 62; 18 NYCRR § 352; OTDA 09-ADM-14.
+      return {
+        grossIncomeLimitPercent: NYC_SNA_INCOME_FPL_PCT_APPROX,
+        bbceApplied: false,
+        resourceTestWaived: false,
+        incomeLimitSource: 'sna_need_based',
+      };
+    }
+
+    if (program === 'LIHEAP' || program === 'HEAP') {
+      // NYC HEAP: inherited from NY state (Layer 2) unchanged.
+      // NYC HRA accepts HEAP applications locally (18 NYCRR § 393.3) but the income test
+      // is the NY statewide 60% SMI threshold (N.Y. Soc. Serv. Law § 97; 18 NYCRR Part 393).
+      // LIHEAP uses SMI (State Median Income), NOT FPL. grossIncomeLimitPercent = 0 is a
+      // sentinel — callers must use regulationReference.getSMICentsAt60Pct() instead.
+      // Authority: N.Y. Soc. Serv. Law § 97; 18 NYCRR Part 393; 42 U.S.C. § 8624.
+      return {
+        grossIncomeLimitPercent: 0,
+        bbceApplied: false,
+        resourceTestWaived: false,
+        incomeLimitSource: 'liheap_smi',
+      };
+    }
+
+    // WIC, CCDF, Section 8, SSI: NYC inherits NY state rules unchanged (Layer 2).
+    const nyRulesForNyc = await getJurisdictionRulesConfig('NY');
+    return {
+      grossIncomeLimitPercent: nyRulesForNyc.snapGrossIncomeFplPct,
+      bbceApplied: nyRulesForNyc.bbceEnabled,
+      resourceTestWaived: nyRulesForNyc.bbceEnabled,
+      incomeLimitSource:
+        nyRulesForNyc.source === 'db' ? 'ny_state_bbce' : 'federal_default',
+    };
+  }
+
+  // ── Layer 2: NY State overrides ───────────────────────────────────────────
+  if (jurisdictionCode === 'NY') {
+    if (program === 'SNAP' || program === 'NY_SNAP') {
+      // NY three-tier BBCE: DB-backed. snapGrossIncomeFplPct holds Tier A (200%) as the
+      // stored maximum. Tier selection (A/B/C) happens at case-assertion time based on
+      // household composition (elderly/disabled/child → Tier A; earned income → Tier B;
+      // all other → Tier C). Resource test waived for all three tiers (OTDA 16-ADM-06).
+      // Authority: 7 CFR 273.2(j); NY SSL § 95; 18 NYCRR § 387.14; OTDA 16-ADM-06.
+      const nySnap = await getJurisdictionRulesConfig('NY');
+      return {
+        grossIncomeLimitPercent: nySnap.snapGrossIncomeFplPct,
+        bbceApplied: nySnap.bbceEnabled,
+        resourceTestWaived: nySnap.bbceEnabled,
+        incomeLimitSource:
+          nySnap.source === 'db' ? 'ny_state_bbce' : 'federal_default',
+      };
+    }
+
+    if (program === 'MEDICAID' || program === 'NY_MEDICAID') {
+      // NY Medicaid ACA adult expansion: 138% FPL MAGI (42 CFR § 435.119; NY SSL § 366).
+      const nyMedicaid = await getJurisdictionRulesConfig('NY');
+      return {
+        grossIncomeLimitPercent: nyMedicaid.medicaidFplPct,
+        bbceApplied: false,
+        resourceTestWaived: false,
+        incomeLimitSource:
+          nyMedicaid.source === 'db' ? 'medicaid_magi' : 'federal_default',
+      };
+    }
+
+    if (program === 'LIHEAP' || program === 'HEAP') {
+      // NY HEAP: 60% SMI income test. SMI ≠ FPL — use 0 sentinel; callers use SMI lookup.
+      return {
+        grossIncomeLimitPercent: 0,
+        bbceApplied: false,
+        resourceTestWaived: false,
+        incomeLimitSource: 'liheap_smi',
+      };
+    }
+
+    // TANF (NY Family Assistance) and all other NY programs: DB-backed.
+    const nyOther = await getJurisdictionRulesConfig('NY');
+    return {
+      grossIncomeLimitPercent: nyOther.snapGrossIncomeFplPct,
+      bbceApplied: nyOther.bbceEnabled,
+      resourceTestWaived: nyOther.bbceEnabled,
+      incomeLimitSource:
+        nyOther.source === 'db' ? 'ny_state_bbce' : 'federal_default',
+    };
+  }
+
+  // ── Layer 1: Federal baseline + other state DB-backed rules ──────────────
+  // Medicaid gets its own field; all other programs use snapGrossIncomeFplPct.
+  if (program === 'MEDICAID') {
+    const medicaid = await getJurisdictionRulesConfig(jurisdictionCode);
+    return {
+      grossIncomeLimitPercent: medicaid.medicaidFplPct,
+      bbceApplied: false,
+      resourceTestWaived: false,
+      incomeLimitSource:
+        medicaid.source === 'db' ? 'medicaid_magi' : 'federal_default',
+    };
+  }
+
+  const stateRules = await getJurisdictionRulesConfig(jurisdictionCode);
+  const isBbce = stateRules.bbceEnabled;
+  return {
+    grossIncomeLimitPercent: stateRules.snapGrossIncomeFplPct,
+    bbceApplied: isBbce,
+    resourceTestWaived: isBbce,
+    incomeLimitSource:
+      stateRules.source === 'db'
+        ? isBbce
+          ? 'state_bbce'
+          : 'db'
+        : 'federal_default',
+  };
+}
+
+// ─── Public API ───────────────────────────────────────────────────────────────
+
+/**
+ * Build a NormalizedIncomeContext from household facts after Stage 4 completes.
+ *
+ * Called once per pipeline run. Both Stage 5 and Stage 6 receive the same object,
+ * guaranteeing they operate on identical income and threshold values.
+ *
+ * Applies the three-layer legal hierarchy (Federal → NY State → NYC) to resolve
+ * the correct income limit for the program and jurisdiction.
+ */
+export async function buildNormalizedIncomeContext(
+  householdFacts: HouseholdFactsInput,
+  jurisdictionCode: string,
+  programCode: string,
+  snapAuthority?: SnapPolicyAuthority,
+): Promise<NormalizedIncomeContext> {
+  const fyConfig = snapAuthority
+    ? ({
+        fiscalYear: snapAuthority.fiscalYear,
+        fpl: snapAuthority.fpl,
+      } as Awaited<ReturnType<typeof fetchBenefitParams>>)
+    : await fetchBenefitParams(jurisdictionCode);
+  const resolved =
+    snapAuthority && programCode.toUpperCase() === 'SNAP'
+      ? {
+          grossIncomeLimitPercent: snapAuthority.thresholds.grossIncomeLimit,
+          bbceApplied: snapAuthority.thresholds.grossIncomeLimit > 1.3,
+          resourceTestWaived: false,
+          incomeLimitSource: 'policy_snapshot' as IncomeLimitSource,
+        }
+      : await resolveIncomeLimits(jurisdictionCode, programCode);
+
+  const householdSize = householdFacts.householdSize || 1;
+
+  const fplAnnualCents = getFPL(householdSize, fyConfig) * 100;
+  const fplMonthlyCents = Math.round(fplAnnualCents / 12);
+
+  const grossIncomeLimitCents = Math.round(
+    fplMonthlyCents * resolved.grossIncomeLimitPercent,
+  );
+  const netIncomeLimitCents = fplMonthlyCents;
+
+  const monthlyGross = householdFacts.grossMonthlyIncomeCents ?? 0;
+  const monthlyEarned = householdFacts.earnedIncomeCents ?? 0;
+
+  return {
+    fiscalYear: fyConfig.fiscalYear,
+    monthlyGrossIncomeCents: monthlyGross,
+    monthlyEarnedIncomeCents: monthlyEarned,
+    monthlyUnearnedIncomeCents: Math.max(0, monthlyGross - monthlyEarned),
+    countableResourcesCents: householdFacts.countableResourcesCents ?? 0,
+    householdSize,
+    jurisdictionCode,
+    programCode,
+    fplAnnualCents,
+    fplMonthlyCents,
+    grossIncomeLimitPercent: resolved.grossIncomeLimitPercent,
+    grossIncomeLimitCents,
+    netIncomeLimitCents,
+    bbceApplied: resolved.bbceApplied,
+    resourceTestWaived: resolved.resourceTestWaived,
+    incomeLimitSource: resolved.incomeLimitSource,
+    resolvedAt: new Date().toISOString(),
+    ...(snapAuthority ? { snapAuthority } : {}),
+  };
+}

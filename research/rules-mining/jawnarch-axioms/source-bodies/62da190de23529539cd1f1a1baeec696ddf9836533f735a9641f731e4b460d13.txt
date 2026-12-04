@@ -1,0 +1,136 @@
+// @control(7CFR/273.2): Tennessee SNAP — federal 130% FPL gross income standard applies; Tennessee does not hold a BBCE waiver (Tenn. Comp. R. & Regs. 1240-01-13; 7 CFR 273.9(a))
+// @control(42CFR/435.912): Tennessee Medicaid (TennCare) — NOT an ACA expansion state; operates under Section 1115 waiver; coverage for traditional categories only (T.C.A. § 71-5-105; 42 CFR 435.912)
+// @control(42USC/608a7): Tennessee TANF (Families First) — 60-month federal lifetime limit (T.C.A. § 71-3-154; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Tennessee jurisdiction record scopes all eligibility workers to TN cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/TN.ts
+ *
+ * Tennessee — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Tennessee DHS (Department of Human Services) administers SNAP, TANF (Families First),
+ *   and child care subsidies. Tennessee TDHS also operates the Benefits Administration
+ *   through regional offices serving Tennessee's 95 counties. TennCare (Medicaid) is
+ *   administered by the Tennessee Bureau of Investigation via the Division of TennCare under TDEC.
+ *   LIHEAP is administered through TDHS and community action agencies.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — TennesseeRulesEngine):
+ *   SNAP     — Federal 130% FPL gross income standard; no BBCE waiver; net income 100% FPL
+ *              (Tenn. Comp. R. & Regs. 1240-01-13; 7 CFR 273.9(a))
+ *   TANF     — Families First; 60-month federal limit; assets <$2,000 (T.C.A. § 71-3-154; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — TennCare; Section 1115 waiver (NOT ACA expansion state); very restricted adult eligibility
+ *              Children <19: 250% FPL (CoverKids CHIP); Pregnant: 195% FPL
+ *              Adults without dependent children: generally ineligible
+ *              (T.C.A. § 71-5-105; 42 U.S.C. § 1396a)
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child Care Certificate Programme; income ceiling per TN state plan (45 CFR 98.20)
+ *   LIHEAP   — Low Income Home Energy Assistance administered through TDHS and CAAs
+ */
+
+/** Base JurisdictionRecord for Tennessee — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_TN',
+  code: 'TN',
+  name: 'Tennessee',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Tennessee SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * Tennessee does NOT hold a BBCE waiver. Standard federal gross income test
+ * (130% FPL) and net income test (100% FPL) apply. Asset test applies.
+ *
+ * Citation: Tenn. Comp. R. & Regs. 1240-01-13; 7 CFR 273.9(a).
+ */
+export const TN_SNAP_OVERRIDES = {
+  bbceEnabled: false,
+  /** Gross income limit as a FPL percentage multiplier (federal standard). */
+  grossIncomeLimitFplPct: 130,
+  /** Net income limit at federal standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test applies (no BBCE waiver). */
+  assetTestWaived: false,
+  citations: ['Tenn. Comp. R. & Regs. 1240-01-13', '7 CFR 273.9(a)'],
+} as const;
+
+/**
+ * Tennessee TANF (Families First) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: TennesseeRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Tennessee applies the full federal 60-month limit. Families First provides cash
+ * assistance and employment support. Asset limit $2,000 for most households.
+ *
+ * Citation: T.C.A. § 71-3-154; 42 U.S.C. § 608(a)(7).
+ */
+export const TN_TANF_OVERRIDES = {
+  programName: 'Families First',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Asset limit in cents. */
+  assetLimitCents: 200_000,
+  /** Lifetime limit in months (federal 60-month; Tennessee applies full federal limit). */
+  lifetimeMonthLimit: 60,
+  citations: ['T.C.A. § 71-3-154', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Tennessee Medicaid (TennCare) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: TennesseeRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Tennessee has NOT expanded Medicaid under the ACA. TennCare operates under a Section 1115
+ * waiver that predates the ACA. Most non-disabled adults without dependent children are
+ * ineligible. TennCare covers eligible children, pregnant women, and certain adult categories
+ * through managed care organisations (BlueCare Tennessee, UnitedHealthcare, etc.).
+ *
+ * Citations: T.C.A. § 71-5-105; 42 U.S.C. § 1396a.
+ */
+export const TN_MEDICAID_OVERRIDES = {
+  programName: 'TennCare',
+  acaExpansionState: false,
+  /** Children's coverage threshold (CoverKids CHIP). */
+  childrenFplPct: 250,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 195,
+  /**
+   * Adult coverage: Section 1115 waiver; traditional categories only.
+   * Adults without dependent children are generally ineligible regardless of income.
+   */
+  adultExpansionEnabled: false,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['T.C.A. § 71-5-105', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * Tennessee LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: TennesseeRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Tennessee LIHEAP is administered through TDHS and community action agencies.
+ *
+ * Citation: 42 U.S.C. § 8624; Tennessee LIHEAP State Plan.
+ */
+export const TN_LIHEAP_OVERRIDES = {
+  programName: 'Tennessee Low Income Home Energy Assistance',
+  administeredBy: 'Tennessee DHS / Community Action Agencies',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'Tennessee LIHEAP State Plan'],
+} as const;

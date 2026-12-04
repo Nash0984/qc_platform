@@ -1,0 +1,84 @@
+import type { Express } from 'express';
+import { requireAuth, requireIdleTimeout } from './middleware/auth';
+import { enforceTenantIsolation } from './middleware/tenantMiddleware';
+import { piiRedactionMiddleware } from './middleware/piiRedaction.middleware';
+import { globalErrorHandler } from './middleware/globalErrorHandler';
+import { requireIeeProductPrincipal } from './middleware/productRouteBinding';
+import { registerPublicRoutes } from './routes/groups/unauthenticatedRoutes';
+import { registerAdminRoutes } from './routes/groups/adminRoutes';
+import { registerEligibilityRoutes } from './routes/groups/eligibilityRoutes';
+import { registerCaseworkRoutes } from './routes/groups/caseworkRoutes';
+import { registerTaxRoutes } from './routes/groups/taxRoutes';
+import { registerComplianceRoutes } from './routes/groups/complianceRoutes';
+import { registerAnalyticsRoutes } from './routes/groups/analyticsRoutes';
+import configRoutes from './routes/config.routes';
+
+export const authedIsolated = [
+  requireAuth,
+  requireIeeProductPrincipal,
+  requireIdleTimeout,
+  enforceTenantIsolation,
+] as const;
+
+export function registerApiRoutes(app: Express): void {
+  // Convenience tuple: every authenticated route uses both requireAuth AND
+  // enforceTenantIsolation. Spread with ...authedIsolated to keep each app.use()
+  // line concise. platform_admin role bypasses enforceTenantIsolation by design
+  // for cross-state auditing and emergency access.
+
+  // PUBLIC routes first (no auth) — order is critical: public screening and
+  // research routes must precede the /api authenticatedConfigRouter catch-all registered
+  // inside registerAdminRoutes.
+  registerPublicRoutes(app, authedIsolated);
+
+  // PII redaction — response-level masking for high-sensitivity route prefixes (7 CFR 272.1(c)).
+  // Registered before the authenticated route groups so the middleware stack is
+  // in place before any case/eligibility/applicant handler sends a response.
+  app.use(
+    '/api/cases',
+    piiRedactionMiddleware({
+      ssn: 'ssn',
+      dateOfBirth: 'dateOfBirth',
+      phoneNumber: 'phoneNumber',
+      email: 'email',
+      address: 'address',
+    }),
+  );
+  app.use(
+    '/api/eligibility',
+    piiRedactionMiddleware({
+      ssn: 'ssn',
+      dateOfBirth: 'dateOfBirth',
+      email: 'email',
+    }),
+  );
+  app.use(
+    '/api/applicant',
+    piiRedactionMiddleware({
+      ssn: 'ssn',
+      dateOfBirth: 'dateOfBirth',
+      phoneNumber: 'phoneNumber',
+      email: 'email',
+      address: 'address',
+      firstName: 'firstName',
+      lastName: 'lastName',
+    }),
+  );
+
+  // Authenticated route groups — registered in original source order.
+  // Admin block first: contains the /api authenticatedConfigRouter catch-all which must
+  // precede any sub-path that isn't handled by a more-specific mount above.
+  registerAdminRoutes(app, authedIsolated);
+  registerEligibilityRoutes(app, authedIsolated);
+  registerCaseworkRoutes(app, authedIsolated);
+  registerTaxRoutes(app, authedIsolated);
+  registerComplianceRoutes(app, authedIsolated);
+  registerAnalyticsRoutes(app, authedIsolated);
+
+  // Read-only config endpoint — accessible to any authenticated staff member.
+  // Registered after the admin block so admin-specific routes take precedence.
+  app.use('/api/config', requireAuth, configRoutes);
+
+  // Global error handler — must be last.
+  app.use(globalErrorHandler);
+}

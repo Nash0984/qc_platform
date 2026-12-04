@@ -1,0 +1,150 @@
+/**
+ * DB Outage Incidents Routes
+ * ==========================
+ * Surfaces DATABASE_UNAVAILABLE supervisor_alerts with their enriched
+ * metadata (affectedCaseIds) so post-incident reviewers can identify which
+ * cases require follow-up after a database outage.
+ *
+ * Mounted at: /api/supervisor/db-outage-incidents  (via caseworkRoutes.ts)
+ *
+ * Endpoints:
+ *   GET  /                  — List all db-outage incidents (supervisor+)
+ *   GET  /cases/:caseId     — Incidents that affected a specific case (supervisor+)
+ *
+ * Regulatory basis:
+ *   ADR-010 fail-closed loaders — 7 CFR 273.9 / 42 CFR 435.916 / 26 CFR 1.1-1
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../shared/logger.service';
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('supervisor'));
+
+const LOG_TAG = '[DbOutageIncidents]';
+
+/**
+ * GET /api/supervisor/db-outage-incidents
+ *
+ * Returns all DATABASE_UNAVAILABLE supervisor_alerts ordered by most recent
+ * first.  Each row includes:
+ *   - id, title, severity, status, createdAt, resolvedAt
+ *   - metadata.benefitProgram
+ *   - metadata.affectedCaseIds  — case IDs in-flight when the error fired
+ *   - metadata.errorMessage     — truncated raw error for diagnostic context
+ */
+/** @apiDoc {"title":"List ","auth":"user","description":"Returns a list of dboutageincidents records in the Other domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<unknown> => {
+    const limitParam =
+      typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : 50;
+    const limit =
+      Number.isFinite(limitParam) && limitParam > 0
+        ? Math.min(limitParam, 200)
+        : 50;
+
+    const statusFilter =
+      typeof req.query.status === 'string' &&
+      ['open', 'closed', 'resolved'].includes(req.query.status)
+        ? req.query.status
+        : null;
+
+    const rows = await db.execute(sql`
+      SELECT
+        id,
+        case_id            AS "anchorCaseId",
+        severity,
+        title,
+        status,
+        created_at         AS "createdAt",
+        resolved_at        AS "resolvedAt",
+        resolved_by        AS "resolvedBy",
+        resolution_note    AS "resolutionNote",
+        metadata->>'benefitProgram'   AS "benefitProgram",
+        metadata->>'timestamp'        AS "incidentTimestamp",
+        metadata->>'errorMessage'     AS "errorMessage",
+        metadata->>'dashboardPath'    AS "dashboardPath",
+        COALESCE(
+          jsonb_array_length(metadata->'affectedCaseIds'), 0
+        )                             AS "affectedCaseCount",
+        COALESCE(
+          metadata->'affectedCaseIds', '[]'::jsonb
+        )                             AS "affectedCaseIds"
+      FROM supervisor_alerts
+      WHERE alert_type = 'database_unavailable'
+        ${statusFilter !== null ? sql`AND status = ${statusFilter}` : sql``}
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `);
+
+    logger.info(`${LOG_TAG} Listed db-outage incidents`, {
+      count: rows.rows.length,
+      requestedBy: req.user?.id,
+    });
+
+    return res.json({
+      success: true,
+      total: rows.rows.length,
+      incidents: rows.rows,
+    });
+  }),
+);
+
+/**
+ * GET /api/supervisor/db-outage-incidents/cases/:caseId
+ *
+ * Returns all DATABASE_UNAVAILABLE incidents in which the given case ID
+ * appears in metadata.affectedCaseIds.  Used to flag a specific case with a
+ * link back to the originating incident.
+ */
+/** @apiDoc {"title":"Get Case","auth":"user","description":"Returns a single cases record by the provided identifier. No authentication required."} */
+router.get(
+  '/cases/:caseId',
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId) || caseId <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid caseId' });
+    }
+
+    const rows = await db.execute(sql`
+      SELECT
+        id,
+        severity,
+        title,
+        status,
+        created_at         AS "createdAt",
+        resolved_at        AS "resolvedAt",
+        metadata->>'benefitProgram'   AS "benefitProgram",
+        metadata->>'timestamp'        AS "incidentTimestamp",
+        metadata->>'errorMessage'     AS "errorMessage",
+        COALESCE(
+          jsonb_array_length(metadata->'affectedCaseIds'), 0
+        )                             AS "affectedCaseCount"
+      FROM supervisor_alerts
+      WHERE alert_type = 'database_unavailable'
+        AND metadata->'affectedCaseIds' @> ${JSON.stringify([caseId])}::jsonb
+      ORDER BY created_at DESC
+    `);
+
+    logger.info(`${LOG_TAG} Fetched incidents for case`, {
+      caseId,
+      count: rows.rows.length,
+      requestedBy: req.user?.id,
+    });
+
+    return res.json({
+      success: true,
+      caseId,
+      incidents: rows.rows,
+    });
+  }),
+);
+
+export default router;

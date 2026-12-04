@@ -1,0 +1,68 @@
+import { z } from 'zod';
+import {
+  SNAP_QC_MODEL_PERIOD,
+  SNAP_QC_SOURCE_REVISION,
+  SNAP_QC_SUPPORTED_JURISDICTIONS,
+  evaluateSnapQcTree,
+} from '@workspace/snap-qc-model';
+import type { SnapQcEvaluation } from '@workspace/snap-qc-model';
+import type { SnapQcFeatureVector } from './snapQcFeatureVector';
+
+export type SnapQcTreeResult = SnapQcEvaluation;
+
+export const SnapQcTreeResultSchema = z.discriminatedUnion(
+  'predictionStatus',
+  [
+    z
+      .object({
+        predictionStatus: z.literal('available'),
+        jurisdictionCode: z.string(),
+        modelPeriod: z.literal(SNAP_QC_MODEL_PERIOD),
+        sourceRevision: z.literal(SNAP_QC_SOURCE_REVISION),
+        valuePrecision: z.literal('nearest-whole-dollar'),
+        meanErrorDollars: z.number().finite(),
+        leafN: z.number().int().nonnegative(),
+        leafPath: z.array(z.string()),
+        leafId: z.string(),
+        sourceSha256: z.string().regex(/^[a-f0-9]{64}$/),
+      })
+      .strict(),
+    z
+      .object({
+        predictionStatus: z.literal('unavailable'),
+        jurisdictionCode: z.string(),
+        modelPeriod: z.literal(SNAP_QC_MODEL_PERIOD),
+        sourceRevision: z.literal(SNAP_QC_SOURCE_REVISION),
+        reason: z.enum([
+          'jurisdiction_not_in_source',
+          'required_feature_missing',
+          'invalid_feature_value',
+        ]),
+        requiredFeature: z.string().optional(),
+        leafPath: z.array(z.string()),
+      })
+      .strict(),
+  ],
+);
+
+export const SNAP_QC_TREE_REGISTRY = new Map<
+  string,
+  (features: SnapQcFeatureVector) => SnapQcTreeResult
+>(
+  SNAP_QC_SUPPORTED_JURISDICTIONS.map((jurisdictionCode) => [
+    jurisdictionCode,
+    (features) => traverseSnapQcTree(jurisdictionCode, features),
+  ]),
+);
+
+export function traverseSnapQcTree(
+  jurisdictionCode: string,
+  features: SnapQcFeatureVector,
+): SnapQcTreeResult {
+  return evaluateSnapQcTree(
+    jurisdictionCode,
+    features.snapQcSourceFeatures,
+  );
+}
+
+export { SNAP_QC_MODEL_PERIOD };

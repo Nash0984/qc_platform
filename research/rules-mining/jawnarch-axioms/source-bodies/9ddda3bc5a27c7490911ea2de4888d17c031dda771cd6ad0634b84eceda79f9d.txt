@@ -1,0 +1,166 @@
+/**
+ * oh.rules.ts — Z3 SMT-LIB formal rules for Ohio (OH) benefit programs.
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Ohio operates Broad-Based Categorical Eligibility (BBCE) with a gross
+ *   income limit of 200% FPL and elimination of the standard asset test.
+ *   Ohio's BBCE program is linked to a non-cash SNAP education and training service
+ *   that confers categorical eligibility per 7 CFR 273.2(j). The prior federal-floor
+ *   130% FPL axiom (fr_oh_snap_gross_130fpl) is retired and deleted by the seed runner.
+ *   Authority: 7 CFR 273.2(j); OAC § 5101:4-2-07; Ohio JFS 07200 (BBCE state plan).
+ *
+ * TANF (Ohio Works First): Ohio ODJFS administers Ohio Works First (OWF) under
+ *   ORC Chapter 5107. Ohio imposes a 36-month cumulative state time limit within
+ *   any 60-month period — shorter than the federal 60-month ceiling (ORC § 5107.161).
+ *   The payment standard is DB-backed via OAC § 5101:1-23-20 (ODJFS schedule).
+ *   Authority: ORC § 5107.161; OAC § 5101:1-23-20; 45 CFR 264.0.
+ *
+ * MEDICAID: Ohio adopted full ACA Medicaid expansion in 2014 (Ohio Medicaid
+ *   managed care, formerly Medicaid Expansion / Group VIII). Adults 19–64 are
+ *   eligible at ≤138% FPL MAGI. The 5% income disregard (42 CFR 435.603(d)(3))
+ *   is folded into the 138% threshold per CMS guidance.
+ *   Authority: ORC § 5163.02; OAC § 5160:1-2-01; 42 CFR 435.603.
+ *
+ * INTEGER-MATH MANDATE (ADR-006)
+ * All monetary comparisons use the cross-multiply Z3 pattern to avoid
+ * floating-point arithmetic:  (assert (<= (* 100 var) (* M federalPovertyLevel)))
+ *
+ * @see api/db/authority/sources/axiomData/oh.rules.ts (canonical seed-layer copy)
+ * @see api/db/seeds/seedCaTxFlOhPaZ3Axioms.ts (seeds these axioms; retires fr_oh_snap_gross_130fpl)
+ */
+
+import type { StateAxiomSeed } from './ga.rules';
+import { FY2026 } from './ga.rules';
+
+/**
+ * Ohio Z3 SMT-LIB axioms.
+ * Covers: oh_snap (3), oh_tanf (2), oh_medicaid (1).
+ * Total: 6 core axioms.
+ *
+ * NOTE: fr_oh_snap_gross_130fpl (prior 130% FPL axiom from seedTxFlOhIlZ3Axioms)
+ * is retired — see RETIRED_OH_AXIOM_IDS in seedCaTxFlOhPaZ3Axioms.ts.
+ */
+export const OH_AXIOMS: StateAxiomSeed[] = [
+  // ── OHIO SNAP (oh_snap) ───────────────────────────────────────────────────
+  {
+    id: 'fr_oh_snap_bbce_200fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'OH',
+    programCode: 'oh_snap',
+    ruleName:
+      'Ohio SNAP — BBCE Gross Income Test (200% FPL; 7 CFR 273.2(j); OAC § 5101:4-2-07)',
+    description:
+      'Ohio SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '200% of the Federal Poverty Level. Ohio BBCE is linked to a non-cash SNAP education and ' +
+      'training service per Ohio JFS 07200 (state plan). BBCE eliminates the standard asset test ' +
+      'for qualifying households. The prior 130% FPL gross income axiom (fr_oh_snap_gross_130fpl) ' +
+      'has been retired and replaced by this axiom. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.2(j); OAC § 5101:4-2-07; 7 U.S.C. § 2014(c)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_snap_net_100fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'OH',
+    programCode: 'oh_snap',
+    ruleName: 'Ohio SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Ohio SNAP net monthly income (after all allowable deductions) must not exceed 100% of ' +
+      'the Federal Poverty Level. Ohio applies the standard federal net income test even under BBCE. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 7 U.S.C. § 2014(e)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_snap_asset_test_waived',
+    tenantId: 'US',
+    jurisdictionCode: 'OH',
+    programCode: 'oh_snap',
+    ruleName:
+      'Ohio SNAP — Asset Test Waived Under BBCE (OAC § 5101:4-2-07; 7 CFR 273.2(j))',
+    description:
+      'Ohio waives the SNAP asset (resource) test for BBCE households via OAC § 5101:4-2-07. ' +
+      'BBCE eliminates the standard federal asset test ($2,750 / $4,250 for elderly or disabled ' +
+      'households) for qualifying households linked to the Ohio SNAP education and training service. ' +
+      'Z3 encodes: ohSnapAssetTestApplies = 0 to confirm no asset test fires for BBCE households. ' +
+      '7 CFR 273.8 and 7 CFR 273.2(j) permit states to waive the SNAP asset test via BBCE.',
+    eligibilityDomain: 'assets',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= ohSnapAssetTestApplies 0))',
+    statutoryCitation:
+      'OAC § 5101:4-2-07; 7 CFR 273.2(j); 7 CFR 273.8; 7 U.S.C. § 2014(g)',
+    effectiveDate: FY2026,
+  },
+
+  // ── OHIO TANF / OHIO WORKS FIRST (oh_tanf) ────────────────────────────────
+  {
+    id: 'fr_oh_tanf_36_month_limit',
+    tenantId: 'US',
+    jurisdictionCode: 'OH',
+    programCode: 'oh_tanf',
+    ruleName:
+      'Ohio Works First — 36-Month Cumulative State Time Limit (ORC § 5107.161)',
+    description:
+      'Ohio Works First (OWF) imposes a 36-month cumulative time limit on cash assistance ' +
+      'within any 60-month period — shorter than the federal 60-month lifetime limit. ' +
+      'The federal ceiling (42 USC 608(a)(7)) also applies. ' +
+      'Countable OWF months are tracked via CRIS-E (Ohio ODJFS eligibility system).',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= owfCountableMonths 36))',
+    statutoryCitation: 'ORC § 5107.161; OAC § 5101:1-23-20; 42 USC 608(a)(7)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_tanf_income_gross',
+    tenantId: 'US',
+    jurisdictionCode: 'OH',
+    programCode: 'oh_tanf',
+    ruleName:
+      'Ohio Works First — Gross Income Test Against Payment Standard (OAC § 5101:1-23-20)',
+    description:
+      'Ohio Works First gross monthly income must not exceed the OWF payment standard for the ' +
+      'household size, stored in tanf_income_limits (jurisdictionCode=OH). Amounts are source-cited ' +
+      'from OAC § 5101:1-23-20 and pending FY2026 ODJFS schedule verification. ' +
+      'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: 'OAC § 5101:1-23-20; ORC § 5107.02; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── OHIO MEDICAID / OHIO MEDICAID EXPANSION (oh_medicaid) ─────────────────
+  {
+    id: 'fr_oh_medicaid_magi_138fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'OH',
+    programCode: 'oh_medicaid',
+    ruleName:
+      'Ohio Medicaid — MAGI Income Test (138% FPL; ORC § 5163.02; ACA Expansion eff. 2014)',
+    description:
+      'Ohio adopted full ACA Medicaid expansion in 2014 (Ohio Medicaid managed care, Group VIII ' +
+      'per 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)). Adults aged 19–64 are eligible when MAGI does ' +
+      'not exceed 138% of the Federal Poverty Level. The 5% income disregard is folded into the ' +
+      '138% threshold per CMS guidance (42 CFR 435.603(d)(3)). Ohio transitioned to managed care ' +
+      'delivery for expansion adults under the MyCare Ohio and Medicaid Managed Care Plans. ' +
+      'ORC § 5163.02 authorises the Director of Medicaid to implement expansion eligibility. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation:
+      'ORC § 5163.02; OAC § 5160:1-2-01; 42 CFR 435.603(d)(3); 45 CFR 155.305(b)(1)',
+    effectiveDate: FY2026,
+  },
+];

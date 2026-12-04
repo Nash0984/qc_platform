@@ -1,0 +1,34 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+import {
+  pgTable,
+  serial,
+  varchar,
+  text,
+  integer,
+  timestamp,
+  numeric,
+} from 'drizzle-orm/pg-core';
+
+export const assistiveTechTesting = pgTable('assistive_tech_testing', {
+  id: serial('id').primaryKey(),
+  tenantId: varchar('tenant_id', { length: 64 }).notNull(),
+  auditId: integer('audit_id'),
+  technologyName: varchar('technology_name', { length: 100 }).notNull(),
+  technologyType: varchar('technology_type', { length: 50 }).notNull(),
+  technologyVersion: varchar('technology_version', { length: 50 }),
+  browserTested: varchar('browser_tested', { length: 100 }),
+  osTested: varchar('os_tested', { length: 100 }),
+  testDate: timestamp('test_date').notNull(),
+  testerName: varchar('tester_name', { length: 255 }),
+  pagesTested: integer('pages_tested').notNull().default(0),
+  issuesFound: integer('issues_found').notNull().default(0),
+  passRate: numeric('pass_rate'),
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+  jurisdictionId: varchar('jurisdiction_id', { length: 10 }),
+});
+
+export type AssistiveTechTesting = typeof assistiveTechTesting.$inferSelect;
+export type InsertAssistiveTechTesting =
+  typeof assistiveTechTesting.$inferInsert;

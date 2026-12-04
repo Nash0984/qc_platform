@@ -1,0 +1,51 @@
+import {
+  pgTable, varchar, text, integer, boolean, timestamp, serial, index, date,
+} from 'drizzle-orm/pg-core';
+import { jurisdictionEnum, programEnum } from '../../shared/schema/enums';
+import { tenants } from '../../users/auth/schema/tenancy.schema';
+
+/** Multi-program catalog records; being listed does not establish legal approval or engine coverage. */
+export const benefitPrograms = pgTable(
+  'benefit_programs',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    code: varchar('code', { length: 50 }).unique().notNull(),
+    name: varchar('name', { length: 255 }).notNull(),
+    description: text('description'),
+    jurisdiction: jurisdictionEnum('jurisdiction').notNull().default('us'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    programType: programEnum('program_type'),
+    hasBenefitVerification: boolean('has_policy_engine_validation'),
+    benefitCategory: varchar('benefit_category', { length: 50 }),
+    displayCategory: varchar('display_category', { length: 50 }),
+    estBenefitLabel: text('est_benefit_label'),
+    governingCitation: text('governing_citation'),
+    ctaHref: text('cta_href'),
+    displayOrder: integer('display_order').default(0),
+    isLandingVisible: boolean('is_landing_visible').default(true),
+    portalUrl: text('portal_url'),
+    enrollmentInstructions: text('enrollment_instructions'),
+    jurisdictionCitation: text('jurisdiction_citation'),
+    referenceAuthorityId: varchar('reference_authority_id', { length: 128 }),
+    referenceSourceDigest: varchar('reference_source_digest', { length: 128 }),
+    referenceStatus: varchar('reference_status', { length: 20 })
+      .notNull()
+      .default('draft'),
+    referenceSourceUrl: text('reference_source_url'),
+    referenceEffectiveDate: date('reference_effective_date'),
+    referenceExpirationDate: date('reference_expiration_date'),
+    restrictedCounties: text('restricted_counties').array(),
+  },
+  (table) => [
+    index('idx_benefit_programs_code').on(table.code),
+    index('idx_benefit_programs_display_category').on(table.displayCategory),
+  ],
+);
+
+export type BenefitProgram = typeof benefitPrograms.$inferSelect;
+export type InsertBenefitProgram = typeof benefitPrograms.$inferInsert;

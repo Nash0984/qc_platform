@@ -1,0 +1,250 @@
+/**
+ * Seed: corrective_action_plans + cap_action_items
+ *
+ * Inserts representative CAP demo data so the QC/CAP dashboard
+ * is not empty out of the box in demo and staging environments.
+ *
+ * Per 7 CFR § 275.16 — states with SNAP payment error rates ≥ 6%
+ * must submit and execute a documented Corrective Action Plan.
+ *
+ * Three CAPs are seeded to demonstrate the full lifecycle:
+ *   1. CAP-FED-2026-OPEN   — in_progress, on-track (due 90 days out)
+ *   2. CAP-FED-2026-OVER   — submitted but overdue (due date in the past)
+ *   3. CAP-FED-2025-CLOSED — closed / resolved FY2025
+ *
+ * Each CAP has 2 associated action items to populate the detail view.
+ *
+ * Idempotent: checks row count scoped to tenant before inserting.
+ *
+ * Uses tenant_id = 'US' (the federal demo tenant, tenants.id),
+ * replacing the former hardcoded Maryland UUID which became stale after
+ * Task #4236 rationalized demo jurisdictions to federal + phl only.
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+const FEDERAL_TENANT_ID = 'US';
+
+export async function seedCorrectiveActionPlans(): Promise<void> {
+  const db = getDb();
+
+  const [{ count }] = (
+    await db.execute(
+      sql`SELECT COUNT(*)::int AS count FROM corrective_action_plans WHERE tenant_id = ${FEDERAL_TENANT_ID}`,
+    )
+  ).rows as [{ count: number }];
+
+  if (count > 0) {
+    logger.info(
+      `[seedCorrectiveActionPlans] CAPs already seeded (${count}) — skipping`,
+    );
+    return;
+  }
+
+  const now = new Date();
+
+  const dueInFuture = new Date(now);
+  dueInFuture.setDate(dueInFuture.getDate() + 72);
+
+  const duePast = new Date(now);
+  duePast.setDate(duePast.getDate() - 14);
+
+  const closedAt = new Date(now);
+  closedAt.setMonth(closedAt.getMonth() - 8);
+
+  const closedDue = new Date(closedAt);
+  closedDue.setDate(closedDue.getDate() + 90);
+
+  const submittedAt = new Date(now);
+  submittedAt.setDate(submittedAt.getDate() - 18);
+
+  const approvedAt = new Date(now);
+  approvedAt.setDate(approvedAt.getDate() - 10);
+
+  await db.execute(sql`
+    INSERT INTO corrective_action_plans (
+      id, tenant_id, jurisdiction_id, jurisdiction_code, fiscal_year, cap_number,
+      status, trigger_error_rate, current_error_rate, target_error_rate,
+      root_cause_categories, correction_strategies,
+      due_date, submitted_at, approved_at,
+      submitted_by, approved_by, responsible_office,
+      auto_flagged, cfr_citation, progress_notes,
+      created_at, updated_at
+    ) VALUES
+    (
+      'cap-demo-fed-2026-open',
+      ${FEDERAL_TENANT_ID},
+      'US', 'US', 2026, 'CAP-FED-2026-000001',
+      'in_progress',
+      0.0821, 0.0694, 0.0550,
+      '["income_calculation","verification_gaps"]'::jsonb,
+      '["enhanced_income_verification","staff_retraining","policy_clarification"]'::jsonb,
+      ${dueInFuture.toISOString()},
+      ${submittedAt.toISOString()},
+      ${approvedAt.toISOString()},
+      'supervisor.md', 'program_admin.md', 'FNS Mid-Atlantic Regional Office',
+      false, '7 CFR § 275.16',
+      'Month 2 of 3 — income verification enhancement module deployed to all participating state offices. Error rate trending down from 8.21% to 6.94%. On track to meet 5.50% target.',
+      NOW(), NOW()
+    ),
+    (
+      'cap-demo-fed-2026-overdue',
+      ${FEDERAL_TENANT_ID},
+      'US', 'US', 2026, 'CAP-FED-2026-000002',
+      'submitted',
+      0.0731, 0.0731, 0.0550,
+      '["documentation_errors","system_data_entry"]'::jsonb,
+      '["case_manager_coaching","data_entry_qa_gate","monthly_error_review"]'::jsonb,
+      ${duePast.toISOString()},
+      ${submittedAt.toISOString()},
+      NULL,
+      'supervisor.md', NULL, 'FNS Southeast Regional Office',
+      true, '7 CFR § 275.16',
+      'Auto-flagged after PER scan cycle on 2026-04-01. Submitted to FNS regional office. Awaiting FNS written approval. Due date passed — escalation pending.',
+      NOW(), NOW()
+    ),
+    (
+      'cap-demo-fed-2025-closed',
+      ${FEDERAL_TENANT_ID},
+      'US', 'US', 2025, 'CAP-FED-2025-000001',
+      'closed',
+      0.0688, 0.0412, 0.0550,
+      '["categorical_eligibility_misapplication","expedited_service_delays"]'::jsonb,
+      '["policy_update","supervisor_spot_checks","qc_pre_issuance_gate"]'::jsonb,
+      ${closedDue.toISOString()},
+      ${new Date(closedAt.getTime() - 70 * 86400000).toISOString()},
+      ${new Date(closedAt.getTime() - 55 * 86400000).toISOString()},
+      'supervisor.md', 'program_admin.md', 'FNS Office of Program Integrity — Nationwide',
+      false, '7 CFR § 275.16',
+      'CAP successfully closed. Error rate reduced from 6.88% to 4.12%, well below the 5.50% target. QC pre-issuance gate deployed as a permanent control.',
+      ${new Date(closedAt.getTime() - 75 * 86400000).toISOString()},
+      ${closedAt.toISOString()}
+    )
+    ON CONFLICT (cap_number) DO UPDATE SET
+    tenant_id = EXCLUDED.tenant_id,
+    jurisdiction_id = EXCLUDED.jurisdiction_id,
+    jurisdiction_code = EXCLUDED.jurisdiction_code,
+    fiscal_year = EXCLUDED.fiscal_year,
+    status = EXCLUDED.status,
+    trigger_error_rate = EXCLUDED.trigger_error_rate,
+    current_error_rate = EXCLUDED.current_error_rate,
+    target_error_rate = EXCLUDED.target_error_rate,
+    root_cause_categories = EXCLUDED.root_cause_categories,
+    correction_strategies = EXCLUDED.correction_strategies,
+    due_date = EXCLUDED.due_date,
+    submitted_at = EXCLUDED.submitted_at,
+    approved_at = EXCLUDED.approved_at,
+    submitted_by = EXCLUDED.submitted_by,
+    approved_by = EXCLUDED.approved_by,
+    responsible_office = EXCLUDED.responsible_office,
+    auto_flagged = EXCLUDED.auto_flagged,
+    cfr_citation = EXCLUDED.cfr_citation,
+    progress_notes = EXCLUDED.progress_notes,
+    updated_at = EXCLUDED.updated_at
+  `);
+
+  await db.execute(sql`
+    UPDATE corrective_action_plans
+    SET closed_at    = ${closedAt.toISOString()},
+        closed_by    = 'program_admin.md'
+    WHERE id = 'cap-demo-fed-2025-closed'
+      AND tenant_id = ${FEDERAL_TENANT_ID}
+  `);
+
+  await db.execute(sql`
+    INSERT INTO cap_action_items (
+      id, cap_id, title, description, assigned_to, priority, status,
+      due_date, completed_at, completed_by, notes,
+      created_at, updated_at
+    ) VALUES
+    (
+      'cai-demo-open-001',
+      'cap-demo-fed-2026-open',
+      'Deploy enhanced income verification module to all participating state offices',
+      'Roll out the updated income verification checklist and QC pre-issuance gate to all state offices participating in the federal CAP. Track completion in the office assignment dashboard.',
+      'supervisor.md', 'high', 'in_progress',
+      ${new Date(now.getTime() + 30 * 86400000).toISOString()},
+      NULL, NULL,
+      'Module deployed to all enrolled offices as of Week 6. Post-deployment spot-checks scheduled.',
+      NOW(), NOW()
+    ),
+    (
+      'cai-demo-open-002',
+      'cap-demo-fed-2026-open',
+      'Conduct targeted staff retraining on net income deduction rules',
+      'Schedule and complete a mandatory 2-hour refresher on 7 CFR § 273.9 net income deductions for all eligibility workers with error rates above 5%. Verify completion in Training dashboard.',
+      'eligibility_worker.md', 'medium', 'completed',
+      ${new Date(now.getTime() - 5 * 86400000).toISOString()},
+      ${new Date(now.getTime() - 3 * 86400000).toISOString()},
+      'supervisor.md',
+      '47 workers completed training. 3 workers pending make-up session.',
+      NOW(), NOW()
+    ),
+    (
+      'cai-demo-overdue-001',
+      'cap-demo-fed-2026-overdue',
+      'Implement data-entry QA gate in case management systems',
+      'Work with state agency IT teams to add a pre-save validation hook that flags common documentation errors before the case record is committed.',
+      'supervisor.md', 'high', 'pending',
+      ${new Date(duePast.getTime() - 5 * 86400000).toISOString()},
+      NULL, NULL,
+      'Integration tickets filed with participating state agencies. Pending IT schedule slots. Blocking CAP approval.',
+      NOW(), NOW()
+    ),
+    (
+      'cai-demo-overdue-002',
+      'cap-demo-fed-2026-overdue',
+      'Establish monthly error-rate review cadence with regional supervisors',
+      'Schedule recurring monthly call with all regional office supervisors to review error trends, share root-cause findings, and track corrective measure progress.',
+      'program_admin.md', 'medium', 'in_progress',
+      ${new Date(duePast.getTime() - 10 * 86400000).toISOString()},
+      NULL, NULL,
+      'First two monthly calls completed. Attendance tracker active.',
+      NOW(), NOW()
+    ),
+    (
+      'cai-demo-closed-001',
+      'cap-demo-fed-2025-closed',
+      'Publish categorical eligibility policy clarification memo',
+      'Draft and distribute a nationwide policy memo clarifying categorical eligibility auto-approval criteria for households receiving TANF/SSI. Reference 7 CFR § 273.2(j).',
+      'program_admin.md', 'high', 'completed',
+      ${new Date(closedAt.getTime() - 60 * 86400000).toISOString()},
+      ${new Date(closedAt.getTime() - 58 * 86400000).toISOString()},
+      'program_admin.md',
+      'Policy memo SNAP-FNS-2025-07 published and distributed to all regional offices.',
+      ${new Date(closedAt.getTime() - 75 * 86400000).toISOString()},
+      ${new Date(closedAt.getTime() - 58 * 86400000).toISOString()}
+    ),
+    (
+      'cai-demo-closed-002',
+      'cap-demo-fed-2025-closed',
+      'Enable QC pre-issuance gate for high-risk cases',
+      'Configure the QC pre-issuance risk gate to require supervisor sign-off for cases flagged by the policy engine guardrail variance check before benefit issuance.',
+      'supervisor.md', 'high', 'completed',
+      ${new Date(closedAt.getTime() - 45 * 86400000).toISOString()},
+      ${new Date(closedAt.getTime() - 40 * 86400000).toISOString()},
+      'supervisor.md',
+      'Gate enabled in production on 2025-08-22. Error rate dropped 2.3pp in subsequent QC cycle.',
+      ${new Date(closedAt.getTime() - 75 * 86400000).toISOString()},
+      ${new Date(closedAt.getTime() - 40 * 86400000).toISOString()}
+    )
+    ON CONFLICT (id) DO UPDATE SET
+    cap_id = EXCLUDED.cap_id,
+    title = EXCLUDED.title,
+    description = EXCLUDED.description,
+    assigned_to = EXCLUDED.assigned_to,
+    priority = EXCLUDED.priority,
+    status = EXCLUDED.status,
+    due_date = EXCLUDED.due_date,
+    completed_at = EXCLUDED.completed_at,
+    completed_by = EXCLUDED.completed_by,
+    notes = EXCLUDED.notes,
+    updated_at = EXCLUDED.updated_at
+  `);
+
+  logger.info(
+    '[seedCorrectiveActionPlans] Inserted 3 demo CAPs + 6 action items (open, overdue, closed)',
+  );
+}

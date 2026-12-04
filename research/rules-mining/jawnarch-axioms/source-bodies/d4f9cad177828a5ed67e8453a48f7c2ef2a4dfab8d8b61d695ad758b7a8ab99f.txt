@@ -1,0 +1,113 @@
+/**
+ * seedLegislatureSessionWindows — DB-driven legislature session window configuration
+ *
+ * Migrates the hardcoded `sessionMonths` from stateLegislatureRegistry.ts into the
+ * `legislature_session_windows` table so adding a new jurisdiction requires only a DB
+ * row, not a code change. All months are 0-indexed (0=January, 11=December).
+ *
+ * Idempotent: uses ON CONFLICT (jurisdiction_code) DO UPDATE so re-running is safe.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedLegislatureSessionWindows');
+
+const SESSION_WINDOWS = [
+  {
+    jurisdictionCode: 'md',
+    jurisdictionName: 'Maryland',
+    sessionStartMonth: 0,
+    sessionEndMonth: 3,
+    notes: 'Jan–Apr regular session per Md. Const. Art. III § 14',
+  },
+  {
+    jurisdictionCode: 'VA',
+    jurisdictionName: 'Virginia',
+    sessionStartMonth: 0,
+    sessionEndMonth: 1,
+    notes: 'Jan–Feb 60-day session in even years; 45-day in odd years',
+  },
+  {
+    jurisdictionCode: 'pa',
+    jurisdictionName: 'Pennsylvania',
+    sessionStartMonth: 0,
+    sessionEndMonth: 11,
+    notes: 'Year-round two-year legislative sessions',
+  },
+  {
+    jurisdictionCode: 'CA',
+    jurisdictionName: 'California',
+    sessionStartMonth: 0,
+    sessionEndMonth: 8,
+    notes: 'Jan–Sep regular session; interim committees year-round',
+  },
+  {
+    jurisdictionCode: 'MI',
+    jurisdictionName: 'Michigan',
+    sessionStartMonth: 0,
+    sessionEndMonth: 11,
+    notes: 'Year-round two-year sessions',
+  },
+  {
+    jurisdictionCode: 'IN',
+    jurisdictionName: 'Indiana',
+    sessionStartMonth: 0,
+    sessionEndMonth: 3,
+    notes: 'Jan–Apr biennial long sessions; short sessions in even years',
+  },
+  {
+    jurisdictionCode: 'NM',
+    jurisdictionName: 'New Mexico',
+    sessionStartMonth: 0,
+    sessionEndMonth: 2,
+    notes: 'Jan–Mar; 60-day sessions odd years, 30-day even years',
+  },
+  {
+    jurisdictionCode: 'DC',
+    jurisdictionName: 'District of Columbia',
+    sessionStartMonth: 0,
+    sessionEndMonth: 11,
+    notes: 'DC Council operates year-round',
+  },
+  {
+    jurisdictionCode: 'UT',
+    jurisdictionName: 'Utah',
+    sessionStartMonth: 0,
+    sessionEndMonth: 1,
+    notes: '45-day general session Jan–Mar; interim committees year-round',
+  },
+] as const;
+
+export async function seedLegislatureSessionWindows(): Promise<void> {
+  logger.info(
+    '[seedLegislatureSessionWindows] Seeding legislature session window rows...',
+  );
+
+  for (const row of SESSION_WINDOWS) {
+    await db.execute(sql`
+      INSERT INTO legislature_session_windows (
+        jurisdiction_code, jurisdiction_name, session_start_month, session_end_month, is_active, notes
+      ) VALUES (
+        ${row.jurisdictionCode},
+        ${row.jurisdictionName},
+        ${row.sessionStartMonth},
+        ${row.sessionEndMonth},
+        true,
+        ${row.notes}
+      )
+      ON CONFLICT (jurisdiction_code) DO UPDATE SET
+        jurisdiction_name    = EXCLUDED.jurisdiction_name,
+        session_start_month  = EXCLUDED.session_start_month,
+        session_end_month    = EXCLUDED.session_end_month,
+        is_active            = EXCLUDED.is_active,
+        notes                = EXCLUDED.notes,
+        updated_at           = NOW()
+    `);
+  }
+
+  logger.info(
+    `[seedLegislatureSessionWindows] Done — ${SESSION_WINDOWS.length} rows upserted.`,
+  );
+}

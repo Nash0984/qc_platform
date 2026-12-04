@@ -1,0 +1,146 @@
+import { Router } from 'express';
+import { sql } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import {
+  JAWN_API_RAC_Z3_CONTRACT_PROVENANCE,
+  JAWN_API_RAC_Z3_CONTRACT_SCOPE,
+  JAWN_API_RAC_Z3_CONTRACT_VERSION,
+  racZ3ContractHeadersSchema,
+  racZ3ContractRequestSchema,
+  racZ3ContractResponseSchema,
+  racZ3RuleSchema,
+  isCrossProductContractApproved,
+} from '@workspace/domain-contracts';
+import { requireApiKey, trackApiUsage } from '../middleware/apiKeyAuth';
+import { db } from '../db';
+
+const router = Router();
+
+export {
+  JAWN_API_RAC_Z3_CONTRACT_PROVENANCE,
+  JAWN_API_RAC_Z3_CONTRACT_SCOPE,
+  JAWN_API_RAC_Z3_CONTRACT_VERSION,
+} from '@workspace/domain-contracts';
+
+router.post(
+  '/read',
+  requireApiKey(JAWN_API_RAC_Z3_CONTRACT_SCOPE),
+  trackApiUsage(),
+  asyncHandler(async (req, res) => {
+    if (!isCrossProductContractApproved('jawn.iee.rac-z3-read.v1')) {
+      res.status(503).json({
+        error: 'RAC_Z3_CONTRACT_UNAVAILABLE',
+        message: 'The cross-product RAC Z3 contract is not approved',
+      });
+      return;
+    }
+    const headers = {
+      contractVersion: req.get('X-JAWN-Contract-Version'),
+      provenance: req.get('X-JAWN-Contract-Provenance'),
+      scope: req.get('X-JAWN-Contract-Scope'),
+    };
+    if (!racZ3ContractHeadersSchema.safeParse(headers).success) {
+      res.status(412).json({
+        error: 'RAC_Z3_CONTRACT_MISMATCH',
+        message:
+          'The requested contract version, provenance, or scope is not supported',
+      });
+      return;
+    }
+
+    const parsed = racZ3ContractRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'INVALID_RAC_Z3_REQUEST',
+        message: 'jurisdictionCode and programCode are required',
+        issues: parsed.error.issues,
+      });
+      return;
+    }
+
+    const { jurisdictionCode, programCode } = parsed.data;
+    const asOf = parsed.data.asOf ?? new Date().toISOString().slice(0, 10);
+    const rows = await db.execute(sql`
+      SELECT
+        id::text AS projection_id,
+        rule_id,
+        version,
+        jurisdiction_code,
+        program_code,
+        domain,
+        rule_type,
+        content,
+        citation,
+        effective_date,
+        expiration_date,
+        source_identity,
+        source_locator,
+        authority_id,
+        source_digest,
+        formalization_revision,
+        replay_evidence,
+        dependencies
+      FROM jawn_iee.rac_rules
+      WHERE lower(jurisdiction_code) = lower(${jurisdictionCode})
+        AND lower(program_code) = lower(${programCode})
+        AND representation = 'z3'
+        AND status = 'approved'
+        AND effective_date::date <= ${asOf}::date
+        AND (expiration_date IS NULL OR expiration_date::date >= ${asOf}::date)
+      ORDER BY rule_id, version, id
+    `);
+
+    const rules = rows.rows.map((row) => {
+      const record = row as Record<string, unknown>;
+      const content = record.content;
+      const z3Logic =
+        typeof content === 'object' &&
+        content !== null &&
+        !Array.isArray(content) &&
+        typeof (content as Record<string, unknown>).z3Logic === 'string'
+          ? (content as Record<string, string>).z3Logic
+          : null;
+      if (!z3Logic) {
+        throw new Error(
+          `Approved RAC Z3 projection ${String(record.rule_id)} has no z3Logic`,
+        );
+      }
+      return racZ3RuleSchema.parse({
+        projectionId: String(record.projection_id),
+        ruleId: String(record.rule_id),
+        version: Number(record.version),
+        jurisdictionCode: String(record.jurisdiction_code),
+        programCode: String(record.program_code),
+        domain: String(record.domain),
+        ruleType: String(record.rule_type),
+        z3Logic,
+        citation: String(record.citation),
+        effectiveDate: new Date(String(record.effective_date)).toISOString(),
+        expirationDate: record.expiration_date
+          ? new Date(String(record.expiration_date)).toISOString()
+          : null,
+        provenance: {
+          sourceIdentity: String(record.source_identity),
+          sourceLocator: String(record.source_locator),
+          authorityId: String(record.authority_id),
+          sourceDigest: String(record.source_digest),
+          formalizationRevision: String(record.formalization_revision),
+        },
+        replayEvidence: record.replay_evidence,
+        dependencies: record.dependencies,
+      });
+    });
+
+    const response = racZ3ContractResponseSchema.parse({
+      contractVersion: JAWN_API_RAC_Z3_CONTRACT_VERSION,
+      provenance: JAWN_API_RAC_Z3_CONTRACT_PROVENANCE,
+      jurisdictionCode,
+      programCode,
+      asOf,
+      rules,
+    });
+    res.json(response);
+  }),
+);
+
+export default router;

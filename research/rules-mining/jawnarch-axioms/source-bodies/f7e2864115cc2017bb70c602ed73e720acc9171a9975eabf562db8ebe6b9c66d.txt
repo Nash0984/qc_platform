@@ -1,0 +1,54 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, type Request, type Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { runEncryptedPiiNullCheck } from '../../compliance/pii/encryptedPiiNullCheck.service';
+
+const log = createLogger('adminPiiNullCheck');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('supervisor'));
+
+/**
+ * GET /api/admin/compliance/pii-null-check
+ *
+ * Runs `runEncryptedPiiNullCheck()` against current records.
+ * Returns a `PiiNullCheckSummary` indicating whether every encrypted-PII
+ * and blind-index column in the four PII-bearing tables is fully populated.
+ *
+ * Legal basis: IRS Pub 1075 §9.3.16.6, HIPAA 45 CFR §164.312(a)(2)(iv),
+ *              OWASP ASVS 4.0 §8.3.4, CMS MARS-E 2.2 SC-28.
+ *
+ * Guard: supervisor+ (covers supervisor, program_admin, platform_admin —
+ *        matches the roles allowed on the ComplianceAdmin page)
+ */
+/** @apiDoc {"title":"PII Null Check","auth":"user","description":"Returns the encrypted-PII null-check summary for admin compliance dashboard."} */
+router.get(
+  '/compliance/pii-null-check',
+  asyncHandler(async (_req: Request, res: Response): Promise<unknown> => {
+    try {
+      log.info('[adminPiiNullCheck] Running encrypted PII null check...');
+      const summary = await runEncryptedPiiNullCheck();
+
+      log.info('[adminPiiNullCheck] Check complete', {
+        isClean: summary.isClean,
+        totalNulls: summary.totalNulls,
+        rowCount: summary.rows.length,
+      });
+
+      return res.json(summary);
+    } catch (err) {
+      const msg = safeError(err, 'Failed to run encrypted PII null check');
+      log.error('[adminPiiNullCheck] GET /compliance/pii-null-check failed', {
+        error: msg,
+      });
+      return res
+        .status(500)
+        .json({ error: 'PII_NULL_CHECK_FAILED', detail: msg });
+    }
+  }),
+);
+
+export default router;

@@ -1,0 +1,227 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import test, { mock } from 'node:test';
+import type { NextFunction, Request, Response } from 'express';
+import { tenantContextStore, requireTenantDb, type TenantRlsContext } from './tenantRlsContext';
+
+test('sensitive case operations reject missing or wildcard tenant context', () => {
+  assert.throws(() => requireTenantDb(), /verified tenant database context/);
+  for (const tenantId of ['', ' ', '*']) {
+    tenantContextStore.run(
+      { tenantId, rlsDb: {} as TenantRlsContext['rlsDb'] },
+      () => assert.throws(() => requireTenantDb(), /verified tenant database context/),
+    );
+  }
+});
+
+test('tenant database contexts remain distinct across concurrent requests', async () => {
+  const databaseA = {} as TenantRlsContext['rlsDb'];
+  const databaseB = {} as TenantRlsContext['rlsDb'];
+  await Promise.all([
+    tenantContextStore.run({ tenantId: 'tenant-a', rlsDb: databaseA }, async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(requireTenantDb(), databaseA);
+    }),
+    tenantContextStore.run({ tenantId: 'tenant-b', rlsDb: databaseB }, async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(requireTenantDb(), databaseB);
+    }),
+  ]);
+  assert.throws(() => requireTenantDb(), /verified tenant database context/);
+});
+// ── Connection-pinned context in enforceTenantIsolation ─────────────────────
+// Run with: tsx --test --experimental-test-module-mocks
+
+type FakeClient = {
+  queries: string[];
+  releases: unknown[];
+  query: (text: string) => Promise<{ rows: [] }>;
+  release: (error?: unknown) => void;
+};
+
+const fakeClients: FakeClient[] = [];
+let failSetConfig = false;
+
+function newFakeClient(): FakeClient {
+  const client: FakeClient = {
+    queries: [],
+    releases: [],
+    query: async (text: string) => {
+      client.queries.push(text);
+      if (failSetConfig && text.includes("set_config('app.tenant_id', $1")) {
+        throw new Error('set_config failed');
+      }
+      return { rows: [] };
+    },
+    release: (error?: unknown) => {
+      client.releases.push(error ?? null);
+    },
+  };
+  fakeClients.push(client);
+  return client;
+}
+
+class TestResponse extends EventEmitter {
+  statusCode = 200;
+  body: unknown;
+  status(code: number): this {
+    this.statusCode = code;
+    return this;
+  }
+  json(body: unknown): this {
+    this.body = body;
+    return this;
+  }
+}
+
+async function loadIsolation() {
+  process.env.DATABASE_URL ??=
+    'postgresql://jawn_iee_runtime@127.0.0.1:1/jawn_iee';
+  mock.module('../../users/management/tenant.service', {
+    namedExports: {
+      tenantService: {
+        getTenantWithStateCodeById: async (id: string) => ({
+          tenant: { id, status: 'active', jurisdictionCode: 'MD' },
+          jurisdictionCode: 'MD',
+        }),
+        getTenantBranding: async () => undefined,
+      },
+    },
+  });
+  mock.module('../../compliance/audit/auditLog.service', {
+    namedExports: { auditLogService: { log: async () => undefined } },
+  });
+  mock.module('../routes/platformConfig.routes', {
+    namedExports: { normalizeStateCode: (code?: string) => code },
+  });
+  const database = await import('../db');
+  database.pool.connect = (async () =>
+    newFakeClient()) as unknown as typeof database.pool.connect;
+  const { enforceTenantIsolation } = await import(
+    '../middleware/tenantMiddleware'
+  );
+  return { database, enforceTenantIsolation };
+}
+
+const loaded = loadIsolation();
+
+async function agencyUser(tenantId: string, role = 'program_admin') {
+  const { resolveProductPrincipal } = await import(
+    '../middleware/productPrincipal'
+  );
+  const productAuthorization = resolveProductPrincipal(
+    { id: 'user-1', isActive: true },
+    [
+      {
+        authority_source: 'appointment',
+        product_id: 'jawn_iee',
+        user_id: 'user-1',
+        role,
+        tenant_id: tenantId,
+        status: 'activated',
+        required_aal: null,
+      },
+    ],
+  );
+  assert.ok(productAuthorization);
+  return { id: 'user-1', role, tenantId, productAuthorization };
+}
+
+async function runMounts(
+  mountCount: number,
+  req: Request,
+): Promise<{ res: TestResponse; reached: number; finalTenant?: string }> {
+  const { enforceTenantIsolation } = await loaded;
+  const res = new TestResponse();
+  let reached = 0;
+  let finalTenant: string | undefined;
+  await new Promise<void>((resolve) => {
+    const pass = (index: number) => {
+      if (index === mountCount) {
+        finalTenant = tenantContextStore.getStore()?.tenantId;
+        resolve();
+        return;
+      }
+      void Promise.resolve(
+        enforceTenantIsolation(req, res as unknown as Response, (() => {
+          reached += 1;
+          pass(index + 1);
+        }) as NextFunction),
+      ).then(() => {
+        if (res.statusCode !== 200) resolve();
+      });
+    };
+    pass(0);
+  });
+  return { res, reached, finalTenant };
+}
+
+test('a request through several isolated mounts holds one pooled connection and releases it once', async () => {
+  fakeClients.length = 0;
+  failSetConfig = false;
+  const req = {
+    user: await agencyUser('agency-a'),
+    tenant: { tenant: { id: 'agency-a', status: 'active', jurisdictionCode: 'MD' } },
+    headers: {},
+  } as unknown as Request;
+
+  const { res, reached, finalTenant } = await runMounts(6, req);
+
+  assert.equal(reached, 6);
+  assert.equal(finalTenant, 'agency-a');
+  assert.equal(fakeClients.length, 1);
+  res.emit('finish');
+  res.emit('close');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(fakeClients[0].releases, [null]);
+  assert.match(fakeClients[0].queries.at(-1) ?? '', /set_config\('app.tenant_id', ''/);
+});
+
+test('a platform administrator through several isolated mounts holds one connection', async () => {
+  fakeClients.length = 0;
+  failSetConfig = false;
+  const req = {
+    user: await agencyUser('home-agency', 'platform_admin'),
+    headers: { 'x-impersonate-tenant': 'agency-b' },
+    originalUrl: '/api/admin/example',
+  } as unknown as Request;
+
+  const { reached, finalTenant } = await runMounts(4, req);
+
+  assert.equal(reached, 4);
+  assert.equal(finalTenant, 'agency-b');
+  assert.equal(fakeClients.length, 1);
+});
+
+test('a failed set_config returns 503 and destroys the checked-out connection', async () => {
+  fakeClients.length = 0;
+  failSetConfig = true;
+  const req = {
+    user: await agencyUser('agency-a'),
+    tenant: { tenant: { id: 'agency-a', status: 'active', jurisdictionCode: 'MD' } },
+    headers: {},
+  } as unknown as Request;
+
+  const { res, reached } = await runMounts(2, req);
+  failSetConfig = false;
+
+  assert.equal(reached, 0);
+  assert.equal(res.statusCode, 503);
+  assert.equal(fakeClients.length, 1);
+  assert.equal(fakeClients[0].releases.length, 1);
+  assert.ok(fakeClients[0].releases[0] instanceof Error);
+});
+
+test('a lease whose agency reset fails destroys the connection and does not reject', async () => {
+  const { database } = await loaded;
+  fakeClients.length = 0;
+  const lease = await database.acquireTenantRlsLease('agency-a', 'MD');
+  const client = fakeClients[0];
+  client.query = async () => {
+    throw new Error('reset failed');
+  };
+  await lease.release();
+  await lease.release();
+  assert.equal(client.releases.length, 1);
+  assert.ok(client.releases[0] instanceof Error);
+});

@@ -1,0 +1,269 @@
+// @control(HIPAA/164.312-b): Bridges audit events to external warehouses with PII field filtering before transmission
+/**
+ * jawnDataBridge.service.ts
+ *
+ * Queries per_review_queue and eligibility_review_nudges to power the /per/*
+ * dashboard endpoints in the jawn_qc. Each method returns
+ * source: "db" when rows exist, or source: "empty-db" when the tables are
+ * empty, so callers can surface an appropriate UI state without
+ * returning silent zeroes to the state QC director.
+ *
+ * Regulatory basis:
+ *   7 CFR § 275       — SNAP Quality Control review requirements
+ *   FNS Handbook 310  — QC error element codes (Elements 110–225+)
+ *   7 CFR § 273.24; OBBBA § 2101 — ABAWD / community engagement flags
+ */
+
+import { count, desc, isNotNull, sql } from 'drizzle-orm';
+import { db } from '../../api/db';
+import { perReviewQueue } from '../reporting/schema/qcPer.schema';
+
+// ---------------------------------------------------------------------------
+// Shared types
+// ---------------------------------------------------------------------------
+
+export type DataSource = 'db' | 'empty-db';
+
+// ---------------------------------------------------------------------------
+// /per/dashboard
+// ---------------------------------------------------------------------------
+
+export interface PerDashboardResult {
+  source: DataSource;
+  periodLabel: string;
+  totalCasesInQueue: number;
+  pendingReview: number;
+  highPriority: number;
+  corrected: number;
+  currentErrorRate: number | null;
+  topErrorCategories: Array<{ category: string; count: number }>;
+  generatedAt: string;
+}
+
+export async function getPerDashboard(): Promise<PerDashboardResult> {
+  const now = new Date().toISOString();
+
+  const [totalRow] = await db.select({ total: count() }).from(perReviewQueue);
+  const total = totalRow?.total ?? 0;
+
+  if (total === 0) {
+    return {
+      source: 'empty-db',
+      periodLabel: 'Current Reporting Period',
+      totalCasesInQueue: 0,
+      pendingReview: 0,
+      highPriority: 0,
+      corrected: 0,
+      currentErrorRate: null,
+      topErrorCategories: [],
+      generatedAt: now,
+    };
+  }
+
+  const [pendingRow] = await db
+    .select({ n: count() })
+    .from(perReviewQueue)
+    .where(sql`${perReviewQueue.status} = 'pending'`);
+
+  const [highPriorityRow] = await db
+    .select({ n: count() })
+    .from(perReviewQueue)
+    .where(sql`${perReviewQueue.priority} IN ('high', 'critical')`);
+
+  const [correctedRow] = await db
+    .select({ n: count() })
+    .from(perReviewQueue)
+    .where(isNotNull(perReviewQueue.correctedAt));
+
+  const categoryRows = await db
+    .select({
+      category: perReviewQueue.errorCategory,
+      n: count(),
+    })
+    .from(perReviewQueue)
+    .groupBy(perReviewQueue.errorCategory)
+    .orderBy(desc(count()))
+    .limit(5);
+
+  const pending = pendingRow?.n ?? 0;
+  const highPriority = highPriorityRow?.n ?? 0;
+  const corrected = correctedRow?.n ?? 0;
+  const errorRate =
+    total > 0 ? Number(((total - corrected) / total).toFixed(4)) : null;
+
+  return {
+    source: 'db',
+    periodLabel: 'Current Reporting Period',
+    totalCasesInQueue: total,
+    pendingReview: pending,
+    highPriority: highPriority,
+    corrected: corrected,
+    currentErrorRate: errorRate,
+    topErrorCategories: categoryRows.map((r) => ({
+      category: r.category,
+      count: r.n,
+    })),
+    generatedAt: now,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// /per/risk-scores/queue
+// ---------------------------------------------------------------------------
+
+export interface RiskQueueItem {
+  id: number;
+  caseId: number;
+  riskScore: number;
+  predictedErrorType: string;
+  errorCategory: string;
+  priority: string;
+  status: string;
+  statutoryDeadline: string;
+  fns310Deadline: string;
+  cfrCitation: string | null;
+  rootCause: string | null;
+}
+
+export interface RiskScoreQueueResult {
+  source: DataSource;
+  items: RiskQueueItem[];
+  totalCount: number;
+  generatedAt: string;
+}
+
+export async function getRiskScoreQueue(): Promise<RiskScoreQueueResult> {
+  const now = new Date().toISOString();
+
+  const rows = await db
+    .select({
+      id: perReviewQueue.id,
+      caseId: perReviewQueue.caseId,
+      riskScore: perReviewQueue.riskScore,
+      predictedErrorType: perReviewQueue.predictedErrorType,
+      errorCategory: perReviewQueue.errorCategory,
+      priority: perReviewQueue.priority,
+      status: perReviewQueue.status,
+      statutoryDeadline: perReviewQueue.statutoryDeadline,
+      fns310Deadline: perReviewQueue.fns310Deadline,
+      cfrCitation: perReviewQueue.cfrCitation,
+      rootCause: perReviewQueue.rootCause,
+    })
+    .from(perReviewQueue)
+    .where(sql`${perReviewQueue.status} = 'pending'`)
+    .orderBy(desc(perReviewQueue.riskScore))
+    .limit(50);
+
+  if (rows.length === 0) {
+    return { source: 'empty-db', items: [], totalCount: 0, generatedAt: now };
+  }
+
+  return {
+    source: 'db',
+    items: rows.map((r) => ({
+      ...r,
+      statutoryDeadline: r.statutoryDeadline.toISOString(),
+      fns310Deadline: r.fns310Deadline.toISOString(),
+    })),
+    totalCount: rows.length,
+    generatedAt: now,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// /per/nudges/high-priority
+// ---------------------------------------------------------------------------
+
+export interface NudgeItem {
+  id: string;
+  nudgeType: string;
+  priority: string;
+  status: string;
+  subject: string | null;
+  body: string | null;
+  caseId: string | null;
+  riskScore: number | null;
+  fns310ErrorCodes: unknown;
+  deadlineDate: string | null;
+  createdAt: string;
+}
+
+export interface HighPriorityNudgesResult {
+  source: DataSource;
+  nudges: NudgeItem[];
+  totalActionable: number;
+  coveragePeriod: string;
+  generatedAt: string;
+}
+
+// NOTE: eligibility_review_nudges (renamed from per_eligibility_worker_nudges in Task
+// #10326 to disambiguate from Payment Error Rate) was consolidated onto its
+// target column set (subject, body, status, priority) per ADR-084 — the
+// legacy ML-nudges columns (risk_level, nudge_title, nudge_description,
+// primary_action, nudge_status) were dropped. fns310 codes / deadline date
+// are still surfaced from the metadata JSONB written by the seed.
+interface RawNudgeRow extends Record<string, unknown> {
+  id: string;
+  nudge_type: string;
+  priority: string;
+  status: string;
+  subject: string | null;
+  body: string | null;
+  case_id: string | null;
+  risk_score: number | null;
+  metadata: Record<string, unknown> | null;
+  created_at: Date | string | null;
+}
+
+export async function getHighPriorityNudges(): Promise<HighPriorityNudgesResult> {
+  const now = new Date().toISOString();
+
+  const result = await db.execute<RawNudgeRow>(sql`
+    SELECT id, nudge_type, priority, status,
+           subject, body, case_id,
+           risk_score, metadata, created_at
+    FROM eligibility_review_nudges
+    WHERE status = 'pending'
+      AND priority IN ('high', 'urgent')
+    ORDER BY risk_score DESC
+    LIMIT 20
+  `);
+
+  const rows = result.rows;
+
+  if (rows.length === 0) {
+    return {
+      source: 'empty-db',
+      nudges: [],
+      totalActionable: 0,
+      coveragePeriod: 'Current reporting period',
+      generatedAt: now,
+    };
+  }
+
+  return {
+    source: 'db',
+    nudges: rows.map((r) => {
+      const meta = r.metadata ?? {};
+      return {
+        id: r.id,
+        nudgeType: r.nudge_type,
+        priority: (meta['priority'] as string | undefined) ?? r.priority,
+        status: r.status,
+        subject: r.subject ?? null,
+        body: r.body ?? null,
+        caseId: r.case_id ?? null,
+        riskScore: r.risk_score ?? null,
+        fns310ErrorCodes: (meta['fns310_error_codes'] as unknown) ?? [],
+        deadlineDate: (meta['deadline_date'] as string | undefined) ?? null,
+        createdAt:
+          r.created_at instanceof Date
+            ? r.created_at.toISOString()
+            : (r.created_at?.toString() ?? now),
+      };
+    }),
+    totalActionable: rows.length,
+    coveragePeriod: 'Current reporting period — 100% caseload scan',
+    generatedAt: now,
+  };
+}

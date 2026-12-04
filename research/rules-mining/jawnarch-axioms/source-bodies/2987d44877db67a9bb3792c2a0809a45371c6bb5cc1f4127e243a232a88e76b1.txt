@@ -1,0 +1,1467 @@
+/**
+ * Cross-Enrollment Trigger Service — BC-01 Gap #5
+ * =================================================
+ * MAGI-based cross-program enrollment trigger per the "no wrong door" mandate.
+ *
+ * When a SNAP case's MAGI evaluation falls outside the 138% FPL Medicaid
+ * expansion limit, this service automatically screens the household for:
+ *   (a) CHIP eligibility — children under 19 at ≤ 200% FPL (federal floor)
+ *   (b) ACA marketplace eligibility — >138% and ≤ 400% FPL (PTC band)
+ *
+ * No FSM transitions. No new application form. No human intervention required.
+ * The trigger record IS the persistence mechanism for the referral signal.
+ *
+ * Legal Framework:
+ *   42 CFR § 435.1200  — No wrong door coordination
+ *   45 CFR § 155.302(b) — Exchange referral to Medicaid/CHIP
+ *   42 U.S.C. § 18083  — Streamlined enrollment
+ *   42 U.S.C. § 1397bb — CHIP federal income floor (200% FPL)
+ *   26 U.S.C. § 36B    — ACA premium tax credit band (>138%–≤400% FPL)
+ *   42 CFR § 435.603   — MAGI income methodology
+ *
+ * Architecture:
+ *   - assessChipEligibility()        — PURE: no DB, fully testable
+ *   - assessMarketplaceEligibility() — PURE: no DB, fully testable
+ *   - triggerCrossEnrollmentEvaluation() — exported top-level + service method
+ *   - getTriggerRecordsForCase()     — exported top-level + service method
+ *
+ * Z3 Formal Verification (ADR-024 / FR-CROSS-001):
+ *   After the MAGI routing determination, this service calls
+ *   z3SolverService.verifyCaseEligibility with programCode='CROSS_ENROLLMENT'
+ *   and MAGI-derived pre-built assertions. The call produces a solver_runs
+ *   record that can be retrieved as a proof trail for 42 CFR § 435.1200 audits.
+ *   If no approved CROSS_ENROLLMENT rules are published
+ *   (MissingFormalRulesError), the Z3 step is skipped non-fatally and the
+ *   routing decision is preserved. Rule publication uses the reviewed
+ *   Rules-as-Code lifecycle, not a direct seed command.
+ */
+
+import { db } from '../../api/db';
+import { cases } from '../determinations/schema/eligibility.schema';
+import {
+  households,
+  householdMembers,
+  householdProfiles,
+} from '../determinations/schema/household.schema';
+import {
+  crossEnrollmentTriggers,
+  type InsertCrossEnrollmentTrigger,
+} from '../determinations/schema/crossEnrollmentTrigger.schema';
+import { eq, desc, and } from 'drizzle-orm';
+import { sebtProgramLimits } from '../../programs/snap/schema/programRules.schema';
+import {
+  parseMagiHousehold,
+  type MAGIHouseholdMember,
+} from '../../programs/medicaid/magiHouseholdParser.service';
+import {
+  calculateMagi,
+  type MAGIResult,
+  type MAGIIncomeComponents,
+} from '../../programs/medicaid/calculateMagi';
+import { resolveHouseholdMemberPii } from '../../compliance/pii/piiFieldEncryption.service';
+import { logger } from '../../api/shared/logger.service';
+import { explicitTenantScopeId } from '../../api/middleware/explicitTenantScope';
+import type { z3SolverService as Z3SolverServiceInstance } from '../../engine/z3/z3Solver.service';
+import type { SolverJurisdictionCode } from '../../shared/schema/engineCodes';
+
+/** Structural type for the z3SolverService — derived from the module type so
+ *  call sites stay in sync without a runtime import at module load time. */
+type Z3SolverSvc = typeof Z3SolverServiceInstance;
+
+const LOG_TAG = '[CrossEnrollmentTrigger]';
+
+// ── Statutory thresholds (integer FPL percentages — no float coefficients) ────
+
+/** Federal CHIP income floor per 42 U.S.C. § 1397bb: 200% FPL for children under 19. */
+const CHIP_FPL_THRESHOLD_PCT = 200;
+
+/**
+ * ACA premium tax credit band per 26 U.S.C. § 36B:
+ *   lower bound (exclusive) — household must be ABOVE 138% FPL (not Medicaid-eligible)
+ *   upper bound (inclusive) — household must be AT OR BELOW 400% FPL
+ */
+const MARKETPLACE_MIN_PCT_EXCLUSIVE = 138;
+const MARKETPLACE_MAX_PCT_INCLUSIVE = 400;
+
+// ── Return types ───────────────────────────────────────────────────────────────
+
+export interface ChipEligibilityResult {
+  chipEligible: boolean;
+  childrenUnder19: number;
+  chipFplThreshold: number;
+  chipIncomeLimitCents: number;
+  citation: string;
+}
+
+export interface MarketplaceEligibilityResult {
+  marketplaceEligible: boolean;
+  inPtcBand: boolean;
+  citation: string;
+}
+
+/**
+ * Result of the WIC adjunct income eligibility assessment.
+ *
+ * Per 7 CFR 246.7(d)(2)(vi)(A)(1)-(3): SNAP, TANF, or Medicaid enrollment
+ * automatically confers WIC income eligibility without a separate determination.
+ * This result is computed purely from enrollment flags — no DB query required.
+ */
+export interface WicAdjunctEligibilityResult {
+  /** True when any qualifying program enrollment (SNAP/TANF/Medicaid) is active. */
+  wicAdjunctEligible: boolean;
+  /** The first qualifying program found, or null when none are active. */
+  qualifyingProgram: 'SNAP' | 'TANF' | 'MEDICAID' | null;
+  /** CFR citation authorizing the adjunct bypass for the qualifying program. */
+  citation: string;
+}
+
+export type TriggerStatus =
+  | 'pending'
+  | 'chip_referred'
+  | 'marketplace_referred'
+  | 'both_referred'
+  | 'not_applicable';
+
+export interface CrossEnrollmentTriggerResult {
+  caseId: number;
+  magiResult: MAGIResult;
+  chipResult: ChipEligibilityResult;
+  marketplaceResult: MarketplaceEligibilityResult;
+  /**
+   * WIC adjunct eligibility result derived from active program enrollments.
+   * When wicAdjunctEligible=true, the household bypasses the WIC 185% FPL
+   * income test per 7 CFR 246.7(d)(2)(vi)(A)(1)-(3).
+   */
+  wicAdjunctResult: WicAdjunctEligibilityResult;
+  triggerStatus: TriggerStatus;
+  /** The numeric PK of the persisted trigger record. */
+  triggerRecordId: number;
+  /** The full persisted trigger record as returned from the DB. */
+  triggerRecord: typeof crossEnrollmentTriggers.$inferSelect;
+  citation: string;
+}
+
+// ── Pure functions — no DB, fully testable ────────────────────────────────────
+
+/**
+ * Assess CHIP eligibility for children in the household.
+ *
+ * Federal floor per 42 U.S.C. § 1397bb: children under 19 qualify when
+ * household MAGI ≤ 200% FPL. State-specific overrides above the federal floor
+ * are deferred to the Gap #3 State Waiver Engine — pass `jurisdictionCode` now to
+ * preserve the call signature for that future integration.
+ *
+ * Integer math enforced:
+ *   chipIncomeLimitCents = Math.floor((fplAnnualCents * 200) / 100)
+ *   No float multiplication. No implicit type coercion.
+ *
+ * @param magiResult — result of calculateMagi() for this household
+ * @param members    — MAGIHouseholdMember[] for child-count derivation
+ * @param jurisdictionCode  — reserved for Gap #3 state-specific CHIP ceiling overrides
+ */
+export function assessChipEligibility(
+  magiResult: MAGIResult,
+  members: MAGIHouseholdMember[],
+  jurisdictionCode = 'US',
+): ChipEligibilityResult {
+  // State-specific ceiling overrides are deferred to Gap #3 State Waiver Engine.
+  void jurisdictionCode;
+
+  const childrenUnder19 = members.filter(
+    (m) => m.isChildUnder19 === true,
+  ).length;
+
+  const chipIncomeLimitCents = Math.floor(
+    (magiResult.fplAnnualCents * CHIP_FPL_THRESHOLD_PCT) / 100,
+  );
+
+  const chipEligible =
+    childrenUnder19 > 0 && magiResult.magiAnnualCents <= chipIncomeLimitCents;
+
+  return {
+    chipEligible,
+    childrenUnder19,
+    chipFplThreshold: CHIP_FPL_THRESHOLD_PCT,
+    chipIncomeLimitCents,
+    citation:
+      '42 U.S.C. § 1397bb (CHIP federal income floor: 200% FPL for children under 19)',
+  };
+}
+
+/**
+ * Assess ACA marketplace / premium tax credit eligibility.
+ *
+ * Band per 26 U.S.C. § 36B:
+ *   household MAGI must be STRICTLY ABOVE 138% FPL (not Medicaid-eligible)
+ *   AND AT OR BELOW 400% FPL to qualify for premium tax credits.
+ *
+ * Integer math enforced — both bounds use floor arithmetic on fplAnnualCents
+ * to avoid float-rounding errors in percentOfFPL:
+ *   fpl138Cents = Math.floor((fplAnnualCents * 138) / 100)
+ *   fpl400Cents = Math.floor((fplAnnualCents * 400) / 100)
+ *   Band test: magiAnnualCents > fpl138Cents && magiAnnualCents <= fpl400Cents
+ *
+ * NOTE: percentOfFPL (a float) is intentionally NOT used for the band test
+ * because calculateMagi() rounds it to 2 decimals, which can misclassify
+ * edge incomes just above 138% FPL as outside the band.
+ */
+export function assessMarketplaceEligibility(
+  magiResult: MAGIResult,
+): MarketplaceEligibilityResult {
+  const fpl138Cents = Math.floor(
+    (magiResult.fplAnnualCents * MARKETPLACE_MIN_PCT_EXCLUSIVE) / 100,
+  );
+  const fpl400Cents = Math.floor(
+    (magiResult.fplAnnualCents * MARKETPLACE_MAX_PCT_INCLUSIVE) / 100,
+  );
+
+  const inPtcBand =
+    magiResult.magiAnnualCents > fpl138Cents &&
+    magiResult.magiAnnualCents <= fpl400Cents;
+
+  return {
+    marketplaceEligible: inPtcBand,
+    inPtcBand,
+    citation:
+      '26 U.S.C. § 36B (ACA premium tax credit band: >138% FPL and ≤400% FPL)',
+  };
+}
+
+/**
+ * Assess WIC adjunct income eligibility from active program enrollment flags.
+ *
+ * Per 7 CFR 246.7(d)(2)(vi)(A)(1)-(3): a household in which any member is
+ * currently certified for SNAP, TANF cash assistance, or Medicaid is
+ * automatically income-eligible for WIC without a separate income determination.
+ * This bypasses the standard 185% FPL income test (7 CFR 246.7(d)(1)).
+ *
+ * PURE FUNCTION — no DB, fully testable. Enrollment flags must be derived
+ * from active case data by the caller before invoking this function.
+ *
+ * The function checks SNAP first (most common pathway), then TANF, then
+ * Medicaid. The first match sets qualifyingProgram and cites the applicable
+ * CFR sub-clause. All three programs qualify independently — a single true
+ * flag is sufficient.
+ *
+ * @param snapEnrolled     — true when any household member has an active SNAP case
+ * @param tanfEnrolled     — true when any household member has an active TANF case
+ * @param medicaidEnrolled — true when any household member has an active Medicaid case
+ */
+export function assessWicAdjunctEligibility(
+  snapEnrolled: boolean,
+  tanfEnrolled: boolean,
+  medicaidEnrolled: boolean,
+): WicAdjunctEligibilityResult {
+  if (snapEnrolled) {
+    return {
+      wicAdjunctEligible: true,
+      qualifyingProgram: 'SNAP',
+      citation:
+        '7 CFR 246.7(d)(2)(vi)(A)(1) — SNAP enrollment confers automatic WIC income eligibility; ' +
+        'no separate income determination required',
+    };
+  }
+  if (tanfEnrolled) {
+    return {
+      wicAdjunctEligible: true,
+      qualifyingProgram: 'TANF',
+      citation:
+        '7 CFR 246.7(d)(2)(vi)(A)(2) — TANF cash assistance enrollment confers automatic WIC income eligibility; ' +
+        'no separate income determination required',
+    };
+  }
+  if (medicaidEnrolled) {
+    return {
+      wicAdjunctEligible: true,
+      qualifyingProgram: 'MEDICAID',
+      citation:
+        '7 CFR 246.7(d)(2)(vi)(A)(3) — Medicaid enrollment confers automatic WIC income eligibility; ' +
+        'no separate income determination required',
+    };
+  }
+  return {
+    wicAdjunctEligible: false,
+    qualifyingProgram: null,
+    citation:
+      '7 CFR 246.7(d)(1) — No qualifying adjunct enrollment; standard 185% FPL income test applies',
+  };
+}
+
+// ── DB row types ────────────────────────────────────────────────────────────────
+
+/**
+ * Shape of a household_members row used by the SNAP→MAGI mapper.
+ * Fields absent from the DB schema (isPregnant, unbornCount) are intentionally
+ * omitted — they default conservatively inside MAGIHouseholdMember (false / 0).
+ */
+export type HouseholdMemberRow = {
+  id: number;
+  /** AES-256-GCM encrypted date-of-birth (ISO 8601). Plaintext column dropped (task #3887). */
+  dateOfBirthEncrypted?: string | null;
+  relationship: string | null;
+  isTaxFiler: boolean | null;
+  isDependent: boolean | null;
+  /** AES-256-GCM encrypted income amount (cents as string). Plaintext column dropped (task #3887). */
+  incomeAmountEncrypted?: string | null;
+  incomeFrequency: string | null;
+};
+
+// ── Private helpers ────────────────────────────────────────────────────────────
+
+/**
+ * Normalize a per-period income amount to annual integer cents.
+ * Frequency values follow the household_members.income_frequency text column.
+ */
+function toAnnualCents(
+  incomeAmount: number | null,
+  frequency: string | null,
+): number {
+  const amount = incomeAmount ?? 0;
+  switch ((frequency ?? 'monthly').toLowerCase()) {
+    case 'annual':
+      return amount;
+    case 'weekly':
+      return Math.round(amount * 52);
+    case 'biweekly':
+      return Math.round(amount * 26);
+    case 'monthly':
+    default:
+      return amount * 12;
+  }
+}
+
+/**
+ * Convert DB household_members rows to MAGIHouseholdMember[] and compute
+ * totalAnnualIncomeCents (the `adjustedGrossIncomeCents` passed to calculateMagi
+ * ONLY when used as fallback — the orchestrator prefers households.totalMonthlyIncome×12).
+ *
+ * Exported intentionally for direct unit testing of the mapper logic in isolation.
+ * It is NOT called by external application-layer code — only by the orchestrator
+ * and its test suite.
+ *
+ * Mapping rules:
+ *   dateOfBirth         → isChildUnder19 (age < 19 at time of evaluation)
+ *   isTaxFiler          → passed through; null-safe (defaults false)
+ *   isDependent         → passed through; null-safe (defaults false)
+ *   relationship='spouse' → spouseId wired into tax filer member
+ *   isDependent rows    → claimedDependentIds wired into tax filer members
+ *   isPregnant          → intentionally absent; no household_members.is_pregnant
+ *                         DB column in current schema. Conservative omission per
+ *                         42 CFR § 435.603 non-filer path (treated as false).
+ *                         Will be mapped once schema is extended.
+ *   incomeAmount + incomeFrequency → annualized via toAnnualCents()
+ *
+ * Income source canonical hierarchy (authoritative — drives MAGI calculation):
+ *   1. households.totalMonthlyIncome × 12  (case-level aggregate; used when > 0)
+ *   2. totalAnnualIncomeCents from this mapper (member-by-member fallback)
+ *   MAGI addback fields (nonTaxableSocialSecurity, taxExemptInterest) default to
+ *   zero — no DB columns exist yet; omission understates MAGI (conservative).
+ */
+export function dbMembersToMagi(dbRows: HouseholdMemberRow[]): {
+  members: MAGIHouseholdMember[];
+  totalAnnualIncomeCents: number;
+} {
+  let totalAnnualIncomeCents = 0;
+
+  // Pre-compute household-level relationship data
+  const dependentIds = dbRows
+    .filter((r) => r.isDependent ?? false)
+    .map((r) => r.id);
+
+  const spouseRow = dbRows.find(
+    (r) => (r.relationship ?? '').toLowerCase() === 'spouse',
+  );
+
+  const members: MAGIHouseholdMember[] = dbRows.map((m) => {
+    const { dateOfBirth: effectiveDob, incomeAmount: effectiveIncome } =
+      resolveHouseholdMemberPii(m);
+    let isChildUnder19: boolean | undefined;
+    if (effectiveDob) {
+      const ageMs = Date.now() - new Date(effectiveDob).getTime();
+      isChildUnder19 = Math.floor(ageMs / (365.25 * 24 * 60 * 60 * 1000)) < 19;
+    }
+
+    const annualCents = toAnnualCents(effectiveIncome, m.incomeFrequency);
+    totalAnnualIncomeCents += annualCents;
+
+    const isTaxFiler = m.isTaxFiler ?? false;
+    const isDependent = m.isDependent ?? false;
+
+    return {
+      id: m.id,
+      isTaxFiler,
+      isDependent,
+      isChildUnder19,
+      // claimedDependentIds: for tax filers, wire in all dependent member IDs
+      // so parseMagiHousehold can build the correct Tax Filer household (42 CFR § 435.603(f)(1))
+      claimedDependentIds:
+        isTaxFiler && dependentIds.length > 0 ? dependentIds : undefined,
+      // spouseId: derived from 'spouse' relationship row for MFJ tax filers
+      spouseId: isTaxFiler && spouseRow ? spouseRow.id : undefined,
+      // isPregnant: no household_members column — intentionally absent
+      // parseMagiHousehold treats absence as false per unbornCountForMember()
+    };
+  });
+
+  return { members, totalAnnualIncomeCents };
+}
+
+/**
+ * Derive the aggregate trigger status from CHIP and marketplace results.
+ * Both can be true simultaneously (e.g., household income 160% FPL with a child).
+ */
+function deriveTriggerStatus(
+  chip: ChipEligibilityResult,
+  marketplace: MarketplaceEligibilityResult,
+): TriggerStatus {
+  if (chip.chipEligible && marketplace.marketplaceEligible)
+    return 'both_referred';
+  if (chip.chipEligible) return 'chip_referred';
+  if (marketplace.marketplaceEligible) return 'marketplace_referred';
+  return 'not_applicable';
+}
+
+// ── Orchestrator class ─────────────────────────────────────────────────────────
+
+class CrossEnrollmentTriggerService {
+  /**
+   * Trigger a MAGI cross-program enrollment evaluation for a case.
+   *
+   * Pipeline:
+   *   1. Load case from DB (householdId, jurisdictionCode, program)
+   *   2. Load household row → totalMonthlyIncome (case-level AGI source)
+   *   3. Load household members → composition data only (MAGIHouseholdMember[])
+   *   4. dbMembersToMagi() → members (composition) + member-aggregated income (fallback)
+   *   5. Resolve adjustedGrossIncomeCents:
+   *        primary:  households.totalMonthlyIncome × 12 (if non-null, non-zero)
+   *        fallback: member-aggregated totalAnnualIncomeCents
+   *   6. parseMagiHousehold() → maxAdjustedHouseholdSize (42 CFR § 435.603(f))
+   *   7. calculateMagi({ adjustedGrossIncomeCents }, householdSize, jurisdictionCode)
+   *   8. assessChipEligibility() — pure, no DB
+   *   9. assessMarketplaceEligibility() — pure, no DB
+   *  9b. assessWicAdjunctEligibility() — pure, no DB; derived from case program
+   *  10. deriveTriggerStatus() — routing result
+   *  11. INSERT cross_enrollment_triggers row (fail-closed — throws on DB error)
+   *  12. Return CrossEnrollmentTriggerResult with full triggerRecord
+   *
+   * Income source separation:
+   *   `households.totalMonthlyIncome` is the authoritative case-level income figure
+   *   (annualized to cents). Member income is used only as a fallback when the
+   *   household aggregate is unavailable, and for household composition only.
+   *   MAGI addback fields (nonTaxableSocialSecurity, taxExemptInterest) default to
+   *   zero — no DB columns for them yet; conservative (understates MAGI).
+   *
+   * No FSM transitions. Read-only on cases table. Fail-closed throughout.
+   *
+   * @throws {Error} CASE_NOT_FOUND — caseId not found in cases table
+   * @throws {Error} NO_HOUSEHOLD_MEMBERS — household has no composition data
+   * @throws {Error} from DB operations on unexpected failures
+   */
+  async triggerCrossEnrollmentEvaluation(
+    caseId: number,
+    actorId: string,
+    actorRole: string,
+    triggerSource: InsertCrossEnrollmentTrigger['triggerSource'] = 'manual',
+  ): Promise<CrossEnrollmentTriggerResult> {
+    // ── Step 1: Load case ─────────────────────────────────────────────────
+    const [caseRow] = await db
+      .select({
+        id: cases.id,
+        householdId: cases.householdId,
+        jurisdictionCode: cases.jurisdictionCode,
+        tenantId: cases.tenantId,
+        assignedEligibilityWorkerId: cases.assignedEligibilityWorkerId,
+        program: cases.program,
+      })
+      .from(cases)
+      .where(eq(cases.id, caseId))
+      .limit(1);
+
+    if (!caseRow) {
+      throw new Error(`CASE_NOT_FOUND: No case with id=${caseId}`);
+    }
+
+    const jurisdictionCode = caseRow.jurisdictionCode ?? 'US';
+
+    // ── Step 2: Load household (case-level income) ────────────────────────
+    const [householdRow] = await db
+      .select({ totalMonthlyIncome: households.totalMonthlyIncome })
+      .from(households)
+      .where(eq(households.id, caseRow.householdId))
+      .limit(1);
+
+    // ── Step 2b: Load household profile for EITC-specific income attributes ──
+    // householdProfiles (not households) carries selfEmploymentIncome + filingStatus.
+    // Linked via clientCaseId (string cast of numeric case PK).
+    const [profileRow] = await db
+      .select({
+        selfEmploymentIncome: householdProfiles.selfEmploymentIncome,
+        filingStatus: householdProfiles.filingStatus,
+      })
+      .from(householdProfiles)
+      .where(eq(householdProfiles.clientCaseId, String(caseId)))
+      .limit(1);
+
+    // ── Step 3: Load household members (composition only) ─────────────────
+    const dbRows = await db
+      .select({
+        id: householdMembers.id,
+        dateOfBirthEncrypted: householdMembers.dateOfBirthEncrypted,
+        relationship: householdMembers.relationship,
+        isTaxFiler: householdMembers.isTaxFiler,
+        isDependent: householdMembers.isDependent,
+        incomeAmountEncrypted: householdMembers.incomeAmountEncrypted,
+        incomeFrequency: householdMembers.incomeFrequency,
+      })
+      .from(householdMembers)
+      .where(eq(householdMembers.householdId, caseRow.householdId));
+
+    // ── Step 4: Fail-closed on missing composition data ───────────────────
+    if (dbRows.length === 0) {
+      throw new Error(
+        `NO_HOUSEHOLD_MEMBERS: Case id=${caseId} has no household members; ` +
+          `cannot execute MAGI evaluation without household composition data.`,
+      );
+    }
+    const {
+      members: magiMembers,
+      totalAnnualIncomeCents: memberAggregatedCents,
+    } = dbMembersToMagi(dbRows);
+
+    // ── Step 5: Resolve adjustedGrossIncomeCents ──────────────────────────
+    // Primary: households.totalMonthlyIncome × 12 (case-level aggregate, in cents).
+    // Fallback: member-aggregated income (per-member incomeAmount annualized).
+    const householdMonthlyIncomeCents = householdRow?.totalMonthlyIncome ?? 0;
+    const adjustedGrossIncomeCents =
+      householdMonthlyIncomeCents > 0
+        ? householdMonthlyIncomeCents * 12
+        : memberAggregatedCents;
+
+    // ── Step 6: parseMagiHousehold() — 42 CFR § 435.603(f) ───────────────
+    const householdResult = parseMagiHousehold(magiMembers);
+    const householdSize = householdResult.maxAdjustedHouseholdSize;
+
+    // ── Step 7: calculateMagi() — 42 CFR § 435.603 ───────────────────────
+    const incomeComponents: MAGIIncomeComponents = {
+      adjustedGrossIncomeCents,
+    };
+    const magiResult = calculateMagi(
+      incomeComponents,
+      householdSize,
+      jurisdictionCode,
+    );
+
+    // ── Pure eligibility assessments ──────────────────────────────────────
+    const chipResult = assessChipEligibility(
+      magiResult,
+      magiMembers,
+      jurisdictionCode,
+    );
+    const marketplaceResult = assessMarketplaceEligibility(magiResult);
+
+    // ── WIC adjunct eligibility (7 CFR 246.7(d)(2)(vi)(A)(1)-(3)) ────────
+    // Derive enrollment flags from the triggering case's program field.
+    // The case that initiated this evaluation is by definition "enrolled" in
+    // its own program — if it's SNAP, the household has active SNAP coverage.
+    // This is the minimal-footprint approach: no extra DB query, no coupling to
+    // external enrollment registries. The cross-enrollment trigger fires only on
+    // active cases, so program presence == active enrollment for this case.
+    //
+    // Prefix matching handles state-specific codes (snap, md_snap, pa_snap, etc.)
+    // and legacy variants without requiring an exhaustive enumeration.
+    const triggerProgram = (caseRow.program ?? '').toLowerCase();
+    const wicAdjunctResult = assessWicAdjunctEligibility(
+      triggerProgram.includes('snap'),
+      triggerProgram.includes('tanf'),
+      triggerProgram.includes('medicaid'),
+    );
+
+    logger.info(`${LOG_TAG} WIC adjunct eligibility assessed`, {
+      caseId,
+      program: caseRow.program,
+      wicAdjunctEligible: wicAdjunctResult.wicAdjunctEligible,
+      qualifyingProgram: wicAdjunctResult.qualifyingProgram,
+    });
+
+    // ── Derive trigger status from routing ────────────────────────────────
+    const triggerStatus = deriveTriggerStatus(chipResult, marketplaceResult);
+
+    // ── Persist trigger record (fail-closed) ──────────────────────────────
+    const [triggerRecord] = await db
+      .insert(crossEnrollmentTriggers)
+      .values({
+        caseId,
+        triggerStatus,
+        triggerSource,
+        percentOfFpl: magiResult.percentOfFPL,
+        chipEligible: chipResult.chipEligible,
+        chipChildCount: chipResult.childrenUnder19,
+        marketplaceEligible: marketplaceResult.marketplaceEligible,
+        magiAnnualCents: magiResult.magiAnnualCents,
+        actorId,
+        actorRole,
+      })
+      .returning();
+
+    logger.info(`${LOG_TAG} evaluation complete`, {
+      caseId,
+      triggerStatus,
+      percentOfFpl: magiResult.percentOfFPL,
+      chipEligible: chipResult.chipEligible,
+      marketplaceEligible: marketplaceResult.marketplaceEligible,
+    });
+
+    // KPI: record cross-enrollment identification automatically so community_navigator_kpis
+    // stays current without requiring explicit POST /api/kpi-tracking/track/cross-enrollment.
+    if (triggerStatus !== 'not_applicable') {
+      const { kpiTrackingService } =
+        await import('../../api/infrastructure/kpiTracking.service');
+      const potentialBenefitAmount =
+        chipResult.chipEligible || marketplaceResult.marketplaceEligible
+          ? Math.round(magiResult.magiAnnualCents / 100)
+          : 0;
+      kpiTrackingService
+        .trackCrossEnrollmentIdentified({
+          navigatorId: actorId,
+          caseId: String(caseId),
+          potentialBenefitAmount,
+        })
+        .catch((err) => {
+          logger.error(
+            `${LOG_TAG} [KPI] trackCrossEnrollmentIdentified failed`,
+            {
+              caseId,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          );
+        });
+    }
+
+    // ── Step 10b: Z3 formal verification (ADR-024 / FR-CROSS-001) ────────────
+    // Three parallel Z3 invocations produce solver_runs proof artifacts for
+    // each program boundary the household crosses (42 CFR § 435.1200):
+    //   1. CROSS_ENROLLMENT — combined routing decision (9 MAGI-derived predicates)
+    //   2. CROSS_ENROLLMENT_CHIP — CHIP boundary (42 U.S.C. § 1397bb)
+    //   3. CROSS_ENROLLMENT_ACA — Marketplace PTC band (26 U.S.C. § 36B)
+    // All three are non-fatal: MissingFormalRulesError fires when no approved
+    // rule has been published for a scope. The routing decision is preserved
+    // regardless of solver outcome.
+    // The CROSS_ENROLLMENT runId is persisted in cross_enrollment_triggers for
+    // the canonical audit query:
+    //   SELECT * FROM solver_runs WHERE id = cross_enrollment_triggers.z3_solver_run_id
+    //
+    // The module is imported ONCE here so all three concurrent Promise.all branches
+    // share the same resolved module reference (avoids parallel dynamic-import races).
+    const z3Module = await import('../../engine/z3/z3Solver.service').catch(
+      () => null,
+    );
+    const z3Svc = z3Module?.z3SolverService ?? null;
+    const z3MissingRulesError = z3Module?.MissingFormalRulesError ?? null;
+
+    const caseAgencyScopeId = explicitTenantScopeId(caseRow.tenantId);
+    const [
+      z3SolverRunId,
+      z3ChipSolverRunId,
+      z3AcaSolverRunId,
+      z3WicSolverRunId,
+    ] = await Promise.all([
+      verifyCrossEnrollmentRouting(
+        z3Svc,
+        z3MissingRulesError as (new (msg?: string) => Error) | null,
+        caseId,
+        jurisdictionCode,
+        caseAgencyScopeId,
+        {
+          percentOfFPL: magiResult.percentOfFPL,
+          magiAnnualCents: magiResult.magiAnnualCents,
+          householdSize,
+          childrenUnder19: chipResult.childrenUnder19,
+          chipEligible: chipResult.chipEligible,
+          marketplaceEligible: marketplaceResult.marketplaceEligible,
+        },
+      ),
+      verifyChipBoundary(z3Svc, caseId, jurisdictionCode, caseAgencyScopeId, {
+        percentOfFPL: magiResult.percentOfFPL,
+        childrenUnder19: chipResult.childrenUnder19,
+        chipEligible: chipResult.chipEligible,
+      }),
+      verifyMarketplaceBoundary(
+        z3Svc,
+        caseId,
+        jurisdictionCode,
+        caseAgencyScopeId,
+        {
+          percentOfFPL: magiResult.percentOfFPL,
+          marketplaceEligible: marketplaceResult.marketplaceEligible,
+        },
+      ),
+      // WIC adjunct boundary proof — only invoke solver when adjunct is eligible,
+      // since a null-result (no qualifying enrollment) still has an audit trail
+      // via the CROSS_ENROLLMENT combined record.
+      verifyWicAdjunctBoundary(
+        z3Svc,
+        caseId,
+        jurisdictionCode,
+        caseAgencyScopeId,
+        {
+          wicAdjunctEligible: wicAdjunctResult.wicAdjunctEligible,
+          qualifyingProgram: wicAdjunctResult.qualifyingProgram,
+        },
+      ),
+    ]);
+
+    // Persist all four Z3 solver run IDs into the trigger record so each
+    // boundary's proof artifact is queryable via a single JOIN on solver_runs:
+    //   SELECT sr.* FROM solver_runs sr
+    //   JOIN cross_enrollment_triggers ct ON ct.z3_solver_run_id = sr.id
+    //   WHERE ct.case_id = $caseId
+    // Per-boundary IDs (CHIP/ACA/WIC) enable auditors to locate program-specific
+    // proof artifacts without scanning the full solver_runs table.
+    const z3RunIdUpdate: Partial<
+      Pick<
+        typeof crossEnrollmentTriggers.$inferInsert,
+        | 'z3SolverRunId'
+        | 'z3ChipSolverRunId'
+        | 'z3AcaSolverRunId'
+        | 'z3WicSolverRunId'
+      >
+    > = {};
+    if (z3SolverRunId) z3RunIdUpdate.z3SolverRunId = z3SolverRunId;
+    if (z3ChipSolverRunId) z3RunIdUpdate.z3ChipSolverRunId = z3ChipSolverRunId;
+    if (z3AcaSolverRunId) z3RunIdUpdate.z3AcaSolverRunId = z3AcaSolverRunId;
+    if (z3WicSolverRunId) z3RunIdUpdate.z3WicSolverRunId = z3WicSolverRunId;
+
+    if (Object.keys(z3RunIdUpdate).length > 0) {
+      await db
+        .update(crossEnrollmentTriggers)
+        .set(z3RunIdUpdate)
+        .where(eq(crossEnrollmentTriggers.id, triggerRecord.id));
+    }
+
+    // ── EITC non-filer detection — 26 USC § 32; 7 CFR 273.2(j) ──────────────
+    // Only runs on recertification. Uses parseMagiHousehold() compositions as
+    // the authoritative non-filer signal per 42 CFR § 435.603(f): if no member
+    // has householdType === 'tax_filer' in the composition analysis, the household
+    // has no tax-filing member and is a non-filer candidate. This avoids relying
+    // on the nullable filingStatus column on householdProfiles (coarser signal).
+    const isNonFilerSignal = !householdResult.compositions.some(
+      (c) => c.householdType === 'tax_filer',
+    );
+    if (triggerSource === 'recertification' && isNonFilerSignal) {
+      const dependentCount = magiMembers.filter((m) => m.isDependent).length;
+      const seIncomeCents = profileRow?.selfEmploymentIncome ?? 0;
+      const caseTenantId = explicitTenantScopeId(caseRow.tenantId);
+      try {
+        if (!caseTenantId) {
+          logger.warn(
+            `${LOG_TAG} [EITC] Tenant context missing; screening skipped`,
+            {
+              caseId,
+            },
+          );
+        } else {
+          const { profilingService: _ps } =
+            await import('../../quality-control/prediction/ml/proactiveProfiling.service');
+          await _ps.screenCaseForEitc(
+            caseId,
+            caseTenantId,
+            adjustedGrossIncomeCents,
+            dependentCount,
+            seIncomeCents,
+            caseRow.assignedEligibilityWorkerId ?? actorId,
+          );
+        }
+      } catch (err) {
+        logger.warn(`${LOG_TAG} [EITC] screenCaseForEitc failed (non-fatal)`, {
+          caseId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    return {
+      caseId,
+      magiResult,
+      chipResult,
+      marketplaceResult,
+      wicAdjunctResult,
+      triggerStatus,
+      triggerRecordId: triggerRecord.id,
+      triggerRecord,
+      citation:
+        '42 CFR § 435.1200 (no wrong door); ' +
+        '45 CFR § 155.302(b) (Exchange referral); ' +
+        '42 U.S.C. § 18083 (streamlined enrollment)',
+    };
+  }
+
+  /**
+   * Retrieve all trigger evaluation records for a case, newest first.
+   */
+  async getTriggerRecordsForCase(
+    caseId: number,
+  ): Promise<(typeof crossEnrollmentTriggers.$inferSelect)[]> {
+    return db
+      .select()
+      .from(crossEnrollmentTriggers)
+      .where(eq(crossEnrollmentTriggers.caseId, caseId))
+      .orderBy(desc(crossEnrollmentTriggers.createdAt));
+  }
+}
+
+export const crossEnrollmentTriggerService =
+  new CrossEnrollmentTriggerService();
+
+/**
+ * Top-level exported function — triggerCrossEnrollmentEvaluation.
+ * Delegates to crossEnrollmentTriggerService; exported for direct import
+ * patterns and to satisfy the module export contract for this service.
+ */
+export const triggerCrossEnrollmentEvaluation =
+  crossEnrollmentTriggerService.triggerCrossEnrollmentEvaluation.bind(
+    crossEnrollmentTriggerService,
+  );
+
+/**
+ * Top-level exported function — getTriggerRecordsForCase.
+ * Delegates to crossEnrollmentTriggerService; exported for direct import patterns.
+ */
+export const getTriggerRecordsForCase =
+  crossEnrollmentTriggerService.getTriggerRecordsForCase.bind(
+    crossEnrollmentTriggerService,
+  );
+
+// ── Z3 formal verification helper (ADR-024 / FR-CROSS-001) ────────────────────
+
+/**
+ * Facts derived from the MAGI evaluation that are encoded as Z3 assertions
+ * for the CROSS_ENROLLMENT formal verification step.
+ */
+interface CrossEnrollmentRoutingFacts {
+  percentOfFPL: number;
+  magiAnnualCents: number;
+  householdSize: number;
+  childrenUnder19: number;
+  chipEligible: boolean;
+  marketplaceEligible: boolean;
+}
+
+/**
+ * Build in-memory Z3 assertions for the CROSS_ENROLLMENT program code.
+ *
+ * These are minimal objects satisfying the shape consumed by
+ * z3SolverService.verifyCaseEligibility (only `predicateName` and
+ * `z3Assertion` are read by the solver's buildZ3Program method).
+ * No DB write is performed here; the solver persists the solver_runs record
+ * internally when it runs.
+ *
+ * Predicate→statute mapping:
+ *   PercentOfFpl         — 42 CFR § 435.603  (MAGI FPL percentage)
+ *   MagiAnnualCents      — 42 CFR § 435.603  (MAGI annual income in cents)
+ *   HouseholdSize        — 42 CFR § 435.603(f) (adjusted household size)
+ *   ChildrenUnder19      — 42 U.S.C. § 1397bb  (CHIP child count)
+ *   ChipFplThresholdPct  — 42 U.S.C. § 1397bb  (200% FPL federal floor)
+ *   MarketplaceMinPct    — 26 U.S.C. § 36B     (138% PTC band lower bound)
+ *   MarketplaceMaxPct    — 26 U.S.C. § 36B     (400% PTC band upper bound)
+ *   ChipEligible         — 42 U.S.C. § 1397bb  (CHIP routing determination)
+ *   MarketplaceEligible  — 26 U.S.C. § 36B     (ACA marketplace routing determination)
+ */
+function buildCrossEnrollmentAssertions(
+  facts: CrossEnrollmentRoutingFacts,
+): { predicateName: string; predicateValue: string; z3Assertion: string }[] {
+  return [
+    {
+      predicateName: 'PercentOfFpl',
+      predicateValue: String(facts.percentOfFPL),
+      z3Assertion: `(= percentOfFpl ${facts.percentOfFPL})`,
+    },
+    {
+      predicateName: 'MagiAnnualCents',
+      predicateValue: String(facts.magiAnnualCents),
+      z3Assertion: `(= magiAnnualCents ${facts.magiAnnualCents})`,
+    },
+    {
+      predicateName: 'HouseholdSize',
+      predicateValue: String(facts.householdSize),
+      z3Assertion: `(= householdSize ${facts.householdSize})`,
+    },
+    {
+      predicateName: 'ChildrenUnder19',
+      predicateValue: String(facts.childrenUnder19),
+      z3Assertion: `(= childrenUnder19 ${facts.childrenUnder19})`,
+    },
+    {
+      predicateName: 'ChipFplThresholdPct',
+      predicateValue: String(CHIP_FPL_THRESHOLD_PCT),
+      z3Assertion: `(= chipFplThresholdPct ${CHIP_FPL_THRESHOLD_PCT})`,
+    },
+    {
+      predicateName: 'MarketplaceMinPct',
+      predicateValue: String(MARKETPLACE_MIN_PCT_EXCLUSIVE),
+      z3Assertion: `(= marketplaceMinPct ${MARKETPLACE_MIN_PCT_EXCLUSIVE})`,
+    },
+    {
+      predicateName: 'MarketplaceMaxPct',
+      predicateValue: String(MARKETPLACE_MAX_PCT_INCLUSIVE),
+      z3Assertion: `(= marketplaceMaxPct ${MARKETPLACE_MAX_PCT_INCLUSIVE})`,
+    },
+    {
+      predicateName: 'ChipEligible',
+      predicateValue: String(facts.chipEligible),
+      z3Assertion: `(= chipEligible ${facts.chipEligible ? 'true' : 'false'})`,
+    },
+    {
+      predicateName: 'MarketplaceEligible',
+      predicateValue: String(facts.marketplaceEligible),
+      z3Assertion: `(= marketplaceEligible ${facts.marketplaceEligible ? 'true' : 'false'})`,
+    },
+  ];
+}
+
+/**
+ * Invoke the Z3 SMT solver to produce a formal proof trail for the
+ * cross-enrollment routing decision (ADR-024 / FR-CROSS-001).
+ *
+ * Contract:
+ *   - Always resolves (never throws) — the routing decision is preserved
+ *     regardless of solver outcome.
+ *   - On success: a solver_runs row is persisted by z3SolverService.
+ *     Retrieve it via: SELECT * FROM solver_runs WHERE program_code =
+ *     'CROSS_ENROLLMENT' AND case_id = $caseId ORDER BY created_at DESC.
+ *   - On MissingFormalRulesError: logs WARN and returns until an approved
+ *     CROSS_ENROLLMENT rule is published.
+ *   - On any other error: logs WARN and returns non-fatally.
+ *
+ * @param caseId    — numeric case PK (converted to string for solver API)
+ * @param jurisdictionCode — two-letter state code or 'US' for federal baseline
+ * @param facts     — MAGI-derived routing facts to encode as assertions
+ */
+async function verifyCrossEnrollmentRouting(
+  z3SolverService: Z3SolverSvc | null,
+  MissingFormalRulesErrorClass: (new (msg?: string) => Error) | null,
+  caseId: number,
+  jurisdictionCode: string,
+  agencyScopeId: string | undefined,
+  facts: CrossEnrollmentRoutingFacts,
+): Promise<string | null> {
+  try {
+    if (!z3SolverService) return null;
+    if (!agencyScopeId) {
+      // The case has no agency; never fall back to the signed-in user's.
+      logger.warn(`${LOG_TAG} [Z3] Case has no agency; proof skipped`, {
+        caseId,
+      });
+      return null;
+    }
+
+    const preBuiltAssertions = buildCrossEnrollmentAssertions(
+      facts,
+    ) as Parameters<typeof z3SolverService.verifyCaseEligibility>[3];
+
+    const solverResult = await z3SolverService.verifyCaseEligibility(
+      String(caseId),
+      jurisdictionCode as SolverJurisdictionCode,
+      'CROSS_ENROLLMENT',
+      preBuiltAssertions,
+      { tenantId: agencyScopeId },
+    );
+    if (solverResult.result === 'ERROR') {
+      logger.warn(
+        `${LOG_TAG} [Z3] Cross-enrollment routing proof did not run`,
+        {
+          caseId,
+          jurisdictionCode,
+          reason: solverResult.errorReason,
+        },
+      );
+      return null;
+    }
+
+    logger.info(`${LOG_TAG} [Z3] Cross-enrollment routing formally verified`, {
+      caseId,
+      jurisdictionCode,
+      solverRunId: solverResult.runId,
+      result: solverResult.result,
+      status: solverResult.status,
+      violationCount: solverResult.violations.length,
+      ruleBasedFallback: solverResult.ruleBasedFallback,
+      citation: 'ADR-024; FR-CROSS-001; 42 CFR § 435.1200',
+    });
+
+    return solverResult.runId;
+  } catch (err) {
+    if (
+      MissingFormalRulesErrorClass &&
+      err instanceof MissingFormalRulesErrorClass
+    ) {
+      logger.warn(
+        `${LOG_TAG} [Z3] No approved CROSS_ENROLLMENT Rules-as-Code record is published — proof trail unavailable. ` +
+          `Resolve policy content through the reviewed publication process. ` +
+          `Routing decision is preserved (ADR-024 § Error handling).`,
+        { caseId, jurisdictionCode },
+      );
+    } else {
+      logger.warn(
+        `${LOG_TAG} [Z3] Cross-enrollment Z3 verification failed (non-fatal)`,
+        {
+          caseId,
+          jurisdictionCode,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+    }
+    return null;
+  }
+}
+
+// ── CHIP program boundary Z3 verification (ADR-024 / FR-CROSS-001) ────────────
+
+/** Facts specific to the CHIP program boundary check. */
+interface ChipBoundaryFacts {
+  percentOfFPL: number;
+  childrenUnder19: number;
+  chipEligible: boolean;
+}
+
+/**
+ * Invoke Z3 for the CHIP program boundary crossing (42 U.S.C. § 1397bb).
+ *
+ * Emits a solver_runs record with programCode='CROSS_ENROLLMENT_CHIP' so
+ * auditors can query the CHIP-specific proof trail separately from the
+ * combined CROSS_ENROLLMENT record.
+ *
+ * Non-fatal: returns null when CROSS_ENROLLMENT_CHIP axioms are not seeded.
+ *
+ * @returns The solver_runs.id (trace_id) or null when skipped.
+ */
+async function verifyChipBoundary(
+  z3SolverService: Z3SolverSvc | null,
+  caseId: number,
+  jurisdictionCode: string,
+  agencyScopeId: string | undefined,
+  facts: ChipBoundaryFacts,
+): Promise<string | null> {
+  try {
+    if (!z3SolverService) return null;
+    if (!agencyScopeId) {
+      // The case has no agency; never fall back to the signed-in user's.
+      logger.warn(`${LOG_TAG} [Z3] Case has no agency; proof skipped`, {
+        caseId,
+      });
+      return null;
+    }
+
+    const preBuiltAssertions = [
+      {
+        predicateName: 'PercentOfFpl',
+        predicateValue: String(facts.percentOfFPL),
+        z3Assertion: `(= percentOfFpl ${facts.percentOfFPL})`,
+      },
+      {
+        predicateName: 'ChildrenUnder19',
+        predicateValue: String(facts.childrenUnder19),
+        z3Assertion: `(= childrenUnder19 ${facts.childrenUnder19})`,
+      },
+      {
+        predicateName: 'ChipFplThresholdPct',
+        predicateValue: String(CHIP_FPL_THRESHOLD_PCT),
+        z3Assertion: `(= chipFplThresholdPct ${CHIP_FPL_THRESHOLD_PCT})`,
+      },
+      {
+        predicateName: 'ChipEligible',
+        predicateValue: String(facts.chipEligible),
+        z3Assertion: `(= chipEligible ${facts.chipEligible ? 'true' : 'false'})`,
+      },
+    ] as Parameters<typeof z3SolverService.verifyCaseEligibility>[3];
+
+    const solverResult = await z3SolverService.verifyCaseEligibility(
+      String(caseId),
+      jurisdictionCode as SolverJurisdictionCode,
+      'CROSS_ENROLLMENT_CHIP',
+      preBuiltAssertions,
+      { tenantId: agencyScopeId },
+    );
+    if (solverResult.result === 'ERROR') {
+      logger.warn(`${LOG_TAG} [Z3] CHIP program boundary proof did not run`, {
+        caseId,
+        jurisdictionCode,
+        reason: solverResult.errorReason,
+      });
+      return null;
+    }
+
+    logger.info(`${LOG_TAG} [Z3] CHIP program boundary formally verified`, {
+      caseId,
+      jurisdictionCode,
+      solverRunId: solverResult.runId,
+      result: solverResult.result,
+      citation: 'ADR-024; FR-CROSS-001; 42 U.S.C. § 1397bb',
+    });
+
+    return solverResult.runId;
+  } catch (err) {
+    logger.warn(
+      `${LOG_TAG} [Z3] CHIP boundary verification skipped (non-fatal)`,
+      {
+        caseId,
+        jurisdictionCode,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return null;
+  }
+}
+
+// ── ACA Marketplace boundary Z3 verification (ADR-024 / FR-CROSS-001) ─────────
+
+/** Facts specific to the ACA marketplace PTC band boundary check. */
+interface MarketplaceBoundaryFacts {
+  percentOfFPL: number;
+  marketplaceEligible: boolean;
+}
+
+/**
+ * Invoke Z3 for the ACA marketplace program boundary crossing (26 U.S.C. § 36B).
+ *
+ * Emits a solver_runs record with programCode='CROSS_ENROLLMENT_ACA' so
+ * auditors can query the marketplace-specific proof trail separately from
+ * the combined CROSS_ENROLLMENT record.
+ *
+ * Non-fatal: returns null when CROSS_ENROLLMENT_ACA axioms are not seeded.
+ *
+ * @returns The solver_runs.id (trace_id) or null when skipped.
+ */
+async function verifyMarketplaceBoundary(
+  z3SolverService: Z3SolverSvc | null,
+  caseId: number,
+  jurisdictionCode: string,
+  agencyScopeId: string | undefined,
+  facts: MarketplaceBoundaryFacts,
+): Promise<string | null> {
+  try {
+    if (!z3SolverService) return null;
+    if (!agencyScopeId) {
+      // The case has no agency; never fall back to the signed-in user's.
+      logger.warn(`${LOG_TAG} [Z3] Case has no agency; proof skipped`, {
+        caseId,
+      });
+      return null;
+    }
+
+    const preBuiltAssertions = [
+      {
+        predicateName: 'PercentOfFpl',
+        predicateValue: String(facts.percentOfFPL),
+        z3Assertion: `(= percentOfFpl ${facts.percentOfFPL})`,
+      },
+      {
+        predicateName: 'MarketplaceMinPct',
+        predicateValue: String(MARKETPLACE_MIN_PCT_EXCLUSIVE),
+        z3Assertion: `(= marketplaceMinPct ${MARKETPLACE_MIN_PCT_EXCLUSIVE})`,
+      },
+      {
+        predicateName: 'MarketplaceMaxPct',
+        predicateValue: String(MARKETPLACE_MAX_PCT_INCLUSIVE),
+        z3Assertion: `(= marketplaceMaxPct ${MARKETPLACE_MAX_PCT_INCLUSIVE})`,
+      },
+      {
+        predicateName: 'MarketplaceEligible',
+        predicateValue: String(facts.marketplaceEligible),
+        z3Assertion: `(= marketplaceEligible ${facts.marketplaceEligible ? 'true' : 'false'})`,
+      },
+    ] as Parameters<typeof z3SolverService.verifyCaseEligibility>[3];
+
+    const solverResult = await z3SolverService.verifyCaseEligibility(
+      String(caseId),
+      jurisdictionCode as SolverJurisdictionCode,
+      'CROSS_ENROLLMENT_ACA',
+      preBuiltAssertions,
+      { tenantId: agencyScopeId },
+    );
+    if (solverResult.result === 'ERROR') {
+      logger.warn(
+        `${LOG_TAG} [Z3] ACA Marketplace boundary proof did not run`,
+        {
+          caseId,
+          jurisdictionCode,
+          reason: solverResult.errorReason,
+        },
+      );
+      return null;
+    }
+
+    logger.info(`${LOG_TAG} [Z3] ACA Marketplace boundary formally verified`, {
+      caseId,
+      jurisdictionCode,
+      solverRunId: solverResult.runId,
+      result: solverResult.result,
+      citation: 'ADR-024; FR-CROSS-001; 26 U.S.C. § 36B',
+    });
+
+    return solverResult.runId;
+  } catch (err) {
+    logger.warn(
+      `${LOG_TAG} [Z3] ACA Marketplace boundary verification skipped (non-fatal)`,
+      {
+        caseId,
+        jurisdictionCode,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return null;
+  }
+}
+
+// ── WIC adjunct boundary Z3 verification (ADR-024 / FR-CROSS-001) ─────────────
+
+/** Facts specific to the WIC adjunct income bypass check. */
+interface WicAdjunctBoundaryFacts {
+  wicAdjunctEligible: boolean;
+  qualifyingProgram: 'SNAP' | 'TANF' | 'MEDICAID' | null;
+}
+
+/**
+ * Invoke Z3 for the WIC adjunct income bypass boundary (7 CFR 246.7(d)(2)(vi)(A)(1)-(3)).
+ *
+ * Emits a solver_runs record with programCode='CROSS_ENROLLMENT_WIC' so
+ * auditors can query the WIC adjunct proof trail separately from the combined
+ * CROSS_ENROLLMENT record. Provides mandatory 42 CFR § 435.1200 audit evidence
+ * for each WIC adjunct determination.
+ *
+ * Non-fatal: returns null when no approved CROSS_ENROLLMENT_WIC rule is
+ * published. Candidate source content does not become runtime authority until
+ * it passes the reviewed Rules-as-Code publication process.
+ *
+ * @returns The solver_runs.id (trace_id) or null when skipped.
+ */
+async function verifyWicAdjunctBoundary(
+  z3SolverService: Z3SolverSvc | null,
+  caseId: number,
+  jurisdictionCode: string,
+  agencyScopeId: string | undefined,
+  facts: WicAdjunctBoundaryFacts,
+): Promise<string | null> {
+  try {
+    if (!z3SolverService) return null;
+    if (!agencyScopeId) {
+      // The case has no agency; never fall back to the signed-in user's.
+      logger.warn(`${LOG_TAG} [Z3] Case has no agency; proof skipped`, {
+        caseId,
+      });
+      return null;
+    }
+
+    const preBuiltAssertions = [
+      {
+        predicateName: 'WicAdjunctEligible',
+        predicateValue: String(facts.wicAdjunctEligible),
+        z3Assertion: `(= wic_adjunct_ok ${facts.wicAdjunctEligible ? 'true' : 'false'})`,
+      },
+      {
+        predicateName: 'ReceivesSnap',
+        predicateValue: String(facts.qualifyingProgram === 'SNAP'),
+        z3Assertion: `(= receives_snap ${facts.qualifyingProgram === 'SNAP' ? 'true' : 'false'})`,
+      },
+      {
+        predicateName: 'ReceivesTanf',
+        predicateValue: String(facts.qualifyingProgram === 'TANF'),
+        z3Assertion: `(= receives_tanf ${facts.qualifyingProgram === 'TANF' ? 'true' : 'false'})`,
+      },
+      {
+        predicateName: 'ReceivesMedicaid',
+        predicateValue: String(facts.qualifyingProgram === 'MEDICAID'),
+        z3Assertion: `(= receives_medicaid ${facts.qualifyingProgram === 'MEDICAID' ? 'true' : 'false'})`,
+      },
+    ] as Parameters<typeof z3SolverService.verifyCaseEligibility>[3];
+
+    const solverResult = await z3SolverService.verifyCaseEligibility(
+      String(caseId),
+      jurisdictionCode as SolverJurisdictionCode,
+      'CROSS_ENROLLMENT_WIC',
+      preBuiltAssertions,
+      { tenantId: agencyScopeId },
+    );
+    if (solverResult.result === 'ERROR') {
+      logger.warn(`${LOG_TAG} [Z3] WIC adjunct boundary proof did not run`, {
+        caseId,
+        jurisdictionCode,
+        reason: solverResult.errorReason,
+      });
+      return null;
+    }
+
+    logger.info(`${LOG_TAG} [Z3] WIC adjunct boundary formally verified`, {
+      caseId,
+      jurisdictionCode,
+      solverRunId: solverResult.runId,
+      result: solverResult.result,
+      wicAdjunctEligible: facts.wicAdjunctEligible,
+      qualifyingProgram: facts.qualifyingProgram,
+      citation: 'ADR-024; 7 CFR 246.7(d)(2)(vi)(A)(1)-(3); 42 CFR § 435.1200',
+    });
+
+    return solverResult.runId;
+  } catch (err) {
+    logger.warn(
+      `${LOG_TAG} [Z3] WIC adjunct boundary verification skipped (non-fatal)`,
+      {
+        caseId,
+        jurisdictionCode,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return null;
+  }
+}
+
+/**
+ * triggerSEBTScreen — Auto-screen for Summer EBT eligibility when SNAP or WIC is approved.
+ *
+ * Legal basis: 42 CFR § 435.1200 (no wrong door); Pub. L. 117-328 § 502(c) (Summer EBT).
+ * Called from the SNAP/WIC approval workflow to check if school-age children in the
+ * household qualify for Summer EBT benefits.
+ *
+ * Jurisdiction guard (42 U.S.C. § 1762; Pub. L. 117-328 § 502(c)):
+ *   Summer EBT is an opt-in program. Only the 37 confirmed participant jurisdictions
+ *   have active rows in sebt_program_limits (see .agents/memory/sebt-jurisdiction-participant-list.md).
+ *   If the jurisdiction has no active sebt_program_limits row, this function returns
+ *   sebtScreened=false without writing a cross_enrollment_triggers row — preventing
+ *   phantom pending triggers from appearing in non-participating state dashboards.
+ *   Philadelphia (PHL) cases are administered under Pennsylvania's Summer EBT program
+ *   and are normalised to 'pa' before the lookup (same logic as isSebtParticipatingJurisdiction
+ *   in crossEnrollmentEngine.service.ts). The federal 'US' row is a rate-lookup fallback,
+ *   not a participation signal, and is excluded from the check.
+ *
+ * Persists a cross_enrollment_triggers row with triggerSource='manual' and
+ * triggerStatus='pending' so the SEBT screen is auditable and surfaced in the
+ * navigator dashboard. MAGI fields are set to 0 (not applicable for categorical screens).
+ *
+ * @param caseId        — numeric case PK
+ * @param sourceProgram — the approved program that triggered the screen ('SNAP' | 'WIC' | 'TANF' | 'MEDICAID')
+ * @param childrenCount — number of children in the household
+ * @param actorId       — user or system actor that approved the source program
+ * @param jurisdictionCode     — jurisdiction code for the case (e.g. 'PA', 'MD', 'PHL');
+ *                        required so that non-participating jurisdictions are always
+ *                        checked — omitting it is a compile-time error. Pass 'US' to
+ *                        skip the participation check for federal-level cases.
+ */
+export async function triggerSEBTScreen(
+  caseId: number,
+  sourceProgram: 'SNAP' | 'WIC' | 'TANF' | 'MEDICAID',
+  childrenCount: number,
+  actorId: string,
+  jurisdictionCode: string,
+): Promise<{
+  sebtScreened: boolean;
+  eligibleChildren: number;
+  message: string;
+  triggerId?: number;
+}> {
+  const eligibleChildren = Math.max(0, childrenCount);
+
+  if (eligibleChildren === 0) {
+    logger.info(
+      `${LOG_TAG} [SEBT] Skipped SEBT screen — no children in household`,
+      {
+        caseId,
+        sourceProgram,
+        childrenCount,
+      },
+    );
+    return {
+      sebtScreened: false,
+      eligibleChildren,
+      message: 'SEBT screen skipped: no children in household',
+    };
+  }
+
+  // ── Jurisdiction participation guard (42 U.S.C. § 1762; Pub. L. 117-328 § 502(c)) ──
+  // Summer EBT is an opt-in program with a specific 37-jurisdiction participant set.
+  // Only write the trigger row if the jurisdiction has an active sebt_program_limits entry.
+  // Without this guard, eligibility workers in non-participating states (e.g. DE, NM, PR) would
+  // see phantom SEBT pending triggers on their dashboards that can never produce a
+  // recommendation, and could manually record invalid categorically_eligible outcomes.
+  const normalised =
+    jurisdictionCode.toUpperCase() === 'PHL'
+      ? 'pa'
+      : jurisdictionCode.toLowerCase();
+  if (normalised !== 'us') {
+    try {
+      const participationRows = await db
+        .select({ id: sebtProgramLimits.id })
+        .from(sebtProgramLimits)
+        .where(
+          and(
+            eq(sebtProgramLimits.tenantId, normalised),
+            eq(sebtProgramLimits.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      if (participationRows.length === 0) {
+        logger.info(
+          `${LOG_TAG} [SEBT] Jurisdiction ${normalised} is not a Summer EBT participant — trigger suppressed`,
+          {
+            caseId,
+            sourceProgram,
+            jurisdictionCode: normalised,
+            citation: '42 U.S.C. § 1762; Pub. L. 117-328 § 502(c)',
+          },
+        );
+        return {
+          sebtScreened: false,
+          eligibleChildren,
+          message: `SEBT screen suppressed: jurisdiction ${normalised} is not a confirmed Summer EBT participant`,
+        };
+      }
+    } catch (err) {
+      logger.warn(
+        `${LOG_TAG} [SEBT] Jurisdiction participation lookup failed — proceeding with trigger (fail-open)`,
+        {
+          caseId,
+          jurisdictionCode: normalised,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+    }
+  }
+
+  logger.info(
+    `${LOG_TAG} [SEBT] Categorical SEBT screen triggered by ${sourceProgram} approval`,
+    {
+      caseId,
+      sourceProgram,
+      eligibleChildren,
+      actorId,
+      jurisdictionCode,
+      citation:
+        'Pub. L. 117-328 § 502(c) — Summer EBT categorical eligibility via SNAP/WIC/TANF/Medicaid',
+    },
+  );
+
+  // Persist a cross_enrollment_triggers record so the SEBT screen is auditable
+  // and the navigator dashboard can surface it as an open enrollment opportunity.
+  // MAGI fields default to 0 — not applicable for categorical SEBT screens.
+  const [triggerRecord] = await db
+    .insert(crossEnrollmentTriggers)
+    .values({
+      caseId,
+      triggerStatus: 'pending',
+      triggerSource: 'manual',
+      percentOfFpl: 0,
+      chipEligible: false,
+      chipChildCount: 0,
+      marketplaceEligible: false,
+      magiAnnualCents: 0,
+      actorId,
+      actorRole: 'system',
+    })
+    .returning({ id: crossEnrollmentTriggers.id });
+
+  return {
+    sebtScreened: true,
+    eligibleChildren,
+    triggerId: triggerRecord?.id,
+    message: `SEBT categorical screen: ${eligibleChildren} child${eligibleChildren !== 1 ? 'ren' : ''} may qualify for Summer EBT via ${sourceProgram} ($${(eligibleChildren * 40).toFixed(2)}/month during June–August)`,
+  };
+}

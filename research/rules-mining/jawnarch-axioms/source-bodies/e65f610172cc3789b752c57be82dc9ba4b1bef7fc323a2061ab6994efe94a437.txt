@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {resolveMedicaidIncomeZ3Parameters} from './medicaidIncomeZ3ParameterBinding';
+
+test('does not bind Pathways to an ordinary Medicaid adult income group', async () => {
+  const rule = {
+    ruleName: 'fr_ga_medicaid_pathways_magi',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 100 federalPovertyLevel)))',
+  };
+  const resolved = await resolveMedicaidIncomeZ3Parameters(
+    [rule], 'ga', '2026-02-01',
+    async () => { throw new Error('Pathways must use its distinct policy key'); },
+  );
+  assert.deepEqual(resolved, [rule]);
+});
+import {hasNumericFplPolicyLiteral} from './unresolvedFplPolicyGuard';
+
+test('Medicaid MAGI Z3 rules use exact coverage-group parameters and case date', async () => {
+  const requests: Array<[string, string, string]> = [];
+  const resolved = await resolveMedicaidIncomeZ3Parameters(
+    [
+      {
+        ruleName: 'PA-MEDICAID-ADULT-MAGI',
+        z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+      },
+      {
+        ruleName: 'PA-MEDICAID-CHILDREN-MAGI',
+        z3Logic: '(assert (<= (* 100 magiIncome) (* 319 federalPovertyLevel)))',
+      },
+      {
+        ruleName: 'PA-MEDICAID-PREGNANT-MAGI',
+        z3Logic: '(assert (<= (* 100 magiIncome) (* 215 federalPovertyLevel)))',
+      },
+    ],
+    'PA',
+    '2025-07-01',
+    async (jurisdictionCode, coverageGroup, asOf) => {
+      requests.push([jurisdictionCode, coverageGroup, asOf.asOfDate]);
+      return {
+        adult: 1.42,
+        children: 3.2,
+        pregnant: 2.2,
+      }[coverageGroup];
+    },
+  );
+
+  assert.deepEqual(requests.sort(), [
+    ['pa', 'adult', '2025-07-01'],
+    ['pa', 'children', '2025-07-01'],
+    ['pa', 'pregnant', '2025-07-01'],
+  ]);
+  assert.deepEqual(
+    resolved.map(rule => rule.z3Logic),
+    [
+      '(assert (<= (* 100 magiIncome) (* 142 federalPovertyLevel)))',
+      '(assert (<= (* 100 magiIncome) (* 320 federalPovertyLevel)))',
+      '(assert (<= (* 100 magiIncome) (* 220 federalPovertyLevel)))',
+    ],
+  );
+});
+
+test('Medicaid Z3 rules reject a missing policy parameter', async () => {
+  await assert.rejects(
+    resolveMedicaidIncomeZ3Parameters(
+      [
+        {
+          ruleName: 'PA-MEDICAID-ADULT-MAGI',
+          z3Logic:
+            '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+        },
+      ],
+      'PA',
+      '2025-07-01',
+      async () => Number.NaN,
+    ),
+  );
+});
+
+test('Medicaid binds every matching clause without exempting unrelated clauses', async () => {
+  const [resolved] = await resolveMedicaidIncomeZ3Parameters(
+    [{
+      ruleName: 'medicaid_adult_magi',
+      jurisdictionCode: 'PA',
+      z3Logic: [
+        '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+        '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+        '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+      ].join('\n'),
+    }],
+    'md',
+    '2026-10-01',
+    async jurisdiction => {
+      assert.equal(jurisdiction, 'pa');
+      return 1.42;
+    },
+  );
+  assert.equal(resolved?.resolvedFplPolicyExpressions?.length, 2);
+  assert.equal(
+    resolved?.z3Logic?.split('(* 142 federalPovertyLevel)').length,
+    3,
+  );
+  assert.equal(hasNumericFplPolicyLiteral(resolved!), true);
+});

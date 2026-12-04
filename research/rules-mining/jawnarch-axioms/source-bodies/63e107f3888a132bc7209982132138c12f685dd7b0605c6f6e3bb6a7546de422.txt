@@ -1,0 +1,354 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test';
+import pg from 'pg';
+
+// startup-boundary-suite: disposable-postgresql
+const { Pool } = pg;
+type Cluster = {
+  root: string;
+  dataDirectory: string;
+  socketDirectory: string;
+  port: number;
+};
+
+let cluster: Cluster | undefined;
+let adminPool: pg.Pool | undefined;
+let runtimePool: pg.Pool | undefined;
+
+function binary(name: string): string {
+  return execFileSync('sh', ['-c', `command -v ${name}`], {
+    encoding: 'utf8',
+  }).trim();
+}
+
+function consolidatedMigrationBody(tag: string): string {
+  const baselinePath = fileURLToPath(
+    new URL('../../../migrations/0000_jawn_iee_baseline.sql', import.meta.url),
+  );
+  const baseline = readFileSync(baselinePath, 'utf8');
+  const startMarker = `-- BEGIN FORMER MIGRATION ${tag}\n`;
+  const endMarker = `\n-- END FORMER MIGRATION ${tag}`;
+  const start = baseline.indexOf(startMarker);
+  const end = baseline.indexOf(endMarker, start + startMarker.length);
+  if (start < 0 || end < 0) {
+    throw new Error(`missing consolidated migration body: ${tag}`);
+  }
+  return baseline.slice(start + startMarker.length, end);
+}
+
+function run(command: string, args: string[]): void {
+  execFileSync(command, args, { stdio: 'ignore' });
+}
+
+async function freePort(): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (!address || typeof address === 'string') {
+        server.close();
+        reject(new Error('Could not allocate a PostgreSQL port'));
+        return;
+      }
+      server.close((error) => (error ? reject(error) : resolve(address.port)));
+    });
+  });
+}
+
+async function withTenant(
+  client: pg.PoolClient,
+  tenantId: string,
+): Promise<void> {
+  await client.query('SELECT set_config($1, $2, false)', [
+    'app.tenant_id',
+    tenantId,
+  ]);
+}
+
+async function visibleRows(
+  client: pg.PoolClient,
+  tenantId: string,
+): Promise<{ referrals: number; events: number }> {
+  await withTenant(client, tenantId);
+  const referrals = await client.query(
+    `SELECT count(*)::int AS count
+       FROM jawn_iee.vita_benefit_referrals`,
+  );
+  const events = await client.query(
+    `SELECT count(*)::int AS count
+       FROM jawn_iee.vita_benefit_referral_events`,
+  );
+  return {
+    referrals: referrals.rows[0].count,
+    events: events.rows[0].count,
+  };
+}
+
+before(async () => {
+  const root = mkdtempSync(join(tmpdir(), 'jawn-iee-vita-referral-'));
+  const dataDirectory = join(root, 'data');
+  const socketDirectory = join(root, 'socket');
+  mkdirSync(socketDirectory);
+  const port = await freePort();
+  cluster = { root, dataDirectory, socketDirectory, port };
+  run(binary('initdb'), ['-D', dataDirectory, '-A', 'trust', '--no-locale']);
+  run(binary('pg_ctl'), [
+    '-D',
+    dataDirectory,
+    '-o',
+    `-k ${socketDirectory} -p ${port}`,
+    '-l',
+    join(root, 'postgres.log'),
+    '-w',
+    'start',
+  ]);
+
+  const adminUrl = `postgresql://${process.env.USER ?? 'runner'}@127.0.0.1:${port}/postgres`;
+  adminPool = new Pool({ connectionString: adminUrl });
+  await adminPool.query(`
+    CREATE EXTENSION IF NOT EXISTS pgcrypto;
+    CREATE ROLE jawn_iee_migrations NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+    CREATE ROLE jawn_iee_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE;
+    CREATE ROLE jawn_lifecycle_invoker NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE NOREPLICATION;
+    GRANT jawn_lifecycle_invoker TO jawn_iee_runtime WITH INHERIT FALSE, SET TRUE;
+    CREATE SCHEMA jawn_iee AUTHORIZATION jawn_iee_migrations;
+    REVOKE ALL ON SCHEMA jawn_iee FROM PUBLIC;
+    GRANT USAGE ON SCHEMA jawn_iee TO jawn_iee_runtime;
+  `);
+
+  const migrationClient = await adminPool.connect();
+  try {
+    await migrationClient.query('BEGIN');
+    await migrationClient.query('SET LOCAL ROLE jawn_iee_migrations');
+    await migrationClient.query(
+      consolidatedMigrationBody('0011_vita_benefit_referrals.sql'),
+    );
+    await migrationClient.query('COMMIT');
+  } catch (error) {
+    await migrationClient.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    migrationClient.release();
+  }
+  await adminPool.query(`
+    INSERT INTO jawn_iee.vita_benefit_referrals
+      (tenant_id, referral_id, payload_digest, status)
+    VALUES ('tenant-b', 'seed-b', repeat('b', 64), 'processing');
+  `);
+
+  const runtimeUrl = new URL(adminUrl);
+  runtimeUrl.username = 'jawn_iee_runtime';
+  runtimePool = new Pool({
+    connectionString: runtimeUrl.toString(),
+    options: '-c search_path=jawn_iee,pg_catalog -c app.product_id=jawn_iee',
+  });
+});
+
+after(async () => {
+  await runtimePool?.end();
+  await adminPool?.end();
+  if (cluster) {
+    try {
+      run(binary('pg_ctl'), [
+        '-D',
+        cluster.dataDirectory,
+        '-m',
+        'fast',
+        '-w',
+        'stop',
+      ]);
+    } finally {
+      rmSync(cluster.root, { recursive: true, force: true });
+    }
+  }
+});
+
+test('installs migration and enforces runtime tenant RLS for both tables', async () => {
+  assert.ok(runtimePool);
+  const client = await runtimePool.connect();
+  try {
+    const columns = await client.query(`
+      SELECT table_name
+        FROM information_schema.tables
+       WHERE table_schema = 'jawn_iee'
+         AND table_name IN (
+           'vita_benefit_referrals',
+           'vita_benefit_referral_events'
+         )
+       ORDER BY table_name
+    `);
+    assert.deepEqual(
+      columns.rows.map((row) => row.table_name),
+      ['vita_benefit_referral_events', 'vita_benefit_referrals'],
+    );
+    const ownership = await client.query(`
+      SELECT c.relname, c.relforcerowsecurity, r.rolname AS owner
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_roles r ON r.oid = c.relowner
+       WHERE n.nspname = 'jawn_iee'
+         AND c.relname IN (
+           'vita_benefit_referral_events',
+           'vita_benefit_referrals'
+         )
+       ORDER BY c.relname
+    `);
+    assert.deepEqual(ownership.rows, [
+      {
+        relname: 'vita_benefit_referral_events',
+        relforcerowsecurity: true,
+        owner: 'jawn_iee_migrations',
+      },
+      {
+        relname: 'vita_benefit_referrals',
+        relforcerowsecurity: true,
+        owner: 'jawn_iee_migrations',
+      },
+    ]);
+    assert.deepEqual(await visibleRows(client, 'tenant-a'), {
+      referrals: 0,
+      events: 0,
+    });
+    assert.deepEqual(await visibleRows(client, 'tenant-b'), {
+      referrals: 1,
+      events: 0,
+    });
+
+    await withTenant(client, 'tenant-a');
+    await assert.rejects(
+      client.query(`
+        INSERT INTO jawn_iee.vita_benefit_referrals
+          (tenant_id, referral_id, payload_digest, status)
+        VALUES ('tenant-b', 'write-b', repeat('c', 64), 'processing')
+      `),
+      /row-level security/i,
+    );
+    const update = await client.query(`
+      UPDATE jawn_iee.vita_benefit_referrals
+         SET status = 'accepted'
+       WHERE tenant_id = 'tenant-b' AND referral_id = 'seed-b'
+    `);
+    assert.equal(update.rowCount, 0);
+  } finally {
+    client.release();
+  }
+});
+
+test('rolls back referral row and event writes in one PostgreSQL transaction', async () => {
+  assert.ok(runtimePool);
+  const client = await runtimePool.connect();
+  try {
+    await client.query('BEGIN');
+    await withTenant(client, 'tenant-a');
+    await client.query(`
+      INSERT INTO jawn_iee.vita_benefit_referrals
+        (tenant_id, referral_id, payload_digest, status)
+      VALUES ('tenant-a', 'rollback-ref', repeat('d', 64), 'processing')
+    `);
+    await client.query(`
+      INSERT INTO jawn_iee.vita_benefit_referral_events
+        (tenant_id, referral_id, event_type, event_digest)
+      VALUES ('tenant-a', 'rollback-ref', 'accepted', repeat('d', 64))
+    `);
+    await client.query(`
+      UPDATE jawn_iee.vita_benefit_referrals
+         SET status = 'accepted', accepted_response = '{"ok":true}'::jsonb
+       WHERE tenant_id = 'tenant-a' AND referral_id = 'rollback-ref'
+    `);
+    await client.query('ROLLBACK');
+    assert.deepEqual(await visibleRows(client, 'tenant-a'), {
+      referrals: 0,
+      events: 0,
+    });
+  } finally {
+    client.release();
+  }
+});
+
+test('the referral unique key serializes concurrent writes and retains the original digest', async () => {
+  assert.ok(runtimePool);
+  const first = await runtimePool.connect();
+  const second = await runtimePool.connect();
+  try {
+    await first.query('BEGIN');
+    await withTenant(first, 'tenant-a');
+    await first.query(`
+      INSERT INTO jawn_iee.vita_benefit_referrals
+        (tenant_id, referral_id, payload_digest, status)
+      VALUES ('tenant-a', 'concurrent-ref', repeat('e', 64), 'processing')
+      ON CONFLICT (tenant_id, referral_id) DO NOTHING
+    `);
+    const waiting = (async () => {
+      await second.query('BEGIN');
+      await withTenant(second, 'tenant-a');
+      await second.query(`
+        INSERT INTO jawn_iee.vita_benefit_referrals
+          (tenant_id, referral_id, payload_digest, status)
+        VALUES ('tenant-a', 'concurrent-ref', repeat('e', 64), 'processing')
+        ON CONFLICT (tenant_id, referral_id) DO NOTHING
+      `);
+      const locked = await second.query(`
+        SELECT payload_digest, status
+          FROM jawn_iee.vita_benefit_referrals
+         WHERE tenant_id = 'tenant-a' AND referral_id = 'concurrent-ref'
+         FOR UPDATE
+      `);
+      return locked.rows[0];
+    })();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await first.query(`
+      INSERT INTO jawn_iee.vita_benefit_referral_events
+        (tenant_id, referral_id, event_type, event_digest)
+      VALUES ('tenant-a', 'concurrent-ref', 'accepted', repeat('e', 64))
+    `);
+    await first.query(`
+      UPDATE jawn_iee.vita_benefit_referrals
+         SET status = 'accepted', accepted_response = '{"ok":true}'::jsonb
+       WHERE tenant_id = 'tenant-a' AND referral_id = 'concurrent-ref'
+    `);
+    await first.query('COMMIT');
+    assert.deepEqual(await waiting, {
+      payload_digest: 'e'.repeat(64),
+      status: 'accepted',
+    });
+    await second.query('COMMIT');
+
+    const eventCount = await first.query(`
+      SELECT count(*)::int AS count
+        FROM jawn_iee.vita_benefit_referral_events
+       WHERE tenant_id = 'tenant-a'
+         AND referral_id = 'concurrent-ref'
+    `);
+    assert.equal(eventCount.rows[0].count, 1);
+
+    await second.query('BEGIN');
+    await withTenant(second, 'tenant-a');
+    await second.query(`
+      INSERT INTO jawn_iee.vita_benefit_referrals
+        (tenant_id, referral_id, payload_digest, status)
+      VALUES ('tenant-a', 'concurrent-ref', repeat('f', 64), 'processing')
+      ON CONFLICT (tenant_id, referral_id) DO NOTHING
+    `);
+    const conflict = await second.query(`
+      SELECT payload_digest
+        FROM jawn_iee.vita_benefit_referrals
+       WHERE tenant_id = 'tenant-a' AND referral_id = 'concurrent-ref'
+       FOR UPDATE
+    `);
+    assert.notEqual(conflict.rows[0].payload_digest, 'f'.repeat(64));
+    await second.query('ROLLBACK');
+  } finally {
+    await first.query('ROLLBACK').catch(() => undefined);
+    await second.query('ROLLBACK').catch(() => undefined);
+    first.release();
+    second.release();
+  }
+});

@@ -9,8 +9,15 @@
  * Access: the caller opens the Rules workspace; the proposal API enforces `param:propose`.
  * Rule bodies stay as JSON data and are validated by the server. Upload creates proposals only; approval installs them in the database-backed rule store.
  */
-import {useRef, useState, type FormEvent} from 'react';
-import {api} from '@/lib/api';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import {api, ApiError, S} from '@/lib/api';
+import {useStepUp} from '@/lib/hooks';
 import {Banner} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
 import {
@@ -46,6 +53,11 @@ function effectiveStart(record: RuleRecordInput): string {
 
 function identity(record: RuleRecordInput): string | null {
   const effective = record.effective;
+  const origin = record.origin;
+  const sourceVersion =
+    isRecord(origin) && typeof origin.versionSha256 === 'string'
+      ? origin.versionSha256
+      : '';
   if (
     typeof record.id !== 'string' ||
     typeof record.jurisdiction !== 'string' ||
@@ -53,7 +65,41 @@ function identity(record: RuleRecordInput): string | null {
     typeof effective.from !== 'string'
   )
     return null;
-  return `${record.id}|${record.jurisdiction}|${effective.from}`;
+  return `${record.id}|${record.jurisdiction}|${effective.from}|${sourceVersion}`;
+}
+
+interface CapturedAxiomEntry {
+  captureId: string;
+  sourceKey: string;
+  ruleId: string | null;
+  program: string | null;
+  canonicalProgram: string | null;
+  jurisdiction: string | null;
+  canonicalJurisdiction: string | null;
+  title: string | null;
+  contentSha256: string;
+  sourceOccurrenceCount: number;
+  proposal:
+    | {available: true; record: RuleRecordInput}
+    | {available: false; reason: string};
+}
+
+interface CapturedAxiomPage {
+  capture: {
+    branchCount: number;
+    revisionCount: number;
+    totalRules: number;
+    registryRuleVersions: number;
+    workbookRuleVersions: number;
+    linkedVersionGroups: number;
+  };
+  programOptions: string[];
+  jurisdictionOptions: string[];
+  totalMatching: number;
+  offset: number;
+  limit: number;
+  nextOffset: number | null;
+  entries: CapturedAxiomEntry[];
 }
 
 /** Uploads JSON data to the existing rule proposal workflow without activating it. */
@@ -73,13 +119,68 @@ export function RuleBundleImport({
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
   const [busy, setBusy] = useState(false);
+  const [captureOptions, setCaptureOptions] = useState<{
+    programs: string[];
+    jurisdictions: string[];
+    capture: CapturedAxiomPage['capture'];
+  } | null>(null);
+  const [captureProgram, setCaptureProgram] = useState('');
+  const [captureJurisdiction, setCaptureJurisdiction] = useState('');
+  const [captureLoading, setCaptureLoading] = useState(false);
+  const [captureError, setCaptureError] = useState('');
+  const [captureBlocked, setCaptureBlocked] = useState<CapturedAxiomEntry[]>([]);
+  const [captureOffset, setCaptureOffset] = useState(0);
+  const [captureNextOffset, setCaptureNextOffset] = useState<number | null>(
+    null,
+  );
+  const [captureTotal, setCaptureTotal] = useState(0);
+  const stepUp = useStepUp();
+  const canActivate = !!S.me?.softwareOwner?.enabled &&
+    !!S.me.softwareOwner.soloApproval;
+  const [activation, setActivation] = useState<{
+    activated: number;
+    unchanged: number;
+    issues: {sourceKey: string; reason: string}[];
+  } | null>(null);
+
+  const loadCaptureOptions = useCallback(async () => {
+    setCaptureError('');
+    setActivation(null);
+    try {
+      const result = await api<CapturedAxiomPage>(
+        'GET',
+        '/api/rules/inventory/jawnarch/axioms?limit=1',
+      );
+      setCaptureOptions({
+        programs: result.programOptions,
+        jurisdictions: result.jurisdictionOptions,
+        capture: result.capture,
+      });
+    } catch (cause) {
+      setCaptureError(
+        cause instanceof Error
+          ? cause.message
+          : 'The captured policy rules could not be loaded.',
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open && !captureOptions) void loadCaptureOptions();
+  }, [open, captureOptions, loadCaptureOptions]);
 
   const reset = () => {
+    setActivation(null);
     setEntries([]);
     setFileName('');
     setReason('');
     setError('');
     setProgress('');
+    setCaptureBlocked([]);
+    setCaptureOffset(0);
+    setCaptureNextOffset(null);
+    setCaptureTotal(0);
+    setCaptureError('');
     if (fileInput.current) fileInput.current.value = '';
   };
 
@@ -93,6 +194,9 @@ export function RuleBundleImport({
     setError('');
     setEntries([]);
     setFileName('');
+    setCaptureBlocked([]);
+    setCaptureNextOffset(null);
+    setCaptureTotal(0);
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.json')) {
       setError('Choose a JSON rule file.');
@@ -147,6 +251,72 @@ export function RuleBundleImport({
     }
   };
 
+  const loadCapturedPage = async (
+    offset: number,
+    append: boolean,
+  ): Promise<void> => {
+    if (busy || captureLoading) return;
+    setCaptureLoading(true);
+    setCaptureError('');
+    setError('');
+    try {
+      const query = new URLSearchParams({
+        offset: String(offset),
+        limit: String(MAX_RULES),
+      });
+      if (captureProgram) query.set('program', captureProgram);
+      if (captureJurisdiction)
+        query.set('jurisdiction', captureJurisdiction);
+      const page = await api<CapturedAxiomPage>(
+        'GET',
+        `/api/rules/inventory/jawnarch/axioms?${query.toString()}`,
+      );
+      const ready = page.entries
+        .filter(
+          (
+            entry,
+          ): entry is CapturedAxiomEntry & {
+            proposal: {available: true; record: RuleRecordInput};
+          } => entry.proposal.available,
+        )
+        .map(entry => ({record: entry.proposal.record, status: 'ready' as const}));
+      setEntries(current => {
+        const existing = new Set(
+          current.map(entry => identity(entry.record)).filter(Boolean),
+        );
+        const additions: ImportEntry[] = [];
+        for (const entry of ready) {
+          const key = identity(entry.record);
+          if (key && existing.has(key)) continue;
+          if (key) existing.add(key);
+          additions.push(entry);
+        }
+        return append ? [...current, ...additions] : additions;
+      });
+      setCaptureBlocked(page.entries.filter(entry => !entry.proposal.available));
+      setCaptureOffset(offset);
+      setCaptureNextOffset(page.nextOffset);
+      setCaptureTotal(page.totalMatching);
+      setCaptureOptions({
+        programs: page.programOptions,
+        jurisdictions: page.jurisdictionOptions,
+        capture: page.capture,
+      });
+      setFileName(
+        `Captured policy rules · ${captureProgram || 'all programs'}${captureJurisdiction ? ` · ${captureJurisdiction}` : ''} · ${offset + 1}–${offset + page.entries.length}`,
+      );
+      setProgress('');
+    } catch (cause) {
+      setCaptureError(
+        cause instanceof Error
+          ? cause.message
+          : 'The captured rules could not be prepared.',
+      );
+    } finally {
+      setCaptureLoading(false);
+    }
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const pending = entries
@@ -189,6 +359,55 @@ export function RuleBundleImport({
     if (proposedCount) onImported();
   };
 
+  const activateAll = async () => {
+    if (busy || captureLoading || reason.trim().length < 5) return;
+    setBusy(true);
+    setError('');
+    const result = {activated: 0, unchanged: 0, issues: [] as {sourceKey: string; reason: string}[]};
+    setActivation(result);
+    try {
+      let offset: number | null = 0;
+      while (offset !== null) {
+        const page: CapturedAxiomPage = await api(
+          'GET', `/api/rules/inventory/jawnarch/axioms?offset=${offset}&limit=${MAX_RULES}`,
+        );
+        for (let index = 0; index < page.entries.length; index++) {
+          const entry = page.entries[index];
+          setProgress(`Activating captured version ${offset + index + 1} of ${page.totalMatching}`);
+          if (!entry.proposal.available) {
+            result.issues.push({sourceKey: entry.sourceKey, reason: entry.proposal.reason});
+          } else {
+            try {
+              const installed = await stepUp(() => api<{status: 'activated' | 'already_active'}>(
+                'POST', `/api/rule-changes/captured/${entry.captureId}/activate`,
+                {reason: reason.trim()},
+              ));
+              if (installed.status === 'activated') result.activated++;
+              else result.unchanged++;
+            } catch (cause) {
+              if (cause instanceof ApiError && (cause.status === 409 || cause.status === 422)) {
+                result.issues.push({sourceKey: entry.sourceKey, reason: cause.message});
+              } else {
+                // Authentication, server, and transport failures stop the run.
+                throw new Error(
+                  `${entry.sourceKey}: ${cause instanceof Error ? cause.message : 'Activation failed.'}`,
+                );
+              }
+            }
+          }
+          setActivation({...result, issues: [...result.issues]});
+        }
+        offset = page.nextOffset;
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Activation stopped.');
+    } finally {
+      setProgress('');
+      setBusy(false);
+      onImported();
+    }
+  };
+
   const remaining = entries.filter(entry => entry.status !== 'proposed').length;
   const proposed = entries.length - remaining;
 
@@ -224,6 +443,175 @@ export function RuleBundleImport({
             Files are limited to 2 MB and {MAX_RULES} rules. The app checks each
             record with its existing rule validation before it can be approved.
           </p>
+
+          <section
+            aria-labelledby="jawnarch-capture-heading"
+            className="space-y-3 rounded-md border p-3"
+          >
+            <div>
+              <h3 id="jawnarch-capture-heading" className="font-semibold">
+                Captured policy axioms
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {captureOptions
+                  ? `${captureOptions.capture.totalRules} unique rule versions from ${captureOptions.capture.registryRuleVersions} registry and ${captureOptions.capture.workbookRuleVersions} workbook entries, linked across ${captureOptions.capture.linkedVersionGroups} matching versions and ${captureOptions.capture.revisionCount} revisions in ${captureOptions.capture.branchCount} branches.`
+                  : 'Loading the captured source summary…'}{' '}
+                The initial filter includes all programs and jurisdictions.
+                Loading creates proposals only; each still requires the normal
+                review, test, and approval steps.
+              </p>
+            </div>
+            {canActivate && (
+              <div className="space-y-3 rounded-md border p-3">
+                <label htmlFor="captured-activation-reason" className="block text-sm font-medium">
+                  Reason for activating the captured rules
+                </label>
+                <textarea
+                  id="captured-activation-reason"
+                  value={reason}
+                  onChange={event => setReason(event.currentTarget.value)}
+                  disabled={busy || captureLoading}
+                  className="min-h-24 w-full rounded-sm border bg-background p-2"
+                />
+                <p className="text-sm text-muted-foreground">
+                  This action includes every captured program and jurisdiction, regardless of
+                  the filters below. Each usable version goes through the existing proposal
+                  and owner approval checks. Missing source details remain unresolved.
+                  Differing installed rules are never overwritten. Second-factor confirmation
+                  may be required.
+                </p>
+                <Button type="button" disabled={busy || captureLoading || reason.trim().length < 5}
+                  onClick={() => void activateAll()}>
+                  Activate all captured rules
+                </Button>
+                {activation && (
+                  <div role="status" className="space-y-2 text-sm">
+                    <p>
+                      {activation.activated} activated; {activation.unchanged} already active;
+                      {' '}{activation.issues.length} source versions unresolved.
+                    </p>
+                    {!!activation.issues.length && (
+                      <details>
+                        <summary>Unresolved source versions</summary>
+                        <ul className="space-y-2 break-words pl-4">
+                          {activation.issues.map((issue, index) => (
+                            <li key={`${index}-${issue.sourceKey}`}>
+                              <strong>{issue.sourceKey}</strong>: {issue.reason}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {captureOptions && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1 text-sm" htmlFor="jawnarch-program">
+                  <span className="block font-medium">Program</span>
+                  <select
+                    id="jawnarch-program"
+                    value={captureProgram}
+                    onChange={event => setCaptureProgram(event.currentTarget.value)}
+                    disabled={busy || captureLoading}
+                    className="min-h-11 w-full rounded-sm border bg-background px-3"
+                  >
+                    <option value="">All programs</option>
+                    {captureOptions.programs.map(program => (
+                      <option key={program} value={program}>
+                        {program}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label
+                  className="space-y-1 text-sm"
+                  htmlFor="jawnarch-jurisdiction"
+                >
+                  <span className="block font-medium">Jurisdiction</span>
+                  <select
+                    id="jawnarch-jurisdiction"
+                    value={captureJurisdiction}
+                    onChange={event =>
+                      setCaptureJurisdiction(event.currentTarget.value)
+                    }
+                    disabled={busy || captureLoading}
+                    className="min-h-11 w-full rounded-sm border bg-background px-3"
+                  >
+                    <option value="">All jurisdictions</option>
+                    {captureOptions.jurisdictions.map(jurisdiction => (
+                      <option key={jurisdiction} value={jurisdiction}>
+                        {jurisdiction}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+            {captureTotal > 0 && (
+              <p className="text-sm" role="status">
+                Showing source page {captureOffset + 1}–{captureOffset + MAX_RULES}{' '}
+                of {captureTotal} matching records. Unsupported entries remain
+                visible below; they are not silently imported.
+              </p>
+            )}
+            {captureError && (
+              <p role="alert" className="text-sm text-bad">
+                {captureError}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!captureOptions || busy || captureLoading}
+                onClick={() => void loadCapturedPage(0, false)}
+              >
+                {captureLoading ? 'Loading…' : 'Load matching captured rules'}
+              </Button>
+              {captureNextOffset !== null && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy || captureLoading || remaining > 0}
+                  onClick={() =>
+                    void loadCapturedPage(captureNextOffset, true)
+                  }
+                >
+                  Load next source page
+                </Button>
+              )}
+            </div>
+            {captureBlocked.length > 0 && (
+              <details>
+                <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
+                  {captureBlocked.length} record
+                  {captureBlocked.length === 1 ? '' : 's'} on this page need
+                  mapping or source review
+                </summary>
+                <ul className="max-h-48 space-y-2 overflow-y-auto text-xs">
+                  {captureBlocked.map(entry => (
+                    <li
+                      key={entry.captureId}
+                      className="break-words border-t pt-2"
+                    >
+                      <p className="font-medium">
+                        {entry.title ?? entry.ruleId ?? entry.sourceKey}
+                      </p>
+                      <p>
+                        {entry.program ?? 'Program not mapped'} ·{' '}
+                        {entry.jurisdiction ?? 'Jurisdiction not mapped'}
+                      </p>
+                      {!entry.proposal.available && (
+                        <p>{entry.proposal.reason}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
 
           {entries.length > 0 && (
             <>

@@ -1,0 +1,435 @@
+/**
+ * opsSettingsRegistry.data.ts
+ *
+ * Pure data module — no DB, logging, or runtime side-effects.
+ *
+ * WHY THIS EXISTS
+ * ---------------
+ * OPS_SETTINGS_REGISTRY was previously defined inside seedOpsSettings.ts, which
+ * imports the database client and logger at module load time. That made the
+ * registry un-importable from any tool that runs without DATABASE_URL.
+ *
+ * Keeping the pure data here lets seedOpsSettings.ts import the registry and
+ * use it with DB calls, while other callers can import the key list directly.
+ */
+
+export interface OpsSetting {
+  category: string;
+  key: string;
+  displayName: string;
+  description: string;
+  envVar: string;
+  type: 'number' | 'boolean' | 'string';
+  defaultValue: number | boolean | string;
+  audience: 'platform_operator';
+  min?: number;
+  max?: number;
+  options?: string[];
+  displayOrder: number;
+  warnAbove?: number;
+  warnBelow?: number;
+  warnMessage?: string;
+}
+
+export const OPS_SETTINGS_REGISTRY: OpsSetting[] = [
+  {
+    category: 'qc_monitoring',
+    key: 'QC_GUIDE_LARGE_DRIFT_THRESHOLD',
+    displayName: 'QC Guide Large Drift Threshold',
+    description:
+      'Line-count delta above which a QC guide reference is flagged as large drift. Script: scripts/check-qc-guide-refs.ts',
+    envVar: 'QC_GUIDE_LARGE_DRIFT_THRESHOLD',
+    type: 'number',
+    defaultValue: 20,
+    audience: 'platform_operator',
+    min: 1,
+    displayOrder: 10,
+  },
+  {
+    category: 'platform_facts',
+    key: 'PLATFORM_FACTS_DB_TABLE_TOLERANCE',
+    displayName: 'DB Table Count Tolerance',
+    description:
+      'Allowed drift (±N) in the PostgreSQL live table count before platform-facts check fails. Script: scripts/check-platform-facts-freshness.ts',
+    envVar: 'PLATFORM_FACTS_DB_TABLE_TOLERANCE',
+    type: 'number',
+    defaultValue: 5,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 10,
+  },
+  {
+    category: 'platform_facts',
+    key: 'PLATFORM_FACTS_ROUTE_FILE_TOLERANCE',
+    displayName: 'Route File Count Tolerance',
+    description:
+      'Allowed drift (±N) in route file count. Script: scripts/check-platform-facts-freshness.ts',
+    envVar: 'PLATFORM_FACTS_ROUTE_FILE_TOLERANCE',
+    type: 'number',
+    defaultValue: 5,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 20,
+  },
+  {
+    category: 'platform_facts',
+    key: 'PLATFORM_FACTS_USER_ROLE_TOLERANCE',
+    displayName: 'User Role Count Tolerance',
+    description:
+      'Allowed drift (±N) in USER_ROLES array length. Script: scripts/check-platform-facts-freshness.ts',
+    envVar: 'PLATFORM_FACTS_USER_ROLE_TOLERANCE',
+    type: 'number',
+    defaultValue: 2,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 30,
+  },
+  {
+    category: 'platform_facts',
+    key: 'PLATFORM_FACTS_PERMISSION_TOLERANCE',
+    displayName: 'Permission Key Count Tolerance',
+    description:
+      'Allowed drift (±N) in PERMISSIONS key count. Script: scripts/check-platform-facts-freshness.ts',
+    envVar: 'PLATFORM_FACTS_PERMISSION_TOLERANCE',
+    type: 'number',
+    defaultValue: 5,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 40,
+  },
+  {
+    category: 'platform_facts',
+    key: 'PLATFORM_FACTS_SEED_SCRIPT_TOLERANCE',
+    displayName: 'Seed Script Count Tolerance',
+    description:
+      'Allowed drift (±N) in seed *.ts file count. Script: scripts/check-platform-facts-freshness.ts',
+    envVar: 'PLATFORM_FACTS_SEED_SCRIPT_TOLERANCE',
+    type: 'number',
+    defaultValue: 3,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 50,
+  },
+  {
+    category: 'security_scanning',
+    key: 'SAST_TIMEOUT_MS',
+    displayName: 'SAST Scanner Timeout (ms)',
+    description:
+      'Maximum milliseconds to allow the SAST scanner to run before emitting a timeout warning. Script: scripts/check-sast.ts',
+    envVar: 'SAST_TIMEOUT_MS',
+    type: 'number',
+    defaultValue: 300000,
+    audience: 'platform_operator',
+    min: 10000,
+    warnBelow: 30000,
+    warnMessage:
+      'Values below 30 000 ms are too aggressive for most codebases and will produce phantom timeout warnings on slow CI runners.',
+    displayOrder: 10,
+  },
+  {
+    category: 'security_scanning',
+    key: 'SAST_SCANNER',
+    displayName: 'SAST Scanner Binary',
+    description:
+      'Command name or path of the SAST scanner binary. Script: scripts/check-sast.ts',
+    envVar: 'SAST_SCANNER',
+    type: 'string',
+    defaultValue: 'hounddog',
+    audience: 'platform_operator',
+    displayOrder: 20,
+  },
+  {
+    category: 'integration_health',
+    key: 'INTEGRATION_TIMING_TREND_THRESHOLD',
+    displayName: 'Integration Timing Trend Threshold (s)',
+    description:
+      'Rolling average above this value (seconds) triggers a timing trend alert. Script: scripts/ci/check-integration-timing-trend.ts',
+    envVar: 'INTEGRATION_TIMING_TREND_THRESHOLD',
+    type: 'number',
+    defaultValue: 90,
+    audience: 'platform_operator',
+    min: 1,
+    warnBelow: 30,
+    warnMessage:
+      'Values below 30 s will trigger frequent false-positive timing alerts because normal test suite variance often exceeds that threshold.',
+    displayOrder: 10,
+  },
+  {
+    category: 'integration_health',
+    key: 'INTEGRATION_TIMING_ROLLING_WINDOW',
+    displayName: 'Integration Timing Rolling Window',
+    description:
+      'Number of recent integration test runs to include in the rolling average. Script: scripts/ci/check-integration-timing-trend.ts',
+    envVar: 'INTEGRATION_TIMING_ROLLING_WINDOW',
+    type: 'number',
+    defaultValue: 7,
+    audience: 'platform_operator',
+    min: 1,
+    warnBelow: 3,
+    warnMessage:
+      'A window below 3 runs makes the rolling average too sensitive to individual slow runs and produces noisy alerts.',
+    displayOrder: 20,
+  },
+  {
+    category: 'competitive_intelligence',
+    key: 'COMPETITIVE_DELTA_TEST_FILES',
+    displayName: 'Delta — Test Files',
+    description:
+      'Allowed delta in test source file count. Script: scripts/check-competitive-data-freshness.ts',
+    envVar: 'COMPETITIVE_DELTA_TEST_FILES',
+    type: 'number',
+    defaultValue: 2,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 10,
+  },
+  {
+    category: 'competitive_intelligence',
+    key: 'COMPETITIVE_DELTA_DB_TABLES',
+    displayName: 'Delta — DB Tables',
+    description:
+      'Allowed delta in PostgreSQL table count. Script: scripts/check-competitive-data-freshness.ts',
+    envVar: 'COMPETITIVE_DELTA_DB_TABLES',
+    type: 'number',
+    defaultValue: 5,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 20,
+  },
+  {
+    category: 'competitive_intelligence',
+    key: 'COMPETITIVE_DELTA_ADAPTERS',
+    displayName: 'Delta — State Adapters',
+    description:
+      'Allowed delta in state adapter count. Script: scripts/check-competitive-data-freshness.ts',
+    envVar: 'COMPETITIVE_DELTA_ADAPTERS',
+    type: 'number',
+    defaultValue: 0,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 30,
+  },
+  {
+    category: 'competitive_intelligence',
+    key: 'COMPETITIVE_DELTA_JURISDICTIONS',
+    displayName: 'Delta — Jurisdictions',
+    description:
+      'Allowed delta in jurisdiction count. Script: scripts/check-competitive-data-freshness.ts',
+    envVar: 'COMPETITIVE_DELTA_JURISDICTIONS',
+    type: 'number',
+    defaultValue: 0,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 40,
+  },
+  {
+    category: 'competitive_intelligence',
+    key: 'COMPETITIVE_DELTA_PROGRAMS',
+    displayName: 'Delta — Benefit Programs',
+    description:
+      'Allowed delta in benefit program count. Script: scripts/check-competitive-data-freshness.ts',
+    envVar: 'COMPETITIVE_DELTA_PROGRAMS',
+    type: 'number',
+    defaultValue: 0,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 50,
+  },
+  {
+    category: 'competitive_intelligence',
+    key: 'COMPETITIVE_DELTA_BOUNDED_CTX',
+    displayName: 'Delta — Module Count',
+    description:
+      'Allowed delta in module count. Script: scripts/check-competitive-data-freshness.ts',
+    envVar: 'COMPETITIVE_DELTA_BOUNDED_CTX',
+    type: 'number',
+    defaultValue: 0,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 60,
+  },
+  {
+    category: 'competitive_intelligence',
+    key: 'COMPETITIVE_DELTA_DRIZZLE_TABLES',
+    displayName: 'Delta — Drizzle Table Defs',
+    description:
+      'Allowed delta in Drizzle ORM table definition count. Script: scripts/check-competitive-data-freshness.ts',
+    envVar: 'COMPETITIVE_DELTA_DRIZZLE_TABLES',
+    type: 'number',
+    defaultValue: 5,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 70,
+  },
+  {
+    category: 'compliance_export',
+    key: 'OSCAL_ASSESSMENT_LIMIT',
+    displayName: 'OSCAL Assessment Row Limit',
+    description:
+      'Maximum rows to fetch for an OSCAL assessment export in live mode. Script: scripts/export-oscal-assessment.ts',
+    envVar: 'OSCAL_ASSESSMENT_LIMIT',
+    type: 'number',
+    defaultValue: 200,
+    audience: 'platform_operator',
+    min: 10,
+    warnAbove: 2000,
+    warnMessage:
+      'Values above 2 000 rows may cause the export process to exhaust available memory and time out on large datasets.',
+    displayOrder: 10,
+  },
+  {
+    category: 'compliance_export',
+    key: 'OSCAL_ASSESSMENT_DAYS',
+    displayName: 'OSCAL Assessment Look-back (days)',
+    description:
+      'Days to look back when generating an OSCAL assessment export. Script: scripts/export-oscal-assessment.ts',
+    envVar: 'OSCAL_ASSESSMENT_DAYS',
+    type: 'number',
+    defaultValue: 90,
+    audience: 'platform_operator',
+    min: 1,
+    displayOrder: 20,
+  },
+  {
+    category: 'data_seeding',
+    key: 'SEED_TARGET_ROWS',
+    displayName: 'Ontology Seed Target Rows',
+    description:
+      'Minimum ontology rule rows seed-ontology-rules.ts must reach before returning. Script: scripts/seed-ontology-rules.ts',
+    envVar: 'SEED_TARGET_ROWS',
+    type: 'number',
+    defaultValue: 1000,
+    audience: 'platform_operator',
+    min: 100,
+    warnAbove: 5000,
+    warnMessage:
+      'Values above 5 000 rows will significantly slow boot-time seeding and may cause startup timeouts on constrained instances.',
+    displayOrder: 10,
+  },
+  {
+    category: 'db_performance',
+    key: 'INDEX_EXPLAIN_WARN_ONLY',
+    displayName: 'Index Explain — Warn Only',
+    description:
+      'When true, index-explain coverage failures emit warnings instead of failing CI. Script: scripts/check-index-explain-coverage.ts',
+    envVar: 'INDEX_EXPLAIN_WARN_ONLY',
+    type: 'boolean',
+    defaultValue: false,
+    audience: 'platform_operator',
+    displayOrder: 10,
+  },
+  {
+    category: 'runtime_performance',
+    key: 'AUTO_EVALUATE_CONCURRENCY',
+    displayName: 'Auto-Evaluate Concurrency',
+    description:
+      'Max simultaneous program evaluations per case submission. Takes effect on next request. Default: 3.',
+    envVar: 'AUTO_EVALUATE_CONCURRENCY',
+    type: 'number',
+    defaultValue: 3,
+    audience: 'platform_operator',
+    min: 1,
+    max: 20,
+    warnAbove: 10,
+    warnMessage:
+      'Values above 10 may exhaust available memory on small instances and cause OOM errors under load.',
+    displayOrder: 10,
+  },
+  {
+    category: 'runtime_performance',
+    key: 'BATCH_EVALUATE_CONCURRENCY',
+    displayName: 'Batch Evaluate Concurrency',
+    description:
+      'Max simultaneous evaluations in batch/QC paths. Takes effect on next request. Default: 3.',
+    envVar: 'BATCH_EVALUATE_CONCURRENCY',
+    type: 'number',
+    defaultValue: 3,
+    audience: 'platform_operator',
+    min: 1,
+    max: 20,
+    warnAbove: 10,
+    warnMessage:
+      'Values above 10 may exhaust available memory on small instances and cause OOM errors under load.',
+    displayOrder: 20,
+  },
+  {
+    category: 'runtime_performance',
+    key: 'OUTREACH_BATCH_CONCURRENCY',
+    displayName: 'Outreach Batch Concurrency',
+    description:
+      'Max simultaneous per-client notification sends in bulk outreach. Default: 5.',
+    envVar: 'OUTREACH_BATCH_CONCURRENCY',
+    type: 'number',
+    defaultValue: 5,
+    audience: 'platform_operator',
+    min: 1,
+    max: 50,
+    warnAbove: 25,
+    warnMessage:
+      'Values above 25 may saturate outbound notification bandwidth and delay other system operations.',
+    displayOrder: 30,
+  },
+  {
+    category: 'runtime_performance',
+    key: 'SLOW_REQUEST_THRESHOLD',
+    displayName: 'Slow Request Threshold (ms)',
+    description:
+      'Request duration above which the request is logged as slow. Default: 1000 ms.',
+    envVar: 'SLOW_REQUEST_THRESHOLD',
+    type: 'number',
+    defaultValue: 1000,
+    audience: 'platform_operator',
+    min: 100,
+    warnBelow: 200,
+    warnMessage:
+      'Values below 200 ms will flag most normal API calls as slow, flooding logs and making genuine performance problems hard to spot.',
+    displayOrder: 40,
+  },
+  {
+    category: 'latency_history',
+    key: 'LATENCY_HISTORY_TTL_SECONDS',
+    displayName: 'Redis Latency History TTL (s)',
+    description:
+      'TTL for the Redis latency history key. 0 = no expiry. Default: 3600.',
+    envVar: 'LATENCY_HISTORY_TTL_SECONDS',
+    type: 'number',
+    defaultValue: 3600,
+    audience: 'platform_operator',
+    min: 0,
+    displayOrder: 10,
+  },
+  {
+    category: 'notice_templates',
+    key: 'NOTICE_TEMPLATE_VERSION_LIMIT',
+    displayName: 'Notice Template Version Retention Limit',
+    description:
+      'Maximum number of version history rows to keep per notice template. When a template exceeds this cap, the weekly notice-template-version-prune job deletes the oldest rows, keeping only the most recent N. Minimum 5 (to preserve meaningful restore history). Default: 50.',
+    envVar: 'NOTICE_TEMPLATE_VERSION_LIMIT',
+    type: 'number',
+    defaultValue: 50,
+    audience: 'platform_operator',
+    min: 5,
+    warnBelow: 10,
+    warnMessage:
+      'Values below 10 leave very little restore history. Admins who edit templates frequently may lose recent versions they want to restore.',
+    displayOrder: 10,
+  },
+];
+
+export const OPS_CATEGORY_LABELS: Record<string, string> = {
+  qc_monitoring: 'QC & Drift Monitoring',
+  platform_facts: 'Platform Facts Tolerances',
+  security_scanning: 'Security Scanning',
+  integration_health: 'Integration Health',
+  competitive_intelligence: 'Competitive Intelligence Deltas',
+  compliance_export: 'Compliance Exports',
+  data_seeding: 'Data Seeding',
+  db_performance: 'Database Performance',
+  runtime_performance: 'Runtime Concurrency',
+  latency_history: 'Latency History',
+  notice_templates: 'Notice Templates',
+};
+
+export const OPS_CATEGORIES = Array.from(
+  new Set(OPS_SETTINGS_REGISTRY.map((s) => s.category)),
+);

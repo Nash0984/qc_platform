@@ -20,12 +20,21 @@ import {RuleSet} from '../rules/ruleset.js';
 import {lintRule, overlaps} from '../rules/lint.js';
 import {ruleKey} from '../rules/store.js';
 import type {RuleRecord} from '../rules/types.js';
+import type {Jurisdiction} from '../rules/jurisdictions.js';
 import {DomainError} from './errors.js';
 
 /** The installed release is identified by its content, not a manually maintained version number. */
 export function deliveredPolicyPackage() {
   const rules = loadRuleFiles();
   const jurisdictions = readJurisdictionFile();
+  return validatedPolicyPackage(rules, jurisdictions);
+}
+
+/** Builds a content-addressed package for the existing explicit installer. */
+export function validatedPolicyPackage(
+  rules: RuleRecord[],
+  jurisdictions: Jurisdiction[],
+) {
   const set = new RuleSet(rules, new JurisdictionTree(jurisdictions));
   const problems = rules.flatMap(rule =>
     lintRule(rule, set).map(problem => `${ruleKey(rule)}: ${problem}`),
@@ -46,8 +55,10 @@ export function deliveredPolicyPackage() {
   return {digest, rules, jurisdictions};
 }
 
-export async function policyPackagePreview(db: Queryable) {
-  const pkg = deliveredPolicyPackage();
+export async function policyPackagePreview(
+  db: Queryable,
+  pkg = deliveredPolicyPackage(),
+) {
   const existing = (
     await db.query<{rule_key: string; record: RuleRecord}>(
       'SELECT rule_key,record FROM rule_records',
@@ -75,8 +86,12 @@ export async function installPolicyPackage(
   actor: Pick<AuditEntry, 'actorId' | 'actorRoles'>,
   digest: string,
   path: 'deployment' | 'owner',
+  pkg = deliveredPolicyPackage(),
 ): Promise<{inserted: number; digest: string; notify: () => void}> {
-  const pkg = deliveredPolicyPackage();
+  // Revalidate an internal supplied package too; a digest is not validation.
+  const checked = validatedPolicyPackage(pkg.rules, pkg.jurisdictions);
+  if (checked.digest !== pkg.digest)
+    throw new DomainError('invalid_policy_package', 'The package fingerprint does not match its records.', 422);
   if (digest !== pkg.digest)
     throw new DomainError(
       'stale_policy_package',
@@ -86,7 +101,7 @@ export async function installPolicyPackage(
   await tx.query(
     'LOCK TABLE rule_records, jurisdictions IN SHARE ROW EXCLUSIVE MODE',
   );
-  const preview = await policyPackagePreview(tx);
+  const preview = await policyPackagePreview(tx, pkg);
   if (preview.conflicts.length)
     throw new DomainError(
       'policy_package_conflict',

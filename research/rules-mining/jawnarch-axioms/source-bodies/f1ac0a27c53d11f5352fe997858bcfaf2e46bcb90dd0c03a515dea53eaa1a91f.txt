@@ -1,0 +1,316 @@
+/**
+ * Email Service for Benefits Navigator
+ *
+ * Provides SMTP-based email dispatch for benefit notices and notifications.
+ *
+ * PRODUCTION SETUP REQUIRED:
+ *   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM_EMAIL
+ *
+ * Fail-closed design: when SMTP is not configured, sendEmail() throws
+ * EmailNotConfiguredError instead of silently returning true. Callers must
+ * explicitly handle the unconfigured case (e.g., fall back to portal delivery).
+ */
+
+import { createLogger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { generateTaglineBlock } from '../notices/lepTagline.service';
+
+const logger = createLogger('emailService');
+
+export class EmailNotConfiguredError extends Error {
+  constructor() {
+    super(
+      'Email transport is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, ' +
+        'and SMTP_FROM_EMAIL environment variables to enable outbound email delivery.',
+    );
+    this.name = 'EmailNotConfiguredError';
+  }
+}
+
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+}
+
+export interface EmailParams {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailBranding {
+  agencyName?: string;
+  applicationName?: string;
+  stateName?: string;
+}
+
+export interface EmailTestResult {
+  connected: boolean;
+  message: string;
+}
+
+export interface EmailServiceInterface {
+  sendEmail(params: EmailParams): Promise<boolean>;
+  buildNotificationHtml(
+    notificationTitle: string,
+    notificationMessage: string,
+    actionUrl?: string,
+    branding?: EmailBranding,
+    jurisdictionId?: string,
+  ): Promise<{ html: string; text: string }>;
+  sendNotificationEmail(
+    userEmail: string,
+    notificationTitle: string,
+    notificationMessage: string,
+    actionUrl?: string,
+    branding?: EmailBranding,
+    jurisdictionId?: string,
+  ): Promise<boolean>;
+  isConfigured(): boolean;
+  testConnection(): Promise<EmailTestResult>;
+}
+
+export class EmailService implements EmailServiceInterface {
+  private isEmailConfigured: boolean;
+
+  constructor() {
+    this.isEmailConfigured = !!(
+      getEnv().SMTP_HOST &&
+      getEnv().SMTP_PORT &&
+      getEnv().SMTP_USER &&
+      getEnv().SMTP_PASS &&
+      getEnv().SMTP_FROM_EMAIL
+    );
+
+    if (!this.isEmailConfigured) {
+      logger.warn(
+        'Email service not configured — outbound email is disabled.',
+        {
+          service: 'EmailService',
+          hint: 'Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM_EMAIL to enable.',
+        },
+      );
+    }
+  }
+
+  isConfigured(): boolean {
+    return this.isEmailConfigured;
+  }
+
+  /**
+   * Test SMTP connectivity. Used by /api/health readiness probe.
+   * Returns { connected: false } when unconfigured (not an error).
+   */
+  async testConnection(): Promise<EmailTestResult> {
+    if (!this.isEmailConfigured) {
+      return { connected: false, message: 'SMTP not configured' };
+    }
+
+    try {
+      const nodemailerModule = await import('nodemailer');
+      const nodemailer = nodemailerModule.default || nodemailerModule;
+
+      const transporter = nodemailer.createTransport({
+        host: getEnv().SMTP_HOST,
+        port: Number(getEnv().SMTP_PORT ?? 587),
+        secure: Number(getEnv().SMTP_PORT ?? 0) === 465,
+        auth: {
+          user: getEnv().SMTP_USER,
+          pass: getEnv().SMTP_PASS,
+        },
+      });
+
+      await transporter.verify();
+      return {
+        connected: true,
+        message: `SMTP connected to ${getEnv().SMTP_HOST}`,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.warn('SMTP connection test failed', {
+        service: 'EmailService',
+        error: message,
+      });
+      return { connected: false, message };
+    }
+  }
+
+  /**
+   * Send a raw email.
+   * Throws EmailNotConfiguredError when SMTP env vars are absent.
+   */
+  async sendEmail(params: EmailParams): Promise<boolean> {
+    const { to, subject, html, text, attachments } = params;
+
+    if (!this.isEmailConfigured) {
+      throw new EmailNotConfiguredError();
+    }
+
+    try {
+      let nodemailer;
+      try {
+        const nodemailerModule = await import('nodemailer');
+        nodemailer = nodemailerModule.default || nodemailerModule;
+      } catch {
+        logger.error(
+          'nodemailer package not found — install nodemailer to enable email',
+          {
+            service: 'EmailService',
+          },
+        );
+        throw new Error('nodemailer package not installed');
+      }
+
+      const transporter = nodemailer.createTransport({
+        host: getEnv().SMTP_HOST,
+        port: Number(getEnv().SMTP_PORT ?? 587),
+        secure: Number(getEnv().SMTP_PORT ?? 0) === 465,
+        auth: {
+          user: getEnv().SMTP_USER,
+          pass: getEnv().SMTP_PASS,
+        },
+      });
+
+      await transporter.sendMail({
+        from: getEnv().SMTP_FROM_EMAIL,
+        to,
+        subject,
+        html,
+        text: text || html.replace(/<[^>]*>/g, ''),
+        attachments: attachments?.map((a) => ({
+          filename: a.filename,
+          content: a.content,
+          contentType: a.contentType,
+        })),
+      });
+
+      logger.info('Email sent successfully', {
+        service: 'EmailService',
+        to,
+        subject,
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof EmailNotConfiguredError) throw error;
+      logger.error('Failed to send email', {
+        service: 'EmailService',
+        to,
+        subject,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return false;
+    }
+  }
+
+  async buildNotificationHtml(
+    notificationTitle: string,
+    notificationMessage: string,
+    actionUrl?: string,
+    branding?: EmailBranding,
+    jurisdictionId?: string,
+  ): Promise<{ html: string; text: string }> {
+    const applicationName = branding?.applicationName || 'Benefits Navigator';
+    const agencyName = branding?.agencyName || 'Department of Human Services';
+
+    const { getAppBaseUrl } = await import('./../../api/utils/appUrl.ts');
+    const baseUrl = getAppBaseUrl();
+
+    const actionLink = actionUrl ? `${baseUrl}${actionUrl}` : baseUrl;
+    const lepBlock = generateTaglineBlock(jurisdictionId || 'us');
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${notificationTitle}</title>
+      </head>
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <!-- ACA §1557 LEP tagline block — must appear above body content per 45 CFR §92.8(d) -->
+        <div id="lep-tagline" style="background-color:#f4f4f4;border:1px solid #ddd;border-radius:6px;padding:12px 16px;margin-bottom:12px;font-size:10px;color:#555;white-space:pre-wrap;font-family:monospace;line-height:1.5;">
+${lepBlock.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+        </div>
+        <div style="background-color: #0D4F8B; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0;">
+          <h1 style="margin: 0; font-size: 24px;">${applicationName}</h1>
+        </div>
+        <div id="notice-body" style="background-color: #f9f9f9; padding: 30px; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 8px 8px;">
+          <h2 style="color: #0D4F8B; margin-top: 0;">${notificationTitle}</h2>
+          <p style="font-size: 16px; margin: 20px 0;">${notificationMessage}</p>
+          ${
+            actionUrl
+              ? `
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="${actionLink}" style="background-color: #0D4F8B; color: white; padding: 12px 30px; text-decoration: none; border-radius: 4px; display: inline-block; font-weight: 500;">View Notification</a>
+            </div>
+          `
+              : ''
+          }
+          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 30px 0;">
+          <p style="font-size: 14px; color: #666;">
+            You're receiving this email because you have email notifications enabled for your ${applicationName} account.
+            <br><br>
+            To manage your notification preferences, <a href="${baseUrl}/account?tab=notifications" style="color: #0D4F8B;">visit your notification settings</a>.
+          </p>
+        </div>
+        <div style="text-align: center; padding: 20px; color: #999; font-size: 12px;">
+          <p>${agencyName}<br>
+          ${applicationName} System</p>
+        </div>
+      </body>
+      </html>
+    `;
+
+    const text = `
+${lepBlock}
+
+---
+${applicationName}
+
+${notificationTitle}
+
+${notificationMessage}
+
+${actionUrl ? `View notification: ${actionLink}` : ''}
+
+---
+You're receiving this email because you have email notifications enabled for your ${applicationName} account.
+To manage your notification preferences, visit: ${baseUrl}/account?tab=notifications
+
+${agencyName}
+${applicationName} System
+    `.trim();
+
+    return { html, text };
+  }
+
+  async sendNotificationEmail(
+    userEmail: string,
+    notificationTitle: string,
+    notificationMessage: string,
+    actionUrl?: string,
+    branding?: EmailBranding,
+    jurisdictionId?: string,
+  ): Promise<boolean> {
+    const applicationName = branding?.applicationName || 'Benefits Navigator';
+    const { html, text } = await this.buildNotificationHtml(
+      notificationTitle,
+      notificationMessage,
+      actionUrl,
+      branding,
+      jurisdictionId,
+    );
+
+    return await this.sendEmail({
+      to: userEmail,
+      subject: `${applicationName}: ${notificationTitle}`,
+      html,
+      text,
+    });
+  }
+}
+
+export const emailService = new EmailService();

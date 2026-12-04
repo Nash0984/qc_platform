@@ -1,0 +1,193 @@
+import crypto from 'node:crypto';
+import { db } from '../../../api/db';
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import { auditLogs } from '../../../compliance/audit/auditLog.schema';
+import { computeAuditHmac } from '../../../compliance/audit/auditLog.service';
+import {
+  importApprovedOntology,
+  projectApprovedOntology,
+  type ApprovedOntologyPublication,
+} from './ontologyPublication.service';
+
+export type OntologyLifecycleOperation = 'reconcile' | 'replace';
+
+export interface OntologyLifecycleAuthorization {
+  operation: OntologyLifecycleOperation;
+  operatorId: string;
+  approvalId: string;
+  reason: string;
+}
+
+export interface OntologyLifecycleAuditEvent {
+  operation: OntologyLifecycleOperation;
+  operatorId: string;
+  approvalId: string;
+  publicationKey: string;
+  version: string;
+  sourceRevision: string;
+  sourceDigest: string;
+  outcome: 'succeeded' | 'failed';
+  idempotent?: boolean;
+  error?: string;
+}
+
+export interface OntologyLifecycleDependencies {
+  importPublication?: typeof importApprovedOntology;
+  audit?: (event: OntologyLifecycleAuditEvent) => Promise<void>;
+  transactionalAudit?: (
+    transaction: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    event: OntologyLifecycleAuditEvent,
+  ) => Promise<void>;
+}
+
+function validateAuthorization(
+  authorization: OntologyLifecycleAuthorization,
+  publication: ApprovedOntologyPublication,
+): void {
+  if (authorization.operation === 'replace' && !authorization.reason.trim()) {
+    throw new Error('Ontology replacement requires an operational reason.');
+  }
+  if (!authorization.operatorId.trim() || !authorization.approvalId.trim()) {
+    throw new Error(
+      'Ontology lifecycle operations require an operator and approval ID.',
+    );
+  }
+}
+
+async function defaultAudit(
+  event: OntologyLifecycleAuditEvent,
+): Promise<void> {
+  await auditLogService.log({
+    userId: event.operatorId,
+    action: `ONTOLOGY_${event.operation.toUpperCase()}`,
+    resource: 'ontology_publication',
+    resourceId: `${event.publicationKey}@${event.version}`,
+    details: {
+      approvalId: event.approvalId,
+      sourceRevision: event.sourceRevision,
+      sourceDigest: event.sourceDigest,
+      outcome: event.outcome,
+      idempotent: event.idempotent ?? false,
+      error: event.error,
+    },
+    success: event.outcome === 'succeeded',
+    errorMessage: event.error,
+    waitForPersistence: true,
+    throwOnPersistenceFailure: true,
+  });
+}
+
+async function appendTransactionalAudit(
+  transaction: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  event: OntologyLifecycleAuditEvent,
+): Promise<void> {
+  const createdAt = new Date();
+  const action = `ONTOLOGY_${event.operation.toUpperCase()}`;
+  const resourceId = `${event.publicationKey}@${event.version}`;
+  await transaction.insert(auditLogs).values({
+    id: `audit_${Date.now()}_${crypto.randomUUID()}`,
+    userId: event.operatorId,
+    action,
+    resource: 'ontology_publication',
+    resourceId,
+    details: {
+      approvalId: event.approvalId,
+      sourceRevision: event.sourceRevision,
+      sourceDigest: event.sourceDigest,
+      outcome: event.outcome,
+      idempotent: event.idempotent ?? false,
+    },
+    success: event.outcome === 'succeeded',
+    errorMessage: event.error,
+    createdAt,
+    entryHash: computeAuditHmac(
+      event.operatorId,
+      action,
+      resourceId,
+      resourceId,
+      createdAt.toISOString(),
+    ),
+  });
+}
+
+/**
+ * Controlled production boundary for ontology imports. This intentionally
+ * accepts an already approved, provenance-backed publication rather than
+ * importing the legacy seed arrays directly. Replacement is forward-only:
+ * there is no destructive reset of ontology projections.
+ */
+export async function runOntologyLifecycle(
+  publication: ApprovedOntologyPublication,
+  authorization: OntologyLifecycleAuthorization,
+  dependencies: OntologyLifecycleDependencies = {},
+): Promise<{
+  publicationId: string;
+  concepts: number;
+  rules: number;
+  idempotent: boolean;
+}> {
+  validateAuthorization(authorization, publication);
+  const importer = dependencies.importPublication ?? importApprovedOntology;
+  const audit = dependencies.audit ?? defaultAudit;
+  const common = {
+    operation: authorization.operation,
+    operatorId: authorization.operatorId,
+    approvalId: authorization.approvalId,
+    publicationKey: publication.publicationKey,
+    version: publication.version,
+    sourceRevision: publication.sourceRevision,
+    sourceDigest: publication.sourceDigest,
+  } as const;
+
+  // The production path owns one PostgreSQL transaction for both the
+  // publication projection and its required audit evidence. Dependency
+  // injection below is intentionally only a pure-test seam.
+  if (!dependencies.importPublication && !dependencies.audit) {
+    return db.transaction(async (transaction) => {
+      const result = await projectApprovedOntology(transaction, publication);
+      const audit = dependencies.transactionalAudit ?? appendTransactionalAudit;
+      await audit(transaction, {
+        ...common,
+        outcome: 'succeeded',
+        idempotent: result.idempotent,
+      });
+      return result;
+    });
+  }
+
+  try {
+    const result = await importer(publication);
+    await audit({
+      ...common,
+      outcome: 'succeeded',
+      idempotent: result.idempotent,
+    });
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    await audit({ ...common, outcome: 'failed', error: message });
+    throw error;
+  }
+}
+
+export const reconcileApprovedOntology = (
+  publication: ApprovedOntologyPublication,
+  authorization: Omit<OntologyLifecycleAuthorization, 'operation'>,
+  dependencies?: OntologyLifecycleDependencies,
+) =>
+  runOntologyLifecycle(
+    publication,
+    { ...authorization, operation: 'reconcile' },
+    dependencies,
+  );
+
+export const replaceApprovedOntology = (
+  publication: ApprovedOntologyPublication,
+  authorization: Omit<OntologyLifecycleAuthorization, 'operation'>,
+  dependencies?: OntologyLifecycleDependencies,
+) =>
+  runOntologyLifecycle(
+    publication,
+    { ...authorization, operation: 'replace' },
+    dependencies,
+  );

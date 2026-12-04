@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {
+  getSebtOperationalPolicyParameters,
+  type SebtOperationalPolicyScope,
+} from './sebtOperationalPolicyParameters.service';
+import type {SebtOperationalLimit} from './sebtPolicyParameters';
+
+const scope: SebtOperationalPolicyScope = {
+  tenantId: 'agency-md',
+  jurisdictionCode: 'MD',
+  asOfDate: '2026-07-01',
+};
+
+const approvedLimit: SebtOperationalLimit = {
+  tenantId: 'agency-md',
+  fiscalYear: 2026,
+  isActive: true,
+  effectiveDate: '2026-01-01',
+  expirationDate: '2026-12-31',
+  benefitPerChildCents: 4000,
+  incomeLimitFplPct: 185,
+  minAgeYears: 5,
+  maxAgeYears: 18,
+  summerStartMonth: 5,
+  summerEndMonth: 9,
+};
+
+test('SEBT loads one tenant and date-scoped parameter row', async () => {
+  let receivedScope: SebtOperationalPolicyScope | undefined;
+  const policy = await getSebtOperationalPolicyParameters(
+    scope,
+    async requestedScope => {
+      receivedScope = requestedScope;
+      return [approvedLimit];
+    },
+  );
+
+  assert.deepEqual(receivedScope, scope);
+  assert.equal(policy.benefitPerChildCents, 4000);
+  assert.equal(policy.incomeLimitFplPct, 185);
+});
+
+test('SEBT does not continue when the parameter read is unavailable', async () => {
+  await assert.rejects(
+    getSebtOperationalPolicyParameters(scope, async () => {
+      throw new Error('database unavailable');
+    }),
+    error =>
+      error instanceof ManualReviewRequiredError &&
+      error.reason === 'unavailable',
+  );
+});
+
+test('SEBT does not substitute when no effective tenant row exists', async () => {
+  await assert.rejects(
+    getSebtOperationalPolicyParameters(scope, async () => []),
+    error =>
+      error instanceof ManualReviewRequiredError && error.reason === 'missing',
+  );
+});
