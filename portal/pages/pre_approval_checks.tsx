@@ -370,7 +370,7 @@ export default function PreApprovalChecks() {
     <div>
       <PageHead
         title="Extra checks before approval"
-        sub="Cases where one part, such as wages or shelter costs, may need checking before you approve. This is not the Extra check list, which QC reviewers use on sampled cases."
+        sub="Cases where one part, such as wages or shelter costs, may need checking before you approve. This is separate from SNAP QC review prioritization, which guides human follow-up on cases already selected in the random QC sample."
       />
       <div className="usa-alert usa-alert--info usa-alert--slim mb-4">
         <div className="usa-alert__body">

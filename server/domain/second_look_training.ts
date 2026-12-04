@@ -375,7 +375,7 @@ export class SecondLookTrainingService {
       return this.deny(
         p,
         'second_look.training.list',
-        'no permission to view Extra check list training results',
+        'no permission to view SNAP QC review-prioritization training results',
       );
     const rows = await q<TrainingRunRow>(
       this.db,
@@ -420,7 +420,7 @@ export class SecondLookTrainingService {
       return this.deny(
         p,
         'second_look.training.request',
-        'no permission to request Extra check list training',
+        'no permission to request SNAP QC review-prioritization training',
       );
     if (
       (input.fromMonth !== undefined && !MONTH.test(input.fromMonth)) ||

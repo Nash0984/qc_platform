@@ -138,7 +138,10 @@ describe('the case page says what the items are for', () => {
   test('the note says the items are reported to FNS and not used to score or rank cases', () => {
     assert.match(DEMOGRAPHICS_NOTE, /reported to FNS/);
     assert.match(DEMOGRAPHICS_NOTE, /does not use them to score or rank cases/);
-    assert.match(DEMOGRAPHICS_NOTE, /Extra check list/);
+    assert.match(
+      DEMOGRAPHICS_NOTE,
+      /prioritize SNAP QC cases for human review/,
+    );
   });
   test('the schedule panel shows the note to an editor and to a reader', () => {
     const src = read('portal/components/app/case/household_schedule.tsx');

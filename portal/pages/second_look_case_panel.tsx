@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case-page panel that lists every look the extra check list took at one case: the sample month, the result, the rules that fired and the rule list used. Shown only to people who may read screen results.
+ * @file Case-page panel showing each SNAP QC review-prioritization result, its sample month, fired rules and rule list to authorized readers.
  * @module pages/second_look_case_panel
  * @see docs/SECOND_LOOK_DESIGN.md (blinding); HG-10
  * @remarks
@@ -88,15 +88,17 @@ export function SecondLookCasePanel({id}: {id: string}) {
   if (!allowed) return null;
   return (
     <Panel
-      title="Extra check list"
-      hint="Why this case was or was not listed for an extra check. A starting point only, not a finding. It never changes sampling or what the household receives."
+      title="SNAP QC Review Prioritization"
+      hint="Why this case was flagged for additional human review, was not flagged, or could not be scored. This is review guidance, not an official QC finding; it does not change sample selection, eligibility, or benefits."
     >
       {loading ? (
         <Loading />
       ) : error ? (
         <ErrorBox e={error} />
       ) : !data?.length ? (
-        <Empty>The extra check list has not looked at this case.</Empty>
+        <Empty>
+          No SNAP QC review-prioritization result exists for this case.
+        </Empty>
       ) : (
         <ul className="divide-y text-sm">
           {data.map(l => {

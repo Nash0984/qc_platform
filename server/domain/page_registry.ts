@@ -293,7 +293,7 @@ export const PAGES: readonly Page[] = [
   },
   {
     key: 'second-look',
-    label: 'Extra check list',
+    label: 'SNAP QC Review Prioritization',
     group: 'Administration',
     rule: any(
       'second_look:work',

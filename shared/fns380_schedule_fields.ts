@@ -392,7 +392,7 @@ export const plain = (v: unknown): string =>
     ? String(v)
     : '';
 
-/** The member keys for items 48, 50 and 51. No score, model or Extra check list feature reads them (test/schedule_demographics_not_model_inputs.test.ts). */
+/** The member keys for items 48, 50 and 51. No score, model or SNAP QC review-prioritization feature reads them (test/schedule_demographics_not_model_inputs.test.ts). */
 export const DEMOGRAPHIC_KEYS = [
   'relationship',
   'sex',
@@ -400,7 +400,7 @@ export const DEMOGRAPHIC_KEYS = [
 ] as const satisfies readonly MemberKey[];
 /** What the case page tells the reviewer about items 48, 50 and 51. The test checks that it says the items are not used to score or rank cases. */
 export const DEMOGRAPHICS_NOTE =
-  'Items 48, 50 and 51 (relationship to the head of household, sex and race) are reported to FNS because the form asks for them. The platform does not use them to score or rank cases, or to make the Extra check list.';
+  'Items 48, 50 and 51 (relationship to the head of household, sex and race) are reported to FNS because the form asks for them. The platform does not use them to score or rank cases, or to prioritize SNAP QC cases for human review.';
 
 /** Items on the form that this schedule does not collect, with the reason. The case record preview lists them so no one takes a blank for a decision. */
 export const NOT_COLLECTED: [string, string][] = [

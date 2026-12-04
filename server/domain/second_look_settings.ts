@@ -369,12 +369,12 @@ export class SecondLookSettingsService {
         p,
         'second_look.settings.propose',
         undefined,
-        'no permission to propose extra check settings',
+        'no permission to propose SNAP QC review-prioritization settings',
       );
     if (typeof input.enabled !== 'boolean')
       throw new DomainError(
         'bad_settings',
-        'Say whether the extra check list is on or off',
+        'Say whether SNAP QC review prioritization is on or off',
         400,
       );
     const el = this.elementList(
@@ -428,7 +428,7 @@ export class SecondLookSettingsService {
       if (!input.evidenceId)
         throw new DomainError(
           'evidence_required',
-          'Turning the extra check list on needs evidence: run the back-test on labelled cases first and name it',
+          'Turning SNAP QC review prioritization on needs evidence: run the back-test on labelled cases first and name it',
           400,
         );
       const ev = await this.evidence.assertFits(
@@ -591,7 +591,7 @@ export class SecondLookSettingsService {
           'already_off',
           scope
             ? `The rule list for element ${scope} is already off`
-            : 'The extra check list is already off',
+            : 'SNAP QC review prioritization is already off',
           409,
         );
       const id = randomUUID();
@@ -702,7 +702,7 @@ export class SecondLookSettingsService {
     if (((await this.current(scope))?.version ?? 0) !== r.base_version)
       throw new DomainError(
         'stale',
-        'The extra check list settings have changed since this was proposed. Reject it and propose again from the current settings',
+        'SNAP QC review-prioritization settings have changed since this was proposed. Reject it and propose again from the current settings',
         409,
       );
     let ev: EvidenceRecord | null = null;
@@ -710,7 +710,7 @@ export class SecondLookSettingsService {
       if (!r.evidence_id)
         throw new DomainError(
           'evidence_required',
-          'This change turns the extra check list on but names no evidence',
+          'This change turns SNAP QC review prioritization on but names no evidence',
           409,
         );
       ev = await this.evidence.assertFits(r.evidence_id, r.list_file, r.roles);
@@ -764,7 +764,7 @@ export class SecondLookSettingsService {
       if (live !== r.base_version)
         throw new DomainError(
           'stale',
-          'The extra check list settings have changed since this was proposed. Reject it and propose again from the current settings',
+          'SNAP QC review-prioritization settings have changed since this was proposed. Reject it and propose again from the current settings',
           409,
         );
       const next = (
