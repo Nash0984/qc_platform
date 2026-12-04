@@ -1,0 +1,36 @@
+# citationData — Citation Seed Inventory
+
+Mirrors the `axiomData/` pattern. Each file here is the **single canonical source**
+for a category of statutory, regulatory, or legal citations that get seeded into the
+database.
+
+Seed files import from these files instead of hardcoding citation strings inline.
+Citation strings must not be hardcoded directly in seed files outside this directory.
+
+## Files
+
+| File                                 | Domain                                 | DB columns covered                                                                                                   |
+| ------------------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `jurisdiction-profiles.citations.ts` | State/territory jurisdiction programs  | `features.snap_citation`, `features.tanf_citation`, `features.medicaid_citation`, `features.liheap_citation` (JSONB) |
+| `ada.citations.ts`                   | ADA / Section 508 compliance deadlines | `ada_compliance_deadlines.legal_citation`                                                                            |
+| `chi-programs.citations.ts`          | Chicago municipal benefit programs     | `benefit_programs.governing_citation` (CHI), CHI tenant `statute_citation`                                           |
+
+## Adding a New Citation Domain
+
+1. Create `<domain>.citations.ts` in this directory.
+2. Export a typed `Record<string, string>` or `Record<string, { ... }>` constant.
+3. Import it in the relevant seed file(s).
+4. Add a row to the table above.
+
+## Convention
+
+Seed files outside this directory must not hardcode DB-column citation strings
+(`cfr_citation`, `statutory_citation`, `legal_citation`, `regulatory_citation`,
+`governing_citation`). All such strings belong in the typed constants in this directory
+and must be imported from here.
+
+Every `jurisdictionCode` declared in the jurisdiction-profile seed files
+(`seedGrandfathered`, `seedMissing`, `seedNyNyc`, `seedTxFlOhIl`) must have an entry in
+`JURISDICTION_CITATIONS` with all four required keys populated: `snap_citation`,
+`tanf_citation`, `medicaid_citation`, and `liheap_citation`. The `US` federal
+reference entry is exempt (it carries only the federal liheap citation).

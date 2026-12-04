@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {normalizeCSVRow} from './eedictionary';
+import type {CSVRow} from './eedictionary';
+
+const validRow: CSVRow = {
+  CASE_ID: 'case-1',
+  STATE_CD: 'MD',
+  PROG_CD: 'SNAP',
+  DET_DT: '2026-01-01',
+  ELIG_IND: 'Y',
+  HH_SIZE: '2',
+  GROSS_INC: '1200.00',
+  EARNED_INC: '1000.00',
+  UNEARNED_INC: '200.00',
+  RSRC_AMT: '0',
+  STD_DED: '0',
+  EARN_DED: '0',
+  DEP_CARE_DED: '0',
+  SHELT_DED: '0',
+  CS_DED: '0',
+  CIT_STAT_CD: 'US',
+  RES_VER_IND: 'Y',
+  ID_VER_IND: 'Y',
+};
+
+test('preserves the exact supported jurisdiction and distinct OHEP program', () => {
+  const result = normalizeCSVRow({
+    ...validRow,
+    STATE_CD: 'NYC',
+    PROG_CD: 'OHEP',
+  });
+
+  assert.equal(result.stateCode, 'NYC');
+  assert.equal(result.program, 'ohep');
+});
+
+test('does not turn a missing income fact into zero', () => {
+  assert.throws(
+    () => normalizeCSVRow({...validRow, GROSS_INC: ''}),
+    /GROSS_INC is missing or invalid/,
+  );
+});
+
+test('does not substitute Maryland for an unknown jurisdiction', () => {
+  assert.throws(
+    () => normalizeCSVRow({...validRow, STATE_CD: 'ZZ'}),
+    /Invalid enum value/,
+  );
+});
+
+test('does not substitute SNAP for an unknown program', () => {
+  assert.throws(
+    () => normalizeCSVRow({...validRow, PROG_CD: 'UNKNOWN'}),
+    /Invalid enum value/,
+  );
+});
+
+test('does not substitute a household of one for an invalid size', () => {
+  assert.throws(
+    () => normalizeCSVRow({...validRow, HH_SIZE: '0'}),
+    /HH_SIZE is missing or invalid/,
+  );
+});
+
+test('rejects malformed eligibility flags instead of treating them as false', () => {
+  assert.throws(
+    () => normalizeCSVRow({...validRow, RES_VER_IND: 'unknown'}),
+    /RES_VER_IND is missing or invalid/,
+  );
+});

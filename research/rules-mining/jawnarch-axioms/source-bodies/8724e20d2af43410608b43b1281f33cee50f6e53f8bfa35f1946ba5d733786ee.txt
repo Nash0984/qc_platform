@@ -1,0 +1,20 @@
+-- The dedicated migration role owns the product schema. Runtime retains only
+-- USAGE, and PostgreSQL internal constraint checks can resolve owned objects.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jawn_iee_migrations') THEN
+    RAISE EXCEPTION 'Required migration role jawn_iee_migrations is missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jawn_iee_runtime') THEN
+    RAISE EXCEPTION 'Required runtime role jawn_iee_runtime is missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'jawn_iee') THEN
+    RAISE EXCEPTION 'Required product schema jawn_iee is missing';
+  END IF;
+END
+$$;
+
+ALTER SCHEMA jawn_iee OWNER TO jawn_iee_migrations;
+REVOKE ALL ON SCHEMA jawn_iee FROM PUBLIC;
+REVOKE CREATE ON SCHEMA jawn_iee FROM jawn_iee_runtime;
+GRANT USAGE ON SCHEMA jawn_iee TO jawn_iee_runtime;

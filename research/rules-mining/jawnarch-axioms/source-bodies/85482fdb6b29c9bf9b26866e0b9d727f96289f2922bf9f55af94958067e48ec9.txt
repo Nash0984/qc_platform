@@ -1,0 +1,108 @@
+/**
+ * Web Push Subscription Routes — Task #759
+ *
+ * POST /api/client/push-subscription  — save or clear a W3C PushSubscription
+ * GET  /api/client/push-subscription/vapid-public-key — return the VAPID public key
+ *      so the client can call pushManager.subscribe({ applicationServerKey })
+ *
+ * Authentication: any authenticated session (applicant+)
+ */
+
+import { Router } from 'express';
+import { requireRole } from '../middleware/auth';
+import { asyncHandler } from '../middleware/errorHandler';
+import { db } from '../db';
+import { notificationPreferences } from '../../communications/notices/schema/outreach.schema';
+import { eq } from 'drizzle-orm';
+import { getVapidPublicKey } from '../../communications/notifications/webPush.service';
+import { createLogger } from '../shared/logger.service';
+import { asType } from '../utils/typeUtils';
+
+const router = Router();
+const log = createLogger('pushSubscription');
+
+/** @apiDoc {"title":"List Vapid Public Key","auth":"role:applicant","description":"Returns a list of vapid public key records in the System domain. Requires applicant role."} */
+router.get('/vapid-public-key', requireRole('applicant'), (_req, res) => {
+  const key = getVapidPublicKey();
+  if (!key) {
+    return res.json({ configured: false, publicKey: null });
+  }
+  return res.json({ configured: true, publicKey: key });
+});
+
+/** @apiDoc {"title":"Create ","auth":"role:applicant","description":"Creates a new pushsubscription record. Requires applicant role."} */
+router.post(
+  '/',
+  requireRole('applicant'),
+  asyncHandler(async (req, res): Promise<unknown> => {
+    const userId = asType<{ userId?: string }>(req.session).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+
+    const { endpoint, keys, enabled } = req.body as {
+      endpoint?: string;
+      keys?: { p256dh?: string; auth?: string };
+      enabled?: boolean;
+    };
+
+    try {
+      const existing = await db
+        .select({ id: notificationPreferences.id })
+        .from(notificationPreferences)
+        .where(eq(notificationPreferences.userId, userId))
+        .limit(1);
+
+      if (enabled === false) {
+        if (existing.length > 0) {
+          await db
+            .update(notificationPreferences)
+            .set({
+              pushSubscriptionEndpoint: null,
+              pushSubscriptionAuth: null,
+              pushSubscriptionP256dh: null,
+              pushEnabled: false,
+              updatedAt: new Date(),
+            })
+            .where(eq(notificationPreferences.userId, userId));
+        }
+        return res.json({ success: true, action: 'cleared' });
+      }
+
+      if (!endpoint || !keys?.p256dh || !keys?.auth) {
+        return res
+          .status(400)
+          .json({ error: 'endpoint, keys.p256dh, and keys.auth are required' });
+      }
+
+      if (existing.length > 0) {
+        await db
+          .update(notificationPreferences)
+          .set({
+            pushSubscriptionEndpoint: endpoint,
+            pushSubscriptionAuth: keys.auth,
+            pushSubscriptionP256dh: keys.p256dh,
+            pushEnabled: true,
+            updatedAt: new Date(),
+          })
+          .where(eq(notificationPreferences.userId, userId));
+      } else {
+        await db.insert(notificationPreferences).values({
+          userId,
+          pushSubscriptionEndpoint: endpoint,
+          pushSubscriptionAuth: keys.auth,
+          pushSubscriptionP256dh: keys.p256dh,
+          pushEnabled: true,
+        });
+      }
+
+      log.info('Push subscription saved', { userId });
+      return res.json({ success: true, action: 'saved' });
+    } catch (err) {
+      log.error('Failed to save push subscription', { userId, error: err });
+      return res.status(500).json({ error: 'Failed to save subscription' });
+    }
+  }),
+);
+
+export { router as pushSubscriptionRouter };

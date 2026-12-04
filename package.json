@@ -122,7 +122,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.5.15",
     "@electric-sql/pglite-pgvector": "^0.0.16",
-    "@fastify/compress": "^9.3.0",
+    "@fastify/compress": "^9.3.1",
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^11.2.1",

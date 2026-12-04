@@ -1,0 +1,386 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import {
+  getCallsCountToday,
+  getRepCallsToday,
+  getRepCallLogs,
+  lookupCaseForCallCenter,
+  insertCallLog,
+  getActiveCallScripts,
+} from '../../cases/determinations/callCenter.service';
+const routeLogger = createLogger('callCenter');
+import { z } from 'zod';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const CallCenterPostSchema = z.object({
+  callType: z.string(),
+  outcome: z.string(),
+  program: z.string().optional(),
+  summary: z.string().optional(),
+  notes: z.string().optional(),
+  firstCallResolution: z.string().optional(),
+  callerLanguage: z.string().optional(),
+  durationSeconds: z.string().optional(),
+  caseId: z.string().optional(),
+  transferTo: z.string().optional(),
+});
+
+const CallCenterPostSchema2 = z.object({
+  clientId: z.string().optional(),
+  appointmentType: z.string(),
+  preferredDate: z.string(),
+  preferredTime: z.string().optional(),
+  program: z.string().optional(),
+  notes: z.string().optional(),
+  accessibilityNeeds: z.string().optional(),
+});
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(
+  requireRole(
+    'call_center_rep',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+  ),
+);
+
+/** @apiDoc {"title":"List Live","auth":"user","description":"Returns a list of live records in the Case Management domain. No authentication required."} */
+router.get(
+  '/queue/live',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const totalCallsCount = await getCallsCountToday(today);
+
+      res.json({
+        data: {
+          callsInQueue: 0,
+          avgWaitTimeSeconds: 0,
+          longestWaitSeconds: 0,
+          agentsAvailable: 1,
+          agentsOnCall: 0,
+          abandonmentRateToday: 0,
+          totalCallsToday: Number(totalCallsCount ?? 0),
+          callsByProgram: {},
+        },
+      });
+    } catch (error) {
+      routeLogger.error('[callCenter] /queue/live error', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Today","auth":"user","description":"Returns a list of today records in the Case Management domain. No authentication required."} */
+router.get(
+  '/metrics/today',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const repId = req.user?.id;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      if (!repId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      const { count: callCountNum, logs } = await getRepCallsToday(
+        repId,
+        today,
+      );
+      const callCount = callCountNum;
+      const totalDuration = logs.reduce(
+        (s, l) => s + (l.durationSeconds ?? 0),
+        0,
+      );
+      const fcr =
+        callCount > 0
+          ? Math.round(
+              (logs.filter((l) => l.firstCallResolution).length / callCount) *
+                100,
+            )
+          : 0;
+      const scores = logs
+        .filter((l) => l.satisfactionScore)
+        .map((l) => Number(l.satisfactionScore));
+      const avgScore =
+        scores.length > 0
+          ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)
+          : null;
+      const transfers = logs.filter((l) => l.outcome === 'transferred').length;
+
+      res.json({
+        data: {
+          totalCalls: callCount,
+          avgHandleTimeSeconds:
+            callCount > 0 ? Math.round(totalDuration / callCount) : 0,
+          firstCallResolutionRate: fcr,
+          avgSatisfactionScore: avgScore,
+          transfersOut: transfers,
+          abandonmentRate: 0,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('[callCenter] /metrics/today error', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Performance","auth":"user","description":"Returns a list of performance records in the Case Management domain. No authentication required."} */
+router.get(
+  '/metrics/performance',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const repId = req.user?.id;
+      const period = (req.query.period as string) ?? 'week';
+
+      if (!repId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      const now = new Date();
+      const startDate = new Date();
+      if (period === 'today') {
+        startDate.setHours(0, 0, 0, 0);
+      } else if (period === 'week') {
+        startDate.setDate(now.getDate() - 7);
+      } else {
+        startDate.setDate(now.getDate() - 30);
+      }
+
+      const logs = await getRepCallLogs(repId, startDate);
+
+      const callCount = logs.length;
+      const totalDuration = logs.reduce(
+        (s, l) => s + (l.durationSeconds ?? 0),
+        0,
+      );
+      const fcr =
+        callCount > 0
+          ? Math.round(
+              (logs.filter((l) => l.firstCallResolution).length / callCount) *
+                100,
+            )
+          : 0;
+      const scores = logs
+        .filter((l) => l.satisfactionScore)
+        .map((l) => Number(l.satisfactionScore));
+      const avgScore =
+        scores.length > 0
+          ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)
+          : null;
+      const transfers = logs.filter((l) => l.outcome === 'transferred').length;
+
+      const trendMap: Record<string, number> = {};
+      logs.forEach((l) => {
+        if (l.callStart) {
+          const d = new Date(l.callStart).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+          });
+          trendMap[d] = (trendMap[d] ?? 0) + 1;
+        }
+      });
+      const trend = Object.entries(trendMap).map(([date, totalCalls]) => ({
+        date,
+        totalCalls,
+      }));
+
+      res.json({
+        data: {
+          summary: {
+            totalCalls: callCount,
+            avgHandleTimeSeconds:
+              callCount > 0 ? Math.round(totalDuration / callCount) : 0,
+            firstCallResolutionRate: fcr,
+            avgSatisfactionScore: avgScore,
+            transfersOut: transfers,
+            abandonmentRate: 0,
+            avgWaitTimeSeconds: 0,
+          },
+          trend,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('[callCenter] /metrics/performance error', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Case Lookup","auth":"user","description":"Returns a list of case lookup records in the Case Management domain. No authentication required."} */
+router.get(
+  '/case-lookup',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const q = (req.query.q as string)?.trim();
+      if (!q || q.length < 2) {
+        return res.status(400).json({ error: 'Search term too short' });
+      }
+
+      const match = await lookupCaseForCallCenter(q);
+
+      if (!match) {
+        return res.status(404).json({ data: null, error: 'Case not found' });
+      }
+
+      return res.json({
+        data: {
+          caseId: match.caseNumber ?? String(match.id),
+          program: match.program,
+          status: match.status,
+          benefitAmount: match.benefitAmount ? Number(match.benefitAmount) : 0,
+          nextIssuanceDate: match.expirationDate,
+          clientName: match.clientName,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('[callCenter] /case-lookup error', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Log","auth":"user","description":"Creates a new logs record. No authentication required.","requestShape":{"callType":"required","outcome":"required","program":"required","summary":"required","notes":"required","firstCallResolution":"required","callerLanguage":"required","durationSeconds":"required","caseId":"required","transferTo":"required"}} */
+router.post(
+  '/logs',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const repId = req.user?.id;
+      const tenantId = req.user?.tenantId;
+      const _parsed0 = CallCenterPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const {
+        callType,
+        outcome,
+        program,
+        summary,
+        notes,
+        firstCallResolution,
+        callerLanguage,
+        durationSeconds,
+        caseId,
+        transferTo,
+      } = req.body;
+
+      if (!repId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      if (!callType || !outcome) {
+        return res
+          .status(400)
+          .json({ error: 'callType and outcome are required' });
+      }
+
+      const inserted = await insertCallLog({
+        repId,
+        tenantId,
+        callType,
+        outcome,
+        program: program || null,
+        summary: summary,
+        notes: notes || null,
+        firstCallResolution: firstCallResolution ?? false,
+        callerLanguage: callerLanguage || 'en',
+        durationSeconds: durationSeconds ? Number(durationSeconds) : null,
+        caseId: caseId ? Number(caseId) : null,
+        transferTo: transferTo || null,
+        callStart: new Date(),
+      });
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CALL_LOG_CREATED',
+          resource: 'call_center_log',
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[callCenter] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return res.json({ data: inserted, success: true });
+    } catch (error) {
+      routeLogger.error('[callCenter] POST /logs error', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Appointment","auth":"user","description":"Creates a new appointments record. No authentication required.","requestShape":{"clientId":"required","appointmentType":"required","preferredDate":"required","preferredTime":"required","program":"required","notes":"required","accessibilityNeeds":"required"}} */
+router.post(
+  '/appointments',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const _parsed1 = CallCenterPostSchema2.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const {
+        clientId,
+        appointmentType,
+        preferredDate,
+        preferredTime,
+        program,
+        notes,
+        accessibilityNeeds,
+      } = req.body;
+
+      if (!appointmentType || !preferredDate) {
+        return res
+          .status(400)
+          .json({ error: 'appointmentType and preferredDate are required' });
+      }
+
+      return res.json({
+        data: {
+          confirmationNumber: `APPT-${Date.now()}`,
+          appointmentType,
+          preferredDate,
+          preferredTime,
+          program,
+          clientId,
+          notes,
+          accessibilityNeeds,
+          status: 'scheduled',
+        },
+        success: true,
+      });
+    } catch (error) {
+      routeLogger.error('[callCenter] POST /appointments error', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Scripts","auth":"user","description":"Returns a list of scripts records in the Case Management domain. No authentication required."} */
+router.get(
+  '/scripts',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const scripts = await getActiveCallScripts();
+
+      return res.json({ data: scripts });
+    } catch (error) {
+      routeLogger.error('[callCenter] /scripts error', { error });
+      next(error);
+    }
+  }),
+);
+
+export default router;

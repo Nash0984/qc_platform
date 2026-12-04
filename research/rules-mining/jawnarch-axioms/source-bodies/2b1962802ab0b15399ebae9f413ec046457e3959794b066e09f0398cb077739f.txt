@@ -1,0 +1,67 @@
+interface ParameterizedTaxRule {
+  id: string;
+  z3Logic?: string | null;
+}
+
+interface TaxParameterAssertion {
+  predicateName: string | null;
+  predicateValue: unknown;
+}
+
+const TAX_PARAMETER_BINDINGS = [
+  'federaleitcincomelimitcents',
+  'federaleitcmaximumcreditcents',
+  'federaleitcinvestmentincomelimitcents',
+  'stateeitcincomelimitcents',
+  'yctcincomelimitcents',
+];
+
+const TAX_CASE_FACT_BINDINGS = [
+  'adjustedgrossincome',
+  'earnedincome',
+  'investmentincome',
+  'computedeitccents',
+  'numberofqualifyingchildren',
+  'numberofqualifyingchildrenunder6',
+];
+
+function hasNumericAssertion(
+  assertions: readonly TaxParameterAssertion[],
+  predicateName: string,
+): boolean {
+  return assertions.some(assertion => {
+    if (assertion.predicateName?.toLowerCase() !== predicateName) return false;
+    if (
+      typeof assertion.predicateValue === 'number' &&
+      Number.isSafeInteger(assertion.predicateValue)
+    ) {
+      return true;
+    }
+    return (
+      typeof assertion.predicateValue === 'string' &&
+      assertion.predicateValue.trim() !== '' &&
+      Number.isSafeInteger(Number(assertion.predicateValue))
+    );
+  });
+}
+
+export function findRulesWithUnboundTaxParameters(
+  rules: readonly ParameterizedTaxRule[],
+  assertions: readonly TaxParameterAssertion[],
+): ParameterizedTaxRule[] {
+  return rules.filter(rule => {
+    const logic = rule.z3Logic?.toLowerCase() ?? '';
+    const missingParameter = TAX_PARAMETER_BINDINGS.some(
+      parameterName =>
+        logic.includes(parameterName) &&
+        !hasNumericAssertion(assertions, parameterName),
+    );
+    if (missingParameter) return true;
+
+    return TAX_CASE_FACT_BINDINGS.some(
+      predicateName =>
+        logic.includes(predicateName) &&
+        !hasNumericAssertion(assertions, predicateName),
+    );
+  });
+}

@@ -1,0 +1,296 @@
+import { researchPatternsStorage } from '../../../api/infrastructure/storage/researchPatterns.storage';
+import type { DataProvenance, InsertDataProvenance } from '../../../compliance/reporting/schema/compliance.schema';
+import { dataGovernanceService } from '../../../compliance/reporting/dataGovernance.service';
+
+export type ProvenanceSource =
+  | 'user_entered'
+  | 'ai_extracted'
+  | 'system_calculated'
+  | 'imported'
+  | 'default'
+  | 'verified_external';
+
+export interface ProvenanceEntry {
+  fieldPath: string;
+  fieldValue: unknown;
+  source: ProvenanceSource;
+  confidence?: number;
+  extractedFromDocumentId?: string;
+  calculationFormula?: string;
+  dependsOnFields?: string[];
+  importSourceSystem?: string;
+  z3ProofId?: string;
+  caseId?: number;
+  applicationId?: string;
+  jurisdictionCode?: string;
+  programType?: string;
+}
+
+// @feature(policyEngine/dataProvenance): Policy source provenance tracker — links every eligibility rule to its eCFR section, GovInfo version, and fetch timestamp
+class DataProvenanceService {
+  async recordProvenance(entry: ProvenanceEntry): Promise<DataProvenance> {
+    if (entry.caseId) {
+      const existing = await researchPatternsStorage.getCurrentProvenance(
+        entry.caseId,
+        entry.fieldPath,
+      );
+      if (existing) {
+        return researchPatternsStorage.supersedeProvenance(existing.id, {
+          caseId: entry.caseId,
+          applicationId: entry.applicationId,
+          fieldPath: entry.fieldPath,
+          fieldValue: entry.fieldValue,
+          source: entry.source,
+          confidence: entry.confidence,
+          extractedFromDocumentId: entry.extractedFromDocumentId,
+          calculationFormula: entry.calculationFormula,
+          dependsOnFields: entry.dependsOnFields,
+          importSourceSystem: entry.importSourceSystem,
+          z3ProofId: entry.z3ProofId,
+          jurisdictionCode: entry.jurisdictionCode,
+          programType: entry.programType,
+        });
+      }
+    }
+
+    const records = await researchPatternsStorage.insertProvenanceBatch([
+      {
+        caseId: entry.caseId,
+        applicationId: entry.applicationId,
+        fieldPath: entry.fieldPath,
+        fieldValue: entry.fieldValue,
+        source: entry.source,
+        confidence: entry.confidence,
+        extractedFromDocumentId: entry.extractedFromDocumentId,
+        calculationFormula: entry.calculationFormula,
+        dependsOnFields: entry.dependsOnFields,
+        importSourceSystem: entry.importSourceSystem,
+        z3ProofId: entry.z3ProofId,
+        jurisdictionCode: entry.jurisdictionCode,
+        programType: entry.programType,
+        isCurrentVersion: true,
+      },
+    ]);
+    return records[0];
+  }
+
+  async recordBatch(entries: ProvenanceEntry[]): Promise<DataProvenance[]> {
+    const records: InsertDataProvenance[] = entries.map((e) => ({
+      caseId: e.caseId,
+      applicationId: e.applicationId,
+      fieldPath: e.fieldPath,
+      fieldValue: e.fieldValue,
+      source: e.source,
+      confidence: e.confidence,
+      extractedFromDocumentId: e.extractedFromDocumentId,
+      calculationFormula: e.calculationFormula,
+      dependsOnFields: e.dependsOnFields,
+      importSourceSystem: e.importSourceSystem,
+      z3ProofId: e.z3ProofId,
+      jurisdictionCode: e.jurisdictionCode,
+      programType: e.programType,
+      isCurrentVersion: true,
+    }));
+    return researchPatternsStorage.insertProvenanceBatch(records);
+  }
+
+  async recordAutoPopulateProvenance(
+    caseId: number,
+    fieldPath: string,
+    fieldValue: unknown,
+    autoPopSource: string,
+    confidence: number,
+    jurisdictionCode?: string,
+    programType?: string,
+  ): Promise<DataProvenance> {
+    const sourceMap: Record<string, ProvenanceSource> = {
+      document: 'ai_extracted',
+      case_history: 'imported',
+      external: 'verified_external',
+      calculation: 'system_calculated',
+      manual: 'user_entered',
+    };
+    return this.recordProvenance({
+      caseId,
+      fieldPath,
+      fieldValue,
+      source: sourceMap[autoPopSource] || 'default',
+      confidence,
+      jurisdictionCode,
+      programType,
+    });
+  }
+
+  async recordRulesEngineProvenance(
+    caseId: number,
+    fieldPath: string,
+    fieldValue: unknown,
+    calculationFormula: string,
+    dependsOnFields: string[],
+    z3ProofId?: string,
+    jurisdictionCode?: string,
+    programType?: string,
+  ): Promise<DataProvenance> {
+    return this.recordProvenance({
+      caseId,
+      fieldPath,
+      fieldValue,
+      source: 'system_calculated',
+      confidence: z3ProofId ? 1.0 : 0.95,
+      calculationFormula,
+      dependsOnFields,
+      z3ProofId,
+      jurisdictionCode,
+      programType,
+    });
+  }
+
+  async recordDocumentExtractionProvenance(
+    caseId: number,
+    fieldPath: string,
+    fieldValue: unknown,
+    documentId: string,
+    confidence: number,
+    jurisdictionCode?: string,
+    programType?: string,
+  ): Promise<DataProvenance> {
+    return this.recordProvenance({
+      caseId,
+      fieldPath,
+      fieldValue,
+      source: 'ai_extracted',
+      confidence,
+      extractedFromDocumentId: documentId,
+      jurisdictionCode,
+      programType,
+    });
+  }
+
+  async recordExternalImportProvenance(
+    caseId: number,
+    fieldPath: string,
+    fieldValue: unknown,
+    sourceSystem: string,
+    jurisdictionCode?: string,
+    programType?: string,
+  ): Promise<DataProvenance> {
+    return this.recordProvenance({
+      caseId,
+      fieldPath,
+      fieldValue,
+      source: 'imported',
+      confidence: 1.0,
+      importSourceSystem: sourceSystem,
+      jurisdictionCode,
+      programType,
+    });
+  }
+
+  async getProvenanceForCase(caseId: number): Promise<DataProvenance[]> {
+    return researchPatternsStorage.getProvenanceByCase(caseId);
+  }
+
+  async getFieldProvenance(caseId: number, fieldPath: string): Promise<DataProvenance[]> {
+    return researchPatternsStorage.getProvenanceByField(caseId, fieldPath);
+  }
+
+  async getProvenanceChain(caseId: number, fieldPath: string): Promise<DataProvenance[]> {
+    return researchPatternsStorage.getProvenanceChain(caseId, fieldPath);
+  }
+
+  async getProvenanceByApplication(applicationId: string): Promise<DataProvenance[]> {
+    return researchPatternsStorage.getProvenanceByApplication(applicationId);
+  }
+
+  async verifyProvenance(
+    caseId: number,
+    fieldPath: string,
+    verifiedBy: string,
+  ): Promise<DataProvenance | null> {
+    const current = await researchPatternsStorage.getCurrentProvenance(caseId, fieldPath);
+    if (!current) return null;
+    return researchPatternsStorage.supersedeProvenance(current.id, {
+      ...current,
+      source: 'verified_external',
+      verifiedBy,
+      verifiedAt: new Date(),
+      confidence: 1.0,
+    });
+  }
+
+  // #234 — Cross-jurisdiction data movement logging
+  async recordCrossJurisdictionMovement(params: {
+    sourceState: string;
+    targetState: string;
+    dataCategories: string[];
+    caseId: string;
+    consentFormId?: string;
+    performedBy: string;
+    tenantId: string;
+  }): Promise<void> {
+    const {
+      sourceState,
+      targetState,
+      dataCategories,
+      caseId,
+      consentFormId,
+      performedBy,
+      tenantId,
+    } = params;
+
+    // Record provenance for the receiving state
+    await this.recordProvenance({
+      fieldPath: 'cross_jurisdiction_transfer',
+      fieldValue: { sourceState, dataCategories },
+      source: 'imported',
+      importSourceSystem: sourceState,
+      jurisdictionCode: targetState,
+      caseId: parseInt(caseId) || undefined,
+      applicationId: caseId,
+    });
+
+    // Log to governance audit trail
+    await dataGovernanceService.logGovernanceAction(
+      tenantId,
+      'cross_jurisdiction_movement',
+      'case',
+      caseId,
+      performedBy,
+      {
+        sourceState,
+        targetState,
+        dataCategories,
+        consentFormId: consentFormId ?? null,
+      },
+    );
+  }
+
+  async getProvenanceCompleteness(
+    caseId: number,
+    requiredFields: string[],
+  ): Promise<{
+    complete: boolean;
+    coverage: number;
+    missingFields: string[];
+    fieldSources: Record<string, ProvenanceSource>;
+  }> {
+    const provenance = await researchPatternsStorage.getProvenanceByCase(caseId);
+    const fieldMap = new Map(provenance.map((p) => [p.fieldPath, p.source as ProvenanceSource]));
+    const missingFields = requiredFields.filter((f) => !fieldMap.has(f));
+    const fieldSources: Record<string, ProvenanceSource> = {};
+    for (const p of provenance) {
+      fieldSources[p.fieldPath] = p.source as ProvenanceSource;
+    }
+    return {
+      complete: missingFields.length === 0,
+      coverage:
+        requiredFields.length > 0
+          ? (requiredFields.length - missingFields.length) / requiredFields.length
+          : 1.0,
+      missingFields,
+      fieldSources,
+    };
+  }
+}
+
+export const dataProvenanceService = new DataProvenanceService();

@@ -1,0 +1,574 @@
+/**
+ * Digital Mailroom OCR Pipeline — Separation Verification Rule 11
+ * JAWN v10.6.0 Federal Standard
+ *
+ * Provides dedicated endpoints for the 6-stage OCR pipeline:
+ * received → ocr_processing → classified → routed → unmatched → hitl_review
+ *
+ * Separates mailroom queue management from the generic /api/documents endpoint.
+ * Each stage is independently queryable + actionable.
+ */
+import { Router, Request, Response } from 'express';
+import multer from 'multer';
+import {
+  createDiskStorage,
+  getFileBuffer,
+  applySecureFilePermissions,
+  cleanupTempFile,
+} from '../middleware/uploadStorage';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+
+const pdfParse = require('pdf-parse') as (
+  buffer: Buffer,
+  options?: Record<string, unknown>,
+) => Promise<{ numpages: number; text: string }>;
+import { asyncHandler } from '../middleware/errorHandler';
+import { logger } from '../shared/logger.service';
+import { ok, fail } from '../utils/apiResponse';
+import { mailroomService } from '../../documents/mailroom/mailroom.service';
+import { perDocReprocessingService } from '../../documents/pqa/docReprocessing.service';
+import { eligibilityReviewMessagingService } from '../../communications/notifications/eligibilityReviewMessaging.service';
+import crypto from 'crypto';
+
+import { z } from 'zod';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const MailroomPostSchema = z.object({
+  documentType: z.string(),
+  confidence: z.string().optional(),
+});
+
+const MailroomPostSchema2 = z.object({
+  caseId: z.string(),
+});
+
+const VerdictAndRouteSchema = z.object({
+  caseId: z.union([z.string(), z.number()]),
+  jurisdictionCode: z.string().min(2).max(10),
+});
+
+const _MailroomPostSchema3 = z.object({
+  clientId: z.string().optional(),
+});
+
+const router = Router();
+
+const _MailroomDocumentSchema = z
+  .object({
+    clientId: z.union([z.string(), z.number()]).optional(),
+  })
+  .passthrough();
+
+const mailroomUpload = multer({
+  storage: createDiskStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/tiff',
+    ];
+    cb(null, allowed.includes(file.mimetype));
+  },
+});
+
+const batchIngestUpload = multer({
+  storage: createDiskStorage(),
+  limits: { fileSize: 100 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    cb(null, file.mimetype === 'application/pdf');
+  },
+});
+
+const _PIPELINE_STAGES = [
+  'received',
+  'ocr_processing',
+  'classified',
+  'routed',
+  'unmatched',
+  'hitl_review',
+] as const;
+type PipelineStage = (typeof _PIPELINE_STAGES)[number];
+
+/**
+ * GET /api/mailroom/queue
+ * Returns all documents organized by pipeline stage.
+ * Includes per-stage counts and document metadata.
+ */
+/** @apiDoc {"title":"List Queue","auth":"none","description":"Returns a list of queue records in the Documents domain. No authentication required."} */
+router.get(
+  '/queue',
+  asyncHandler(async (req: Request, res: Response) => {
+    const allDocs = await mailroomService.getMailroomQueue(500);
+
+    const stages: Record<PipelineStage, typeof allDocs> = {
+      received: [],
+      ocr_processing: [],
+      classified: [],
+      routed: [],
+      unmatched: [],
+      hitl_review: [],
+    };
+
+    for (const doc of allDocs) {
+      const stage = doc.status as PipelineStage;
+      if (stages[stage]) {
+        stages[stage].push(doc);
+      } else {
+        stages.received.push(doc);
+      }
+    }
+
+    const summary = Object.entries(stages).map(([key, docs]) => ({
+      stage: key,
+      count: docs.length,
+      oldest: docs.length > 0 ? docs[docs.length - 1]?.createdAt : null,
+    }));
+
+    return res.json(
+      ok({ documents: allDocs, stages, summary, total: allDocs.length }),
+    );
+  }),
+);
+
+/**
+ * POST /api/mailroom/:documentId/retry-ocr
+ * Retriggers DocumentVisionService for a document stuck in ocr_processing or failed.
+ */
+/** @apiDoc {"title":"Retry OCR","auth":"none","description":"Retries a previously failed retry ocr operation. No authentication required."} */
+router.post(
+  '/:documentId/retry-ocr',
+  asyncHandler(async (req: Request, res: Response) => {
+    const documentId = req.params.documentId as string;
+    if (!documentId) {
+      return res.status(400).json(fail('Invalid document ID'));
+    }
+
+    const doc = await mailroomService.getDocumentById(documentId);
+    if (!doc) {
+      return res.status(404).json(fail('Document not found'));
+    }
+
+    await mailroomService.setDocumentStatus(documentId, 'ocr_processing');
+
+    logger.info('[MAILROOM][RETRY_OCR]', {
+      documentId,
+      previousStatus: doc.status,
+      triggeredBy: req.user?.id ?? 'system',
+      timestamp: new Date().toISOString(),
+    });
+
+    auditLogService
+      .log({
+        userId: req.user?.id || 'system',
+        action: 'MAILROOM_DOCUMENT_INGESTED',
+        resource: 'mailroom_document',
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[mailroom] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    return res.json(
+      ok({
+        documentId,
+        status: 'ocr_processing',
+        message:
+          'OCR re-triggered. Document will be reprocessed within 30 seconds.',
+      }),
+    );
+  }),
+);
+
+/**
+ * POST /api/mailroom/:documentId/classify
+ * Manual classification override — allows HITL reviewer to set document type.
+ */
+/** @apiDoc {"title":"Create Classify","auth":"none","description":"Creates a new classify record. No authentication required.","requestShape":{"caseId":"required"}} */
+router.post(
+  '/:documentId/classify',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _mailroomUploadParsed = MailroomPostSchema2.safeParse(req.body);
+    if (!_mailroomUploadParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _mailroomUploadParsed.error.issues,
+      });
+
+    const documentId = req.params.documentId as string;
+    const { documentType, confidence = 1.0 } = req.body as {
+      documentType: string;
+      confidence?: number;
+    };
+
+    if (!documentType) {
+      return res.status(400).json(fail('documentType is required'));
+    }
+
+    const doc = await mailroomService.getDocumentById(documentId);
+    if (!doc) {
+      return res.status(404).json(fail('Document not found'));
+    }
+
+    await mailroomService.classifyDocument(documentId, documentType);
+
+    logger.info('[MAILROOM][MANUAL_CLASSIFY]', {
+      documentId,
+      documentType,
+      confidence,
+      classifiedBy: req.user?.id ?? 'system',
+      timestamp: new Date().toISOString(),
+    });
+
+    return res.json(ok({ documentId, documentType, status: 'classified' }));
+  }),
+);
+
+/**
+ * POST /api/mailroom/:documentId/route
+ * Links an unmatched or classified document to a specific case.
+ * When `jurisdictionCode` is supplied the Document Verdict Engine runs first:
+ *   ACCEPTED   → status becomes "routed"
+ *   REJECTED   → status becomes "hitl_review"
+ *   NEEDS_REVIEW → status becomes "hitl_review"
+ * When `jurisdictionCode` is omitted the legacy direct-route path is used.
+ */
+/** @apiDoc {"title":"Create Route","auth":"none","description":"Creates a new route record. No authentication required.","requestShape":{"caseId":"required","jurisdictionCode":"required"}} */
+router.post(
+  '/:documentId/route',
+  asyncHandler(async (req: Request, res: Response) => {
+    const documentId = req.params.documentId as string;
+
+    const parsed = VerdictAndRouteSchema.safeParse(req.body);
+
+    if (parsed.success) {
+      const caseId = Number(parsed.data.caseId);
+      const { jurisdictionCode } = parsed.data;
+
+      if (!Number.isFinite(caseId) || caseId <= 0) {
+        return res.status(400).json(fail('caseId must be a positive integer'));
+      }
+
+      const doc = await mailroomService.getDocumentById(documentId);
+      if (!doc) {
+        return res.status(404).json(fail('Document not found'));
+      }
+
+      const { status, verdict } = await mailroomService.verdictAndRoute(
+        documentId,
+        caseId,
+        jurisdictionCode,
+      );
+
+      logger.info('[MAILROOM][VERDICT_AND_ROUTE]', {
+        documentId,
+        caseId,
+        jurisdictionCode,
+        verdict: verdict.verdict,
+        status,
+        routedBy: req.user?.id ?? 'system',
+        timestamp: new Date().toISOString(),
+      });
+
+      return res.json(
+        ok({
+          documentId,
+          caseId,
+          status,
+          verdict: verdict.verdict,
+          plainLanguageSummary: verdict.plainLanguageSummary,
+          programsSatisfied: verdict.programsSatisfied,
+          programsRejected: verdict.programsRejected,
+        }),
+      );
+    }
+
+    const legacyParsed = MailroomPostSchema.safeParse(req.body);
+    if (!legacyParsed.success) {
+      return res.status(422).json({
+        success: false,
+        error:
+          'Invalid request body — expected { caseId, jurisdictionCode } or legacy { documentType }',
+        details: legacyParsed.error.issues,
+      });
+    }
+
+    const { caseId } = req.body as { caseId: number };
+
+    if (!caseId) {
+      return res.status(400).json(fail('caseId is required'));
+    }
+
+    const doc = await mailroomService.getDocumentById(documentId);
+    if (!doc) {
+      return res.status(404).json(fail('Document not found'));
+    }
+
+    await mailroomService.routeDocument(documentId, caseId);
+
+    logger.info('[MAILROOM][ROUTE_DOC]', {
+      documentId,
+      caseId,
+      routedBy: req.user?.id ?? 'system',
+      timestamp: new Date().toISOString(),
+    });
+
+    return res.json(ok({ documentId, caseId, status: 'routed' }));
+  }),
+);
+
+/**
+ * POST /api/mailroom/upload
+ * Staff-only direct document upload — enters the pipeline at "received" status.
+ * Accepts PDF, JPEG, PNG, TIFF up to 25 MB. Queues for OCR processing.
+ * Distinct from /api/evidence/upload (citizen-facing verification portal).
+ */
+/** @apiDoc {"title":"Upload","auth":"none","description":"Accepts a file upload and processes it for the upload workflow. No authentication required."} */
+router.post(
+  '/upload',
+  (req, res, next) => {
+    mailroomUpload.single('file')(req, res, (err) => {
+      if (err) {
+        next(err);
+        return;
+      }
+      applySecureFilePermissions(req.file)
+        .then(() => next())
+        .catch(() => next());
+    });
+  },
+  asyncHandler(async (req: Request, res: Response) => {
+    if (!req.file) {
+      return res
+        .status(400)
+        .json(
+          fail('No file provided. Accepted: PDF, JPEG, PNG, TIFF (max 25 MB).'),
+        );
+    }
+
+    const { originalname, mimetype, size } = req.file;
+    const traceId = crypto.randomUUID();
+    const uploadedBy = req.user?.id ?? 'staff_direct_upload';
+
+    // PBIF Document Quality Gate (T013) — image types only.
+    // PDFs bypass the quality gate: Gemini 1.5+ accepts application/pdf natively, and
+    // raster-based quality metrics (blur, resolution, orientation) are meaningless for PDFs.
+    // PDF integrity is validated downstream by pdf-parse page extraction.
+    if (mimetype !== 'application/pdf') {
+      const fileBuffer = await getFileBuffer(req.file);
+      const imageQuality = await perDocReprocessingService.analyzeImageQuality(
+        fileBuffer.toString('base64'),
+        mimetype,
+      );
+
+      if (!imageQuality.isAcceptable) {
+        logger.warn('[MAILROOM][UPLOAD][QUALITY_FAIL]', {
+          filename: originalname,
+          issues: imageQuality.issues,
+        });
+        return res.status(422).json({
+          success: false,
+          error: imageQuality.feedback_message,
+          issues: imageQuality.issues,
+        });
+      }
+    }
+
+    const created = await mailroomService.insertMailroomDocument({
+      filename: originalname,
+      documentType: 'PENDING_CLASSIFICATION',
+      status: 'received',
+      fileSize: size,
+      uploadedBy,
+      mimeType: mimetype,
+      z3TraceId: traceId,
+    });
+
+    // PBIF Electronic Receipt Generation (T013)
+    const confirmationNumber = `RCPT-${Date.now()}-${crypto.randomUUID().substring(0, 8).toUpperCase()}`;
+    await mailroomService.logDocumentTransaction({
+      eventType: 'DOCUMENT_RECEIPT',
+      actorId: uploadedBy,
+      latencyFlag: false,
+      extractedDataJson: {
+        documentId: created?.id,
+        filename: originalname,
+        confirmationNumber,
+        timestamp: new Date().toISOString(),
+      },
+      metadata: {
+        confirmationNumber,
+        transactionType: 'document_receipt',
+      },
+      z3TraceId: traceId,
+    });
+
+    // PBIF Affirmative Contact (T013)
+    const _mailroomUploadBodySp = z
+      .object({ clientId: z.union([z.string(), z.number()]).optional() })
+      .passthrough()
+      .safeParse(req.body);
+    const clientId = _mailroomUploadBodySp.success
+      ? _mailroomUploadBodySp.data.clientId
+      : undefined;
+    if (clientId) {
+      try {
+        await eligibilityReviewMessagingService.sendProactiveMessage({
+          templateType: 'document_received_receipt',
+          recipientType: 'client',
+          recipientId: String(clientId),
+          priority: 'normal',
+          channels: ['in_app', 'email'],
+          subject: 'Document Received',
+          body: `We have received your document: ${originalname}. Your confirmation number is ${confirmationNumber}.`,
+          metadata: {
+            documentId: created?.id,
+            confirmationNumber,
+          },
+        });
+      } catch (msgErr) {
+        logger.error(
+          '[MAILROOM][UPLOAD][MSG_FAIL]',
+          msgErr instanceof Error ? msgErr : new Error(String(msgErr)),
+        );
+      }
+    }
+
+    logger.info('[MAILROOM][UPLOAD]', {
+      documentId: created?.id,
+      filename: originalname,
+      size,
+      traceId,
+      uploadedBy,
+      confirmationNumber,
+    });
+
+    cleanupTempFile(req.file).catch((err) => {
+      logger.warn('[mailroom] operation failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+
+    return res.status(201).json(
+      ok({
+        documentId: created?.id,
+        filename: originalname,
+        status: 'received',
+        traceId,
+        confirmationNumber,
+        message: 'Document queued for OCR processing.',
+      }),
+    );
+  }),
+);
+
+/**
+ * POST /api/mailroom/batch-ingest
+ * Bulk batch-processing for multi-page PDFs containing multiple mailed applications.
+ * Each PDF page is treated as one application and queued as a separate document record.
+ * Entirely distinct from /api/mailroom/upload (single citizen document).
+ * Accepts PDF up to 100 MB. Returns a batch job summary with one record per page.
+ */
+/** @apiDoc {"title":"Create Batch Ingest","auth":"none","description":"Creates a new batch ingest record. No authentication required."} */
+router.post(
+  '/batch-ingest',
+  (req, res, next) => {
+    batchIngestUpload.single('file')(req, res, (err) => {
+      if (err) {
+        next(err);
+        return;
+      }
+      applySecureFilePermissions(req.file)
+        .then(() => next())
+        .catch(() => next());
+    });
+  },
+  asyncHandler(async (req: Request, res: Response) => {
+    if (!req.file) {
+      return res
+        .status(400)
+        .json(
+          fail(
+            "No PDF provided. POST a multipart/form-data request with field 'file' (application/pdf, max 100 MB).",
+          ),
+        );
+    }
+
+    if (req.file.mimetype !== 'application/pdf') {
+      cleanupTempFile(req.file).catch((err) => {
+        logger.warn('[mailroom] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+      return res
+        .status(415)
+        .json(fail('Only application/pdf is accepted for batch ingest.'));
+    }
+
+    const batchId = crypto.randomUUID();
+    const uploadedBy = req.user?.id ?? 'staff_batch_ingest';
+    const { originalname, size } = req.file;
+
+    let pageCount = 1;
+    try {
+      const fileBuffer = await getFileBuffer(req.file);
+      const parsed = await pdfParse(fileBuffer, { max: 0 });
+      pageCount = Math.max(1, parsed.numpages);
+    } catch {
+      pageCount = 1;
+    }
+
+    const PAGES_PER_APPLICATION = 1;
+    const estimatedApplications = Math.ceil(pageCount / PAGES_PER_APPLICATION);
+
+    const insertValues = Array.from(
+      { length: estimatedApplications },
+      (_, i) => ({
+        filename: `${originalname.replace(/\.pdf$/i, '')}_page${i + 1}.pdf`,
+        documentType: 'BATCH_PENDING_CLASSIFICATION' as const,
+        status: 'received' as const,
+        fileSize: Math.round(size / estimatedApplications),
+        uploadedBy,
+        mimeType: 'application/pdf',
+        z3TraceId: `${batchId}:page:${i + 1}`,
+      }),
+    );
+
+    const inserted = await mailroomService.batchInsertDocuments(insertValues);
+
+    logger.info('[MAILROOM][BATCH_INGEST]', {
+      batchId,
+      originalFilename: originalname,
+      fileSizeBytes: size,
+      pageCount,
+      estimatedApplications,
+      documentsQueued: inserted.length,
+      uploadedBy,
+    });
+
+    cleanupTempFile(req.file).catch((err) => {
+      logger.warn('[mailroom] operation failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+
+    return res.status(201).json(
+      ok({
+        batchId,
+        originalFilename: originalname,
+        fileSizeBytes: size,
+        pageCount,
+        estimatedApplications,
+        documentsQueued: inserted.length,
+        documentIds: inserted.map((d) => d.id),
+        message: `${inserted.length} application(s) queued from ${pageCount}-page PDF. Each is entering the OCR pipeline at 'received' status.`,
+      }),
+    );
+  }),
+);
+
+export default router;

@@ -42,6 +42,15 @@ export function registerRuleChangeRoutes(
       z.object({record: z.unknown(), reason: z.string()}).parse(req.body),
     ),
   );
+  app.post('/api/rule-changes/captured/:captureId/activate', async req =>
+    d.svc.activateCaptured(
+      await d.principalOf(req),
+      z.object({captureId: z.string().regex(/^[a-f0-9]{64}$/)})
+        .parse(req.params).captureId,
+      z.object({reason: z.string().trim().min(5).max(2000)})
+        .strict().parse(req.body).reason,
+    ),
+  );
   app.get('/api/rule-changes/:id', async req =>
     d.svc.get(await d.principalOf(req), id(req)),
   );

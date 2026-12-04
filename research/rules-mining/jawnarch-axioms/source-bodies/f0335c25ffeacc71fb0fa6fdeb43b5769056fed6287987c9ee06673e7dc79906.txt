@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  evaluateIntegrationReadinessRecord,
+  type IntegrationGateRequest,
+} from './service';
+import type { ExternalIntegrationReadiness } from './schema';
+
+const now = new Date('2026-09-04T12:00:00.000Z');
+const gateRequest: IntegrationGateRequest = {
+  sourceId: 'tax_data',
+  product: 'jawn_iee',
+  capability: 'income_verification',
+};
+
+function makeRecord(
+  overrides: Partial<ExternalIntegrationReadiness> = {},
+): ExternalIntegrationReadiness {
+  return {
+    sourceId: 'tax_data',
+    displayName: 'IRS IVES',
+    sourceFamily: 'federal_verification',
+    jurisdictionScope: ['national'],
+    programScope: ['medicaid'],
+    journeys: ['income_verification'],
+    adapterKey: 'ievsCrossMatchAdapter',
+    operationalOwner: 'jawn-integrations-operations',
+    authorityBasis: { status: 'approved' },
+    dataBoundary: {
+      classification: 'federal_tax_information',
+      targetBinding: {
+        bindingId: '3c8d8f92-60c8-4d2f-8d4e-fb4c5d9f1c11',
+        product: 'jawn_iee',
+        capability: 'income_verification',
+        consumerContractVersion: 'benefits-income-verification.v1',
+        fallbackPolicy: 'manual_review',
+        reviewOwner: 'jawn-integrations-operations',
+        authority: [
+          {
+            authorityType: 'internal_control',
+            reference: 'pilot-authority-record',
+            validity: 'ongoing',
+            reviewDueAt: '2026-09-05T12:00:00.000Z',
+          },
+        ],
+      },
+    },
+    credentialState: 'active',
+    endpointEnvironment: 'production',
+    validationStatus: 'production_validated',
+    validationEvidence: [
+      { kind: 'operator-run', reference: 'evidence-record' },
+    ],
+    classification: 'production_ready',
+    lifecycleState: 'active',
+    releaseBlocking: true,
+    freshnessSlaHours: 24,
+    lastValidatedAt: new Date('2026-09-04T11:00:00.000Z'),
+    reviewDueAt: new Date('2026-09-05T12:00:00.000Z'),
+    statusReason: 'Scoped pilot evidence is current.',
+    failClosedBehavior: 'Route to manual review.',
+    version: 1,
+    isActive: true,
+    reviewedBy: 'test',
+    reviewedAt: now,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+test('a source-only evaluation cannot authorize a pilot call', () => {
+  const result = evaluateIntegrationReadinessRecord(makeRecord(), now);
+
+  assert.equal(result.usableForPilot, false);
+  assert.equal(result.operatorStatus, 'blocked');
+  assert.match(
+    result.blockingReasons.join('; '),
+    /product-scoped integration binding/,
+  );
+});
+
+test('ongoing authority can authorize a current pilot without an artificial expiry', () => {
+  const result = evaluateIntegrationReadinessRecord(
+    makeRecord(),
+    now,
+    gateRequest,
+  );
+
+  assert.equal(result.usableForPilot, true);
+  assert.equal(result.operatorStatus, 'ready');
+  assert.equal(result.decision, 'allowed');
+  assert.deepEqual(result.blockingReasons, [
+    'scoped authority, credentials, endpoint, lifecycle, and validation are current',
+  ]);
+});
+
+test('an expiring authority blocks after its explicit expiry', () => {
+  const record = makeRecord({
+    dataBoundary: {
+      classification: 'federal_tax_information',
+      targetBinding: {
+        ...(
+          makeRecord().dataBoundary as {
+            targetBinding: Record<string, unknown>;
+          }
+        ).targetBinding,
+        authority: [
+          {
+            authorityType: 'data_use_agreement',
+            reference: 'pilot-agreement',
+            validity: 'expires_at',
+            expiresAt: '2026-09-03T12:00:00.000Z',
+            reviewDueAt: '2026-09-05T12:00:00.000Z',
+          },
+        ],
+      },
+    },
+  });
+
+  const result = evaluateIntegrationReadinessRecord(record, now, gateRequest);
+
+  assert.equal(result.usableForPilot, false);
+  assert.match(result.blockingReasons.join('; '), /authority expired/);
+});
+
+test('stale validation blocks use even when credentials and authority are current', () => {
+  const result = evaluateIntegrationReadinessRecord(
+    makeRecord({
+      lastValidatedAt: new Date('2026-09-03T11:59:59.000Z'),
+      freshnessSlaHours: 24,
+    }),
+    now,
+    gateRequest,
+  );
+
+  assert.equal(result.usableForPilot, false);
+  assert.match(
+    result.blockingReasons.join('; '),
+    /validation evidence is stale/,
+  );
+});

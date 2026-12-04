@@ -1,0 +1,51 @@
+// @control(OMB/M-24-10): Guards high-stakes AI decisions; enforces human-reviewer assignment before determination proceeds
+/**
+ * assertHumanReviewer — HITL reviewer identity guard
+ *
+ * Every eligibility determination that sets `humanApproved: true` MUST
+ * supply a real authenticated reviewer UUID.  Sentinel values like
+ * `'SYSTEM_RPA'`, the empty string `''`, or any non-UUID placeholder are
+ * rejected with `InvalidReviewerError`.
+ *
+ * Legal authority:
+ *   APA § 554 — due process requires a human decision-maker for adverse
+ *               and beneficial benefit actions.
+ *   7 CFR § 273.10 — SNAP eligibility must be determined by an eligibility
+ *               worker, not an automated system alone.
+ */
+
+/** UUID v4 pattern — accepts any hyphenated 8-4-4-4-12 hex string */
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Thrown when a caller attempts to record `humanApproved: true` with a
+ * non-UUID reviewer value (e.g. `'SYSTEM_RPA'`, `''`, numeric strings).
+ */
+export class InvalidReviewerError extends Error {
+  constructor(reviewedBy: string) {
+    const displayValue =
+      reviewedBy === '' ? '(empty string)' : JSON.stringify(reviewedBy);
+    super(
+      `InvalidReviewerError: humanReviewedBy must be a UUID identifying the authenticated human ` +
+        `reviewer (got ${displayValue}). Sentinel values such as 'SYSTEM_RPA' are prohibited. ` +
+        `APA § 554; 7 CFR § 273.10.`,
+    );
+    this.name = 'InvalidReviewerError';
+  }
+}
+
+/**
+ * Asserts that `reviewedBy` is a valid UUID-format string.
+ *
+ * Call this at every site that sets `humanApproved: true` on an
+ * eligibility determination.  It rejects sentinel strings
+ * (`'SYSTEM_RPA'`, `''`, etc.) that would fabricate a human reviewer.
+ *
+ * @throws {InvalidReviewerError} if `reviewedBy` is not a UUID
+ */
+export function assertHumanReviewer(reviewedBy: string): void {
+  if (!UUID_PATTERN.test(reviewedBy)) {
+    throw new InvalidReviewerError(reviewedBy);
+  }
+}

@@ -12,6 +12,7 @@ import type {Hub} from './hub.js';
 import {z} from 'zod';
 import {RuleSet, RuleError, loadRuleRecords} from '../rules/index.js';
 import {eligibilitySchema} from '../domain/eligibility.js';
+import {programRuleFactsSchema} from '../domain/case_eligibility.js';
 import {utilityStandard} from '../domain/utility.js';
 import {rulesInForceOnForSampleMonth} from '../domain/calc.js';
 import {DISP_WORDS, NEGATIVE_DISP_WORDS} from '../domain/codes.js';
@@ -227,6 +228,9 @@ export function registerCaseRoutes(h: Hub): void {
               .describe('The case version the change was made on. Required.'),
             patch: z
               .object({
+                ruleFacts: programRuleFactsSchema.optional().describe(
+                  'Explicit named facts and source units for program-scoped QC rule checks.',
+                ),
                 disposition: z
                   .string()
                   .optional()

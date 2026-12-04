@@ -1,0 +1,95 @@
+// @control(7CFR/273.15): Evaluates compliance rules that trigger adverse-action notice obligations
+import { db } from '../../api/db';
+import { complianceRules } from '../reporting/schema/compliance.schema';
+import { auditLogs } from '../audit/auditLog.schema';
+import { eq, desc, and, sql, inArray } from 'drizzle-orm';
+
+export async function listComplianceRules(filters: {
+  category?: string;
+  program?: string;
+  status?: string;
+}) {
+  const conditions = [];
+  if (filters.category)
+    conditions.push(eq(complianceRules.category, filters.category));
+  if (filters.program)
+    conditions.push(eq(complianceRules.benefitProgramId, filters.program));
+  if (filters.status === 'active')
+    conditions.push(eq(complianceRules.isActive, true));
+  else if (filters.status === 'inactive')
+    conditions.push(eq(complianceRules.isActive, false));
+
+  if (conditions.length > 0) {
+    return db
+      .select()
+      .from(complianceRules)
+      .where(and(...conditions))
+      .orderBy(desc(complianceRules.createdAt));
+  }
+  return db
+    .select()
+    .from(complianceRules)
+    .orderBy(desc(complianceRules.createdAt));
+}
+
+export async function deleteComplianceRule(id: string) {
+  await db.delete(complianceRules).where(eq(complianceRules.id, String(id)));
+}
+
+export async function listComplianceViolations(filters: {
+  status?: string;
+  severity?: string;
+}) {
+  const result = await db.execute(sql`
+    SELECT * FROM compliance_violations
+    WHERE 1=1
+    ${filters.status ? sql`AND status = ${filters.status}` : sql``}
+    ${filters.severity ? sql`AND severity_level = ${filters.severity}` : sql``}
+    ORDER BY created_at DESC
+    LIMIT 100
+  `);
+  return result.rows || [];
+}
+
+export async function acknowledgeComplianceViolation(
+  id: string,
+  userId: string,
+) {
+  await db.execute(sql`
+    UPDATE compliance_violations
+    SET status = 'acknowledged', acknowledged_by = ${userId}, acknowledged_at = NOW()
+    WHERE id = ${id}
+  `);
+}
+
+export async function resolveComplianceViolation(
+  id: string,
+  resolution: string,
+  userId: string,
+) {
+  await db.execute(sql`
+    UPDATE compliance_violations
+    SET status = 'resolved', resolution = ${resolution || ''}, resolved_by = ${userId}, resolved_at = NOW()
+    WHERE id = ${id}
+  `);
+}
+
+export async function listComplianceNoticeHistory() {
+  const NOTICE_ACTIONS = ['NOTICE_SENT', 'NOTICE_GENERATED', 'notice_sent'];
+  return db
+    .select({
+      id: auditLogs.id,
+      action: auditLogs.action,
+      userId: auditLogs.userId,
+      resource: auditLogs.resource,
+      resourceId: auditLogs.resourceId,
+      details: auditLogs.details,
+      createdAt: auditLogs.createdAt,
+      username: auditLogs.username,
+      userRole: auditLogs.userRole,
+    })
+    .from(auditLogs)
+    .where(inArray(auditLogs.action, NOTICE_ACTIONS))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(30);
+}

@@ -1,0 +1,349 @@
+/**
+ * VA Lighthouse Veteran Verification Service — GAP-VA-001
+ * =========================================================
+ * Integrates with the VA Lighthouse API (sandbox-api.va.gov) to verify
+ * veteran status and retrieve combined disability ratings for applicants
+ * who self-report as veterans.
+ *
+ * Competitive differentiator: auto-populating VA disability rating data
+ * eliminates manual eligibility worker data entry and ensures accurate work-requirement
+ * exemptions under 7 CFR § 273.24(b)(8) (SNAP ABAWDs) and P.L. 119-21 § 12001
+ * (Medicaid work requirements effective Oct 1, 2026).
+ *
+ * API surface used:
+ *   POST  /oauth2/veteran-verification-api/system/v1/token   (client_credentials)
+ *   GET   /services/veteran_verification/v2/veteran_status    (confirms veteran)
+ *   GET   /services/veteran_verification/v2/disability_rating (combined % rating)
+ *
+ * Env vars required for production:
+ *   VA_LIGHTHOUSE_CLIENT_ID      — OAuth2 client ID (register at developer.va.gov)
+ *   VA_LIGHTHOUSE_CLIENT_SECRET  — OAuth2 client secret
+ *   VA_LIGHTHOUSE_BASE_URL       — defaults to https://sandbox-api.va.gov
+ *
+ * Stub mode: when VA_LIGHTHOUSE_CLIENT_ID is absent, returns deterministic
+ * mock data so all downstream code paths remain testable without live credentials.
+ *
+ * Circuit breaker: opens after 5 consecutive failures, resets after 5 minutes.
+ * Token cache: access tokens are cached until 60 seconds before expiry.
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+
+const LOG_TAG = '[VaLighthouse]';
+
+export type VeteranStatus = 'confirmed' | 'not_confirmed' | 'error';
+
+export interface VeteranVerificationResult {
+  success: boolean;
+  veteranStatus: VeteranStatus;
+  isConfirmedVeteran: boolean;
+  combinedDisabilityRating: number | null;
+  individualRatings: Array<{
+    diagnostic: string;
+    ratingPercent: number;
+    effectiveDate: string;
+  }>;
+  isExemptFromWorkRequirement: boolean;
+  sourceEnvironment: 'live' | 'sandbox' | 'stub';
+  durationMs: number;
+  error?: string;
+}
+
+interface TokenCache {
+  accessToken: string;
+  expiresAt: number;
+}
+
+interface CircuitBreakerState {
+  failures: number;
+  lastFailureTime: number;
+  isOpen: boolean;
+}
+
+const VA_SANDBOX_BASE = 'https://sandbox-api.va.gov';
+const TOKEN_PATH = '/v1/oauth2/veteran-verification-api/system/v1/token';
+const VETERAN_STATUS_PATH = '/services/veteran_verification/v2/veteran_status';
+const DISABILITY_RATING_PATH =
+  '/services/veteran_verification/v2/disability_rating';
+const DEFAULT_TIMEOUT_MS = 15000;
+const CIRCUIT_BREAKER_THRESHOLD = 5;
+const CIRCUIT_RESET_MS = 5 * 60 * 1000;
+const TOKEN_EXPIRY_BUFFER_MS = 60 * 1000;
+const WORK_REQUIREMENT_EXEMPTION_RATING_THRESHOLD = 70;
+
+class VaLighthouseService {
+  private readonly SERVICE_NAME = 'VaLighthouse';
+  private readonly clientId = getEnv().VA_LIGHTHOUSE_CLIENT_ID;
+  private readonly clientSecret = getEnv().VA_LIGHTHOUSE_CLIENT_SECRET;
+  private readonly baseUrl = getEnv().VA_LIGHTHOUSE_BASE_URL ?? VA_SANDBOX_BASE;
+  private readonly timeoutMs =
+    getEnv().VA_LIGHTHOUSE_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS;
+
+  private tokenCache: TokenCache | null = null;
+  private readonly circuitBreaker: CircuitBreakerState = {
+    failures: 0,
+    lastFailureTime: 0,
+    isOpen: false,
+  };
+
+  private checkCircuitBreaker(): boolean {
+    if (!this.circuitBreaker.isOpen) return false;
+    const elapsed = Date.now() - this.circuitBreaker.lastFailureTime;
+    if (elapsed > CIRCUIT_RESET_MS) {
+      this.circuitBreaker.isOpen = false;
+      this.circuitBreaker.failures = 0;
+      logger.info(
+        `${LOG_TAG} Circuit breaker reset after ${Math.round(elapsed / 1000)}s`,
+      );
+      return false;
+    }
+    return true;
+  }
+
+  private recordFailure(): void {
+    this.circuitBreaker.failures += 1;
+    this.circuitBreaker.lastFailureTime = Date.now();
+    if (this.circuitBreaker.failures >= CIRCUIT_BREAKER_THRESHOLD) {
+      this.circuitBreaker.isOpen = true;
+      logger.warn(
+        `${LOG_TAG} Circuit breaker opened after ${this.circuitBreaker.failures} failures`,
+      );
+    }
+  }
+
+  private recordSuccess(): void {
+    this.circuitBreaker.failures = 0;
+  }
+
+  private async fetchWithTimeout(
+    url: string,
+    options: RequestInit,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async getAccessToken(): Promise<string> {
+    if (
+      this.tokenCache &&
+      Date.now() < this.tokenCache.expiresAt - TOKEN_EXPIRY_BUFFER_MS
+    ) {
+      return this.tokenCache.accessToken;
+    }
+
+    const tokenUrl = `${this.baseUrl}${TOKEN_PATH}`;
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: this.clientId!,
+      client_secret: this.clientSecret!,
+      scope: 'service_history.read disability_rating.read veteran_status.read',
+    });
+
+    const resp = await this.fetchWithTimeout(tokenUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+      },
+      body: body.toString(),
+    });
+
+    if (!resp.ok) {
+      throw new Error(
+        `VA Lighthouse token endpoint returned HTTP ${resp.status}`,
+      );
+    }
+
+    const data = (await resp.json()) as {
+      access_token: string;
+      expires_in: number;
+    };
+    this.tokenCache = {
+      accessToken: data.access_token,
+      expiresAt: Date.now() + data.expires_in * 1000,
+    };
+    return data.access_token;
+  }
+
+  private async fetchVeteranStatus(
+    token: string,
+    icn: string,
+  ): Promise<VeteranStatus> {
+    const resp = await this.fetchWithTimeout(
+      `${this.baseUrl}${VETERAN_STATUS_PATH}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-VA-ICN': icn,
+          Accept: 'application/json',
+        },
+      },
+    );
+
+    if (resp.status === 404) return 'not_confirmed';
+    if (!resp.ok)
+      throw new Error(`VA veteran_status returned HTTP ${resp.status}`);
+
+    const data = (await resp.json()) as {
+      data?: { attributes?: { veteran_status?: string } };
+    };
+    const status = data.data?.attributes?.veteran_status;
+    return status === 'confirmed' ? 'confirmed' : 'not_confirmed';
+  }
+
+  private async fetchDisabilityRating(
+    token: string,
+    icn: string,
+  ): Promise<{
+    combined: number | null;
+    individual: Array<{
+      diagnostic: string;
+      ratingPercent: number;
+      effectiveDate: string;
+    }>;
+  }> {
+    const resp = await this.fetchWithTimeout(
+      `${this.baseUrl}${DISABILITY_RATING_PATH}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-VA-ICN': icn,
+          Accept: 'application/json',
+        },
+      },
+    );
+
+    if (resp.status === 404) return { combined: null, individual: [] };
+    if (!resp.ok)
+      throw new Error(`VA disability_rating returned HTTP ${resp.status}`);
+
+    const data = (await resp.json()) as {
+      data?: {
+        attributes?: {
+          combined_disability_rating?: number;
+          individual_ratings?: Array<{
+            diagnostic_code?: number;
+            rating_percentage?: number;
+            effective_date?: string;
+          }>;
+        };
+      };
+    };
+
+    const attrs = data.data?.attributes;
+    return {
+      combined: attrs?.combined_disability_rating ?? null,
+      individual: (attrs?.individual_ratings ?? []).map((r) => ({
+        diagnostic: String(r.diagnostic_code ?? 'unknown'),
+        ratingPercent: r.rating_percentage ?? 0,
+        effectiveDate: r.effective_date ?? '',
+      })),
+    };
+  }
+
+  private buildStubResult(): VeteranVerificationResult {
+    return {
+      success: true,
+      veteranStatus: 'confirmed',
+      isConfirmedVeteran: true,
+      combinedDisabilityRating: 70,
+      individualRatings: [
+        { diagnostic: '5003', ratingPercent: 40, effectiveDate: '2020-01-01' },
+        { diagnostic: '8100', ratingPercent: 30, effectiveDate: '2021-06-15' },
+      ],
+      isExemptFromWorkRequirement: true,
+      sourceEnvironment: 'stub',
+      durationMs: 0,
+    };
+  }
+
+  /**
+   * Verify veteran status and disability rating for a JAWN applicant.
+   *
+   * @param icn         VA Integration Control Number (preferred) or applicant ID
+   */
+  async verifyVeteran(icn: string): Promise<VeteranVerificationResult> {
+    const start = Date.now();
+
+    if (!this.clientId || !this.clientSecret) {
+      logger.info(`${LOG_TAG} No VA credentials — using stub result`);
+      return { ...this.buildStubResult(), durationMs: Date.now() - start };
+    }
+
+    if (this.checkCircuitBreaker()) {
+      logger.warn(`${LOG_TAG} Circuit breaker open`);
+      return {
+        success: false,
+        veteranStatus: 'error',
+        isConfirmedVeteran: false,
+        combinedDisabilityRating: null,
+        individualRatings: [],
+        isExemptFromWorkRequirement: false,
+        sourceEnvironment: this.baseUrl.includes('sandbox')
+          ? 'sandbox'
+          : 'live',
+        durationMs: Date.now() - start,
+        error: 'VA Lighthouse circuit breaker is open — manual review required',
+      };
+    }
+
+    try {
+      const token = await this.getAccessToken();
+      const [veteranStatus, disabilityRating] = await Promise.all([
+        this.fetchVeteranStatus(token, icn),
+        this.fetchDisabilityRating(token, icn),
+      ]);
+
+      this.recordSuccess();
+
+      const isExempt =
+        veteranStatus === 'confirmed' &&
+        disabilityRating.combined !== null &&
+        disabilityRating.combined >=
+          WORK_REQUIREMENT_EXEMPTION_RATING_THRESHOLD;
+
+      const result: VeteranVerificationResult = {
+        success: true,
+        veteranStatus,
+        isConfirmedVeteran: veteranStatus === 'confirmed',
+        combinedDisabilityRating: disabilityRating.combined,
+        individualRatings: disabilityRating.individual,
+        isExemptFromWorkRequirement: isExempt,
+        sourceEnvironment: this.baseUrl.includes('sandbox')
+          ? 'sandbox'
+          : 'live',
+        durationMs: Date.now() - start,
+      };
+
+      return result;
+    } catch (err) {
+      this.recordFailure();
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      logger.error(`${LOG_TAG} VA Lighthouse call failed`, { error: errorMsg });
+
+      return {
+        success: false,
+        veteranStatus: 'error',
+        isConfirmedVeteran: false,
+        combinedDisabilityRating: null,
+        individualRatings: [],
+        isExemptFromWorkRequirement: false,
+        sourceEnvironment: this.baseUrl.includes('sandbox')
+          ? 'sandbox'
+          : 'live',
+        durationMs: Date.now() - start,
+        error: errorMsg,
+      };
+    }
+  }
+}
+
+export const vaLighthouseService = new VaLighthouseService();

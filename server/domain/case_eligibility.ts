@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Captures and replays the SNAP case eligibility calculation, independently of chat wording.
+ * @file Captures and replays program-scoped QC rule checks and the SNAP worksheet calculation.
  * @module domain/case_eligibility
  * @remarks
  * Data handled: verified QC inputs, selected rule records, arithmetic, and solver evidence.
@@ -10,6 +10,7 @@
  */
 import {createHash} from 'node:crypto';
 import {RuleSet} from '../rules/ruleset.js';
+import {ruleKey} from '../rules/store.js';
 import {JurisdictionTree, type Jurisdiction} from '../rules/jurisdictions.js';
 import type {Recorded} from '../rules/evaluate.js';
 import {FactsNeeded, SolverFailed} from '../rules/solve.js';
@@ -32,6 +33,12 @@ import {
 } from './calc.js';
 import {eligibilitySchema, type EligibilityBlock} from './eligibility.js';
 import {DomainError} from './errors.js';
+import {z} from 'zod';
+import type {CapturedAxiomCheck} from '../rules/captured_axioms.js';
+import {
+  executeCapturedAxioms,
+  snapCapturedAxiomFacts,
+} from '../rules/captured_axioms.js';
 
 export function eligibilityDigest(value: unknown): string {
   const json = JSON.stringify(value, (_key, v: unknown) =>
@@ -45,6 +52,16 @@ export function eligibilityDigest(value: unknown): string {
 }
 
 export type EligibilityInputs = Omit<Inputs, 'uf'> & {elig: EligibilityBlock};
+
+/** Explicit source-variable values, confirmed by the assigned human reviewer. */
+export const programRuleFactsSchema = z.record(
+  z.string().regex(/^[a-zA-Z0-9_.-]{1,160}$/),
+  z.object({
+    value: z.union([z.number().finite(), z.boolean(), z.string().max(200)]),
+    unit: z.string().trim().min(1).max(200),
+  }).strict(),
+).refine(facts => Object.keys(facts).length <= 100, 'Too many rule facts');
+export type ProgramRuleFacts = z.infer<typeof programRuleFactsSchema>;
 
 export function eligibilityInputs(
   sq: Inputs,
@@ -82,6 +99,7 @@ export interface EligibilityVerification {
 }
 
 interface Calculation {
+  kind?: never;
   scope: Scope;
   inputs: EligibilityInputs;
   minTier: Tier;
@@ -92,13 +110,69 @@ interface Calculation {
   jurisdictions: Jurisdiction[];
 }
 
+interface ProgramRuleCalculation {
+  kind: 'program_rules';
+  program: string;
+  scope: Scope;
+  inputs: ProgramRuleFacts;
+  minTier: Tier;
+  result: {
+    sourceAxioms: CapturedAxiomCheck[];
+    elig?: never;
+    allot?: never;
+    eligibility?: never;
+    reason?: never;
+  };
+  evaluations: Recorded[];
+  proofs: [];
+  rules: RuleRecord[];
+  jurisdictions: Jurisdiction[];
+}
+
 export interface EligibilityAdvice {
   format: 1;
   caseVersion: number;
   verification: EligibilityVerification;
   wageEvidenceReviewId?: string;
-  calculation: Calculation;
+  calculation: Calculation | ProgramRuleCalculation;
   calculationHash: string;
+}
+
+/** General QC tests are independent requirements, not a combined eligibility decision. */
+export async function calculateProgramRules(
+  ctx: RuleContext,
+  program: string,
+  inputs: ProgramRuleFacts,
+): Promise<ProgramRuleCalculation> {
+  const parsed = programRuleFactsSchema.parse(inputs);
+  const execution = await executeCapturedAxioms({
+    rules: ctx.rules.all(),
+    tree: ctx.rules.tree,
+    program,
+    scope: ctx.scope,
+    timeoutMs: ctx.solverTimeoutMs!,
+    includeNativeRules: true,
+    factsFor: () => {
+      const entries = Object.entries(parsed);
+      return {
+        facts: Object.fromEntries(entries.map(([name, fact]) => [name, fact.value])),
+        units: Object.fromEntries(entries.map(([name, fact]) => [name, fact.unit])),
+      };
+    },
+  });
+  return {
+    kind: 'program_rules',
+    program,
+    scope: ctx.scope,
+    inputs: parsed,
+    minTier: ctx.minTier ?? 1,
+    result: {sourceAxioms: execution.checks},
+    evaluations: [],
+    proofs: [],
+    // Dependencies must remain available when the saved check is replayed.
+    rules: ctx.rules.all(),
+    jurisdictions: ctx.rules.tree.all(),
+  };
 }
 
 // These existing federal worksheet helpers (normalizing size, displaying the
@@ -119,6 +193,26 @@ export async function calculateEligibility(
       for (const step of evaluation.trace ?? []) used.add(step.id);
     },
   );
+  const capturedAxioms = await executeCapturedAxioms({
+    rules: ctx.rules.all(),
+    tree: ctx.rules.tree,
+    program: 'SNAP',
+    scope: ctx.scope,
+    timeoutMs: ctx.solverTimeoutMs!,
+    factsFor: rule =>
+      snapCapturedAxiomFacts({
+        rule,
+        householdSize: inputs.hh,
+        elderlyOrDisabled: inputs.ed,
+        grossMonthlyCents: result.L[1],
+        netMonthlyCents: result.L[10],
+        countableResourceCents: result.eligibility?.countableResources,
+        scope: ctx.scope,
+        rules: ctx.rules.all(),
+        tree: ctx.rules.tree,
+      }),
+  });
+  result.sourceAxioms = capturedAxioms.checks;
   if (
     result.eligibility?.members.some(m => m.ok) &&
     result.eligibility.members.some(m => !m.ok)
@@ -138,6 +232,14 @@ export async function calculateEligibility(
       );
     return [rule, ...overrides];
   });
+  const archivedKeys = new Set(rules.map(ruleKey));
+  for (const rule of capturedAxioms.consideredRules) {
+    const key = ruleKey(rule);
+    if (!archivedKeys.has(key)) {
+      archivedKeys.add(key);
+      rules.push(rule);
+    }
+  }
   const tree = ctx.rules.tree;
   const ids = ctx.scope.jurisdiction
     ? tree.chain(ctx.scope.jurisdiction).map(j => j.id)
@@ -170,15 +272,21 @@ export async function replayEligibility(
       409,
     );
   const {rules, jurisdictions, scope, inputs, minTier} = advice.calculation;
-  const replayed = await calculateEligibility(
-    {
+  const ctx = {
       rules: new RuleSet(rules, new JurisdictionTree(jurisdictions)),
       scope,
       minTier,
       solverTimeoutMs,
-    },
-    inputs,
-  );
+  };
+  const replayed = 'kind' in advice.calculation &&
+    advice.calculation.kind === 'program_rules'
+    ? await calculateProgramRules(ctx, advice.calculation.program, advice.calculation.inputs)
+    : await calculateEligibility(ctx, inputs as EligibilityInputs);
+  // Format-1 SNAP archives predate source checks. Compare their original result
+  // shape without modifying the archive, its hash, or current-format checks.
+  if (replayed.kind !== 'program_rules' &&
+      !Object.hasOwn(advice.calculation.result, 'sourceAxioms'))
+    delete replayed.result.sourceAxioms;
   return eligibilityDigest(replayed) === advice.calculationHash;
 }
 

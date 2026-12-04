@@ -1,0 +1,29 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_TN_LIHEAP_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_tn_liheap_60smi',
+    tenantId: 'us',
+    jurisdictionCode: 'tn',
+    programCode: 'LIHEAP',
+    ruleName:
+      'TN LIHEAP Income Test — 60% State Median Income (TN DHS LIHEAP State Plan CY2025; Tenn. Code Ann. § 71-5-151)',
+    description:
+      'Tennessee Low Income Home Energy Assistance Program (LIHEAP): household gross monthly ' +
+      'income must not exceed 60% of the CY2025 Tennessee State Median Income (SMI) for the ' +
+      'household size. TN DHS adopted the 60% SMI alternative per TN DHS LIHEAP State Plan ' +
+      'CY2025 and Tenn. Code Ann. § 71-5-151, consistent with 42 U.S.C. § 8624(b)(2). ' +
+      'County-level Community Action Agencies administer; both heating and cooling components ' +
+      'available. The Z3 cross-multiply pattern avoids floating-point arithmetic (ADR-006): ' +
+      '100 × monthlyGrossIncome ≤ 60 × smiMonthlyCents. ' +
+      'smiMonthlyCents is injected at runtime by DerivedAssertionProvider. ' +
+      'Promoted from L1 → FULL by Task #6294.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 monthlyGrossIncome) (* 60 smiMonthlyCents)))',
+    statutoryCitation:
+      'TN DHS LIHEAP State Plan CY2025; Tenn. Code Ann. § 71-5-151; 42 U.S.C. § 8624(b)(2)',
+    effectiveDate: FY2026,
+  },
+];

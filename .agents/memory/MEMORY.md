@@ -20,10 +20,12 @@
 - [Preview network boundary](preview-network-boundary.md) — Explicit local-only listener declarations prevent Replit from recreating external scanner mappings.
 - [Shared white-label LLM adapter](shared-llm-adapter.md) — All LLM-backed features use the shared tenant-configurable provider adapter; preserve feature-specific validation and human decision gates.
 - [Playwright on Nix workspaces](playwright-nix.md) — Chromium can need Nix runtime libraries; keep application browser environment allowlists intact and use a test-only launcher.
+- [Solver worker launch flags](solver-worker-launch.md) — Z3 workers inherit Node arguments; avoid input-only entry-point flags in solver verification commands.
 - [Owner decision authority](owner-governance.md) — The owner is the sole project decision-maker; software self-approval does not replace human eligibility decisions.
 - [Build before documentation](build-before-documentation.md) — Implement and verify confirmed product changes before producing reports or plans about them.
 - [Proportionate engineering controls](proportionate-engineering-controls.md) — Use only evidence-based controls tied to real technical, security, legal, or operational risk; avoid artificial gates.
 - [Rule bodies as data](rule-bodies-as-data.md) — Keep rules versioned and reviewable; consult rules, documents, notices, and authoring portals when finding policy.
+- [Tax-rule year coverage](tax-rule-year-coverage.md) — Import all tax years represented in source material; preserve year-specific rules, parameters, and historical applicability.
 - [Separate Medicaid and CHIP identity](medicaid-chip-separation.md) — Keep Medicaid and CHIP as distinct programs in labels, rules, and data.
 - [Independent QC payment evidence](independent-qc-payment-evidence.md) — Keep authorization, observed issuance, and human decisions distinct when connecting review to resolution.
 - [Filing transmission evidence](filing-transmission-evidence.md) — Verify durable status after a government mock acknowledgement; an HTTP response cannot prove that a send was recorded.

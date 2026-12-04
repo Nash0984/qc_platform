@@ -1,0 +1,274 @@
+/**
+ * Screen-Pop Service — Server-Sent Events (SSE) push to eligibility worker UIs
+ *
+ * When the IVR identifies a caller's case, this service broadcasts a
+ * `screen_pop` event to eligibility worker SSE clients within the same tenant.
+ * The eligibility worker frontend subscribes via GET /api/phone/screen-pop/stream
+ * and opens the matching case record automatically.
+ *
+ * Tenant isolation: the client registry is keyed by `tenantId:workerId`.
+ * Broadcasts are scoped to the originating tenant — no cross-tenant leakage.
+ *
+ * Enriched ScreenPopEvent carries AI brief + intent + urgency so the
+ * eligibility worker sees the full context panel before answering. Priority routing:
+ * high/critical events are sent to the assigned worker first (if
+ * assignedWorkerId is set), then broadcast to all same-tenant workers.
+ * `emitScreenPop` retains the simple signature for backward compat;
+ * `emitEnrichedScreenPop` accepts full EnrichedCallContext.
+ *
+ * Architecture note: the SSE client registry is held in process memory.
+ * In a multi-process deployment each pod holds its own registry; a
+ * Redis Pub/Sub adapter is needed for horizontal scale-out.
+ */
+
+import type { Response } from 'express';
+import { logger } from '../../api/shared/logger.service';
+
+// ── Event types ────────────────────────────────────────────────────────────
+
+export interface ScreenPopEvent {
+  type: 'screen_pop';
+  caseId: string;
+  /** Last-4 masked caller phone, e.g. "***-***-1234" */
+  callerPhone: string;
+  callSid: string;
+  timestamp: string;
+  // ── Intelligence payload ──
+  /** One-sentence eligibility worker headline */
+  briefHeadline?: string;
+  /** 2-4 bullet brief points */
+  briefBullets?: string[];
+  /** low | medium | high | critical */
+  urgency?: 'low' | 'medium' | 'high' | 'critical';
+  /** 0-10 priority score */
+  priorityScore?: number;
+  /** Predicted intent */
+  intentSignal?: string;
+  /** Action items for eligibility worker */
+  actionItems?: string[];
+  /** Whether brief was AI-generated */
+  aiGenerated?: boolean;
+  /** Confidence score 0-1 */
+  confidence?: number;
+  /** Suggested routing queue */
+  suggestedQueue?: string;
+  /**
+   * Masked client name for display (e.g. "J. Smith").
+   * First initial + last name only — never full first name.
+   */
+  clientName?: string | null;
+  /** Benefit program */
+  benefitProgram?: string | null;
+  /** Case status */
+  caseStatus?: string | null;
+  /** Days until recertification */
+  daysUntilRecert?: number | null;
+  /** Prior call count in 90 days */
+  priorCallCount?: number;
+  /**
+   * When true the eligibility worker UI must auto-navigate to the case record immediately.
+   * Set on bridge-time (QueueResult=bridged) re-emits so the answering eligibility worker
+   * sees the case without needing to click "Open case".
+   */
+  autoOpen?: boolean;
+}
+
+export interface QueueDepthEvent {
+  type: 'queue_depth';
+  /** Current number of callers waiting per queue */
+  queues: Record<string, number>;
+  timestamp: string;
+}
+
+export type SseEvent = ScreenPopEvent | QueueDepthEvent;
+
+// ── Tenant-scoped SSE client registry ─────────────────────────────────────
+
+/**
+ * Registry key format: `tenantId:workerId`
+ * Ensures broadcasts never cross tenant boundaries.
+ */
+const _clients = new Map<string, Set<Response>>();
+
+function _registryKey(tenantId: string, workerId: string): string {
+  return `${tenantId}:${workerId}`;
+}
+
+/**
+ * Mask a full name to "F. Lastname" format.
+ * Returns null when the input is null/undefined/empty.
+ */
+function _maskClientName(name: string | null | undefined): string | null {
+  if (!name) return null;
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return `${parts[0].charAt(0)}.`;
+  const first = parts[0].charAt(0).toUpperCase();
+  const last = parts[parts.length - 1];
+  return `${first}. ${last}`;
+}
+
+/**
+ * Register a eligibility worker SSE response, scoped to their tenant.
+ * Call inside the GET /screen-pop/stream handler after writing SSE headers.
+ */
+export function addScreenPopClient(
+  tenantId: string,
+  workerId: string,
+  res: Response,
+): void {
+  const key = _registryKey(tenantId, workerId);
+  if (!_clients.has(key)) {
+    _clients.set(key, new Set());
+  }
+  _clients.get(key)!.add(res);
+  logger.debug('[ScreenPop] Client registered', {
+    tenantId,
+    workerId,
+    total: [..._clients.values()].reduce((n, s) => n + s.size, 0),
+  });
+}
+
+/**
+ * Remove a eligibility worker SSE response (call on close/disconnect).
+ */
+export function removeScreenPopClient(
+  tenantId: string,
+  workerId: string,
+  res: Response,
+): void {
+  const key = _registryKey(tenantId, workerId);
+  const set = _clients.get(key);
+  if (!set) return;
+  set.delete(res);
+  if (set.size === 0) _clients.delete(key);
+  logger.debug('[ScreenPop] Client removed', { tenantId, workerId });
+}
+
+/**
+ * Intelligence payload carried from callIntelligence.service.ts into the SSE event.
+ * All fields are optional so callers that haven't run intelligence enrichment degrade
+ * gracefully (PhoneCallIndicator falls back to "LOW / Incoming call" display).
+ */
+export interface ScreenPopIntelligence {
+  briefHeadline?: string;
+  briefBullets?: string[];
+  urgency?: ScreenPopEvent['urgency'];
+  priorityScore?: number;
+  intentSignal?: string;
+  actionItems?: string[];
+  aiGenerated?: boolean;
+  confidence?: number;
+  suggestedQueue?: string;
+  clientName?: string | null;
+  benefitProgram?: string | null;
+  caseStatus?: string | null;
+  daysUntilRecert?: number | null;
+  priorCallCount?: number;
+}
+
+/**
+ * Broadcast an enriched screen-pop event to eligibility workers in the tenant.
+ * Pass `intelligence` (from callIntelligence.service.ts buildCallContext) to
+ * include the AI brief, urgency, intent signal, and action items in the event
+ * so the PhoneCallIndicator toast surfaces real triage data.
+ */
+export function emitEnrichedScreenPop(
+  tenantId: string,
+  callSid: string,
+  caseId: string,
+  callerPhone: string,
+  targetWorkerId?: string,
+  autoOpen?: boolean,
+  intelligence?: ScreenPopIntelligence,
+): void {
+  const event: ScreenPopEvent = {
+    type: 'screen_pop',
+    caseId,
+    callerPhone,
+    callSid,
+    timestamp: new Date().toISOString(),
+    autoOpen,
+    ...intelligence,
+  };
+
+  _broadcastToTenant(tenantId, event, targetWorkerId);
+}
+/**
+ * Broadcast a queue-depth snapshot to all eligibility worker SSE clients in the tenant.
+ * Called from the phone CTI route whenever queue counts change.
+ */
+export function emitQueueDepth(
+  tenantId: string,
+  queues: Record<string, number>,
+): void {
+  const event: QueueDepthEvent = {
+    type: 'queue_depth',
+    queues,
+    timestamp: new Date().toISOString(),
+  };
+  _broadcastToTenant(tenantId, event);
+}
+
+/**
+ * Return the total number of SSE response objects currently registered
+ * across all tenants and workers.  Used by the /screen-pop/health endpoint.
+ */
+export function screenPopClientCount(): number {
+  let total = 0;
+  for (const set of _clients.values()) {
+    total += set.size;
+  }
+  return total;
+}
+
+// ── Internal ───────────────────────────────────────────────────────────────
+
+/**
+ * Broadcast to all registered clients within a tenant.
+ * @param tenantId     Restricts delivery to this tenant only.
+ * @param event        SSE payload.
+ * @param targetWorkerId  If set, deliver only to this worker within the tenant.
+ * @param excludeWorkerId If set, skip this worker (used for priority-then-broadcast pattern).
+ */
+function _broadcastToTenant(
+  tenantId: string,
+  event: SseEvent,
+  targetWorkerId?: string,
+  excludeWorkerId?: string,
+): void {
+  const payload = `data: ${JSON.stringify(event)}\n\n`;
+  const prefix = `${tenantId}:`;
+  let sent = 0;
+
+  for (const [key, resSet] of _clients.entries()) {
+    if (!key.startsWith(prefix)) continue;
+    const workerId = key.slice(prefix.length);
+    if (targetWorkerId && workerId !== targetWorkerId) continue;
+    if (excludeWorkerId && workerId === excludeWorkerId) continue;
+
+    for (const res of [...resSet]) {
+      try {
+        res.write(payload);
+        sent++;
+      } catch (err) {
+        logger.warn('[ScreenPop] Write failed — removing stale client', {
+          tenantId,
+          workerId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        removeScreenPopClient(tenantId, workerId, res);
+      }
+    }
+  }
+
+  if (event.type === 'screen_pop') {
+    logger.info('[ScreenPop] Event emitted', {
+      callSid: event.callSid,
+      caseId: event.caseId,
+      tenantId,
+      sentTo: sent,
+      urgency: event.urgency,
+      aiGenerated: event.aiGenerated,
+    });
+  }
+}

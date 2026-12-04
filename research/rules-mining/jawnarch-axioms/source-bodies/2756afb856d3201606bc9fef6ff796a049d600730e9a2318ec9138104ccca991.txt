@@ -1,0 +1,469 @@
+export interface SNAPHouseholdInput {
+  size: number;
+  grossMonthlyIncome: number;
+  earnedIncome: number;
+  hasElderly?: boolean;
+  hasDisabled?: boolean;
+  shelterCosts?: number;
+  /**
+   * Monthly internet/broadband connection fee paid by the household.
+   *
+   * *** LEGALLY PROHIBITED FROM THE SHELTER DEDUCTION ***
+   * P.L. 119-21 §10104 (signed July 4, 2025) amends 7 U.S.C. 2014(e)(6) by
+   * adding: "Any service fee associated with internet connection shall not be
+   * used in computing the excess shelter expense deduction under this paragraph."
+   *
+   * This field is retained for data-collection and reporting purposes only.
+   * applyDeductions() ignores this value in the shelter calculation — it is
+   * NOT added to rawShelterCosts.
+   *
+   * Background: USDA FNS published a Final Rule (89 FR 90812, Nov 18, 2024)
+   * that had briefly added internet as a qualifying utility expense, with a
+   * compliance date of Oct 1, 2025. P.L. 119-21 §10104 was enacted July 4, 2025
+   * — before that compliance date — and reversed the rule by statute. FNS
+   * confirmed the prohibition in its OBBBA Information Memorandum (Sep 4, 2025,
+   * updated Feb 25, 2026): https://www.fns.usda.gov/snap/obbb-implementation
+   *
+   * Note: eCFR 7 CFR 273.9 still reflects the pre-OBBBA text pending a formal
+   * regulatory update, but the statute controls. Do NOT count this field in any
+   * shelter or utility deduction calculation until Congress acts otherwise.
+   */
+  internetFee?: number;
+  dependentCareExpenses?: number;
+  medicalExpenses?: number;
+  assets?: number;
+}
+
+export interface SNAPDeductionConfig {
+  standardDeduction: number;
+  earnedIncomePercent: number;
+  shelterCap: number;
+  medicalThreshold: number;
+}
+
+export interface CategoricalRule {
+  bypassGross: boolean;
+  bypassNet: boolean;
+  bypassAsset: boolean;
+  name: string;
+  code?: string;
+}
+
+export interface SNAPConfig {
+  grossLimit: number;
+  netLimit: number;
+  maxAllotment: number;
+  deductions: SNAPDeductionConfig;
+  categoricalRules: CategoricalRule[];
+  assetLimit?: number;
+  assetBBCEBypassed: boolean;
+  minBenefit?: number;
+}
+
+export interface DeductionBreakdown {
+  standardDeduction: number;
+  earnedIncomeDeduction: number;
+  dependentCareDeduction: number;
+  medicalExpenseDeduction: number;
+  shelterDeduction: number;
+  total: number;
+}
+
+export interface PolicyCitationEntry {
+  sectionNumber: string;
+  sectionTitle: string;
+  ruleType: string;
+  description: string;
+}
+
+export interface SNAPDetermination {
+  isEligible: boolean;
+  reason: string;
+  ineligibilityReasons: string[];
+  grossIncomeTest: {
+    passed: boolean;
+    actual: number;
+    limit: number;
+    bypassedBy?: string;
+  };
+  netIncomeTest: {
+    passed: boolean;
+    actual: number;
+    limit: number;
+    bypassedBy?: string;
+  };
+  assetTest: {
+    passed: boolean;
+    actual?: number;
+    bypassedBy?: string;
+  };
+  deductions: DeductionBreakdown;
+  netIncome: number;
+  monthlyBenefit: number;
+  maxAllotment: number;
+  calculationBreakdown: string[];
+  policyCitations: PolicyCitationEntry[];
+}
+
+export function applyDeductions(
+  input: SNAPHouseholdInput,
+  config: SNAPDeductionConfig,
+): DeductionBreakdown & { netIncome: number } {
+  const earnedIncomeDeduction = Math.floor(
+    (input.earnedIncome * config.earnedIncomePercent) / 100,
+  );
+  const dependentCareDeduction = input.dependentCareExpenses || 0;
+
+  let medicalExpenseDeduction = 0;
+  if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses) {
+    medicalExpenseDeduction = Math.max(
+      0,
+      input.medicalExpenses - config.medicalThreshold,
+    );
+  }
+
+  const adjustedIncomeBeforeShelter =
+    input.grossMonthlyIncome -
+    config.standardDeduction -
+    earnedIncomeDeduction -
+    dependentCareDeduction -
+    medicalExpenseDeduction;
+
+  const halfAdjusted = Math.floor(adjustedIncomeBeforeShelter / 2);
+
+  const rawShelterCosts = input.shelterCosts || 0;
+  // P.L. 119-21 §10104 (signed July 4, 2025): internet connection fees are
+  // EXPRESSLY PROHIBITED from the excess shelter deduction — 7 U.S.C. 2014(e)(6)
+  // now reads "Any service fee associated with internet connection shall not be
+  // used in computing the excess shelter expense deduction under this paragraph."
+  // internetFee is collected for reporting purposes but must NOT enter the
+  // shelter cost calculation. See SNAPHouseholdInput.internetFee JSDoc.
+  const shelterCosts = rawShelterCosts;
+
+  const excessShelter = Math.max(0, shelterCosts - halfAdjusted);
+
+  let shelterDeduction: number;
+  if (input.hasElderly || input.hasDisabled) {
+    shelterDeduction = excessShelter;
+  } else {
+    shelterDeduction = Math.min(excessShelter, config.shelterCap);
+  }
+
+  const total =
+    config.standardDeduction +
+    earnedIncomeDeduction +
+    dependentCareDeduction +
+    medicalExpenseDeduction +
+    shelterDeduction;
+  const netIncome = Math.max(0, input.grossMonthlyIncome - total);
+
+  return {
+    standardDeduction: config.standardDeduction,
+    earnedIncomeDeduction,
+    dependentCareDeduction,
+    medicalExpenseDeduction,
+    shelterDeduction,
+    total,
+    netIncome,
+  };
+}
+
+export interface CategoricalEligibilityResult {
+  bypassGross: boolean;
+  bypassNet: boolean;
+  bypassAsset: boolean;
+  appliedRule: CategoricalRule | null;
+}
+
+export function evaluateCategoricalEligibility(
+  categoricalCode: string | undefined,
+  categoricalRules: CategoricalRule[],
+): CategoricalEligibilityResult {
+  if (!categoricalCode || categoricalRules.length === 0) {
+    return {
+      bypassGross: false,
+      bypassNet: false,
+      bypassAsset: false,
+      appliedRule: null,
+    };
+  }
+  const matched =
+    categoricalRules.find((r) => (r.code ?? r.name) === categoricalCode) ??
+    null;
+  if (!matched) {
+    return {
+      bypassGross: false,
+      bypassNet: false,
+      bypassAsset: false,
+      appliedRule: null,
+    };
+  }
+  return {
+    bypassGross: matched.bypassGross,
+    bypassNet: matched.bypassNet,
+    bypassAsset: matched.bypassAsset,
+    appliedRule: matched,
+  };
+}
+
+export function evaluateGrossIncomeTest(
+  grossIncome: number,
+  grossLimit: number,
+  catRule: CategoricalRule | null,
+  hasElderly: boolean,
+  hasDisabled: boolean,
+): { passed: boolean; bypassedBy?: string } {
+  const elderlyDisabledExempt = hasElderly || hasDisabled;
+  const bypassed = catRule?.bypassGross || elderlyDisabledExempt;
+  const bypassedBy = catRule?.bypassGross
+    ? catRule.name
+    : elderlyDisabledExempt
+      ? 'Elderly/Disabled Exemption'
+      : undefined;
+  const passed = bypassed || grossIncome <= grossLimit;
+  return { passed, bypassedBy };
+}
+
+export function evaluateNetIncomeTest(
+  netIncome: number,
+  netLimit: number,
+  catRule: CategoricalRule | null,
+): { passed: boolean; bypassedBy?: string } {
+  const bypassed = catRule?.bypassNet || false;
+  const passed = bypassed || netIncome <= netLimit;
+  return { passed, bypassedBy: bypassed ? catRule!.name : undefined };
+}
+
+export function evaluateAssetTest(
+  assets: number | undefined,
+  assetLimit: number | undefined,
+  catRule: CategoricalRule | null,
+  assetBBCEBypassed: boolean,
+): { passed: boolean; bypassedBy?: string } {
+  const catBypassed = !!catRule?.bypassAsset;
+  if (catBypassed || assetBBCEBypassed) {
+    const bypassedBy = catBypassed ? catRule!.name : 'BBCE';
+    return { passed: true, bypassedBy };
+  }
+  if (assets === undefined || assets === null) {
+    return { passed: true };
+  }
+  if (assetLimit === undefined) {
+    return { passed: true };
+  }
+  const passed = assets <= assetLimit;
+  return { passed };
+}
+
+export function calculateMonthlyBenefit(
+  netIncome: number,
+  maxAllotment: number,
+  householdSize: number,
+  minBenefit: number = 0,
+): number {
+  // 7 CFR 273.10(e)(1)(i): the 30% net income figure is rounded UP to the next
+  // whole dollar before subtracting from the maximum allotment.
+  const thirtyPercentNet = Math.ceil((netIncome * 30) / 100);
+  let benefit = Math.max(0, maxAllotment - thirtyPercentNet);
+  if (householdSize <= 2 && benefit > 0 && minBenefit > 0) {
+    benefit = Math.max(benefit, minBenefit);
+  }
+  return benefit;
+}
+
+export function determineSNAPEligibility(
+  input: SNAPHouseholdInput,
+  config: SNAPConfig,
+  categoricalCode?: string,
+): SNAPDetermination {
+  const breakdown: string[] = [];
+
+  const catResult = evaluateCategoricalEligibility(
+    categoricalCode,
+    config.categoricalRules,
+  );
+
+  const deductionResult = applyDeductions(input, config.deductions);
+  const { netIncome } = deductionResult;
+
+  breakdown.push(`Household size: ${input.size}`);
+  breakdown.push(`Gross monthly income: $${input.grossMonthlyIncome}`);
+  breakdown.push(`Standard deduction: $${deductionResult.standardDeduction}`);
+  breakdown.push(
+    `Earned income deduction (${config.deductions.earnedIncomePercent}%): $${deductionResult.earnedIncomeDeduction}`,
+  );
+  breakdown.push(
+    `Dependent care deduction: $${deductionResult.dependentCareDeduction}`,
+  );
+  breakdown.push(
+    `Medical expense deduction: $${deductionResult.medicalExpenseDeduction}`,
+  );
+  if ((input.internetFee ?? 0) > 0) {
+    breakdown.push(
+      `Internet fee ($${input.internetFee}) recorded but EXCLUDED from shelter costs ` +
+        `— P.L. 119-21 §10104 (7 U.S.C. 2014(e)(6)) prohibits internet connection fees ` +
+        `from the excess shelter deduction (FNS OBBBA Memo, Sep 4, 2025)`,
+    );
+    breakdown.push(
+      `Internet fee also EXCLUDED from Standard Utility Allowance (SUA) calculation ` +
+        `— P.L. 119-21 §10104 (eff. July 4, 2025) prohibits internet costs from SUA amounts ` +
+        `and SUA-triggering criteria under 7 CFR 273.9(d)(6); Z3 axiom: fr_fed_snap_sua_internet_exclusion_10104`,
+    );
+  }
+  breakdown.push(
+    `Excess shelter deduction: $${deductionResult.shelterDeduction}`,
+  );
+  breakdown.push(`Total deductions: $${deductionResult.total}`);
+  breakdown.push(`Net income: $${netIncome}`);
+
+  const grossTest = evaluateGrossIncomeTest(
+    input.grossMonthlyIncome,
+    config.grossLimit,
+    catResult.appliedRule,
+    !!input.hasElderly,
+    !!input.hasDisabled,
+  );
+
+  const netTest = evaluateNetIncomeTest(
+    netIncome,
+    config.netLimit,
+    catResult.appliedRule,
+  );
+
+  const assetTest = evaluateAssetTest(
+    input.assets,
+    config.assetLimit,
+    catResult.appliedRule,
+    config.assetBBCEBypassed,
+  );
+
+  const ineligibilityReasons: string[] = [];
+  if (!grossTest.passed)
+    ineligibilityReasons.push(
+      `Gross income $${input.grossMonthlyIncome} exceeds limit $${config.grossLimit}`,
+    );
+  if (!netTest.passed)
+    ineligibilityReasons.push(
+      `Net income $${netIncome} exceeds limit $${config.netLimit}`,
+    );
+  if (!assetTest.passed)
+    ineligibilityReasons.push(
+      `Countable assets $${input.assets} exceed asset limit (7 CFR 273.8)`,
+    );
+
+  const isEligible = grossTest.passed && netTest.passed && assetTest.passed;
+
+  let monthlyBenefit = 0;
+  if (isEligible) {
+    monthlyBenefit = calculateMonthlyBenefit(
+      netIncome,
+      config.maxAllotment,
+      input.size,
+      config.minBenefit,
+    );
+    // 7 CFR 273.10(e)(1)(i): 30% rounded UP (Math.ceil) per federal rounding rule.
+    const thirtyPercentNet = Math.ceil((netIncome * 30) / 100);
+    breakdown.push(
+      `Benefit calculation: Max allotment $${config.maxAllotment} - 30% net income $${thirtyPercentNet} (rounded up per 7 CFR 273.10(e)(1)(i)) = $${monthlyBenefit}`,
+    );
+  }
+
+  const policyCitations: PolicyCitationEntry[] = [
+    {
+      sectionNumber: '7 CFR 273.9(a)',
+      sectionTitle: 'Income Eligibility Standards',
+      ruleType: 'income_test',
+      description: 'Gross and net income limits at 130%/100% FPL',
+    },
+    {
+      sectionNumber: '7 CFR 273.9(d)',
+      sectionTitle: 'Deductions from Income',
+      ruleType: 'deduction',
+      description:
+        'Standard, earned income, shelter, dependent care, medical deductions',
+    },
+    {
+      sectionNumber: '7 CFR 273.10(e)',
+      sectionTitle: 'Benefit Determination',
+      ruleType: 'benefit_calc',
+      description: 'Monthly allotment = max allotment minus 30% net income',
+    },
+    {
+      sectionNumber: '7 CFR 273.2(j)',
+      sectionTitle: 'Categorical Eligibility',
+      ruleType: 'categorical',
+      description:
+        'BBCE/SSI/TANF categorical eligibility bypasses (7 CFR 273.2(j); 7 U.S.C. 2014(a))',
+    },
+    ...((input.internetFee ?? 0) > 0
+      ? [
+          {
+            sectionNumber: 'P.L. 119-21 §10104',
+            sectionTitle:
+              'Internet Connection Fees — Prohibited from Shelter Deduction',
+            ruleType: 'statutory_exclusion',
+            description:
+              'P.L. 119-21 §10104 (7 U.S.C. 2014(e)(6), eff. July 4, 2025): "Any service fee ' +
+              'associated with internet connection shall not be used in computing the excess ' +
+              'shelter expense deduction under this paragraph." Internet fee recorded but excluded. ' +
+              'FNS OBBBA Information Memorandum: https://www.fns.usda.gov/snap/obbb-implementation',
+          },
+          {
+            sectionNumber: 'P.L. 119-21 §10104',
+            sectionTitle:
+              'Internet Connection Fees — Prohibited from SUA Calculation and SUA-Triggering Criteria',
+            ruleType: 'statutory_exclusion',
+            description:
+              'P.L. 119-21 §10104 (7 CFR 273.9(d)(6), eff. July 4, 2025) prohibits internet/broadband ' +
+              'connection fees from being included in any SUA (Standard Utility Allowance), HCSUA ' +
+              '(Heating/Cooling SUA), or LUA (Limited Utility Allowance) amount, and from being used ' +
+              'as a qualifying utility cost to trigger SUA eligibility. The Nov 2024 FNS Final Rule ' +
+              '(89 FR 90812) had briefly added internet as a SUA-qualifying expense; §10104 reversed ' +
+              'this before the Oct 1, 2025 compliance date. FNS FY2026 SUA guidance omits the internet ' +
+              'allowance entirely. Formal Z3 axiom: fr_fed_snap_sua_internet_exclusion_10104 ' +
+              '— (assert (= suaInternetFeeIncluded false)). ' +
+              'Note: Prior JAWN docs incorrectly attributed this to §10106; correct section is §10104. ' +
+              'FNS FY2026 SUA guidance: https://www.fns.usda.gov/snap/admin/sua-fy26',
+          },
+        ]
+      : []),
+  ];
+
+  return {
+    isEligible,
+    reason: isEligible
+      ? `Household of ${input.size} is eligible for SNAP benefits of $${monthlyBenefit}/month`
+      : `Household of ${input.size} is not eligible: ${ineligibilityReasons.join('; ')}`,
+    ineligibilityReasons,
+    grossIncomeTest: {
+      passed: grossTest.passed,
+      actual: input.grossMonthlyIncome,
+      limit: config.grossLimit,
+      bypassedBy: grossTest.bypassedBy,
+    },
+    netIncomeTest: {
+      passed: netTest.passed,
+      actual: netIncome,
+      limit: config.netLimit,
+      bypassedBy: netTest.bypassedBy,
+    },
+    assetTest: {
+      passed: assetTest.passed,
+      actual: input.assets,
+      bypassedBy: assetTest.bypassedBy,
+    },
+    deductions: {
+      standardDeduction: deductionResult.standardDeduction,
+      earnedIncomeDeduction: deductionResult.earnedIncomeDeduction,
+      dependentCareDeduction: deductionResult.dependentCareDeduction,
+      medicalExpenseDeduction: deductionResult.medicalExpenseDeduction,
+      shelterDeduction: deductionResult.shelterDeduction,
+      total: deductionResult.total,
+    },
+    netIncome,
+    monthlyBenefit,
+    maxAllotment: config.maxAllotment,
+    calculationBreakdown: breakdown,
+    policyCitations,
+  };
+}

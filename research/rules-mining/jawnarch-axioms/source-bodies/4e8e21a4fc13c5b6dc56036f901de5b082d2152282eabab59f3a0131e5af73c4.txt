@@ -1,0 +1,738 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { after, mock, test } from 'node:test';
+import express from 'express';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import { pgTable, serial, text, integer, timestamp } from 'drizzle-orm/pg-core';
+import * as domainContracts from '@workspace/domain-contracts';
+import {
+  buildConnectionString,
+  buildSslOption,
+  resolveSslMode,
+} from '../dbConnectionHelpers';
+
+const cases = pgTable('cases', {
+  id: serial('id').primaryKey(),
+  tenantId: text('tenant_id'),
+  deletedAt: timestamp('deleted_at'),
+  householdId: integer('household_id'),
+  caseNumber: text('case_number'),
+  clientIdentifier: text('client_identifier'),
+  createdAt: timestamp('created_at'),
+  jurisdictionCode: text('jurisdiction_code'),
+  program: text('program'),
+  status: text('status'),
+  householdSize: integer('household_size'),
+  benefitAmount: text('benefit_amount'),
+  effectiveDate: timestamp('effective_date'),
+  expirationDate: timestamp('expiration_date'),
+  certificationStartDate: timestamp('certification_start_date'),
+  certificationEndDate: timestamp('certification_end_date'),
+  applicationData: text('application_data'),
+  submittedAt: timestamp('submitted_at'),
+  determinationDate: timestamp('determination_date'),
+  assignedEligibilityWorkerId: text('assigned_eligibility_worker_id'),
+  verificationStatus: text('verification_status'),
+});
+
+const households = pgTable('households', {
+  id: serial('id').primaryKey(),
+  tenantId: text('tenant_id'),
+  deletedAt: timestamp('deleted_at'),
+});
+
+const householdMembers = pgTable('household_members', {
+  id: serial('id').primaryKey(),
+  householdId: integer('household_id'),
+  tenantId: text('tenant_id'),
+  deletedAt: timestamp('deleted_at'),
+});
+
+const incomeRecords = pgTable('income_records', {
+  id: text('id').primaryKey(),
+  caseId: integer('case_id'),
+  tenantId: text('tenant_id'),
+});
+
+const caseStateTransitions = pgTable('case_state_transitions', {
+  id: serial('id').primaryKey(),
+  caseId: integer('case_id'),
+  eventType: text('event_type'),
+  fromState: text('from_state'),
+  toState: text('to_state'),
+  actorId: text('actor_id'),
+  reason: text('reason'),
+  traceId: text('trace_id'),
+  tenantId: text('tenant_id'),
+  authorizationContext: text('authorization_context'),
+  createdAt: timestamp('created_at'),
+});
+
+const caseLifecycleEvents = pgTable('case_lifecycle_events', {
+  id: serial('id').primaryKey(),
+  caseId: integer('case_id'),
+  checkpointType: text('checkpoint_type'),
+  expectedDate: timestamp('expected_date'),
+  actualDate: timestamp('actual_date'),
+  completedBy: text('completed_by'),
+  notes: text('notes'),
+  metadata: text('metadata'),
+  createdAt: timestamp('created_at'),
+});
+
+const caseEvents = pgTable('case_events', {
+  id: serial('id').primaryKey(),
+  caseId: text('case_id'),
+  eventType: text('event_type'),
+  previousStatus: text('previous_status'),
+  newStatus: text('new_status'),
+  actorId: text('actor_id'),
+  actorRole: text('actor_role'),
+  description: text('description'),
+  metadata: text('metadata'),
+  traceId: text('trace_id'),
+  tenantId: text('tenant_id'),
+  createdAt: timestamp('created_at'),
+});
+
+const caseActivityEvents = pgTable('case_activity_events', {
+  id: serial('id').primaryKey(),
+  caseId: text('case_id'),
+  navigatorId: text('navigator_id'),
+  eventType: text('event_type'),
+  eventData: text('event_data'),
+  occurredAt: timestamp('occurred_at'),
+  createdAt: timestamp('created_at'),
+});
+
+const requiredTables = [
+  'tenants',
+  'cases',
+  'households',
+  'household_members',
+  'income_records',
+  'case_state_transitions',
+  'case_lifecycle_events',
+  'case_events',
+  'case_activity_events',
+] as const;
+
+type Fixture = {
+  tenantA: string;
+  tenantB: string;
+  householdA: number;
+  householdB: number;
+  caseA: number;
+  caseB: number;
+  transitionA: number;
+  transitionB: number;
+  lifecycleA: number;
+  lifecycleB: number;
+  eventA: number;
+  eventB: number;
+  activityA: number;
+  activityB: number;
+  sharedCaseNumber: string;
+  sharedClientIdentifier: string;
+  tenantBMarker: string;
+};
+
+type RouteModule = typeof import('./caseDataContract.routes');
+
+const databaseUrl = process.env.DATABASE_URL;
+const sslMode = databaseUrl
+  ? resolveSslMode(process.env.DB_SSL_MODE, databaseUrl)
+  : 'disable';
+const poolOptions = (options?: string): pg.PoolConfig => ({
+  connectionString: databaseUrl
+    ? buildConnectionString(databaseUrl, sslMode)
+    : 'postgresql://invalid.invalid/invalid',
+  ssl: buildSslOption(sslMode),
+  max: 2,
+  connectionTimeoutMillis: 2_000,
+  options,
+});
+
+let fixturePool: pg.Pool | undefined;
+let runtimePool: pg.Pool | undefined;
+let runtimeClient: pg.PoolClient | undefined;
+let runtimeDb: ReturnType<typeof drizzle> | undefined;
+let routeModule: RouteModule | undefined;
+let fixture: Fixture | undefined;
+let contractApproved = false;
+const actualContractApproval =
+  domainContracts.isCrossProductContractApproved;
+let readiness = false;
+let skipReason =
+  'DATABASE_URL is required for the dedicated jawn_iee database proof.';
+
+if (databaseUrl) {
+  try {
+    fixturePool = new pg.Pool(
+      poolOptions('-c search_path=jawn_iee,pg_catalog'),
+    );
+    const identity = await fixturePool.query<{
+      database_identity: string;
+      has_product_schema: boolean;
+      missing_tables: string[] | null;
+    }>(
+      `SELECT current_database() AS database_identity,
+              EXISTS (
+                SELECT 1
+                  FROM information_schema.schemata
+                 WHERE schema_name = 'jawn_iee'
+              ) AS has_product_schema,
+              ARRAY(
+                SELECT table_name
+                  FROM unnest($1::text[]) AS required_table(table_name)
+                 WHERE to_regclass('jawn_iee.' || table_name) IS NULL
+              ) AS missing_tables`,
+      [requiredTables],
+    );
+    const identityRow = identity.rows[0];
+    const missingTables = identityRow?.missing_tables ?? [];
+    if (
+      !identityRow ||
+      identityRow.database_identity !== 'jawn_iee' ||
+      !identityRow.has_product_schema ||
+      missingTables.length > 0
+    ) {
+      skipReason =
+        'The dedicated jawn_iee product database is not provisioned; the tenant-isolation proof was skipped.';
+    } else {
+      runtimePool = new pg.Pool(
+        poolOptions(
+          '-c role=jawn_iee_runtime -c search_path=jawn_iee,pg_catalog -c app.product_id=jawn_iee',
+        ),
+      );
+      runtimeClient = await runtimePool.connect();
+      const runtimeIdentity = await runtimeClient.query<{
+        database_identity: string;
+        current_role: string;
+        session_role: string;
+        current_schema: string;
+        schema_usage: boolean;
+      }>(
+        `SELECT current_database() AS database_identity,
+                current_user AS current_role,
+                session_user AS session_role,
+                current_schema() AS current_schema,
+                has_schema_privilege(current_user, 'jawn_iee', 'USAGE') AS schema_usage`,
+      );
+      const runtimeRow = runtimeIdentity.rows[0];
+      if (
+        runtimeRow?.database_identity !== 'jawn_iee' ||
+        runtimeRow.current_role !== 'jawn_iee_runtime' ||
+        runtimeRow.session_role !== 'jawn_iee_runtime' ||
+        runtimeRow.current_schema !== 'jawn_iee' ||
+        !runtimeRow.schema_usage
+      ) {
+        skipReason =
+          'The dedicated jawn_iee_runtime role is not provisioned for the product database; the tenant-isolation proof was skipped.';
+      } else {
+        runtimeDb = drizzle(runtimeClient);
+        readiness = true;
+      }
+    }
+  } catch (error) {
+    skipReason = `The dedicated jawn_iee product database is not provisioned; the tenant-isolation proof was skipped (${error instanceof Error ? error.message : String(error)}).`;
+  }
+}
+
+if (readiness && runtimeDb) {
+  mock.module('@workspace/domain-contracts', {
+    namedExports: {
+      ...domainContracts,
+      isCrossProductContractApproved: (contractId: string) =>
+        contractApproved || actualContractApproval(contractId),
+    },
+  });
+  mock.module('../db', {
+    namedExports: {
+      db: runtimeDb,
+    },
+  });
+  mock.module('../../shared/schema', {
+    namedExports: {
+      cases,
+      households,
+      householdMembers,
+      incomeRecords,
+      caseStateTransitions,
+      caseLifecycleEvents,
+      caseEvents,
+      caseActivityEvents,
+    },
+  });
+  mock.module('../middleware/apiKeyAuth', {
+    namedExports: {
+      requireApiKey:
+        () =>
+        (
+          req: express.Request,
+          res: express.Response,
+          next: express.NextFunction,
+        ) => {
+          if (req.header('x-test-api-key') !== 'case-data-fixture-key') {
+            res.status(401).json({ error: 'UNAUTHORIZED' });
+            return;
+          }
+          req.apiTenantId = fixture?.tenantA;
+          next();
+        },
+      trackApiUsage:
+        () =>
+        (
+          _req: express.Request,
+          _res: express.Response,
+          next: express.NextFunction,
+        ) =>
+          next(),
+    },
+  });
+  routeModule = await import('./caseDataContract.routes');
+}
+
+async function createFixture(): Promise<Fixture> {
+  assert(fixturePool, 'fixture pool must be available');
+  const client = await fixturePool.connect();
+  const tag = randomUUID();
+  const tenantA = `tenant-isolation-a-${tag}`;
+  const tenantB = `tenant-isolation-b-${tag}`;
+  const sharedCaseNumber = `TENANT-ISOLATION-CASE-${tag}`;
+  const sharedClientIdentifier = `TENANT-ISOLATION-CLIENT-${tag}`;
+  const tenantBMarker = `tenant-b-only-${tag}`;
+
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO jawn_iee.tenants (id, slug, name, status, jurisdiction_code)
+       VALUES ($1, $2, $3, 'active', 'PA'), ($4, $5, $6, 'active', 'PA')`,
+      [
+        tenantA,
+        `${tenantA}-slug`,
+        `Tenant A ${tag}`,
+        tenantB,
+        `${tenantB}-slug`,
+        `Tenant B ${tag}`,
+      ],
+    );
+    const householdRows = await Promise.all([
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.households
+          (tenant_id, primary_user_id, household_size, total_monthly_income, total_assets, jurisdiction_id)
+         VALUES ($1, $2, 2, 120000, 50000, 'PA')
+         RETURNING id`,
+        [tenantA, `tenant-isolation-user-a-${tag}`],
+      ),
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.households
+          (tenant_id, primary_user_id, household_size, total_monthly_income, total_assets, jurisdiction_id)
+         VALUES ($1, $2, 2, 130000, 60000, 'PA')
+         RETURNING id`,
+        [tenantB, `tenant-isolation-user-b-${tag}`],
+      ),
+    ]);
+    const householdA = householdRows[0].rows[0]!.id;
+    const householdB = householdRows[1].rows[0]!.id;
+    const caseRows = await Promise.all([
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.cases
+          (tenant_id, household_id, program, status, jurisdiction_code, household_size,
+           case_number, client_identifier, created_at, submitted_at)
+         VALUES ($1, $2, 'snap', 'approved', 'PA', 2, $3, $4,
+                 '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z')
+         RETURNING id`,
+        [tenantA, householdA, sharedCaseNumber, sharedClientIdentifier],
+      ),
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.cases
+          (tenant_id, household_id, program, status, jurisdiction_code, household_size,
+           case_number, client_identifier, created_at, submitted_at)
+         VALUES ($1, $2, 'snap', 'approved', 'PA', 2, $3, $4,
+                 '2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z')
+         RETURNING id`,
+        [tenantB, householdB, sharedCaseNumber, sharedClientIdentifier],
+      ),
+    ]);
+    const caseA = caseRows[0].rows[0]!.id;
+    const caseB = caseRows[1].rows[0]!.id;
+
+    const transitionRows = await Promise.all([
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.case_state_transitions
+          (case_id, event_type, from_state, to_state, actor_id, reason, trace_id,
+           tenant_id, authorization_context, created_at)
+         VALUES ($1, 'submitted', 'draft', 'submitted', 'worker-a', 'tenant A transition',
+                 $2, $3, $4::jsonb, '2026-01-02T01:00:00Z')
+         RETURNING id`,
+        [caseA, `trace-a-${tag}`, tenantA, JSON.stringify({ tenant: tenantA })],
+      ),
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.case_state_transitions
+          (case_id, event_type, from_state, to_state, actor_id, reason, trace_id,
+           tenant_id, authorization_context, created_at)
+         VALUES ($1, 'submitted', 'draft', 'submitted', 'worker-b', $2,
+                 $3, $4, $5::jsonb, '2026-01-02T02:00:00Z')
+         RETURNING id`,
+        [
+          caseB,
+          tenantBMarker,
+          `trace-b-${tag}`,
+          tenantB,
+          JSON.stringify({ tenant: tenantB }),
+        ],
+      ),
+    ]);
+
+    const lifecycleRows = await Promise.all([
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.case_lifecycle_events
+          (case_id, checkpoint_type, actual_date, completed_by, notes, metadata, created_at)
+         VALUES ($1, 'interview', '2026-01-02T03:00:00Z', 'worker-a',
+                 'Tenant A interview', $2::jsonb, '2026-01-02T03:00:00Z')
+         RETURNING id`,
+        [caseA, JSON.stringify({ tenant: tenantA })],
+      ),
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.case_lifecycle_events
+          (case_id, checkpoint_type, actual_date, completed_by, notes, metadata, created_at)
+         VALUES ($1, 'interview', '2026-01-02T04:00:00Z', 'worker-b',
+                 $2, $3::jsonb, '2026-01-02T04:00:00Z')
+         RETURNING id`,
+        [caseB, tenantBMarker, JSON.stringify({ tenant: tenantB })],
+      ),
+    ]);
+
+    const eventRows = await Promise.all([
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.case_events
+          (case_id, event_type, previous_status, new_status, actor_id, actor_role,
+           description, metadata, trace_id, tenant_id, created_at)
+         VALUES ($1, 'notice_sent', 'submitted', 'approved', 'worker-a',
+                 'eligibility_worker', 'Tenant A notice', $2::jsonb, $3, $4,
+                 '2026-01-03T01:00:00Z')
+         RETURNING id`,
+        [
+          String(caseA),
+          JSON.stringify({ tenant: tenantA }),
+          `event-trace-a-${tag}`,
+          tenantA,
+        ],
+      ),
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.case_events
+          (case_id, event_type, previous_status, new_status, actor_id, actor_role,
+           description, metadata, trace_id, tenant_id, created_at)
+         VALUES ($1, 'notice_sent', 'submitted', 'approved', 'worker-b',
+                 'eligibility_worker', $2, $3::jsonb, $4, $5,
+                 '2026-01-03T02:00:00Z')
+         RETURNING id`,
+        [
+          String(caseB),
+          tenantBMarker,
+          JSON.stringify({ tenant: tenantB }),
+          `event-trace-b-${tag}`,
+          tenantB,
+        ],
+      ),
+    ]);
+
+    const activityRows = await Promise.all([
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.case_activity_events
+          (navigator_id, case_id, event_type, event_data, occurred_at, created_at)
+         VALUES ('navigator-a', $1, 'document_uploaded', $2::jsonb,
+                 '2026-01-01T12:00:00Z', '2026-01-01T12:00:00Z')
+         RETURNING id`,
+        [String(caseA), JSON.stringify({ tenant: tenantA, document: 'A' })],
+      ),
+      client.query<{ id: number }>(
+        `INSERT INTO jawn_iee.case_activity_events
+          (navigator_id, case_id, event_type, event_data, occurred_at, created_at)
+         VALUES ('navigator-b', $1, 'document_uploaded', $2::jsonb,
+                 '2026-01-01T13:00:00Z', '2026-01-01T13:00:00Z')
+         RETURNING id`,
+        [
+          String(caseB),
+          JSON.stringify({ tenant: tenantB, document: tenantBMarker }),
+        ],
+      ),
+    ]);
+
+    await client.query('COMMIT');
+    return {
+      tenantA,
+      tenantB,
+      householdA,
+      householdB,
+      caseA,
+      caseB,
+      transitionA: transitionRows[0].rows[0]!.id,
+      transitionB: transitionRows[1].rows[0]!.id,
+      lifecycleA: lifecycleRows[0].rows[0]!.id,
+      lifecycleB: lifecycleRows[1].rows[0]!.id,
+      eventA: eventRows[0].rows[0]!.id,
+      eventB: eventRows[1].rows[0]!.id,
+      activityA: activityRows[0].rows[0]!.id,
+      activityB: activityRows[1].rows[0]!.id,
+      sharedCaseNumber,
+      sharedClientIdentifier,
+      tenantBMarker,
+    };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function destroyFixture(value: Fixture): Promise<void> {
+  assert(fixturePool, 'fixture pool must be available');
+  const client = await fixturePool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `DELETE FROM jawn_iee.case_activity_events
+        WHERE id = ANY($1::int[])`,
+      [[value.activityA, value.activityB]],
+    );
+    await client.query(
+      `DELETE FROM jawn_iee.case_events
+        WHERE id = ANY($1::int[])`,
+      [[value.eventA, value.eventB]],
+    );
+    await client.query(
+      `DELETE FROM jawn_iee.case_lifecycle_events
+        WHERE id = ANY($1::int[])`,
+      [[value.lifecycleA, value.lifecycleB]],
+    );
+    await client.query(
+      `DELETE FROM jawn_iee.case_state_transitions
+        WHERE id = ANY($1::int[])`,
+      [[value.transitionA, value.transitionB]],
+    );
+    await client.query(
+      `DELETE FROM jawn_iee.cases
+        WHERE id = ANY($1::int[])`,
+      [[value.caseA, value.caseB]],
+    );
+    await client.query(
+      `DELETE FROM jawn_iee.households
+        WHERE id = ANY($1::int[])`,
+      [[value.householdA, value.householdB]],
+    );
+    await client.query(
+      `DELETE FROM jawn_iee.tenants
+        WHERE id = ANY($1::text[])`,
+      [[value.tenantA, value.tenantB]],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function withServer<T>(
+  router: RouteModule['default'],
+  run: (baseUrl: string) => Promise<T>,
+): Promise<T> {
+  const app = express();
+  app.use(express.json());
+  app.use('/v1/case-data', router);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  try {
+    return await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+}
+
+async function withApprovedContract<T>(run: () => Promise<T>): Promise<T> {
+  contractApproved = true;
+  try {
+    return await run();
+  } finally {
+    contractApproved = false;
+  }
+}
+
+test('case-read returns unavailable when the cross-product contract is unapproved', async (t) => {
+  if (!readiness || !routeModule) {
+    t.skip(skipReason);
+    return;
+  }
+
+  contractApproved = false;
+  assert.equal(
+    actualContractApproval('jawn.iee.case-data-read.v1'),
+    false,
+    'the deployment contract must be unapproved for this unavailable-path proof',
+  );
+  const route = routeModule;
+  const headers = {
+    'content-type': 'application/json',
+    'x-test-api-key': 'case-data-fixture-key',
+    'x-jawn-contract-version': route.JAWN_IEE_CASE_CONTRACT_VERSION,
+    'x-jawn-contract-provenance': route.JAWN_IEE_CASE_CONTRACT_PROVENANCE,
+    'x-jawn-contract-scope': route.JAWN_IEE_CASE_CONTRACT_SCOPE,
+  };
+  const client = runtimeClient as unknown as {
+    query: (...args: any[]) => any;
+  };
+  const originalQuery = client.query;
+  let databaseReads = 0;
+  client.query = (...args: any[]) => {
+    databaseReads += 1;
+    return originalQuery.apply(runtimeClient, args);
+  };
+  try {
+    await withServer(route.default, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          operation: 'fetch_case',
+          tenantId: 'tenant-before-approval',
+          input: { caseId: '7' },
+        }),
+      });
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), {
+        error: 'CASE_DATA_CONTRACT_UNAVAILABLE',
+        message: 'The cross-product case-data contract is not approved',
+      });
+    });
+  } finally {
+    client.query = originalQuery;
+  }
+  assert.equal(databaseReads, 0);
+});
+
+test('case-read keeps all history sources tenant-isolated against PostgreSQL RLS', async (t) => {
+  if (!readiness || !routeModule || !runtimeClient) {
+    t.skip(skipReason);
+    return;
+  }
+
+  await withApprovedContract(async () => {
+    fixture = await createFixture();
+    await runtimeClient!.query(
+      `SELECT set_config('app.tenant_id', $1, false),
+              set_config('app.product_id', 'jawn_iee', false)`,
+      [fixture!.tenantA],
+    );
+
+    const directCases = await runtimeClient!.query<{ id: number }>(
+      `SELECT id
+       FROM cases
+      WHERE id = ANY($1::int[])
+      ORDER BY id`,
+      [[fixture!.caseA, fixture!.caseB]],
+    );
+    assert.deepEqual(
+      directCases.rows.map((row) => row.id),
+      [fixture!.caseA],
+      'the restricted runtime role must not see tenant B cases',
+    );
+
+    const directEvents = await runtimeClient!.query<{ id: number }>(
+      `SELECT id
+       FROM case_events
+      WHERE id = ANY($1::int[])
+      ORDER BY id`,
+      [[fixture!.eventA, fixture!.eventB]],
+    );
+    assert.deepEqual(
+      directEvents.rows.map((row) => row.id),
+      [fixture!.eventA],
+      'the restricted runtime role must not see tenant B case events',
+    );
+
+    const headers = {
+      'content-type': 'application/json',
+      'x-test-api-key': 'case-data-fixture-key',
+      'x-jawn-contract-version': routeModule!.JAWN_IEE_CASE_CONTRACT_VERSION,
+      'x-jawn-contract-provenance': routeModule!.JAWN_IEE_CASE_CONTRACT_PROVENANCE,
+      'x-jawn-contract-scope': routeModule!.JAWN_IEE_CASE_CONTRACT_SCOPE,
+    };
+    await withServer(routeModule!.default, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/v1/case-data/read`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          operation: 'fetch_case_history',
+          tenantId: fixture!.tenantA,
+          input: {
+            caseNumber: fixture!.sharedCaseNumber,
+          },
+        }),
+      });
+      assert.equal(response.status, 200);
+      const body = (await response.json()) as {
+        data: Array<{ eventId: string; caseId: string; source: string }>;
+      };
+      assert.deepEqual(
+        body.data.map((event) => event.eventId),
+        [
+          `case-event:${fixture!.eventA}`,
+          `case-lifecycle:${fixture!.lifecycleA}`,
+          `case-state-transition:${fixture!.transitionA}`,
+          `case-activity:${fixture!.activityA}`,
+        ],
+      );
+      assert.deepEqual(
+        new Set(body.data.map((event) => event.source)),
+        new Set([
+          'case_event',
+          'case_lifecycle',
+          'case_state_transition',
+          'case_activity',
+        ]),
+      );
+      assert.equal(
+        body.data.every((event) => event.caseId === String(fixture!.caseA)),
+        true,
+      );
+      assert.equal(JSON.stringify(body.data).includes(fixture!.tenantB), false);
+      assert.equal(
+        JSON.stringify(body.data).includes(fixture!.tenantBMarker),
+        false,
+      );
+      assert.equal(
+        JSON.stringify(body.data).includes(String(fixture!.caseB)),
+        false,
+      );
+    });
+  });
+});
+
+after(async () => {
+  try {
+    if (fixture) await destroyFixture(fixture);
+  } finally {
+    if (runtimeClient) {
+      await runtimeClient
+        .query(
+          `SELECT set_config('app.tenant_id', '', false),
+                  set_config('app.product_id', '', false)`,
+        )
+        .catch(() => undefined);
+      runtimeClient.release();
+    }
+    await runtimePool?.end();
+    await fixturePool?.end();
+    mock.restoreAll();
+  }
+});

@@ -1,0 +1,501 @@
+/**
+ * Legal Aid Partners Admin Routes
+ *
+ * Admin CRUD for referral_partners (tenant-configurable partner routing table).
+ * Analytics funnel for the administrative justice workflow.
+ *
+ * All routes require platform_admin or jurisdiction_admin.
+ *
+ * Note on webhookSecret:
+ *   - POST/PATCH accept plaintext only for the duration of the request
+ *   - The database stores KMS ciphertext; GET responses never return it
+ */
+
+import { Router } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireMinimumRole, requireAAL } from '../middleware/auth';
+import { getExecutionContext } from '../middleware/executionContext';
+import { db } from '../db';
+import { eq, and, sql, desc } from 'drizzle-orm';
+import { referralPartners } from '../../cases/determinations/schema/referralPartners.schema';
+import { ruleCalibrationFlags } from '../../cases/determinations/schema/fairHearing.schema';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+import { kmsService } from '../infrastructure/kms.service';
+import { z } from 'zod';
+
+const log = createLogger('legalAidPartners.routes');
+const router = Router();
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const extractActorId = (user: Express.User | undefined): string => {
+  if (!user) return 'unknown';
+  const u = user as { id?: string; userId?: string };
+  return u.id ?? u.userId ?? 'unknown';
+};
+
+// Safe partner shape — omits webhook secret ciphertext always
+function toSafePartner(p: typeof referralPartners.$inferSelect) {
+  const { webhookSecretCiphertext: _omit, ...safe } = p;
+  return safe;
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/admin/legal-aid-partners
+// ---------------------------------------------------------------------------
+
+/**
+ * @apiDoc { "title": "List Legal Aid Partners", "auth": "admin", "description": "Returns all referral partners for the current tenant. webhookSecret is never returned. Requires jurisdiction_admin+." }
+ */
+router.get(
+  '/',
+  requireAAL(2),
+  requireMinimumRole('jurisdiction_admin'),
+  asyncHandler(async (req, res) => {
+    const ctx = getExecutionContext();
+    const tenantId = ctx?.tenantId;
+    if (!tenantId) {
+      return res.status(400).json({
+        error: 'Tenant context required.',
+        code: 'TENANT_CONTEXT_REQUIRED',
+      });
+    }
+
+    const partners = await db
+      .select()
+      .from(referralPartners)
+      .where(eq(referralPartners.tenantId, tenantId))
+      .orderBy(referralPartners.orgName);
+
+    return res.json({ partners: partners.map(toSafePartner) });
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// POST /api/admin/legal-aid-partners
+// ---------------------------------------------------------------------------
+
+const CreatePartnerSchema = z.object({
+  orgName: z.string().min(1),
+  orgType: z.string().default('legal_aid'),
+  serviceTypes: z.array(z.string()).default([]),
+  programCodes: z.array(z.string()).default([]),
+  docassembleUrl: z.string().url().optional().nullable(),
+  intakePhone: z.string().optional().nullable(),
+  intakeEmail: z.string().email().optional().nullable(),
+  intakeUrl: z.string().url().optional().nullable(),
+  languagesServed: z.array(z.string()).default(['en']),
+  jurisdictionCode: z.string().optional().nullable(),
+  active: z.boolean().default(true),
+  webhookSecret: z.string().optional().nullable(),
+});
+
+/**
+ * @apiDoc { "title": "Create Legal Aid Partner", "auth": "admin", "description": "Creates a new referral partner for the current tenant. webhookSecret is stored but never returned. Requires jurisdiction_admin+." }
+ */
+router.post(
+  '/',
+  requireAAL(2),
+  requireMinimumRole('jurisdiction_admin'),
+  asyncHandler(async (req, res) => {
+    const ctx = getExecutionContext();
+    const tenantId = ctx?.tenantId;
+    if (!tenantId) {
+      return res.status(400).json({
+        error: 'Tenant context required.',
+        code: 'TENANT_CONTEXT_REQUIRED',
+      });
+    }
+
+    const parsed = CreatePartnerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Invalid request body.',
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const {
+      orgName,
+      orgType,
+      serviceTypes,
+      programCodes,
+      docassembleUrl,
+      intakePhone,
+      intakeEmail,
+      intakeUrl,
+      languagesServed,
+      jurisdictionCode,
+      active,
+      webhookSecret,
+    } = parsed.data;
+
+    const [partner] = await db
+      .insert(referralPartners)
+      .values({
+        tenantId,
+        orgName,
+        orgType,
+        serviceTypes,
+        programCodes,
+        docassembleUrl: docassembleUrl ?? null,
+        intakePhone: intakePhone ?? null,
+        intakeEmail: intakeEmail ?? null,
+        intakeUrl: intakeUrl ?? null,
+        languagesServed,
+        jurisdictionCode: jurisdictionCode ?? null,
+        active,
+        webhookSecretCiphertext: webhookSecret
+          ? kmsService.platformEncryptField(webhookSecret)
+          : null,
+      })
+      .returning();
+
+    auditLogService
+      .log({
+        userId: extractActorId(req.user),
+        action: 'LEGAL_AID_PARTNER_CREATED',
+        resource: 'referral_partners',
+        resourceId: partner.id,
+        details: { orgName, orgType, webhookSecretSet: !!webhookSecret },
+        req,
+      })
+      .catch((err) => {
+        log.warn('[legalAidPartners] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    log.info('[LegalAidPartners] Partner created', {
+      partnerId: partner.id,
+      tenantId,
+    });
+    return res.status(201).json({ partner: toSafePartner(partner) });
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// PATCH /api/admin/legal-aid-partners/:id
+// ---------------------------------------------------------------------------
+
+const UpdatePartnerSchema = CreatePartnerSchema.partial();
+
+/**
+ * @apiDoc { "title": "Update Legal Aid Partner", "auth": "admin", "description": "Updates a referral partner. webhookSecret is stored but never returned. Requires jurisdiction_admin+." }
+ */
+router.patch(
+  '/:id',
+  requireAAL(2),
+  requireMinimumRole('jurisdiction_admin'),
+  asyncHandler(async (req, res) => {
+    const ctx = getExecutionContext();
+    const tenantId = ctx?.tenantId;
+    if (!tenantId) {
+      return res.status(400).json({
+        error: 'Tenant context required.',
+        code: 'TENANT_CONTEXT_REQUIRED',
+      });
+    }
+
+    const partnerId = req.params.id;
+
+    const [existing] = await db
+      .select({ id: referralPartners.id })
+      .from(referralPartners)
+      .where(sql`id = ${partnerId} AND tenant_id = ${tenantId}`)
+      .limit(1);
+
+    if (!existing) {
+      return res
+        .status(404)
+        .json({ error: 'Partner not found.', code: 'PARTNER_NOT_FOUND' });
+    }
+
+    const parsed = UpdatePartnerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Invalid request body.',
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const webhookSecretUpdated = 'webhookSecret' in parsed.data;
+
+    // Build SET clause dynamically — each assignment uses Drizzle sql tagged template to stay parameterised
+    const setClauses: ReturnType<typeof sql>[] = [sql`updated_at = NOW()`];
+    const d = parsed.data;
+    if (d.orgName !== undefined) setClauses.push(sql`org_name = ${d.orgName}`);
+    if (d.orgType !== undefined) setClauses.push(sql`org_type = ${d.orgType}`);
+    if (d.serviceTypes !== undefined)
+      setClauses.push(sql`service_types = ${d.serviceTypes}::text[]`);
+    if (d.programCodes !== undefined)
+      setClauses.push(sql`program_codes = ${d.programCodes}::text[]`);
+    if (d.docassembleUrl !== undefined)
+      setClauses.push(sql`docassemble_url = ${d.docassembleUrl}`);
+    if (d.intakePhone !== undefined)
+      setClauses.push(sql`intake_phone = ${d.intakePhone}`);
+    if (d.intakeEmail !== undefined)
+      setClauses.push(sql`intake_email = ${d.intakeEmail}`);
+    if (d.intakeUrl !== undefined)
+      setClauses.push(sql`intake_url = ${d.intakeUrl}`);
+    if (d.languagesServed !== undefined)
+      setClauses.push(sql`languages_served = ${d.languagesServed}::text[]`);
+    if (d.jurisdictionCode !== undefined)
+      setClauses.push(sql`jurisdiction_code = ${d.jurisdictionCode}`);
+    if (d.active !== undefined) setClauses.push(sql`active = ${d.active}`);
+    if (d.webhookSecret !== undefined) {
+      setClauses.push(
+        sql`webhook_secret_ciphertext = ${
+          d.webhookSecret
+            ? kmsService.platformEncryptField(d.webhookSecret)
+            : null
+        }`,
+      );
+    }
+
+    const updateResult = await db.execute<
+      typeof referralPartners.$inferSelect
+    >(sql`
+      UPDATE referral_partners
+      SET ${sql.join(setClauses, sql`, `)}
+      WHERE id = ${partnerId}
+      RETURNING *
+    `);
+
+    const partner = updateResult.rows[0];
+    if (!partner) {
+      return res.status(404).json({
+        error: 'Partner not found after update.',
+        code: 'PARTNER_NOT_FOUND',
+      });
+    }
+
+    auditLogService
+      .log({
+        userId: extractActorId(req.user),
+        action: 'LEGAL_AID_PARTNER_UPDATED',
+        resource: 'referral_partners',
+        resourceId: String(partnerId),
+        details: { fields: Object.keys(parsed.data), webhookSecretUpdated },
+        req,
+      })
+      .catch((err) => {
+        log.warn('[legalAidPartners] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    const { webhookSecretCiphertext: _omit, ...safePartner } =
+      partner as typeof referralPartners.$inferSelect;
+    return res.json({ partner: safePartner });
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/admin/administrative-justice/funnel
+// ---------------------------------------------------------------------------
+
+/**
+ * Administrative Justice Funnel Analytics
+ *
+ * Returns counts for each stage of the administrative justice pipeline.
+ * Used by AdministrativeJustice.tsx to render the funnel chart.
+ *
+ * Stages:
+ *   1. total_appeals          — all fairHearingRequests in tenant
+ *   2. consents_given         — distinct hearing_request_id in hearing_referral_consents where revoked_at IS NULL
+ *   3. bundles_sent           — distinct hearing_request_id in hearing_partner_outcomes
+ *   4. accepted               — hearing_partner_outcomes where acceptance_status = ACCEPTED or ACCEPTED_LATE
+ *   5. no_response            — acceptance_status = NO_RESPONSE
+ *   6. reversals              — hearingDecisions where outcome = AGENCY_REVERSED (via docket)
+ *   7. calibration_flags_open — ruleCalibrationFlags where disposition IS NULL
+ *
+ * @apiDoc { "title": "Administrative Justice Funnel", "auth": "admin", "description": "Aggregated funnel counts for the administrative justice pipeline. No PII returned." }
+ */
+router.get(
+  '/funnel',
+  requireAAL(2),
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req, res) => {
+    const ctx = getExecutionContext();
+    const tenantId = ctx?.tenantId;
+    if (!tenantId) {
+      return res.status(400).json({
+        error: 'Tenant context required.',
+        code: 'TENANT_CONTEXT_REQUIRED',
+      });
+    }
+
+    try {
+      const [
+        totalAppealsR,
+        consentsR,
+        bundlesR,
+        acceptedR,
+        noResponseR,
+        reversalsR,
+        flagsOpenR,
+      ] = await Promise.all([
+        db.execute<{ cnt: string }>(
+          sql`SELECT COUNT(*) AS cnt FROM fair_hearing_requests WHERE tenant_id = ${tenantId}`,
+        ),
+        db.execute<{ cnt: string }>(
+          sql`SELECT COUNT(DISTINCT hearing_request_id) AS cnt FROM hearing_referral_consents WHERE tenant_id = ${tenantId} AND revoked_at IS NULL`,
+        ),
+        db.execute<{ cnt: string }>(
+          sql`SELECT COUNT(DISTINCT hearing_request_id) AS cnt FROM hearing_partner_outcomes WHERE tenant_id = ${tenantId}`,
+        ),
+        db.execute<{ cnt: string }>(
+          sql`SELECT COUNT(*) AS cnt FROM hearing_partner_outcomes WHERE tenant_id = ${tenantId} AND acceptance_status IN ('ACCEPTED', 'ACCEPTED_LATE')`,
+        ),
+        db.execute<{ cnt: string }>(
+          sql`SELECT COUNT(*) AS cnt FROM hearing_partner_outcomes WHERE tenant_id = ${tenantId} AND acceptance_status = 'NO_RESPONSE'`,
+        ),
+        db.execute<{ cnt: string }>(
+          sql`SELECT COUNT(*) AS cnt FROM hearing_decisions hd JOIN hearing_dockets hdt ON hdt.id = hd.hearing_docket_id WHERE hdt.tenant_id = ${tenantId} AND hd.outcome = 'AGENCY_REVERSED'`,
+        ),
+        db.execute<{ cnt: string }>(
+          sql`SELECT COUNT(*) AS cnt FROM rule_calibration_flags WHERE tenant_id = ${tenantId} AND disposition IS NULL`,
+        ),
+      ]);
+
+      return res.json({
+        funnel: {
+          totalAppeals: Number(totalAppealsR.rows[0]?.cnt ?? 0),
+          consentsGiven: Number(consentsR.rows[0]?.cnt ?? 0),
+          bundlesSent: Number(bundlesR.rows[0]?.cnt ?? 0),
+          accepted: Number(acceptedR.rows[0]?.cnt ?? 0),
+          noResponse: Number(noResponseR.rows[0]?.cnt ?? 0),
+          reversals: Number(reversalsR.rows[0]?.cnt ?? 0),
+          calibrationFlagsOpen: Number(flagsOpenR.rows[0]?.cnt ?? 0),
+        },
+      });
+    } catch (err) {
+      log.error('[LegalAidPartners] Error computing funnel', { error: err });
+      return res.status(500).json({ error: 'Failed to compute funnel.' });
+    }
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/admin/administrative-justice/calibration-flags
+// ---------------------------------------------------------------------------
+
+/**
+ * @apiDoc { "title": "List Rule Calibration Flags", "auth": "admin", "description": "Lists open (unreviewed) rule_calibration_flags for policy analyst review. Ordered by reversal rate descending." }
+ */
+router.get(
+  '/calibration-flags',
+  requireAAL(2),
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req, res) => {
+    const ctx = getExecutionContext();
+    const tenantId = ctx?.tenantId;
+    if (!tenantId) {
+      return res.status(400).json({
+        error: 'Tenant context required.',
+        code: 'TENANT_CONTEXT_REQUIRED',
+      });
+    }
+
+    const flags = await db
+      .select()
+      .from(ruleCalibrationFlags)
+      .where(eq(ruleCalibrationFlags.tenantId, tenantId))
+      .orderBy(desc(ruleCalibrationFlags.trailing90dReversalRate));
+
+    return res.json({ flags });
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// PATCH /api/admin/administrative-justice/calibration-flags/:id
+// ---------------------------------------------------------------------------
+
+const ReviewFlagSchema = z.object({
+  disposition: z.enum(['CONFIRM_RULE', 'ESCALATE_TO_RaC', 'FALSE_POSITIVE']),
+});
+
+/**
+ * @apiDoc { "title": "Review Rule Calibration Flag", "auth": "admin", "description": "Sets the disposition for a rule_calibration_flag. Once reviewed, the flag is archived from the open queue." }
+ */
+router.patch(
+  '/calibration-flags/:id',
+  requireAAL(2),
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req, res) => {
+    const ctx = getExecutionContext();
+    const tenantId = ctx?.tenantId;
+    if (!tenantId) {
+      return res.status(400).json({
+        error: 'Tenant context required.',
+        code: 'TENANT_CONTEXT_REQUIRED',
+      });
+    }
+
+    const flagId = Number(req.params.id);
+    if (!flagId || isNaN(flagId)) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid flag ID.', code: 'INVALID_ID' });
+    }
+
+    const parsed = ReviewFlagSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid body.', details: parsed.error.flatten() });
+    }
+
+    const actorId = extractActorId(req.user);
+    const now = new Date();
+
+    const [flag] = await db
+      .update(ruleCalibrationFlags)
+      .set({
+        disposition: parsed.data.disposition,
+        reviewedByUserId: actorId,
+        reviewedAt: now,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(ruleCalibrationFlags.id, flagId),
+          eq(ruleCalibrationFlags.tenantId, tenantId),
+        ),
+      )
+      .returning();
+
+    if (!flag) {
+      return res
+        .status(404)
+        .json({ error: 'Flag not found.', code: 'FLAG_NOT_FOUND' });
+    }
+
+    auditLogService
+      .log({
+        userId: actorId,
+        action: 'RULE_CALIBRATION_FLAG_REVIEWED',
+        resource: 'rule_calibration_flags',
+        resourceId: String(flagId),
+        details: {
+          disposition: parsed.data.disposition,
+          cfrCitation: flag.cfrCitation,
+        },
+        req,
+      })
+      .catch((err) => {
+        log.warn('[legalAidPartners] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    return res.json({ flag });
+  }),
+);
+
+export { router as legalAidPartnersRouter };
+export default router;

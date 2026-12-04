@@ -1,0 +1,121 @@
+// @control(IRS-PWS/3.5): Segregation of Duties — preparer and quality reviewer must be different volunteers
+// @control(7-CFR/275.11b): VITA quality review must be performed by someone other than the return preparer
+/**
+ * enforceVitaSoD — IRS PWS §3.5 Segregation-of-Duties middleware
+ *
+ * Prevents any user from reviewing or approving a federal tax return that they
+ * personally prepared.  The constraint is enforced by looking up the
+ * vita_ero_attestations record linked to the return and comparing the
+ * preparer_user_id to the currently authenticated user's ID.
+ *
+ * GAP-VITA-001: This middleware enforces the QR9 requirement for ALL reviewer
+ * roles — not just vita_quality_reviewer.  A site coordinator, program admin,
+ * or any other privileged user cannot bypass SoD by using a higher-privilege
+ * role to approve a return they personally prepared.
+ *
+ * Mount this middleware AFTER requireAuth and AFTER requireRole/requireMinimumRole
+ * so that unauthenticated / under-privileged requests are rejected first.
+ *
+ * Usage:
+ *   router.patch('/returns/:id/review', requireRole(...), enforceVitaSoD, handler);
+ *   router.post('/returns/:id/approve', requireRole(...), enforceVitaSoD, handler);
+ *
+ * Behaviour matrix:
+ *   ┌─────────────────────────────┬──────────────────────┬────────────────┐
+ *   │ user.role                   │ user.id === preparer │ outcome        │
+ *   ├─────────────────────────────┼──────────────────────┼────────────────┤
+ *   │ any role                    │ false                │ next()         │
+ *   │ any role                    │ true                 │ 422 SoD block  │
+ *   │ any role                    │ no attestation found │ next()         │
+ *   └─────────────────────────────┴──────────────────────┴────────────────┘
+ *
+ * Fail-closed on DB error: unexpected exceptions are forwarded to next(error)
+ * so the Express error handler catches them as 500 rather than silently passing.
+ *
+ * Legal basis:
+ *   IRS PWS §3.5 — "The preparer and the quality reviewer may not be the same
+ *     volunteer for a given return."
+ *   7 CFR 275.11(b) — QC review independence requirement.
+ *   IRS Pub 5101 §4 — all VITA returns must pass quality review before e-filing.
+ */
+import { Request, Response, NextFunction } from 'express';
+import { sql } from 'drizzle-orm';
+import { db } from '../db';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { castTo } from '../utils/castTo';
+
+const logger = createLogger('vitaSoD');
+
+type SodRow = { preparer_user_id: string };
+type SodQueryResult = { rows: SodRow[] };
+
+export async function enforceVitaSoD(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const user = req.user;
+    if (!user) {
+      return res
+        .status(401)
+        .json({ success: false, error: 'Authentication required' });
+    }
+
+    const returnId = req.params.id;
+    if (!returnId) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'Return ID is required' });
+    }
+
+    const result = await db.execute(sql`
+      SELECT preparer_user_id
+      FROM vita_ero_attestations
+      WHERE federal_return_id = ${returnId}
+      LIMIT 1
+    `);
+
+    const row = castTo<SodQueryResult>(result).rows?.[0];
+
+    if (row?.preparer_user_id && row.preparer_user_id === user.id) {
+      logger.warn('VITA QR9 SoD violation blocked: preparer === reviewer', {
+        returnId,
+        userId: user.id,
+        userRole: user.role,
+        legalCitation: 'IRS PWS §3.5; 7 CFR 275.11(b); GAP-VITA-001',
+      });
+
+      auditLogService
+        .log({
+          userId: user.id,
+          action: 'VITA_QR9_SOD_VIOLATION',
+          resource: 'federal_tax_returns',
+          resourceId: String(returnId),
+          details: {
+            violationType: 'preparer_equals_reviewer',
+            userRole: user.role,
+            legalCitation: 'IRS PWS §3.5; 7 CFR 275.11(b)',
+          },
+          success: false,
+          req,
+        })
+        .catch((err) =>
+          logger.error('Audit log write failed for SoD violation', { err }),
+        );
+
+      return res.status(422).json({
+        success: false,
+        error:
+          'You cannot review your own return. A different volunteer must perform the Quality Review (IRS PWS §3.5).',
+        code: 'VITA_QR9_SOD_VIOLATION',
+        legalCitation: 'IRS PWS §3.5; 7 CFR 275.11(b); IRS Pub 5101 §4',
+      });
+    }
+
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}

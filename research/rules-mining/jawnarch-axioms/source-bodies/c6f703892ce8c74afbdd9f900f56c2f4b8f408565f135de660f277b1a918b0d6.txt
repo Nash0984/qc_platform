@@ -1,0 +1,108 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  varchar,
+} from 'drizzle-orm/pg-core';
+
+export const INTEGRATION_READINESS_CLASSIFICATIONS = [
+  'production_ready',
+  'sandbox_only',
+  'intentionally_unavailable',
+  'blocked',
+  'stale',
+  'revoked',
+  'unverified',
+] as const;
+
+export type IntegrationReadinessClassification =
+  (typeof INTEGRATION_READINESS_CLASSIFICATIONS)[number];
+
+export const INTEGRATION_READINESS_LIFECYCLE_STATES = [
+  'planned',
+  'active',
+  'suspended',
+  'retired',
+] as const;
+
+export type IntegrationReadinessLifecycle =
+  (typeof INTEGRATION_READINESS_LIFECYCLE_STATES)[number];
+
+export const externalIntegrationReadiness = pgTable(
+  'external_integration_readiness',
+  {
+    sourceId: varchar('source_id', { length: 128 }).primaryKey(),
+    displayName: varchar('display_name', { length: 255 }).notNull(),
+    sourceFamily: varchar('source_family', { length: 128 }).notNull(),
+    jurisdictionScope: jsonb('jurisdiction_scope').notNull(),
+    programScope: jsonb('program_scope').notNull(),
+    journeys: jsonb('journeys').notNull(),
+    adapterKey: varchar('adapter_key', { length: 255 }),
+    operationalOwner: varchar('operational_owner', { length: 255 }).notNull(),
+    authorityBasis: jsonb('authority_basis').notNull(),
+    dataBoundary: jsonb('data_boundary').notNull(),
+    credentialState: varchar('credential_state', { length: 64 }).notNull(),
+    endpointEnvironment: varchar('endpoint_environment', {
+      length: 64,
+    }).notNull(),
+    validationStatus: varchar('validation_status', { length: 64 }).notNull(),
+    validationEvidence: jsonb('validation_evidence').notNull().default([]),
+    classification: varchar('classification', { length: 64 }).notNull(),
+    lifecycleState: varchar('lifecycle_state', { length: 64 }).notNull(),
+    releaseBlocking: boolean('release_blocking').notNull().default(true),
+    freshnessSlaHours: integer('freshness_sla_hours'),
+    lastValidatedAt: timestamp('last_validated_at'),
+    reviewDueAt: timestamp('review_due_at').notNull(),
+    statusReason: text('status_reason').notNull(),
+    failClosedBehavior: text('fail_closed_behavior').notNull(),
+    version: integer('version').notNull().default(1),
+    isActive: boolean('is_active').notNull().default(true),
+    reviewedBy: varchar('reviewed_by', { length: 128 }).notNull(),
+    reviewedAt: timestamp('reviewed_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('external_integration_readiness_classification_idx').on(
+      table.classification,
+    ),
+    index('external_integration_readiness_lifecycle_idx').on(
+      table.lifecycleState,
+    ),
+    index('external_integration_readiness_review_due_idx').on(
+      table.reviewDueAt,
+    ),
+  ],
+);
+
+export const externalIntegrationReadinessRevisions = pgTable(
+  'external_integration_readiness_revisions',
+  {
+    id: varchar('id', { length: 64 }).primaryKey(),
+    sourceId: varchar('source_id', { length: 128 })
+      .notNull()
+      .references(() => externalIntegrationReadiness.sourceId),
+    version: integer('version').notNull(),
+    changedBy: varchar('changed_by', { length: 128 }).notNull(),
+    changeReason: text('change_reason').notNull(),
+    snapshot: jsonb('snapshot').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('external_integration_readiness_revisions_source_idx').on(
+      table.sourceId,
+      table.version,
+    ),
+  ],
+);
+
+export type ExternalIntegrationReadiness =
+  typeof externalIntegrationReadiness.$inferSelect;
+export type InsertExternalIntegrationReadiness =
+  typeof externalIntegrationReadiness.$inferInsert;
+export type ExternalIntegrationReadinessRevision =
+  typeof externalIntegrationReadinessRevisions.$inferSelect;

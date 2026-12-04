@@ -1,0 +1,10 @@
+# Medicaid
+
+**Governing agency:** HHS Centers for Medicare & Medicaid Services (CMS)
+**Key statute / CFR:** Social Security Act Title XIX (42 U.S.C. § 1396 et seq.); 42 CFR 430–456
+
+This directory computes Medicaid eligibility using MAGI (Modified Adjusted Gross Income)
+household composition and income rules, manages Managed Care Organization (MCO) encounter
+parsing and validation, handles foster-care CHIP triggers, determines immigration-status
+eligibility, and drives the ex parte renewal sweep for existing enrollees. State expansion
+status (ACA vs. non-expansion) is encoded in the per-state Z3 rule files.

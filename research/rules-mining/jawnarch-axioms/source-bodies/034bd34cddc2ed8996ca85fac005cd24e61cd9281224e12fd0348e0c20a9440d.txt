@@ -1,0 +1,545 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { logger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { requireAuth } from '../middleware/auth';
+import { adminApplicantFallback } from '../middleware/adminApplicantFallback';
+import { taxpayerService } from '../../programs/vita/taxpayer.service';
+import { upload } from '../middleware/upload';
+import { validateFileSignature } from '../middleware/fileUploadSecurity';
+import { avScanMiddleware } from '../middleware/avScan';
+
+import { z } from 'zod';
+
+function isPgError(e: unknown): e is { code?: string; message?: string } {
+  return typeof e === 'object' && e !== null;
+}
+
+const TaxpayerPostSchema = z.object({
+  content: z.string(),
+});
+
+const TaxpayerPatchSchema = z.object({
+  isRead: z.boolean().optional(),
+});
+
+const TaxpayerPatchSchema2 = z.object({
+  status: z.string().optional(),
+  uploadedDocumentId: z.string().optional(),
+  taxpayerNotes: z.string().optional(),
+});
+
+const TaxpayerPostSchema2 = z.object({
+  signatureText: z.string(),
+  consentGiven: z.string(),
+});
+
+const DbQueryRowsSchema = z
+  .object({ rows: z.array(z.record(z.unknown())).default([]) })
+  .passthrough();
+const router = Router();
+
+router.use(requireAuth);
+
+/** @apiDoc {"title":"List Messages","auth":"user","description":"Returns a list of messages records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/messages',
+  adminApplicantFallback([]),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const rows = await taxpayerService.getTaxpayerMessages(userId);
+      res.json(rows);
+    } catch (error: unknown) {
+      if (
+        isPgError(error) &&
+        (error.code === '42P01' || error.message?.includes('does not exist'))
+      ) {
+        logger.error(
+          'Taxpayer messages table missing — schema migration may not have been applied',
+          { error, userId: req.user?.id },
+        );
+        return res
+          .status(500)
+          .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+      }
+      logger.error('Error fetching taxpayer messages', {
+        error,
+        userId: req.user?.id,
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Message","auth":"user","description":"Creates a new messages record. No authentication required.","requestShape":{"content":"required"}} */
+router.post(
+  '/messages',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const _parsed0 = TaxpayerPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { content } = req.body;
+      if (
+        !content ||
+        typeof content !== 'string' ||
+        content.trim().length === 0
+      ) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Message content is required' });
+      }
+      const userName = req.user?.firstName
+        ? `${req.user.firstName} ${req.user.lastName || ''}`.trim()
+        : req.user?.username || 'User';
+      try {
+        const row = await taxpayerService.createTaxpayerMessage(
+          userId,
+          content,
+          userName,
+        );
+        res.json(
+          row || {
+            id: Date.now(),
+            content: content.trim(),
+            sender: userName,
+            senderRole: 'taxpayer',
+            createdAt: new Date().toISOString(),
+          },
+        );
+      } catch (dbError: unknown) {
+        if (
+          isPgError(dbError) &&
+          (dbError.code === '42P01' ||
+            dbError.message?.includes('does not exist'))
+        ) {
+          logger.error(
+            'Taxpayer messages table missing — schema migration may not have been applied',
+            { error: dbError, userId: req.user?.id },
+          );
+          return res
+            .status(500)
+            .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+        }
+        throw dbError;
+      }
+    } catch (error) {
+      logger.error('Error sending taxpayer message', {
+        error,
+        userId: req.user?.id,
+      });
+      res.status(500).json({ success: false, error: 'Failed to send message' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Message","auth":"user","description":"Partially updates the messages record identified by the path parameter. No authentication required.","requestShape":{"isRead":"required"}} */
+router.patch(
+  '/messages/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const messageId = String(req.params.id);
+      const _parsed1 = TaxpayerPatchSchema.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const { isRead } = req.body;
+      if (typeof isRead !== 'boolean') {
+        return res
+          .status(400)
+          .json({ success: false, error: 'isRead boolean field is required' });
+      }
+      try {
+        const row = await taxpayerService.updateTaxpayerMessage(
+          messageId,
+          userId,
+          isRead,
+        );
+        if (!row)
+          return res
+            .status(404)
+            .json({ success: false, error: 'Message not found' });
+        res.json(row);
+      } catch (dbError: unknown) {
+        if (
+          isPgError(dbError) &&
+          (dbError.code === '42P01' ||
+            dbError.message?.includes('does not exist'))
+        ) {
+          logger.error(
+            'Taxpayer messages table missing — schema migration may not have been applied',
+            { error: dbError, userId: req.user?.id },
+          );
+          return res
+            .status(500)
+            .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+        }
+        throw dbError;
+      }
+    } catch (error) {
+      logger.error('Error updating taxpayer message', {
+        error,
+        userId: req.user?.id,
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update message' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Documents","auth":"user","description":"Returns a list of documents records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/documents',
+  adminApplicantFallback([]),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const rows = await taxpayerService.getTaxpayerDocuments(userId);
+      res.json(rows);
+    } catch (error: unknown) {
+      if (
+        isPgError(error) &&
+        (error.code === '42P01' || error.message?.includes('does not exist'))
+      ) {
+        logger.error(
+          'Taxpayer documents table missing — schema migration may not have been applied',
+          { error, userId: req.user?.id },
+        );
+        return res
+          .status(500)
+          .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+      }
+      logger.error('Error fetching taxpayer documents', {
+        error,
+        userId: req.user?.id,
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Document Requests","auth":"user","description":"Returns a list of document requests records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/document-requests',
+  adminApplicantFallback([]),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const rows = await taxpayerService.getTaxpayerDocumentRequests(userId);
+      res.json(rows);
+    } catch (error: unknown) {
+      if (
+        isPgError(error) &&
+        (error.code === '42P01' || error.message?.includes('does not exist'))
+      ) {
+        logger.error(
+          'Document requests table missing — schema migration may not have been applied',
+          { error, userId: req.user?.id },
+        );
+        return res
+          .status(500)
+          .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+      }
+      logger.error('Error fetching document requests', {
+        error,
+        userId: req.user?.id,
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Document Request","auth":"user","description":"Partially updates the document requests record identified by the path parameter. No authentication required.","requestShape":{"status":"required","uploadedDocumentId":"required","taxpayerNotes":"required"}} */
+router.patch(
+  '/document-requests/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const userId = req.user?.id;
+      const _parsed2 = TaxpayerPatchSchema2.safeParse(req.body);
+      if (!_parsed2.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed2.error.issues,
+        });
+      const { status, uploadedDocumentId, taxpayerNotes } = req.body;
+      try {
+        const row = await taxpayerService.updateDocumentRequest(id, userId, {
+          status,
+          uploadedDocumentId: uploadedDocumentId ?? null,
+          taxpayerNotes: taxpayerNotes ?? null,
+        });
+        if (!row)
+          return res
+            .status(404)
+            .json({ success: false, error: 'Document request not found' });
+        res.json(row);
+      } catch (dbError: unknown) {
+        if (
+          isPgError(dbError) &&
+          (dbError.code === '42P01' ||
+            dbError.message?.includes('does not exist'))
+        ) {
+          logger.error(
+            'Document requests table missing — schema migration may not have been applied',
+            { error: dbError, userId: req.user?.id },
+          );
+          return res
+            .status(500)
+            .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+        }
+        throw dbError;
+      }
+    } catch (error) {
+      logger.error('Error updating document request', {
+        error,
+        userId: req.user?.id,
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update document request' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Document","auth":"user","description":"Creates a new documents record. No authentication required."} */
+router.post(
+  '/documents',
+  upload.single('file'),
+  validateFileSignature,
+  avScanMiddleware,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const file = req.file;
+      if (!file) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'No file uploaded' });
+      }
+      const { db } = await import('../db');
+      const { sql } = await import('drizzle-orm');
+      const result = await db.execute(sql`
+      INSERT INTO documents (filename, original_name, file_name, document_type, mime_type, file_size, uploaded_by)
+      VALUES (
+        ${file.originalname}, ${file.originalname}, ${file.originalname},
+        'taxpayer_upload', ${file.mimetype}, ${file.size}, ${userId}
+      )
+      RETURNING id,
+                COALESCE(original_name, filename, 'Document') AS name,
+                'taxpayer_upload' AS type,
+                status,
+                created_at AS "uploadedAt"
+    `);
+      const row = DbQueryRowsSchema.parse(result).rows[0];
+      try {
+        await auditLogService.log({
+          userId: userId || 'unknown',
+          action: 'TAXPAYER_DOCUMENT_UPLOAD',
+          resource: 'document',
+          resourceId: row?.id ? String(row.id) : undefined,
+          details: {
+            filename: file.originalname,
+            mimeType: file.mimetype,
+            size: file.size,
+            ipAddress: req.ip || 'unknown',
+          },
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, document: row });
+    } catch (error: unknown) {
+      if (
+        isPgError(error) &&
+        (error.code === '42P01' || error.message?.includes('does not exist'))
+      ) {
+        logger.error(
+          'Documents table missing — schema migration may not have been applied',
+          {
+            error,
+            userId: req.user?.id,
+          },
+        );
+        return res
+          .status(500)
+          .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+      }
+      logger.error('Error uploading taxpayer document', {
+        error,
+        userId: req.user?.id,
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to upload document' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Signatures","auth":"user","description":"Returns a list of signatures records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/signatures',
+  adminApplicantFallback([]),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const { db } = await import('../db');
+      const { sql } = await import('drizzle-orm');
+      const result = await db.execute(sql`
+      SELECT id,
+             document_name AS "documentName",
+             consent_text AS "consentText",
+             status,
+             signed_at AS "signedAt",
+             created_at AS "createdAt"
+      FROM taxpayer_signature_consents
+      WHERE user_id = ${userId}
+      ORDER BY created_at DESC
+      LIMIT 20
+    `);
+
+      auditLogService
+        .logSensitiveAccess(
+          userId || 'unknown',
+          'taxpayer_signature_consent',
+          'list',
+          ['consentText', 'status', 'signedAt', 'documentName'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[taxpayer] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.json(DbQueryRowsSchema.parse(result).rows);
+    } catch (error: unknown) {
+      if (
+        isPgError(error) &&
+        (error.code === '42P01' || error.message?.includes('does not exist'))
+      ) {
+        logger.error(
+          'Taxpayer signature consents table missing — schema migration may not have been applied',
+          { error, userId: req.user?.id },
+        );
+        return res
+          .status(500)
+          .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+      }
+      logger.error('Error fetching taxpayer signatures', {
+        error,
+        userId: req.user?.id,
+      });
+      res.status(500).json({
+        error: 'Failed to retrieve signatures',
+        code: 'DATA_FETCH_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Sign","auth":"user","description":"Creates a new sign record. No authentication required.","requestShape":{"signatureText":"required","consentGiven":"required"}} */
+router.post(
+  '/signatures/:id/sign',
+  asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+    const { id } = req.params;
+    try {
+      const _parsed3 = TaxpayerPostSchema2.safeParse(req.body);
+      if (!_parsed3.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed3.error.issues,
+        });
+      const { signatureText, consentGiven } = req.body;
+      if (!signatureText || !consentGiven) {
+        return res.status(400).json({
+          success: false,
+          error: 'signatureText and consentGiven are required',
+        });
+      }
+      const { db } = await import('../db');
+      const { sql } = await import('drizzle-orm');
+      const signedAt = new Date().toISOString();
+      const result = await db.execute(sql`
+      UPDATE taxpayer_signature_consents
+      SET status = 'signed',
+          signed_at = NOW(),
+          signature_text = ${signatureText},
+          updated_at = NOW()
+      WHERE id = ${id} AND user_id = ${userId}
+      RETURNING id, status, signed_at AS "signedAt"
+    `);
+      const updated = DbQueryRowsSchema.parse(result).rows[0];
+      if (!updated) {
+        return res.status(404).json({
+          success: false,
+          error: 'Signature consent record not found or access denied',
+        });
+      }
+      try {
+        await auditLogService.log({
+          userId: userId || 'unknown',
+          action: 'TAXPAYER_SIGNATURE_SIGNED',
+          resource: 'taxpayer_signature_consent',
+          resourceId: Array.isArray(id) ? id[0] : id,
+          details: {
+            signedAt,
+            consentGiven: true,
+            ipAddress: req.ip || 'unknown',
+          },
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({
+        success: true,
+        id: updated.id,
+        status: updated.status,
+        signedAt: updated.signedAt,
+      });
+    } catch (error: unknown) {
+      if (
+        isPgError(error) &&
+        (error.code === '42P01' || error.message?.includes('does not exist'))
+      ) {
+        logger.error(
+          'Taxpayer signature consents table missing — schema migration may not have been applied',
+          { error, userId },
+        );
+        return res
+          .status(500)
+          .json({ error: 'Data store unavailable', code: 'TABLE_MISSING' });
+      }
+      logger.error('Error processing taxpayer signature', { error, userId });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to process signature' });
+    }
+  }),
+);
+
+export default router;

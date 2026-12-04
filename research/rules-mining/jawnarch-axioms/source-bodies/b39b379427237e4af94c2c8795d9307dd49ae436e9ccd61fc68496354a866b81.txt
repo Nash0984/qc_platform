@@ -1,0 +1,77 @@
+# IRS MeF Schema — Access Notice
+
+## Why the actual IRS MeF XSD files are not committed here
+
+The IRS Modernized e-File (MeF) XSD schema bundle for Form 1040 is **not
+publicly downloadable**. It is distributed exclusively through the IRS e-Services
+developer programme, which requires completion of the ERO (Electronic Return
+Originator) registration process:
+
+- **IRS e-file Application:** <https://www.irs.gov/tax-professionals/e-file-application>
+- **MeF Schema & Business Rules:** <https://www.irs.gov/e-file-providers/modernized-e-file-mef-schema-and-business-rules>
+- **MeF Developer Guide:** <https://www.irs.gov/e-file-providers/mef-developer-guide>
+
+This is not a JAWN limitation. **Even IRS Direct File** — the federal
+government's own open-source tax filing system — uses the proprietary
+`gov.irs.mef.inputcomposition.*` Java toolkit (distributed only to registered
+EROs) rather than committing XSD files to its public repository. See:
+<https://github.com/openfiletax/openfile/blob/main/direct-file/submit/source/main/java/gov/irs/directfile/submit/actions/CreateArchiveActionHandler.java>
+
+## What `efile-return-2024.xsd` is and how its element names were verified
+
+`efile-return-2024.xsd` validates the MeF return envelope produced by
+`form1040XmlGenerator.service.ts`. It is **not a hand-crafted guess** — the
+element names used in the schema and generator were verified against the
+official IRS XSL stylesheet bundle `py2024r1.zip`, which is publicly
+downloadable from <https://www.irs.gov/pub/irs-schema/py2024r1.zip> and
+contains the authoritative IRS MeF renderer stylesheets for tax years
+2019–2023.
+
+Key IRS element names verified from `PY2024R11/mef/Stylesheets/2023/IRS1040.xsl`:
+
+| JAWN element                     | IRS XSL source                             | Evidence line |
+| -------------------------------- | ------------------------------------------ | ------------- |
+| `IndividualReturnFilingStatusCd` | `$FormData/IndividualReturnFilingStatusCd` | line 332      |
+| `AdjustedGrossIncomeAmt`         | `$FormData/AdjustedGrossIncomeAmt`         | confirmed     |
+| `EarnedIncomeCreditAmt`          | `$FormData/EarnedIncomeCreditAmt`          | confirmed     |
+| `AdditionalChildTaxCreditAmt`    | `$FormData/AdditionalChildTaxCreditAmt`    | confirmed     |
+| `QualifiedBusinessIncomeDedAmt`  | `$FormData/QualifiedBusinessIncomeDedAmt`  | confirmed     |
+| `PECFPrimaryInd`                 | `$FormData/PECFPrimaryInd`                 | confirmed     |
+| `PECFSpouseInd`                  | `$FormData/PECFSpouseInd`                  | confirmed     |
+| `SocSecBnftAmt`                  | `$FormData/SocSecBnftAmt`                  | confirmed     |
+| `OwedAmt`                        | `$FormData/OwedAmt`                        | confirmed     |
+| `EstimatedTaxPaymentsAmt`        | `$FormData/EstimatedTaxPaymentsAmt`        | confirmed     |
+| `RefundAmt`                      | `$FormData/RefundAmt`                      | confirmed     |
+| `Filer/USAddress`                | `$RtnHdrData/Filer/USAddress`              | confirmed     |
+| `PaidPreparerInformationGrp`     | `$RtnHdrData/PaidPreparerInformationGrp`   | confirmed     |
+
+## IRS1040 body uses `xs:any`
+
+The IRS Form 1040 schema spans hundreds of elements across multiple XSD files
+(IRS1040, Schedule1–Schedule3, Form8812, and attached worksheets). Importing
+all of them would require the full ERO toolkit. The `efile-return-2024.xsd`
+therefore admits any well-formed content inside `<IRS1040>` via `xs:any
+processContents="skip"`, while validating the envelope structure
+(ReturnHeader, ReturnData, SSN format, returnVersion, element ordering, and
+the JAWN-specific AuthorizationRecord/ELF8879Record) strictly.
+
+Field-level validation of IRS1040 content is handled upstream by:
+
+- `policyEngineTaxCalculation.service.ts` — monetary and credit constraints
+- The Z3 SMT formal eligibility engine — CFR-cited axioms
+
+## Path to full IRS XSD validation
+
+When JAWN obtains ERO status through the IRS e-file Application:
+
+1. The IRS provides the MeF Developer Toolkit (Java `.jar` files containing
+   the full XSD bundle and `SubmissionBuilder` API).
+2. Replace `xs:any` in `ReturnDataType/IRS1040` with a proper `xs:import`
+   of the IRS-provided `IRS1040.xsd`.
+3. Import `ReturnHeaderType` from the IRS-provided `ReturnHeader.xsd`.
+4. Run the IRS Acceptance Testing System (ATS) scenarios against the
+   submission pipeline to confirm end-to-end compliance.
+
+The `AuthorizationRecord/ELF8879Record` block is a JAWN extension (IRC § 6695 /
+IRS Pub 1345 §4.2.2) and will remain in a JAWN namespace even after ERO
+registration.

@@ -1,0 +1,129 @@
+# jawn_iee
+
+Node/Express backend for the integrated JAWN flagship benefits and casework
+product. `jawn_iee` is the master JAWN authority for applications, cases,
+determinations, notices, audit provenance, and the versioned contracts used by
+the `jawn_portal` flagship experience.
+
+`jawn_vita_efile_diy` and `jawn_qc` remain standalone product candidates. They must use
+explicit, versioned contracts and may not treat the JAWN master database as
+their local source of truth. Portfolio roles and authority ownership are
+recorded in `governance/jawn-product-topology.json`.
+
+## Commands
+
+Run commands from the workspace root:
+
+- `pnpm --filter @workspace/jawn_iee run dev` — development server.
+- `pnpm --filter @workspace/jawn_iee run typecheck` — TypeScript validation.
+- `pnpm --filter @workspace/jawn_iee run build` — production bundle.
+- `pnpm --filter @workspace/jawn_iee run check:openapi` — verify generated API contracts.
+- `pnpm --filter @workspace/jawn_iee run test:db-lifecycle` — lifecycle and reconciliation tests.
+- `pnpm --filter @workspace/jawn_iee run test:conformal-prediction` — conformal service and scoped integration tests with Node module mocks.
+
+The development entrypoint uses the managed `DATABASE_URL` endpoint and the
+existing `jawn_iee_database_password` secret to connect directly as
+`jawn_iee_runtime` to the provisioned `jawn_iee` database. It does not use the
+managed administrator login. For a separately hosted endpoint, an explicit
+`JAWN_IEE_DATABASE_URL` takes precedence.
+Migration commands use the separate `JAWN_IEE_MIGRATION_DATABASE_URL` URL for
+`jawn_iee_migrator`. Production `start` uses `DATABASE_URL` for the same
+runtime role and dedicated database.
+
+This describes the development binding; it does not prove that a given
+endpoint or role is provisioned or connected. The service's startup identity
+checks remain mandatory before it binds a listener.
+
+Database changes must run through the package's `db:lifecycle`, `db:migrate`,
+and governed reconciliation commands. Web request handlers must
+not mutate the application checkout or generate repository evidence.
+
+`db:migrate` is the explicit schema-maintenance operation and uses migration
+authority through `JAWN_IEE_MIGRATION_DATABASE_URL`, never a fallback to
+`DATABASE_URL`. API-key registration is not a
+schema-maintenance operation and cannot use that connection.
+
+Configure `jawn_database_identity` with the intended physical database name
+before running migrations; the connected database must match it. The migration
+URL must authenticate directly as `jawn_iee_migrator`. The migration login is
+not the object owner: it may `SET ROLE` to the non-login
+`jawn_iee_migrations` owner only for the duration of the migration command.
+Routine migrations must not use a database administrator login.
+PostgreSQL enforces the actual schema-changing privileges; an initial install
+does not require its application schema to exist already. The migration
+command does not require the extra `jawn_db_capabilities=migration` label.
+
+### Initial Neon role setup
+
+1. In Neon, confirm the selected project is `jawn_iee`, the branch is the
+   intended development branch, and the database is named `jawn_iee`.
+2. Add the Neon `jawn_iee_admin` operator connection URL as the workspace secret
+   `jawn_database_authority_url`. Set `jawn_database_identity=jawn_iee`,
+   `jawn_database_identity_mode=dedicated`, and
+   `jawn_db_capabilities=authority-provisioning` in the command environment.
+   The bootstrap refuses to run unless the connected physical database is
+   `jawn_iee` and the supplied role has `CREATEROLE`.
+3. Run
+   `pnpm --filter @workspace/jawn_iee run db:authority:provision`.
+   This creates the no-login object owner `jawn_iee_migrations`, the restricted
+   login `jawn_iee_migrator`, and the restricted runtime login
+   `jawn_iee_runtime`. The migrator can assume the owner role only for
+   migrations; it does not inherit the owner's privileges during ordinary
+   sessions.
+4. In Neon, set separate strong passwords for `jawn_iee_migrator` and
+   `jawn_iee_runtime`, generated and stored with the operator's password
+   manager. Save full, correctly encoded connection URLs as the workspace
+   secrets `JAWN_IEE_MIGRATION_DATABASE_URL` and `JAWN_IEE_DATABASE_URL`.
+   Both URLs must target the `jawn_iee` database; do not reuse the administrator
+   URL or password.
+5. Run `pnpm --filter @workspace/jawn_iee run db:migrate`, then rerun
+   `pnpm --filter @workspace/jawn_iee run db:authority:provision` so the newly
+   created schema receives the runtime and operator schema grants. Start the
+   development service and confirm its startup checks pass before using the
+   product.
+
+```sh
+pnpm --filter @workspace/jawn_iee run db:migrate
+pnpm --filter @workspace/jawn_iee run db:lifecycle -- db:migrate --help
+```
+
+Package commands run from this product's directory. Direct invocation of
+`tsx source/api/db/lifecycle/cli.ts` must likewise run from that directory,
+because Drizzle resolves `./migrations` relative to the working directory.
+Commands accept both `--option=value` and `--option value`, and reject
+unrecognized options and extra positional arguments before connecting.
+Help and successful results go to stdout. Structured JSON failures go to
+stderr. Exit status is 0 for success/help, 1 for an operation failure, and 2
+for invalid usage. Automation must check the exit status and capture the
+appropriate stream. Native Drizzle executes the pending SQL and ledger inserts
+in one transaction; it creates the schema and ledger before that transaction.
+Concurrent command invocations are excluded by a PostgreSQL session advisory
+lock on the same connection used for migration. Closing the command's session
+releases that lock, including on failure or process termination.
+
+Store connection credentials in the deployment's secret manager and provide
+them through the environment, not command arguments or inline shell assignments.
+Remote connections default to certificate-verified TLS; deployed runtimes
+require it. Node's `NODE_EXTRA_CA_CERTS` can supply a private CA trust file.
+
+To register an existing deployment-managed bearer credential without exposing
+its value to shell history or command output, use the explicit lifecycle
+operation:
+
+```sh
+jawn_db_capabilities=api-key-registration \
+jawn_database_identity=<physical-database-identity> \
+pnpm --filter @workspace/jawn_iee run db:lifecycle -- db:api-key:register \
+  --secret-env=JAWN_IEE_CASE_CONTRACT_TOKEN \
+  --tenant-id=us \
+  --name=qc_case_contract \
+  --scope=qc:case-read \
+  --created-by=jawn_qc
+```
+
+`JAWN_IEE_KEY_REGISTRAR_DATABASE_URL` and the secret must already be present
+in the process environment. The command
+stores only its SHA-256 digest, requires the dedicated API key registration
+role, and is idempotent only when the existing tenant, scope, and lifecycle
+metadata match exactly. It never falls back to `DATABASE_URL`; that URL remains
+reserved for operations that explicitly declare a different database role.

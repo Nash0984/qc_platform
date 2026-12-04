@@ -1,0 +1,159 @@
+/**
+ * Postgres Trigger Verification & Application — Immutable Audit & Lifecycle Constraints
+ * JAWN v10.7.0 Federal Standard
+ *
+ * The authoritative DDL lives in the transactional root migration
+ * The clean migration baseline's lifecycle-authority section. This module verifies the controls
+ * through explicit verification; it never executes a second manual migration
+ * tree. Any verification failure throws — the server must not come
+ * up believing determinations are tamper-evident when the database would
+ * accept unrestricted mutations.
+ *
+ * Enforced database-level rules (see the migration for full DDL):
+ *   1. cases.status changes only inside the SECURITY DEFINER function
+ *      jawn_case_transition(), owned by the NOLOGIN role
+ *      `jawn_lifecycle_authority`. The trigger keys on current_user, which
+ *      application roles cannot impersonate (no GUC, no set_config bypass).
+ *   2. audit_logs — append-only; DELETE only via jawn_purge_audit_logs();
+ *      UPDATE limited to retention / legal-hold / deletion workflow columns.
+ *   3. audit_logs_archive, neuro_symbolic_audit_logs — fully immutable.
+ *   4. case_state_transitions — append-only; DELETE only via
+ *      jawn_purge_case_transitions(); UPDATE limited to
+ *      processing_status / resolved_at.
+ *
+ * Legal basis: 7 CFR 273.15 (fair hearing audit trail), HIPAA 45 CFR
+ * 164.312(b)-(c), NIST 800-53 AU-9 (protection of audit information).
+ */
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../shared/logger.service';
+
+const log = createLogger('applyTriggers');
+
+/** Triggers that MUST exist for the integrity guarantees to hold. */
+export const REQUIRED_TRIGGERS = [
+  { table: 'cases', trigger: 'trg_case_status_authority' },
+  { table: 'audit_logs', trigger: 'trg_audit_logs_append_only' },
+  { table: 'audit_logs_archive', trigger: 'trg_audit_archive_immutable' },
+  {
+    table: 'case_state_transitions',
+    trigger: 'trg_case_transitions_append_only',
+  },
+  { table: 'neuro_symbolic_audit_logs', trigger: 'trg_audit_immutable' },
+] as const;
+
+/** Security-definer functions that must exist and be owned by the authority role. */
+export const REQUIRED_AUTHORITY_FUNCTIONS = [
+  'jawn_case_transition',
+  'jawn_purge_audit_logs',
+  'jawn_purge_case_transitions',
+] as const;
+
+export const AUTHORITY_ROLE = 'jawn_lifecycle_authority';
+export const INVOKER_ROLE = 'jawn_lifecycle_invoker';
+
+/**
+ * Verify the lifecycle-authority DDL installed by the canonical root migration.
+ * Provisioning never executes a second manual migration tree.
+ */
+export async function applyImmutabilityTriggers(): Promise<void> {
+  await verifyImmutabilityControls();
+  log.info(
+    '[applyTriggers] Verified: canonical migration installed all immutability triggers and authority functions',
+  );
+}
+
+/**
+ * Verify triggers, security-definer functions, and the authority role exist.
+ * Exported separately so the restore exercise and provisioning can assert the
+ * controls on any database (e.g. a freshly restored copy).
+ */
+export async function verifyImmutabilityControls(
+  executor: { execute: typeof db.execute } = db,
+) {
+  const missing: string[] = [];
+
+  const trg = await executor.execute(
+    sql`SELECT c.relname AS table, t.tgname AS trigger
+          FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+         WHERE NOT t.tgisinternal`,
+  );
+  const present = new Set(
+    (trg.rows as Array<{ table: string; trigger: string }>).map(
+      (r) => `${r.table}.${r.trigger}`,
+    ),
+  );
+  for (const { table, trigger } of REQUIRED_TRIGGERS) {
+    if (!present.has(`${table}.${trigger}`))
+      missing.push(`trigger ${trigger} on ${table}`);
+  }
+
+  const fns = await executor.execute(
+    sql`SELECT p.proname, r.rolname AS owner, p.prosecdef,
+           COALESCE((SELECT bool_or(a.grantee = 0 AND a.privilege_type = 'EXECUTE')
+                       FROM aclexplode(p.proacl) a), p.proacl IS NULL) AS public_execute
+          FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
+         WHERE p.proname = ANY(ARRAY['jawn_case_transition','jawn_purge_audit_logs','jawn_purge_case_transitions'])`,
+  );
+  const fnRows = fns.rows as Array<{
+    proname: string;
+    owner: string;
+    prosecdef: boolean;
+    public_execute: boolean;
+  }>;
+  for (const name of REQUIRED_AUTHORITY_FUNCTIONS) {
+    const row = fnRows.find((r) => r.proname === name);
+    if (!row) missing.push(`function ${name}()`);
+    else {
+      if (!row.prosecdef || row.owner !== AUTHORITY_ROLE)
+        missing.push(
+          `function ${name}() must be SECURITY DEFINER owned by ${AUTHORITY_ROLE}`,
+        );
+      // A NULL proacl means default privileges — i.e. PUBLIC EXECUTE. The
+      // authority functions must never be publicly callable.
+      if (row.public_execute)
+        missing.push(`function ${name}() must have PUBLIC EXECUTE revoked`);
+    }
+  }
+
+  const role = await executor.execute(
+    sql`SELECT rolcanlogin FROM pg_roles WHERE rolname = ${AUTHORITY_ROLE}`,
+  );
+  if (role.rows.length === 0) missing.push(`role ${AUTHORITY_ROLE}`);
+  else if ((role.rows[0] as { rolcanlogin: boolean }).rolcanlogin)
+    missing.push(`role ${AUTHORITY_ROLE} must be NOLOGIN`);
+
+  const invoker = await executor.execute(
+    sql`SELECT rolcanlogin FROM pg_roles WHERE rolname = ${INVOKER_ROLE}`,
+  );
+  if (invoker.rows.length === 0) missing.push(`role ${INVOKER_ROLE}`);
+  else if ((invoker.rows[0] as { rolcanlogin: boolean }).rolcanlogin)
+    missing.push(`role ${INVOKER_ROLE} must be NOLOGIN`);
+
+  // Machine semantics reference data must be present for validation.
+  const rules = await executor
+    .execute(
+      sql`SELECT (SELECT count(*) FROM case_transition_rules)::int AS rules,
+               (SELECT count(*) FROM case_status_machine_map)::int AS s2m,
+               (SELECT count(*) FROM case_machine_status_map)::int AS m2s`,
+    )
+    .catch(() => null);
+  const ruleCounts = rules?.rows?.[0] as
+    { rules: number; s2m: number; m2s: number } | undefined;
+  if (
+    !ruleCounts ||
+    ruleCounts.rules === 0 ||
+    ruleCounts.s2m === 0 ||
+    ruleCounts.m2s === 0
+  ) {
+    missing.push(
+      'case_transition_rules / status mapping tables missing or empty',
+    );
+  }
+
+  if (missing.length > 0) {
+    throw new Error(
+      `[applyTriggers] Integrity controls missing or misconfigured — refusing to continue: ${missing.join('; ')}`,
+    );
+  }
+}

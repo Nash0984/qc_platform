@@ -1,0 +1,22 @@
+import type { StateAxiomSeed } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const GA_WA_CO_NJ_DE_MA_NC_TN_AZ_DE_TANF_RULES: StateAxiomSeed[] = [
+  {
+    id: 'fr_de_tanf_48_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'de',
+    programCode: 'de_tanf',
+    ruleName: 'Delaware TANF — 48-Month State Time Limit (31 Del. C. § 508)',
+    description:
+      'Delaware TANF imposes a 48-month cumulative time limit on cash assistance, shorter than ' +
+      'the federal 60-month lifetime limit (42 USC 608(a)(7)). ' +
+      'Source: DE DHSS DSS TANF Policy Manual (TANF State Plan FY2023–2026). ' +
+      'Countable Delaware TANF months include all months of DE cash assistance receipt.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= deTanfCountableMonths 48))',
+    statutoryCitation: '31 Del. C. § 508; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+];

@@ -1,0 +1,118 @@
+import { Router, type Request, type Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import {
+  getSchemaGraph,
+  getTableDetail,
+  getSchemaHealth,
+  getSchemaConfig,
+  putAnnotation,
+} from '../admin/schemaGraph.handler';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+
+const logger = createLogger('adminSchemaGraph');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('platform_admin'));
+
+router.use((req: Request, res: Response, next: () => void) => {
+  if (['PUT', 'POST', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      try {
+        auditLogService
+          .log({
+            action: 'SCHEMA_GRAPH_MUTATION',
+            resource: 'schema_graph',
+            resourceId: String(
+              (req.params as Record<string, string>)['tableName'] ?? req.path,
+            ),
+            userId: (req as Request & { user?: { id?: string } }).user?.id,
+            details: { method: req.method, path: req.path },
+          })
+          .catch((err) => {
+            logger.warn('[adminSchemaGraph] operation failed', {
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+      } catch {
+        logger.error('[adminSchemaGraph] Audit log failed (non-blocking)');
+      }
+    });
+  }
+  next();
+});
+
+/**
+ * @apiDoc {
+ *   "title": "Schema Config",
+ *   "auth": "platform_admin",
+ *   "description": "Returns server-canonical constants for the schema explorer UI: z3Stages, programCodes, legallyProtectedTables. No DB query. Frontend uses these to drive annotation editor dropdowns and protected-table read-only state."
+ * }
+ */
+router.get(
+  '/schema-graph/config',
+  asyncHandler((req: Request, res: Response): Promise<void> => {
+    getSchemaConfig(req, res);
+    return Promise.resolve();
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Schema Graph",
+ *   "auth": "platform_admin",
+ *   "description": "Introspects information_schema in real time and returns the full table/FK graph. Domain clustering is two-pass: prefix heuristics + FK-density promotion. Returns nodes (tables) including programs[] for tenant-program relevance dimming, links (FK relationships), and meta including schemaHash (deterministic SHA-256, 16 hex chars) for AI agent change detection."
+ * }
+ */
+router.get(
+  '/schema-graph',
+  asyncHandler((req: Request, res: Response): Promise<void> =>
+    getSchemaGraph(req, res),
+  ),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Schema Graph — Table Detail",
+ *   "auth": "platform_admin",
+ *   "description": "Returns full column detail (name, type, nullable, default, ordinal position), inbound/outbound FK relationships, overlay annotation (CFR citation, programs, Z3 stage), estimatedRowCount (pg_class.reltuples), index list, FK index coverage analysis, and usageFileCount from SCHEMA_MAP.json. Returns 404 if table does not exist."
+ * }
+ */
+router.get(
+  '/schema-graph/table/:tableName',
+  asyncHandler((req: Request, res: Response): Promise<void> =>
+    getTableDetail(req, res),
+  ),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Schema Health",
+ *   "auth": "platform_admin",
+ *   "description": "Runs pg_catalog + information_schema health checks and returns structured findings. Finding types: FK_COLUMN_NO_INDEX, ORPHANED_TABLE, NULLABLE_ID_COLUMN, NO_OVERLAY_ANNOTATION, ZERO_ESTIMATED_ROWS. Severity per type is configurable via FINDING_SEVERITY constant in handler. Legally-protected tables are suppressed to avoid false positives."
+ * }
+ */
+router.get(
+  '/schema-graph/health',
+  asyncHandler((req: Request, res: Response): Promise<void> =>
+    getSchemaHealth(req, res),
+  ),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Annotate Table",
+ *   "auth": "platform_admin",
+ *   "description": "Upserts a schema overlay annotation for a table into schema_overlay_annotations. Validates: table exists in information_schema; table is not legally protected (→ 409); z3Stage is a valid Z3Stage value; programs are known program codes. Invalidates the in-process overlay TTL cache for the annotated table."
+ * }
+ */
+router.put(
+  '/schema-graph/table/:tableName/annotation',
+  asyncHandler((req: Request, res: Response): Promise<void> =>
+    putAnnotation(req, res),
+  ),
+);
+
+export default router;

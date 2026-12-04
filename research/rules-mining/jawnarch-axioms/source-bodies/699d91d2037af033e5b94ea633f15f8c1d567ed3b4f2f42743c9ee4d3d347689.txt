@@ -1,0 +1,106 @@
+import type pg from 'pg';
+import {
+  lifecycleManifest,
+  type LifecycleOperation,
+  lifecycleSuccess,
+} from './lifecycle';
+
+const REQUIRED_RETENTION_COLUMNS = [
+  'retention_until',
+  'scheduled_for_deletion',
+  'deleted_at',
+  'legal_hold',
+];
+
+export async function planRetention(
+  operation: LifecycleOperation,
+  connection: {
+    client: pg.PoolClient;
+    target: string;
+    databaseIdentity: string;
+    databaseRole: string;
+  },
+  limit: number,
+) {
+  const boundedLimit = Math.min(Math.max(limit, 1), 500);
+  const surfaces: Array<Record<string, unknown>> = [];
+  const skippedTables: Array<Record<string, unknown>> = [];
+
+  for (const surface of lifecycleManifest.retentionSurfaces) {
+    const columns = await connection.client.query<{ column_name: string }>(
+      `SELECT column_name
+         FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = $1`,
+      [surface.table],
+    );
+    const available = new Set(columns.rows.map((row) => row.column_name));
+    const missing = REQUIRED_RETENTION_COLUMNS.filter(
+      (column) => !available.has(column),
+    );
+    if (
+      columns.rows.length === 0 ||
+      missing.length > 0 ||
+      !available.has('id')
+    ) {
+      skippedTables.push({
+        table: surface.table,
+        reason:
+          columns.rows.length === 0
+            ? 'table_not_found'
+            : 'required_columns_missing',
+        missingColumns:
+          columns.rows.length === 0
+            ? REQUIRED_RETENTION_COLUMNS
+            : [...missing, ...(!available.has('id') ? ['id'] : [])],
+      });
+      continue;
+    }
+
+    const quotedTable = `"${surface.table}"`;
+    const result = await connection.client.query<{
+      id: string;
+      retention_until: string;
+      legal_hold: boolean;
+    }>(
+      `SELECT id::text,
+              retention_until,
+              COALESCE(legal_hold, false) AS legal_hold
+         FROM ${quotedTable}
+        WHERE retention_until IS NOT NULL
+          AND retention_until < NOW()
+          AND COALESCE(scheduled_for_deletion, false) = false
+        ORDER BY retention_until ASC
+        LIMIT $1`,
+      [boundedLimit],
+    );
+    surfaces.push({
+      table: surface.table,
+      classification: surface.classification,
+      policy: surface.policy,
+      storageSurface: 'postgresql-relational',
+      candidateCount: result.rows.length,
+      candidates: result.rows.map((row) => ({
+        id: row.id,
+        retentionUntil: row.retention_until,
+        holdStatus: row.legal_hold ? 'held' : 'not-held-at-plan-time',
+        policyReason: `${surface.policy} retention_until is earlier than the planning timestamp`,
+      })),
+    });
+  }
+
+  const candidateCount = surfaces.reduce(
+    (total, surface) => total + Number(surface.candidateCount ?? 0),
+    0,
+  );
+  return lifecycleSuccess(operation, connection, {
+    planId: crypto.randomUUID(),
+    approvalRequired: true,
+    plannedAt: new Date().toISOString(),
+    candidateLimit: boundedLimit,
+    candidateCount,
+    surfaces,
+    skippedTables,
+    auditEvent: 'DB_RETENTION_PLAN_CREATED',
+    note: 'Read-only preview. A plan is not approval and does not authorize disposal.',
+  });
+}

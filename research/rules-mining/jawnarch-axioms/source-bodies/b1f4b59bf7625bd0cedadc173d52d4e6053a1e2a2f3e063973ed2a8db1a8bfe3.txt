@@ -1,0 +1,112 @@
+/**
+ * FNS-380 Element Spec Lookup Helper
+ *
+ * Provides two resolution layers:
+ *
+ * Layer 1 — Direct numeric lookup:
+ *   `lookupFnsElement('311')` → spec fields for Wages and Salaries
+ *
+ * Layer 2 — E01–E22 (plus E03B) bridge via ERROR_TO_ELEMENT_MAPPING:
+ *   `lookupFnsElement('E12')` → bridges through ['311','312','314'], returns the
+ *   highest-riskWeight entry from the spec for those codes.
+ *   This uses the canonical legacy mapping anchor exported by fns310Elements.service.ts,
+ *   the same bridge that `fns310ElementsService` uses for the DB-backed path.
+ *
+ *   NOTE: SE01–SE07 (snap-error internal codes in snapErrorPrediction.service.ts)
+ *   are NOT part of this bridge. They are namespaced as "SE" to prevent confusion
+ *   with the FNS-380 E01–E22 verification taxonomy.
+ *
+ * All lookups are pure-synchronous over the in-memory FNS_310_ELEMENTS_SPECIFICATION
+ * — no DB call, no fiscal-year parameter, always available in the prediction hot path.
+ *
+ * Regulatory basis: FNS-380 (OMB 0584-0074); FNS-380-1 (OMB 0584-0299).
+ * FY2026 additions (214, 362, 540, 542): May 18, 2026 FNS Federal Register notice.
+ */
+
+import {
+  FNS_310_ELEMENTS_SPECIFICATION,
+  ERROR_TO_ELEMENT_MAPPING,
+} from '../../documents/extraction/fns310Elements.service';
+
+export interface FnsElementLookupResult {
+  description: string;
+  citation: string;
+  riskWeight: number;
+  affectsOverissuance: boolean;
+  affectsUnderissuance: boolean;
+}
+
+// Build an O(1) index over the in-memory spec (numeric codes only).
+const SPEC_MAP = new Map<string, FnsElementLookupResult>(
+  FNS_310_ELEMENTS_SPECIFICATION.map((spec) => [
+    spec.elementCode,
+    {
+      description: spec.elementName,
+      citation: spec.cfrReference,
+      riskWeight: spec.riskWeight,
+      affectsOverissuance: spec.affectsOverissuance,
+      affectsUnderissuance: spec.affectsUnderissuance,
+    },
+  ]),
+);
+
+/**
+ * Look up an FNS-380 element by its code.
+ *
+ * Resolution order:
+ *   1. Direct numeric code lookup in `FNS_310_ELEMENTS_SPECIFICATION` (e.g. '311', '363').
+ *   2. If the code is an E01–E22 or E03B error-category code, bridge through
+ *      `ERROR_TO_ELEMENT_MAPPING` (the canonical legacy mapping exported by
+ *      fns310Elements.service.ts) and return the spec entry for the highest-riskWeight
+ *      numeric element in that category.
+ *
+ * Returns null when neither resolution yields a spec entry (e.g. program-internal codes
+ * T01–T07, M01–M10, V01–V05, S01–S05 that have no FNS-380 counterpart).
+ *
+ * Callers should fall back to feature-provided description/citation when null.
+ */
+export function lookupFnsElement(code: string): FnsElementLookupResult | null {
+  // Layer 1: direct numeric lookup
+  const direct = SPEC_MAP.get(code);
+  if (direct) return direct;
+
+  // Layer 2: bridge E01-E22 → numeric codes via legacy mapping anchor
+  const numericCodes = ERROR_TO_ELEMENT_MAPPING[code];
+  if (!numericCodes?.length) return null;
+
+  // Return the spec entry with the highest riskWeight among bridged codes
+  let best: FnsElementLookupResult | null = null;
+  for (const numCode of numericCodes) {
+    const entry = SPEC_MAP.get(numCode);
+    if (entry && (!best || entry.riskWeight > best.riskWeight)) {
+      best = entry;
+    }
+  }
+  return best;
+}
+
+/**
+ * Convert an FNS-380 spec riskWeight to a probability multiplier suitable
+ * for the pooled-flag contribution calculation in the SNAP prediction pipeline.
+ *
+ * Calibration: riskWeight=25 (element 311, highest nationally) → 1.5;
+ * riskWeight=10 (baseline) → 1.0. Formula: 1.0 + (riskWeight − 10) / 30.
+ * Output clamped to [0.5, 3.0].
+ *
+ * Returns 1.0 for codes not found in the spec (including E-codes with no
+ * successful bridge resolution), leaving the caller to apply its fallback.
+ */
+export function riskWeightToMultiplier(code: string): number {
+  const spec = lookupFnsElement(code);
+  if (!spec) return 1.0;
+  return Math.max(0.5, Math.min(3.0, 1.0 + (spec.riskWeight - 10) / 30.0));
+}
+
+/**
+ * Returns true when `code` resolves to a spec entry (either via direct lookup
+ * or via the E01–E22 bridge). Use this instead of `riskWeightToMultiplier !== 1.0`
+ * when you need to distinguish "in spec with baseline weight" from "not in spec".
+ */
+export function isSpecCode(code: string): boolean {
+  return lookupFnsElement(code) !== null;
+}

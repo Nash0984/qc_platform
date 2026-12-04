@@ -1,0 +1,596 @@
+/**
+ * Section Staleness Check Service
+ *
+ * Detects when manual_sections text has drifted from its authoritative source
+ * by querying the appropriate tier of the federalist source hierarchy:
+ *
+ *   Federal   — eCFR (ecfr.gov)
+ *               Uses the eCFR Versioner API to get the last-amended date for
+ *               the specific CFR title/part. Falls back to HTTP HEAD Last-Modified.
+ *
+ *   State     — COMAR (MD), UAC (UT), IAC (IN), MAC (MI), Pa. Code (PA),
+ *               VAC (VA), DCMR (DC), and other state admin code repositories.
+ *               Uses HTTP HEAD + Last-Modified header.
+ *
+ *   Local     — American Legal / amlegal.com (PHL and other cities).
+ *               Uses HTTP HEAD + Last-Modified header.
+ *
+ *   Unknown   — Any other sourceUrl: HTTP HEAD + Last-Modified, no-stale on failure.
+ *
+ * Drift detection:
+ *   For every active manual_sections row that has both sourceUrl and effectiveDate,
+ *   the service fetches the last-amended date from the authoritative source and
+ *   compares it against effectiveDate. If the source was amended after the
+ *   effectiveDate, the section is flagged as stale.
+ *
+ * State storage:
+ *   Results are written into manual_sections.metadata.stalenessCheck (jsonb merge)
+ *   so the existing GET /api/manual-sections/:sectionNumber route surfaces them
+ *   to the frontend without requiring a schema migration.
+ *
+ * Admin alerting:
+ *   When a section transitions from current → stale, an audit log entry is written
+ *   using the existing auditLogService (same pattern as policySourceHealthCheck).
+ *
+ * Skip logic:
+ *   Sections checked within the last STALENESS_RECHECK_HOURS are skipped to avoid
+ *   hammering external regulatory servers.
+ *
+ * Referenced by:
+ *   server/jobs/handlers/sectionStalenessCheck.handler.ts
+ */
+
+import https from 'https';
+import http from 'http';
+import { URL } from 'url';
+import { getDb } from './../../../api/infrastructure/database.ts';
+import { manualSections } from '../schema/policy.schema';
+import { eq, and, isNotNull, sql } from 'drizzle-orm';
+import { createLogger } from '../../../api/shared/logger.service';
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+
+const log = createLogger('sectionStalenessCheck');
+
+const TIMEOUT_MS = 12_000;
+const MAX_CONCURRENT = 4;
+const STALENESS_RECHECK_HOURS = 24;
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export type SourceTier =
+  | 'federal_ecfr'
+  | 'state_comar'
+  | 'state_uac'
+  | 'state_iac'
+  | 'state_mac'
+  | 'state_pa'
+  | 'state_vac'
+  | 'state_dcmr'
+  | 'local_amlegal'
+  | 'unknown';
+
+export interface StalenessCheckInfo {
+  checkedAt: string;
+  sourceLastAmended: string | null;
+  isStale: boolean;
+  checkMethod: 'ecfr_api' | 'http_header' | 'unavailable';
+  sourceTier: SourceTier;
+  previouslyStale?: boolean;
+}
+
+export interface SectionStalenessResult {
+  sectionId: string;
+  sectionNumber: string | null;
+  sourceUrl: string | null;
+  sourceTier: SourceTier;
+  effectiveDate: Date | null;
+  sourceLastAmended: Date | null;
+  isStale: boolean;
+  /** True if the section was already stale before this check run. */
+  previouslyStale?: boolean;
+  checkMethod: 'ecfr_api' | 'http_header' | 'unavailable';
+  skipped?: boolean;
+  skipReason?: string;
+  error?: string;
+}
+
+export interface SectionStalenessCheckSummary {
+  total: number;
+  checked: number;
+  stale: number;
+  newlyStale: number;
+  skipped: number;
+  durationMs: number;
+  results: SectionStalenessResult[];
+}
+
+// ---------------------------------------------------------------------------
+// Source tier detection
+// ---------------------------------------------------------------------------
+
+export function detectSourceTier(sourceUrl: string): SourceTier {
+  try {
+    const { hostname, pathname } = new URL(sourceUrl);
+    const host = hostname.toLowerCase();
+    const path = pathname.toLowerCase();
+
+    if (host.includes('ecfr.gov')) return 'federal_ecfr';
+    if (host.includes('comar.maryland.gov')) return 'state_comar';
+    if (host.includes('adminrules.utah.gov')) return 'state_uac';
+    if (host.includes('in.gov') && path.includes('/iac')) return 'state_iac';
+    if (
+      host.includes('michigan.gov') &&
+      (path.includes('/lara') || path.includes('/bpl'))
+    )
+      return 'state_mac';
+    if (host.includes('pacodeandbulletin.gov') || host.includes('pa.gov'))
+      return 'state_pa';
+    if (host.includes('vac.') || host.includes('virginia.gov'))
+      return 'state_vac';
+    if (host.includes('dcregs.dc.gov') || host.includes('dccode.org'))
+      return 'state_dcmr';
+    if (host.includes('amlegal.com') || host.includes('codelibrary'))
+      return 'local_amlegal';
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/** Human-readable source name for banners and alerts */
+export function sourceTierLabel(tier: SourceTier): string {
+  switch (tier) {
+    case 'federal_ecfr':
+      return 'eCFR (Federal)';
+    case 'state_comar':
+      return 'COMAR (Maryland)';
+    case 'state_uac':
+      return 'UAC (Utah)';
+    case 'state_iac':
+      return 'IAC (Indiana)';
+    case 'state_mac':
+      return 'MAC (Michigan)';
+    case 'state_pa':
+      return 'Pa. Code (Pennsylvania)';
+    case 'state_vac':
+      return 'VAC (Virginia)';
+    case 'state_dcmr':
+      return 'DCMR (DC)';
+    case 'local_amlegal':
+      return 'Municipal Code';
+    default:
+      return 'Source';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// eCFR Versioner API
+// ---------------------------------------------------------------------------
+
+interface EcfrVersionEntry {
+  date?: string;
+  identifier?: string;
+  part?: string;
+  title?: string;
+}
+
+/**
+ * Parse the eCFR title and part numbers from a source URL.
+ * e.g. https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/part-273/section-273.1
+ * → { title: '7', part: '273', section: '273.1' }
+ */
+function parseEcfrPath(
+  sourceUrl: string,
+): { title: string; part: string; section?: string } | null {
+  try {
+    const { pathname } = new URL(sourceUrl);
+    const titleMatch = pathname.match(/\/title-(\d+)/i);
+    const partMatch = pathname.match(/\/part-(\d+)/i);
+    const sectionMatch = pathname.match(/\/section-([\d.]+)/i);
+    if (!titleMatch || !partMatch) return null;
+    return {
+      title: titleMatch[1],
+      part: partMatch[1],
+      section: sectionMatch?.[1],
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch the most recent version date for a CFR part from the eCFR Versioner API.
+ * Returns null if the API is unavailable or the response is unparseable.
+ */
+async function fetchEcfrVersionDate(
+  title: string,
+  part: string,
+): Promise<Date | null> {
+  return new Promise((resolve) => {
+    const apiUrl = `https://www.ecfr.gov/api/versioner/v1/versions/title-${title}.json`;
+    let parsed: URL;
+    try {
+      parsed = new URL(apiUrl);
+    } catch {
+      resolve(null);
+      return;
+    }
+
+    const options = {
+      hostname: parsed.hostname,
+      path: parsed.pathname + parsed.search,
+      method: 'GET',
+      headers: {
+        'User-Agent': 'JAWN-StalenessCheck/1.0 (compliance@example.gov)',
+        Accept: 'application/json',
+      },
+      timeout: TIMEOUT_MS,
+    };
+
+    const req = https.request(options, (res) => {
+      if ((res.statusCode ?? 0) >= 400) {
+        res.resume();
+        resolve(null);
+        return;
+      }
+
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => {
+        body += chunk;
+        if (body.length > 2_000_000) {
+          req.destroy();
+        }
+      });
+      res.on('end', () => {
+        try {
+          const json = JSON.parse(body) as {
+            content_versions?: EcfrVersionEntry[];
+          };
+          const versions = json.content_versions ?? [];
+          const partVersions = versions.filter(
+            (v) => v.part === part && v.date && !isNaN(Date.parse(v.date)),
+          );
+          if (partVersions.length === 0) {
+            // No version entries for this specific part — return null rather than
+            // using the title-wide latest date, which could cause false stale flags
+            // for unrelated parts that were recently amended.
+            resolve(null);
+            return;
+          }
+          const latest = partVersions.sort((a, b) =>
+            (b.date ?? '').localeCompare(a.date ?? ''),
+          )[0];
+          resolve(latest?.date ? new Date(latest.date) : null);
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(null);
+    });
+    req.on('error', () => resolve(null));
+    req.end();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// HTTP HEAD — Last-Modified header (universal fallback)
+// ---------------------------------------------------------------------------
+
+async function fetchHttpLastModified(rawUrl: string): Promise<Date | null> {
+  return new Promise((resolve) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      resolve(null);
+      return;
+    }
+
+    const lib = parsed.protocol === 'https:' ? https : http;
+    const options = {
+      hostname: parsed.hostname,
+      port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+      path: parsed.pathname + parsed.search,
+      method: 'HEAD',
+      headers: {
+        'User-Agent': 'JAWN-StalenessCheck/1.0 (compliance@example.gov)',
+        Accept: 'text/html,application/xhtml+xml,*/*',
+      },
+      timeout: TIMEOUT_MS,
+    };
+
+    const req = lib.request(options, (res) => {
+      res.resume();
+      const lastModifiedHeader = res.headers['last-modified'];
+      if (lastModifiedHeader) {
+        const d = new Date(lastModifiedHeader);
+        resolve(isNaN(d.getTime()) ? null : d);
+      } else {
+        resolve(null);
+      }
+    });
+
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(null);
+    });
+    req.on('error', () => resolve(null));
+    req.end();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Per-section staleness check
+// ---------------------------------------------------------------------------
+
+async function resolveLastAmended(
+  sourceUrl: string,
+  tier: SourceTier,
+): Promise<{
+  date: Date | null;
+  method: 'ecfr_api' | 'http_header' | 'unavailable';
+}> {
+  if (tier === 'federal_ecfr') {
+    const ecfrPath = parseEcfrPath(sourceUrl);
+    if (ecfrPath) {
+      const apiDate = await fetchEcfrVersionDate(ecfrPath.title, ecfrPath.part);
+      if (apiDate) return { date: apiDate, method: 'ecfr_api' };
+    }
+    const headerDate = await fetchHttpLastModified(sourceUrl);
+    if (headerDate) return { date: headerDate, method: 'http_header' };
+    return { date: null, method: 'unavailable' };
+  }
+
+  const headerDate = await fetchHttpLastModified(sourceUrl);
+  if (headerDate) return { date: headerDate, method: 'http_header' };
+  return { date: null, method: 'unavailable' };
+}
+
+// ---------------------------------------------------------------------------
+// Batch helper
+// ---------------------------------------------------------------------------
+
+async function pBatch<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += concurrency) {
+    const batch = items.slice(i, i + concurrency);
+    const batchResults = await Promise.all(batch.map(fn));
+    results.push(...batchResults);
+  }
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// Main sweep
+// ---------------------------------------------------------------------------
+
+export async function runSectionStalenessCheck(): Promise<SectionStalenessCheckSummary> {
+  const startedAt = Date.now();
+  const db = getDb();
+
+  const sections = await db
+    .select({
+      id: manualSections.id,
+      sectionNumber: manualSections.sectionNumber,
+      sectionTitle: manualSections.sectionTitle,
+      sourceUrl: manualSections.sourceUrl,
+      effectiveDate: manualSections.effectiveDate,
+      metadata: manualSections.metadata,
+    })
+    .from(manualSections)
+    .where(
+      and(
+        eq(manualSections.isActive, true),
+        isNotNull(manualSections.sourceUrl),
+        isNotNull(manualSections.effectiveDate),
+      ),
+    );
+
+  log.info('[sectionStalenessCheck] Sweep started', { total: sections.length });
+
+  const toCheck: typeof sections = [];
+  const skippedResults: SectionStalenessResult[] = [];
+  const recheckWindowMs = STALENESS_RECHECK_HOURS * 60 * 60 * 1_000;
+  const now = Date.now();
+
+  for (const section of sections) {
+    const meta = section.metadata as Record<string, unknown> | null;
+    const prevCheck = meta?.stalenessCheck as StalenessCheckInfo | undefined;
+    if (prevCheck?.checkedAt) {
+      const elapsed = now - new Date(prevCheck.checkedAt).getTime();
+      if (elapsed < recheckWindowMs) {
+        skippedResults.push({
+          sectionId: section.id,
+          sectionNumber: section.sectionNumber,
+          sourceUrl: section.sourceUrl,
+          sourceTier: (prevCheck.sourceTier ?? 'unknown') as SourceTier,
+          effectiveDate: section.effectiveDate,
+          sourceLastAmended: prevCheck.sourceLastAmended
+            ? new Date(prevCheck.sourceLastAmended)
+            : null,
+          isStale: prevCheck.isStale,
+          checkMethod: prevCheck.checkMethod,
+          skipped: true,
+          skipReason: `Checked ${Math.round(elapsed / 3_600_000)}h ago — recheck window is ${STALENESS_RECHECK_HOURS}h`,
+        });
+        continue;
+      }
+    }
+    toCheck.push(section);
+  }
+
+  log.info('[sectionStalenessCheck] Sections to check this cycle', {
+    toCheck: toCheck.length,
+    skipped: skippedResults.length,
+  });
+
+  const checkedResults = await pBatch(
+    toCheck,
+    MAX_CONCURRENT,
+    async (section) => {
+      const checkedAt = new Date();
+      const sourceUrl = section.sourceUrl ?? '';
+      const tier = detectSourceTier(sourceUrl);
+
+      const meta = section.metadata as Record<string, unknown> | null;
+      const prevCheck = meta?.stalenessCheck as StalenessCheckInfo | undefined;
+
+      let sourceLastAmended: Date | null = null;
+      let checkMethod: 'ecfr_api' | 'http_header' | 'unavailable' =
+        'unavailable';
+      let error: string | undefined;
+
+      try {
+        const resolved = await resolveLastAmended(sourceUrl, tier);
+        sourceLastAmended = resolved.date;
+        checkMethod = resolved.method;
+      } catch (err) {
+        error = err instanceof Error ? err.message : String(err);
+        log.warn('[sectionStalenessCheck] Error resolving source date', {
+          sectionId: section.id,
+          sourceUrl,
+          err: error,
+        });
+      }
+
+      const isStale =
+        checkMethod !== 'unavailable' &&
+        sourceLastAmended !== null &&
+        section.effectiveDate !== null &&
+        sourceLastAmended > section.effectiveDate;
+
+      const previouslyStale = prevCheck?.isStale ?? false;
+      const newlyStale = isStale && !previouslyStale;
+
+      const stalenessCheck: StalenessCheckInfo = {
+        checkedAt: checkedAt.toISOString(),
+        sourceLastAmended: sourceLastAmended?.toISOString() ?? null,
+        isStale,
+        checkMethod,
+        sourceTier: tier,
+        previouslyStale,
+      };
+
+      try {
+        await db
+          .update(manualSections)
+          .set({
+            metadata: sql`COALESCE(metadata, '{}'::jsonb) || ${JSON.stringify({ stalenessCheck })}::jsonb`,
+            updatedAt: checkedAt,
+          })
+          .where(eq(manualSections.id, section.id));
+      } catch (dbErr) {
+        log.error(
+          '[sectionStalenessCheck] Failed to write staleness result to DB',
+          {
+            sectionId: section.id,
+            err: dbErr,
+          },
+        );
+      }
+
+      if (newlyStale) {
+        try {
+          await auditLogService.log({
+            userId: 'system',
+            action: 'MANUAL_SECTION_STALE',
+            resource: 'manual_sections',
+            resourceId: section.id,
+            details: {
+              sectionNumber: section.sectionNumber,
+              sectionTitle: section.sectionTitle,
+              sourceUrl,
+              sourceTier: tier,
+              sourceTierLabel: sourceTierLabel(tier),
+              effectiveDate: section.effectiveDate?.toISOString(),
+              sourceLastAmended: sourceLastAmended?.toISOString(),
+              checkMethod,
+            },
+            success: false,
+            errorMessage: `Section ${section.sectionNumber} text may be outdated — ${sourceTierLabel(tier)} was last amended ${sourceLastAmended?.toLocaleDateString('en-US')}`,
+            complianceFramework: 'OMB-M-26-04',
+          });
+          log.warn(
+            '[sectionStalenessCheck] Section newly stale — audit entry written',
+            {
+              sectionId: section.id,
+              sectionNumber: section.sectionNumber,
+              sourceTier: tier,
+              sourceLastAmended: sourceLastAmended?.toISOString(),
+            },
+          );
+        } catch (auditErr) {
+          log.error('[sectionStalenessCheck] Failed to write audit entry', {
+            auditErr,
+          });
+        }
+      }
+
+      return {
+        sectionId: section.id,
+        sectionNumber: section.sectionNumber,
+        sourceUrl,
+        sourceTier: tier,
+        effectiveDate: section.effectiveDate,
+        sourceLastAmended,
+        isStale,
+        previouslyStale,
+        checkMethod,
+        error,
+      } satisfies SectionStalenessResult;
+    },
+  );
+
+  const staleCount = checkedResults.filter((r) => r.isStale).length;
+  const newlyStale = checkedResults.filter(
+    (r) => r.isStale && r.previouslyStale === false,
+  ).length;
+  const durationMs = Date.now() - startedAt;
+
+  log.info('[sectionStalenessCheck] Sweep complete', {
+    total: sections.length,
+    checked: checkedResults.length,
+    stale: staleCount,
+    skipped: skippedResults.length,
+    durationMs,
+  });
+
+  return {
+    total: sections.length,
+    checked: checkedResults.length,
+    stale: staleCount,
+    newlyStale,
+    skipped: skippedResults.length,
+    durationMs,
+    results: [...skippedResults, ...checkedResults],
+  };
+}
+
+/**
+ * Read the current staleness state for a single section from the DB.
+ * Used by admin APIs without triggering a new check.
+ */
+async function _getSectionStalenessInfo(
+  sectionNumber: string,
+): Promise<StalenessCheckInfo | null> {
+  const db = getDb();
+  const rows = await db
+    .select({ metadata: manualSections.metadata })
+    .from(manualSections)
+    .where(eq(manualSections.sectionNumber, sectionNumber))
+    .limit(1);
+  if (rows.length === 0) return null;
+  const meta = rows[0].metadata as Record<string, unknown> | null;
+  return (meta?.stalenessCheck as StalenessCheckInfo) ?? null;
+}

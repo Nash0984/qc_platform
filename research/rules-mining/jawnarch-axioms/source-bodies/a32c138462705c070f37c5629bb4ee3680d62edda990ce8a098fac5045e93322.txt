@@ -1,0 +1,109 @@
+import { BaseRepository } from '../shared/base.repository';
+import { policyQueryAudits, type InsertPolicyQueryAudit } from '../../engine/policy/schema/policy.schema';
+import { db } from '../db';
+import { and, eq, sql } from 'drizzle-orm';
+import { getExecutionContext } from '../middleware/executionContext';
+import { isPersistentLoggingEnabled } from '../../compliance/audit/persistentLogging';
+
+class PolicyQueryAuditsRepository extends BaseRepository<
+  typeof policyQueryAudits
+> {
+  constructor() {
+    super(policyQueryAudits);
+  }
+
+  async logAudit(
+    values: Omit<InsertPolicyQueryAudit, 'tenantId' | 'jurisdictionId'>,
+  ) {
+    if (!isPersistentLoggingEnabled()) return [];
+    const ctx = getExecutionContext();
+    const enriched = {
+      ...values,
+      tenantId: ctx?.tenantId ?? null,
+      jurisdictionId: ctx?.jurisdictionId ?? null,
+    };
+    return db.insert(policyQueryAudits).values(enriched).returning();
+  }
+
+  async updateVerification(values: {
+    traceId: string;
+    caseId: string;
+    userId: string;
+    z3Verified: boolean;
+    z3Constraints: unknown;
+    z3Explanations: unknown;
+  }) {
+    if (!isPersistentLoggingEnabled()) return null;
+    const [updated] = await db
+      .update(policyQueryAudits)
+      .set({
+        z3Verified: values.z3Verified,
+        z3Constraints: values.z3Constraints,
+        z3Explanations: values.z3Explanations,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(policyQueryAudits.traceId, values.traceId),
+          eq(policyQueryAudits.caseId, values.caseId),
+          eq(policyQueryAudits.userId, values.userId),
+        ),
+      )
+      .returning();
+    return updated ?? null;
+  }
+}
+
+export const policyQueryAuditsRepository = new PolicyQueryAuditsRepository();
+
+/**
+ * Returns active benefit program codes visible to the given jurisdiction context.
+ *
+ * Always includes programs with `jurisdiction = 'us'`.
+ * When `jurisdictionCode` is provided and is not 'us', also includes programs whose
+ * `jurisdiction` matches `jurisdictionCode` (lowercase). Programs belonging to other
+ * jurisdictions are excluded so state-specific programs never bleed across
+ * tenants.
+ *
+ * Supported jurisdictions and their state-specific programs:
+ *   - MD  → OHEP, MD_SNAP, MD_MEDICAID, MD_EITC, etc.
+ *   - PA  → PA_EITC, PA_PACE
+ *   - VA  → VA_EITC
+ *   - CA  → CA_CALEITC
+ *   - DC  → DC_EITC
+ *   - NM  → NM_EITC
+ *   - IN  → IN_EITC
+ *   - MI  → MI_EITC
+ *   - PHL → PHL_HOMESTEAD, PHL_LOOP, PHL_SENIOR_FREEZE, PHL_TAP, PHL_WRAP,
+ *             PHL_WAGE_TAX_REFUND, PHL_BIRT_EXEMPT, PHL_TRIBAL_TANF, PHL_BSRP,
+ *             PHL_CITY_ID, PHL_SPLASH, PHL_UESF, PHL_TAX_FREEZE
+ *
+ * Examples:
+ *   jurisdictionCode='MD'  → federal programs + MD-specific programs, no PA/PHL/CA cross-bleed
+ *   jurisdictionCode='CA'  → federal programs + CA_CALEITC, no MD/PA/PHL cross-bleed
+ *   jurisdictionCode='PHL' → federal programs + all PHL city programs, no PA/MD/CA cross-bleed
+ *   jurisdictionCode='US'  → federal programs only
+ *   (no arg)        → federal programs only
+ */
+export async function getEnabledBenefitProgramCodes(
+  jurisdictionCode?: string,
+): Promise<string[]> {
+  const normalizedState = jurisdictionCode?.toLowerCase();
+  const includeState = normalizedState && normalizedState !== 'us';
+
+  const result = includeState
+    ? await db.execute(
+        sql`SELECT code FROM benefit_programs
+            WHERE is_active = true
+              AND jurisdiction IN ('federal', ${normalizedState})`,
+      )
+    : await db.execute(
+        sql`SELECT code FROM benefit_programs
+            WHERE is_active = true
+              AND jurisdiction = 'federal'`,
+      );
+
+  return (result.rows as { code: string }[]).map((p) =>
+    (p.code as string).toUpperCase(),
+  );
+}

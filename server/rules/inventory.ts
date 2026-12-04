@@ -13,7 +13,11 @@ import {readFile, readdir} from 'node:fs/promises';
 import {resolve, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
-import type {RuleRecord} from './types.js';
+import type {
+  RuleRecord,
+  RuleSourceCopy,
+  RuleSourceOccurrence,
+} from './types.js';
 import {
   summarizePortfolioCapture,
   summarizeSqlReconciliation,
@@ -78,8 +82,8 @@ const nativeRuleShape = z.object({
   ruleType: z.string(),
   effectiveDate: z.string().nullable(),
   expirationDate: z.string().nullable().optional(),
-  ownerProduct: z.string(),
-  representation: z.string(),
+  ownerProduct: z.string().optional(),
+  representation: z.string().optional(),
   taxYear: z.union([z.string(), z.number().int()]).optional(),
 });
 const snapshotRuleShape = z.object({
@@ -90,8 +94,8 @@ const ontologyRuleShape = z.object({
   ruleId: z.string(),
   program: z.string(),
   jurisdiction: z.string(),
-  hasLogic: z.string(),
-  hasText: z.string(),
+  hasLogic: z.string().nullable().optional(),
+  hasText: z.string().nullable().optional(),
   taxYear: z.union([z.string(), z.number().int()]).optional(),
 });
 const repositoryCensusSchema = z.object({
@@ -172,6 +176,8 @@ const PROGRAM_ALIASES: Record<string, string> = {
   child_tax_credit: 'Child Tax Credit',
   aotc: 'American Opportunity Tax Credit',
   aoc: 'American Opportunity Tax Credit',
+  education_credit: 'Tax Credits',
+  tax_credits: 'Tax Credits',
   llc: 'Lifetime Learning Credit',
   lifetime_learning_credit: 'Lifetime Learning Credit',
   cdcc: 'Child and Dependent Care Credit',
@@ -179,6 +185,7 @@ const PROGRAM_ALIASES: Record<string, string> = {
   savers_credit: 'Saver’s Credit',
   cross_enrollment: 'Cross-program enrollment',
   cross_program_enrollment: 'Cross-program enrollment',
+  vita: 'Volunteer Income Tax Assistance',
 };
 const JURISDICTION_PREFIXES = new Set([
   'ak',
@@ -262,7 +269,10 @@ export function canonicalProgramOf(raw: string): CanonicalProgramMapping {
     phl_bsrp: 'Philadelphia Basic Systems Repair Program',
     phl_city_id: 'Philadelphia City ID',
     phl_homestead: 'Philadelphia Homestead Exemption',
+    phl_loop: 'Philadelphia Longtime Owner Occupants Program',
+    phl_splash: 'Philadelphia SPLASH utility assistance',
     phl_tax_freeze: 'Philadelphia property tax freeze',
+    phl_uesf: 'Philadelphia Utility Emergency Services Fund',
     phl_wage_tax_refund: 'Philadelphia wage tax refund',
   };
   if (explicitLocal[key])
@@ -305,6 +315,16 @@ export function canonicalProgramOf(raw: string): CanonicalProgramMapping {
         canonicalProgram: family,
         mappingStatus: 'mapped',
         mappingBasis: `jurisdiction-prefixed alias (${split[1]})`,
+      };
+  }
+  const suffix = /^(.+)_([a-z]{2,4})$/.exec(key);
+  if (suffix && JURISDICTION_PREFIXES.has(suffix[2])) {
+    const family = PROGRAM_ALIASES[suffix[1]];
+    if (family)
+      return {
+        canonicalProgram: family,
+        mappingStatus: 'mapped',
+        mappingBasis: `jurisdiction-suffixed alias (${suffix[2]})`,
       };
   }
   return {
@@ -362,9 +382,9 @@ export function projectCapturedRule(
       from: r.effectiveDate,
       ...(r.expirationDate ? {to: r.expirationDate} : {}),
     },
-    sourceDeclaredProduct: r.ownerProduct,
+    sourceDeclaredProduct: r.ownerProduct ?? null,
     declaredTaxYear: r.taxYear ?? null,
-    representation: r.representation,
+    representation: r.representation ?? 'source_native_rule',
   };
 }
 const inspectionSchema = z.enum([
@@ -650,10 +670,15 @@ export interface CapturedRuleSourceDetail {
   jsonPointer: string;
   capturedValueJsonPointer: string;
   contentSha256: string;
+  policyVersionSha256?: string;
   capturedValueSha256: string;
   capturedValueIsSourceRecord: boolean;
   policyPayloadIsCapturedValue: boolean;
   sourceDocumentMetadata: Record<string, unknown> | null;
+  captureSourceRecordSha256?: string;
+  sourcePayloadSha256?: string;
+  sourceOccurrences?: RuleSourceOccurrence[];
+  sourceRecordCopies?: RuleSourceCopy[];
   sourceRecord: unknown;
   capturedValue: unknown;
   policyPayload: unknown;

@@ -1,0 +1,127 @@
+# `engine/` — Neuro-Symbolic Eligibility Engine
+
+This directory contains the complete JAWN eligibility determination engine: the hybrid neuro-symbolic orchestrator, the Z3 SMT formal-verification solver, the neural OCR/document-intelligence layer, and the policy rule and parameter library. Together these four sub-layers form the eight-stage pipeline that converts a household application into a legally-grounded, auditable eligibility decision.
+
+---
+
+## Subdirectories
+
+| Directory            | Purpose                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| [`hybrid/`](#hybrid) | Hybrid gateway and orchestrator that routes determination requests through all pipeline stages |
+| [`z3/`](#z3)         | Z3 SMT solver, formal rule encoding, benefit calculation, and per-state axiom files            |
+| [`neural/`](#neural) | Neural OCR and document-intelligence layer (Gemini vision)                                     |
+| [`policy/`](#policy) | Policy rule library, parameter store, ontologies, and state-specific adapters                  |
+
+---
+
+## `hybrid/`
+
+The hybrid sub-layer is the top-level orchestrator for the neuro-symbolic pipeline. It receives determination requests, normalises their inputs, dispatches them through the solver stages, and returns a unified eligibility result.
+
+### Top-level `hybrid/` files
+
+| File                                        | What it does                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eligibilityDetermination.service.ts`       | BC-01 CaseManagement domain boundary for eligibility determination record creation and update. Creates, persists, and retrieves `eligibility_determinations` rows; enforces the HITL-required-before-actionable rule (NIST-800-53/CA-2) and timestamps all determinations for 45/90-day Medicaid timely-action compliance (42 CFR § 435.912). |
+| `eligibilityEngine.service.ts`              | High-level engine runner that orchestrates a full eligibility evaluation for a submitted case: runs the immigration screener, invokes the QC risk scorer, and triggers the auto-evaluate pipeline across all programs configured for the household's jurisdiction.                                                                            |
+| `explanationClauseParser.service.ts`        | Implements the NOA (Notice of Action) explanation parsing component from the JAWN neuro-symbolic accountability paper. Supports dual verification modes: neural (Gemini-generated plain-language explanation) and symbolic (Z3 proof clause extraction). Produces grade-6 reading-level benefit notices.                                      |
+| `glassBoxEnforcer.service.ts`               | Validates that a Z3 proof object conforms to the `Z3ProofSchema` (Zod) before a determination can be marked as formally verified. Rejects solver results that are missing constraint traces or have structurally invalid `RuleViolation` arrays, ensuring glass-box auditability.                                                             |
+| `multiProgramAdapterConformance.service.ts` | Cross-program adapter conformance checker. Validates that state eligibility adapters produce output consistent with EITC TY2025 conformance tiers and stores multi-program test case records in `researchPatterns` storage for regression tracking.                                                                                           |
+| `neuroSymbolicGateway.service.ts`           | Legacy gateway adapter — still the active entry-point called by casework routes. Accepts a raw household payload, applies normalisation, invokes the neuro-symbolic engine, and returns a `HybridEligibilityResult`. Despite an old "DEPRECATED" label this file is in active production use.                                                 |
+| `normalizationRegistry.ts`                  | Anti-corruption layer that converts all monetary values transmitted by the frontend (floating-point dollars) to integer cents before they enter the solver. Documents the cross-multiply integer-math pattern (ADR-006) and registers program-specific currency conversion hooks.                                                             |
+| `programAdapterMap.service.ts`              | Maps 12 benefit-program codes to jurisdiction-specific adapter identifiers across 10 supported jurisdictions (US, MD, UT, IN, MI, PA, VA, CA, DC, NM). Used by the gateway to select the correct program adapter at runtime.                                                                                                                  |
+| `rosettaStone.service.ts`                   | Bidirectional mapper between JAWN-native camelCase field names and the HHS MDM `SCREAMING_SNAKE_CASE` ABox predicate names. Required so that Z3 solver queries reference the canonical predicate vocabulary while the rest of JAWN uses TypeScript conventions.                                                                               |
+| `rulesEngine.service.ts`                    | Symbolic calculation layer used within the NSE pipeline. Provides deterministic eligibility arithmetic — income test, resource test, benefit amount — for each supported program and hands the result to the Z3 verification stage.                                                                                                           |
+| `unverifiedDeterminations.service.ts`       | Flags determinations that were made without formal Z3 verification and routes them to the supervisor review queue. Ensures that no determination bypasses the solver without explicit supervisor sign-off.                                                                                                                                    |
+| `violationTrace.service.ts`                 | Records Z3 solver constraint violations and formal rule failures to the `violation_traces` and `solver_runs` database tables so that every determination has an auditable trace of which rules passed, which failed, and why.                                                                                                                 |
+
+### `hybrid/eligibilityEngine/`
+
+The public facade layer that enforces a single, controlled entry point into all eligibility decisions. All routes and services must import through `facade.ts`; direct imports of the gateway or NSE internals are prohibited by ESLint rules.
+
+| File                           | What it does                                                                                                                                                                                                                                                            |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `facade.ts`                    | `EligibilityEngineFacade` — the single public entry point for all eligibility decisions in JAWN. Aggregates the NSE pipeline, hybrid gateway, and rules engine behind one interface. ESLint `no-restricted-imports` prevents any other file from bypassing this facade. |
+| `facadeRegistry.ts`            | IoC bridge that breaks the circular import between `rulesEngine.service.ts` and `facade.ts` by registering the facade instance at runtime rather than at module-load time.                                                                                              |
+| `facadeTypes.ts`               | Shared public TypeScript types for `EligibilityEngineFacade`: `HybridVerificationResult`, `FacadeInput`, `FacadeOutput`, and supporting interfaces. Extracted to avoid circular imports between the facade and its registry.                                            |
+| `autoEvaluate.service.ts`      | Automatically runs `EligibilityEngineFacade` for all programs configured for a case's jurisdiction the moment a case transitions to `submitted`. Enforces concurrency limits and records run metrics in `autoEvaluateMetrics.store.ts`.                                 |
+| `autoEvaluateMetrics.store.ts` | In-memory ring buffer for auto-evaluate concurrency metrics. Each invocation of `runAutoEvaluate()` pushes one `AutoEvaluateRunRecord` into the buffer; used for real-time throughput monitoring and alerting.                                                          |
+| `derivedAssertions.ts`         | `DerivedAssertionProvider` — per-program, per-jurisdiction registry of derived fact predicates injected into the ABox before Z3 verification. Centralises all inline predicate logic that was previously scattered through `hybridGateway/index.ts`.                    |
+| `ievsConsistency.ts`           | Implements the IEVS income cross-program consistency predicate required by 42 CFR § 435.940. Checks that income asserted in the ABox is consistent with SSA/IRS/wage-registry data before passing control to the Z3 solver.                                             |
+
+### `hybrid/hybridGateway/`
+
+The low-level gateway implementation: symbolic layer, neural layer, audit trail, and grounded-response assembly.
+
+| File                       | What it does                                                                                                                                                                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`                 | Mandatory unified interface for all eligibility decisions (`neuroSymbolicHybridGateway`). Implements the research paper's dual-system architecture: routes each request through both the symbolic layer (Z3 rules) and neural layer (Gemini extraction), then merges results into a single grounded response. |
+| `symbolicLayer.ts`         | Runs the Z3 formal verification pass for a household: loads TBox rules from the database, asserts the ABox facts, invokes the solver, and returns a `SolverResult` with a full constraint trace and statutory citations.                                                                                      |
+| `neuralLayer.ts`           | Runs the neural (Gemini) explanation pass: generates a plain-language, grade-6 reading-level explanation of the eligibility decision and a structured technical explanation for eligibility workers. Houses the `GRADE_6_READING_LEVEL_PROMPT` used across the platform.                                      |
+| `groundedResponse.ts`      | Assembles the final grounded response from the symbolic and neural layer outputs: merges ontology terms, formal rule matches, and natural-language explanation into a single `HybridEligibilityResult` object ready for persistence and display.                                                              |
+| `auditTrail.ts`            | Writes a structured audit log entry to the `hybrid_gateway_audit_logs` table for every eligibility decision that passes through the gateway, capturing operation type, input hash, result, and Z3 verification status.                                                                                        |
+| `proactiveReEvaluation.ts` | Runs a full Z3 eligibility re-evaluation when externally-facing household facts change (e.g. income update from IEVS). Routes through the standard gateway choke points as required by ADR-009, ensuring no re-determination bypasses audit or verification.                                                  |
+| `types.ts`                 | Shared TypeScript types for the `hybridGateway` module: `AuditTrailEntry`, `OperationType`, `GroundedEligibilityResponse`, and the supporting interfaces used across `symbolicLayer`, `neuralLayer`, and `groundedResponse`.                                                                                  |
+
+### `hybrid/neuroSymbolicEngine/`
+
+The core NSE implementation — the eight-stage pipeline that drives every eligibility determination. See [`hybrid/neuroSymbolicEngine/INDEX.md`](hybrid/neuroSymbolicEngine/INDEX.md) for a complete file-by-file breakdown including per-stage documentation.
+
+---
+
+## `z3/`
+
+The Z3 sub-layer encodes eligibility rules as SMT-LIB 2 axioms and runs them through the Z3 WASM solver to produce formally verified eligibility decisions. It also hosts the benefit calculation engine, the policy assistant, and per-state axiom files.
+
+| File                            | What it does                                                                                                                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `z3Solver.service.ts`           | Core SMT solver service. Implements the TBox-vs-ABox verification loop: loads formal rules (TBox) from the database, asserts household facts (ABox), and calls the Z3 WASM instance to check satisfiability. Returns a typed `SolverResult` with a pass/fail verdict and a full constraint trace. |
+| `z3SolverAdapter.ts`            | Hexagonal-architecture adapter that connects the domain `PolicyVerificationPort` interface to the `z3SolverService` implementation. Allows the gateway and casework routes to depend on the port abstraction rather than the concrete service, enabling stub injection in tests.                  |
+| `PolicyVerificationPort.ts`     | TypeScript interface (the "port") that defines the contract between the domain layer and any solver implementation. All code that needs to trigger Z3 verification depends on this interface, not the concrete adapter.                                                                           |
+| `z3ParserBranches.ts`           | Shared regex constants and the `buildRuleConstraint` branch registry. Defines every recognised SMT-LIB 2 expression pattern (comparison operators, arithmetic, Boolean connectives) so the parser is never scattered across inline literals in the solver file.                                   |
+| `z3CacheTtl.ts`                 | Per-program solver-result cache TTL configuration, extracted into its own module so it can be unit-tested independently of the solver and its heavy WASM dependency.                                                                                                                              |
+| `z3SkipCounter.ts`              | In-process counter and bounded event log for Z3 rules that are silently skipped because their `z3Logic` string does not match any recognised SMT-LIB 2 pattern. Used to surface encoding gaps to the policy team without crashing the pipeline.                                                   |
+| `ruleExtraction.service.ts`     | Generates and refreshes vector embeddings for formal rules and rule fragments stored in the database, enabling semantic search over the rule library (e.g. "find all rules about ABAWD work requirement exemptions").                                                                             |
+| `embeddings.service.ts`         | Thin domain wrapper around the shared provider-neutral embedding infrastructure. The database contract requires 768-dimension vectors; provider selection and model identity are explicit, while API calls and caching remain in the infrastructure layer. |
+| `policyAssistant.service.ts`    | Conversational policy assistant that accepts natural-language questions about benefit rules, queries the rule embedding index, and returns Z3-verified answers with CFR citations. Entry point for the PolicyChatWidget and the policy manual query UI.                                           |
+| `policyManualQuery.service.ts`  | Queries the `manual_sections` database table to retrieve and format policy manual narrative text. Used by the policy assistant and the eligibility worker Policy Manual Panel to display authoritative rule text alongside solver verdicts.                                                       |
+| `amiMicrosimulation.service.ts` | Area Median Income microsimulation: models how small changes in household income affect HUD program eligibility (Section 8, HOME, LIHTC). Used by the Benefits Cliff Simulator to show households the "cliff" at which a raise eliminates housing assistance.                                     |
+
+### `z3/benefitCalculation/`
+
+The benefit calculation subsystem, separate from the solver so it can run independently of Z3 for programs that use arithmetic rather than SMT reasoning.
+
+| File                                      | What it does                                                                                                                                                                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jawnBenefitCalculationEngine.service.ts` | Computes final benefit amounts for all supported programs after eligibility is confirmed. Applies allotment tables, deductions, prorations, and rounding rules. Returns strongly-typed `BenefitCalculationResult` objects with a per-line-item audit trail. |
+| `benefitCalculationTypes.ts`              | Shared type contracts for the benefit calculation subsystem: `BenefitCalculationInput`, `BenefitCalculationResult`, `LineItem`, and per-program amount types. Extracted to break circular imports between the calculation engine and its callers.           |
+
+### `z3/stateRules/`
+
+Per-state Z3 SMT-LIB 2 axiom files — one per covered state. Each file exports a `StateAxiomSeed` array that the solver database seeder uses to load state-specific income thresholds, resource limits, and categorical eligibility expansions. See [`z3/stateRules/INDEX.md`](z3/stateRules/INDEX.md) for a full table of covered states, programs, and statutory citations.
+
+### `z3/` Program Rule Files
+
+Federal program rule sets encoded as Z3-compatible TypeScript exports:
+
+| File                | What it does                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chipRules.ts`      | CHIP eligibility axioms: income limits by age tier, state plan income disregards, and pregnancy-related coverage rules per 42 CFR § 457.                                         |
+| `lifelineRules.ts`  | Lifeline telephone subsidy eligibility rules: income-based and program-based (SNAP/Medicaid categorical) qualification paths per 47 CFR § 54.409.                                |
+| `nslpRules.ts`      | National School Lunch Program free/reduced-price meal eligibility rules (130%/185% FPL thresholds) per 7 CFR § 245.6.                                                            |
+| `section8Rules.ts`  | Section 8 Housing Choice Voucher eligibility axioms: income limits by household size, extremely-low-income and very-low-income thresholds, and deduction rules per 24 CFR § 982. |
+| `summerEbtRules.ts` | Summer EBT eligibility rules: categorical tie-in to NSLP/SBP, income limit, and age ranges per the Consolidated Appropriations Act of 2023.                                      |
+| `wicRules.ts`       | WIC categorical eligibility (Medicaid/CHIP/SNAP adjunct), income limit (185% FPL), and nutritional-risk requirement axioms per 7 CFR § 246.                                      |
+
+---
+
+## `neural/`
+
+The neural OCR and document-intelligence layer. Uses Gemini 2.5 Flash vision AI to classify uploaded documents, extract structured fields (wages, withholding, household composition), and evaluate whether extracted evidence satisfies eligibility verification requirements. See [`neural/INDEX.md`](neural/INDEX.md) for a complete file-by-file breakdown.
+
+---
+
+## `policy/`
+
+The policy rule and parameter library. Stores, loads, and evaluates the benefit-program rules and parameter trees that feed the Z3 solver and benefit calculation engine. Includes state-specific rules adapters, ontology definitions, data scrapers for authoritative parameter sources, and the Zen decision-table evaluation runtime. See [`policy/INDEX.md`](policy/INDEX.md) for a complete breakdown of all subdirectories and top-level files, and [`policy/rules/INDEX.md`](policy/rules/INDEX.md) for the per-file rule catalogue.

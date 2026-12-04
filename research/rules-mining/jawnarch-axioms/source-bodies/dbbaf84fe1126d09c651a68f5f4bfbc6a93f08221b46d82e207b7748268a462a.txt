@@ -1,0 +1,113 @@
+import { db } from '../../api/db';
+import { programParameters } from './schema/policy.schema';
+import {and, desc, eq, gte, inArray, isNull, lte, or} from 'drizzle-orm';
+import { isDbConnectivityError } from '../../api/shared/dbConnectivityError';
+import { recordProgramParameterRowBinding } from './parameterBindingSnapshot';
+
+function toDateStr(d: Date): string {
+  return d.toISOString().split('T')[0]!;
+}
+
+function todayStr(): string {
+  return toDateStr(new Date());
+}
+
+function activeDateCondition(table: typeof programParameters, asOf?: Date) {
+  const dateStr = asOf ? toDateStr(asOf) : todayStr();
+  return and(
+    lte(table.effectiveDate, dateStr),
+    or(isNull(table.expiresAt), gte(table.expiresAt, dateStr)),
+    eq(table.status, 'approved'),
+  );
+}
+
+export interface TanfLimitsResult {
+  needsStandard: number | null;
+  paymentStandard: number | null;
+  maxGrossIncome: number | null;
+}
+
+export async function getTanfLimitsFromParams(
+  jurisdictionCode: string,
+  householdSize: number,
+  asOf?: Date,
+): Promise<TanfLimitsResult | null> {
+  const code = jurisdictionCode.toLowerCase();
+  const N = householdSize;
+  const paramKeys = [
+    `tanf_needs_standard_${N}person`,
+    `tanf_payment_standard_${N}person`,
+    `tanf_max_gross_income_${N}person`,
+  ];
+
+  const rows = await db
+    .select()
+    .from(programParameters)
+    .where(
+      and(
+        eq(programParameters.programCode, 'TANF'),
+        inArray(programParameters.parameterKey, paramKeys),
+        eq(programParameters.jurisdictionCode, code),
+        activeDateCondition(programParameters, asOf),
+      ),
+    )
+    .orderBy(desc(programParameters.effectiveDate));
+
+  if (rows.length === 0) return null;
+
+  const pick = (key: string): number | null => {
+    const matches = rows.filter((row) => row.parameterKey === key);
+    if (matches.length > 1) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: Multiple approved, effective TANF records for ` +
+          `jurisdictionCode=${code} parameterKey=${key}; manualReviewRequired`,
+      );
+    }
+    const row = matches[0];
+    if (row) {
+      recordProgramParameterRowBinding(
+        'TANF',
+        row,
+        asOf ? toDateStr(asOf) : todayStr(),
+        'UTC',
+      );
+    }
+    return row?.valueCents ?? null;
+  };
+
+  return {
+    needsStandard: pick(`tanf_needs_standard_${N}person`),
+    paymentStandard: pick(`tanf_payment_standard_${N}person`),
+    maxGrossIncome: pick(`tanf_max_gross_income_${N}person`),
+  };
+}
+
+export async function loadTANFPaymentStandardFromParams(
+  jurisdictionCode: string,
+  householdSize: number,
+  asOf?: Date,
+): Promise<number> {
+  if (!Number.isSafeInteger(householdSize) || householdSize < 1) {
+    throw new RangeError('householdSize must be a positive integer.');
+  }
+  const code = jurisdictionCode.toLowerCase();
+  try {
+    const limits = await getTanfLimitsFromParams(code, householdSize, asOf);
+    if (limits?.paymentStandard != null) return limits.paymentStandard;
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: No active TANF payment_standard row in program_parameters for ` +
+        `jurisdictionCode=${code} householdSize=${householdSize}. ` +
+        `Run the income-limits seed or add via Admin > Benefit Parameters. ` +
+        `(45 CFR § 260.30 — ADR-010 fail-closed) — manualReviewRequired`,
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw new Error(
+      `DATABASE_UNAVAILABLE: TANF payment_standard DB unreachable for ` +
+        `jurisdictionCode=${code} householdSize=${householdSize} — manualReviewRequired. ` +
+        `(45 CFR § 260.30 — ADR-010 fail-closed) Cause: ${msg}`,
+    );
+  }
+}

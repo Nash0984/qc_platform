@@ -1,0 +1,188 @@
+/**
+ * md.rules.ts — Z3 SMT-LIB formal rules for Maryland (MD) benefit programs.
+ * Layer 2 rules for Task #8144 (closes the 21-state conformance gap from Task #8083).
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Maryland operates Broad-Based Categorical Eligibility (BBCE) statewide
+ *   at 200% FPL (FY2026). BBCE replaces the federal 130% FPL gross income test
+ *   and waives the resource/asset test for all households.
+ *   Authority: COMAR 07.03.13.08; 7 CFR 273.2(j).
+ *
+ * TANF: Maryland Temporary Cash Assistance (TCA) countable months must not
+ *   exceed 60 months over a lifetime, mirroring the federal ceiling. Maryland
+ *   does not provide a state-funded extension beyond 60 months.
+ *   Initial eligibility categorical screen: gross monthly income must not
+ *   exceed 200% FPL before the need-standard computation in COMAR 07.03.03.09D.
+ *   Authority: COMAR 07.03.03; Md. Code, Human Services §§ 5-304, 5-314.
+ *
+ * MEDICAID: Maryland adopted full ACA Medicaid expansion effective 2014.
+ *   Adults 19-64 are eligible at ≤138% FPL MAGI. The 5% income disregard
+ *   (42 CFR 435.603(d)(3)) is folded into the 138% threshold per CMS guidance.
+ *   Authority: COMAR 10.09.24.06; 42 CFR 435.603(d)(3).
+ *
+ * OHEP: Maryland Office of Home Energy Programs (OHEP) administers LIHEAP.
+ *   Gross monthly income must not exceed 60% of the CY2025 State Median
+ *   Income (SMI) for the household size.
+ *   Authority: COMAR 07.01.10.07; Md. Code, Human Services § 5-514;
+ *   42 U.S.C. § 8624(b)(2).
+ *
+ * INTEGER-MATH MANDATE (ADR-006)
+ * All monetary comparisons use the cross-multiply Z3 pattern to avoid
+ * floating-point arithmetic:  (assert (<= (* 100 var) (* M federalPovertyLevel)))
+ *
+ * @see api/db/seeds/seedMdPaZ3Axioms.ts (imports MD_AXIOMS from this file)
+ * @see engine/policy/adapters/jurisdictionRulesEngines.service.ts (MarylandRulesEngine)
+ */
+
+import type { StateAxiomSeed } from './ga.rules';
+
+/** FY2026 effective date (Oct 1 2025). */
+export const MD_FY2026 = new Date('2025-10-01');
+
+/**
+ * Maryland Z3 SMT-LIB axioms.
+ * Covers: md_snap (2), md_tanf (2), md_medassist (1), md_ohep (1).
+ * Total: 6 axioms.
+ */
+export const MD_AXIOMS: StateAxiomSeed[] = [
+  // ── MARYLAND SNAP (md_snap) ───────────────────────────────────────────────
+  // Maryland operates BBCE statewide at 200% FPL (COMAR 07.03.13.08).
+  // Under BBCE the asset/resource test is waived for all households.
+  {
+    id: 'fr_md_snap_gross_income_200fpl_bbce',
+    tenantId: 'US',
+    jurisdictionCode: 'MD',
+    programCode: 'md_snap',
+    ruleName:
+      'Maryland SNAP — Gross Income Test (200% FPL BBCE; COMAR 07.03.13.08)',
+    description:
+      'Maryland SNAP gross monthly income must not exceed 200% of the Federal Poverty Level ' +
+      "under Maryland's statewide Broad-Based Categorical Eligibility (BBCE) program " +
+      '(COMAR 07.03.13.08; 7 CFR 273.2(j)). ' +
+      'BBCE replaces the federal 130% FPL gross income test and waives the resource/asset test. ' +
+      'Integer cross-multiply avoids floating-point arithmetic (ADR-006): ' +
+      '100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'COMAR 07.03.13.08; 7 CFR 273.2(j)',
+    effectiveDate: MD_FY2026,
+  },
+  {
+    id: 'fr_md_snap_resource_test_waived_bbce',
+    tenantId: 'US',
+    jurisdictionCode: 'MD',
+    programCode: 'md_snap',
+    ruleName:
+      'Maryland SNAP — Resource Test Waived Under BBCE (COMAR 07.03.13.08)',
+    description:
+      'Maryland operates BBCE at 200% FPL statewide (COMAR 07.03.13.08). ' +
+      'Under BBCE the standard SNAP resource/asset test (7 CFR 273.8) is waived for all ' +
+      'households regardless of composition. This axiom encodes the waiver as a tautology: ' +
+      'the resource test always passes (true) so it does not constrain eligibility. ' +
+      'The prior resource limit of $2,750 (COMAR 07.02.02.11) no longer applies.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert true)',
+    statutoryCitation: 'COMAR 07.03.13.08; 7 CFR 273.2(j)',
+    effectiveDate: MD_FY2026,
+  },
+
+  // ── MARYLAND TANF / TEMPORARY CASH ASSISTANCE (md_tanf) ──────────────────
+  // Authority: COMAR 07.03.03 (Temporary Cash Assistance)
+  //            Md. Code, Human Services §§ 5-304, 5-314
+  {
+    id: 'fr_md_tanf_lifetime_limit',
+    tenantId: 'US',
+    jurisdictionCode: 'MD',
+    programCode: 'md_tanf',
+    ruleName: 'Maryland TCA — 60-Month Lifetime Limit (COMAR 07.03.03.17)',
+    description:
+      'Maryland Temporary Cash Assistance (TCA) countable months of TANF-funded cash ' +
+      'assistance must not exceed 60 months over a lifetime. Maryland mirrors the federal ' +
+      'ceiling and does not extend the clock with a state supplement. ' +
+      '45 CFR 264.0(b)(1) sets the federal floor.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      'COMAR 07.03.03.17; Md. Code, Human Services § 5-314; 45 CFR 264.0(b)(1)',
+    effectiveDate: MD_FY2026,
+  },
+  {
+    id: 'fr_md_tanf_income_185fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'MD',
+    programCode: 'md_tanf',
+    ruleName:
+      'Maryland TCA — Gross Income Screen (185% FPL; COMAR 07.03.03.09B)',
+    description:
+      'Maryland TCA initial eligibility categorical screen: gross monthly income must not ' +
+      'exceed 185% of the Federal Poverty Level before the need-standard computation in ' +
+      'COMAR 07.03.03.09D is applied. ' +
+      'Matches the registry adapter MarylandRulesEngine.calculateTANFEligibility() at ' +
+      'getMonthlyFPLPercent(size, 185) (COMAR 07.03.03, 185% FPL income test). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation:
+      'COMAR 07.03.03.09B; Md. Code, Human Services § 5-304; 45 CFR 260.30',
+    effectiveDate: MD_FY2026,
+  },
+
+  // ── MARYLAND MEDICAL ASSISTANCE / MEDICAID (md_medassist) ────────────────
+  // Authority: COMAR 10.09.24 (Medical Assistance — Eligibility)
+  //            Maryland adopted full ACA Medicaid expansion effective 2014.
+  {
+    id: 'fr_md_medassist_magi_138fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'MD',
+    programCode: 'md_medassist',
+    ruleName:
+      'Maryland Medical Assistance — MAGI Income Test (138% FPL; COMAR 10.09.24.06)',
+    description:
+      'Maryland Medical Assistance ACA expansion: Modified Adjusted Gross Income (MAGI) must ' +
+      'not exceed 138% of the Federal Poverty Level. The 5% income disregard (42 CFR 435.603(d)(3)) ' +
+      'is folded into the 138% threshold per CMS guidance. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation:
+      'COMAR 10.09.24.06; 42 CFR 435.603(d)(3); 45 CFR 155.305(b)(1)',
+    effectiveDate: MD_FY2026,
+  },
+
+  // ── MARYLAND OHEP / LIHEAP (md_ohep) ─────────────────────────────────────
+  // Authority: COMAR 07.01.10 (Office of Home Energy Programs)
+  //            Md. Code, Human Services § 5-514
+  //            42 U.S.C. § 8624(b)(2) — federal LIHEAP 60% SMI ceiling
+  //
+  // smiMonthlyCents is injected at runtime by DerivedAssertionProvider
+  // using the national CCDF CY2025 SMI table (no MD-specific table).
+  {
+    id: 'fr_md_ohep_income_60smi',
+    tenantId: 'US',
+    jurisdictionCode: 'MD',
+    programCode: 'md_ohep',
+    ruleName:
+      'Maryland OHEP — 60% State Median Income Test (COMAR 07.01.10.07)',
+    description:
+      'Maryland OHEP gross monthly income must not exceed 60% of the CY2025 State Median ' +
+      'Income (SMI) for the household size. ' +
+      'The Z3 integer cross-multiply pattern avoids floating-point arithmetic (ADR-006): ' +
+      '100 × grossIncomeCents ≤ 60 × smiMonthlyCents. ' +
+      'smiMonthlyCents is injected at runtime by DerivedAssertionProvider using the national ' +
+      'CCDF CY2025 table (SMI_CY2025_MONTHLY_DOLLARS).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 grossIncomeCents) (* 60 smiMonthlyCents)))',
+    statutoryCitation:
+      'COMAR 07.01.10.07; Md. Code, Human Services § 5-514; 42 U.S.C. § 8624(b)(2)',
+    effectiveDate: MD_FY2026,
+  },
+];

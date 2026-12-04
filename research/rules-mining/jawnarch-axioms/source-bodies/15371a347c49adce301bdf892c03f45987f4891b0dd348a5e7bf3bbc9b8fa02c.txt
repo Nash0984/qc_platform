@@ -1,0 +1,34 @@
+/**
+ * Shared prompt sanitization utilities.
+ *
+ * Extracted here so both gemini.service.ts and aiProvider.service.ts can
+ * import without creating a circular dependency.
+ */
+
+const MAX_PROMPT_LENGTH = 32_768;
+
+const PROMPT_INJECTION_PATTERNS: RegExp[] = [
+  /ignore\s+(all\s+)?previous\s+instructions?/gi,
+  /system\s*:\s*you\s+are\s+now/gi,
+  /\bforget\s+(everything|all\s+previous|your\s+instructions)\b/gi,
+  /\bjailbreak\b/gi,
+  /\bDAN\s+mode\b/gi,
+  /\bpretend\s+(you\s+are|to\s+be)\s+(an?\s+)?ai\s+without\s+(any\s+)?restrictions?\b/gi,
+  /\bact\s+as\s+(if\s+you\s+are\s+)?an?\s+unrestricted\b/gi,
+];
+
+/**
+ * Sanitize a prompt before sending to any LLM provider.
+ *
+ * Prevents null-byte injection, oversized prompts, and common prompt
+ * injection phrases (T024 #148 v10.2.0).
+ */
+export function sanitizePrompt(raw: string | null | undefined): string {
+  let safe = String(raw ?? '')
+    .replace(/\0/g, '')
+    .substring(0, MAX_PROMPT_LENGTH);
+  for (const pattern of PROMPT_INJECTION_PATTERNS) {
+    safe = safe.replace(pattern, '[CONTENT FILTERED]');
+  }
+  return safe;
+}

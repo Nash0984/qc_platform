@@ -1,0 +1,544 @@
+import { logger } from '../../../api/shared/logger.service';
+import type {
+  DocumentClassification,
+  VerificationSatisfaction,
+  ExtractedDocumentData,
+} from './types';
+import {
+  validateCategory,
+  validateSubType,
+  evaluateABAWDExemption,
+  evaluateVolunteerHours,
+  evaluateTrainingEnrollment,
+  evaluateZ3Assertion,
+  buildVerificationNotes,
+  getABAWDWorkRequirementRule,
+  getExemptionCitation,
+} from './validation';
+import { ABAWD_REQUIRED_WEEKLY_HOURS } from '../../../shared/abawdPolicyConstants';
+import { getTextProvider } from '../../../api/infrastructure/aiProvider.service';
+import {
+  ConfirmedTaxFieldsSchema,
+  type ConfirmedTaxFields,
+} from '../../../shared/types/taxDocumentFields';
+
+// Supported MIME types for the vision provider's analyzeImage method.
+const SUPPORTED_OCR_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+type SupportedOcrMimeType = (typeof SUPPORTED_OCR_MIME_TYPES)[number];
+
+function toOcrMimeType(m: string): SupportedOcrMimeType {
+  return (SUPPORTED_OCR_MIME_TYPES as readonly string[]).includes(m)
+    ? (m as SupportedOcrMimeType)
+    : 'application/pdf';
+}
+
+const DOCUMENT_CLASSIFICATION_PROMPT = `You are an expert document classifier for a government benefits verification system.
+
+Analyze this document image carefully. The document may be:
+- Photographed at an angle
+- Crinkled, folded, or damaged
+- Partially obscured
+- Handwritten or typed
+- A mix of printed and handwritten content
+- Low resolution or blurry
+
+FIRST, classify the document:
+
+1. CATEGORY (choose one):
+   - INCOME_VERIFICATION: Paystubs, W-2s, tax returns, award letters, employment records
+   - IDENTITY: Driver's license, state ID, birth certificate, social security card, passport
+   - RESIDENCE: Lease, rent receipts, utility bills with address, mortgage statements
+   - UTILITY_EXPENSE: Electric, gas, water, heating bills
+   - MEDICAL_EXPENSE: Medical bills, prescription receipts, insurance statements
+   - DEPENDENT_CARE: Daycare invoices, school tuition, childcare receipts
+   - RESOURCE_VERIFICATION: Bank statements, investment accounts, property records
+   - PROGRAM_CORRESPONDENCE: SNAP notices, Medicaid cards, SSI letters, benefit statements
+   - TAX_DOCUMENT: Tax returns, W-2s, 1099s, tax assessments
+   - WORK_EXEMPTION: Doctor's notes stating unfit to work, disability determination letters, pregnancy verification
+   - VOLUNTEER_SERVICE: Volunteer hour logs, community service records, organization letters confirming volunteer hours
+   - TRAINING_PROGRAM: Training enrollment letters, attendance records, certification of training participation
+   - DISABILITY_DOCUMENTATION: SSA disability award, physician disability statement, mental health professional assessment
+   - OTHER: Unrecognized document type
+
+2. SUBTYPE (be specific based on what you see)
+
+3. QUALITY ASSESSMENT:
+   - Is it handwritten? (true/false)
+   - Is it damaged/hard to read? (true/false)
+   - Quality score 0-100
+   - List specific quality issues
+
+4. EXTRACT all readable information relevant to benefits verification:
+   - For INCOME: Gross pay, net pay, pay frequency, employer name, dates, YTD totals, HOURS WORKED (critical for ABAWD work requirements)
+   - For IDENTITY: Name, date of birth, ID number, issue/expiry dates, photo description, issuing authority
+   - For UTILITY: Account holder, service address, amount due, service dates, account number
+   - For RESIDENCE: Tenant name, landlord name, address, monthly rent, lease dates, property type
+   - For BANK: Account holder, account type, ending balance, statement period, transactions if visible
+   - For WORK/EMPLOYMENT: Hours worked per pay period, hourly rate, job title, employment dates, work location
+   - For WORK_EXEMPTION: Doctor name, medical facility, diagnosis or condition, dates, work capability statement (e.g., "unable to work", "limited capacity")
+   - For VOLUNTEER_SERVICE: Organization name, hours per week, start/end dates, supervisor name, activities performed
+   - For TRAINING_PROGRAM: Program name, institution, enrollment status, hours per week, start/end dates, completion status
+   - For DISABILITY_DOCUMENTATION: SSA claim number, disability type, determination date, reviewing physician, expected duration
+   - For any handwritten content, transcribe it carefully
+
+5. PROGRAM RELEVANCE:
+   Based on document content, suggest which benefit programs this supports:
+   - SNAP (food assistance)
+   - MEDICAID (health coverage)
+   - TANF (cash assistance)
+   - LIHEAP (energy assistance)
+   - SSI (supplemental security income)
+   - LIHEAP/HEAT/EAP (heating/cooling assistance, varies by state)
+
+Return ONLY valid JSON:
+{
+  "category": "INCOME_VERIFICATION",
+  "subType": "PAYSTUB",
+  "isHandwritten": false,
+  "isDamaged": false,
+  "qualityScore": 85,
+  "qualityIssues": ["slight blur in corner"],
+  "confidence": 0.92,
+  "suggestedPrograms": ["SNAP", "MEDICAID"],
+  "extractedFields": {
+    "grossPay": 2450.00,
+    "netPay": 1876.50,
+    "payFrequency": "BIWEEKLY",
+    "employerName": "ABC Company",
+    "payPeriodStart": "2025-01-01",
+    "payPeriodEnd": "2025-01-14",
+    "ytdGross": 4900.00,
+    "hoursWorked": 80,
+    "hourlyRate": 15.00,
+    "hoursPerWeek": 40
+  },
+  "rawText": "Key text extracted from document...",
+  "handwrittenContent": null,
+  "verificationType": {
+    "satisfiesIncomeVerification": true,
+    "satisfiesEmploymentVerification": true,
+    "satisfiesABAWDWorkRequirement": true,
+    "satisfiesIdentity": false,
+    "satisfiesResidence": false,
+    "satisfiesAddressVerification": true,
+    "verificationNotes": "Paystub shows 80 hours biweekly (40 hrs/week), meets ABAWD 20 hr/week requirement"
+  }
+}`;
+
+export async function classifyAndExtractWithAI(
+  fileBuffer: Buffer,
+  mimeType: string,
+  targetProgram?: string,
+  jurisdiction: string = 'US',
+): Promise<ExtractedDocumentData> {
+  const base64Data = fileBuffer.toString('base64');
+
+  const text = await getTextProvider().analyzeImage(
+    base64Data,
+    DOCUMENT_CLASSIFICATION_PROMPT,
+    toOcrMimeType(mimeType),
+  );
+
+  if (!text) {
+    return createPlaceholderResult();
+  }
+
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+
+  if (!jsonMatch) {
+    return createPlaceholderResult();
+  }
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(jsonMatch[0]);
+  } catch {
+    return createPlaceholderResult();
+  }
+
+  const classification: DocumentClassification = {
+    category: validateCategory(parsed.category as string),
+    subType: validateSubType(parsed.subType as string),
+    confidence: (parsed.confidence as number) || 0.5,
+    isHandwritten: (parsed.isHandwritten as boolean) || false,
+    isDamaged: (parsed.isDamaged as boolean) || false,
+    qualityScore: (parsed.qualityScore as number) || 50,
+    qualityIssues: (parsed.qualityIssues as string[]) || [],
+    suggestedPrograms: (parsed.suggestedPrograms as string[]) || [],
+  };
+
+  // Keep raw AI output for verification functions (which access non-ConfirmedTaxFields
+  // keys such as hoursWorked, hoursPerWeek, serviceAddress, etc.)
+  const rawExtractedFields = (parsed.extractedFields || {}) as Record<
+    string,
+    unknown
+  >;
+
+  // Parse through the canonical schema to produce the typed confirmed-fields shape
+  // stored on ExtractedDocumentData. Unknown keys are intentionally stripped here.
+  const fieldsParseResult =
+    ConfirmedTaxFieldsSchema.safeParse(rawExtractedFields);
+  const extractedFields: ConfirmedTaxFields = fieldsParseResult.success
+    ? fieldsParseResult.data
+    : {};
+
+  const rulesEngineData = prepareForRulesEngine(
+    classification,
+    rawExtractedFields,
+    targetProgram,
+    jurisdiction,
+  );
+
+  const verificationType = await calculateVerificationSatisfaction(
+    classification,
+    rawExtractedFields,
+    parsed.verificationType as Partial<VerificationSatisfaction> | undefined,
+    jurisdiction,
+  );
+
+  return {
+    classification,
+    extractedFields,
+    rawText: (parsed.rawText as string) || '',
+    verificationReady:
+      classification.confidence >= 0.7 && classification.qualityScore >= 50,
+    verificationType,
+    rulesEngineData,
+  };
+}
+
+export function prepareForRulesEngine(
+  classification: DocumentClassification,
+  extractedFields: Record<string, unknown>,
+  targetProgram?: string,
+  jurisdiction: string = 'US',
+):
+  | {
+      program: string;
+      jurisdiction: string;
+      relevantFields: Record<string, unknown>;
+    }
+  | undefined {
+  const programs = targetProgram
+    ? [targetProgram]
+    : classification.suggestedPrograms;
+
+  if (programs.length === 0) return undefined;
+
+  const program = programs[0];
+  const relevantFields: Record<string, unknown> = {};
+
+  switch (classification.category) {
+    case 'INCOME_VERIFICATION':
+      if (extractedFields.grossPay) {
+        const payFrequency =
+          (extractedFields.payFrequency as string) || 'MONTHLY';
+        const monthlyMultipliers: Record<string, number> = {
+          WEEKLY: 4.33,
+          BIWEEKLY: 2.17,
+          SEMIMONTHLY: 2,
+          MONTHLY: 1,
+        };
+        const multiplier = monthlyMultipliers[payFrequency] || 1;
+        relevantFields.grossMonthlyIncome = Math.round(
+          (extractedFields.grossPay as number) * multiplier * 100,
+        );
+        relevantFields.earnedIncome = relevantFields.grossMonthlyIncome;
+        relevantFields.payFrequency = payFrequency;
+        relevantFields.employerName = extractedFields.employerName;
+
+        if (extractedFields.hoursPerWeek) {
+          relevantFields.workHoursPerWeek = extractedFields.hoursPerWeek;
+        } else if (extractedFields.hoursWorked) {
+          const hoursMultiplier =
+            payFrequency === 'WEEKLY'
+              ? 1
+              : payFrequency === 'BIWEEKLY'
+                ? 0.5
+                : payFrequency === 'MONTHLY'
+                  ? 0.25
+                  : 1;
+          relevantFields.workHoursPerWeek =
+            (extractedFields.hoursWorked as number) * hoursMultiplier;
+        }
+      }
+      break;
+
+    case 'UTILITY_EXPENSE':
+      if (extractedFields.amountDue || extractedFields.totalDue) {
+        relevantFields.utilityExpense = Math.round(
+          ((extractedFields.amountDue as number) ||
+            (extractedFields.totalDue as number)) * 100,
+        );
+        relevantFields.utilityProvider =
+          extractedFields.provider || extractedFields.companyName;
+        relevantFields.serviceAddress = extractedFields.serviceAddress;
+      }
+      break;
+
+    case 'RESIDENCE':
+      if (extractedFields.monthlyRent) {
+        relevantFields.shelterCosts = Math.round(
+          (extractedFields.monthlyRent as number) * 100,
+        );
+        relevantFields.address = extractedFields.address;
+      }
+      break;
+
+    case 'RESOURCE_VERIFICATION':
+      if (extractedFields.endingBalance !== undefined) {
+        relevantFields.assets = Math.round(
+          (extractedFields.endingBalance as number) * 100,
+        );
+        relevantFields.accountType = extractedFields.accountType;
+      }
+      break;
+
+    case 'MEDICAL_EXPENSE':
+      if (extractedFields.amount || extractedFields.totalDue) {
+        relevantFields.medicalExpenses = Math.round(
+          ((extractedFields.amount as number) ||
+            (extractedFields.totalDue as number)) * 100,
+        );
+      }
+      break;
+
+    case 'DEPENDENT_CARE':
+      if (extractedFields.amount || extractedFields.totalDue) {
+        relevantFields.dependentCareExpenses = Math.round(
+          ((extractedFields.amount as number) ||
+            (extractedFields.totalDue as number)) * 100,
+        );
+      }
+      break;
+  }
+
+  return {
+    program: mapToJurisdictionProgram(program, jurisdiction),
+    jurisdiction,
+    relevantFields,
+  };
+}
+
+export async function calculateVerificationSatisfaction(
+  classification: DocumentClassification,
+  extractedFields: Record<string, unknown>,
+  aiVerification: Partial<VerificationSatisfaction> | undefined,
+  jurisdiction: string,
+): Promise<VerificationSatisfaction> {
+  const abawdRule = await getABAWDWorkRequirementRule(
+    jurisdiction,
+  );
+
+  const hoursWorkedRaw = extractedFields.hoursWorked as number | undefined;
+  const hoursPerWeek =
+    (extractedFields.hoursPerWeek as number | undefined) ||
+    (hoursWorkedRaw && extractedFields.payFrequency === 'BIWEEKLY'
+      ? hoursWorkedRaw / 2
+      : null) ||
+    (hoursWorkedRaw && extractedFields.payFrequency === 'WEEKLY'
+      ? hoursWorkedRaw
+      : null) ||
+    (hoursWorkedRaw && extractedFields.payFrequency === 'MONTHLY'
+      ? hoursWorkedRaw / 4
+      : null);
+
+  const z3Data = {
+    hoursPerWeek: hoursPerWeek || 0,
+    isABAWD: true,
+    isInWorkProgram: false,
+    hasABAWDExemption: false,
+    isInTrainingProgram: classification.category === 'TRAINING_PROGRAM',
+  };
+
+  const z3Result = abawdRule
+    ? evaluateZ3Assertion(abawdRule.z3Logic, z3Data)
+    : false;
+  const hasValidHoursForABAWD =
+    z3Result ||
+    (hoursPerWeek !== null && hoursPerWeek >= ABAWD_REQUIRED_WEEKLY_HOURS);
+
+  const hasName = !!(
+    extractedFields.name ||
+    extractedFields.fullName ||
+    extractedFields.employeeName ||
+    extractedFields.tenantName
+  );
+  const hasAddress = !!(
+    extractedFields.address ||
+    extractedFields.serviceAddress ||
+    extractedFields.propertyAddress
+  );
+  const hasDateOfBirth = !!extractedFields.dateOfBirth;
+  const hasIdNumber = !!(
+    extractedFields.idNumber ||
+    extractedFields.licenseNumber ||
+    extractedFields.ssnLast4
+  );
+
+  const abawdExemptionResult = evaluateABAWDExemption(
+    classification,
+    extractedFields,
+  );
+  const volunteerHoursResult = evaluateVolunteerHours(
+    classification,
+    extractedFields,
+  );
+  const trainingResult = evaluateTrainingEnrollment(
+    classification,
+    extractedFields,
+  );
+
+  let exemptionCitationInfo: { citation: string; ruleId?: string } | null =
+    null;
+  if (abawdExemptionResult.isExempt && abawdExemptionResult.exemptionType) {
+    exemptionCitationInfo = await getExemptionCitation(
+      abawdExemptionResult.exemptionType,
+      jurisdiction,
+    );
+  }
+
+  const result: VerificationSatisfaction = {
+    satisfiesIncomeVerification:
+      classification.category === 'INCOME_VERIFICATION' &&
+      classification.confidence >= 0.7 &&
+      !!(extractedFields.grossPay || extractedFields.netPay),
+
+    satisfiesEmploymentVerification:
+      classification.category === 'INCOME_VERIFICATION' &&
+      !!extractedFields.employerName &&
+      classification.confidence >= 0.7,
+
+    satisfiesABAWDWorkRequirement:
+      hasValidHoursForABAWD ||
+      volunteerHoursResult.meetsRequirement ||
+      trainingResult.meetsRequirement ||
+      (aiVerification?.satisfiesABAWDWorkRequirement ?? false),
+
+    satisfiesABAWDExemption: abawdExemptionResult.isExempt,
+    abawdExemptionType: abawdExemptionResult.exemptionType,
+    abawdExemptionReason: abawdExemptionResult.exemptionReason,
+
+    satisfiesIdentity:
+      (classification.category === 'IDENTITY' &&
+        hasName &&
+        (hasDateOfBirth || hasIdNumber) &&
+        classification.confidence >= 0.7) ||
+      (aiVerification?.satisfiesIdentity ?? false),
+
+    satisfiesResidence:
+      (classification.category === 'RESIDENCE' &&
+        hasAddress &&
+        hasName &&
+        classification.confidence >= 0.7) ||
+      (aiVerification?.satisfiesResidence ?? false),
+
+    satisfiesAddressVerification:
+      hasAddress && hasName && classification.confidence >= 0.7,
+
+    satisfiesUtilityExpense:
+      classification.category === 'UTILITY_EXPENSE' &&
+      !!(extractedFields.amountDue || extractedFields.totalDue) &&
+      classification.confidence >= 0.7,
+
+    satisfiesMedicalExpense:
+      classification.category === 'MEDICAL_EXPENSE' &&
+      !!(extractedFields.amount || extractedFields.totalDue) &&
+      classification.confidence >= 0.7,
+
+    satisfiesDependentCare:
+      classification.category === 'DEPENDENT_CARE' &&
+      !!(extractedFields.amount || extractedFields.totalDue) &&
+      classification.confidence >= 0.7,
+
+    satisfiesResourceVerification:
+      classification.category === 'RESOURCE_VERIFICATION' &&
+      extractedFields.endingBalance !== undefined &&
+      classification.confidence >= 0.7,
+
+    satisfiesVolunteerHours: volunteerHoursResult.meetsRequirement,
+    satisfiesTrainingEnrollment: trainingResult.meetsRequirement,
+
+    verificationNotes: buildVerificationNotes(
+      classification,
+      extractedFields,
+      hoursPerWeek,
+      hasValidHoursForABAWD,
+      abawdExemptionResult,
+      volunteerHoursResult,
+      trainingResult,
+    ),
+
+    statutoryCitation:
+      abawdExemptionResult.isExempt && exemptionCitationInfo
+        ? exemptionCitationInfo.citation
+        : abawdRule?.statutoryCitation ||
+          (hasValidHoursForABAWD
+            ? '7 CFR § 273.24(a)(1) - ABAWD Work Requirement'
+            : undefined),
+
+    formalRuleId:
+      abawdExemptionResult.isExempt && exemptionCitationInfo?.ruleId
+        ? exemptionCitationInfo.ruleId
+        : abawdRule?.id || undefined,
+  };
+
+  logger.info('Document verification completed with formal rule', {
+    ruleUsed: abawdRule?.ruleName || 'fallback',
+    ruleId: abawdRule?.id || 'none',
+    citation: result.statutoryCitation,
+    z3Evaluated: !!abawdRule?.z3Logic,
+    meetsWorkRequirement: result.satisfiesABAWDWorkRequirement,
+    isExempt: result.satisfiesABAWDExemption,
+    exemptionType: result.abawdExemptionType,
+  });
+
+  return result;
+}
+
+function mapToJurisdictionProgram(
+  program: string,
+  jurisdiction: string,
+): string {
+  const programMap: Record<string, Record<string, string>> = {
+    SNAP: { MD: 'MD_SNAP', UT: 'UT_SNAP', default: 'SNAP' },
+    MEDICAID: { MD: 'MEDICAID', UT: 'UT_MEDICAID', default: 'MEDICAID' },
+    TANF: { MD: 'MD_TANF', UT: 'UT_TANF', default: 'TANF' },
+    LIHEAP: { MD: 'MD_LIHEAP', MI: 'MI_LIHEAP', default: 'LIHEAP' },
+    HEAT: { UT: 'UT_HEAT', default: 'HEAT' },
+    EAP: { IN: 'IN_EAP', default: 'EAP' },
+    SSI: { default: 'SSI' },
+    VITA_TAX: { MD: 'MD_VITA_TAX', default: 'VITA_TAX' },
+    TAX_CREDITS: { default: 'TAX_CREDITS' },
+    MD_VITA_TAX: { default: 'MD_VITA_TAX' },
+    MD_SNAP: { default: 'MD_SNAP' },
+    MD_LIHEAP: { default: 'MD_LIHEAP' },
+    MD_TANF: { default: 'MD_TANF' },
+  };
+
+  const mapping = programMap[program] || { default: program };
+  return mapping[jurisdiction] || mapping['default'] || program;
+}
+
+export function createPlaceholderResult(): ExtractedDocumentData {
+  return {
+    classification: {
+      category: 'OTHER',
+      subType: 'UNKNOWN',
+      confidence: 0,
+      isHandwritten: false,
+      isDamaged: false,
+      qualityScore: 0,
+      qualityIssues: ['Unable to process document'],
+      suggestedPrograms: [],
+    },
+    extractedFields: {},
+    rawText: '',
+    verificationReady: false,
+  };
+}

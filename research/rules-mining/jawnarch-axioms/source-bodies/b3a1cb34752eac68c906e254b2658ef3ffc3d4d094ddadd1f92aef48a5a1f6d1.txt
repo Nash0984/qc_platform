@@ -1,0 +1,236 @@
+import { researchPatternsStorage } from '../../api/infrastructure/storage/researchPatterns.storage';
+import type { WizardFlowConfig, InsertWizardFlowConfig } from '../determinations/schema/workflowPatterns.schema';
+
+export interface FlowStep {
+  name: string;
+  nextScreens?: Array<{ name: string; condition?: string }> | null;
+  subflow?: string;
+  onPostAction?: string;
+  beforeDisplayAction?: string;
+  beforeSaveAction?: string;
+  afterSaveAction?: string;
+  crossFieldValidation?: string;
+  requiredFields?: string[];
+  optionalFields?: string[];
+  helpTextKey?: string;
+  regulatoryRef?: string;
+}
+
+export interface FlowGraph {
+  [stepName: string]: FlowStep;
+}
+
+export interface SubflowConfig {
+  entryScreen: string;
+  iterationStartScreen: string;
+  reviewScreen: string;
+  deleteConfirmationScreen: string;
+  maxIterations?: number;
+}
+
+export interface ResolvedStep {
+  name: string;
+  isRequired: boolean;
+  helpTextKey?: string;
+  regulatoryRef?: string;
+  subflow?: string;
+}
+
+class WizardFlowConfigService {
+  async resolveFlow(
+    programType: string,
+    jurisdictionCode?: string,
+    tenantId?: string,
+    flowType: string = 'full',
+  ): Promise<WizardFlowConfig | null> {
+    return researchPatternsStorage.getWizardFlowConfig(
+      programType,
+      jurisdictionCode,
+      tenantId,
+      flowType,
+    );
+  }
+
+  async getNextSteps(
+    config: WizardFlowConfig,
+    currentStep: string,
+    formState: Record<string, unknown>,
+  ): Promise<string[]> {
+    const flowGraph = config.flowGraph as FlowGraph;
+    const step = flowGraph[currentStep];
+    if (!step?.nextScreens) return [];
+
+    const validNext: string[] = [];
+    for (const next of step.nextScreens) {
+      if (!next.condition) {
+        validNext.push(next.name);
+      } else if (this.evaluateCondition(next.condition, formState)) {
+        validNext.push(next.name);
+      }
+    }
+    return validNext;
+  }
+
+  async resolveNextStep(
+    config: WizardFlowConfig,
+    currentStep: string,
+    formState: Record<string, unknown>,
+  ): Promise<string | null> {
+    const nextSteps = await this.getNextSteps(config, currentStep, formState);
+    return nextSteps[0] || null;
+  }
+
+  async resolvePreviousStep(
+    config: WizardFlowConfig,
+    currentStep: string,
+    navigationHistory: string[],
+  ): Promise<string | null> {
+    const idx = navigationHistory.lastIndexOf(currentStep);
+    if (idx > 0) return navigationHistory[idx - 1];
+    return null;
+  }
+
+  validateTransition(
+    config: WizardFlowConfig,
+    fromStep: string,
+    toStep: string,
+    formState: Record<string, unknown>,
+  ): { valid: boolean; reason?: string } {
+    const flowGraph = config.flowGraph as FlowGraph;
+    const step = flowGraph[fromStep];
+    if (!step)
+      return {
+        valid: false,
+        reason: `Step '${fromStep}' not found in flow graph`,
+      };
+    if (!step.nextScreens)
+      return { valid: false, reason: `Step '${fromStep}' has no next screens` };
+
+    const canReach = step.nextScreens.some((ns) => {
+      if (ns.name !== toStep) return false;
+      if (!ns.condition) return true;
+      return this.evaluateCondition(ns.condition, formState);
+    });
+
+    return canReach
+      ? { valid: true }
+      : {
+          valid: false,
+          reason: `Cannot transition from '${fromStep}' to '${toStep}' with current form state`,
+        };
+  }
+
+  getLinearStepOrder(config: WizardFlowConfig): ResolvedStep[] {
+    const flowGraph = config.flowGraph as FlowGraph;
+    const landmarks = config.landmarks as {
+      firstScreen: string;
+      afterSubmitPages?: string[];
+    } | null;
+    const visited = new Set<string>();
+    const order: ResolvedStep[] = [];
+
+    const firstScreen = landmarks?.firstScreen || Object.keys(flowGraph)[0];
+    if (!firstScreen) return order;
+
+    const walk = (stepName: string) => {
+      if (visited.has(stepName)) return;
+      visited.add(stepName);
+      const step = flowGraph[stepName];
+      if (!step) return;
+      order.push({
+        name: stepName,
+        isRequired: !!(step.requiredFields && step.requiredFields.length > 0),
+        helpTextKey: step.helpTextKey,
+        regulatoryRef: step.regulatoryRef,
+        subflow: step.subflow,
+      });
+      if (step.nextScreens) {
+        const unconditional = step.nextScreens.find((ns) => !ns.condition);
+        if (unconditional) walk(unconditional.name);
+      }
+    };
+    walk(firstScreen);
+    return order;
+  }
+
+  getSubflowConfig(
+    config: WizardFlowConfig,
+    subflowName: string,
+  ): SubflowConfig | null {
+    const subflows = config.subflows as Record<string, SubflowConfig> | null;
+    return subflows?.[subflowName] || null;
+  }
+
+  async listConfigs(
+    programType?: string,
+    jurisdictionCode?: string,
+  ): Promise<WizardFlowConfig[]> {
+    return researchPatternsStorage.listActiveWizardFlowConfigs(
+      programType,
+      jurisdictionCode,
+    );
+  }
+
+  async createConfig(data: InsertWizardFlowConfig): Promise<WizardFlowConfig> {
+    return researchPatternsStorage.createWizardFlowConfig(data);
+  }
+
+  async updateConfig(
+    id: number,
+    changes: Partial<InsertWizardFlowConfig>,
+  ): Promise<WizardFlowConfig | null> {
+    return researchPatternsStorage.updateWizardFlowConfig(id, changes);
+  }
+
+  async getVersionHistory(
+    name: string,
+    programType: string,
+    jurisdictionCode?: string,
+  ): Promise<WizardFlowConfig[]> {
+    return researchPatternsStorage.getWizardFlowConfigVersionHistory(
+      name,
+      programType,
+      jurisdictionCode,
+    );
+  }
+
+  private evaluateCondition(
+    condition: string,
+    formState: Record<string, unknown>,
+  ): boolean {
+    try {
+      const parts = condition.split(/\s*(==|!=|>=|<=|>|<)\s*/);
+      if (parts.length !== 3) return !!formState[condition];
+      const [field, op, value] = parts;
+      const fieldValue = formState[field];
+      const compareValue =
+        value === 'true'
+          ? true
+          : value === 'false'
+            ? false
+            : isNaN(Number(value))
+              ? value
+              : Number(value);
+      switch (op) {
+        case '==':
+          return fieldValue == compareValue;
+        case '!=':
+          return fieldValue != compareValue;
+        case '>=':
+          return Number(fieldValue) >= Number(compareValue);
+        case '<=':
+          return Number(fieldValue) <= Number(compareValue);
+        case '>':
+          return Number(fieldValue) > Number(compareValue);
+        case '<':
+          return Number(fieldValue) < Number(compareValue);
+        default:
+          return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+}
+
+export const wizardFlowConfigService = new WizardFlowConfigService();

@@ -1,0 +1,83 @@
+export interface EligibilityDeterminedEvent {
+  type: 'ELIGIBILITY_DETERMINED';
+  caseId: string;
+  traceId: string;
+  programCode: string;
+  householdId: string;
+  determination: 'eligible' | 'ineligible' | 'pending_hitl';
+  determinedAt: Date;
+  tenantId: string;
+}
+
+export interface DeterminationNoticeRequiredEvent {
+  type: 'DETERMINATION_NOTICE_REQUIRED';
+  caseId: string;
+  householdId: string;
+  noticeType: 'approval' | 'denial' | 'fair_hearing' | 'work_requirement';
+  programCode: string;
+  determinationId: string;
+  traceId: string;
+  tenantId: string;
+  dueProcessDeadline: Date;
+}
+
+export interface DocumentVerifiedEvent {
+  type: 'DOCUMENT_VERIFIED';
+  documentId: string;
+  caseId: string;
+  programCode: string;
+  verificationResult: 'passed' | 'failed' | 'flagged';
+}
+
+/**
+ * Emitted after a notice is successfully dispatched (print, email, or portal).
+ * Starts the 10-day aid-paid-pending appeal clock per 7 CFR § 273.15.
+ * Published by: noticeGeneration.service.ts::deliverNotice()
+ * Consumed by: noticeIssuedHandler.ts (writes adverseActionNotices anchor row)
+ */
+import type { ProgramCode } from '../../../shared/schema/programs';
+
+export interface NoticeIssuedEvent {
+  type: 'NOTICE_ISSUED';
+  caseId: string;
+  noticeId: string;
+  noticeType: string;
+  programCode: ProgramCode;
+  deliveryChannel: string;
+  mailedAt: Date;
+  appealDeadlineAt: Date;
+}
+
+/**
+ * Emitted by UnifiedIngestionService after a payload from an external source
+ * (state legacy adapter, FDSH, PARIS, NDNH, TWN, file import) is successfully
+ * normalised and written to the audit ledger.
+ *
+ * CMS MARS-E 2.2 SA-9 / NIST 800-53 SI-12:
+ * Downstream consumers (eligibility engine, QC risk gate, ML pipeline) may
+ * subscribe to this event to trigger re-evaluation without polling.
+ *
+ * `normalizedData` carries the full canonical-field, cents-converted record so
+ * subscribers (eligibility engine, QC risk gate, ML pipeline) can act on the
+ * payload immediately without re-fetching.  `recordId` is the correlation key
+ * for the matching audit_logs row (action=EXTERNAL_DATA_INGESTED).
+ *
+ * Published by: UnifiedIngestionService.ingest()
+ */
+export interface ExternalDataIngestedEvent {
+  type: 'EXTERNAL_DATA_INGESTED';
+  recordId: string;
+  source: string;
+  normalizedFieldCount: number;
+  monetaryFieldsConverted: number;
+  canonicalFieldsRemapped: number;
+  normalizedData: Record<string, unknown>;
+  ingestedAt: Date;
+}
+
+export type DomainEvent =
+  | EligibilityDeterminedEvent
+  | DeterminationNoticeRequiredEvent
+  | DocumentVerifiedEvent
+  | NoticeIssuedEvent
+  | ExternalDataIngestedEvent;

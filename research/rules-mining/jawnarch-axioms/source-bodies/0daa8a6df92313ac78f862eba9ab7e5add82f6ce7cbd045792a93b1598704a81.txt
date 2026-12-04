@@ -1,0 +1,111 @@
+/**
+ * New York SWICA Adapter — NY Department of Labor (NYDOL)
+ *
+ * STUB MODE (default — NY_SWICA_API_KEY not set):
+ *   Returns synthetic wage records; SSN is NOT transmitted.
+ *
+ * LIVE MODE (NY_SWICA_API_KEY set):
+ *   Queries the NYDOL Unemployment Insurance wage-record web service
+ *   (REST/JSON) which holds quarterly employer wage reports filed under
+ *   NY Labor Law § 537. Live access requires a signed SVES/SWICA MOU.
+ *
+ * Reference: 7 CFR 273.24(b)(2); NY Labor Law § 537
+ */
+
+import { logger } from '../../../../api/shared/logger.service';
+import { getEnv } from '../../../../api/infrastructure/envConfig.service';
+import type {
+  SwicaAdapter,
+  WageRecord,
+  QuarterRange,
+} from '../swica.interface';
+
+const LOG_TAG = '[NySwicaAdapter]';
+
+class NewYorkSwicaAdapter implements SwicaAdapter {
+  readonly jurisdictionCode = 'NY';
+
+  async lookupWageRecord(
+    ssn: string,
+    jurisdictionCode: string,
+    quarterRange: QuarterRange,
+  ): Promise<WageRecord[]> {
+    const env = getEnv();
+    const apiKey = env.NY_SWICA_API_KEY;
+    const apiUrl = env.NY_SWICA_API_URL ?? 'https://apis.labor.ny.gov/swica/v1';
+
+    if (!apiKey) {
+      logger.warn(
+        `${LOG_TAG} STUB — NY DOL SWICA live integration not configured. ` +
+          `Set NY_SWICA_API_KEY to enable live cross-match.`,
+        { jurisdictionCode, quarterRange, stubMode: true },
+      );
+
+      return [
+        {
+          jurisdictionCode: 'NY',
+          employerName: 'New York-Presbyterian Hospital',
+          employerFein: '13-STUB001',
+          quarterYear: quarterRange.startQuarter,
+          wagesEarned: 4_800.0,
+          hoursWorked: 364,
+          stub: true,
+        },
+        {
+          jurisdictionCode: 'NY',
+          employerName: 'Walmart Stores Inc',
+          employerFein: '13-STUB002',
+          quarterYear: quarterRange.endQuarter,
+          wagesEarned: 2_925.0,
+          hoursWorked: 234,
+          stub: true,
+        },
+      ];
+    }
+
+    logger.info(`${LOG_TAG} Querying NY DOL SWICA wage-record API`, {
+      jurisdictionCode,
+      quarterRange,
+    });
+
+    const response = await fetch(`${apiUrl}/wages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ssn, jurisdictionCode, quarterRange }),
+    });
+
+    if (!response.ok) {
+      logger.error(`${LOG_TAG} NY DOL SWICA wage lookup failed`, {
+        status: response.status,
+        jurisdictionCode,
+        quarterRange,
+      });
+      throw new Error(`NY SWICA lookup failed: HTTP ${response.status}`);
+    }
+
+    const data = (await response.json()) as {
+      wageRecords?: Array<{
+        employerName: string;
+        employerFein?: string;
+        quarterYear: string;
+        wagesEarned: number;
+        hoursWorked?: number;
+      }>;
+    };
+
+    return (data.wageRecords ?? []).map((r) => ({
+      jurisdictionCode: 'NY',
+      employerName: r.employerName,
+      employerFein: r.employerFein,
+      quarterYear: r.quarterYear,
+      wagesEarned: r.wagesEarned,
+      hoursWorked: r.hoursWorked,
+      stub: false,
+    }));
+  }
+}
+
+export const nySwicaAdapter: SwicaAdapter = new NewYorkSwicaAdapter();

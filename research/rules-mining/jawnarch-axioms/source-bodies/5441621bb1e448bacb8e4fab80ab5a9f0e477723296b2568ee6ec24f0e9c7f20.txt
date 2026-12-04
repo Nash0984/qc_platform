@@ -1,0 +1,192 @@
+/**
+ * Seed: lapse_risk_demo
+ *
+ * Creates 3 realistic approved cases expiring within the next 14 days, each
+ * assigned to eligibility_worker.md, with high churn-risk scores in churn_tracking so the
+ * "Clients at Risk of Lapse" panel is visible in the eligibility worker dashboard during
+ * development and demo runs.
+ *
+ * Design decisions:
+ *   - Re-uses existing households that have a head-of-household member
+ *     (created by seedHouseholdProfiles) so we don't create orphaned FK rows.
+ *   - Falls back to raw SQL INSERT for the cases + churn_tracking rows to keep
+ *     the seed isolated from Drizzle enum import cycles in the seed runner.
+ *   - Idempotent: ON CONFLICT (id) DO UPDATE SET all non-key columns on both cases and churn_tracking tables.
+ *   - Must run AFTER seedJurisdictionTenants (which creates eligibility_worker.md)
+ *     and AFTER seedHouseholdProfiles.
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+interface SeedCase {
+  program: string;
+  daysUntilExpiry: number;
+  churnRisk: number;
+  riskFactors: string[];
+}
+
+const DEMO_CASES: SeedCase[] = [
+  {
+    program: 'snap',
+    daysUntilExpiry: 5,
+    churnRisk: 0.87,
+    riskFactors: [
+      'missed_recertification_reminder',
+      'high_income_volatility',
+      'prior_lapse_history',
+    ],
+  },
+  {
+    program: 'medicaid',
+    daysUntilExpiry: 9,
+    churnRisk: 0.73,
+    riskFactors: ['address_change_pending', 'sms_nudge_no_response'],
+  },
+  {
+    program: 'tanf',
+    daysUntilExpiry: 12,
+    churnRisk: 0.64,
+    riskFactors: ['employment_status_change', 'language_barrier_spanish'],
+  },
+];
+
+export async function seedLapseRiskDemo(): Promise<void> {
+  const db = getDb();
+
+  // --- 1. Resolve eligibility_worker.md user ID ---
+  const workerResult = await db.execute(sql`
+    SELECT id FROM users WHERE username = 'eligibility_worker.md' LIMIT 1
+  `);
+  const workerRow = workerResult.rows[0] as { id: string } | undefined;
+  if (!workerRow) {
+    logger.warn(
+      '[seedLapseRiskDemo] eligibility_worker.md not found — skipping',
+    );
+    return;
+  }
+  const workerId = workerRow.id;
+
+  // --- 2. Find existing households with a head-of-household member ---
+  // We reuse existing households seeded by seedHouseholdProfiles to avoid
+  // creating partial households without the required householdProfileId FK on
+  // householdMembers (that table requires a householdProfiles row).
+  const householdResult = await db.execute(sql`
+    SELECT DISTINCT hm.household_id
+    FROM household_members hm
+    WHERE hm.household_id IS NOT NULL
+      AND hm.is_head_of_household = TRUE
+    ORDER BY hm.household_id
+    LIMIT 3
+  `);
+
+  if (householdResult.rows.length === 0) {
+    logger.warn(
+      '[seedLapseRiskDemo] No households with head-of-household found — skipping (run seedHouseholdProfiles first)',
+    );
+    return;
+  }
+
+  const householdIds = (householdResult.rows as { household_id: number }[]).map(
+    (r) => r.household_id,
+  );
+
+  // Pad to 3 entries with the first household if fewer were found
+  while (householdIds.length < DEMO_CASES.length) {
+    householdIds.push(householdIds[0]);
+  }
+
+  // --- 3. Resolve tenant_id — use the federal tenant
+  //        since eligibility_worker.md belongs to the federal tenant.
+  const FEDERAL_TENANT_ID = 'us';
+  const tenantResult = await db.execute(sql`
+    SELECT id FROM tenants WHERE id = ${FEDERAL_TENANT_ID} LIMIT 1
+  `);
+  const tenantRow = tenantResult.rows[0] as { id: string } | undefined;
+  const tenantId = tenantRow?.id ?? null;
+
+  let inserted = 0;
+  let skipped = 0;
+
+  for (let i = 0; i < DEMO_CASES.length; i++) {
+    const demoCase = DEMO_CASES[i];
+    const householdId = householdIds[i];
+    const expirationDate = new Date();
+    expirationDate.setDate(expirationDate.getDate() + demoCase.daysUntilExpiry);
+
+    // --- 3a. Insert approved case assigned to eligibility_worker.md ---
+    const caseResult = await db.execute(sql`
+      INSERT INTO cases (
+        household_id,
+        program,
+        status,
+        assigned_eligibility_worker_id,
+        expiration_date,
+        tenant_id
+      )
+      VALUES (
+        ${householdId},
+        ${demoCase.program},
+        'approved',
+        ${workerId},
+        ${expirationDate.toISOString()},
+        ${tenantId}
+      )
+      ON CONFLICT (id) DO UPDATE SET
+    household_id          = EXCLUDED.household_id,
+    program               = EXCLUDED.program,
+    status                = EXCLUDED.status,
+    assigned_eligibility_worker_id = EXCLUDED.assigned_eligibility_worker_id,
+    expiration_date       = EXCLUDED.expiration_date,
+    tenant_id             = EXCLUDED.tenant_id
+      RETURNING id
+    `);
+
+    if (caseResult.rows.length === 0) {
+      skipped++;
+      continue;
+    }
+    inserted++;
+
+    // --- 3b. Insert churn_tracking row for this household + program ---
+    await db.execute(sql`
+      INSERT INTO churn_tracking (
+        household_id,
+        program,
+        churn_risk,
+        risk_factors,
+        interventions,
+        next_renewal_date,
+        status,
+        sms_nudge_sent,
+        tenant_id
+      )
+      VALUES (
+        ${householdId},
+        ${demoCase.program},
+        ${demoCase.churnRisk},
+        ${JSON.stringify(demoCase.riskFactors)},
+        ${JSON.stringify([])},
+        ${expirationDate.toISOString()},
+        'active',
+        FALSE,
+        ${tenantId}
+      )
+      ON CONFLICT (id) DO UPDATE SET
+    household_id      = EXCLUDED.household_id,
+    program           = EXCLUDED.program,
+    churn_risk        = EXCLUDED.churn_risk,
+    risk_factors      = EXCLUDED.risk_factors,
+    interventions     = EXCLUDED.interventions,
+    next_renewal_date = EXCLUDED.next_renewal_date,
+    status            = EXCLUDED.status,
+    sms_nudge_sent    = EXCLUDED.sms_nudge_sent,
+    tenant_id         = EXCLUDED.tenant_id
+    `);
+  }
+
+  logger.info(
+    `[seedLapseRiskDemo] Done — ${inserted} cases inserted, ${skipped} already existed`,
+  );
+}

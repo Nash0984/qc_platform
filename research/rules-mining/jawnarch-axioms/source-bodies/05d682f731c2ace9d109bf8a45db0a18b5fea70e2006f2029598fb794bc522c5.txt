@@ -1,0 +1,24 @@
+import type { StateAxiomSeed } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const GA_WA_CO_NJ_DE_MA_NC_TN_AZ_NC_TANF_VARIANT_2_RULES: StateAxiomSeed[] =
+  [
+    {
+      id: 'fr_nc_tanf_income_gross',
+      tenantId: 'us',
+      jurisdictionCode: 'nc',
+      programCode: 'nc_tanf',
+      ruleName:
+        'North Carolina Work First — Gross Income Test Against Payment Standard (10A NCAC 71W)',
+      description:
+        'North Carolina Work First gross monthly income must not exceed the maximum allotment ' +
+        'for the household size, stored in tanf_income_limits (jurisdictionCode=NC). ' +
+        'Source: NCDHHS Work First Maximum Allotment table (ncdhhs.gov). Income limit ≈ 49% FPL. ' +
+        'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+      eligibilityDomain: 'income',
+      ruleType: 'eligibility_test',
+      z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+      statutoryCitation: '10A NCAC 71W .0501; NCGS § 108A-27; 45 CFR 260.30',
+      effectiveDate: FY2026,
+    },
+  ];

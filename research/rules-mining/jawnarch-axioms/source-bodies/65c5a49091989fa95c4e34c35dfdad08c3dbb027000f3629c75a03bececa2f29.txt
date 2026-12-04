@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { createServer, type Server } from 'node:http';
+import { after, before, mock, test } from 'node:test';
+import express, { type Request, type RequestHandler } from 'express';
+import { benefitPrograms } from '../../programs/catalog/benefitPrograms.schema';
+import { createDisposableCatalog } from '../../programs/catalog/fixtures/disposableCatalog';
+
+let fixture: Awaited<ReturnType<typeof createDisposableCatalog>>;
+let server: Server;
+let baseUrl: string;
+let resolutions = 0;
+
+// Only infrastructure outside the public read flow is replaced. Catalog
+// queries execute through the real repository and Drizzle on PostgreSQL.
+mock.module('../infrastructure/database', {
+  namedExports: { getDb: () => { resolutions++; return fixture.database; } },
+});
+mock.module('../middleware/errorHandler', {
+  namedExports: {
+    asyncHandler: (handler: RequestHandler) => (
+      req: Parameters<RequestHandler>[0],
+      res: Parameters<RequestHandler>[1],
+      next: Parameters<RequestHandler>[2],
+    ) => Promise.resolve(handler(req, res, next)).catch(next),
+  },
+});
+mock.module('../shared/logger.service', {
+  namedExports: { createLogger: () => ({ error: () => undefined, info: () => undefined }) },
+});
+mock.module('../../compliance/audit/auditLog.service', {
+  namedExports: { auditLogService: { log: () => { throw new Error('No audit write in a public catalog read'); } } },
+});
+mock.module('../infrastructure/adminConfig.service', {
+  namedExports: { adminConfigService: { updateProgramDisplayConfig: () => { throw new Error('No mutation in a public catalog read'); } } },
+});
+mock.module('../middleware/auth', {
+  namedExports: {
+    // These tests are not authentication proof. Any invocation is an error.
+    requireAuth: () => { throw new Error('Unexpected protected route in public read tests'); },
+    requireRole: () => () => { throw new Error('Unexpected role check in public read tests'); },
+  },
+});
+
+before(async () => {
+  fixture = await createDisposableCatalog();
+  await fixture.seedDatabase.insert(benefitPrograms).values([
+    { tenantId: 'us', code: 'FEDERAL', name: 'A Federal', jurisdiction: 'us',
+      referenceSourceUrl: 'https://example.org/federal' },
+    { tenantId: 'agency-a', code: 'A_LOCAL', name: 'B Local', jurisdiction: 'pa',
+      description: 'Literal 50% benefit', referenceSourceUrl: 'https://example.org/a',
+      ctaHref: '/apply/a', portalUrl: 'https://example.org/apply' },
+    { tenantId: 'agency-b', code: 'B_LOCAL', name: 'C Local', jurisdiction: 'pa' },
+    { tenantId: 'agency-c', code: 'C_LOCAL', name: 'D Local', jurisdiction: 'ut' },
+    { tenantId: 'agency-a', code: 'INACTIVE', name: 'E Inactive', jurisdiction: 'pa', isActive: false },
+  ]);
+  const { default: router } = await import('./benefitPrograms.routes');
+  const app = express();
+  app.use((req, _res, next) => {
+    // Synthetic *resolved entry* context, not a simulated authenticated session.
+    // Browser input cannot create this context in the real application.
+    const tenantId = req.get('X-Test-Resolved-Entry');
+    if (tenantId === 'agency-a' || tenantId === 'agency-b') {
+      req.tenant = { tenant: { id: tenantId, jurisdictionCode: 'PA' } } as Request['tenant'];
+    }
+    next();
+  });
+  app.use('/api/benefit-programs', router);
+  server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  baseUrl = `http://127.0.0.1:${address.port}/api/benefit-programs`;
+});
+after(async () => {
+  if (server) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  await fixture?.close();
+  mock.restoreAll();
+});
+
+test('public search honors anonymous jurisdiction and tenant scope takes precedence over a conflicting jurisdiction', async () => {
+  const anonymous = await fetch(`${baseUrl}/search?jurisdiction=pa`);
+  assert.equal(anonymous.status, 200);
+  assert.equal(anonymous.headers.get('cache-control'), 'public, max-age=120');
+  const publicBody = await anonymous.json();
+  assert.deepEqual(publicBody.results.map((p: { code: string }) => p.code), ['A_LOCAL', 'B_LOCAL']);
+  assert.equal(publicBody.tenantScoped, false);
+  for (const [tenantId, expected] of [
+    ['agency-a', ['FEDERAL', 'A_LOCAL']],
+    ['agency-b', ['FEDERAL', 'B_LOCAL']],
+  ] as const) {
+    const scoped = await fetch(`${baseUrl}/search?jurisdiction=ut`, {
+      headers: { 'X-Test-Resolved-Entry': tenantId },
+    });
+    assert.equal(scoped.status, 200);
+    assert.equal(scoped.headers.get('cache-control'), 'no-store');
+    const body = await scoped.json();
+    assert.deepEqual(body.results.map((p: { code: string }) => p.code), expected);
+    assert.equal(body.tenantScoped, true);
+    assert.equal(body.total, 2);
+  }
+});
+
+test('public config uses the actual reference source URL, preserves response shape and does not leak a same-jurisdiction tenant', async () => {
+  const response = await fetch(`${baseUrl}/config?jurisdiction=ut`, {
+    headers: { 'X-Test-Resolved-Entry': 'agency-a' },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const programs = await response.json();
+  assert.deepEqual(programs.map((p: { code: string }) => p.code), ['FEDERAL', 'A_LOCAL']);
+  assert.equal(programs[1].programUrl, 'https://example.org/a');
+  assert.deepEqual(Object.keys(programs[1]).sort(), [
+    'category', 'code', 'colorClass', 'description', 'displayName', 'iconKey',
+    'jurisdiction', 'programUrl', 'regulation', 'shortName',
+  ]);
+  const jurisdiction = await fetch(`${baseUrl}/config?jurisdiction=pa`);
+  assert.equal(jurisdiction.headers.get('cache-control'), 'no-store');
+  assert.deepEqual((await jurisdiction.json()).map((p: { code: string }) => p.code), ['A_LOCAL', 'B_LOCAL']);
+  const unscoped = await fetch(`${baseUrl}/config`);
+  assert.equal(unscoped.headers.get('cache-control'), 'public, max-age=600');
+  assert.deepEqual((await unscoped.json()).map((p: { code: string }) => p.code),
+    ['FEDERAL', 'A_LOCAL', 'B_LOCAL', 'C_LOCAL']);
+});
+
+test('search passes literal text and limits into SQL without allowing them to override tenant scope', async () => {
+  const response = await fetch(`${baseUrl}/search?q=50%25&limit=1`, {
+    headers: { 'X-Test-Resolved-Entry': 'agency-a' },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).results.map((p: { code: string }) => p.code), ['A_LOCAL']);
+  const otherTenant = await fetch(`${baseUrl}/search?q=50%25`, {
+    headers: { 'X-Test-Resolved-Entry': 'agency-b' },
+  });
+  assert.deepEqual((await otherTenant.json()).results, []);
+});
+
+test('invalid public query parameters fail before a database read rather than silently returning the full catalog', async () => {
+  for (const path of [
+    '/search?limit=0', '/search?limit=51', '/search?limit=1.5',
+    '/search?jurisdiction=unknown', '/config?jurisdiction=unknown',
+    '/config?jurisdiction=pa&jurisdiction=ut',
+  ]) {
+    const countBefore = resolutions;
+    const response = await fetch(`${baseUrl}${path}`);
+    assert.equal(response.status, 400, path);
+    assert.equal(resolutions, countBefore, path);
+  }
+});
+
+test('public apply-info uses the repository active filter and returns only its existing public fields', async () => {
+  const response = await fetch(`${baseUrl}/a_local/apply-info`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
+  assert.deepEqual(await response.json(), {
+    success: true, name: 'B Local', ctaHref: '/apply/a', portalUrl: 'https://example.org/apply',
+  });
+  for (const code of ['INACTIVE', 'MISSING']) {
+    assert.equal((await fetch(`${baseUrl}/${code}/apply-info`)).status, 404);
+  }
+  assert.equal((await fetch(`${baseUrl}/bad.code/apply-info`)).status, 400);
+});
+
+test('actual jurisdiction-profile repository consumer returns typed catalog records including federal programs', async () => {
+  const { getStateBenefitPrograms } = await import('../../jurisdictions/registry/jurisdictionProfile.repository');
+  const programs = await getStateBenefitPrograms('PA');
+  assert.deepEqual(programs.map((program) => program.code), ['A_LOCAL', 'B_LOCAL', 'FEDERAL']);
+  assert.equal(programs[0].referenceSourceUrl, 'https://example.org/a');
+  assert.equal(programs[0].ctaHref, '/apply/a');
+  assert.equal(programs[0].tenantId, 'agency-a');
+  assert.equal('tenant_id' in programs[0], false);
+});

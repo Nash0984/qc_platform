@@ -1,0 +1,338 @@
+// @control(IRS-1075/9.3.16.6): Verifies encrypted PII column completeness per IRS Pub 1075 storage-protection requirements
+/**
+ * encryptedPiiNullCheck.service.ts
+ *
+ * Queries the four PII-bearing tables whose backfill scripts have been removed
+ * and returns a count of UNEXPECTED NULL rows for every encrypted companion
+ * column and blind-index column.  "Unexpected" means the column is NULL in a
+ * row where the encrypted value is required — i.e., where a corresponding
+ * source field exists or the row's filing/profile status indicates the data
+ * should be present.
+ *
+ * Each column carries its own eligibility predicate so that legitimately
+ * nullable rows (single-filer spouse columns, profiles without a spouse name,
+ * etc.) are never reported as violations.  This matches the explicit intent of
+ * the NOT-NULL migrations:
+ *
+ *   20260522600000_task3958_not_null_encrypted_pii/migration.sql:
+ *     "vita_intake_sessions.spouse_date_of_birth_encrypted is intentionally
+ *      excluded — single-filer sessions have no spouse; that column remains
+ *      nullable."
+ *
+ * Columns and their eligibility predicates:
+ *
+ *   household_members (columns NOT NULL in schema — all rows):
+ *     date_of_birth_encrypted       — all non-deleted rows
+ *     income_amount_encrypted       — all non-deleted rows
+ *     dob_blind_index               — all non-deleted rows
+ *     ssn_last_four_blind_index     — all non-deleted rows
+ *
+ *   vita_intake_sessions:
+ *     primary_date_of_birth_encrypted — all rows (NOT NULL in schema)
+ *     primary_ssn_encrypted           — WHERE primary_ssn IS NOT NULL
+ *                                        (source plaintext existed, must be encrypted)
+ *     primary_dob_blind_index         — all rows
+ *     primary_ssn_blind_index         — WHERE primary_ssn IS NOT NULL
+ *     spouse_date_of_birth_encrypted  — WHERE has_spouse = true
+ *     spouse_ssn_encrypted            — WHERE has_spouse = true AND spouse_ssn IS NOT NULL
+ *     spouse_dob_blind_index          — WHERE has_spouse = true
+ *     spouse_ssn_blind_index          — WHERE has_spouse = true AND spouse_ssn IS NOT NULL
+ *
+ *   household_profiles:
+ *     taxpayer_ssn_encrypted          — WHERE taxpayer_first_name IS NOT NULL
+ *     taxpayer_date_of_birth_encrypted — WHERE taxpayer_first_name IS NOT NULL
+ *     taxpayer_ssn_blind_index        — WHERE taxpayer_first_name IS NOT NULL
+ *     taxpayer_dob_blind_index        — WHERE taxpayer_first_name IS NOT NULL
+ *     spouse_ssn_encrypted            — WHERE spouse_first_name IS NOT NULL
+ *     spouse_date_of_birth_encrypted  — WHERE spouse_first_name IS NOT NULL
+ *     spouse_ssn_blind_index          — WHERE spouse_first_name IS NOT NULL
+ *     spouse_dob_blind_index          — WHERE spouse_first_name IS NOT NULL
+ *
+ *   federal_tax_returns:
+ *     ssn_encrypted — all rows (NOT NULL in schema)
+ *
+ * Legal basis:
+ *   IRS Publication 1075 §9.3.16.6  — FTI must be encrypted at rest
+ *   HIPAA 45 CFR §164.312(a)(2)(iv) — PHI encryption at rest
+ *   OWASP ASVS 4.0 §8.3.4           — Blind indexes for searchable encrypted fields
+ *   CMS MARS-E 2.2 SC-28            — Protection of information at rest
+ *
+ * Invoke the exported service functions directly or via the compliance test suite.
+ */
+
+import { sql } from 'drizzle-orm';
+import { db } from '../../api/db';
+
+export interface PiiNullCheckRow {
+  table: string;
+  column: string;
+  nullCount: number;
+  eligibilityPredicate: string;
+}
+
+export interface PiiNullCheckSummary {
+  rows: PiiNullCheckRow[];
+  totalNulls: number;
+  isClean: boolean;
+  checkedAt: Date;
+}
+
+/**
+ * Runs a single aggregate SQL query per table that counts UNEXPECTED NULLs in
+ * every encrypted PII / blind-index companion column.
+ *
+ * "Unexpected" is enforced via per-column COUNT(*) FILTER (WHERE <predicate>)
+ * expressions so that legitimately nullable rows (single-filer spouse columns,
+ * profiles with no spouse name, etc.) are never counted.
+ *
+ * Note: table and column names are compile-time string literals in the sql``
+ * tag — they are not runtime interpolations — so they satisfy the SAST ban
+ * on sql.raw() dynamic string injection.
+ */
+export async function runEncryptedPiiNullCheck(): Promise<PiiNullCheckSummary> {
+  const rows: PiiNullCheckRow[] = [];
+
+  // ── household_members ─────────────────────────────────────────────────────
+  // All four encrypted/blind-index columns are NOT NULL in the schema after
+  // migration 20260522600000_task3958.  Check all non-deleted rows.
+  {
+    const result = await db.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE date_of_birth_encrypted   IS NULL) AS dob_enc,
+        COUNT(*) FILTER (WHERE income_amount_encrypted   IS NULL) AS income_enc,
+        COUNT(*) FILTER (WHERE dob_blind_index           IS NULL) AS dob_idx,
+        COUNT(*) FILTER (WHERE ssn_last_four_blind_index IS NULL) AS ssn_idx
+      FROM household_members
+      WHERE deleted_at IS NULL
+    `);
+    const r = result.rows[0] as Record<string, string | number>;
+    rows.push(
+      {
+        table: 'household_members',
+        column: 'date_of_birth_encrypted',
+        nullCount: Number(r['dob_enc'] ?? 0),
+        eligibilityPredicate: 'deleted_at IS NULL',
+      },
+      {
+        table: 'household_members',
+        column: 'income_amount_encrypted',
+        nullCount: Number(r['income_enc'] ?? 0),
+        eligibilityPredicate: 'deleted_at IS NULL',
+      },
+      {
+        table: 'household_members',
+        column: 'dob_blind_index',
+        nullCount: Number(r['dob_idx'] ?? 0),
+        eligibilityPredicate: 'deleted_at IS NULL',
+      },
+      {
+        table: 'household_members',
+        column: 'ssn_last_four_blind_index',
+        nullCount: Number(r['ssn_idx'] ?? 0),
+        eligibilityPredicate: 'deleted_at IS NULL',
+      },
+    );
+  }
+
+  // ── vita_intake_sessions ──────────────────────────────────────────────────
+  // primary_date_of_birth_encrypted — NOT NULL in schema; check all rows.
+  // primary_ssn_encrypted / blind index — only where primary_ssn (legacy jsonb) IS NOT NULL,
+  //   meaning the source plaintext existed and must have been encrypted.
+  // spouse_* columns — intentionally nullable for single filers; only check
+  //   where has_spouse = true.  Spouse SSN encrypted/blind only where spouse_ssn IS NOT NULL.
+  // (See migration note: "single-filer sessions have no spouse; that column remains nullable.")
+  {
+    const result = await db.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE primary_date_of_birth_encrypted IS NULL)                                      AS p_dob_enc,
+        COUNT(*) FILTER (WHERE primary_ssn IS NOT NULL AND primary_ssn_encrypted IS NULL)                    AS p_ssn_enc,
+        COUNT(*) FILTER (WHERE primary_dob_blind_index IS NULL)                                              AS p_dob_idx,
+        COUNT(*) FILTER (WHERE primary_ssn IS NOT NULL AND primary_ssn_blind_index IS NULL)                  AS p_ssn_idx,
+        COUNT(*) FILTER (WHERE has_spouse = true AND spouse_date_of_birth_encrypted IS NULL)                 AS s_dob_enc,
+        COUNT(*) FILTER (WHERE has_spouse = true AND spouse_ssn IS NOT NULL AND spouse_ssn_encrypted IS NULL) AS s_ssn_enc,
+        COUNT(*) FILTER (WHERE has_spouse = true AND spouse_dob_blind_index IS NULL)                         AS s_dob_idx,
+        COUNT(*) FILTER (WHERE has_spouse = true AND spouse_ssn IS NOT NULL AND spouse_ssn_blind_index IS NULL) AS s_ssn_idx
+      FROM vita_intake_sessions
+    `);
+    const r = result.rows[0] as Record<string, string | number>;
+    rows.push(
+      {
+        table: 'vita_intake_sessions',
+        column: 'primary_date_of_birth_encrypted',
+        nullCount: Number(r['p_dob_enc'] ?? 0),
+        eligibilityPredicate: 'all rows',
+      },
+      {
+        table: 'vita_intake_sessions',
+        column: 'primary_ssn_encrypted',
+        nullCount: Number(r['p_ssn_enc'] ?? 0),
+        eligibilityPredicate: 'primary_ssn IS NOT NULL',
+      },
+      {
+        table: 'vita_intake_sessions',
+        column: 'primary_dob_blind_index',
+        nullCount: Number(r['p_dob_idx'] ?? 0),
+        eligibilityPredicate: 'all rows',
+      },
+      {
+        table: 'vita_intake_sessions',
+        column: 'primary_ssn_blind_index',
+        nullCount: Number(r['p_ssn_idx'] ?? 0),
+        eligibilityPredicate: 'primary_ssn IS NOT NULL',
+      },
+      {
+        table: 'vita_intake_sessions',
+        column: 'spouse_date_of_birth_encrypted',
+        nullCount: Number(r['s_dob_enc'] ?? 0),
+        eligibilityPredicate: 'has_spouse = true',
+      },
+      {
+        table: 'vita_intake_sessions',
+        column: 'spouse_ssn_encrypted',
+        nullCount: Number(r['s_ssn_enc'] ?? 0),
+        eligibilityPredicate: 'has_spouse = true AND spouse_ssn IS NOT NULL',
+      },
+      {
+        table: 'vita_intake_sessions',
+        column: 'spouse_dob_blind_index',
+        nullCount: Number(r['s_dob_idx'] ?? 0),
+        eligibilityPredicate: 'has_spouse = true',
+      },
+      {
+        table: 'vita_intake_sessions',
+        column: 'spouse_ssn_blind_index',
+        nullCount: Number(r['s_ssn_idx'] ?? 0),
+        eligibilityPredicate: 'has_spouse = true AND spouse_ssn IS NOT NULL',
+      },
+    );
+  }
+
+  // ── household_profiles ────────────────────────────────────────────────────
+  // All encrypted/blind-index columns are nullable in the schema because not all
+  // profiles capture every field (some profiles may be spouse-less or are created
+  // before PII is entered).  Use the presence of a taxpayer/spouse name as the
+  // eligibility predicate: if a name was entered, the encrypted columns are expected.
+  {
+    const result = await db.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE taxpayer_first_name IS NOT NULL AND taxpayer_ssn_encrypted            IS NULL) AS tp_ssn_enc,
+        COUNT(*) FILTER (WHERE taxpayer_first_name IS NOT NULL AND taxpayer_date_of_birth_encrypted  IS NULL) AS tp_dob_enc,
+        COUNT(*) FILTER (WHERE taxpayer_first_name IS NOT NULL AND taxpayer_ssn_blind_index          IS NULL) AS tp_ssn_idx,
+        COUNT(*) FILTER (WHERE taxpayer_first_name IS NOT NULL AND taxpayer_dob_blind_index          IS NULL) AS tp_dob_idx,
+        COUNT(*) FILTER (WHERE spouse_first_name   IS NOT NULL AND spouse_ssn_encrypted              IS NULL) AS sp_ssn_enc,
+        COUNT(*) FILTER (WHERE spouse_first_name   IS NOT NULL AND spouse_date_of_birth_encrypted    IS NULL) AS sp_dob_enc,
+        COUNT(*) FILTER (WHERE spouse_first_name   IS NOT NULL AND spouse_ssn_blind_index            IS NULL) AS sp_ssn_idx,
+        COUNT(*) FILTER (WHERE spouse_first_name   IS NOT NULL AND spouse_dob_blind_index            IS NULL) AS sp_dob_idx
+      FROM household_profiles
+      WHERE deleted_at IS NULL
+    `);
+    const r = result.rows[0] as Record<string, string | number>;
+    rows.push(
+      {
+        table: 'household_profiles',
+        column: 'taxpayer_ssn_encrypted',
+        nullCount: Number(r['tp_ssn_enc'] ?? 0),
+        eligibilityPredicate: 'taxpayer_first_name IS NOT NULL',
+      },
+      {
+        table: 'household_profiles',
+        column: 'taxpayer_date_of_birth_encrypted',
+        nullCount: Number(r['tp_dob_enc'] ?? 0),
+        eligibilityPredicate: 'taxpayer_first_name IS NOT NULL',
+      },
+      {
+        table: 'household_profiles',
+        column: 'taxpayer_ssn_blind_index',
+        nullCount: Number(r['tp_ssn_idx'] ?? 0),
+        eligibilityPredicate: 'taxpayer_first_name IS NOT NULL',
+      },
+      {
+        table: 'household_profiles',
+        column: 'taxpayer_dob_blind_index',
+        nullCount: Number(r['tp_dob_idx'] ?? 0),
+        eligibilityPredicate: 'taxpayer_first_name IS NOT NULL',
+      },
+      {
+        table: 'household_profiles',
+        column: 'spouse_ssn_encrypted',
+        nullCount: Number(r['sp_ssn_enc'] ?? 0),
+        eligibilityPredicate: 'spouse_first_name IS NOT NULL',
+      },
+      {
+        table: 'household_profiles',
+        column: 'spouse_date_of_birth_encrypted',
+        nullCount: Number(r['sp_dob_enc'] ?? 0),
+        eligibilityPredicate: 'spouse_first_name IS NOT NULL',
+      },
+      {
+        table: 'household_profiles',
+        column: 'spouse_ssn_blind_index',
+        nullCount: Number(r['sp_ssn_idx'] ?? 0),
+        eligibilityPredicate: 'spouse_first_name IS NOT NULL',
+      },
+      {
+        table: 'household_profiles',
+        column: 'spouse_dob_blind_index',
+        nullCount: Number(r['sp_dob_idx'] ?? 0),
+        eligibilityPredicate: 'spouse_first_name IS NOT NULL',
+      },
+    );
+  }
+
+  // ── federal_tax_returns ───────────────────────────────────────────────────
+  // ssn_encrypted is NOT NULL in the schema (26 U.S.C. § 6109(a)).
+  // Check all rows.
+  {
+    const result = await db.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE ssn_encrypted IS NULL) AS ssn_enc
+      FROM federal_tax_returns
+    `);
+    const r = result.rows[0] as Record<string, string | number>;
+    rows.push({
+      table: 'federal_tax_returns',
+      column: 'ssn_encrypted',
+      nullCount: Number(r['ssn_enc'] ?? 0),
+      eligibilityPredicate: 'all rows',
+    });
+  }
+
+  // ── vita_session_documents ────────────────────────────────────────────────
+  // confirmed_fields is JSONB NOT NULL with a default of '{}'::jsonb.  It stores
+  // OCR-confirmed tax document fields (FTI) such as W-2 box values, 1099
+  // amounts, and form identifiers — all subject to IRS Pub 1075 §4.4's FTI
+  // storage-protection requirements.
+  //
+  // A NULL in this column indicates either:
+  //   (a) a migration that removed the NOT NULL constraint / default, or
+  //   (b) a raw SQL INSERT that bypassed the schema default.
+  // Either scenario violates the FTI completeness guarantee and must be
+  // surfaced as a compliance violation.
+  //
+  // Eligibility predicate: all rows — the column is schema-level NOT NULL.
+  // Legal basis: IRS Publication 1075 §4.4; IRS Pub 4012 §B;
+  //              26 CFR 1.6012-1 (income thresholds from verified documents).
+  {
+    const result = await db.execute(sql`
+      SELECT
+        COUNT(*) FILTER (WHERE confirmed_fields IS NULL) AS confirmed_fields_null
+      FROM vita_session_documents
+    `);
+    const r = result.rows[0] as Record<string, string | number>;
+    rows.push({
+      table: 'vita_session_documents',
+      column: 'confirmed_fields',
+      nullCount: Number(r['confirmed_fields_null'] ?? 0),
+      eligibilityPredicate: 'all rows (NOT NULL in schema)',
+    });
+  }
+
+  const totalNulls = rows.reduce((sum, r) => sum + r.nullCount, 0);
+
+  return {
+    rows,
+    totalNulls,
+    isClean: totalNulls === 0,
+    checkedAt: new Date(),
+  };
+}

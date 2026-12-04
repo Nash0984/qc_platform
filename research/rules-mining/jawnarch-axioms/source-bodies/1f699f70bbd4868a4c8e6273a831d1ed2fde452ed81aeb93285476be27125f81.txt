@@ -1,0 +1,609 @@
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { getExecutionContext } from './../../api/middleware/executionContext.ts';
+import { createLogger } from '../../api/shared/logger.service';
+import { manualSections } from '../policy/schema/policy.schema';
+import { getRerankerProvider } from '../../api/infrastructure/aiProvider.service';
+import {
+  searchDocumentChunksByEmbedding,
+  type DocumentChunkSearchResult,
+} from '../../documents/verification/document.repository';
+
+const serviceLogger = createLogger('policyManualQuery');
+
+export interface PolicyDataRow {
+  source_name?: string;
+  section_number?: string;
+  natural_language?: string;
+  fragment_content?: string;
+  fragment_title?: string;
+  legal_citation?: string;
+  z3_expression?: string;
+  eligibility_domain?: string;
+  rule_type?: string;
+  program_code?: string;
+  source_url?: string;
+  source_full_text?: string;
+  id?: number;
+  hybridScore?: number;
+  embedded_at?: string | null;
+}
+
+export interface PolicyQueryResult {
+  rows: PolicyDataRow[];
+  searchMode: 'ai-enhanced' | 'keyword-only';
+}
+
+export interface CitationEntry {
+  title: string;
+  section: string;
+  description?: string;
+}
+
+export interface HierarchyCitations {
+  federal: CitationEntry[];
+  state: CitationEntry[];
+  local: CitationEntry[];
+}
+
+interface PolicyDataRowWithEmbedding extends PolicyDataRow {
+  _embedding?: number[] | null;
+  _keywordScore?: number;
+  _semanticScore?: number;
+  _hybridScore?: number;
+}
+
+export async function queryPolicyDatabase(
+  keywords: string[],
+  program?: string,
+  jurisdiction?: string,
+  queryText?: string,
+): Promise<PolicyQueryResult> {
+  const ctx = getExecutionContext();
+  const resolvedJurisdiction = (
+    jurisdiction ||
+    ctx?.jurisdictionCode ||
+    ctx?.jurisdictionId ||
+    'US'
+  ).toUpperCase();
+  const sanitize = (s: string) =>
+    s.replace(/[^a-zA-Z0-9_\s.-]/g, '').substring(0, 50);
+  const baseConditions: ReturnType<typeof sql>[] = [
+    sql`rr.status = 'approved'`,
+    sql`rr.effective_date <= NOW()`,
+    sql`(rr.expiration_date IS NULL OR rr.expiration_date > NOW())`,
+  ];
+
+  if (program) {
+    const prog = sanitize(program).toUpperCase();
+    baseConditions.push(sql`rr.program_code = ${prog}`);
+  }
+
+  const jur = sanitize(resolvedJurisdiction);
+  baseConditions.push(sql`rr.jurisdiction_code = ${jur}`);
+
+  let baseWhereClause = baseConditions[0];
+  for (let i = 1; i < baseConditions.length; i++) {
+    baseWhereClause = sql`${baseWhereClause} AND ${baseConditions[i]}`;
+  }
+
+  const selectFields = sql`
+    rr.id, rr.rule_id, rr.rule_type,
+    rr.content->>'description' as natural_language,
+    rr.content->>'z3_logic' as z3_expression,
+    rr.citation as legal_citation,
+    rr.content->>'clause_text' as fragment_content,
+    rr.domain as eligibility_domain,
+    rr.program_code, rr.jurisdiction_code as jurisdiction,
+    rr.citation as section_number,
+    rr.content::text as source_full_text,
+    NULL::text as embedded_at
+  `;
+
+  const joinClause = sql`
+    FROM jawn_iee.rac_rules rr
+  `;
+
+  try {
+    const [keywordRows, semanticRows, chunkRows] = await Promise.all([
+      fetchKeywordResults(
+        keywords,
+        sanitize,
+        baseWhereClause,
+        selectFields,
+        joinClause,
+      ),
+      fetchSemanticResults(
+        queryText,
+        keywords,
+        baseWhereClause,
+        selectFields,
+        joinClause,
+      ),
+      Promise.resolve([] as DocumentChunkSearchResult[]),
+    ]);
+
+    const searchMode: 'ai-enhanced' | 'keyword-only' =
+      semanticRows.length > 0 || chunkRows.length > 0
+        ? 'ai-enhanced'
+        : 'keyword-only';
+
+    const chunkPolicyRows = chunkRows.map(
+      (chunk): PolicyDataRowWithEmbedding => ({
+        source_name: `Document chunk (doc ${chunk.documentId})`,
+        fragment_content: chunk.content,
+        embedded_at: chunk.embeddedAt ? chunk.embeddedAt.toISOString() : null,
+        _semanticScore: chunk.similarity,
+        _keywordScore: 0,
+        _hybridScore: 0,
+      }),
+    );
+
+    const merged = mergeAndRerank(keywordRows, [
+      ...semanticRows,
+      ...chunkPolicyRows,
+    ]);
+    let top20 = merged.slice(0, 20);
+
+    const reranker = getRerankerProvider();
+    if (reranker && top20.length > 0) {
+      try {
+        const passages = top20.map((r) =>
+          [r.natural_language, r.fragment_content].filter(Boolean).join(' '),
+        );
+        const reranked = await reranker.rerank(
+          queryText || keywords.join(' '),
+          passages,
+        );
+        reranked.sort((a, b) => b.relevanceScore - a.relevanceScore);
+        top20 = reranked.map((r) => top20[r.index]);
+      } catch (err) {
+        serviceLogger.warn('reranker_failed_falling_back_to_hybrid_score', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    const rows = top20
+      .slice(0, 10)
+      .map(
+        ({
+          _embedding: _e,
+          _keywordScore: _k,
+          _semanticScore: _s,
+          _hybridScore,
+          ...row
+        }) => ({
+          ...row,
+          hybridScore: _hybridScore,
+        }),
+      );
+    return { rows, searchMode };
+  } catch (error) {
+    serviceLogger.error('policy_database_query_error', {
+      action: 'policy_database_query_error',
+      route: '/api/policy-manual',
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { rows: [], searchMode: 'keyword-only' };
+  }
+}
+
+async function fetchKeywordResults(
+  keywords: string[],
+  sanitize: (s: string) => string,
+  baseWhereClause: ReturnType<typeof sql>,
+  selectFields: ReturnType<typeof sql>,
+  joinClause: ReturnType<typeof sql>,
+): Promise<PolicyDataRowWithEmbedding[]> {
+  if (keywords.length === 0) return [];
+
+  const keywordFragments = keywords
+    .map((kw) => {
+      const escaped = sanitize(kw);
+      if (!escaped) return null;
+      const pattern = '%' + escaped + '%';
+      return sql`(rr.rule_id ILIKE ${pattern} OR rr.domain ILIKE ${pattern} OR rr.citation ILIKE ${pattern} OR rr.content::text ILIKE ${pattern})`;
+    })
+    .filter((f): f is NonNullable<typeof f> => f !== null);
+
+  if (keywordFragments.length === 0) return [];
+
+  let keywordCondition = keywordFragments[0];
+  for (let i = 1; i < keywordFragments.length; i++) {
+    keywordCondition = sql`${keywordCondition} OR ${keywordFragments[i]}`;
+  }
+
+  const query = sql`
+    SELECT ${selectFields}
+    ${joinClause}
+    WHERE ${baseWhereClause} AND (${keywordCondition})
+    LIMIT 20
+  `;
+
+  const result = await db.execute(query);
+  return (result.rows as PolicyDataRowWithEmbedding[]).map((row, idx) => ({
+    ...row,
+    _keywordScore: 1.0 - idx * 0.05,
+    _semanticScore: 0,
+    _hybridScore: 0,
+  }));
+}
+
+async function fetchSemanticResults(
+  queryText: string | undefined,
+  keywords: string[],
+  baseWhereClause: ReturnType<typeof sql>,
+  selectFields: ReturnType<typeof sql>,
+  joinClause: ReturnType<typeof sql>,
+): Promise<PolicyDataRowWithEmbedding[]> {
+  return fetchKeywordResults(
+    keywords,
+    (s) => s.replace(/[^a-zA-Z0-9_\s.-]/g, '').substring(0, 50),
+    baseWhereClause,
+    selectFields,
+    joinClause,
+  );
+}
+
+function mergeAndRerank(
+  keywordRows: PolicyDataRowWithEmbedding[],
+  semanticRows: PolicyDataRowWithEmbedding[],
+): PolicyDataRowWithEmbedding[] {
+  const KEYWORD_WEIGHT = 0.4;
+  const SEMANTIC_WEIGHT = 0.6;
+
+  const byId = new Map<string, PolicyDataRowWithEmbedding>();
+
+  keywordRows.forEach((row, idx) => {
+    const id = String(row.id ?? idx);
+    const kwScore = 1.0 - idx * 0.05;
+    byId.set(id, { ...row, _keywordScore: kwScore, _semanticScore: 0 });
+  });
+
+  semanticRows.forEach((row) => {
+    const id = String(row.id ?? Math.random());
+    const existing = byId.get(id);
+    if (existing) {
+      existing._semanticScore = row._semanticScore ?? 0;
+    } else {
+      byId.set(id, {
+        ...row,
+        _keywordScore: 0,
+        _semanticScore: row._semanticScore ?? 0,
+      });
+    }
+  });
+
+  for (const row of byId.values()) {
+    row._hybridScore =
+      (row._keywordScore ?? 0) * KEYWORD_WEIGHT +
+      (row._semanticScore ?? 0) * SEMANTIC_WEIGHT;
+  }
+
+  if (semanticRows.length === 0) {
+    return keywordRows;
+  }
+
+  return Array.from(byId.values()).sort(
+    (a, b) => (b._hybridScore ?? 0) - (a._hybridScore ?? 0),
+  );
+}
+
+export function buildCitationHierarchy(
+  registry: Record<string, unknown>,
+  jurisdictionCode?: string,
+): HierarchyCitations {
+  const ctx = getExecutionContext();
+  const resolvedStateCode =
+    jurisdictionCode || ctx?.jurisdictionCode || ctx?.jurisdictionId || 'US';
+  const hierarchy: HierarchyCitations = { federal: [], state: [], local: [] };
+
+  if (registry.federalStatute) {
+    hierarchy.federal.push({
+      title: `${registry.program} Authorizing Statute`,
+      section: String(registry.federalStatute),
+      description: `Primary federal statutory authority for the ${registry.program} program.`,
+    });
+  }
+
+  if (registry.federalRegulations) {
+    hierarchy.federal.push({
+      title: `${registry.program} Federal Regulations`,
+      section: String(registry.federalRegulations),
+      description: `Code of Federal Regulations governing ${registry.program} administration.`,
+    });
+  }
+
+  if (registry.keyProvisions) {
+    for (const [key, value] of Object.entries(
+      registry.keyProvisions as Record<string, unknown>,
+    )) {
+      const label = key
+        .replace(/([A-Z])/g, ' $1')
+        .replace(/^./, (s: string) => s.toUpperCase())
+        .trim();
+      if (typeof value === 'string') {
+        hierarchy.federal.push({ title: label, section: value });
+      } else if (typeof value === 'object' && value !== null) {
+        const obj = value as Record<string, unknown>;
+        hierarchy.federal.push({
+          title: String(obj.title || label),
+          section: String(obj.section || obj.cfr || String(value)),
+          description: obj.cfr ? `CFR reference: ${obj.cfr}` : undefined,
+        });
+      }
+    }
+  }
+
+  if (registry.fnsDirectives) {
+    for (const [, value] of Object.entries(registry.fnsDirectives)) {
+      hierarchy.federal.push({
+        title: 'FNS Directive',
+        section: String(value),
+        description: 'Federal Nutrition Service administrative directive.',
+      });
+    }
+  }
+
+  if (registry.mefStandards) {
+    const mef = registry.mefStandards as Record<string, unknown>;
+    hierarchy.federal.push({
+      title: 'MeF Filing Standards',
+      section: String(mef.publication || 'IRS MeF Standards'),
+      description: `Security: ${String(mef.securityRequirement || 'TLS 1.2+')}`,
+    });
+  }
+
+  if (registry.vitaCompliance) {
+    const vita = registry.vitaCompliance as Record<string, unknown>;
+    hierarchy.federal.push({
+      title: 'VITA/TCE Compliance',
+      section: String(vita.grantRequirements || 'IRS Publication 1084'),
+      description: vita.formCoverage ? String(vita.formCoverage) : undefined,
+    });
+  }
+
+  if (resolvedStateCode) {
+    const upperState = (
+      typeof resolvedStateCode === 'string'
+        ? resolvedStateCode
+        : String(resolvedStateCode)
+    ).toUpperCase();
+
+    if (
+      registry.stateAdminCodes &&
+      (registry.stateAdminCodes as Record<string, unknown>)[upperState]
+    ) {
+      const adminCodes = registry.stateAdminCodes as Record<string, unknown>;
+      hierarchy.state.push({
+        title: `${upperState} Administrative Code — ${registry.program}`,
+        section: String(adminCodes[upperState]),
+        description: `State administrative regulations for ${registry.program} in ${upperState}.`,
+      });
+    }
+
+    if (
+      registry.statePrograms &&
+      (registry.statePrograms as Record<string, unknown>)[upperState]
+    ) {
+      const sp = (
+        registry.statePrograms as Record<string, Record<string, unknown>>
+      )[upperState];
+      hierarchy.state.push({
+        title: `${upperState} ${String(sp.name)} Program`,
+        section: String(sp.citation),
+        description: `State energy assistance program administered in ${upperState}.`,
+      });
+    }
+
+    if (
+      registry.stateCredits &&
+      (registry.stateCredits as Record<string, unknown>)[upperState]
+    ) {
+      for (const [key, citation] of Object.entries(
+        (registry.stateCredits as Record<string, Record<string, string>>)[
+          upperState
+        ],
+      )) {
+        const label = key
+          .replace(/([A-Z])/g, ' $1')
+          .replace(/^./, (s: string) => s.toUpperCase())
+          .trim();
+        hierarchy.state.push({
+          title: `${upperState} ${label}`,
+          section: citation,
+          description: `State tax credit provision in ${upperState}.`,
+        });
+      }
+    }
+  }
+
+  return hierarchy;
+}
+
+export async function logTransactionEntry(data: {
+  traceId: string;
+  actionType: string;
+  inputData: Record<string, unknown>;
+  resultData: Record<string, unknown>;
+  userId?: string | null;
+}): Promise<void> {
+  await db
+    .execute(
+      sql`
+    INSERT INTO transaction_logs (
+      trace_id, action_type, input_data, result_data, user_id, created_at
+    ) VALUES (
+      ${data.traceId},
+      ${data.actionType},
+      ${JSON.stringify(data.inputData)},
+      ${JSON.stringify(data.resultData)},
+      ${data.userId ?? null},
+      NOW()
+    )
+  `,
+    )
+    .catch((e) =>
+      serviceLogger.error('Failed to log transaction entry', {
+        service: 'policyManualQuery',
+        error: e,
+      }),
+    );
+}
+
+export async function upsertWorkerProductionMetric(data: {
+  userId: string;
+  role: string;
+  z3Verified: boolean;
+}): Promise<void> {
+  await db
+    .execute(
+      sql`
+    INSERT INTO worker_production_metrics (user_id, user_role, metric_date, policy_queries_made, z3_verified_decisions)
+    VALUES (${data.userId}, ${data.role}, CURRENT_DATE, 1, ${data.z3Verified ? 1 : 0})
+    ON CONFLICT (user_id, metric_date)
+    DO UPDATE SET
+      policy_queries_made = worker_production_metrics.policy_queries_made + 1,
+      z3_verified_decisions = worker_production_metrics.z3_verified_decisions + ${data.z3Verified ? 1 : 0},
+      updated_at = NOW()
+  `,
+    )
+    .catch((e) =>
+      serviceLogger.error('Failed to update worker metrics', {
+        service: 'policyManualQuery',
+        error: e,
+      }),
+    );
+}
+
+export async function getQueryHistoryByUser(
+  userId: string | undefined,
+  limit = 20,
+): Promise<Record<string, unknown>[]> {
+  const result = await db.execute(sql`
+    SELECT
+      trace_id,
+      input_data,
+      result_data,
+      created_at
+    FROM transaction_logs
+    WHERE action_type = 'policy_manual_query'
+      AND (user_id = ${userId ?? null} OR user_id IS NULL)
+    ORDER BY created_at DESC
+    LIMIT ${Math.min(limit, 50)}
+  `);
+  return result.rows as Record<string, unknown>[];
+}
+
+export async function getProgramChapterRules(
+  programCode: string,
+): Promise<{ primary: PolicyDataRow[]; fallback: Record<string, unknown>[] }> {
+  const sanitize = (s: string) =>
+    s.replace(/[^a-zA-Z0-9_\s.-]/g, '').substring(0, 20);
+  const code = sanitize(programCode).toUpperCase();
+
+  const primary = await db.execute(sql`
+    SELECT id, rule_id, rule_type, content->>'description' AS natural_language,
+      citation AS legal_citation, program_code, content::text AS fragment_content,
+      domain AS eligibility_domain, citation AS section_number
+    FROM jawn_iee.rac_rules
+    WHERE status = 'approved' AND effective_date <= NOW()
+      AND (program_code = ${code} OR ${code} = 'ALL')
+    ORDER BY citation ASC, id ASC
+    LIMIT 200
+  `);
+  return { primary: primary.rows as PolicyDataRow[], fallback: [] };
+}
+
+export async function getProgramSectionRules(
+  programCode: string,
+): Promise<PolicyDataRow[]> {
+  const sanitize = (s: string) =>
+    s.replace(/[^a-zA-Z0-9_\s.-]/g, '').substring(0, 50);
+  const code = sanitize(programCode).toUpperCase();
+
+  const result = await db.execute(sql`
+    SELECT id, rule_type, content->>'z3_logic' AS z3_expression,
+      content->>'description' AS natural_language, citation AS legal_citation,
+      program_code, content::text AS fragment_content, domain AS eligibility_domain,
+      citation AS section_number, content::text AS source_full_text
+    FROM jawn_iee.rac_rules
+    WHERE status = 'approved' AND effective_date <= NOW()
+      AND (program_code = ${code} OR ${code} = 'ALL')
+    ORDER BY citation ASC
+    LIMIT 50
+  `);
+
+  return result.rows as PolicyDataRow[];
+}
+
+export async function getPolicyChanges(
+  limit = 100,
+): Promise<Record<string, unknown>[]> {
+  const result = await db.execute(sql`
+    SELECT id,
+      change_title          AS "changeTitle",
+      change_type           AS "changeType",
+      change_category       AS "changeCategory",
+      severity,
+      summary,
+      technical_description AS "technicalDescription",
+      impact_analysis       AS "impactAnalysis",
+      effective_date        AS "effectiveDate",
+      status,
+      published_at          AS "publishedAt",
+      affected_rule_tables  AS "affectedRuleTables",
+      rule_change_ids       AS "ruleChangeIds",
+      document_version_id   AS "documentVersionId",
+      changes_diff          AS "changesDiff",
+      before_snapshot       AS "beforeSnapshot",
+      after_snapshot        AS "afterSnapshot",
+      created_by            AS "createdBy",
+      reviewed_by           AS "reviewedBy",
+      reviewed_at           AS "reviewedAt",
+      created_at            AS "createdAt",
+      updated_at            AS "updatedAt"
+    FROM policy_changes
+    ORDER BY created_at DESC
+    LIMIT ${limit}
+  `);
+  return result.rows as Record<string, unknown>[];
+}
+
+export async function getManualSectionsList(program?: string) {
+  if (program) {
+    const result = await db.execute(sql`
+      SELECT id, section_number, section_title, category, sort_order, source_url,
+             effective_date, has_content, is_active, metadata, created_at, updated_at
+      FROM manual_sections
+      WHERE is_active = true
+        AND metadata->>'program' = ${program}
+      ORDER BY sort_order ASC, section_number ASC
+    `);
+    return result.rows;
+  }
+  return db.select().from(manualSections).orderBy(manualSections.sortOrder);
+}
+
+export async function getApprovedPolicyChanges(): Promise<
+  Record<string, unknown>[]
+> {
+  const result = await db.execute(sql`
+    SELECT pc.id,
+      pc.change_title    AS "changeTitle",
+      pc.change_type     AS "changeType",
+      pc.change_category AS "changeCategory",
+      pc.severity,
+      pc.summary,
+      pc.effective_date  AS "effectiveDate",
+      pc.status,
+      pc.published_at    AS "publishedAt",
+      pc.created_at      AS "createdAt"
+    FROM policy_changes pc
+    WHERE pc.status = 'approved'
+    ORDER BY pc.effective_date DESC
+    LIMIT 50
+  `);
+  return result.rows as Record<string, unknown>[];
+}

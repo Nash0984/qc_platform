@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  isIeeUserAssignmentRole,
+  requiredAalForIeeRole,
+} from './ieeProductAssignments';
+
+test('allows tenant-scoped service roles and derives their required assurance', () => {
+  assert.equal(isIeeUserAssignmentRole('applicant'), true);
+  assert.equal(requiredAalForIeeRole('applicant'), 1);
+  assert.equal(isIeeUserAssignmentRole('eligibility_worker'), true);
+  assert.equal(requiredAalForIeeRole('eligibility_worker'), 2);
+  assert.equal(isIeeUserAssignmentRole('compliance_officer'), true);
+  assert.equal(requiredAalForIeeRole('compliance_officer'), 3);
+});
+
+test('administrative roles remain appointment-only and cannot be assigned', () => {
+  for (const role of [
+    'platform_admin',
+    'security_admin',
+    'program_admin',
+    'jurisdiction_admin',
+    'admin',
+  ]) {
+    assert.equal(isIeeUserAssignmentRole(role), false, role);
+  }
+});

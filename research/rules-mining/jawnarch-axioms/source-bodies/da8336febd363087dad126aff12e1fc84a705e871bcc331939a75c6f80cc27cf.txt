@@ -1,0 +1,124 @@
+import {
+  getIncomeTaxPolicyValue,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+
+interface ChildDependentCareCreditPolicyParameters extends Record<
+  string,
+  unknown
+> {
+  qualifyingExpenseCapDollars: {
+    onePerson: number;
+    multiplePersons: number;
+  };
+  rate: {
+    basePercent: number;
+    minimumPercent: number;
+    agiReductionStartDollars: number;
+    agiReductionStepDollars: number;
+    reductionPerStepPercent: number;
+  };
+}
+
+export interface ChildDependentCareCreditInput {
+  adjustedGrossIncomeCents: number;
+  qualifyingExpensesCents: number;
+  qualifyingPersons: number;
+  taxYear: number;
+}
+
+export interface ChildDependentCareCreditCalculation {
+  amountCents: number;
+  cappedExpensesCents: number;
+  expenseCapCents: number;
+  ratePercent: number;
+}
+
+export function calculateChildAndDependentCareCredit(
+  input: ChildDependentCareCreditInput,
+): ChildDependentCareCreditCalculation {
+  const lookup = {
+    key: `federal.income_tax.cdcc.${input.taxYear}`,
+    jurisdictionCode: 'US',
+    asOfDate: `${input.taxYear}-12-31`,
+  };
+  if (
+    !Number.isSafeInteger(input.adjustedGrossIncomeCents) ||
+    input.adjustedGrossIncomeCents < 0 ||
+    !Number.isSafeInteger(input.qualifyingExpensesCents) ||
+    input.qualifyingExpensesCents < 0 ||
+    !Number.isSafeInteger(input.qualifyingPersons) ||
+    input.qualifyingPersons < 0
+  ) {
+    throw new RangeError(
+      'Child and dependent care facts must be non-negative whole cents and persons.',
+    );
+  }
+  if (input.qualifyingPersons === 0 || input.qualifyingExpensesCents === 0) {
+    return {
+      amountCents: 0,
+      cappedExpensesCents: 0,
+      expenseCapCents: 0,
+      ratePercent: 0,
+    };
+  }
+
+  const parameters =
+    getIncomeTaxPolicyValue<ChildDependentCareCreditPolicyParameters>(
+      lookup.key,
+      lookup.jurisdictionCode,
+      input.taxYear,
+      'USD and percent per tax year',
+    );
+  const policyNumbers = [
+    parameters.qualifyingExpenseCapDollars.onePerson,
+    parameters.qualifyingExpenseCapDollars.multiplePersons,
+    parameters.rate.basePercent,
+    parameters.rate.minimumPercent,
+    parameters.rate.agiReductionStartDollars,
+    parameters.rate.agiReductionStepDollars,
+    parameters.rate.reductionPerStepPercent,
+  ];
+  if (
+    policyNumbers.some(value => !Number.isSafeInteger(value) || value < 0) ||
+    parameters.rate.agiReductionStepDollars === 0 ||
+    parameters.rate.basePercent > 100 ||
+    parameters.rate.minimumPercent > parameters.rate.basePercent ||
+    parameters.rate.reductionPerStepPercent > 100
+  ) {
+    throw new ManualReviewRequiredError(lookup, 'invalid');
+  }
+
+  const expenseCapDollars =
+    input.qualifyingPersons === 1
+      ? parameters.qualifyingExpenseCapDollars.onePerson
+      : parameters.qualifyingExpenseCapDollars.multiplePersons;
+  const expenseCapCents = expenseCapDollars * 100;
+  const cappedExpensesCents = Math.min(
+    input.qualifyingExpensesCents,
+    expenseCapCents,
+  );
+  const adjustedGrossIncomeDollars = Math.floor(
+    input.adjustedGrossIncomeCents / 100,
+  );
+  const excessIncome = Math.max(
+    0,
+    adjustedGrossIncomeDollars - parameters.rate.agiReductionStartDollars,
+  );
+  const reductionSteps =
+    excessIncome === 0
+      ? 0
+      : Math.ceil(excessIncome / parameters.rate.agiReductionStepDollars);
+  const ratePercent = Math.max(
+    parameters.rate.minimumPercent,
+    parameters.rate.basePercent -
+      reductionSteps * parameters.rate.reductionPerStepPercent,
+  );
+
+  return {
+    amountCents: Math.floor((cappedExpensesCents * ratePercent) / 100),
+    cappedExpensesCents,
+    expenseCapCents,
+    ratePercent,
+  };
+}

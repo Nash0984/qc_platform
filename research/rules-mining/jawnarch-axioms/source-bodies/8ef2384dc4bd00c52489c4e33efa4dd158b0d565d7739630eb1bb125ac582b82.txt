@@ -1,0 +1,20 @@
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+
+export function calculateMonthlyUnearnedIncomeCents(
+  monthlyGrossIncomeCents: number,
+  monthlyEarnedIncomeCents: number,
+  jurisdictionCode: string,
+  asOfDate: string,
+): number {
+  if (monthlyEarnedIncomeCents > monthlyGrossIncomeCents) {
+    throw new ManualReviewRequiredError(
+      {
+        key: 'case.income_breakdown',
+        jurisdictionCode,
+        asOfDate,
+      },
+      'invalid',
+    );
+  }
+  return monthlyGrossIncomeCents - monthlyEarnedIncomeCents;
+}

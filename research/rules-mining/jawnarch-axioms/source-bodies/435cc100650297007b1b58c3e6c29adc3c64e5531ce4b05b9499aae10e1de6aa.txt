@@ -1,0 +1,135 @@
+/**
+ * CalEITC TY2025 Rate Schedule — FTB Form 3514
+ *
+ * California Earned Income Tax Credit uses its own income-based rate
+ * schedule (Cal. Rev. & Tax. Code § 17052), NOT a percentage of the
+ * federal EITC. This file encodes the piecewise linear breakpoints
+ * from FTB Form 3514 for tax year 2025.
+ *
+ * Source: Cal. Rev. & Tax. Code § 17052; FTB Form 3514 (TY2025);
+ *         California Franchise Tax Board Publication (TY2025).
+ *
+ * Structure (piecewise linear, same pattern as IRC § 32):
+ *   1. Phase-in:    credit = earnedIncome × phaseInRate
+ *   2. Plateau:     credit = maxCreditCents  (phaseInEnd ≤ income < phaseOutStart)
+ *   3. Phase-out:   credit = max(0, maxCreditCents − phaseOutRate × (income − phaseOutStart))
+ *
+ * All monetary values are INTEGER CENTS to prevent floating-point drift
+ * (per ADR-006 integer-math cross-multiplication methodology).
+ *
+ * Annual update: create a new entry in CALEITC_SCHEDULES keyed by tax year.
+ * Do NOT modify existing year entries — they are used for prior-year determinations.
+ */
+
+export interface CalEitcBreakpoint {
+  minChildren: number;
+  phaseInRate: number;
+  phaseInEndCents: number;
+  maxCreditCents: number;
+  phaseOutStartCents: number;
+  phaseOutEndCents: number;
+}
+
+/**
+ * FTB Form 3514 TY2025 breakpoints.
+ *
+ * Row ordering: ascending by minChildren. Engine picks the row where
+ * numberOfQualifyingChildren >= minChildren and the NEXT row's minChildren
+ * exceeds the actual count (i.e., last matching row wins).
+ *
+ * Breakpoint derivation (TY2025):
+ *   0 children: phase-in 30.5%; max credit $255; plateau $849–$849; phase-out to $24,001
+ *   1 child:    phase-in 34.0%; max credit $2,025; plateau $5,956–$15,537; phase-out to $30,950
+ *   2 children: phase-in 40.0%; max credit $3,356; plateau $8,390–$16,537; phase-out to $30,950
+ *   3+ children: phase-in 45.0%; max credit $3,756; plateau $8,347–$18,535; phase-out to $32,900
+ *
+ * Note: phaseInEndCents = floor(maxCreditCents / phaseInRate / 100) * 100
+ *       for 0-children, phase-in and phase-out start at the same point (no plateau).
+ *
+ * Cal. Rev. & Tax. Code § 17052(a)(1)–(4).
+ */
+export const CALEITC_TY2025_BREAKPOINTS: CalEitcBreakpoint[] = [
+  {
+    minChildren: 0,
+    phaseInRate: 0.305,
+    phaseInEndCents: 83600,
+    maxCreditCents: 25500,
+    phaseOutStartCents: 849000,
+    phaseOutEndCents: 2400100,
+  },
+  {
+    minChildren: 1,
+    phaseInRate: 0.34,
+    phaseInEndCents: 595600,
+    maxCreditCents: 202500,
+    phaseOutStartCents: 1553700,
+    phaseOutEndCents: 3095000,
+  },
+  {
+    minChildren: 2,
+    phaseInRate: 0.4,
+    phaseInEndCents: 839000,
+    maxCreditCents: 335600,
+    phaseOutStartCents: 1653700,
+    phaseOutEndCents: 3095000,
+  },
+  {
+    minChildren: 3,
+    phaseInRate: 0.45,
+    phaseInEndCents: 834700,
+    maxCreditCents: 375600,
+    phaseOutStartCents: 1853500,
+    phaseOutEndCents: 3290000,
+  },
+];
+
+export const CALEITC_SCHEDULES: Record<number, CalEitcBreakpoint[]> = {
+  2025: CALEITC_TY2025_BREAKPOINTS,
+};
+
+/**
+ * Compute CalEITC credit amount from FTB Form 3514 piecewise linear schedule.
+ *
+ * @param earnedIncomeCents  California earned income (wages + net self-employment), in cents.
+ * @param numberOfQualifyingChildren  Number of qualifying children (0–3+).
+ * @param taxYear  Tax year (must be a key in CALEITC_SCHEDULES).
+ * @returns Credit amount in cents (≥ 0). Returns 0 if taxYear not found or income ≤ 0.
+ *
+ * Statutory authority: Cal. Rev. & Tax. Code § 17052(a)–(i); FTB Form 3514.
+ */
+export function computeCalEitc(
+  earnedIncomeCents: number,
+  numberOfQualifyingChildren: number,
+  taxYear: number,
+): number {
+  if (earnedIncomeCents <= 0) return 0;
+
+  const schedule = CALEITC_SCHEDULES[taxYear];
+  if (!schedule || schedule.length === 0) return 0;
+
+  const clampedChildren = Math.max(0, Math.floor(numberOfQualifyingChildren));
+
+  let row: CalEitcBreakpoint = schedule[0];
+  for (const bp of schedule) {
+    if (clampedChildren >= bp.minChildren) {
+      row = bp;
+    }
+  }
+
+  if (earnedIncomeCents <= row.phaseInEndCents) {
+    return Math.round(earnedIncomeCents * row.phaseInRate);
+  }
+
+  if (earnedIncomeCents < row.phaseOutStartCents) {
+    return row.maxCreditCents;
+  }
+
+  if (earnedIncomeCents >= row.phaseOutEndCents) {
+    return 0;
+  }
+
+  const phaseOutRange = row.phaseOutEndCents - row.phaseOutStartCents;
+  const phaseOutRate = row.maxCreditCents / phaseOutRange;
+  const excess = earnedIncomeCents - row.phaseOutStartCents;
+  return Math.max(0, Math.round(row.maxCreditCents - excess * phaseOutRate));
+}

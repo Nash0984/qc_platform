@@ -1,0 +1,295 @@
+import { createHash } from 'node:crypto';
+
+export type ReviewDomain = 'benefit-programs' | 'program-parameters';
+export type ReferenceRow = Record<string, unknown>;
+
+export interface ReferenceCandidate {
+  source: string;
+  key: string;
+  tenantScope: { kind: 'declared'; tenantId: string | null } | { kind: 'not-declared' };
+  values: ReferenceRow;
+  blockers: string[];
+  sourceEvidence?: Record<string, unknown>;
+}
+
+export interface FieldDifference {
+  field: string;
+  current: unknown;
+  proposed: unknown;
+}
+
+export interface CandidateMatch {
+  current: ReferenceRow;
+  differences: FieldDifference[];
+}
+
+export interface CandidateReview {
+  candidate: ReferenceCandidate;
+  outcome: 'absent' | 'same-values' | 'different-values' | 'multiple-possible-matches';
+  matches: CandidateMatch[];
+}
+
+export interface ReferenceConflictReview {
+  domain: ReviewDomain;
+  sourceDigest: string;
+  targetDigest: string;
+  sourceEvidence: Record<string, unknown>[];
+  sourceDuplicates: { key: string; sources: string[] }[];
+  candidates: CandidateReview[];
+  targetOnly: ReferenceRow[];
+  counts: {
+    sourceCandidates: number;
+    targetRows: number;
+    absent: number;
+    sameValues: number;
+    differentValues: number;
+    multiplePossibleMatches: number;
+    candidatesWithBlockers: number;
+    targetOnly: number;
+  };
+}
+
+function normalized(value: unknown, field?: string): string {
+  if (value === undefined) return '<undefined>';
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new Error(`Invalid date in ${field ?? 'record'}`);
+    return field?.endsWith('_date') || field === 'expires_at'
+      ? value.toISOString().slice(0, 10)
+      : value.toISOString();
+  }
+  if (
+    typeof value === 'string' &&
+    field &&
+    /(?:^|_)(?:effective_date|expires_at|expiration_date|retrieved_at|reviewed_at|approved_at)$/u.test(field)
+  ) {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime()))
+      throw new Error(`Invalid date in ${field}`);
+    return /(?:effective_date|expires_at|expiration_date)$/u.test(field)
+      ? parsed.toISOString().slice(0, 10)
+      : parsed.toISOString();
+  }
+  const serialized = JSON.stringify(value);
+  return serialized === undefined ? '<undefined>' : serialized;
+}
+
+function keyForRow(domain: ReviewDomain, row: ReferenceRow): string {
+  if (domain === 'benefit-programs') {
+    if (typeof row.code !== 'string' || !row.code)
+      throw new Error('A benefit program row is missing its code');
+    // The database constraint is case-sensitive, while the public program
+    // directory uppercases codes. Show both spellings as possible collisions.
+    return row.code.toUpperCase();
+  }
+  if (
+    typeof row.program_code !== 'string' ||
+    typeof row.parameter_key !== 'string' ||
+    row.effective_date == null
+  ) {
+    throw new Error('A program parameter row is missing its business key');
+  }
+  // The source has no tenant assignment. Group every tenant variant under the
+  // same partial key instead of silently treating an absent tenant as NULL.
+  return JSON.stringify([
+    row.program_code.toUpperCase(),
+    row.parameter_key,
+    row.jurisdiction_code == null ? null : String(row.jurisdiction_code).toLowerCase(),
+    normalized(row.effective_date, 'effective_date'),
+  ]);
+}
+
+function digest(rows: unknown): string {
+  return `sha256:${createHash('sha256').update(JSON.stringify(rows)).digest('hex')}`;
+}
+
+export function compareReferenceCandidates(
+  domain: ReviewDomain,
+  candidates: readonly ReferenceCandidate[],
+  currentRows: readonly ReferenceRow[],
+): ReferenceConflictReview {
+  const byKey = new Map<string, ReferenceRow[]>();
+  for (const row of currentRows) {
+    const key = keyForRow(domain, row);
+    const matches = byKey.get(key) ?? [];
+    matches.push(row);
+    byKey.set(key, matches);
+  }
+
+  const sources = new Map<string, string[]>();
+  for (const candidate of candidates) {
+    const sourceRows = sources.get(candidate.key) ?? [];
+    sourceRows.push(candidate.source);
+    sources.set(candidate.key, sourceRows);
+  }
+
+  const reviews: CandidateReview[] = candidates.map((candidate) => {
+    const current = byKey.get(candidate.key) ?? [];
+    const matches = current.map((row) => {
+      const differences = Object.entries(candidate.values)
+        .filter(([field, proposed]) => normalized(row[field], field) !== normalized(proposed, field))
+        .map(([field, proposed]) => ({
+          field,
+          current: row[field],
+          proposed,
+        }));
+      if (
+        candidate.tenantScope.kind === 'declared' &&
+        normalized(row.tenant_id) !== normalized(candidate.tenantScope.tenantId)
+      ) {
+        differences.push({
+          field: 'tenant_id',
+          current: row.tenant_id,
+          proposed: candidate.tenantScope.tenantId,
+        });
+      }
+      return { current: row, differences };
+    });
+    const outcome =
+      matches.length === 0
+        ? 'absent'
+        : matches.length > 1
+          ? 'multiple-possible-matches'
+          : matches[0]!.differences.length
+            ? 'different-values'
+            : 'same-values';
+    return { candidate, outcome, matches };
+  });
+
+  const sourceDuplicates = [...sources.entries()]
+    .filter(([, sourceRows]) => sourceRows.length > 1)
+    .map(([key, sourceRows]) => ({ key, sources: sourceRows }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+  const targetOnly = currentRows.filter((row) => !sources.has(keyForRow(domain, row)));
+  const sourceEvidence = [
+    ...new Map(
+      candidates
+        .filter((candidate) => candidate.sourceEvidence)
+        .map((candidate) => [
+          JSON.stringify(candidate.sourceEvidence),
+          candidate.sourceEvidence!,
+        ]),
+    ).values(),
+  ];
+  return {
+    domain,
+    sourceDigest: digest([...candidates].sort((a, b) => a.key.localeCompare(b.key) || a.source.localeCompare(b.source))),
+    targetDigest: digest([...currentRows].sort((a, b) =>
+      keyForRow(domain, a).localeCompare(keyForRow(domain, b)) ||
+      String(a.id ?? '').localeCompare(String(b.id ?? '')),
+    )),
+    sourceEvidence,
+    sourceDuplicates,
+    candidates: reviews,
+    targetOnly,
+    counts: {
+      sourceCandidates: candidates.length,
+      targetRows: currentRows.length,
+      absent: reviews.filter((row) => row.outcome === 'absent').length,
+      sameValues: reviews.filter((row) => row.outcome === 'same-values').length,
+      differentValues: reviews.filter((row) => row.outcome === 'different-values').length,
+      multiplePossibleMatches: reviews.filter((row) => row.outcome === 'multiple-possible-matches').length,
+      candidatesWithBlockers: reviews.filter((row) => row.candidate.blockers.length > 0).length,
+      targetOnly: targetOnly.length,
+    },
+  };
+}
+
+function cell(value: unknown): string {
+  const rendered =
+    value === undefined
+      ? '<undefined>'
+      : value instanceof Date
+        ? Number.isNaN(value.getTime())
+          ? 'Invalid Date'
+          : value.toISOString()
+        : typeof value === 'string'
+          ? value
+          : JSON.stringify(value) ?? String(value);
+  return rendered
+    .replaceAll('\\', '\\\\')
+    .replaceAll('|', '\\|')
+    .replaceAll('\r', '')
+    .replaceAll('\n', '<br>');
+}
+
+export function renderReferenceConflictReview(
+  report: ReferenceConflictReview,
+  context: {
+    databaseIdentity: string;
+    observedAt: string;
+    accessSnapshot: unknown;
+  },
+): string {
+  const lines = [
+    `# ${report.domain} — read-only conflict review`,
+    '',
+    'This is a comparison for human review, not an approval or a data-change instruction. No row was written.',
+    `- Physical database: \`${cell(context.databaseIdentity)}\``,
+    `- Observed at: ${cell(context.observedAt)}`,
+    `- Source candidate digest (not an approval): \`${report.sourceDigest}\``,
+    `- Target-row digest: \`${report.targetDigest}\``,
+    `- Source candidates: ${report.counts.sourceCandidates}; observed rows: ${report.counts.targetRows}`,
+    `- Absent: ${report.counts.absent}; same projected values: ${report.counts.sameValues}; different values: ${report.counts.differentValues}; multiple possible matches: ${report.counts.multiplePossibleMatches}`,
+    `- Candidates with authority/scope blockers: ${report.counts.candidatesWithBlockers}; target-only rows: ${report.counts.targetOnly}`,
+    '',
+    '## Observed access controls',
+    '',
+    '```json',
+    JSON.stringify(context.accessSnapshot, null, 2),
+    '```',
+    '',
+    '## Source corpus evidence',
+    '',
+    ...(report.sourceEvidence.length
+      ? report.sourceEvidence.flatMap((evidence) => [
+          `### ${cell(evidence.source ?? 'Source evidence')}`,
+          '',
+          evidence.integrity === 'unverified'
+            ? `**Unverified source data:** ${cell(evidence.integrityBlocker ?? 'Integrity check failed.')}`
+            : 'Source bytes match the declared corpus digest and count.',
+          '',
+          '```json',
+          JSON.stringify(evidence, null, 2),
+          '```',
+          '',
+        ])
+      : ['No separate source corpus evidence was captured.', '']),
+    '## Source candidates and possible matches',
+    '',
+    '| Source | Business key | Source tenant scope | Result | Review blockers |',
+    '| --- | --- | --- | --- | --- |',
+    ...report.candidates.map(({ candidate, outcome }) =>
+      `| ${cell(candidate.source)} | ${cell(candidate.key)} | ${candidate.tenantScope.kind === 'declared' ? cell(candidate.tenantScope.tenantId) : 'not declared'} | ${outcome} | ${cell(candidate.blockers.join('; '))} |`,
+    ),
+    '',
+    '## Collisions and differing fields',
+    '',
+  ];
+  for (const { candidate, outcome, matches } of report.candidates) {
+    if (outcome !== 'different-values' && outcome !== 'multiple-possible-matches') continue;
+    lines.push(`### ${cell(candidate.key)} — ${cell(candidate.source)}`, '');
+    for (const { current, differences } of matches) {
+      lines.push(`Current row id: ${cell(current.id ?? 'not recorded')}; tenant_id: ${cell(current.tenant_id ?? null)}`, '');
+      if (differences.length) {
+        lines.push('| Field | Current | Candidate |', '| --- | --- | --- |');
+        for (const { field, current: oldValue, proposed } of differences)
+          lines.push(`| ${cell(field)} | ${cell(oldValue)} | ${cell(proposed)} |`);
+        lines.push('');
+      } else {
+        lines.push('Projected values match this possible row; the tenant scope still needs human resolution.', '');
+      }
+    }
+  }
+  if (report.sourceDuplicates.length) {
+    lines.push('## Duplicate source business keys', '', '| Key | Sources |', '| --- | --- |');
+    for (const duplicate of report.sourceDuplicates)
+      lines.push(`| ${cell(duplicate.key)} | ${cell(duplicate.sources.join(', '))} |`);
+    lines.push('');
+  }
+  lines.push('## Database-only rows', '');
+  for (const row of report.targetOnly) {
+    lines.push(`### ${cell(keyForRow(report.domain, row))}`, '', '```json', JSON.stringify(row, null, 2), '```', '');
+  }
+  if (!report.targetOnly.length) lines.push('None observed.', '');
+  return `${lines.join('\n')}\n`;
+}

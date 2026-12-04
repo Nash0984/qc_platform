@@ -1,0 +1,225 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Change Report Routes — BC-01 Gap #7
+ * =====================================
+ * Two routers are exported:
+ *
+ *   changeReportRouter       — mounted at app.use("/api/cases", requireAuth, ...)
+ *                              (CANONICAL_MIDDLEWARE_STEPS step 35)
+ *   changeReportQueueRouter  — mounted at app.use("/api/change-reports", requireAuth, ...)
+ *                              (CANONICAL_MIDDLEWARE_STEPS step 36)
+ *
+ * Endpoints:
+ *   POST /api/cases/:caseId/change-report
+ *     — Ingest a change report; returns changeReportId.
+ *     — Guard: requireMinimumRole('eligibility_worker')
+ *
+ *   POST /api/cases/:caseId/change-report/:changeReportId/process
+ *     — Run the 10-day MAGI + STP recalculation pipeline.
+ *     — Guard: requireMinimumRole('eligibility_worker')
+ *
+ *   GET /api/change-reports/overdue
+ *     — Supervisor queue of pending reports past processing_deadline.
+ *     — Guard: requireMinimumRole('supervisor')
+ *
+ * Governing authority:
+ *   - 7 CFR § 273.12        — SNAP household change reporting requirements
+ *   - 7 CFR § 273.12(c)(1)  — 10-day processing deadline
+ *   - 42 CFR § 435.603      — MAGI income methodology
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { requireMinimumRole } from '../middleware/auth';
+import { changeReportService } from '../../cases/determinations/changeReport.service';
+import { InvalidCaseTransitionError } from '../../cases/determinations/models/CaseLifecycleModel';
+import { logger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const LOG_TAG = '[ChangeReportRoutes]';
+
+const ChangeTypeSchema = z.enum([
+  'income_change',
+  'household_size_change',
+  'address_change',
+  'employment_change',
+  'asset_change',
+]);
+
+const SubmitBody = z.object({
+  changeType: ChangeTypeSchema,
+  changeDetails: z.record(z.unknown()),
+});
+
+function extractActorId(user: unknown): string {
+  const u = user as { id?: string; claims?: { sub?: string } } | undefined;
+  return u?.claims?.sub ?? u?.id ?? 'unknown';
+}
+
+function extractActorRole(user: unknown): string {
+  const u = user as { role?: string } | undefined;
+  return u?.role ?? 'unknown';
+}
+
+// ── changeReportQueueRouter — mounted at /api/change-reports ─────────────────
+// Collection-level queue endpoints, separate from the per-case router below.
+
+export const changeReportQueueRouter = Router();
+
+/** @apiDoc {"title":"List Overdue","auth":"min_role:supervisor","description":"Returns a list of overdue records in the Case Management domain. Requires minimum supervisor role."} */
+changeReportQueueRouter.get(
+  '/overdue',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const reports = await changeReportService.getOverdueChangeReports();
+      res.json({
+        overdueCount: reports.length,
+        reports,
+        citation: '7 CFR § 273.12(c)(1)',
+      });
+    } catch (err) {
+      logger.error(`${LOG_TAG} GET /change-reports/overdue failed`, {
+        error: safeError(err, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'DATABASE_ERROR', citation: '7 CFR § 273.12(c)(1)' });
+    }
+  }),
+);
+
+// ── changeReportRouter — mounted at /api/cases ────────────────────────────────
+
+export const changeReportRouter = Router();
+
+// ── POST /api/cases/:caseId/change-report ────────────────────────────────────
+
+/** @apiDoc {"title":"Create Change Report","auth":"min_role:eligibility_worker","description":"Creates a new change report record. Requires minimum eligibility_worker role.","requestShape":{"changeType":"required","changeDetails":"required"}} */
+changeReportRouter.post(
+  '/:caseId/change-report',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (!Number.isFinite(caseId) || caseId <= 0) {
+      res.status(400).json({
+        error: 'INVALID_CASE_ID',
+        detail: 'caseId must be a positive integer',
+      });
+      return;
+    }
+
+    const parsed = SubmitBody.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: 'VALIDATION_ERROR', detail: parsed.error.flatten() });
+      return;
+    }
+
+    const { changeType, changeDetails } = parsed.data;
+
+    try {
+      const result = await changeReportService.submitChangeReport({
+        caseId,
+        reportedBy: extractActorId(req.user),
+        actorRole: extractActorRole(req.user),
+        changeType,
+        changeDetails,
+      });
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CHANGE_REPORT_SUBMITTED',
+          resource: 'household_change_report',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[changeReport] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(result);
+    } catch (err) {
+      if (err instanceof InvalidCaseTransitionError) {
+        res.status(409).json({
+          error: 'INVALID_CASE_TRANSITION',
+          detail: `Case must be in 'approved' state to submit a change report.`,
+          fromState: err.fromState,
+          toState: err.toState,
+          citation: '7 CFR § 273.12',
+        });
+        return;
+      }
+
+      const msg = safeError(err, 'Internal server error');
+      if (msg.startsWith('CASE_NOT_FOUND')) {
+        res.status(404).json({ error: 'CASE_NOT_FOUND', caseId });
+        return;
+      }
+
+      logger.error(`${LOG_TAG} POST /:caseId/change-report failed`, {
+        caseId,
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'INTERNAL_ERROR', citation: '7 CFR § 273.12' });
+    }
+  }),
+);
+
+// ── POST /api/cases/:caseId/change-report/:changeReportId/process ─────────────
+
+/** @apiDoc {"title":"Process Proces","auth":"min_role:eligibility_worker","description":"Creates a new process record. Requires minimum eligibility_worker role."} */
+changeReportRouter.post(
+  '/:caseId/change-report/:changeReportId/process',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    const changeReportId = parseInt(String(req.params.changeReportId), 10);
+
+    if (!Number.isFinite(caseId) || caseId <= 0) {
+      res.status(400).json({ error: 'INVALID_CASE_ID' });
+      return;
+    }
+    if (!Number.isFinite(changeReportId) || changeReportId <= 0) {
+      res.status(400).json({ error: 'INVALID_CHANGE_REPORT_ID' });
+      return;
+    }
+
+    try {
+      const result = await changeReportService.processChangeReport(
+        changeReportId,
+        extractActorId(req.user),
+        extractActorRole(req.user),
+        caseId,
+      );
+
+      res.json(result);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+
+      if (msg.startsWith('REPORT_NOT_FOUND')) {
+        res.status(404).json({ error: 'REPORT_NOT_FOUND', changeReportId });
+        return;
+      }
+
+      logger.error(
+        `${LOG_TAG} POST /:caseId/change-report/:changeReportId/process failed`,
+        {
+          caseId,
+          changeReportId,
+          error: msg,
+        },
+      );
+      res.status(500).json({
+        error: 'PROCESS_CHANGE_REPORT_FAILED',
+        detail: 'Report in fail-closed hold. Human review required.',
+        citation: '7 CFR § 273.12',
+      });
+    }
+  }),
+);

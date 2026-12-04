@@ -1,0 +1,74 @@
+/**
+ * TY2026 Federal Income Tax Calculation Utilities
+ *
+ * Exported production functions used by:
+ *   - api/routes/benefitsPlanning.routes.ts  (eligibility worker estimate endpoint)
+ *   - tests/programs/eitcCalculations2026.test.ts (CI drift guard)
+ *
+ * ALL policy constants come from shared/config/eitcfederaltables.ts.
+ * Never hardcode dollar amounts here — reference the canonical exports.
+ *
+ * Sources:
+ *   IRS Rev. Proc. 2025-61, §3.10 (TY2026) — ~2.8% C-CPI-U adjustment from TY2025.
+ *   26 USC § 32(b)(2)/(3): phase-in and phase-out rates are statutory (unchanged).
+ *   26 USC § 32(b)(2)(B): MFJ joint supplement (~$7,310 for TY2026; TY2025 was $7,110).
+ *   26 USC § 32(d): MFS filers are categorically ineligible.
+ */
+
+import { EITC_PARAMS_TY2026 } from '../../../shared/config/eitcfederaltables';
+
+/**
+ * TY2026 MFJ phase-out supplement — 26 USC § 32(b)(2)(B).
+ * Phase-out start and end for married filing jointly are each higher by this amount.
+ * TY2025 was $7,110 (IRS Rev. Proc. 2024-61 §3.10); inflated ~2.8% for TY2026.
+ * Source: IRS Rev. Proc. 2025-61, §3.10.
+ */
+export const MFJ_SUPPLEMENT_TY2026 = 7310;
+
+/**
+ * Calculate TY2026 EITC using full phase-in / phase-out logic per IRS Rev. Proc. 2025-61 §3.10.
+ * 26 USC § 32(b)(2)/(3).
+ *
+ * Phase-in and phase-out rates are statutory and unchanged from TY2025 (IRC §32(b)).
+ * Thresholds are inflation-indexed via the ~2.8% C-CPI-U adjustment.
+ *
+ * @param income        - Earned income (or AGI if lower) in whole dollars
+ * @param dependents    - Qualifying children (capped at 3 for threshold lookup)
+ * @param filingStatus  - IRS filing status string
+ * @returns             - EITC credit amount in whole dollars (integer)
+ */
+export function calculateEITC2026(
+  income: number,
+  dependents: number,
+  filingStatus?: string,
+): number {
+  if (filingStatus === 'married_filing_separately') return 0;
+
+  const isMfj =
+    filingStatus === 'married_filing_jointly' ||
+    filingStatus === 'married_joint' ||
+    filingStatus === 'qualifying_surviving_spouse';
+
+  const childCount = Math.min(dependents, 3) as 0 | 1 | 2 | 3;
+  const base = EITC_PARAMS_TY2026[childCount];
+  if (!base || base.maxCredit === 0) return 0;
+
+  const phaseOutStart =
+    base.phaseOutStart + (isMfj ? MFJ_SUPPLEMENT_TY2026 : 0);
+  const phaseOutEnd = base.phaseOutEnd + (isMfj ? MFJ_SUPPLEMENT_TY2026 : 0);
+
+  if (income > phaseOutEnd) return 0;
+
+  if (income <= base.phaseInEnd) {
+    return Math.min(Math.round(income * base.phaseInRate), base.maxCredit);
+  }
+
+  if (income <= phaseOutStart) return base.maxCredit;
+
+  const phaseOutRange = phaseOutEnd - phaseOutStart;
+  if (phaseOutRange <= 0) return 0;
+  const reduction = Math.round(
+    ((income - phaseOutStart) / phaseOutRange) * base.maxCredit,
+  );
+  return Math.max(0, base.maxCredit - reduction);
+}

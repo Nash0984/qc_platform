@@ -1,0 +1,264 @@
+// @control(7CFR/273.10): State-specific eligibility adapters enforce jurisdiction-level SNAP/Medicaid rule variations
+// @control(NIST-800-53/CA-3): System interconnection authorization — state legacy system adapters authorized per DATA_CONNECTIONS.md
+import { researchPatternsStorage } from '../../../api/infrastructure/storage/researchPatterns.storage';
+import * as jurisdictionProfileRepo from '../../../jurisdictions/registry/jurisdictionProfile.repository';
+import type {
+  JurisdictionEligibilityAdapter,
+  InsertJurisdictionEligibilityAdapter,
+} from '../../../api/infrastructure/storage/researchPatterns.types';
+import { ManualReviewRequiredError } from '@workspace/policy-parameters';
+export type {
+  JurisdictionEligibilityAdapter,
+  InsertJurisdictionEligibilityAdapter,
+};
+
+export interface IncomeThresholds {
+  grossIncomePercent: number;
+  netIncomePercent: number;
+  broadBasedCategoricalEligibility: boolean;
+  bbcatGrossPercent?: number;
+  thresholdsByHouseholdSize?: Record<number, { gross: number; net: number }>;
+}
+
+export interface AssetThresholds {
+  standardLimit: number;
+  elderlyDisabledLimit: number;
+  vehicleExemption: boolean;
+  retirementExemption: boolean;
+  noAssetTest?: boolean;
+}
+
+export interface DeductionRules {
+  earnedIncomeDeduction: number;
+  standardDeduction: Record<string, number>;
+  shelterDeductionCap: number;
+  shelterCapExemptElderlyDisabled: boolean;
+  medicalDeductionThreshold: number;
+  dependentCareMaxChild: number;
+  dependentCareMaxOther: number;
+  childSupportDeduction: boolean;
+  utilityAllowances: Record<string, number>;
+}
+
+export interface TimeLimitRules {
+  abawdMonths: number;
+  abawdPeriodMonths: number;
+  abawdWorkHoursPerWeek: number;
+  tanfLifetimeMonths: number;
+  tanfStateMonths?: number;
+  continuousEligibilityChildren?: boolean;
+  continuousEligibilityMaxAge?: number;
+}
+
+export interface ResolvedAdapter {
+  adapter: JurisdictionEligibilityAdapter;
+  incomeThresholds: IncomeThresholds;
+  assetThresholds: AssetThresholds;
+  deductionRules: DeductionRules;
+  timeLimitRules: TimeLimitRules;
+  statutoryCitations: Record<string, string>;
+  categoricalEligibilityRules: Record<string, unknown>;
+  workRequirementRules: Record<string, unknown>;
+  benefitCalculationFormula: Record<string, unknown>;
+}
+
+class JurisdictionEligibilityAdapterService {
+  async resolveAdapter(
+    jurisdictionCode: string,
+    programType: string,
+    version?: number,
+  ): Promise<ResolvedAdapter | null> {
+    const adapter = await researchPatternsStorage.getEligibilityAdapter(
+      jurisdictionCode,
+      programType,
+      version,
+    );
+    if (!adapter) return null;
+    return this.parseAdapter(adapter);
+  }
+
+  async resolveJurisdictionCode(
+    tenantId?: string,
+    requestStateCode?: string,
+  ): Promise<string> {
+    if (requestStateCode) return requestStateCode.toUpperCase();
+    if (tenantId) {
+      try {
+        const config =
+          await jurisdictionProfileRepo.getJurisdictionProfileByTenantId(
+            tenantId,
+          );
+        if (config?.jurisdictionCode)
+          return config.jurisdictionCode.toUpperCase();
+      } catch {
+        throw new ManualReviewRequiredError(
+          {
+            key: `jurisdiction.${tenantId}.profile`,
+            jurisdictionCode: requestStateCode ?? '(missing)',
+            asOfDate: new Date().toISOString().slice(0, 10),
+          },
+          'unavailable',
+        );
+      }
+    }
+    throw new ManualReviewRequiredError(
+      {
+        key: 'jurisdiction',
+        jurisdictionCode: '(missing)',
+        asOfDate: new Date().toISOString().slice(0, 10),
+      },
+      'missing',
+    );
+  }
+
+  async getIncomeThresholds(
+    jurisdictionCode: string,
+    programType: string,
+  ): Promise<IncomeThresholds | null> {
+    const resolved = await this.resolveAdapter(jurisdictionCode, programType);
+    return resolved?.incomeThresholds || null;
+  }
+
+  async getAssetThresholds(
+    jurisdictionCode: string,
+    programType: string,
+  ): Promise<AssetThresholds | null> {
+    const resolved = await this.resolveAdapter(jurisdictionCode, programType);
+    return resolved?.assetThresholds || null;
+  }
+
+  async getDeductionRules(
+    jurisdictionCode: string,
+    programType: string,
+  ): Promise<DeductionRules | null> {
+    const resolved = await this.resolveAdapter(jurisdictionCode, programType);
+    return resolved?.deductionRules || null;
+  }
+
+  async getTimeLimitRules(
+    jurisdictionCode: string,
+    programType: string,
+  ): Promise<TimeLimitRules | null> {
+    const resolved = await this.resolveAdapter(jurisdictionCode, programType);
+    return resolved?.timeLimitRules || null;
+  }
+
+  async listAdapters(
+    jurisdictionCode?: string,
+    programType?: string,
+  ): Promise<JurisdictionEligibilityAdapter[]> {
+    return researchPatternsStorage.listActiveAdapters(
+      jurisdictionCode,
+      programType,
+    );
+  }
+
+  async createAdapter(
+    data: InsertJurisdictionEligibilityAdapter,
+  ): Promise<JurisdictionEligibilityAdapter> {
+    return researchPatternsStorage.createEligibilityAdapter(data);
+  }
+
+  async updateAdapter(
+    id: number,
+    changes: Partial<InsertJurisdictionEligibilityAdapter>,
+  ): Promise<JurisdictionEligibilityAdapter | null> {
+    return researchPatternsStorage.updateEligibilityAdapter(id, changes);
+  }
+
+  async deleteAdapter(id: number): Promise<boolean> {
+    return researchPatternsStorage.deleteEligibilityAdapter(id);
+  }
+
+  async getVersionHistory(
+    jurisdictionCode: string,
+    programType: string,
+    adapterName: string,
+  ): Promise<JurisdictionEligibilityAdapter[]> {
+    return researchPatternsStorage.getAdapterVersionHistory(
+      jurisdictionCode,
+      programType,
+      adapterName,
+    );
+  }
+
+  async getAdapterCoverage(): Promise<{
+    states: string[];
+    programs: string[];
+    matrix: Record<string, Record<string, boolean>>;
+    gaps: Array<{ jurisdictionCode: string; programType: string }>;
+  }> {
+    const adapters = await researchPatternsStorage.listActiveAdapters();
+    const states = [...new Set(adapters.map((a) => a.jurisdictionCode))];
+    const programs = [...new Set(adapters.map((a) => a.programType))];
+    const matrix: Record<string, Record<string, boolean>> = {};
+    const gaps: Array<{ jurisdictionCode: string; programType: string }> = [];
+
+    for (const state of states) {
+      matrix[state] = {};
+      for (const program of programs) {
+        matrix[state][program] = adapters.some(
+          (a) => a.jurisdictionCode === state && a.programType === program,
+        );
+        if (!matrix[state][program]) {
+          gaps.push({ jurisdictionCode: state, programType: program });
+        }
+      }
+    }
+
+    return { states, programs, matrix, gaps };
+  }
+
+  private parseAdapter(
+    adapter: JurisdictionEligibilityAdapter,
+  ): ResolvedAdapter {
+    const asOfDate = new Date().toISOString().slice(0, 10);
+    const requireObject = <T extends object>(
+      value: unknown,
+      key: string,
+    ): T => {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+        throw new ManualReviewRequiredError(
+          {
+            key,
+            jurisdictionCode: adapter.jurisdictionCode,
+            asOfDate,
+          },
+          'missing',
+        );
+      }
+      return value as T;
+    };
+
+    return {
+      adapter,
+      incomeThresholds: requireObject<IncomeThresholds>(
+        adapter.incomeThresholds,
+        `${adapter.programType}.income_thresholds`,
+      ),
+      assetThresholds: requireObject<AssetThresholds>(
+        adapter.assetThresholds,
+        `${adapter.programType}.asset_thresholds`,
+      ),
+      deductionRules: requireObject<DeductionRules>(
+        adapter.deductionRules,
+        `${adapter.programType}.deduction_rules`,
+      ),
+      timeLimitRules: requireObject<TimeLimitRules>(
+        adapter.timeLimitRules,
+        `${adapter.programType}.time_limit_rules`,
+      ),
+      statutoryCitations:
+        (adapter.statutoryCitations as Record<string, string>) || {},
+      categoricalEligibilityRules:
+        (adapter.categoricalEligibilityRules as Record<string, unknown>) || {},
+      workRequirementRules:
+        (adapter.workRequirementRules as Record<string, unknown>) || {},
+      benefitCalculationFormula:
+        (adapter.benefitCalculationFormula as Record<string, unknown>) || {},
+    };
+  }
+}
+
+export const jurisdictionEligibilityAdapterService =
+  new JurisdictionEligibilityAdapterService();

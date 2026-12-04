@@ -1,0 +1,332 @@
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { getTenantDb, runWithTenantContext } from '../db';
+import { sql } from 'drizzle-orm';
+import { getEnv } from '../infrastructure/envConfig.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import {
+  calculateBenefitOpportunities,
+  generateBenefitThresholdSeries,
+} from '../../programs/crossEnrollment/crossEnrollmentCalculator.service';
+import { resolveBenefitScreeningAuthority } from '../../programs/crossEnrollment/benefitAuthority.service';
+import { FTI_CONSENT_PURPOSE } from '../config/ftiConsentPolicy';
+import { createLogger } from '../shared/logger.service';
+
+const router = Router();
+const logger = createLogger('vitaBenefitReferralBoundary');
+const Referral = z.object({
+  contractVersion: z.literal('1.0.0'),
+  referralId: z.string().min(1).max(128),
+  consentId: z.string().min(1).max(128),
+  consentCapturedAt: z.string().datetime(),
+  purpose: z.literal(FTI_CONSENT_PURPOSE),
+  sourceProduct: z.literal('jawn_vita_efile_diy'),
+  targetProduct: z.literal('jawn_iee'),
+  taxpayerSubjectReference: z.string().min(1).max(256),
+  tenantId: z.string().min(1).max(128),
+  jurisdictionCode: z.string().min(2).max(3).optional(),
+  taxYear: z.coerce.number().int().min(2020).max(2100).optional(),
+  annualIncome: z.coerce.number().finite().min(0),
+  householdSize: z.coerce.number().int().min(1).max(50),
+  children: z.coerce.number().int().min(0).max(50).optional(),
+  adults: z
+    .array(z.object({ age: z.coerce.number().int().min(0).max(130) }))
+    .optional(),
+  hasElderlyMember: z.boolean().optional(),
+  expiresAt: z.string().datetime(),
+});
+const Body = z.object({
+  referral: Referral,
+  thresholdSeries: z
+    .object({
+      startIncome: z.coerce.number().finite().min(0).default(0),
+      endIncome: z.coerce.number().finite().min(0).default(80000),
+      step: z.coerce.number().finite().positive().default(2500),
+    })
+    .optional(),
+});
+
+function configuredSecret(): string {
+  const secret = getEnv().JAWN_VITA_BENEFITS_REFERRAL_SECRET;
+  if (!secret)
+    throw Object.assign(
+      new Error('VITA-to-IEE referral integration is not configured'),
+      { code: 'INTEGRATION_NOT_CONFIGURED' },
+    );
+  return secret;
+}
+function configuredTenants(): Set<string> {
+  const configured = getEnv().JAWN_VITA_BENEFITS_REFERRAL_TENANT_IDS;
+  return new Set(
+    (configured ?? '')
+      .split(',')
+      .map((tenantId) => tenantId.trim())
+      .filter(Boolean),
+  );
+}
+function validSignature(req: Request, rawBody: Buffer): boolean {
+  const secret = configuredSecret();
+  const timestamp = String(req.header('x-jawn-timestamp') ?? '');
+  const nonce = String(req.header('x-jawn-nonce') ?? '');
+  const signature = String(req.header('x-jawn-signature') ?? '');
+  const timestampMs = Number(timestamp);
+  if (
+    !timestamp ||
+    !nonce ||
+    !signature ||
+    !Number.isFinite(timestampMs) ||
+    Math.abs(Date.now() - timestampMs) > 300_000
+  )
+    return false;
+  const expected = createHmac('sha256', secret)
+    .update(`${timestamp}.${nonce}.`)
+    .update(rawBody)
+    .digest('hex');
+  const a = Buffer.from(signature, 'hex');
+  const b = Buffer.from(expected, 'hex');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+router.post('/receive', async (req: Request, res: Response) => {
+  const typedRequest = req as Request & {
+    rawBody?: Buffer;
+    rawBodyParseError?: boolean;
+  };
+  const rawBody = typedRequest.rawBody;
+  try {
+    if (typedRequest.rawBodyParseError) {
+      return res.status(400).json({ success: false, code: 'MALFORMED_JSON' });
+    }
+    if (
+      !rawBody ||
+      req.header('x-jawn-product') !== 'jawn_vita_efile_diy' ||
+      !validSignature(req, rawBody)
+    ) {
+      return res
+        .status(401)
+        .json({ success: false, code: 'PRODUCT_AUTHENTICATION_FAILED' });
+    }
+    const parsed = Body.safeParse(req.body);
+    if (!parsed.success)
+      return res.status(422).json({
+        success: false,
+        code: 'INVALID_REFERRAL',
+        details: parsed.error.issues,
+      });
+    const referral = parsed.data.referral;
+    if (!configuredTenants().has(referral.tenantId)) {
+      return res
+        .status(403)
+        .json({ success: false, code: 'TENANT_NOT_AUTHORIZED' });
+    }
+    const now = Date.now();
+    if (new Date(referral.consentCapturedAt).getTime() > now) {
+      return res
+        .status(422)
+        .json({ success: false, code: 'CONSENT_TIMESTAMP_INVALID' });
+    }
+    if (new Date(referral.expiresAt).getTime() <= now) {
+      return res.status(422).json({ success: false, code: 'REFERRAL_EXPIRED' });
+    }
+    const digest = createHash('sha256').update(rawBody).digest('hex');
+    const response = await runWithTenantContext(
+      referral.tenantId,
+      undefined,
+      async () => {
+        const tenantDb = getTenantDb();
+        const reservation = await tenantDb.transaction(async (tx) => {
+          await tx.execute(sql`
+            INSERT INTO jawn_iee.vita_benefit_referrals
+              (tenant_id, referral_id, payload_digest, status)
+            VALUES (${referral.tenantId}, ${referral.referralId}, ${digest}, 'processing')
+            ON CONFLICT (tenant_id, referral_id) DO NOTHING
+          `);
+          const locked = await tx.execute(sql`
+            SELECT payload_digest, status, accepted_response
+            FROM jawn_iee.vita_benefit_referrals
+            WHERE tenant_id = ${referral.tenantId} AND referral_id = ${referral.referralId}
+            FOR UPDATE
+          `);
+          const row = (
+            locked as unknown as {
+              rows: Array<{
+                payload_digest: string;
+                status: string;
+                accepted_response: unknown;
+              }>;
+            }
+          ).rows[0];
+          if (!row) throw new Error('Referral idempotency state unavailable');
+          if (row.payload_digest !== digest) {
+            return { conflict: true as const };
+          }
+          if (row.status === 'accepted' && row.accepted_response) {
+            return {
+              response: row.accepted_response as Record<string, unknown>,
+              firstAccepted: false as const,
+            };
+          }
+          return { pending: true as const };
+        });
+        if ('conflict' in reservation || 'response' in reservation) {
+          return reservation;
+        }
+
+        const authority = await resolveBenefitScreeningAuthority(
+          referral.householdSize,
+          referral.jurisdictionCode,
+        );
+        const input = {
+          annualIncome: referral.annualIncome,
+          householdSize: referral.householdSize,
+          children: referral.children,
+          adults: referral.adults?.map((adult) => ({ age: adult.age })),
+          hasElderlyMember: referral.hasElderlyMember,
+          jurisdictionCode: referral.jurisdictionCode,
+        };
+        const result = calculateBenefitOpportunities(input, authority);
+        const acceptedResponse = {
+          contractId: 'jawn.vita-iee-benefit-screening.v1',
+          contractVersion: referral.contractVersion,
+          referralId: referral.referralId,
+          consentId: referral.consentId,
+          purpose: referral.purpose,
+          sourceProduct: referral.sourceProduct,
+          targetProduct: referral.targetProduct,
+          opportunities: result.opportunities,
+          recommendations: result.opportunities,
+          summary: {
+            totalOpportunities: result.opportunities.length,
+            totalAnnualValue: result.totalAnnualValue,
+            householdSize: referral.householdSize,
+            incomePercentFpl: result.percentFpl,
+            taxYear: referral.taxYear ?? null,
+            unknownPrograms: result.unknownPrograms,
+          },
+          provenance: result.provenance,
+          thresholdSeries: parsed.data.thresholdSeries
+            ? generateBenefitThresholdSeries(
+                {
+                  householdSize: referral.householdSize,
+                  children: referral.children,
+                  adults: referral.adults?.map((adult) => ({
+                    age: adult.age,
+                  })),
+                  hasElderlyMember: referral.hasElderlyMember,
+                  jurisdictionCode: referral.jurisdictionCode,
+                },
+                authority,
+                {
+                  startIncome: Number(
+                    parsed.data.thresholdSeries.startIncome ?? 0,
+                  ),
+                  endIncome: Number(
+                    parsed.data.thresholdSeries.endIncome ?? 80000,
+                  ),
+                  step: Number(parsed.data.thresholdSeries.step ?? 2500),
+                },
+              )
+            : null,
+        };
+        const transaction = await tenantDb.transaction(async (tx) => {
+          const locked = await tx.execute(sql`
+            SELECT payload_digest, status, accepted_response
+            FROM jawn_iee.vita_benefit_referrals
+            WHERE tenant_id = ${referral.tenantId} AND referral_id = ${referral.referralId}
+            FOR UPDATE
+          `);
+          const row = (
+            locked as unknown as {
+              rows: Array<{
+                payload_digest: string;
+                status: string;
+                accepted_response: unknown;
+              }>;
+            }
+          ).rows[0];
+          if (!row) throw new Error('Referral idempotency state unavailable');
+          if (row.payload_digest !== digest) {
+            return { conflict: true as const };
+          }
+          if (row.status === 'accepted' && row.accepted_response) {
+            return {
+              response: row.accepted_response as Record<string, unknown>,
+              firstAccepted: false as const,
+            };
+          }
+          await tx.execute(sql`
+            INSERT INTO jawn_iee.vita_benefit_referral_events
+              (tenant_id, referral_id, event_type, event_digest)
+            VALUES (
+              ${referral.tenantId},
+              ${referral.referralId},
+              'accepted',
+              ${digest}
+            )
+          `);
+          await tx.execute(
+            sql`UPDATE jawn_iee.vita_benefit_referrals SET accepted_response = ${JSON.stringify(acceptedResponse)}::jsonb, status = 'accepted', accepted_at = now() WHERE tenant_id = ${referral.tenantId} AND referral_id = ${referral.referralId} AND payload_digest = ${digest}`,
+          );
+          return { response: acceptedResponse, firstAccepted: true as const };
+        });
+        if ('conflict' in transaction && transaction.conflict)
+          return transaction;
+        void auditLogService
+          .log({
+            tenantId: referral.tenantId,
+            userId: 'jawn_vita_efile_diy',
+            action: 'VITA_BENEFIT_SCREENING_REFERRAL_ACCEPTED',
+            resource: 'benefit_screening_referral',
+            resourceId: referral.referralId,
+            piiFields: [
+              'annualIncome',
+              'householdSize',
+              'children',
+              'jurisdictionCode',
+            ],
+            sensitiveDataAccessed: true,
+            success: true,
+            req,
+          })
+          .catch(() => undefined);
+        return transaction;
+      },
+    );
+    if ('conflict' in response && response.conflict)
+      return res
+        .status(409)
+        .json({ success: false, code: 'REFERRAL_REPLAY_CONFLICT' });
+    return res
+      .status('firstAccepted' in response && response.firstAccepted ? 201 : 200)
+      .json(response.response);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    const cause = (error as { cause?: unknown }).cause;
+    logger.error('VITA benefit-screening referral failed', {
+      code,
+      error: error instanceof Error ? error.message : String(error),
+      cause:
+        cause && typeof cause === 'object'
+          ? {
+              code: 'code' in cause ? String(cause.code) : undefined,
+              detail: 'detail' in cause ? String(cause.detail) : undefined,
+              constraint:
+                'constraint' in cause ? String(cause.constraint) : undefined,
+              message:
+                cause instanceof Error ? cause.message : String(cause),
+            }
+          : undefined,
+    });
+    return res.status(code === 'INTEGRATION_NOT_CONFIGURED' ? 503 : 503).json({
+      success: false,
+      code: code ?? 'BENEFIT_REFERRAL_UNAVAILABLE',
+      message:
+        code === 'INTEGRATION_NOT_CONFIGURED'
+          ? 'VITA-to-IEE referral integration is not configured'
+          : 'Benefit authority unavailable; manual review required',
+    });
+  }
+});
+
+export default router;

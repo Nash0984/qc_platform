@@ -1,0 +1,141 @@
+// @control(7USC/2028): Puerto Rico uses the Nutrition Assistance Program (NAP) block grant under 7 U.S.C. § 2028, NOT SNAP — the rules engine must route PR cases to NAP axioms; any SNAP-based calculation for PR is legally inapplicable
+// @control(42USC/1396a): Puerto Rico Medicaid operates under a capped block-grant structure per 42 U.S.C. § 1396d(b) and the Puerto Rico Oversight, Management, and Economic Stability Act (PROMESA); eligibility rules differ from mainland Medicaid
+// @control(NIST-800-53/AC-4): Puerto Rico jurisdiction record must NOT inherit from any SNAP-based rules engine; programModel='NAP' is the enforcement mechanism for correct rules routing
+// @control(42CFR/430.10): Puerto Rico ASSMCA (state mental health / Medicaid agency) maps to single state-agency requirement per 42 CFR 430.10; sub-island administration inherits from this PR record
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/territories/PR.ts
+ *
+ * Puerto Rico — Territory jurisdiction configuration record and programme override flags.
+ *
+ * *** CRITICAL ROUTING CONSTRAINT ***
+ * Puerto Rico does NOT participate in SNAP. It receives a Nutrition Assistance Program (NAP)
+ * block grant under 7 U.S.C. § 2028. Any rules engine handling PR nutrition benefit
+ * eligibility MUST use NAP axioms, not SNAP axioms. The PuertoRicoRulesEngine (if built)
+ * must NOT extend any SNAP-based RulesEngine class. See ADR-026 and the PR constraint
+ * in .agents/memory/jurisdictions-admin-layer.md.
+ *
+ * Administrative context:
+ *   Puerto Rico ADSEF (Administración de Desarrollo Socioeconómico de la Familia) administers
+ *   NAP, TANF (Programa de Asistencia Temporal para Familias — PATF), and other family benefits.
+ *   Puerto Rico ASSMCA administers the Medicaid-equivalent programme (Medicaid block grant,
+ *   42 U.S.C. § 1396d(b); PROMESA).
+ *   Puerto Rico does not administer LIHEAP (no LIHEAP grant allotment as of FY2025).
+ *
+ * Key territory-specific rules:
+ *   NUTRITION — NAP (Nutrition Assistance Program) block grant, not SNAP
+ *               (7 U.S.C. § 2028; annual block-grant amount set by appropriations)
+ *               Per-household allotments issued as EBT; income and asset tests
+ *               differ from federal SNAP methodology.
+ *   TANF      — PATF (Programa de Asistencia Temporal para Familias)
+ *               Federal TANF block grant, 42 U.S.C. § 603; PR operates own state plan.
+ *   MEDICAID  — Block-grant structure per 42 U.S.C. § 1396d(b) (Section 1108);
+ *               federal FMAP cap applies; ACA expansion not available to territories.
+ *   WIC       — PR participates in WIC (7 CFR 246); eligibility rules follow federal WIC.
+ *   CCDF      — PR receives CCDF child care block grant (45 CFR 98); state plan applies.
+ *   SECTION 8 — HUD HCV programme operates in PR through PR Housing Finance Authority.
+ *
+ * Engine status:
+ *   No full PuertoRicoRulesEngine is currently implemented; callers that
+ *   attempt a full NAP determination will receive an ENGINE_UNIMPLEMENTED error.
+ *   The PR engine must not be built atop any SNAP-based class (ADR-026 hard constraint).
+ */
+
+/** Base JurisdictionRecord for Puerto Rico — programModel='NAP' triggers NAP-specific routing. */
+export const record: JurisdictionRecord = {
+  id: 'jur_PR',
+  code: 'PR',
+  name: 'Puerto Rico',
+  level: 'territory',
+  programModel: 'NAP',
+  isActive: true,
+};
+
+/**
+ * Puerto Rico NAP (Nutrition Assistance Program) override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by any eligibility engine at runtime.
+ * No PuertoRicoRulesEngine is currently implemented (ADR-026 hard constraint:
+ * it must NOT extend any SNAP-based RulesEngine class when built).
+ * This object documents the routing constraint so the compliance scanner and
+ * human reviewers have a typed, annotated record.
+ *
+ * NAP is a block grant funded under 7 U.S.C. § 2028. Benefit rules and allotment
+ * tables are set by USDA FNS in consultation with ADSEF, and differ materially from
+ * the federal SNAP allotment methodology (7 CFR 271–280).
+ *
+ * *** DO NOT apply SNAP income limits, deductions, or allotment tables to PR cases. ***
+ *
+ * Citation: 7 U.S.C. § 2028; USDA FNS PR NAP State Plan; Annual NAP appropriation.
+ */
+export const PR_NAP_OVERRIDES = {
+  programName: 'Nutrition Assistance Program (NAP)',
+  programModel: 'NAP' as const,
+  /**
+   * NAP is a block grant, not an entitlement. Allotment methodology is set by
+   * the annual PR NAP State Plan rather than by the standard SNAP tables.
+   * SNAP income tests (7 CFR 273.9) DO NOT apply to PR households.
+   */
+  snapRulesApplicable: false,
+  administeredBy:
+    'ADSEF (Administración de Desarrollo Socioeconómico de la Familia)',
+  citations: [
+    '7 U.S.C. § 2028',
+    'USDA FNS PR NAP State Plan',
+    '7 CFR 271.2 (definition of SNAP State — PR expressly excluded)',
+  ],
+} as const;
+
+/**
+ * Puerto Rico TANF (PATF — Programa de Asistencia Temporal para Familias) overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * No PR TANF rules engine is currently implemented. This documents the programme
+ * structure for compliance scanning and future engine author reference.
+ *
+ * PR receives a TANF block grant under 42 U.S.C. § 603 and operates its own state plan.
+ * Federal 60-month lifetime limit applies.
+ *
+ * Citation: 42 U.S.C. §§ 601–619; 45 CFR Part 261; PR TANF State Plan.
+ */
+export const PR_TANF_OVERRIDES = {
+  programName: 'Programa de Asistencia Temporal para Familias (PATF)',
+  lifetimeMonthLimit: 60,
+  administeredBy: 'ADSEF',
+  citations: ['42 U.S.C. §§ 601–619', '45 CFR Part 261', 'PR TANF State Plan'],
+} as const;
+
+/**
+ * Puerto Rico Medicaid overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * No PR Medicaid rules engine is currently implemented. This documents the block-grant
+ * structure and ACA non-expansion status for compliance scanning.
+ *
+ * Puerto Rico's Medicaid operates under a capped block-grant structure (Section 1108
+ * of the Social Security Act, 42 U.S.C. § 1396d(b)). The ACA Medicaid expansion
+ * (138% FPL) is NOT available to U.S. territories. Income eligibility thresholds
+ * are set in the PR Medicaid State Plan and are more restrictive than ACA-expansion states.
+ *
+ * Citation: 42 U.S.C. § 1396d(b); 42 U.S.C. § 1396a; PROMESA § 207; PR Medicaid State Plan.
+ */
+export const PR_MEDICAID_OVERRIDES = {
+  programName: 'Puerto Rico Medicaid (Mi Salud)',
+  acaExpansionState: false,
+  /**
+   * ACA expansion (138% FPL) does not apply to territories.
+   * Federal cap: each territory receives a fixed annual Medicaid allotment
+   * under Section 1108. Thresholds are defined in the PR Medicaid State Plan.
+   */
+  blockGrantCapped: true,
+  administeredBy: 'ASSMCA / PR Department of Health',
+  citations: [
+    '42 U.S.C. § 1396d(b)',
+    '42 U.S.C. § 1396a',
+    'PROMESA § 207',
+    'PR Medicaid State Plan',
+  ],
+} as const;

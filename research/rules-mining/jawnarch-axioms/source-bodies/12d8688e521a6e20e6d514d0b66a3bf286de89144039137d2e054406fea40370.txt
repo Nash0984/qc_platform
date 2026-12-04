@@ -1,0 +1,52 @@
+/**
+ * Public Jurisdictions — no authentication required.
+ * Returns public-safe fields for all active jurisdiction_profiles rows,
+ * including the list of benefit program codes active in each jurisdiction.
+ *
+ * Program list is derived by joining benefit_programs on jurisdiction:
+ *   - jurisdiction = 'federal' → available in every jurisdiction
+ *   - LOWER(jurisdictionCode) = jurisdiction → state/city-specific programs
+ *
+ * GET /api/public/jurisdictions
+ *
+ * Response: { jurisdictionCode, jurisdictionName, isActive, supportedPrograms: string[] }[]
+ */
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import * as jurisdictionProfileRepo from '../../jurisdictions/registry/jurisdictionProfile.repository';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const router = Router();
+const routeLogger = createLogger('publicJurisdictions.routes');
+
+/** @apiDoc {"title":"List ","auth":"none","description":"Returns a list of publicjurisdictions records in the Public domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const configs =
+        await jurisdictionProfileRepo.getJurisdictionProfilesWithPrograms();
+      const payload = configs.map((c) => ({
+        jurisdictionCode: c.jurisdictionCode,
+        jurisdictionName: c.jurisdictionName,
+        supportedPrograms: c.supportedPrograms,
+        isActive: c.isActive,
+      }));
+      res.set('Cache-Control', 'no-store');
+      res.json(payload);
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get public jurisdictions', {
+        action: 'getPublicJurisdictions',
+        route: '/api/public/jurisdictions',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to load jurisdiction data' });
+    }
+  }),
+);
+
+export default router;

@@ -1,0 +1,566 @@
+/**
+ * MeF Transmission Service — IRS Modernized e-File Live Transmission
+ *
+ * IRS Publications:
+ *   Pub 4164 — Modernized e-File (MeF) Guide for Software Developers and Transmitters
+ *   Pub 1075 — Tax Information Security Guidelines (FTI Safeguards)
+ *   Pub 3112 — IRS e-file Application and Participation
+ *
+ * Endpoint (Production):
+ *   https://la.www4.irs.gov/mef/prod/application
+ *
+ * Endpoint (Assurance Testing System — ATS):
+ *   https://la.www4.irs.gov/mef/ats/application
+ *
+ * Authentication: SOAP over HTTPS with EFIN/ETIN identity assertion.
+ * All transmissions are MTLS-secured. IRS requires SOAP Action headers
+ * per MeF schema version (TY2024v1.0).
+ *
+ * Required env vars:
+ *   MEF_EFIN             — Electronic Filing Identification Number (6 digits)
+ *   MEF_ETIN             — Electronic Transmitter Identification Number (5 digits)
+ *   MEF_SUBMISSION_URL   — override production endpoint (defaults to ATS for safety)
+ *   MEF_ATS_MODE         — 'true' forces ATS endpoint even if MEF_SUBMISSION_URL set
+ */
+
+import { Builder as XmlBuilder, parseStringPromise } from 'xml2js';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { mefSessionPoolService } from './modernizedEFileSessionPool.service';
+import { recordHeartbeatResult } from './modernizedEFileResiliency.state';
+import { db } from '../../api/db';
+import { efileAcknowledgments } from '../../integrations/state/schema/mef.schema';
+import { eq } from 'drizzle-orm';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { maskId } from '../../shared/lib/piiMask';
+import { createResiliencePolicy } from '../../api/infrastructure/resilience.primitives';
+import { createResilienceConfigWithMonitoring } from '../../integrations/employer/integrationResilience.service';
+
+// ── IRS MeF resilience policy ─────────────────────────────────────────────────
+// Cockatiel circuit-breaker + retry + per-attempt timeout.  The custom
+// shouldRetry predicate ensures 4xx client errors are not retried (IRS
+// permanent rejections must not consume retry budget), while 5xx and network
+// failures are retried with exponential back-off.
+
+const _mefConfig = createResilienceConfigWithMonitoring('IRS MeF (e-File)', {
+  timeoutMs: 60_000,
+  maxRetries: 2,
+  retryBaseDelayMs: 2_000,
+  circuitBreakerThreshold: 5,
+  circuitBreakerResetMs: 120_000,
+});
+
+export const _mefResiliencePolicy = createResiliencePolicy(_mefConfig, {
+  shouldRetry: isRetryableMefError,
+});
+
+function isRetryableMefError(err: unknown): boolean {
+  const e = err as { status?: number; message?: string };
+  if (
+    typeof e.status === 'number' &&
+    (e.status === 502 || e.status === 503 || e.status === 504)
+  )
+    return true;
+  if (
+    typeof e.message === 'string' &&
+    /ECONNRESET|ETIMEDOUT|timeout|502|503|504/i.test(e.message)
+  )
+    return true;
+  return false;
+}
+
+const MEF_ATS_URL = 'https://la.www4.irs.gov/mef/ats/application';
+const MEF_PROD_URL = 'https://la.www4.irs.gov/mef/prod/application';
+const MEF_SOAP_ACTION_SUBMIT = 'SubmitReturn';
+const MEF_SOAP_ACTION_STATUS = 'GetAcknowledgements';
+
+/**
+ * IRS MeF acknowledged error codes and their required JAWN responses.
+ * check-icd-error-codes.ts verifies these keys stay in sync with that table.
+ *
+ * When a parsed ACK returns one of these error codes, the eFileQueue service
+ * MUST implement the prescribed JAWN response listed here.
+ */
+export const MEF_IRS_KNOWN_ERROR_CODES: Readonly<
+  Record<string, { irsDescription: string; jawnResponse: string }>
+> = {
+  'R0000-905-01': {
+    irsDescription: 'EFIN not valid or not registered',
+    jawnResponse: 'Raise MefNotConfiguredError; block all submissions',
+  },
+  'R0000-500': {
+    irsDescription: 'Return already accepted',
+    jawnResponse: "Mark efileStatus = 'accepted'; de-duplicate",
+  },
+  'R0000-907': {
+    irsDescription: 'Duplicate submission ID',
+    jawnResponse: 'Mark as duplicate; link to original submission record',
+  },
+  'IND-189': {
+    irsDescription: 'AGI mismatch with IRS records',
+    jawnResponse: "Route to 'rejected'; preparer review required",
+  },
+  'R0000-503': {
+    irsDescription: 'Service temporarily unavailable',
+    jawnResponse:
+      'Retry with exponential back-off (3 attempts); circuit breaker after threshold',
+  },
+};
+
+export type MefAckStatus = 'A' | 'R' | 'P';
+
+export interface MefTransmissionResult {
+  success: boolean;
+  submissionId: string;
+  status: MefAckStatus;
+  transmissionId?: string;
+  errorCode?: string;
+  errorDescription?: string;
+  rawResponse?: string;
+}
+
+export interface MefAcknowledgementPollResult {
+  submissionId: string;
+  status: MefAckStatus;
+  errorCode?: string;
+  errorDescription?: string;
+  acknowledgedAt?: string;
+}
+
+export class MefNotConfiguredError extends Error {
+  readonly missingVars: string[];
+  constructor(missingVars: string[]) {
+    super(
+      `[MefTransmissionService] IRS MeF not configured. Missing: ${missingVars.join(', ')}`,
+    );
+    this.name = 'MefNotConfiguredError';
+    this.missingVars = missingVars;
+  }
+}
+
+/**
+ * GAP-TAX-005: Thrown when MEF_CREDENTIAL_EXPIRY_DATE is set and the date has passed.
+ * IRS e-Services accounts must be renewed annually; an expired account causes all MeF
+ * submissions to fail with IRS error code 2000 (authentication failure).
+ * Renew at: https://www.irs.gov/e-file-providers/e-services-online-tools-for-tax-professionals
+ */
+export class MefCredentialExpiredError extends Error {
+  readonly expiryDate: Date;
+  constructor(expiryDate: Date) {
+    const iso = expiryDate.toISOString().split('T')[0];
+    super(
+      `[MefTransmissionService] IRS e-Services credentials expired on ${iso}. ` +
+        'All MeF transmissions are blocked until credentials are renewed. ' +
+        'Renew at https://www.irs.gov/e-file-providers/e-services-online-tools-for-tax-professionals',
+    );
+    this.name = 'MefCredentialExpiredError';
+    this.expiryDate = expiryDate;
+  }
+}
+
+function redactEfin(efin: string): string {
+  return maskId(efin);
+}
+
+class MefTransmissionService {
+  private get efin(): string {
+    return getEnv().MEF_EFIN ?? '';
+  }
+  private get etin(): string {
+    return getEnv().MEF_ETIN ?? '';
+  }
+  private get isAts(): boolean {
+    return getEnv().MEF_ATS_MODE === 'true' || !getEnv().MEF_SUBMISSION_URL;
+  }
+  private get submissionUrl(): string {
+    if (this.isAts) return MEF_ATS_URL;
+    return getEnv().MEF_SUBMISSION_URL || MEF_PROD_URL;
+  }
+
+  private requireConfig(): void {
+    // GAP-TAX-005: Check credential expiry first — before the EFIN/ETIN presence check.
+    // This ordering ensures the expiry circuit breaker fires even in environments where
+    // credentials are present but expired, and also enables clean mocking in integration tests
+    // (a mock returning 'expired' will throw before EFIN/ETIN validation runs).
+    const freshness = mefSessionPoolService.checkCredentialFreshness();
+    if (freshness.expiryWarning === 'expired') {
+      // Increment resiliency fail-count before throwing: expired credentials make MeF
+      // effectively unavailable. This keeps the outage banner state consistent with
+      // actual transmission capability — the resiliency counter rises on every blocked attempt.
+      recordHeartbeatResult(false, 0);
+      throw new MefCredentialExpiredError(freshness.expiryDate!);
+    }
+
+    const missing: string[] = [];
+    if (!this.efin) missing.push('MEF_EFIN');
+    if (!this.etin) missing.push('MEF_ETIN');
+    if (missing.length > 0) throw new MefNotConfiguredError(missing);
+  }
+
+  private buildSubmitSoap(
+    submissionId: string,
+    taxYear: number,
+    xmlPayload: string,
+  ): string {
+    const builder = new XmlBuilder({
+      xmldec: { version: '1.0', encoding: 'UTF-8' },
+      renderOpts: { pretty: false },
+    });
+    return builder.buildObject({
+      'soapenv:Envelope': {
+        $: {
+          'xmlns:soapenv': 'http://schemas.xmlsoap.org/soap/envelope/',
+          'xmlns:mef': 'http://www.irs.gov/efile',
+        },
+        'soapenv:Header': {
+          'mef:RequestHeaderMef': {
+            'mef:EFIN': this.efin,
+            'mef:ETIN': this.etin,
+            'mef:SubmissionId': submissionId,
+            'mef:Timestamp': new Date().toISOString(),
+          },
+        },
+        'soapenv:Body': {
+          'mef:SubmitReturnReq': {
+            'mef:SubmissionId': submissionId,
+            'mef:TaxYear': String(taxYear),
+            'mef:ReturnType': '1040',
+            'mef:ReturnData': xmlPayload,
+          },
+        },
+      },
+    });
+  }
+
+  private buildStatusSoap(submissionId: string): string {
+    const builder = new XmlBuilder({
+      xmldec: { version: '1.0', encoding: 'UTF-8' },
+      renderOpts: { pretty: false },
+    });
+    return builder.buildObject({
+      'soapenv:Envelope': {
+        $: {
+          'xmlns:soapenv': 'http://schemas.xmlsoap.org/soap/envelope/',
+          'xmlns:mef': 'http://www.irs.gov/efile',
+        },
+        'soapenv:Header': {
+          'mef:RequestHeaderMef': {
+            'mef:EFIN': this.efin,
+            'mef:ETIN': this.etin,
+            'mef:Timestamp': new Date().toISOString(),
+          },
+        },
+        'soapenv:Body': {
+          'mef:GetAcknowledgementsReq': {
+            'mef:SubmissionId': submissionId,
+          },
+        },
+      },
+    });
+  }
+
+  private async callMefEndpoint(
+    action: string,
+    soapXml: string,
+  ): Promise<string> {
+    const submissionUrl = this.submissionUrl;
+    const efin = this.efin;
+
+    return _mefResiliencePolicy.execute(({ signal }) =>
+      fetch(submissionUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/xml; charset=utf-8',
+          SOAPAction: `http://www.irs.gov/efile/${action}`,
+          'X-EFIN': efin,
+        },
+        body: soapXml,
+        signal,
+      }).then((res) => {
+        if (!res.ok) {
+          throw Object.assign(
+            new Error(`IRS MeF HTTP ${res.status}: ${res.statusText}`),
+            {
+              status: res.status,
+            },
+          );
+        }
+        return res.text();
+      }),
+    );
+  }
+
+  private async parseMefAckResponse(xml: string): Promise<{
+    status: MefAckStatus;
+    errorCode?: string;
+    errorDescription?: string;
+    transmissionId?: string;
+  }> {
+    try {
+      const parsed = await parseStringPromise(xml, {
+        explicitArray: false,
+        ignoreAttrs: true,
+      });
+      const env = parsed['soapenv:Envelope'] ?? parsed['Envelope'] ?? parsed;
+      const body = env['soapenv:Body'] ?? env['Body'] ?? env;
+      const resp =
+        body['mef:SubmitReturnResp'] ??
+        body['SubmitReturnResp'] ??
+        body['mef:GetAcknowledgementsResp'] ??
+        body;
+
+      const statusCode = String(
+        resp?.AcknowledgementStatus ?? resp?.StatusCd ?? 'P',
+      ).toUpperCase();
+      const ackStatus: MefAckStatus =
+        statusCode === 'A' ? 'A' : statusCode === 'R' ? 'R' : 'P';
+
+      return {
+        status: ackStatus,
+        errorCode: resp?.ErrorCode ?? resp?.RejectCode ?? undefined,
+        errorDescription:
+          resp?.ErrorDescription ?? resp?.RejectDescription ?? undefined,
+        transmissionId: resp?.TransmissionId ?? undefined,
+      };
+    } catch {
+      return { status: 'P' };
+    }
+  }
+
+  async submitReturn(params: {
+    submissionId: string;
+    taxYear: number;
+    xmlPayload: string;
+    tenantId?: string;
+  }): Promise<MefTransmissionResult> {
+    this.requireConfig();
+
+    const startMs = Date.now();
+    const soapXml = this.buildSubmitSoap(
+      params.submissionId,
+      params.taxYear,
+      params.xmlPayload,
+    );
+
+    logger.info('[MefTransmission] Submitting return to IRS MeF', {
+      submissionId: params.submissionId,
+      taxYear: params.taxYear,
+      ats: this.isAts,
+      efin: redactEfin(this.efin),
+    });
+
+    try {
+      const responseXml = await this.callMefEndpoint(
+        MEF_SOAP_ACTION_SUBMIT,
+        soapXml,
+      );
+      const ack = await this.parseMefAckResponse(responseXml);
+      const durationMs = Date.now() - startMs;
+
+      await auditLogService
+        .logExternalService({
+          service: 'IRS_MEF',
+          action: 'SubmitReturn',
+          success: ack.status !== 'R',
+          responseTime: durationMs,
+          error: ack.status === 'R' ? (ack.errorCode ?? 'Rejected') : undefined,
+          metadata: {
+            submissionId: params.submissionId,
+            taxYear: params.taxYear,
+            ats: this.isAts,
+            efin: redactEfin(this.efin),
+          },
+        })
+        .catch((err) => {
+          logger.warn('[modernizedEFileTransmission] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      await db
+        .insert(efileAcknowledgments)
+        .values({
+          tenantId: params.tenantId ?? '',
+          submissionId: params.submissionId,
+          taxYear: params.taxYear,
+          status: ack.status,
+          errorCode: ack.errorCode ?? null,
+          errorDescription: ack.errorDescription ?? null,
+          transmittedAt: new Date(),
+          acknowledgedAt: ack.status !== 'P' ? new Date() : null,
+        })
+        .onConflictDoUpdate({
+          target: efileAcknowledgments.submissionId,
+          set: {
+            status: ack.status,
+            errorCode: ack.errorCode ?? null,
+            errorDescription: ack.errorDescription ?? null,
+            acknowledgedAt: ack.status !== 'P' ? new Date() : null,
+            updatedAt: new Date(),
+          },
+        })
+        .catch((dbErr) => {
+          logger.error('[MefTransmission] Failed to persist ack record', {
+            error: String(dbErr),
+          });
+        });
+
+      return {
+        success: ack.status !== 'R',
+        submissionId: params.submissionId,
+        status: ack.status,
+        transmissionId: ack.transmissionId,
+        errorCode: ack.errorCode,
+        errorDescription: ack.errorDescription,
+        rawResponse: responseXml,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logger.error('[MefTransmission] Submission failed', {
+        submissionId: params.submissionId,
+        error: msg,
+      });
+
+      await db
+        .insert(efileAcknowledgments)
+        .values({
+          tenantId: params.tenantId ?? '',
+          submissionId: params.submissionId,
+          taxYear: params.taxYear,
+          status: 'P',
+          errorCode: 'TRANSPORT_ERROR',
+          errorDescription: msg,
+          transmittedAt: new Date(),
+          acknowledgedAt: null,
+        })
+        .onConflictDoUpdate({
+          target: efileAcknowledgments.submissionId,
+          set: {
+            errorCode: 'TRANSPORT_ERROR',
+            errorDescription: msg,
+            updatedAt: new Date(),
+          },
+        })
+        .catch((err) => {
+          logger.warn('[modernizedEFileTransmission] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      throw err;
+    }
+  }
+
+  async pollAcknowledgement(
+    submissionId: string,
+  ): Promise<MefAcknowledgementPollResult> {
+    this.requireConfig();
+
+    const soapXml = this.buildStatusSoap(submissionId);
+    const startMs = Date.now();
+    let success = false;
+    let errorMsg: string | undefined;
+
+    try {
+      const responseXml = await this.callMefEndpoint(
+        MEF_SOAP_ACTION_STATUS,
+        soapXml,
+      );
+      const ack = await this.parseMefAckResponse(responseXml);
+      success = true;
+
+      if (ack.status !== 'P') {
+        await db
+          .update(efileAcknowledgments)
+          .set({
+            status: ack.status,
+            errorCode: ack.errorCode ?? null,
+            errorDescription: ack.errorDescription ?? null,
+            acknowledgedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(eq(efileAcknowledgments.submissionId, submissionId))
+          .catch((err) => {
+            logger.warn('[modernizedEFileTransmission] operation failed', {
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+      }
+
+      return {
+        submissionId,
+        status: ack.status,
+        errorCode: ack.errorCode,
+        errorDescription: ack.errorDescription,
+        acknowledgedAt:
+          ack.status !== 'P' ? new Date().toISOString() : undefined,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      errorMsg = msg;
+      logger.error('[MefTransmission] Poll failed', {
+        submissionId,
+        error: msg,
+      });
+      return {
+        submissionId,
+        status: 'P',
+        errorCode: 'POLL_ERROR',
+        errorDescription: msg,
+      };
+    } finally {
+      await auditLogService
+        .logExternalService({
+          service: 'IRS_MEF',
+          action: 'GetAcknowledgements',
+          success,
+          responseTime: Date.now() - startMs,
+          error: errorMsg,
+          metadata: { submissionId, efin: redactEfin(this.efin) },
+        })
+        .catch((err) => {
+          logger.warn('[modernizedEFileTransmission] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    }
+  }
+
+  async getAcknowledgement(submissionId: string): Promise<{
+    submissionId: string;
+    status: MefAckStatus;
+    taxYear: number;
+    errorCode?: string | null;
+    errorDescription?: string | null;
+    transmittedAt: Date | null;
+    acknowledgedAt: Date | null;
+  } | null> {
+    const rows = await db
+      .select()
+      .from(efileAcknowledgments)
+      .where(eq(efileAcknowledgments.submissionId, submissionId))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      submissionId: row.submissionId,
+      status: row.status,
+      taxYear: row.taxYear,
+      errorCode: row.errorCode,
+      errorDescription: row.errorDescription,
+      transmittedAt: row.transmittedAt,
+      acknowledgedAt: row.acknowledgedAt,
+    };
+  }
+
+  getEndpointMode(): 'ats' | 'production' {
+    return this.isAts ? 'ats' : 'production';
+  }
+
+  isConfigured(): boolean {
+    return !!this.efin && !!this.etin;
+  }
+}
+
+export const mefTransmissionService = new MefTransmissionService();

@@ -1,0 +1,12 @@
+/**
+ * Pure composition for the historical Maryland/Pennsylvania seed boundary.
+ *
+ * Maryland and Pennsylvania policy values have their own canonical modules.
+ * This adapter preserves the grouped seed's import surface without defining a
+ * second copy of any PA or MD rule.
+ */
+
+import { MD_AXIOMS } from './md.rules';
+import { PA_STATE_PROGRAM_AXIOMS } from './pa-programs.rules';
+
+export const MD_PA_AXIOMS = [...MD_AXIOMS, ...PA_STATE_PROGRAM_AXIOMS];

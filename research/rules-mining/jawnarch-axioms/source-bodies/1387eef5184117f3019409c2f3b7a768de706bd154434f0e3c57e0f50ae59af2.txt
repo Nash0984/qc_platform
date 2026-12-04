@@ -1,0 +1,28 @@
+import { getDb } from '../../api/infrastructure/database.ts';
+import { counties } from '../../users/auth/schema/tenancy.schema';
+import { eq, and, type SQL } from 'drizzle-orm';
+
+export async function getCounties(filters?: {
+  isActive?: boolean;
+}): Promise<Array<{ id: string; name: string }>> {
+  const conditions: SQL[] = [];
+  if (filters?.isActive !== undefined)
+    conditions.push(eq(counties.isActive, filters.isActive));
+  const results = await getDb()
+    .select()
+    .from(counties)
+    .where(conditions.length > 0 ? and(...conditions) : undefined);
+  return results.map((c) => ({ id: String(c.id), name: c.name }));
+}
+
+export async function getCountyById(
+  id: string,
+): Promise<{ id: string; name: string } | undefined> {
+  const [county] = await getDb()
+    .select()
+    .from(counties)
+    .where(eq(counties.id, parseInt(id)))
+    .limit(1);
+  if (!county) return undefined;
+  return { id: String(county.id), name: county.name };
+}

@@ -1,0 +1,17 @@
+# Policy Rules — Index
+
+This directory contains the BC-02 (PolicyAndRules) bounded-context service files
+that encode formal eligibility rules, quality-control error taxonomies, and audit
+trail logic for benefit programs.
+
+| File                                 | What it does                                                                                                                                                                                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `snapQualityControlRules.service.ts` | Detects all 22 FNS Handbook 310 / FNS-380 quality-control error categories (E01–E22) for SNAP cases and computes a weighted risk score used by the unified risk engine; implements `detectFNS310RiskFlags` and `calculateComprehensiveRisk` per 7 CFR 273. |
+| `formalRules.service.ts`             | Reads formal eligibility rules stored in the database by program code, and provides a verification-health dashboard showing how many rules have Z3 logic, are pending encoding, or have been formally verified.                                            |
+| `provisionMappings.service.ts`       | Manages the mapping between individual law provisions (CFR citations) and their ontology concepts, supporting pending-review queues, approval workflows, and impact analysis for pending statutory changes.                                                |
+| `ruleChangeLog.service.ts`           | Provides an ordered audit trail of all policy rule modifications applied to the rules engine, satisfying the 7 CFR 272.1(g) state-agency recordkeeping requirement for SNAP.                                                                               |
+
+## Related files
+
+- `engine/policy/policyAnalogYamlBuilder.ts` — Serializes JAWN's internal policy parameter format to YAML for export and cross-system exchange (renamed from `policyengineYamlBuilder.ts` by Task #7082).
+- `engine/z3/stateRules/` — Per-state Z3 SMT-LIB axiom files; see `engine/z3/stateRules/INDEX.md` for the full table.

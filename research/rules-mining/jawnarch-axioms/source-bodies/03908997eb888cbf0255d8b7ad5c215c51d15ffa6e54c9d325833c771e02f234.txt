@@ -1,0 +1,568 @@
+// @control(7CFR/273.24): ABAWD work requirement verification — 3-month limit enforcement with exemption tracking
+// @control(NIST-800-53/AU-3): ABAWD verifications include userId, verification method, and exemption basis
+// @control(7CFR/273.24(b)(2)): SWICA wage cross-match required before accepting self-attestation
+import { db } from '../../api/db';
+import { eeSyntheticAbawd } from '../../quality-control/prediction/schema/eligibilityEngineEvaluation.schema';
+import { caseAssertions } from '../../engine/policy/schema/policy.schema';
+import { eq, desc } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+import { getSwicaAdapter } from '../../integrations/state/swica/index';
+import type {
+  WageRecord,
+  QuarterRange,
+} from '../../integrations/state/swica/swica.interface';
+import { ABAWD_REQUIRED_QUARTERLY_HOURS } from '../../shared/abawdPolicyConstants';
+
+const logger = createLogger('abawdVerification');
+
+const LOG_TAG = '[AbawdVerification]';
+
+/**
+ * ABAWD minimum work hours per quarter.
+ *
+ * 7 CFR 273.24(a)(1): at least 80 hours per month, averaged.
+ * Three-month quarter threshold = 80 × 3 = 240 hours.
+ * Any individual accumulating ≥ 240 hours across SWICA-reported
+ * quarters satisfies the work-participation requirement.
+ *
+ * Canonical value lives in shared/abawdPolicyConstants.ts and is re-exported
+ * here for backward compatibility with callers that import from this module.
+ */
+export const ABAWD_MIN_HOURS_PER_QUARTER = ABAWD_REQUIRED_QUARTERLY_HOURS;
+
+export class AbawdComplianceError extends Error {
+  public readonly code = 'ABAWD_COMPLIANCE_FAILURE';
+  public readonly caseId: number;
+  public readonly householdId: number;
+  public readonly individualId: string;
+  public readonly statutoryCitation: string;
+
+  constructor(
+    message: string,
+    context: {
+      caseId: number;
+      householdId: number;
+      individualId: string;
+      statutoryCitation: string;
+    },
+  ) {
+    super(message);
+    this.name = 'AbawdComplianceError';
+    this.caseId = context.caseId;
+    this.householdId = context.householdId;
+    this.individualId = context.individualId;
+    this.statutoryCitation = context.statutoryCitation;
+  }
+}
+
+/**
+ * Calculates age in full years from a birth date string (YYYY-MM-DD or ISO).
+ */
+
+export async function listAbawdVerifications() {
+  return db
+    .select()
+    .from(eeSyntheticAbawd)
+    .orderBy(desc(eeSyntheticAbawd.id))
+    .limit(500);
+}
+
+export async function createAbawdVerification(
+  data: typeof eeSyntheticAbawd.$inferInsert,
+) {
+  const [inserted] = await db.insert(eeSyntheticAbawd).values(data).returning();
+  return inserted;
+}
+
+export type AbawdVerificationUpdate = {
+  status?: string;
+  exemptionType?: string;
+  exemptionBasis?: string;
+  verifiedAt?: Date;
+  verifiedBy?: string;
+  expiresAt?: Date;
+  notes?: string;
+  updatedAt?: Date;
+};
+
+export async function updateAbawdVerification(
+  id: number,
+  updates: AbawdVerificationUpdate,
+) {
+  const [updated] = await db
+    .update(eeSyntheticAbawd)
+    .set(updates as Partial<typeof eeSyntheticAbawd.$inferInsert>)
+    .where(eq(eeSyntheticAbawd.id, id))
+    .returning();
+  return updated ?? null;
+}
+
+/**
+ * Senior ABAWD Shield — 7 USC 2015(o)(3)(B)
+ * ==========================================
+ * Identifies household members aged 55–64 and asserts a SENIOR_ABAWD_EXEMPT
+ * symbolic fact in the Z3 engine via verifyCaseEligibility with a pre-asserted
+ * exemption claim. The work-requirement calculation MUST NOT proceed for any
+ * member for whom this fact is asserted.
+ *
+ * Per 7 USC 2015(o)(3)(B): an individual who is 55 years of age or older is
+ * exempt from the ABAWD 3-in-36-month time limit.
+ *
+ * @param householdId — the household to inspect
+ * @param caseId — used for Z3 proof trail
+ * @param jurisdictionCode — two-letter state code for the Z3 verification context
+ * @returns SeniorAbawdShieldResult with compliance error if invariant not satisfied
+ */
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SWICA Wage Cross-Match
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Outcome of a SWICA wage cross-match for a single ABAWD-subject individual.
+ *
+ * `verificationStatus`:
+ *   - `auto_verified`      — SWICA returned live wage records meeting the 240-hour
+ *                            threshold; the individual satisfies 7 CFR 273.24(a)(1).
+ *   - `insufficient_hours` — SWICA returned live records but total hours < 240;
+ *                            the individual does NOT satisfy the work requirement
+ *                            based on wage data alone.
+ *   - `manual_review`      — SWICA returned only stub records; eligibility worker must
+ *                            verify attestation manually.
+ *   - `no_adapter`         — No SWICA adapter is registered for this state;
+ *                            verification falls back to manual attestation.
+ *
+ * `wageCrossmatchStub`:
+ *   true when all returned wage records carry `stub: true` (no live SWICA data).
+ *
+ * `z3WageAssertions`:
+ *   Two partial case-assertion records shaped for `verifyCaseEligibility`'s
+ *   `preBuiltAssertions` parameter — one for total hours, one for the boolean
+ *   verified flag.  Callers SHOULD spread these into their assertion array so
+ *   the Z3 proof context reflects SWICA wage evidence.
+ *   Null when `verificationStatus` is `no_adapter`.
+ */
+export interface SwicaWageCrossmatchResult {
+  verificationStatus:
+    'auto_verified' | 'insufficient_hours' | 'manual_review' | 'no_adapter';
+  wageCrossmatchStub: boolean;
+  totalHoursReported: number;
+  wageRecords: WageRecord[];
+  jurisdictionCode: string;
+  quarterRange: QuarterRange;
+  z3WageAssertions: SwicaZ3WageAssertion[] | null;
+}
+
+/**
+ * A minimal assertion record shaped for the Z3 solver's `preBuiltAssertions` parameter.
+ *
+ * The solver accepts `(typeof caseAssertions.$inferSelect)[]`. Callers holding a
+ * real `caseId` should merge these fields into a full `caseAssertions.$inferInsert`
+ * before passing to `verifyCaseEligibility`.
+ *
+ * IMPORTANT — `z3Assertion` encoding:
+ *   The solver wraps each assertion as `(assert ${z3Assertion})`. This field must
+ *   therefore contain ONLY the inner SMT2 expression — e.g. `(= abawdSwicaHoursTotal 312)`.
+ *   Do NOT include `(assert ...)` wrappers in this field.
+ *
+ *   The solver declares a Z3 variable named by lowercasing the first character of
+ *   `predicateName`. The variable name referenced inside `z3Assertion` MUST match
+ *   the declared variable name exactly.
+ *
+ *   Example (valid):
+ *     predicateName = 'AbawdSwicaHoursTotal'    → declares `abawdSwicaHoursTotal`
+ *     z3Assertion   = '(= abawdSwicaHoursTotal 312)'   → asserted as `(assert (= abawdSwicaHoursTotal 312))`
+ */
+export interface SwicaZ3WageAssertion {
+  assertionType: 'fact';
+  /** CamelCase predicate name — first char lowercased by solver for SMT2 variable name. */
+  predicateName: string;
+  predicateValue: string;
+  predicateType: 'boolean' | 'numeric';
+  sourceType: 'swica_crossmatch';
+  /** SWICA:STATE:startQ-endQ:live|stub */
+  sourceReference: string;
+  /**
+   * Inner SMT2 expression — solver wraps with `(assert ...)`.
+   * Must reference the variable named by lowercaseFirst(predicateName).
+   */
+  z3Assertion: string;
+  isVerified: boolean;
+  confidenceScore: string;
+}
+
+/**
+ * Parameters for the SWICA wage cross-match.
+ *
+ * `ssn` — Individual's Social Security Number (encrypted at rest; passed only
+ *          to the adapter; never logged).
+ * `jurisdictionCode` — Two-letter state code to select the correct SWICA adapter.
+ * `caseId`    — JAWN case ID for audit trail construction.
+ * `quarterRange` — The look-back window for wage records.  Defaults to the
+ *                  current and two prior quarters when omitted.
+ */
+export interface SwicaCrossmatchParams {
+  ssn: string;
+  jurisdictionCode: string;
+  caseId: number;
+  quarterRange?: QuarterRange;
+}
+
+/**
+ * Build a `QuarterRange` spanning the three most recent completed quarters
+ * relative to a given reference date (defaults to today).
+ *
+ * ABAWD look-back is a rolling 36-month window, but wage cross-match is
+ * typically performed against the three prior quarters per FNS Handbook 501.
+ */
+export function buildDefaultQuarterRange(
+  referenceDate: Date = new Date(),
+): QuarterRange {
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth(); // 0-indexed
+
+  const currentQuarter = Math.floor(month / 3) + 1;
+  let startYear = year;
+  let startQuarter = currentQuarter - 3;
+
+  if (startQuarter <= 0) {
+    startYear -= 1;
+    startQuarter += 4;
+  }
+
+  let endYear = year;
+  let endQuarter = currentQuarter - 1;
+
+  if (endQuarter === 0) {
+    endYear -= 1;
+    endQuarter = 4;
+  }
+
+  return {
+    startQuarter: `${startYear}Q${startQuarter}`,
+    endQuarter: `${endYear}Q${endQuarter}`,
+  };
+}
+
+/**
+ * Build the pair of Z3 assertion objects representing SWICA wage evidence.
+ *
+ * Returns two assertions:
+ *   1. `AbawdSwicaHoursTotal`   — integer total work hours from SWICA records
+ *   2. `AbawdWorkHoursVerified` — boolean, true iff hours ≥ ABAWD_MIN_HOURS_PER_QUARTER
+ *
+ * Naming convention:
+ *   predicateName uses PascalCase; the solver lowercases the first character to
+ *   produce the SMT2 variable name (e.g. 'AbawdSwicaHoursTotal' → 'abawdSwicaHoursTotal').
+ *   The z3Assertion expression MUST reference the lowercased variable name.
+ *
+ * The caller passes these into `verifyCaseEligibility(caseId, state, program, [...assertions])`
+ * so the formal proof context reflects SWICA-sourced evidence.
+ */
+function buildSwicaZ3Assertions(
+  totalHours: number,
+  meetsThreshold: boolean,
+  sourceRef: string,
+  confidenceScore: string,
+): SwicaZ3WageAssertion[] {
+  return [
+    {
+      assertionType: 'fact',
+      predicateName: 'AbawdSwicaHoursTotal',
+      predicateValue: String(totalHours),
+      predicateType: 'numeric',
+      sourceType: 'swica_crossmatch',
+      sourceReference: sourceRef,
+      z3Assertion: `(= abawdSwicaHoursTotal ${totalHours})`,
+      isVerified: meetsThreshold,
+      confidenceScore,
+    },
+    {
+      assertionType: 'fact',
+      predicateName: 'AbawdWorkHoursVerified',
+      predicateValue: String(meetsThreshold),
+      predicateType: 'boolean',
+      sourceType: 'swica_crossmatch',
+      sourceReference: sourceRef,
+      z3Assertion: `(= abawdWorkHoursVerified ${meetsThreshold})`,
+      isVerified: meetsThreshold,
+      confidenceScore,
+    },
+  ];
+}
+
+/**
+ * Persist SWICA cross-match evidence to the `case_assertions` audit table.
+ *
+ * FNS-310 QC reviews require a documented audit trail showing which cases were
+ * auto-verified via SWICA and which were routed to manual review, along with the
+ * date, quarter range, and source reference for each verification attempt.
+ *
+ * When z3WageAssertions are present, each assertion is stored as a separate row
+ * so eligibility workers can surface SWICA wage evidence per predicate during an audit.
+ *
+ * When no z3WageAssertions are available (no_adapter or adapter error paths),
+ * a single audit_event row is written to preserve the attempt record.
+ *
+ * Errors from this write are logged and swallowed so that a DB failure never
+ * prevents the cross-match result from being returned to the caller.
+ *
+ * @param caseId  — JAWN case ID, FK to cases.id
+ * @param result  — The completed cross-match result to persist
+ */
+async function persistSwicaCrossmatchAudit(
+  caseId: number,
+  result: SwicaWageCrossmatchResult,
+): Promise<void> {
+  const rows: (typeof caseAssertions.$inferInsert)[] = [];
+
+  if (result.z3WageAssertions && result.z3WageAssertions.length > 0) {
+    for (const assertion of result.z3WageAssertions) {
+      rows.push({
+        caseId,
+        jurisdictionCode: result.jurisdictionCode,
+        programCode: 'SNAP',
+        assertionType: assertion.assertionType,
+        predicateName: assertion.predicateName,
+        predicateValue: assertion.predicateValue,
+        predicateType: assertion.predicateType,
+        sourceType: assertion.sourceType,
+        sourceReference: assertion.sourceReference,
+        z3Assertion: assertion.z3Assertion,
+        isVerified: assertion.isVerified,
+        confidenceScore: assertion.confidenceScore,
+      });
+    }
+  } else {
+    const sourceRef = `SWICA:${result.jurisdictionCode}:${result.quarterRange.startQuarter}-${result.quarterRange.endQuarter}:no_adapter`;
+    rows.push({
+      caseId,
+      jurisdictionCode: result.jurisdictionCode,
+      programCode: 'SNAP',
+      assertionType: 'audit_event',
+      predicateName: 'SwicaCrossmatchAttempt',
+      predicateValue: result.verificationStatus,
+      sourceType: 'swica_crossmatch',
+      sourceReference: sourceRef,
+      isVerified: false,
+      confidenceScore: '0.0000',
+    });
+  }
+
+  await db.insert(caseAssertions).values(rows);
+}
+
+/**
+ * Perform a SWICA wage cross-match for an ABAWD-subject individual.
+ *
+ * This function is the primary integration point between the ABAWD verification
+ * pipeline and the SWICA adapter registry.  It replaces manual attestation as
+ * the first verification step per 7 CFR 273.24(b)(2) and FNS Handbook 501, Ch. 5.
+ *
+ * Routing logic:
+ *   1. No adapter registered for `jurisdictionCode`  → `no_adapter` (graceful fallback)
+ *   2. Adapter throws an error               → `no_adapter` (graceful fallback)
+ *   3. Adapter returns only stub records      → `manual_review` + `wageCrossmatchStub: true`
+ *   4. Live records, total hours ≥ 240        → `auto_verified`
+ *   5. Live records, total hours < 240        → `insufficient_hours`
+ *
+ * Every call persists an audit record to `case_assertions` (FNS-310 requirement).
+ * For paths with z3WageAssertions, one row is written per assertion (up to 2).
+ * For no_adapter / adapter-error paths, a single audit_event row is written.
+ * Audit write errors are logged and do not interrupt the return value.
+ *
+ * The returned `z3WageAssertions` (an array of two assertion records) SHOULD be
+ * spread into the `preBuiltAssertions` argument when calling
+ * `z3SolverService.verifyCaseEligibility` so the solver proof context reflects
+ * SWICA-sourced evidence without a separate DB read.
+ *
+ * Usage in the verification pipeline:
+ * ```ts
+ * const crossmatch = await performSwicaWageCrossmatch({ ssn, jurisdictionCode, caseId });
+ *
+ * if (crossmatch.verificationStatus === 'auto_verified') {
+ *   // SWICA confirms work requirement — proceed with eligibility
+ * } else if (crossmatch.wageCrossmatchStub) {
+ *   // Route to eligibility worker manual review
+ * }
+ *
+ * // Pass wage evidence to Z3 solver proof context:
+ * const solverResult = await z3SolverService.verifyCaseEligibility(
+ *   caseId,
+ *   jurisdictionCode,
+ *   'SNAP',
+ *   [...existingAssertions, ...(crossmatch.z3WageAssertions ?? [])],
+ * );
+ * ```
+ *
+ * @param params - Cross-match parameters (ssn is sensitive — never logged)
+ * @returns SwicaWageCrossmatchResult
+ */
+export async function performSwicaWageCrossmatch(
+  params: SwicaCrossmatchParams,
+): Promise<SwicaWageCrossmatchResult> {
+  const { ssn, jurisdictionCode, caseId } = params;
+  const quarterRange = params.quarterRange ?? buildDefaultQuarterRange();
+  const upperState = jurisdictionCode.toUpperCase();
+
+  const adapter = getSwicaAdapter(upperState);
+
+  if (!adapter) {
+    logger.warn(
+      `${LOG_TAG} No SWICA adapter registered for state ${upperState} — falling back to manual attestation`,
+      { jurisdictionCode: upperState, caseId, quarterRange },
+    );
+    const result: SwicaWageCrossmatchResult = {
+      verificationStatus: 'no_adapter',
+      wageCrossmatchStub: false,
+      totalHoursReported: 0,
+      wageRecords: [],
+      jurisdictionCode: upperState,
+      quarterRange,
+      z3WageAssertions: null,
+    };
+    try {
+      await persistSwicaCrossmatchAudit(caseId, result);
+    } catch (auditErr) {
+      logger.error(
+        `${LOG_TAG} Failed to persist SWICA crossmatch audit (no_adapter) for case ${caseId}`,
+        {
+          caseId,
+          jurisdictionCode: upperState,
+          error: (auditErr as Error).message,
+        },
+      );
+    }
+    return result;
+  }
+
+  let wageRecords: WageRecord[];
+  try {
+    wageRecords = await adapter.lookupWageRecord(ssn, upperState, quarterRange);
+  } catch (err) {
+    logger.error(
+      `${LOG_TAG} SWICA adapter threw during lookupWageRecord for state ${upperState}`,
+      {
+        jurisdictionCode: upperState,
+        caseId,
+        quarterRange,
+        error: (err as Error).message,
+      },
+    );
+    const result: SwicaWageCrossmatchResult = {
+      verificationStatus: 'no_adapter',
+      wageCrossmatchStub: false,
+      totalHoursReported: 0,
+      wageRecords: [],
+      jurisdictionCode: upperState,
+      quarterRange,
+      z3WageAssertions: null,
+    };
+    try {
+      await persistSwicaCrossmatchAudit(caseId, result);
+    } catch (auditErr) {
+      logger.error(
+        `${LOG_TAG} Failed to persist SWICA crossmatch audit (adapter_error) for case ${caseId}`,
+        {
+          caseId,
+          jurisdictionCode: upperState,
+          error: (auditErr as Error).message,
+        },
+      );
+    }
+    return result;
+  }
+
+  const allStub = wageRecords.length > 0 && wageRecords.every((r) => r.stub);
+  const totalHours = wageRecords.reduce(
+    (sum, r) => sum + (r.hoursWorked ?? 0),
+    0,
+  );
+
+  if (allStub) {
+    logger.warn(
+      `${LOG_TAG} SWICA returned only stub records for state ${upperState} — routing to manual review`,
+      {
+        jurisdictionCode: upperState,
+        caseId,
+        quarterRange,
+        recordCount: wageRecords.length,
+      },
+    );
+
+    const sourceRef = `SWICA:${upperState}:${quarterRange.startQuarter}-${quarterRange.endQuarter}:stub`;
+    const result: SwicaWageCrossmatchResult = {
+      verificationStatus: 'manual_review',
+      wageCrossmatchStub: true,
+      totalHoursReported: totalHours,
+      wageRecords,
+      jurisdictionCode: upperState,
+      quarterRange,
+      z3WageAssertions: buildSwicaZ3Assertions(
+        totalHours,
+        false,
+        sourceRef,
+        '0.0000',
+      ),
+    };
+    try {
+      await persistSwicaCrossmatchAudit(caseId, result);
+    } catch (auditErr) {
+      logger.error(
+        `${LOG_TAG} Failed to persist SWICA crossmatch audit (manual_review) for case ${caseId}`,
+        {
+          caseId,
+          jurisdictionCode: upperState,
+          error: (auditErr as Error).message,
+        },
+      );
+    }
+    return result;
+  }
+
+  const meetsThreshold = totalHours >= ABAWD_MIN_HOURS_PER_QUARTER;
+  const verificationStatus = meetsThreshold
+    ? 'auto_verified'
+    : 'insufficient_hours';
+  const confidence = meetsThreshold ? '1.0000' : '0.0000';
+
+  logger.info(
+    `${LOG_TAG} SWICA cross-match complete for state ${upperState}: ${verificationStatus}`,
+    {
+      jurisdictionCode: upperState,
+      caseId,
+      quarterRange,
+      totalHours,
+      meetsThreshold,
+    },
+  );
+
+  const sourceRef = `SWICA:${upperState}:${quarterRange.startQuarter}-${quarterRange.endQuarter}:live`;
+  const result: SwicaWageCrossmatchResult = {
+    verificationStatus,
+    wageCrossmatchStub: false,
+    totalHoursReported: totalHours,
+    wageRecords,
+    jurisdictionCode: upperState,
+    quarterRange,
+    z3WageAssertions: buildSwicaZ3Assertions(
+      totalHours,
+      meetsThreshold,
+      sourceRef,
+      confidence,
+    ),
+  };
+  try {
+    await persistSwicaCrossmatchAudit(caseId, result);
+  } catch (auditErr) {
+    logger.error(
+      `${LOG_TAG} Failed to persist SWICA crossmatch audit (${verificationStatus}) for case ${caseId}`,
+      {
+        caseId,
+        jurisdictionCode: upperState,
+        error: (auditErr as Error).message,
+      },
+    );
+  }
+  return result;
+}

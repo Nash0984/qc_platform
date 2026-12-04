@@ -20,3 +20,9 @@ For owner-supplied materials with a completed evidence pass, carry that review f
 **Why:** The owner clarified that internally located materials have already been discussed and reviewed; the implementation gap should not trigger duplicate research.
 
 **How to apply:** Reuse the saved review and tests when source identity, version, and scope match. Reopen only when the traced version differs, evidence conflicts, or the saved review marks a real unresolved boundary. Keep installation and runtime verification distinct from source review.
+
+Decode capture storage and the original document format separately. An original compressed JSON document can still contain compressed bytes after its capture-storage layer has been decoded.
+
+**Why:** A saved repository-source manifest required both layers to be decompressed before JSON parsing; treating every decoded capture as UTF-8 interrupted an otherwise valid source search.
+
+**How to apply:** Follow the body index's storage encoding, then the original source format. Use indexed archive members for source-content searches and report unreadable inputs explicitly rather than omitting them or repeating source intake.

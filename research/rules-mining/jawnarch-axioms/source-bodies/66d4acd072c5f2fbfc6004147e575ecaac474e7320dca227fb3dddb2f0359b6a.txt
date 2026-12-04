@@ -1,0 +1,309 @@
+/**
+ * Document Completion Notification Service
+ *
+ * Fires after an intelligent document upload closes the final required-doc gap
+ * on a case. When every required ProofRequirementType for the case program is
+ * satisfied for the first time, the assigned eligibility worker receives:
+ *   - An in-app notification (WebSocket)
+ *   - A direct email (when emailEnabled — not just as offline fallback)
+ *   - An SMS via Twilio (when smsEnabled + TCPA consent)
+ *
+ * Deduplication: once the notification has been sent for a (eligibility worker, case,
+ * program) triple it will not fire again, even if the applicant re-uploads a
+ * document that was already on file. Each enrolled program is treated
+ * independently — SNAP completion does not suppress the TANF completion alert.
+ *
+ * Channels are controlled by the eligibility worker's existing notification-preference
+ * row — same gates used by renewalReminder.service.ts.
+ */
+
+import { db } from '../../api/db';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { verificationRequirementsMet } from '../../documents/schema/documents.schema';
+import { users } from '../../shared/models/auth';
+import { notifications, notificationPreferences } from '../../communications/notices/schema/outreach.schema';
+import { eq, and, sql } from 'drizzle-orm';
+import { notificationService } from '../../communications/notifications/notification.service';
+import { emailService } from '../../communications/notifications/email.service';
+import {
+  getTwilioClient,
+  getTwilioConfig,
+} from '../../communications/channels/twilioConfig.service';
+import { getAppBaseUrl } from '../../api/utils/appUrl';
+import { createLogger } from '../../api/shared/logger.service';
+
+const log = createLogger('documentCompletionNotification');
+
+/** Notification type token used for dedup queries and preference gating. */
+export const DOC_COMPLETE_NOTIFICATION_TYPE = 'document_checklist_complete';
+
+/**
+ * Required ProofRequirementType strings per benefit program (lowercase).
+ * Derived from the `required: true` items in portal/lib/documentChecklists.ts:
+ *   snap / tanf / medicaid / ssi / wic → VERIFICATION_CHECKLIST or SNAP_CHECKLIST
+ *     (photo id → IDENTITY_VERIFICATION, income → INCOME_VERIFICATION,
+ *      proof of address → RESIDENCE_VERIFICATION)
+ *   ohep / liheap → UTILITY_CHECKLIST
+ *     (utility bill → UTILITY_EXPENSE, photo id → IDENTITY_VERIFICATION,
+ *      income → INCOME_VERIFICATION)
+ */
+export const REQUIRED_TYPES_BY_PROGRAM: Readonly<Record<string, string[]>> = {
+  snap: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+  ],
+  tanf: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+  ],
+  medicaid: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+  ],
+  ssi: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+  ],
+  ohep: ['UTILITY_EXPENSE', 'IDENTITY_VERIFICATION', 'INCOME_VERIFICATION'],
+  liheap: ['UTILITY_EXPENSE', 'IDENTITY_VERIFICATION', 'INCOME_VERIFICATION'],
+  wic: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+  ],
+};
+
+/**
+ * Check whether all required documents for the case's program are now on file
+ * and, if so, notify the assigned eligibility worker via in-app, email, and SMS.
+ *
+ * Idempotent: silently returns if a completion notification has already been
+ * sent for this (eligibility worker, case) pair.
+ *
+ * @param caseId       Integer primary key from the `cases` table.
+ * @param programCode  Benefit program code as supplied by the upload pipeline
+ *                     (e.g. "SNAP", "TANF"). Normalised to lowercase internally.
+ */
+export async function notifyIfDocumentsComplete(
+  caseId: number,
+  programCode: string,
+): Promise<void> {
+  const program = programCode.toLowerCase();
+
+  const requiredTypes = REQUIRED_TYPES_BY_PROGRAM[program];
+  if (!requiredTypes || requiredTypes.length === 0) {
+    log.debug(
+      'No required-type checklist for program — skipping completion check',
+      {
+        caseId,
+        program,
+      },
+    );
+    return;
+  }
+
+  // ── 1. Load the case ────────────────────────────────────────────────────────
+  const [caseRow] = await db
+    .select({
+      assignedEligibilityWorkerId: cases.assignedEligibilityWorkerId,
+      clientName: cases.clientName,
+      caseNumber: cases.caseNumber,
+    })
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1);
+
+  if (!caseRow?.assignedEligibilityWorkerId) {
+    log.debug(
+      'Case has no assigned eligibility worker — skipping notification',
+      {
+        caseId,
+      },
+    );
+    return;
+  }
+
+  const { assignedEligibilityWorkerId, clientName, caseNumber } = caseRow;
+
+  // ── 2. Dedup: skip if we already sent this alert for (eligibility worker, case, program)
+  //    Program code is stored in metadata->>'program' so that SNAP completion
+  //    does not suppress the independent TANF or Medicaid completion alert.
+  const [existingNotification] = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, assignedEligibilityWorkerId),
+        eq(notifications.type, DOC_COMPLETE_NOTIFICATION_TYPE),
+        eq(notifications.relatedEntityId, caseId.toString()),
+        sql`${notifications.metadata}->>'program' = ${program}`,
+      ),
+    )
+    .limit(1);
+
+  if (existingNotification) {
+    log.debug(
+      'Document completion notification already sent — skipping dedup',
+      {
+        caseId,
+        program,
+        eligibilityWorkerId: assignedEligibilityWorkerId,
+      },
+    );
+    return;
+  }
+
+  // ── 3. Check which requirement types are already met ────────────────────────
+  const metRows = await db
+    .select({ requirementId: verificationRequirementsMet.requirementId })
+    .from(verificationRequirementsMet)
+    .where(
+      and(
+        eq(verificationRequirementsMet.clientCaseId, caseId.toString()),
+        eq(verificationRequirementsMet.isActive, true),
+      ),
+    );
+
+  const metIds = new Set(metRows.map((r) => r.requirementId));
+  const allMet = requiredTypes.every((req) => metIds.has(req));
+
+  if (!allMet) {
+    log.debug('Not all required document types received yet', {
+      caseId,
+      program,
+      required: requiredTypes,
+      met: [...metIds],
+    });
+    return;
+  }
+
+  // ── 4. All required documents received — build notification content ─────────
+  const caseLabel = caseNumber ?? `#${caseId}`;
+  const programLabel = program.toUpperCase();
+  const displayName = clientName ?? 'the applicant';
+  const casePath = `/case/${caseId}`;
+
+  // Build an absolute URL for email and SMS links.
+  // getAppBaseUrl() throws in production when APP_URL is not configured, so
+  // we catch and fall back to the relative path — the in-app link still works.
+  let baseUrl = '';
+  try {
+    baseUrl = getAppBaseUrl();
+  } catch {
+    log.warn(
+      'Could not resolve APP_BASE_URL — links in email/SMS will be relative',
+      { caseId },
+    );
+  }
+  const absoluteUrl = baseUrl ? `${baseUrl}${casePath}` : casePath;
+
+  const title = 'All Required Documents Received';
+  const message =
+    `Case ${caseLabel} (${programLabel}) — all required documents have been submitted ` +
+    `by ${displayName}. The case is ready for review.`;
+
+  log.info('All required documents received — notifying eligibility worker', {
+    caseId,
+    program,
+    eligibilityWorkerId: assignedEligibilityWorkerId,
+  });
+
+  // ── 5. In-app notification (WebSocket, always attempted) ────────────────────
+  try {
+    await notificationService.createNotification({
+      userId: assignedEligibilityWorkerId,
+      type: DOC_COMPLETE_NOTIFICATION_TYPE,
+      title,
+      message,
+      relatedEntityType: 'case',
+      relatedEntityId: caseId.toString(),
+      priority: 'high',
+      actionUrl: casePath,
+      metadata: { program, caseId, caseLabel },
+    });
+  } catch (err) {
+    log.error('Failed to send in-app notification for document completion', {
+      eligibilityWorkerId: assignedEligibilityWorkerId,
+      caseId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  // ── 6. Fetch eligibility worker preferences + user record (needed for email + SMS) ──
+  const [[pref], eligibilityWorker] = await Promise.all([
+    db
+      .select()
+      .from(notificationPreferences)
+      .where(eq(notificationPreferences.userId, assignedEligibilityWorkerId))
+      .limit(1),
+    db.query.users.findFirst({
+      where: eq(users.id, assignedEligibilityWorkerId),
+    }),
+  ]);
+
+  // ── 7. Email — sent directly (not just as offline fallback) ─────────────────
+  if (pref?.emailEnabled && eligibilityWorker?.email) {
+    try {
+      await emailService.sendNotificationEmail(
+        eligibilityWorker.email,
+        title,
+        message,
+        absoluteUrl,
+      );
+      log.info('Document completion email sent to eligibility worker', {
+        eligibilityWorkerId: assignedEligibilityWorkerId,
+        caseId,
+      });
+    } catch (err) {
+      log.error('Failed to send email notification for document completion', {
+        eligibilityWorkerId: assignedEligibilityWorkerId,
+        caseId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  // ── 8. SMS (Twilio) — gated by TCPA consent ─────────────────────────────────
+  const smsAllowed =
+    pref?.smsEnabled &&
+    pref?.smsOptIn &&
+    pref?.tcpaConsentTimestamp &&
+    !pref?.tcpaConsentRevocationTimestamp;
+
+  if (smsAllowed && eligibilityWorker?.phoneNumber) {
+    try {
+      const twilioClient = getTwilioClient();
+      const config = getTwilioConfig();
+      if (twilioClient && config.isConfigured) {
+        const phone = eligibilityWorker.phoneNumber;
+        const formatted = phone.startsWith('+')
+          ? phone
+          : `+1${phone.replace(/\D/g, '')}`;
+        const smsBody =
+          `JAWN: All required documents received for case ${caseLabel} (${programLabel}). ` +
+          `Review at ${absoluteUrl}`;
+
+        await twilioClient.messages.create({
+          body: smsBody,
+          from: config.phoneNumber,
+          to: formatted,
+        });
+
+        log.info('Document completion SMS sent to eligibility worker', {
+          eligibilityWorkerId: assignedEligibilityWorkerId,
+          caseId,
+        });
+      }
+    } catch (err) {
+      log.error('Failed to send SMS notification for document completion', {
+        eligibilityWorkerId: assignedEligibilityWorkerId,
+        caseId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+}

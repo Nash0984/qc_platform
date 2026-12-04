@@ -1,0 +1,156 @@
+/**
+ * al.rules.ts — Z3 SMT-LIB formal rules for Alabama (AL) benefit programs.
+ * Layer 2 rules for Task #6269 (closes GAP-JUR-018).
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Alabama conforms to the federal 130% FPL gross income standard.
+ *   AL does NOT operate broad-based categorical eligibility (BBCE); the resource
+ *   test applies. Authority: Ala. Code § 38-8-1; 7 CFR 273.10(e)(1)(i).
+ *
+ * TANF (Alabama TANF / Works First): income ceiling approximately 20% FPL —
+ *   among the most restrictive nationally. 60-month federal lifetime limit;
+ *   Alabama does not impose a shorter state limit.
+ *   Authority: Ala. Code § 38-2-6; Ala. Admin. Code r. 660-X-2-.16.
+ *
+ * MEDICAID: Alabama has NOT adopted ACA Medicaid expansion.
+ *   Non-disabled adults without children are generally ineligible for AL Medicaid.
+ *   Children covered by Medicaid and separate CHIP are distinct income bands.
+ *   Authority: Ala. Code § 22-6-1; Ala. Admin. Code r. 560-X-6-.06.
+ *
+ * @see server/db/seeds/seedMnWiOrWvKyMoLaScAlArZ3Axioms.ts
+ * @see server/domain/policyAndRules/adapters/jurisdictionRulesEngines.service.ts (AlabamaRulesEngine)
+ */
+
+import type {StateAxiomSeed} from './ga.rules';
+import {FY2026} from './ga.rules';
+
+/**
+ * Alabama Z3 SMT-LIB axioms.
+ * Covers: al_snap (2), al_tanf (2), and al_medicaid (children).
+ */
+export const AL_AXIOMS: StateAxiomSeed[] = [
+  // ── ALABAMA SNAP (al_snap) ────────────────────────────────────────────────
+  {
+    id: 'fr_al_snap_gross_income_130fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'al',
+    programCode: 'al_snap',
+    ruleName: 'Alabama SNAP — Gross Income Test (130% FPL; Ala. Code § 38-8-1)',
+    description:
+      'Alabama SNAP gross monthly income must not exceed 130% of the Federal Poverty Level. ' +
+      'Alabama conforms to the federal gross income standard (7 CFR 273.10(e)(1)(i)) without ' +
+      'broad-based categorical eligibility. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: 'Ala. Code § 38-8-1; 7 CFR 273.10(e)(1)(i)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_al_snap_resource_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'al',
+    programCode: 'al_snap',
+    ruleName: 'Alabama SNAP — Resource Limit ($2,750)',
+    description:
+      'Alabama SNAP liquid and countable resources must not exceed $2,750 for standard ' +
+      'households (integer cents: 275000). Households with an elderly (≥60) or disabled member ' +
+      'qualify for the $4,250 limit. AL does not operate BBCE, so the resource test applies. ' +
+      'Value encoded as integer cents per ADR-006.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= resourceCents snapApplicableResourceLimitCents))',
+    statutoryCitation: 'Ala. Code § 38-8-1; 7 CFR 273.8(b)',
+    effectiveDate: FY2026,
+  },
+
+  // ── ALABAMA TANF / WORKS FIRST (al_tanf) ──────────────────────────────────
+  {
+    id: 'fr_al_tanf_lifetime_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'al',
+    programCode: 'al_tanf',
+    ruleName:
+      'Alabama TANF — 60-Month Federal Lifetime Limit (Ala. Admin. Code r. 660-X-2-.16)',
+    description:
+      'Alabama TANF (Works First) countable months must not exceed 60 months over a lifetime, ' +
+      'conforming to the federal ceiling (45 CFR 264.0(b)(1)). Alabama does not impose a shorter ' +
+      'state-funded time limit beyond the 60-month ceiling.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      'Ala. Code § 38-2-6; Ala. Admin. Code r. 660-X-2-.16; 45 CFR 264.0(b)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_al_tanf_income_20fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'al',
+    programCode: 'al_tanf',
+    ruleName:
+      'Alabama TANF — Income Screen (~20% FPL; Ala. Admin. Code r. 660-X-2-.16)',
+    description:
+      'Alabama TANF income ceiling: gross monthly income must not exceed approximately 20% of ' +
+      'the Federal Poverty Level — among the most restrictive TANF income limits nationally. ' +
+      'Payment amounts have been largely frozen since the 1990s. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 20 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 20 federalPovertyLevel)))',
+    statutoryCitation:
+      'Ala. Code § 38-2-6; Ala. Admin. Code r. 660-X-2-.16; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── ALABAMA MEDICAID CHILDREN (al_medicaid) ───────────────────────────────
+  {
+    id: 'fr_al_medicaid_children_146fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'al',
+    programCode: 'al_medicaid',
+    ruleName:
+      'Alabama Medicaid — Children Income Test (146% FPL; effective 2026-02-01)',
+    description:
+      'Alabama Medicaid eligibility for children is distinct from the separate ALL Kids CHIP ' +
+      'band. The current Alabama state income guidelines effective 2026-02-01 set the Medicaid ' +
+      'family-of-four monthly ceiling at $4,015; against the 2026 FPL of $33,000 per year this ' +
+      'is 146% FPL (including the 5% disregard). ' +
+      'Integer cross-multiply: 100 × magiIncome ≤ 146 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 146 federalPovertyLevel)))',
+    statutoryCitation:
+      '42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118',
+    effectiveDate: new Date('2026-02-01'),
+    sourceEvidence: {
+      documents: [
+        {
+          citation: 'Alabama Department of Public Health, ALL Kids Income Guidelines',
+          sourceUrl: 'https://www.alabamapublichealth.gov/allkids/income.html',
+          documentSha256:
+            '4a94ae362daa6b217b3f54a74702477f2e96d8f316278ca9ed8595891b5cd565',
+          retrievedAt: '2026-10-25T04:05:22Z',
+          supportingQuotes: [
+            'ALL Kids Monthly Income Guidelines Effective 2/1/2026; family size 4 Medicaid monthly income: $0–$4,015.',
+          ],
+        },
+        {
+          citation: '91 FR 1797, HHS Poverty Guidelines for 2026',
+          sourceUrl:
+            'https://www.govinfo.gov/content/pkg/FR-2026-01-15/html/2026-00755.htm',
+          documentSha256:
+            'c47bed7fea7f8714c3fa817c25f8005ac23699befa2e72ff0eb8c4e9ceebc822',
+          retrievedAt: '2026-10-25T04:05:22Z',
+          supportingQuotes: [
+            'For the 48 contiguous States and the District of Columbia, the 2026 poverty guideline for a family of four is $33,000.',
+          ],
+        },
+      ],
+    },
+  },
+];

@@ -1,0 +1,654 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, mock, test } from 'node:test';
+import { createServer } from 'node:http';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
+import { getPermissionsForRole } from '../../../../shared/permissions';
+
+const unifiedIntakeSessions = {
+  id: {},
+  submissionStatus: {},
+  submittedAt: {},
+  updatedAt: {},
+  programsApplied: {},
+  caseIds: {},
+  sessionTokenHash: {},
+  userId: {},
+  tenantId: {},
+  submissionContactEmail: {},
+  accountLinkChallengeHash: {},
+  accountLinkChallengeExpiresAt: {},
+};
+const cases = {
+  id: {},
+  householdId: {},
+  tenantId: {},
+  status: {},
+  deletedAt: {},
+  assignedEligibilityWorkerId: {},
+  assignedSupervisorId: {},
+};
+const householdMembers = { householdProfileId: {}, dobBlindIndex: {} };
+
+let failOnAuditCall: number | null = null;
+let auditCallCount = 0;
+let getDbCallCount = 0;
+let lookupCallCount = 0;
+let serviceRows: Array<Record<string, unknown>> = [];
+let dbRows: unknown[][] = [];
+let caseRows: Array<Record<string, unknown>> = [];
+
+function makeProductUser(
+  role = 'applicant',
+  tenantId = 'tenant-1',
+  permissions?: string[],
+  productId = 'jawn_iee',
+  principalId = 'applicant-1',
+) {
+  return {
+    id: principalId,
+    role,
+    tenantId,
+    productAuthorization: {
+      productId,
+      principalId,
+      role,
+      authorityRole: role,
+      requiredAal: role === 'applicant' ? 1 : 2,
+      tenantId,
+      permissions: permissions ?? getPermissionsForRole(role),
+      scope: { tenantId },
+    },
+  };
+}
+
+type MockUser =
+  | ReturnType<typeof makeProductUser>
+  | {
+      id: string;
+      role: string;
+      tenantId: string;
+      productAuthorization?: undefined;
+    }
+  | null;
+let requestUser: MockUser = null;
+
+const auditLogService = {
+  async logSensitiveAccess(..._args: unknown[]) {
+    auditCallCount += 1;
+    if (auditCallCount === failOnAuditCall) {
+      throw new Error('audit persistence failed');
+    }
+  },
+  async log(..._args: unknown[]) {
+    auditCallCount += 1;
+    if (auditCallCount === failOnAuditCall) {
+      throw new Error('audit persistence failed');
+    }
+  },
+};
+
+const db = {
+  select: (..._args: unknown[]) => {
+    let selectedTable: unknown;
+    const query = {
+      from: (table: unknown) => {
+        selectedTable = table;
+        return query;
+      },
+      where: (..._whereArgs: unknown[]) => query,
+      limit: async (..._limitArgs: unknown[]) =>
+        selectedTable === cases ? caseRows : (dbRows.shift() ?? []),
+      then: (resolve: (value: unknown[]) => unknown) =>
+        resolve(selectedTable === cases ? caseRows : (dbRows.shift() ?? [])),
+    };
+    return query;
+  },
+};
+
+mock.module('../../../middleware/errorHandler', {
+  namedExports: {
+    asyncHandler:
+      (handler: express.RequestHandler) =>
+      (req: Request, res: Response, next: NextFunction) => {
+        Promise.resolve(handler(req, res, next)).catch(next);
+      },
+  },
+});
+mock.module('../../../middleware/auth', {
+  namedExports: {
+    requireAuth: (req: Request, res: Response, next: NextFunction) => {
+      if (req.headers.authorization !== 'Bearer applicant-test') {
+        res.status(401).json({ error: 'Authentication required' });
+        return;
+      }
+      Object.assign(req, { user: requestUser });
+      next();
+    },
+  },
+});
+mock.module('../../../middleware/productRouteBinding', {
+  namedExports: {
+    requireIeeProductPrincipal: (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      const user = req.user as MockUser;
+      const principal = user?.productAuthorization;
+      const expectedPermissions = principal
+        ? getPermissionsForRole(principal.role)
+        : [];
+      const valid =
+        principal?.productId === 'jawn_iee' &&
+        principal.principalId === user?.id &&
+        principal.role === user?.role &&
+        principal.authorityRole === principal.role &&
+        principal.requiredAal === (principal.role === 'applicant' ? 1 : 2) &&
+        Boolean(principal.tenantId) &&
+        principal.scope.tenantId === principal.tenantId &&
+        Array.isArray(principal.permissions) &&
+        principal.permissions.length === expectedPermissions.length &&
+        expectedPermissions.every((permission) =>
+          principal.permissions.includes(permission),
+        );
+      if (!valid) {
+        res.status(403).json({
+          error: 'Active jawn_iee product authority required',
+          code: 'PRODUCT_AUTHORITY_REQUIRED',
+        });
+        return;
+      }
+      next();
+    },
+  },
+});
+mock.module('../../../middleware/productPrincipal', {
+  namedExports: {
+    productPrincipalHasPermission: (
+      user: MockUser,
+      permission: string,
+    ) => {
+      const principal = user?.productAuthorization;
+      return (
+        principal?.productId === 'jawn_iee' &&
+        principal.principalId === user?.id &&
+        principal.role === user?.role &&
+        principal.scope.tenantId === principal.tenantId &&
+        principal.permissions.includes(permission)
+      );
+    },
+  },
+});
+mock.module('../../../../communications/notifications/email.service', {
+  namedExports: {
+    emailService: { sendEmail: async () => true },
+  },
+});
+mock.module('../../../middleware/validateBody', {
+  namedExports: {
+    validateBody:
+      (schema: {
+        safeParse: (body: unknown) => { success: boolean; data?: unknown };
+      }) =>
+      (req: Request, res: Response, next: NextFunction) => {
+        const parsed = schema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({ error: 'validation failed' });
+          return;
+        }
+        req.body = parsed.data;
+        next();
+      },
+  },
+});
+mock.module('../../../../compliance/audit/auditLog.service', {
+  namedExports: { auditLogService },
+});
+mock.module('../../../../cases/applications/applicationSubmission.service', {
+  namedExports: {
+    applicationSubmissionService: {
+      lookupApplicationStatus: async () => {
+        lookupCallCount += 1;
+        return serviceRows;
+      },
+    },
+  },
+});
+mock.module('../../../../documents/verification/documentCompleteness.service', {
+  namedExports: {
+    documentCompletenessService: {
+      getRequirementsForCase: async () => [],
+    },
+  },
+});
+mock.module('../casework.utils', {
+  namedExports: {
+    applicationStatusSchema: {
+      safeParse: (body: Record<string, unknown>) => ({
+        success:
+          typeof body.dateOfBirth === 'string' &&
+          typeof body.lastFourSSN === 'string',
+        data: body,
+      }),
+    },
+  },
+});
+mock.module('../../../infrastructure/database', {
+  namedExports: {
+    getDb: () => {
+      getDbCallCount += 1;
+      return db;
+    },
+  },
+});
+mock.module('../../../../users/auth/schema/platform.schema', {
+  namedExports: { unifiedIntakeSessions },
+});
+mock.module('../../../../cases/determinations/schema/eligibility.schema', {
+  namedExports: { cases },
+});
+mock.module('../../../../cases/determinations/schema/household.schema', {
+  namedExports: { householdMembers },
+});
+mock.module('../../../../shared/schema', {
+  namedExports: { cases, householdMembers },
+});
+mock.module('../../../shared/logger.service', {
+  namedExports: { logger: { error: () => undefined, warn: () => undefined } },
+});
+mock.module('../../../../compliance/pii/piiFieldEncryption.service', {
+  namedExports: { computeDobBlindIndex: () => 'dob-blind-index' },
+});
+mock.module('drizzle-orm', {
+  namedExports: {
+    inArray: () => null,
+    sql: () => null,
+    and: () => null,
+    eq: () => null,
+    gt: () => null,
+    isNull: () => null,
+  },
+});
+
+const { default: applicationTrackingRouter } =
+  await import('./applicationTracking.routes');
+
+function resetHarness() {
+  failOnAuditCall = null;
+  auditCallCount = 0;
+  getDbCallCount = 0;
+  lookupCallCount = 0;
+  serviceRows = [];
+  dbRows = [];
+  caseRows = [];
+  requestUser = makeProductUser();
+}
+
+async function withServer<T>(run: (baseUrl: string) => Promise<T>): Promise<T> {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/applications', applicationTrackingRouter);
+  app.use(
+    (_error: unknown, _req: Request, res: Response, _next: NextFunction) =>
+      res.status(500).json({ error: 'internal server error' }),
+  );
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  try {
+    return await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+}
+
+async function post(
+  baseUrl: string,
+  path: string,
+  body: Record<string, unknown>,
+) {
+  return fetch(`${baseUrl}/api/applications/${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+beforeEach(resetHarness);
+after(() => mock.restoreAll());
+
+test('legacy SSN status lookup is retired without querying or auditing records', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await post(baseUrl, 'status', {
+      dateOfBirth: '1990-01-02',
+      lastFourSSN: '6789',
+    });
+    assert.equal(response.status, 410);
+    assert.equal(lookupCallCount, 0);
+    assert.equal(auditCallCount, 0);
+  });
+});
+
+test('application-id status requires authentication before any database access', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/status`,
+    );
+    assert.equal(response.status, 401);
+    assert.equal(getDbCallCount, 0);
+  });
+});
+
+test('status route rejects missing, revoked, and cross-product principals before querying', async () => {
+  const revokedPrincipal = makeProductUser();
+  revokedPrincipal.productAuthorization.authorityRole = 'revoked';
+  const mismatchedPrincipal = makeProductUser();
+  mismatchedPrincipal.productAuthorization.principalId = 'different-user';
+  for (const user of [
+    { id: 'applicant-1', role: 'applicant', tenantId: 'tenant-1' },
+    revokedPrincipal,
+    makeProductUser('applicant', 'tenant-1', undefined, 'other_product'),
+    mismatchedPrincipal,
+  ]) {
+    resetHarness();
+    requestUser = user;
+    await withServer(async (baseUrl) => {
+      const response = await fetch(
+        `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/status`,
+        { headers: { authorization: 'Bearer applicant-test' } },
+      );
+      assert.equal(response.status, 403);
+      assert.equal(getDbCallCount, 0);
+    });
+  }
+});
+
+test('account-link routes also require an active local product principal', async () => {
+  requestUser = makeProductUser(
+    'applicant',
+    'tenant-1',
+    undefined,
+    'other_product',
+  );
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/link-challenge`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer applicant-test',
+        },
+        body: JSON.stringify({ sessionToken: 'a-session-token-long-enough' }),
+      },
+    );
+    assert.equal(response.status, 403);
+    assert.equal(getDbCallCount, 0);
+  });
+});
+
+test('application status fails closed if its audit cannot be persisted', async () => {
+  failOnAuditCall = 1;
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/status`,
+      { headers: { authorization: 'Bearer applicant-test' } },
+    );
+    assert.equal(response.status, 500);
+    assert.equal(getDbCallCount, 0);
+  });
+});
+
+test('application-id status audits then returns data only for the owning tenant applicant', async () => {
+  resetHarness();
+  if (requestUser) requestUser.tenantId = 'stale-central-tenant';
+  await withServer(async (baseUrl) => {
+    dbRows = [[{
+      id: 'session-1',
+      userId: 'applicant-1',
+      tenantId: 'tenant-1',
+      submissionStatus: 'processing',
+      submittedAt: null,
+      updatedAt: null,
+      programsApplied: ['SNAP'],
+      caseIds: { applicationId: 'MBA-ABC123-DEF456' },
+    }]];
+    const response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/status`,
+      { headers: { authorization: 'Bearer applicant-test' } },
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).submissionStatus, 'processing');
+    assert.equal(auditCallCount, 1);
+    assert.equal(getDbCallCount, 1);
+  });
+});
+
+test('application-id status does not disclose an application owned by another account', async () => {
+  await withServer(async (baseUrl) => {
+    dbRows = [[{
+      id: 'session-2',
+      userId: 'different-applicant',
+      tenantId: 'tenant-1',
+      submissionStatus: 'processing',
+      submittedAt: null,
+      updatedAt: null,
+      programsApplied: ['SNAP'],
+      caseIds: { applicationId: 'MBA-ABC123-DEF456' },
+    }]];
+    const response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/status`,
+      { headers: { authorization: 'Bearer applicant-test' } },
+    );
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).code, 'APPLICATION_NOT_FOUND');
+    assert.equal(auditCallCount, 1);
+  });
+});
+
+test('admin role alone and a mismatched principal tenant do not authorize status', async () => {
+  for (const user of [
+    makeProductUser('program_admin'),
+    makeProductUser('applicant', 'tenant-2'),
+  ]) {
+    resetHarness();
+    requestUser = user;
+    await withServer(async (baseUrl) => {
+      dbRows = [[{
+        id: 'session-4',
+        userId: 'applicant-1',
+        tenantId: 'tenant-1',
+        submissionStatus: 'processing',
+        submittedAt: null,
+        updatedAt: null,
+        programsApplied: ['SNAP'],
+        caseIds: { applicationId: 'MBA-ABC123-DEF456' },
+      }]];
+      const response = await fetch(
+        `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/status`,
+        { headers: { authorization: 'Bearer applicant-test' } },
+      );
+      assert.equal(response.status, 404);
+    });
+  }
+});
+
+test('assigned eligibility worker can read only non-draft, live assigned cases', async () => {
+  requestUser = makeProductUser(
+    'eligibility_worker',
+    'tenant-1',
+    undefined,
+    'jawn_iee',
+    'worker-1',
+  );
+  await withServer(async (baseUrl) => {
+    dbRows = [[{
+      id: 'session-5',
+      userId: null,
+      tenantId: 'tenant-1',
+      submissionStatus: 'processing',
+      submittedAt: null,
+      updatedAt: null,
+      programsApplied: ['SNAP'],
+      caseIds: {
+        applicationId: 'MBA-ABC123-DEF456',
+        cases: [123],
+      },
+    }]];
+    caseRows = [{
+      id: 123,
+      tenantId: 'tenant-1',
+      status: 'processing',
+      deletedAt: null,
+      assignedEligibilityWorkerId: 'worker-1',
+      assignedSupervisorId: null,
+    }];
+    const response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/status`,
+      { headers: { authorization: 'Bearer applicant-test' } },
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).submissionStatus, 'processing');
+  });
+});
+
+test('worker status denies missing assignment and missing, empty, draft, or deleted cases', async () => {
+  const scenarios = [
+    {
+      caseIds: { applicationId: 'MBA-ABC123-DEF456', cases: [123] },
+      records: [{
+        id: 123,
+        tenantId: 'tenant-1',
+        status: 'processing',
+        deletedAt: null,
+        assignedEligibilityWorkerId: 'another-worker',
+        assignedSupervisorId: null,
+      }],
+    },
+    {
+      caseIds: { applicationId: 'MBA-ABC123-DEF456', cases: [] },
+      records: [],
+    },
+    {
+      caseIds: { applicationId: 'MBA-ABC123-DEF456', cases: [123] },
+      records: [],
+    },
+    {
+      caseIds: { applicationId: 'MBA-ABC123-DEF456', cases: [123] },
+      records: [{
+        id: 123,
+        tenantId: 'tenant-1',
+        status: 'draft',
+        deletedAt: null,
+        assignedEligibilityWorkerId: 'worker-1',
+        assignedSupervisorId: null,
+      }],
+    },
+    {
+      caseIds: { applicationId: 'MBA-ABC123-DEF456', cases: [123] },
+      records: [{
+        id: 123,
+        tenantId: 'tenant-2',
+        status: 'processing',
+        deletedAt: null,
+        assignedEligibilityWorkerId: 'worker-1',
+        assignedSupervisorId: null,
+      }],
+    },
+    {
+      caseIds: { applicationId: 'MBA-ABC123-DEF456', cases: [123] },
+      records: [{
+        id: 123,
+        tenantId: 'tenant-1',
+        status: 'processing',
+        deletedAt: new Date(),
+        assignedEligibilityWorkerId: 'worker-1',
+        assignedSupervisorId: null,
+      }],
+    },
+  ];
+  for (const scenario of scenarios) {
+    resetHarness();
+    requestUser = makeProductUser(
+      'eligibility_worker',
+      'tenant-1',
+      undefined,
+      'jawn_iee',
+      'worker-1',
+    );
+    await withServer(async (baseUrl) => {
+      dbRows = [[{
+        id: 'session-6',
+        userId: null,
+        tenantId: 'tenant-1',
+        submissionStatus: 'processing',
+        submittedAt: null,
+        updatedAt: null,
+        programsApplied: ['SNAP'],
+        caseIds: scenario.caseIds,
+      }]];
+      caseRows = scenario.records;
+      const response = await fetch(
+        `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/status`,
+        { headers: { authorization: 'Bearer applicant-test' } },
+      );
+      assert.equal(response.status, 404);
+    });
+  }
+});
+
+test('anonymous users cannot request a link challenge and missing submission email fails closed', async () => {
+  await withServer(async (baseUrl) => {
+    let response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/link-challenge`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionToken: 'a-session-token-long-enough' }),
+      },
+    );
+    assert.equal(response.status, 401);
+    assert.equal(getDbCallCount, 0);
+
+    dbRows = [[{
+      id: 'session-3',
+      userId: null,
+      tenantId: 'tenant-1',
+      status: 'submitted',
+      caseIds: { applicationId: 'MBA-ABC123-DEF456' },
+      contactEmail: null,
+    }]];
+    response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/MBA-ABC123-DEF456/link-challenge`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer applicant-test',
+        },
+        body: JSON.stringify({ sessionToken: 'a-session-token-long-enough' }),
+      },
+    );
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).code, 'APPLICATION_NOT_LINKABLE');
+    assert.equal(getDbCallCount, 1);
+  });
+});
+
+test('tracking-number and DOB public status lookup is retired', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      `${baseUrl}/api/applications/multi-benefit/status?tracking=TRK-2026-ABC123&dob=1990-01-02`,
+    );
+    assert.equal(response.status, 410);
+    assert.equal(getDbCallCount, 0);
+    assert.equal(auditCallCount, 0);
+  });
+});

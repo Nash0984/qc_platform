@@ -1,0 +1,385 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, mock, test } from 'node:test';
+import { createServer, type Server } from 'node:http';
+import express from 'express';
+
+type ReadinessRecord = {
+  sourceId: string;
+  version: number;
+  statusReason: string;
+  reviewedBy: string;
+};
+
+const initialRecord = (): ReadinessRecord => ({
+  sourceId: 'source-1',
+  version: 3,
+  statusReason: 'Pending governed review.',
+  reviewedBy: 'reviewer-previous',
+});
+
+let actorRole: string | null = 'platform_admin';
+let sessionUserId = 'actor-1';
+let committedRecord = initialRecord();
+let transactionCount = 0;
+let conflictOnConditionalUpdate = false;
+let failRevisionInsert = false;
+let failAuditInsert = false;
+const committedRevisions: Array<Record<string, unknown>> = [];
+const committedAuditEvents: Array<Record<string, unknown>> = [];
+
+mock.module('../middleware/errorHandler', {
+  namedExports: {
+    asyncHandler:
+      (handler: express.RequestHandler): express.RequestHandler =>
+      (req, res, next) => {
+        Promise.resolve(handler(req, res, next)).catch(next);
+      },
+  },
+});
+mock.module('../../users/auth/auth.service', {
+  namedExports: {
+    authService: {
+      getUserById: async (userId: string) =>
+        actorRole
+          ? {
+              id: userId,
+              username: 'platform-reviewer',
+              role: actorRole,
+              mfaEnabled: true,
+              isActive: true,
+            }
+          : null,
+    },
+  },
+});
+mock.module('../../users/management/organization.service', {
+  namedExports: {
+    organizationService: {},
+  },
+});
+mock.module('../../users/management/tenant.service', {
+  namedExports: {
+    tenantService: {
+      getTenantWithStateCodeById: async () => ({
+        tenant: { status: 'active' },
+      }),
+    },
+  },
+});
+mock.module('../shared/logger.service', {
+  namedExports: {
+    createLogger: () => ({
+      error: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    }),
+  },
+});
+mock.module('../utils/safeErrorMessage', {
+  namedExports: {
+    safeError: (_error: unknown, fallback: string) => fallback,
+  },
+});
+mock.module('../../governance/integrationReadiness/service', {
+  namedExports: {
+    getIntegrationReadinessRecord: async () => null,
+    isMissingReadinessTable: () => false,
+    loadIntegrationReadiness: async () => ({
+      available: true,
+      records: [],
+    }),
+    serializeIntegrationReadiness: (record: ReadinessRecord) => ({ ...record }),
+  },
+});
+mock.module('../../compliance/audit/auditLog.service', {
+  namedExports: {
+    auditLogService: {
+      createEntry: (event: Record<string, unknown>) => ({ ...event }),
+    },
+  },
+});
+mock.module('../db', {
+  namedExports: {
+    db: {
+      execute: async () => ({
+        rows: actorRole
+          ? [
+              {
+                authority_source:
+                  actorRole === 'eligibility_worker'
+                    ? 'assignment'
+                    : 'appointment',
+                product_id: 'jawn_iee',
+                tenant_id: 'integration-readiness-test-tenant',
+                role: actorRole,
+                status:
+                  actorRole === 'eligibility_worker' ? 'active' : 'activated',
+                user_id: sessionUserId,
+                required_aal: actorRole === 'eligibility_worker' ? 2 : null,
+              },
+            ]
+          : [],
+      }),
+      transaction: async <T>(
+        operation: (transaction: Record<string, unknown>) => Promise<T>,
+      ): Promise<T> => {
+        transactionCount += 1;
+        let stagedRecord = { ...committedRecord };
+        const stagedRevisions: Array<Record<string, unknown>> = [];
+        const stagedAuditEvents: Array<Record<string, unknown>> = [];
+        const transaction = {
+          select: () => ({
+            from: () => ({
+              where: async () => [{ ...stagedRecord }],
+            }),
+          }),
+          update: () => ({
+            set: (update: Partial<ReadinessRecord>) => ({
+              where: () => ({
+                returning: async () => {
+                  if (conflictOnConditionalUpdate) return [];
+                  stagedRecord = { ...stagedRecord, ...update };
+                  return [{ ...stagedRecord }];
+                },
+              }),
+            }),
+          }),
+          insert: () => ({
+            values: async (entry: Record<string, unknown>) => {
+              if (entry.action === 'EXTERNAL_INTEGRATION_READINESS_UPDATED') {
+                if (failAuditInsert) {
+                  throw new Error('audit persistence failed');
+                }
+                stagedAuditEvents.push({ ...entry });
+                return;
+              }
+              if (failRevisionInsert) {
+                throw new Error('revision persistence failed');
+              }
+              stagedRevisions.push({ ...entry });
+            },
+          }),
+        };
+
+        const result = await operation(transaction);
+        committedRecord = stagedRecord;
+        committedRevisions.push(...stagedRevisions);
+        committedAuditEvents.push(...stagedAuditEvents);
+        return result;
+      },
+    },
+    getTenantDb: () => {
+      throw new Error(
+        'Unexpected tenant database access in readiness route test',
+      );
+    },
+    pool: undefined,
+    connectionString: '',
+    tenantContextStore: undefined,
+    queryWithRetry: () => {
+      throw new Error('Unexpected database retry in readiness route test');
+    },
+    verifyConnection: () => {
+      throw new Error(
+        'Unexpected database verification in readiness route test',
+      );
+    },
+    checkPoolHealth: () => {
+      throw new Error('Unexpected pool health check in readiness route test');
+    },
+    getDbMetrics: () => {
+      throw new Error('Unexpected database metrics in readiness route test');
+    },
+  },
+});
+
+const { default: integrationReadinessRouter } =
+  await import('./integrationReadiness.routes');
+
+async function startTestServer(): Promise<{ server: Server; baseUrl: string }> {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.session = {
+      userId: sessionUserId,
+      aal: 3,
+      hasMfaEnrolled: true,
+      destroy: (callback: () => void) => callback(),
+    } as typeof req.session;
+    next();
+  });
+  app.use('/api/admin/integration-readiness', integrationReadinessRouter);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  return { server, baseUrl: `http://127.0.0.1:${address.port}` };
+}
+
+async function stopTestServer(server: Server): Promise<void> {
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+}
+
+async function patchReadiness(
+  baseUrl: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  return fetch(`${baseUrl}/api/admin/integration-readiness/source-1`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+beforeEach(() => {
+  actorRole = 'platform_admin';
+  sessionUserId = 'actor-1';
+  committedRecord = initialRecord();
+  transactionCount = 0;
+  conflictOnConditionalUpdate = false;
+  failRevisionInsert = false;
+  failAuditInsert = false;
+  committedRevisions.length = 0;
+  committedAuditEvents.length = 0;
+});
+
+after(() => mock.restoreAll());
+
+test('production authentication and role middleware protect the write transaction', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    actorRole = null;
+    sessionUserId = 'unauthenticated-actor';
+    const unauthenticated = await patchReadiness(baseUrl, {
+      version: 3,
+      statusReason: 'An unauthenticated change must not be applied.',
+      changeReason: 'Exercises the production authentication boundary.',
+    });
+    assert.equal(unauthenticated.status, 401);
+
+    actorRole = 'eligibility_worker';
+    sessionUserId = 'caseworker-actor';
+    const unauthorized = await patchReadiness(baseUrl, {
+      version: 3,
+      statusReason: 'Reviewed but still blocked.',
+      changeReason: 'Quarterly readiness review completed.',
+    });
+    assert.equal(unauthorized.status, 403);
+    assert.equal(transactionCount, 0);
+    assert.equal(committedRevisions.length, 0);
+    assert.equal(committedAuditEvents.length, 0);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('atomically updates readiness, records the revision, and writes audit evidence', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const response = await patchReadiness(baseUrl, {
+      version: 3,
+      statusReason: 'Reviewed and approved for the scoped pilot.',
+      changeReason:
+        'Pilot evidence was reviewed by the platform administrator.',
+    });
+    assert.equal(response.status, 200);
+    assert.equal(committedRecord.version, 4);
+    assert.equal(
+      committedRecord.statusReason,
+      'Reviewed and approved for the scoped pilot.',
+    );
+    assert.equal(committedRecord.reviewedBy, 'actor-1');
+    assert.equal(committedRevisions.length, 1);
+    assert.equal(committedRevisions[0]?.version, 4);
+    assert.equal(committedRevisions[0]?.changedBy, 'actor-1');
+    assert.equal(
+      committedRevisions[0]?.changeReason,
+      'Pilot evidence was reviewed by the platform administrator.',
+    );
+    assert.equal(committedAuditEvents.length, 1);
+    assert.equal(
+      committedAuditEvents[0]?.action,
+      'EXTERNAL_INTEGRATION_READINESS_UPDATED',
+    );
+    assert.equal(committedAuditEvents[0]?.resourceId, 'source-1');
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('rejects a stale version without changing governed state', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const response = await patchReadiness(baseUrl, {
+      version: 2,
+      statusReason: 'This stale change must not be applied.',
+      changeReason: 'Attempted update from an out-of-date review screen.',
+    });
+    assert.equal(response.status, 409);
+    assert.equal(committedRecord.version, 3);
+    assert.equal(committedRecord.statusReason, 'Pending governed review.');
+    assert.equal(committedRevisions.length, 0);
+    assert.equal(committedAuditEvents.length, 0);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('rejects a concurrent update that wins after the initial version read', async () => {
+  conflictOnConditionalUpdate = true;
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const response = await patchReadiness(baseUrl, {
+      version: 3,
+      statusReason: 'This raced change must not overwrite the winner.',
+      changeReason: 'Exercises the conditional update race boundary.',
+    });
+    assert.equal(response.status, 409);
+    assert.equal(committedRecord.version, 3);
+    assert.equal(committedRecord.statusReason, 'Pending governed review.');
+    assert.equal(committedRevisions.length, 0);
+    assert.equal(committedAuditEvents.length, 0);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('rolls back the readiness update when its revision cannot be persisted', async () => {
+  failRevisionInsert = true;
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const response = await patchReadiness(baseUrl, {
+      version: 3,
+      statusReason: 'This change must roll back with its failed revision.',
+      changeReason: 'Exercises the atomic governed-revision boundary.',
+    });
+    assert.equal(response.status, 500);
+    assert.equal(committedRecord.version, 3);
+    assert.equal(committedRecord.statusReason, 'Pending governed review.');
+    assert.equal(committedRevisions.length, 0);
+    assert.equal(committedAuditEvents.length, 0);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('rolls back the readiness update and revision when audit persistence fails', async () => {
+  failAuditInsert = true;
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const response = await patchReadiness(baseUrl, {
+      version: 3,
+      statusReason: 'This change must roll back with its failed audit event.',
+      changeReason: 'Exercises the atomic governed-audit boundary.',
+    });
+    assert.equal(response.status, 500);
+    assert.equal(committedRecord.version, 3);
+    assert.equal(committedRecord.statusReason, 'Pending governed review.');
+    assert.equal(committedRevisions.length, 0);
+    assert.equal(committedAuditEvents.length, 0);
+  } finally {
+    await stopTestServer(server);
+  }
+});

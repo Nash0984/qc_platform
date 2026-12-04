@@ -1,0 +1,17 @@
+import { Router } from 'express';
+import { attachExecutionContext } from '../../middleware/executionContext';
+import caseCoreRouter from './cases/caseCore.routes';
+import caseProgramPanelsRouter from './cases/caseProgramPanels.routes';
+import caseJurisdictionsRouter from './cases/caseJurisdictions.routes';
+import caseMutationsRouter from './cases/caseMutations.routes';
+import caseDetailRouter from './cases/caseDetail.routes';
+import caseCrossMatchRouter from './cases/caseCrossMatch.routes';
+
+export const casesRouter = Router();
+casesRouter.use(attachExecutionContext);
+casesRouter.use('/', caseCoreRouter);
+casesRouter.use('/', caseProgramPanelsRouter);
+casesRouter.use('/', caseJurisdictionsRouter);
+casesRouter.use('/', caseMutationsRouter);
+casesRouter.use('/', caseDetailRouter);
+casesRouter.use('/', caseCrossMatchRouter);

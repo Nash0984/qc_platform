@@ -1,0 +1,64 @@
+import {
+  pgTable,
+  serial,
+  integer,
+  varchar,
+  boolean,
+  timestamp,
+  index,
+  text,
+} from 'drizzle-orm/pg-core';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jawnIeeSchema } from '../../../shared/schema/jawnIeeSchema';
+
+export const smsOutreachMessageTypeEnum = jawnIeeSchema.enum('sms_outreach_message_type', [
+  '30_DAY',
+  '14_DAY',
+  '7_DAY',
+]);
+
+/**
+ * sms_outreach_log — audit and efficacy record for every automated SMS sent to a
+ * high-risk household before certification expiry.
+ *
+ * Outreach is opt-out: every row reflects a consent-checked send.
+ * opt_out_flag=true means the household had already opted out — row is a skip record
+ * written for audit completeness, delivery_status='opted_out'.
+ *
+ * outcome_renewed_within_30_days is back-filled nightly by the sms-outreach-renewal-sweep
+ * job when a case whose household received a message transitions to auto_renewed/renewed
+ * within 30 days of sent_at. Used by churn model retraining pipeline.
+ */
+export const smsOutreachLog = pgTable(
+  'sms_outreach_log',
+  {
+    id: serial('id').primaryKey(),
+    caseId: integer('case_id').notNull(),
+    householdId: integer('household_id').notNull(),
+    messageType: smsOutreachMessageTypeEnum('message_type').notNull(),
+    sentAt: timestamp('sent_at').notNull().defaultNow(),
+    deliveryStatus: varchar('delivery_status', { length: 30 })
+      .notNull()
+      .default('pending'),
+    optOutFlag: boolean('opt_out_flag').notNull().default(false),
+    outcomeRenewedWithin30Days: boolean('outcome_renewed_within_30_days'),
+    /**
+     * ACI churn type classification at send time: 'administrative', 'cliff_effect',
+     * 'life_event_driven', 'uncertain', 'low_risk', or null (generic / no ACI prediction).
+     * Null for opt-out skip records and sends without an ACI prediction in prediction_history.
+     * Used by the admin dashboard to measure renewal rates per message variant.
+     */
+    churnType: text('churn_type'),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_sms_outreach_log_case_id').on(table.caseId),
+    index('idx_sms_outreach_log_household_id').on(table.householdId),
+    index('idx_sms_outreach_log_sent_at').on(table.sentAt),
+    index('idx_sms_outreach_log_tenant_id').on(table.tenantId),
+  ],
+);
+
+export type SmsOutreachLog = typeof smsOutreachLog.$inferSelect;
+export type InsertSmsOutreachLog = typeof smsOutreachLog.$inferInsert;

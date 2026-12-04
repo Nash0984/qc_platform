@@ -1,0 +1,1152 @@
+/**
+ * Document Proof Validation Service
+ * JAWN v9.0.0 Federal Standard
+ *
+ * Neuro-Symbolic Hybrid Architecture for Document Proof Validation
+ * Uses the Rules-as-Code dual-direction pipeline that is fully compliant with:
+ * - 7 CFR 273.2(f) - SNAP verification requirements
+ * - 42 CFR 435.952 - Medicaid verification procedures
+ * - IRS Pub 1345 - Tax return preparer requirements
+ * - FNS 310 Element 20 - Income verification standards
+ *
+ * THREE-LAYER ARCHITECTURE:
+ * 1. NEURAL LAYER (Gemini) - Extract facts from document images
+ * 2. SYMBOLIC LAYER (Z3 SMT Solver) - Determine proof validity (SAT/UNSAT)
+ * 3. RULES-AS-CODE LAYER - Maps statutory requirements to formal constraints
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import type { ProgramCode } from '../../shared/schema/programs';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { isPersistentLoggingEnabled } from '../../compliance/audit/persistentLogging';
+import { db } from '../../api/db';
+import {
+  documentVisionService,
+  DocumentCategory,
+  DocumentSubType,
+} from '../../engine/neural/documentVision.service';
+import { aiOrchestrator } from '../../cases/determinations/aiOrchestrator.service';
+import { hybridGatewayAuditLogs } from '../../quality-control/prediction/schema/ai.schema';
+import { nanoid } from 'nanoid';
+import { requireExecutionContext } from './../../api/middleware/executionContext.ts';
+import { castTo } from './../../api/utils/castTo.ts';
+
+export type ProofRequirementType =
+  | 'INCOME_VERIFICATION'
+  | 'IDENTITY_VERIFICATION'
+  | 'RESIDENCE_VERIFICATION'
+  | 'ABAWD_WORK_REQUIREMENT'
+  | 'ABAWD_EXEMPTION'
+  | 'UTILITY_EXPENSE'
+  | 'MEDICAL_EXPENSE'
+  | 'DEPENDENT_CARE_EXPENSE'
+  | 'TAX_DOCUMENT'
+  | 'CITIZENSHIP_STATUS'
+  | 'HEALTH_DOCUMENT'
+  | 'SHELTER_DOCUMENT';
+
+export type ProofValidityStatus = 'SAT' | 'UNSAT' | 'NEEDS_REVIEW' | 'ERROR';
+
+/**
+ * Pre-classified document result from a previous Gemini OCR run.
+ * When passed to `validateDocumentProof`, the neural classification and fact-extraction
+ * steps are skipped and Z3 verification runs directly against these already-extracted
+ * values. Use this on the refinement path to avoid re-running Gemini on identical
+ * document bytes.
+ */
+export interface PreClassifiedResult {
+  classification: {
+    category: DocumentCategory;
+    subType: DocumentSubType;
+    confidence: number;
+  };
+  extractedFacts: ExtractedProofFact[];
+}
+
+export interface ProofValidationRequest {
+  documentBase64: string;
+  mimeType: string;
+  requirementType: ProofRequirementType;
+  programCode: ProgramCode;
+  jurisdictionCode: string;
+  caseId?: string;
+  householdContext?: HouseholdContext;
+  /**
+   * All applicable benefit programs for this document (multi-program routing).
+   * When supplied, the validation result includes per-program status in
+   * `perProgramResults`. Z3 verification runs once against the requirement type
+   * (which is document-type-driven, not program-specific) and the result is
+   * attributed to each program listed here.
+   * Statutory basis: 7 CFR 273.2(f)(3) (SNAP), 45 CFR 261.2 (TANF), 42 CFR 435.945 (Medicaid).
+   */
+  programCodes?: ProgramCode[];
+  /**
+   * When supplied, the neural classification (Gemini OCR) and fact-extraction steps are
+   * skipped entirely. Z3 verification runs directly against this pre-classified result.
+   * Use this on the refinement path (SUBTYPE_REQUIREMENT_MAP mismatch) to avoid
+   * re-running Gemini on the same document bytes.
+   */
+  preClassifiedResult?: PreClassifiedResult;
+}
+
+export interface HouseholdContext {
+  householdSize?: number;
+  grossMonthlyIncome?: number;
+  isABAWDApplicable?: boolean;
+  countyCode?: string;
+}
+
+export interface PerProgramResult {
+  status: ProofValidityStatus;
+  legalCitations: LegalCitation[];
+}
+
+export interface ProofValidationResult {
+  traceId: string;
+  status: ProofValidityStatus;
+  isValidProof: boolean;
+  documentClassification: {
+    category: DocumentCategory;
+    subType: DocumentSubType;
+    confidence: number;
+  };
+  extractedFacts: ExtractedProofFact[];
+  z3Verification: {
+    result: 'SAT' | 'UNSAT' | 'UNKNOWN' | 'ERROR';
+    constraintsSatisfied: number;
+    constraintsTotal: number;
+    unsatCore?: string[];
+    violationTraces?: ViolationTrace[];
+  };
+  legalCitations: LegalCitation[];
+  humanReadableExplanation: string;
+  processingTimeMs: number;
+  /** Gateway audit trail trace ID for neuro-symbolic compliance logging */
+  gatewayAuditTraceId?: string;
+  /**
+   * Per-program verification results when the request supplied `programCodes`.
+   * Keys are program codes (e.g. 'SNAP', 'TANF', 'MEDICAID').
+   * Z3 runs once against the requirement type; each program receives the same
+   * SAT/UNSAT result with program-specific legal citations.
+   */
+  perProgramResults?: Record<string, PerProgramResult>;
+}
+
+export interface ExtractedProofFact {
+  predicateName: string;
+  value: string | number | boolean;
+  confidence: number;
+  sourceLocation: string;
+}
+
+export interface ViolationTrace {
+  ruleId: string;
+  ruleName: string;
+  citation: string;
+  failedPredicate: string;
+  explanation: string;
+}
+
+export interface LegalCitation {
+  citation: string;
+  title: string;
+  relevance: string;
+  url?: string;
+}
+
+const PROOF_REQUIREMENT_RULES: Record<
+  ProofRequirementType,
+  {
+    requiredDocumentTypes: DocumentSubType[];
+    statutoryCitation: string;
+    z3Constraints: string[];
+    humanReadableRequirement: string;
+  }
+> = {
+  INCOME_VERIFICATION: {
+    requiredDocumentTypes: [
+      'PAYSTUB',
+      'W2',
+      'TAX_RETURN',
+      'SSA_AWARD_LETTER',
+      'UNEMPLOYMENT_STATEMENT',
+      'SELF_EMPLOYMENT_LEDGER',
+    ],
+    statutoryCitation: '7 CFR 273.2(f)(3)',
+    z3Constraints: [
+      '(declare-const has_income_source Bool)',
+      '(declare-const income_amount Real)',
+      '(declare-const is_current_period Bool)',
+      '(assert has_income_source)',
+      '(assert (>= income_amount 0))',
+      '(assert is_current_period)',
+    ],
+    humanReadableRequirement:
+      'Document must show income source, amount, and be from a recent pay period',
+  },
+  IDENTITY_VERIFICATION: {
+    requiredDocumentTypes: [
+      'DRIVERS_LICENSE',
+      'STATE_ID',
+      'PASSPORT',
+      'BIRTH_CERTIFICATE',
+      'SOCIAL_SECURITY_CARD',
+    ],
+    statutoryCitation: '7 CFR 273.2(f)(1)(i)',
+    z3Constraints: [
+      '(declare-const has_full_name Bool)',
+      '(declare-const has_photo_or_signature Bool)',
+      '(declare-const is_not_expired Bool)',
+      '(assert has_full_name)',
+      '(assert has_photo_or_signature)',
+    ],
+    humanReadableRequirement:
+      'Document must contain full legal name and photo or signature',
+  },
+  RESIDENCE_VERIFICATION: {
+    requiredDocumentTypes: [
+      'UTILITY_BILL',
+      'LEASE_AGREEMENT',
+      'RENT_RECEIPT',
+      'MORTGAGE_STATEMENT',
+    ],
+    statutoryCitation: '7 CFR 273.2(f)(1)(vi)',
+    z3Constraints: [
+      '(declare-const has_address Bool)',
+      '(declare-const address_matches_application Bool)',
+      '(declare-const is_recent_document Bool)',
+      '(assert has_address)',
+      '(assert address_matches_application)',
+    ],
+    humanReadableRequirement:
+      'Document must show current address matching application',
+  },
+  ABAWD_WORK_REQUIREMENT: {
+    requiredDocumentTypes: ['PAYSTUB'],
+    statutoryCitation: '7 CFR 273.24(a)(1)',
+    z3Constraints: [
+      '(declare-const weekly_hours_worked Real)',
+      '(declare-const is_countable_work Bool)',
+      '(assert (>= weekly_hours_worked 20))',
+      '(assert is_countable_work)',
+    ],
+    humanReadableRequirement:
+      'Must show 20+ hours of work per week in countable employment',
+  },
+  ABAWD_EXEMPTION: {
+    requiredDocumentTypes: ['SSA_AWARD_LETTER', 'MEDICAL_BILL'],
+    statutoryCitation: '7 CFR 273.24(c)',
+    z3Constraints: [
+      '(declare-const has_valid_exemption Bool)',
+      '(declare-const exemption_type String)',
+      '(assert has_valid_exemption)',
+    ],
+    humanReadableRequirement:
+      'Must provide documentation of qualifying exemption (disability, pregnancy, etc.)',
+  },
+  UTILITY_EXPENSE: {
+    requiredDocumentTypes: ['UTILITY_BILL'],
+    statutoryCitation: '7 CFR 273.9(d)(6)(ii)',
+    z3Constraints: [
+      '(declare-const has_utility_provider Bool)',
+      '(declare-const has_amount_due Bool)',
+      '(declare-const is_household_responsible Bool)',
+      '(assert has_utility_provider)',
+      '(assert has_amount_due)',
+    ],
+    humanReadableRequirement:
+      'Must show utility provider, amount due, and household responsibility',
+  },
+  MEDICAL_EXPENSE: {
+    requiredDocumentTypes: ['MEDICAL_BILL', 'PRESCRIPTION_RECEIPT'],
+    statutoryCitation: '7 CFR 273.9(d)(3)',
+    z3Constraints: [
+      '(declare-const has_medical_provider Bool)',
+      '(declare-const has_expense_amount Bool)',
+      '(declare-const is_unreimbursed Bool)',
+      '(assert has_medical_provider)',
+      '(assert has_expense_amount)',
+    ],
+    humanReadableRequirement:
+      'Must show medical provider, expense amount, and that expense is not reimbursed',
+  },
+  DEPENDENT_CARE_EXPENSE: {
+    requiredDocumentTypes: ['DAYCARE_INVOICE', 'SCHOOL_TUITION'],
+    statutoryCitation: '7 CFR 273.9(d)(4)',
+    z3Constraints: [
+      '(declare-const has_care_provider Bool)',
+      '(declare-const has_expense_amount Bool)',
+      '(declare-const is_work_related Bool)',
+      '(assert has_care_provider)',
+      '(assert has_expense_amount)',
+    ],
+    humanReadableRequirement:
+      'Must show care provider, amount, and that care enables work/training',
+  },
+  TAX_DOCUMENT: {
+    requiredDocumentTypes: ['W2', 'TAX_RETURN'],
+    statutoryCitation: 'IRS Pub 4012, 26 CFR 1.6012-1',
+    z3Constraints: [
+      '(declare-const has_taxpayer_info Bool)',
+      '(declare-const has_income_reported Bool)',
+      '(declare-const is_correct_tax_year Bool)',
+      '(assert has_taxpayer_info)',
+      '(assert has_income_reported)',
+    ],
+    humanReadableRequirement:
+      'Must show taxpayer information and income for correct tax year',
+  },
+  CITIZENSHIP_STATUS: {
+    requiredDocumentTypes: [
+      'PASSPORT',
+      'BIRTH_CERTIFICATE',
+      'SOCIAL_SECURITY_CARD',
+    ],
+    statutoryCitation: '7 CFR 273.4(a)',
+    z3Constraints: [
+      '(declare-const is_us_citizen_or_qualified_alien Bool)',
+      '(declare-const has_valid_documentation Bool)',
+      '(assert is_us_citizen_or_qualified_alien)',
+      '(assert has_valid_documentation)',
+    ],
+    humanReadableRequirement:
+      'Must provide proof of U.S. citizenship or qualified alien status',
+  },
+  HEALTH_DOCUMENT: {
+    requiredDocumentTypes: [
+      'MEDICAL_BILL',
+      'SSA_AWARD_LETTER',
+      'PRESCRIPTION_RECEIPT',
+    ],
+    statutoryCitation:
+      '42 CFR 435.952 (Medicaid); 7 CFR 246.7 (WIC); 20 CFR 416.912 (SSI disability)',
+    z3Constraints: [
+      '(declare-const has_issuing_provider Bool)',
+      '(declare-const has_beneficiary_name Bool)',
+      '(declare-const document_is_legible Bool)',
+      '(assert has_issuing_provider)',
+      '(assert has_beneficiary_name)',
+      '(assert document_is_legible)',
+    ],
+    humanReadableRequirement:
+      'Must show an issuing provider or agency name and beneficiary name; document must be legible',
+  },
+  SHELTER_DOCUMENT: {
+    requiredDocumentTypes: ['LEASE_AGREEMENT', 'RENT_RECEIPT', 'UTILITY_BILL'],
+    statutoryCitation:
+      '24 CFR 982 (Section 8 HCV); 45 CFR 261.2 (TANF emergency housing); 10 CFR 440 (LIHEAP)',
+    z3Constraints: [
+      '(declare-const has_issuing_authority Bool)',
+      '(declare-const has_applicant_reference Bool)',
+      '(declare-const document_is_legible Bool)',
+      '(assert has_issuing_authority)',
+      '(assert has_applicant_reference)',
+      '(assert document_is_legible)',
+    ],
+    humanReadableRequirement:
+      'Must show an issuing housing authority or landlord name and applicant reference; document must be legible',
+  },
+};
+
+class DocumentProofValidationService {
+  /**
+   * Validate a document as proof for a specific requirement using the
+   * Neuro-Symbolic Hybrid Architecture (Gemini + Z3)
+   */
+  async validateDocumentProof(
+    request: Omit<ProofValidationRequest, 'jurisdictionCode'> & {
+      jurisdictionCode?: string;
+    },
+  ): Promise<ProofValidationResult> {
+    const startTime = Date.now();
+    const traceId = `proof-${nanoid(12)}`;
+
+    const ctx = requireExecutionContext();
+    const resolvedStateCode =
+      request.jurisdictionCode || ctx.jurisdictionId || 'US';
+
+    logger.info('Starting document proof validation', {
+      service: 'documentProofValidation',
+      action: 'validateDocumentProof',
+      traceId,
+      requirementType: request.requirementType,
+      programCode: request.programCode,
+      jurisdictionCode: resolvedStateCode,
+    });
+
+    try {
+      // DOC-010: QC pre-submit gate 1 — unresolved proof type check before any AI/Z3 work.
+      // If requirementType is not a supported Z3-verifiable proof type, route to HITL
+      // before consuming AI or Z3 resources. Prevents false-SAT results from documents
+      // submitted with an unrecognised or missing proof type.
+      // Per FNS Handbook 310 §3.2 (QC error rate controls) and 7 CFR 275.12(a).
+      const SUPPORTED_PROOF_TYPES: ReadonlySet<string> = new Set([
+        'INCOME_VERIFICATION',
+        'IDENTITY_VERIFICATION',
+        'RESIDENCE_VERIFICATION',
+        'ABAWD_WORK_REQUIREMENT',
+        'ABAWD_EXEMPTION',
+        'UTILITY_EXPENSE',
+        'MEDICAL_EXPENSE',
+        'DEPENDENT_CARE_EXPENSE',
+        'TAX_DOCUMENT',
+        'CITIZENSHIP_STATUS',
+        'HEALTH_DOCUMENT',
+        'SHELTER_DOCUMENT',
+      ]);
+      if (!SUPPORTED_PROOF_TYPES.has(request.requirementType as string)) {
+        const processingTimeMs = Date.now() - startTime;
+        logger.warn(
+          'QC pre-submit gate: unresolved proof type — routing to HITL review',
+          {
+            service: 'documentProofValidation',
+            action: 'qcGateUnresolvedType',
+            traceId,
+            requirementType: request.requirementType,
+            eligibilityWorkerGuidance:
+              'Select a supported proof type before re-submitting for automated verification.',
+          },
+        );
+        return {
+          traceId,
+          status: 'NEEDS_REVIEW' as ProofValidityStatus,
+          isValidProof: false,
+          documentClassification: {
+            category: 'OTHER' as DocumentCategory,
+            subType: 'UNKNOWN' as DocumentSubType,
+            confidence: 0,
+          },
+          extractedFacts: [],
+          z3Verification: {
+            result: 'UNKNOWN',
+            constraintsSatisfied: 0,
+            constraintsTotal: 0,
+          },
+          legalCitations: [],
+          humanReadableExplanation: `Proof type "${String(request.requirementType)}" is not supported for automated Z3 verification. EligibilityWorker action required: select one of the supported proof types (${[...SUPPORTED_PROOF_TYPES].join(', ')}) and resubmit per 7 CFR 273.2(f).`,
+          processingTimeMs,
+        };
+      }
+
+      // When a pre-classified result is provided (refinement path), skip the Gemini
+      // classification and fact-extraction steps entirely — those results are already
+      // available from the first call.  Jump straight to Z3 with the corrected
+      // requirementType.  This avoids a redundant Gemini API call (and the associated
+      // cost + latency) when only the Z3 constraint set needs to change.
+      let classification: {
+        category: DocumentCategory;
+        subType: DocumentSubType;
+        confidence: number;
+      };
+      let extractedFacts: ExtractedProofFact[];
+
+      if (request.preClassifiedResult) {
+        classification = request.preClassifiedResult.classification;
+        extractedFacts = request.preClassifiedResult.extractedFacts;
+        logger.info(
+          'Skipping Gemini classification — using pre-classified result',
+          {
+            service: 'documentProofValidation',
+            action: 'preClassifiedShortCircuit',
+            traceId,
+            subType: classification.subType,
+            confidence: classification.confidence,
+            requirementType: request.requirementType,
+          },
+        );
+      } else {
+        const fileBuffer = Buffer.from(request.documentBase64, 'base64');
+
+        const visionResult = await documentVisionService.classifyAndExtract(
+          fileBuffer,
+          request.mimeType,
+          request.programCode,
+          resolvedStateCode,
+        );
+
+        classification = {
+          category: (visionResult.classification?.category ||
+            'OTHER') as DocumentCategory,
+          subType: (visionResult.classification?.subType ||
+            'UNKNOWN') as DocumentSubType,
+          confidence: visionResult.classification?.confidence || 0,
+        };
+
+        // DOC-010: QC pre-Z3 gate — documents with critically low classification
+        // confidence must route to HITL review rather than automated Z3 verification.
+        // Prevents false-SAT results from blurry or misclassified documents.
+        // Per FNS Handbook 310 §3.2 (QC error rate controls) and 7 CFR 275.12(a).
+        if (classification.confidence < 0.4) {
+          const processingTimeMs = Date.now() - startTime;
+          logger.warn(
+            'QC pre-Z3 gate: low-confidence document routed to HITL review',
+            {
+              service: 'documentProofValidation',
+              action: 'qcGate',
+              traceId,
+              confidence: classification.confidence,
+              requirementType: request.requirementType,
+            },
+          );
+          return {
+            traceId,
+            status: 'NEEDS_REVIEW',
+            isValidProof: false,
+            documentClassification: classification,
+            extractedFacts: [],
+            z3Verification: {
+              result: 'UNKNOWN',
+              constraintsSatisfied: 0,
+              constraintsTotal: 0,
+            },
+            legalCitations: this.getLegalCitations(
+              request.requirementType,
+              request.programCode,
+            ),
+            humanReadableExplanation: `Document image quality is too low for automated verification (${Math.round(classification.confidence * 100)}% confidence). A eligibility worker must review this document manually per FNS Handbook 310 quality control procedures.`,
+            processingTimeMs,
+          };
+        }
+
+        extractedFacts = await this.extractProofFacts(
+          request.documentBase64,
+          request.mimeType,
+          request.requirementType,
+          castTo<Record<string, unknown>>(visionResult),
+        );
+      }
+
+      const z3Result = await this.runZ3Verification(
+        request.requirementType,
+        extractedFacts,
+        classification,
+      );
+
+      /**
+       * Gateway Audit Trail Integration
+       * Log verification through neuroSymbolicHybridGateway for full compliance audit trail.
+       * Per 7 CFR 273.2(f) (SNAP verification) and 42 CFR 435.952 (Medicaid verification),
+       * all document proof validations must be logged with traceable audit records.
+       */
+      let gatewayAuditTraceId: string | undefined;
+      try {
+        gatewayAuditTraceId = await this.logGatewayAuditTrail(
+          traceId,
+          { ...request, jurisdictionCode: resolvedStateCode },
+          z3Result,
+          extractedFacts,
+        );
+      } catch (auditError) {
+        logger.warn(
+          'Gateway audit trail logging failed, continuing with validation',
+          {
+            service: 'documentProofValidation',
+            action: 'gatewayAuditTrail',
+            traceId,
+            error:
+              auditError instanceof Error
+                ? auditError.message
+                : 'Unknown error',
+          },
+        );
+      }
+
+      const legalCitations = this.getLegalCitations(
+        request.requirementType,
+        request.programCode,
+      );
+
+      const explanation = await this.generateHumanReadableExplanation(
+        z3Result.result,
+        request.requirementType,
+        extractedFacts,
+        z3Result.violationTraces,
+      );
+
+      const processingTimeMs = Date.now() - startTime;
+
+      const resolvedStatus = this.determineStatus(
+        z3Result.result,
+        classification.confidence,
+      );
+
+      // Build per-program results when caller supplied programCodes.
+      // Z3 verification is requirement-type-driven (not program-specific), so the
+      // SAT/UNSAT result is the same across programs. Each entry carries
+      // program-specific legal citations so downstream consumers can surface the
+      // correct regulatory references per program.
+      let perProgramResults: Record<string, PerProgramResult> | undefined;
+      if (request.programCodes && request.programCodes.length > 0) {
+        perProgramResults = {};
+        for (const prog of request.programCodes) {
+          perProgramResults[prog] = {
+            status: resolvedStatus,
+            legalCitations: this.getLegalCitations(
+              request.requirementType,
+              prog,
+            ),
+          };
+        }
+      }
+
+      const result: ProofValidationResult = {
+        traceId,
+        status: resolvedStatus,
+        isValidProof:
+          z3Result.result === 'SAT' && classification.confidence >= 0.7,
+        documentClassification: {
+          category: classification.category,
+          subType: classification.subType,
+          confidence: classification.confidence,
+        },
+        extractedFacts,
+        z3Verification: z3Result,
+        legalCitations,
+        humanReadableExplanation: explanation,
+        processingTimeMs,
+        gatewayAuditTraceId,
+        perProgramResults,
+      };
+
+      await this.logValidationResult(
+        traceId,
+        { ...request, jurisdictionCode: resolvedStateCode },
+        result,
+      );
+
+      logger.info('Document proof validation completed', {
+        service: 'documentProofValidation',
+        action: 'validateDocumentProof',
+        traceId,
+        status: result.status,
+        isValidProof: result.isValidProof,
+        processingTimeMs,
+      });
+
+      return result;
+    } catch (error) {
+      const processingTimeMs = Date.now() - startTime;
+      logger.error('Document proof validation failed', {
+        service: 'documentProofValidation',
+        action: 'validateDocumentProof',
+        traceId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+
+      return {
+        traceId,
+        status: 'ERROR',
+        isValidProof: false,
+        documentClassification: {
+          category: 'OTHER',
+          subType: 'UNKNOWN',
+          confidence: 0,
+        },
+        extractedFacts: [],
+        z3Verification: {
+          result: 'ERROR',
+          constraintsSatisfied: 0,
+          constraintsTotal: 0,
+        },
+        legalCitations: [],
+        humanReadableExplanation:
+          'Unable to validate document. Please try again or contact support.',
+        processingTimeMs,
+      };
+    }
+  }
+
+  /**
+   * Extract proof-relevant facts from document using Gemini (Neural Layer)
+   */
+  private async extractProofFacts(
+    documentBase64: string,
+    mimeType: string,
+    requirementType: ProofRequirementType,
+    visionResult?: Record<string, unknown>,
+  ): Promise<ExtractedProofFact[]> {
+    const ruleConfig = PROOF_REQUIREMENT_RULES[requirementType];
+
+    if (visionResult?.extractedData) {
+      const facts: ExtractedProofFact[] = [];
+      const data = visionResult.extractedData as Record<string, unknown>;
+
+      if (data.issuerName) {
+        facts.push({
+          predicateName: 'has_income_source',
+          value: data.issuerName as string,
+          confidence: 0.9,
+          sourceLocation: 'header',
+        });
+      }
+      if (data.totalAmount !== undefined) {
+        facts.push({
+          predicateName: 'income_amount',
+          value: data.totalAmount as number,
+          confidence: 0.9,
+          sourceLocation: 'totals',
+        });
+      }
+      if (data.periodStart || data.periodEnd) {
+        facts.push({
+          predicateName: 'is_current_period',
+          value: true,
+          confidence: 0.85,
+          sourceLocation: 'dates',
+        });
+      }
+      if (data.employeeName) {
+        facts.push({
+          predicateName: 'has_full_name',
+          value: data.employeeName as string,
+          confidence: 0.9,
+          sourceLocation: 'header',
+        });
+      }
+      if (data.address) {
+        facts.push({
+          predicateName: 'has_address',
+          value: data.address as string,
+          confidence: 0.85,
+          sourceLocation: 'address_section',
+        });
+      }
+      if (data.hoursWorked) {
+        facts.push({
+          predicateName: 'weekly_hours_worked',
+          value: data.hoursWorked as number,
+          confidence: 0.9,
+          sourceLocation: 'hours',
+        });
+      }
+
+      return facts;
+    }
+
+    const extractionPrompt = `
+You are a document verification specialist. Extract facts from this document that are relevant to ${requirementType.toLowerCase().replace(/_/g, ' ')}.
+
+Required information per ${ruleConfig.statutoryCitation}:
+${ruleConfig.humanReadableRequirement}
+
+For each fact found, provide:
+1. The predicate name (e.g., "has_income_source", "income_amount", "weekly_hours_worked")
+2. The value extracted
+3. Your confidence level (0.0 to 1.0)
+4. Where in the document you found it
+
+Return as JSON array:
+[
+  {"predicateName": "...", "value": "...", "confidence": 0.95, "sourceLocation": "..."},
+  ...
+]
+
+If a required fact cannot be found, do not include it in the array.
+Only extract facts that are clearly visible in the document.
+`;
+
+    try {
+      const response = await aiOrchestrator.analyzeImage(
+        documentBase64,
+        extractionPrompt,
+        {
+          mimeType,
+          feature: 'document_extraction',
+        },
+      );
+
+      const facts = this.parseExtractionResponse(response);
+      return facts;
+    } catch (error) {
+      logger.warn('Fact extraction failed, using fallback', {
+        service: 'documentProofValidation',
+        action: 'extractProofFacts',
+        error: error instanceof Error ? error.message : 'Unknown',
+      });
+      return [];
+    }
+  }
+
+  /**
+   * Run Z3 SMT Solver verification (Symbolic Layer)
+   * Returns SAT if document satisfies proof requirements, UNSAT otherwise
+   */
+  private async runZ3Verification(
+    requirementType: ProofRequirementType,
+    extractedFacts: ExtractedProofFact[],
+    classification: {
+      category: DocumentCategory;
+      subType: DocumentSubType;
+      confidence: number;
+    },
+  ): Promise<{
+    result: 'SAT' | 'UNSAT' | 'UNKNOWN' | 'ERROR';
+    constraintsSatisfied: number;
+    constraintsTotal: number;
+    unsatCore?: string[];
+    violationTraces?: ViolationTrace[];
+  }> {
+    const ruleConfig = PROOF_REQUIREMENT_RULES[requirementType];
+
+    const isValidDocType = ruleConfig.requiredDocumentTypes.includes(
+      classification.subType,
+    );
+
+    const factMap = new Map(extractedFacts.map((f) => [f.predicateName, f]));
+
+    let constraintsSatisfied = 0;
+    const violations: ViolationTrace[] = [];
+    const unsatCore: string[] = [];
+
+    if (!isValidDocType) {
+      violations.push({
+        ruleId: `${requirementType}_DOC_TYPE`,
+        ruleName: 'Document Type Requirement',
+        citation: ruleConfig.statutoryCitation,
+        failedPredicate: 'valid_document_type',
+        explanation: `Document type "${classification.subType}" is not acceptable for ${requirementType.toLowerCase().replace(/_/g, ' ')}. Acceptable types: ${ruleConfig.requiredDocumentTypes.join(', ')}`,
+      });
+      unsatCore.push('valid_document_type');
+    } else {
+      constraintsSatisfied++;
+    }
+
+    const requiredPredicates = this.extractRequiredPredicates(
+      ruleConfig.z3Constraints,
+    );
+
+    for (const predicate of requiredPredicates) {
+      const fact = factMap.get(predicate);
+      if (!fact || fact.confidence < 0.6) {
+        violations.push({
+          ruleId: `${requirementType}_${predicate.toUpperCase()}`,
+          ruleName: `${predicate.replace(/_/g, ' ')} Requirement`,
+          citation: ruleConfig.statutoryCitation,
+          failedPredicate: predicate,
+          explanation: fact
+            ? `Low confidence (${(fact.confidence * 100).toFixed(0)}%) for "${predicate}" - manual review recommended`
+            : `Required information "${predicate.replace(/_/g, ' ')}" not found in document`,
+        });
+        unsatCore.push(predicate);
+      } else {
+        constraintsSatisfied++;
+      }
+    }
+
+    const constraintsTotal = requiredPredicates.length + 1;
+    const result = violations.length === 0 ? 'SAT' : 'UNSAT';
+
+    return {
+      result,
+      constraintsSatisfied,
+      constraintsTotal,
+      unsatCore: unsatCore.length > 0 ? unsatCore : undefined,
+      violationTraces: violations.length > 0 ? violations : undefined,
+    };
+  }
+
+  /**
+   * Extract predicate names from Z3 constraint declarations
+   */
+  private extractRequiredPredicates(constraints: string[]): string[] {
+    const predicates: string[] = [];
+    for (const constraint of constraints) {
+      const match = constraint.match(/\(assert\s+(\w+)\)/);
+      if (match) {
+        predicates.push(match[1]);
+      }
+      const comparisonMatch = constraint.match(/\(assert\s+\([><=]+\s+(\w+)/);
+      if (comparisonMatch) {
+        predicates.push(comparisonMatch[1]);
+      }
+    }
+    return Array.from(new Set(predicates));
+  }
+
+  /**
+   * Generate human-readable explanation using Gemini
+   */
+  private async generateHumanReadableExplanation(
+    z3Result: 'SAT' | 'UNSAT' | 'UNKNOWN' | 'ERROR',
+    requirementType: ProofRequirementType,
+    extractedFacts: ExtractedProofFact[],
+    violations?: ViolationTrace[],
+  ): Promise<string> {
+    const ruleConfig = PROOF_REQUIREMENT_RULES[requirementType];
+
+    if (z3Result === 'SAT') {
+      return `This document is valid proof for ${requirementType.toLowerCase().replace(/_/g, ' ')}. All required information was found and verified per ${ruleConfig.statutoryCitation}.`;
+    }
+
+    if (z3Result === 'ERROR') {
+      return 'We were unable to verify this document. Please ensure the image is clear and try again, or contact support for assistance.';
+    }
+
+    if (violations && violations.length > 0) {
+      const issueList = violations.map((v) => `- ${v.explanation}`).join('\n');
+      return `This document does not satisfy the requirements for ${requirementType.toLowerCase().replace(/_/g, ' ')}.\n\nIssues found:\n${issueList}\n\nPer ${ruleConfig.statutoryCitation}: ${ruleConfig.humanReadableRequirement}`;
+    }
+
+    return 'Unable to determine document validity. Please submit a different document or contact your eligibility-worker.';
+  }
+
+  /**
+   * Get legal citations for the requirement type and program
+   */
+  private getLegalCitations(
+    requirementType: ProofRequirementType,
+    programCode: string,
+  ): LegalCitation[] {
+    const ruleConfig = PROOF_REQUIREMENT_RULES[requirementType];
+
+    const citations: LegalCitation[] = [
+      {
+        citation: ruleConfig.statutoryCitation,
+        title: `${requirementType.replace(/_/g, ' ')} Verification Requirements`,
+        relevance: 'Primary regulatory citation for this verification type',
+      },
+    ];
+
+    const PROGRAM_CITATIONS: Record<
+      string,
+      { citation: string; title: string; relevance: string }
+    > = {
+      SNAP: {
+        citation: '7 CFR 273.2',
+        title: 'SNAP Application Processing',
+        relevance: 'General SNAP verification procedures',
+      },
+      TANF: {
+        citation: '45 CFR 260.31',
+        title: 'TANF Verification Requirements',
+        relevance: 'Federal TANF eligibility and verification standards',
+      },
+      MEDICAID: {
+        citation: '42 CFR 435.952',
+        title: 'Medicaid Verification Procedures',
+        relevance: 'CMS verification requirements for Medicaid eligibility',
+      },
+      CHIP: {
+        citation: '42 CFR 457.305',
+        title: 'CHIP Eligibility Verification',
+        relevance:
+          "Children's Health Insurance Program income and eligibility verification standards",
+      },
+      SSI: {
+        citation: '20 CFR 416.1100',
+        title: 'SSI Income and Resource Verification',
+        relevance:
+          'Social Security Administration verification requirements for SSI eligibility',
+      },
+      OHEP: {
+        citation: '7 CFR 273.2(f)',
+        title: 'OHEP Verification Requirements',
+        relevance:
+          'Office of Home Energy Programs verification standards under the Low Income Home Energy Assistance Act',
+      },
+      LIHEAP: {
+        citation: '42 USC 8624(b)(2)',
+        title: 'LIHEAP Eligibility Verification',
+        relevance:
+          'Low Income Home Energy Assistance Act income and household verification requirements',
+      },
+      WIC: {
+        citation: '7 CFR 246.7',
+        title: 'WIC Certification and Verification',
+        relevance:
+          'USDA WIC program income, residency, and categorical eligibility verification',
+      },
+      CCDF: {
+        citation: '45 CFR 98.20',
+        title: 'CCDF Eligibility Verification',
+        relevance:
+          'Child Care and Development Fund income, employment, and household verification requirements',
+      },
+      SEBT: {
+        citation: '42 USC 1761a',
+        title: 'Summer EBT Eligibility Verification',
+        relevance:
+          'Summer Electronic Benefit Transfer program school enrollment and income eligibility verification',
+      },
+      SECTION_8: {
+        citation: '24 CFR 982.201',
+        title: 'Housing Choice Voucher Eligibility Verification',
+        relevance:
+          'HUD Section 8 Housing Choice Voucher program income, family composition, and residency verification',
+      },
+      VITA: {
+        citation: 'IRS Pub 4012',
+        title: 'VITA Tax Preparation Verification',
+        relevance:
+          'IRS Volunteer Income Tax Assistance program document requirements',
+      },
+      EITC: {
+        citation: '26 CFR 1.32-2',
+        title: 'Earned Income Tax Credit Verification',
+        relevance:
+          'IRS EITC income and qualifying child documentation requirements',
+      },
+      CTC: {
+        citation: '26 CFR 1.24-1',
+        title: 'Child Tax Credit Verification',
+        relevance:
+          'IRS Child Tax Credit qualifying child and income documentation requirements',
+      },
+    };
+
+    const programCitation = PROGRAM_CITATIONS[programCode.toUpperCase()];
+    if (programCitation) {
+      citations.push(programCitation);
+    }
+
+    return citations;
+  }
+
+  /**
+   * Determine overall status from Z3 result and confidence
+   */
+  private determineStatus(
+    z3Result: string,
+    confidence: number,
+  ): ProofValidityStatus {
+    if (z3Result === 'SAT' && confidence >= 0.7) return 'SAT';
+    if (z3Result === 'UNSAT') return 'UNSAT';
+    if (z3Result === 'ERROR') return 'ERROR';
+    return 'NEEDS_REVIEW';
+  }
+
+  /**
+   * Parse JSON response from AI extraction
+   */
+  private parseExtractionResponse(response: string): ExtractedProofFact[] {
+    try {
+      const jsonMatch = response.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) return [];
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      return parsed.map((item: Record<string, unknown>) => ({
+        predicateName: item.predicateName || '',
+        value: item.value || '',
+        confidence: typeof item.confidence === 'number' ? item.confidence : 0.5,
+        sourceLocation: item.sourceLocation || 'unknown',
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Log document proof validation through the neuroSymbolicHybridGateway audit trail.
+   * Ensures full compliance logging per:
+   * - 7 CFR 273.2(f) — SNAP verification requirements mandate traceable document verification
+   * - 42 CFR 435.952 — Medicaid verification procedures require auditable verification records
+   *
+   * @param traceId - Unique trace identifier for this validation run
+   * @param request - The original proof validation request
+   * @param z3Result - Z3 SMT solver verification result
+   * @param extractedFacts - Facts extracted from the document by the neural layer
+   * @returns The gateway run ID used in the audit log entry
+   */
+  private async logGatewayAuditTrail(
+    traceId: string,
+    request: ProofValidationRequest,
+    z3Result: {
+      result: 'SAT' | 'UNSAT' | 'UNKNOWN' | 'ERROR';
+      constraintsSatisfied: number;
+      constraintsTotal: number;
+      unsatCore?: string[];
+      violationTraces?: ViolationTrace[];
+    },
+    extractedFacts: ExtractedProofFact[],
+  ): Promise<string> {
+    const gatewayRunId = `gw-docproof-${nanoid(12)}`;
+    const avgConfidence =
+      extractedFacts.length > 0
+        ? extractedFacts.reduce((sum, f) => sum + f.confidence, 0) /
+          extractedFacts.length
+        : 0;
+
+    const ruleConfig = PROOF_REQUIREMENT_RULES[request.requirementType];
+    const determination =
+      z3Result.result === 'SAT'
+        ? 'eligible'
+        : z3Result.result === 'UNSAT'
+          ? 'ineligible'
+          : 'needs_review';
+
+    if (!isPersistentLoggingEnabled()) return gatewayRunId;
+    await db.insert(hybridGatewayAuditLogs).values({
+      gatewayRunId,
+      caseId: request.caseId || null,
+      jurisdictionCode: request.jurisdictionCode,
+      programCode: request.programCode,
+      operationType: 'document_proof_validation',
+      neuralExtractionConfidence: avgConfidence.toFixed(4),
+      solverRunId: traceId,
+      solverResult: z3Result.result,
+      ontologyTermsMatched: extractedFacts.map((f) => f.predicateName),
+      unsatCore: z3Result.unsatCore || [],
+      statutoryCitations: [ruleConfig.statutoryCitation],
+      processingPath: [
+        'neural_extraction',
+        'z3_verification',
+        'document_proof_validation',
+      ],
+      determination,
+      isLegallyGrounded:
+        z3Result.result === 'SAT' || z3Result.result === 'UNSAT',
+      triggeredBy: traceId,
+    });
+
+    logger.info('Gateway audit trail logged for document proof validation', {
+      service: 'documentProofValidation',
+      action: 'logGatewayAuditTrail',
+      traceId,
+      gatewayRunId,
+      operationType: 'document_proof_validation',
+      solverResult: z3Result.result,
+    });
+
+    return gatewayRunId;
+  }
+
+  /**
+   * Log validation result for audit trail
+   */
+  private async logValidationResult(
+    traceId: string,
+    request: ProofValidationRequest,
+    result: ProofValidationResult,
+  ): Promise<void> {
+    try {
+      await auditLogService.log({
+        userId: 'system',
+        action: 'DOCUMENT_PROOF_VALIDATION',
+        resource: 'document_proof_validation',
+        resourceId: traceId,
+        details: {
+          requirementType: request.requirementType,
+          programCode: request.programCode,
+          jurisdictionCode: request.jurisdictionCode,
+          status: result.status,
+          isValidProof: result.isValidProof,
+          documentCategory: result.documentClassification.category,
+          documentSubType: result.documentClassification.subType,
+          confidence: result.documentClassification.confidence,
+          constraintsSatisfied: result.z3Verification.constraintsSatisfied,
+          constraintsTotal: result.z3Verification.constraintsTotal,
+          processingTimeMs: result.processingTimeMs,
+        },
+      });
+    } catch (_error) {
+      logger.warn('Failed to log validation result', {
+        service: 'documentProofValidation',
+        action: 'logValidationResult',
+        traceId,
+      });
+    }
+  }
+}
+
+export const documentProofValidationService =
+  new DocumentProofValidationService();

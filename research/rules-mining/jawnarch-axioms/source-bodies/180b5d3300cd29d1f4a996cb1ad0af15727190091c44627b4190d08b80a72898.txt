@@ -1,0 +1,93 @@
+/**
+ * Env Health Check Prune Service
+ * ===============================
+ * Daily sweep that keeps the `env_health_checks` table small by deleting rows
+ * that are no longer useful for the "when did this misconfiguration first
+ * appear?" use case.
+ *
+ * Two pruning criteria are applied in a single idempotent DELETE:
+ *   1. Age-based: rows with checked_at older than RETENTION_DAYS (default 30 days).
+ *      Override at runtime via ENV_HEALTH_RETENTION_DAYS — no redeploy required.
+ *   2. Count-based: rows beyond the newest MAX_ROWS (default 1 000) — protects against
+ *      runaway growth when the health-check endpoint is polled very frequently.
+ *      Override at runtime via ENV_HEALTH_MAX_ROWS — no redeploy required.
+ *
+ * Both criteria are OR-combined so whichever limit is hit first applies.
+ *
+ * Design notes:
+ *   - Pure DELETE with no side-effects; safe to re-run at any time.
+ *   - A prune failure is logged but never propagates — it must not break the
+ *     scheduler or any downstream consumer.
+ *   - Runs at 02:00 UTC (before other sweeps) so the table is small when
+ *     history-reading routes are exercised.
+ */
+
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../shared/logger.service';
+import { ENV_HEALTH_CHECK_PRUNE_SWEEP } from '../config/timeouts';
+import { getEnv } from '../infrastructure/envConfig.service';
+
+const log = createLogger('envHealthCheckPrune');
+
+export interface EnvHealthCheckPruneResult {
+  pruned: number;
+}
+
+/**
+ * Deletes env_health_checks rows that are either:
+ *   - older than RETENTION_DAYS, OR
+ *   - outside the newest MAX_ROWS window.
+ *
+ * Returns the number of rows deleted.
+ */
+export async function runEnvHealthCheckPruneSweep(): Promise<EnvHealthCheckPruneResult> {
+  const RETENTION_DAYS = Number(
+    getEnv().ENV_HEALTH_RETENTION_DAYS ??
+      ENV_HEALTH_CHECK_PRUNE_SWEEP.RETENTION_DAYS,
+  );
+  const MAX_ROWS = Number(
+    getEnv().ENV_HEALTH_MAX_ROWS ?? ENV_HEALTH_CHECK_PRUNE_SWEEP.MAX_ROWS,
+  );
+
+  let pruned = 0;
+
+  try {
+    const result = await db.execute<{ count: string }>(sql`
+      WITH deleted AS (
+        DELETE FROM env_health_checks
+        WHERE id IN (
+          SELECT id FROM env_health_checks
+          WHERE
+            checked_at < NOW() - (${RETENTION_DAYS} * INTERVAL '1 day')
+            OR id NOT IN (
+              SELECT id FROM env_health_checks
+              ORDER BY checked_at DESC
+              LIMIT ${MAX_ROWS}
+            )
+        )
+        RETURNING id
+      )
+      SELECT COUNT(*)::text AS count FROM deleted
+    `);
+
+    pruned = parseInt(result.rows[0]?.count ?? '0', 10);
+
+    if (pruned > 0) {
+      log.info('[envHealthCheckPrune] Pruned stale env-health-check rows', {
+        pruned,
+      });
+    } else {
+      log.info('[envHealthCheckPrune] No rows to prune');
+    }
+  } catch (err) {
+    log.warn(
+      '[envHealthCheckPrune] Prune failed — will retry on next scheduled run',
+      {
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+  }
+
+  return { pruned };
+}

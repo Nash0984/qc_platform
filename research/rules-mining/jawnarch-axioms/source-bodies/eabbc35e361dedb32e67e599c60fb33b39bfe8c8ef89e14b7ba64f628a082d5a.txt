@@ -1,0 +1,1042 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {after, beforeEach, mock, test} from 'node:test';
+import express from 'express';
+
+type Scenario =
+  | 'success'
+  | 'circuit-tripped'
+  | 'snapshot-persistence-failed'
+  | 'missing-rules'
+  | 'pending-review-without-snap-parameters';
+
+class MissingFormalRulesError extends Error {
+  constructor(
+    readonly jurisdictionCode: string,
+    readonly programCode: string,
+  ) {
+    super('No applicable rules available');
+    this.name = 'MissingFormalRulesError';
+  }
+}
+
+let scenario: Scenario = 'success';
+let evaluateCalls = 0;
+let screeningInputs: Array<{
+  jurisdictionCode?: string;
+  programCode?: string;
+  householdFacts?: Record<string, unknown>;
+}> = [];
+let screenerEngineCalls: Array<{
+  jurisdictionCode: string;
+  programCode: string;
+  tenantId: string | undefined;
+}> = [];
+let taxCreditCalls: Array<{
+  creditType: string;
+  facts: Record<string, unknown>;
+}> = [];
+let taxCreditServiceMode: 'approved-result' | 'missing-parameter' =
+  'missing-parameter';
+
+const snapshot = {
+  snapshotId: 'ps_pilot-route-snapshot',
+  programCode: 'SNAP',
+  jurisdictionCode: 'MD',
+  snapshotTimestamp: '2026-09-02T00:00:00.000Z',
+  policyVersion: 'SNAP_MD_2026-09-02',
+  rulesHash: 'a'.repeat(64),
+  integrityHash: 'b'.repeat(64),
+  rules: [
+    {
+      ruleId: 'SNAP-GROSS-INCOME-130',
+      description:
+        'Gross monthly income must not exceed 130% of Federal Poverty Level',
+      statutoryCitation: '7 CFR § 273.9(a)(1)',
+    },
+  ],
+  thresholds: {
+    maxAllotments: [291],
+    standardDeductions: [{maxHouseholdSize: 1, amount: 204}],
+  },
+  z3Expressions: [],
+  fplTables: {},
+  regulatoryTextExcerpts: [],
+  federalRegisterCitations: ['7 CFR § 273.9'],
+  stateAdminCodeCitations: [],
+  retentionExpiresAt: '2033-09-02T00:00:00.000Z',
+};
+
+const engineResult = {
+  engineRunId: 'nse_pilot-route-run',
+  caseId: '0',
+  jurisdictionCode: 'MD',
+  programCode: 'SNAP',
+  determination: 'eligible' as const,
+  isLegallyGrounded: true,
+  pipelineStages: [],
+  resolve: {
+    tenantId: 'tenant-pilot',
+    jurisdictionCode: 'MD',
+    federalFallbackApplied: false,
+    resolvedJurisdiction: 'MD',
+  },
+  policySnapshot: snapshot,
+  verification: {
+    result: 'SAT' as const,
+    violations: [],
+  },
+  benefitCalculation: {monthlyBenefitAmount: 291},
+  crossValidation: {agreement: true},
+  dueProcessTrace: {
+    appealRights: {
+      appealDeadlineDate: '2026-09-12',
+      goldbergVKellyCompliant: true,
+    },
+  },
+};
+
+async function mockScreen(
+  input: {
+    jurisdictionCode?: string;
+    programCode?: string;
+    householdFacts?: Record<string, unknown>;
+    options?: {
+      skipBenefitVerification?: boolean;
+      tenantId?: string;
+    };
+  } = {},
+) {
+  evaluateCalls += 1;
+  screeningInputs.push(structuredClone(input));
+  if (scenario === 'missing-rules') {
+    throw new MissingFormalRulesError(
+      input.jurisdictionCode ?? '',
+      input.programCode ?? '',
+    );
+  }
+  if (
+    scenario === 'circuit-tripped' ||
+    scenario === 'snapshot-persistence-failed'
+  ) {
+    return {
+      contract: 'advisory_screening_failure' as const,
+      circuit_tripped: true as const,
+      determination: 'pending_review' as const,
+      reason:
+        scenario === 'snapshot-persistence-failed'
+          ? 'Policy snapshot persistence failed'
+          : 'Z3 circuit breaker is open',
+      caseId: '0',
+      jurisdictionCode: 'MD',
+      programCode: 'SNAP',
+    };
+  }
+
+  const isScreenerRequest = input.options?.skipBenefitVerification === true;
+  const tenantId = input.options?.tenantId;
+  if (isScreenerRequest) {
+    screenerEngineCalls.push({
+      jurisdictionCode: input.jurisdictionCode ?? '',
+      programCode: input.programCode ?? '',
+      tenantId,
+    });
+  }
+
+  return {
+    contract: 'advisory_screening' as const,
+    engineResult: {
+      ...engineResult,
+      ...(scenario === 'pending-review-without-snap-parameters'
+        ? {
+            determination: 'pending_review' as const,
+            programCode: input.programCode,
+            policySnapshot: {
+              ...snapshot,
+              programCode: input.programCode,
+              thresholds: {},
+            },
+            verification: {result: 'UNKNOWN' as const, violations: []},
+          }
+        : {}),
+      engineRunId: isScreenerRequest
+        ? `nse_${tenantId ?? 'anonymous'}_${input.programCode ?? 'unknown'}`
+        : engineResult.engineRunId,
+      isLegallyGrounded: isScreenerRequest ? true : (false as const),
+      resolve: {
+        ...engineResult.resolve,
+        tenantId: tenantId ?? engineResult.resolve.tenantId,
+      },
+    },
+  };
+}
+
+mock.module('../../engine/hybrid/eligibilityEngine/facade', {
+  namedExports: {
+    eligibilityEngineFacade: {
+      screen: mockScreen,
+    },
+  },
+});
+
+mock.module('../middleware/auth', {
+  namedExports: {
+    requireAuth: (
+      request: express.Request,
+      _response: express.Response,
+      next: express.NextFunction,
+    ) => {
+      request.user = {
+        id: 'pilot-route-user',
+        role: 'eligibility_worker',
+        tenantId: request.header('x-test-tenant') ?? 'tenant-pilot',
+      } as Express.User;
+      request.tenant = {
+        tenant: {
+          id: request.header('x-test-tenant') ?? 'tenant-pilot',
+          jurisdictionCode: 'MD',
+        },
+      };
+      next();
+    },
+    requireMinimumRole:
+      () =>
+      (
+        _request: express.Request,
+        _response: express.Response,
+        next: express.NextFunction,
+      ) =>
+        next(),
+  },
+});
+
+mock.module('../middleware/executionContext', {
+  namedExports: {
+    attachExecutionContext: (
+      _request: express.Request,
+      _response: express.Response,
+      next: express.NextFunction,
+    ) => next(),
+    getExecutionContext: () => null,
+    requireExecutionContext: () => {
+      throw new Error('no execution context in route test');
+    },
+    executionContextStore: {
+      run: (_context: unknown, callback: () => void) => callback(),
+    },
+  },
+});
+
+mock.module('../middleware/enhancedRateLimiting', {
+  namedExports: {
+    eligibilityScreenerRateLimiter: (
+      _request: express.Request,
+      _response: express.Response,
+      next: express.NextFunction,
+    ) => next(),
+    engineCheckRateLimiter: (
+      _request: express.Request,
+      _response: express.Response,
+      next: express.NextFunction,
+    ) => next(),
+  },
+});
+
+mock.module('../../engine/z3/z3Solver.service', {
+  namedExports: {
+    MissingFormalRulesError,
+  },
+});
+mock.module('../../engine/z3/z3WorkerPool.service', {
+  namedExports: {z3WorkerPool: {getLastWaitMs: () => 0}},
+});
+mock.module('../../programs/medicaid/databaseDrivenLimits.service', {
+  namedExports: {
+    databaseDrivenLimitsService: {
+      getFPL: async () => ({annualAmount: 15_000}),
+    },
+  },
+});
+mock.module('../../compliance/audit/auditLog.service', {
+  namedExports: {
+    auditLogService: {logSensitiveAccess: async () => undefined},
+  },
+});
+mock.module('../../engine/policy/fiscalYearParams.service', {
+  namedExports: {
+    getFPL: () => 15_000,
+    getTanfMaxBenefit: async () => 0,
+    fetchBenefitParams: async () => ({}),
+    getSnapMaxAllotment: async () => 291,
+    getSnapStandardDeduction: async () => 204,
+    calculateAllBenefits: () => ({}),
+    getFiscalYearConfig: () => ({}),
+    getPhlBsrpAmi80Pct: () => 0,
+  },
+});
+mock.module('../../programs/snap/snapBenefitConfig.service', {
+  namedExports: {
+    getSnapMaxAllotment: async () => 291,
+    getSnapStandardDeductions: async () => 204,
+    getSnapShelterCap: async () => 744,
+    getSnapEarnedIncomeRate: async () => 0.2,
+    getSnapAdditionalPersonAllotment: async () => 218,
+    getSnapMedicalThreshold: async () => 35,
+    getSnapMinimumBenefit: async () => 23,
+    getSUAAmountCents: async () => 0,
+    getSnapGrossIncomeLimit: async () => 130,
+    getSnapNetIncomeLimit: async () => 100,
+    getSnapAssetLimitStandard: async () => 3_000,
+    getSnapAssetLimitElderlyDisabled: async () => 4_500,
+    getSnapMaxAllotmentsAll: async () => [291],
+    getMedicaidExpansionFPLPercent: async () => 138,
+    getTanfFPLIncomePercent: async () => 185,
+    getSSIIncomeMultiplier: async () => 3,
+    getSnapBenefitConfig: async () => ({}),
+    fetchBenefitParams: async () => ({}),
+  },
+});
+mock.module('../../api/db', {
+  namedExports: {
+    db: {},
+    tenantContextStore: {
+      run: (_context: unknown, callback: () => void) => callback(),
+    },
+    connectionString: 'test',
+    pool: {},
+    sessionPool: {},
+    getDbMetrics: () => ({}),
+    getTenantDb: () => ({}),
+    queryWithRetry: async <T>(operation: () => Promise<T>) => operation(),
+    verifyConnection: async () => true,
+    getConnectionBudget: () => ({}),
+    checkPoolHealth: async () => ({healthy: true}),
+  },
+});
+mock.module('../../communications/notices/fairHearing.service', {
+  namedExports: {fairHearingService: {}},
+});
+mock.module('../../communications/notices/noticeGeneration.service', {
+  namedExports: {noticeGenerationService: {}},
+});
+mock.module('../../communications/notices/noticeStorage', {
+  namedExports: {diskNoticeStorage: {}},
+});
+mock.module('../../engine/hybrid/unverifiedDeterminations.service', {
+  namedExports: {unverifiedDeterminationsService: {}},
+});
+mock.module('../infrastructure/kpiTracking.service', {
+  namedExports: {kpiTrackingService: {trackZ3Execution: () => undefined}},
+});
+mock.module('../../cases/determinations/caseData.service', {
+  namedExports: {caseDataService: {}},
+});
+mock.module('../../communications/notifications/notification.service', {
+  namedExports: {notificationService: {}},
+});
+mock.module('../../cases/applications/crossEnrollmentTrigger.service', {
+  namedExports: {
+    triggerSEBTScreen: async () => undefined,
+    crossEnrollmentTriggerService: {},
+    triggerCrossEnrollmentEvaluation: async () => undefined,
+    getTriggerRecordsForCase: async () => [],
+  },
+});
+mock.module('../../programs/vita/taxCreditCalculator.service', {
+  namedExports: {
+    taxCreditCalculatorService: {
+      calculateCredit: async (
+        creditType: string,
+        facts: Record<string, unknown>,
+      ) => {
+        taxCreditCalls.push({creditType, facts: structuredClone(facts)});
+        if (taxCreditServiceMode === 'missing-parameter') {
+          throw new Error('No approved in-force tax parameter');
+        }
+        return {
+          isEligible: true,
+          creditAmount: 12_345,
+          failedPredicates: [],
+        };
+      },
+    },
+  },
+});
+mock.module('../infrastructure/envConfig.service', {
+  namedExports: {getEnv: () => ({})},
+});
+mock.module('../middleware/adverseActionNoticeAlert', {
+  namedExports: {fireAdverseActionNoticeAlert: async () => undefined},
+});
+mock.module('../../programs/rmp/rmpAutoGrantNotice.service', {
+  namedExports: {
+    evaluateAndNotifyRmpEligibility: async () => undefined,
+    isHomelessHousingType: () => false,
+  },
+});
+mock.module('../utils/pooledAllSettled', {
+  namedExports: {
+    pooledAllSettled: async (tasks: Array<() => Promise<unknown>>) => {
+      const results = await Promise.all(
+        tasks.map(async task => {
+          try {
+            return {status: 'fulfilled' as const, value: await task()};
+          } catch (reason) {
+            return {status: 'rejected' as const, reason};
+          }
+        }),
+      );
+      return {
+        results,
+        succeeded: results.filter(result => result.status === 'fulfilled')
+          .length,
+        failed: results.filter(result => result.status === 'rejected').length,
+      };
+    },
+  },
+});
+mock.module('../../shared/rmpEligibility', {
+  namedExports: {isRmpEligible: () => false},
+});
+mock.module('../../shared/rmpElderlyCheck', {
+  namedExports: {isMemberElderly: () => false},
+});
+mock.module('../../programs/rmp/usdaRetailerLocator.service', {
+  namedExports: {
+    getRmpJurisdictionCodes: async () => [],
+    getRmpCountyRestrictions: async () => [],
+  },
+});
+mock.module('../../compliance/pii/piiFieldEncryption.service', {
+  namedExports: {resolveHouseholdMemberPii: async () => undefined},
+});
+
+const {default: eligibilityRouter} = await import('./eligibility.routes');
+const {publicEligibilityRouter} = await import('./eligibility.routes');
+
+async function startTestServer() {
+  const app = express();
+  app.use(express.json());
+  app.use((request, _response, next) => {
+    const tenantId = request.header('x-test-tenant') ?? 'tenant-pilot';
+    request.tenant = {
+      tenant: {
+        id: tenantId,
+        jurisdictionCode: 'MD',
+      },
+    };
+    next();
+  });
+  app.use('/api/eligibility', publicEligibilityRouter);
+  app.use('/api/eligibility', eligibilityRouter);
+  const server = createServer(app);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  return {server, baseUrl: `http://127.0.0.1:${address.port}`};
+}
+
+async function stopTestServer(server: ReturnType<typeof createServer>) {
+  await new Promise<void>((resolve, reject) =>
+    server.close(error => (error ? reject(error) : resolve())),
+  );
+}
+
+async function post(
+  baseUrl: string,
+  path: '/check' | '/calculate' | '/screener' | '/tax-credit-estimate',
+  body: Record<string, unknown>,
+  tenant = 'tenant-pilot',
+) {
+  return fetch(`${baseUrl}/api/eligibility${path}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-test-tenant': tenant,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function getScreener(
+  baseUrl: string,
+  query: Record<string, string>,
+  tenant = 'tenant-pilot',
+) {
+  return fetch(
+    `${baseUrl}/api/eligibility/screener?${new URLSearchParams(query).toString()}`,
+    {
+      headers: {'x-test-tenant': tenant},
+    },
+  );
+}
+
+beforeEach(() => {
+  scenario = 'success';
+  evaluateCalls = 0;
+  screeningInputs = [];
+  screenerEngineCalls = [];
+  taxCreditCalls = [];
+  taxCreditServiceMode = 'missing-parameter';
+});
+
+after(() => mock.restoreAll());
+
+test('check forwards parsed whole-number cents from numbers and digit strings', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    for (const values of [
+      {monthlyIncome: 120_000, earnedIncome: 90_000},
+      {monthlyIncome: '120000', earnedIncome: '90000'},
+      {monthlyIncome: 0, earnedIncome: '0'},
+    ]) {
+      const response = await post(baseUrl, '/check', {
+        householdSize: 2,
+        jurisdictionCode: ' md ',
+        programCode: ' medicaid ',
+        ...values,
+      });
+      assert.equal(response.status, 422);
+      const input = screeningInputs.at(-1);
+      assert.equal(input?.jurisdictionCode, 'MD');
+      assert.equal(input?.programCode, 'MEDICAID');
+      assert.equal(
+        input?.householdFacts?.grossMonthlyIncomeCents,
+        Number(values.monthlyIncome),
+      );
+      assert.equal(
+        input?.householdFacts?.earnedIncomeCents,
+        Number(values.earnedIncome),
+      );
+    }
+    assert.equal(evaluateCalls, 3);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('calculate forwards parsed income and every expense as numeric cents', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    for (const encode of [
+      (value: number) => value,
+      (value: number) => String(value),
+    ]) {
+      const response = await post(baseUrl, '/calculate', {
+        householdSize: 2,
+        jurisdictionCode: 'MD',
+        programCode: 'CCDF',
+        monthlyGrossIncome: encode(120_000),
+        monthlyEarnedIncome: encode(90_000),
+        shelterCosts: encode(50_000),
+        utilityCosts: encode(12_000),
+        dependentCareCosts: encode(25_000),
+        medicalExpenses: encode(0),
+      });
+      assert.equal(response.status, 422);
+      const input = screeningInputs.at(-1);
+      assert.equal(input?.programCode, 'CCDF');
+      assert.deepEqual(input?.householdFacts, {
+        householdSize: 2,
+        grossMonthlyIncomeCents: 120_000,
+        earnedIncomeCents: 90_000,
+        countableResourcesCents: 0,
+        hasElderlyMember: false,
+        hasDisabledMember: false,
+        shelterCostsCents: 50_000,
+        utilityCostsCents: 12_000,
+        dependentCareCostsCents: 25_000,
+        medicalCostsCents: 0,
+      });
+    }
+    assert.equal(evaluateCalls, 2);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('check and calculate reject invalid money and household counts before evaluation', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const invalidAmounts = [
+      null,
+      true,
+      false,
+      '',
+      ' ',
+      '12.50',
+      12.5,
+      '-1',
+      -1,
+      'Infinity',
+      '1e3',
+      '0x10',
+      '1200junk',
+      {},
+      [],
+      Number.MAX_SAFE_INTEGER + 1,
+      '9007199254740992',
+    ];
+    for (const path of ['/check', '/calculate'] as const) {
+      const incomeKey =
+        path === '/check' ? 'monthlyIncome' : 'monthlyGrossIncome';
+      const moneyKeys =
+        path === '/check'
+          ? [incomeKey, 'earnedIncome']
+          : [
+              incomeKey,
+              'monthlyEarnedIncome',
+              'shelterCosts',
+              'utilityCosts',
+              'dependentCareCosts',
+              'medicalExpenses',
+            ];
+      const base = {
+        householdSize: 1,
+        jurisdictionCode: 'MD',
+        programCode: 'SNAP',
+        [incomeKey]: 120_000,
+      };
+      for (const key of moneyKeys) {
+        for (const amount of invalidAmounts) {
+          const response = await post(baseUrl, path, {...base, [key]: amount});
+          assert.equal(
+            response.status,
+            400,
+            `${path} must reject invalid ${key}: ${JSON.stringify(amount)}`,
+          );
+          const body = await response.json();
+          assert.equal(body.success, false);
+          assert.ok(
+            body.details.some((issue: {path: string[]}) =>
+              issue.path.includes(key),
+            ),
+          );
+        }
+      }
+      for (const householdSize of [
+        0,
+        -1,
+        1.5,
+        '2',
+        null,
+        Number.MAX_SAFE_INTEGER + 1,
+      ]) {
+        const response = await post(baseUrl, path, {...base, householdSize});
+        assert.equal(response.status, 400);
+      }
+    }
+    assert.equal(evaluateCalls, 0);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('non-SNAP pending-review responses do not require or report SNAP benefit fields', async () => {
+  scenario = 'pending-review-without-snap-parameters';
+  const {server, baseUrl} = await startTestServer();
+  try {
+    for (const path of ['/check', '/calculate'] as const) {
+      const response = await post(baseUrl, path, {
+        householdSize: 1,
+        monthlyIncome: 100,
+        monthlyGrossIncome: 100,
+        hasSSI: true,
+        jurisdictionCode: 'MD',
+        programCode: 'MEDICAID',
+      });
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      for (const field of [
+        'maxAllotment',
+        'deductions',
+        'grossIncomeTest',
+        'netIncomeTest',
+      ]) {
+        assert.equal(field in body, false);
+      }
+      assert.ok(
+        body.appliedRules.every(
+          (rule: {rule: string}) =>
+            !rule.rule.startsWith('Automatic Eligibility'),
+        ),
+      );
+    }
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('missing-rule errors identify the selected pair without migration or seed instructions', async () => {
+  scenario = 'missing-rules';
+  const {server, baseUrl} = await startTestServer();
+  try {
+    for (const path of ['/check', '/calculate'] as const) {
+      const response = await post(baseUrl, path, {
+        householdSize: 1,
+        monthlyIncome: 100,
+        monthlyGrossIncome: 100,
+        jurisdictionCode: 'MD',
+        programCode: 'WIC',
+      });
+      const body = await response.json();
+      assert.equal(response.status, 503);
+      assert.deepEqual(body, {
+        success: false,
+        error: 'RULES_ENGINE_UNCONFIGURED',
+        isLegallyGrounded: false,
+        message:
+          'Eligibility rules are unavailable for the selected program and jurisdiction. No eligibility result was produced.',
+        jurisdictionCode: 'MD',
+        programCode: 'WIC',
+      });
+      assert.doesNotMatch(body.message, /migrat|seed|npm|baseline/i);
+    }
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('rejects missing and unsupported policy-selection fields at the HTTP boundary', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const missingJurisdiction = await post(baseUrl, '/check', {
+      householdSize: 1,
+      monthlyIncome: 100,
+      programCode: 'SNAP',
+    });
+    assert.equal(missingJurisdiction.status, 400);
+    assert.match((await missingJurisdiction.json()).error, /jurisdictionCode/);
+
+    const missingProgram = await post(baseUrl, '/calculate', {
+      householdSize: 1,
+      monthlyGrossIncome: '100',
+      jurisdictionCode: 'MD',
+    });
+    assert.equal(missingProgram.status, 400);
+    assert.match((await missingProgram.json()).error, /programCode/);
+
+    const unsupportedJurisdiction = await post(baseUrl, '/check', {
+      householdSize: 1,
+      monthlyIncome: 100,
+      jurisdictionCode: 'XX',
+      programCode: 'SNAP',
+    });
+    assert.equal(unsupportedJurisdiction.status, 400);
+    assert.deepEqual(await unsupportedJurisdiction.json(), {
+      success: false,
+      error: 'UNSUPPORTED_JURISDICTION',
+      message: 'Unsupported jurisdictionCode "XX".',
+      jurisdictionCode: 'XX',
+    });
+    assert.equal(
+      evaluateCalls,
+      0,
+      'unsupported jurisdictions must not reach the engine',
+    );
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('check and calculate reach evaluation without a tenant-catalog or published-rule existence gate', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const catalogMismatch = await post(
+      baseUrl,
+      '/check',
+      {
+        householdSize: 1,
+        monthlyIncome: 100,
+        jurisdictionCode: 'MD',
+        programCode: 'SNAP',
+      },
+      'tenant-mismatch',
+    );
+    assert.equal(catalogMismatch.status, 422);
+    assert.equal(
+      (await catalogMismatch.json()).error,
+      'DETERMINATION_ENGINES_UNAVAILABLE',
+    );
+
+    const unavailable = await post(
+      baseUrl,
+      '/calculate',
+      {
+        householdSize: 1,
+        monthlyGrossIncome: '100',
+        jurisdictionCode: 'MD',
+        programCode: 'SNAP',
+      },
+      'tenant-unavailable',
+    );
+    assert.equal(unavailable.status, 422);
+    assert.equal(
+      (await unavailable.json()).error,
+      'DETERMINATION_ENGINES_UNAVAILABLE',
+    );
+    assert.equal(
+      evaluateCalls,
+      2,
+      'evaluation must run without a preliminary catalog or rule-existence query',
+    );
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('check and calculate do not expose persisted policy proof for advisory screenings', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const check = await post(baseUrl, '/check', {
+      householdSize: 1,
+      monthlyIncome: 100,
+      jurisdictionCode: 'MD',
+      programCode: 'SNAP',
+    });
+    assert.equal(check.status, 422);
+    const checkBody = await check.json();
+    assert.equal(checkBody.error, 'DETERMINATION_ENGINES_UNAVAILABLE');
+    assert.equal('policySnapshotId' in checkBody, false);
+    assert.equal('policyAuthority' in checkBody, false);
+    assert.equal('policyProof' in checkBody, false);
+
+    const calculate = await post(baseUrl, '/calculate', {
+      householdSize: 1,
+      monthlyGrossIncome: '100',
+      jurisdictionCode: 'MD',
+      programCode: 'SNAP',
+    });
+    assert.equal(calculate.status, 422);
+    const calculateBody = await calculate.json();
+    assert.equal(calculateBody.error, 'DETERMINATION_ENGINES_UNAVAILABLE');
+    assert.equal('policySnapshotId' in calculateBody, false);
+    assert.equal('policyAuthority' in calculateBody, false);
+    assert.equal('policyProof' in calculateBody, false);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('public advisory screening routes expose opportunities, never an adjudication proof', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    scenario = 'circuit-tripped';
+    const circuitTripped = await post(baseUrl, '/check', {
+      householdSize: 1,
+      monthlyIncome: 100,
+      jurisdictionCode: 'MD',
+      programCode: 'SNAP',
+    });
+    assert.equal(circuitTripped.status, 422);
+    const circuitBody = await circuitTripped.json();
+    assert.equal(circuitBody.error, 'DETERMINATION_ENGINES_UNAVAILABLE');
+    assert.equal('eligible' in circuitBody, false);
+
+    scenario = 'snapshot-persistence-failed';
+    const persistenceFailure = await post(baseUrl, '/calculate', {
+      householdSize: 1,
+      monthlyGrossIncome: '100',
+      jurisdictionCode: 'MD',
+      programCode: 'SNAP',
+    });
+    assert.equal(persistenceFailure.status, 422);
+    const persistenceBody = await persistenceFailure.json();
+    assert.equal(persistenceBody.error, 'DETERMINATION_ENGINES_UNAVAILABLE');
+    assert.equal('eligible' in persistenceBody, false);
+    assert.equal('policySnapshotId' in persistenceBody, false);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('GET screener reaches evaluation without the removed catalog gate and passes the request tenant', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const response = await getScreener(
+      baseUrl,
+      {jurisdictionCode: 'MD'},
+      'tenant-mismatch',
+    );
+
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.ok(Array.isArray(body.opportunities));
+    assert.ok(evaluateCalls > 0);
+    assert.ok(
+      screenerEngineCalls.every(call => call.tenantId === 'tenant-mismatch'),
+    );
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('POST screener reaches evaluation without the removed catalog gate and passes the request tenant', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const response = await post(
+      baseUrl,
+      '/screener',
+      {
+        jurisdictionCode: 'MD',
+        adults: 1,
+        children: 0,
+        selectedPrograms: ['SNAP'],
+      },
+      'tenant-mismatch',
+    );
+
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.ok(Array.isArray(body.programs));
+    assert.ok(evaluateCalls > 0);
+    assert.ok(
+      screenerEngineCalls.every(call => call.tenantId === 'tenant-mismatch'),
+    );
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('POST screener does not reuse a successful result across tenants', async () => {
+  const {server, baseUrl} = await startTestServer();
+  const household = {
+    adults: 1,
+    children: 0,
+    employmentIncome: 1_200_000,
+    unearnedIncome: 0,
+    jurisdictionCode: 'MD',
+    selectedPrograms: ['SNAP'],
+  };
+
+  try {
+    const firstTenantResponse = await post(
+      baseUrl,
+      '/screener',
+      household,
+      'tenant-alpha',
+    );
+    assert.equal(firstTenantResponse.status, 200);
+    const firstTenantBody = await firstTenantResponse.json();
+
+    const secondTenantResponse = await post(
+      baseUrl,
+      '/screener',
+      household,
+      'tenant-beta',
+    );
+    assert.equal(secondTenantResponse.status, 200);
+    const secondTenantBody = await secondTenantResponse.json();
+
+    assert.notEqual(
+      firstTenantBody.programs[0].engineRunId,
+      secondTenantBody.programs[0].engineRunId,
+      'the second tenant must not receive the first tenant cache entry',
+    );
+    assert.deepEqual(screenerEngineCalls, [
+      {jurisdictionCode: 'MD', programCode: 'SNAP', tenantId: 'tenant-alpha'},
+      {jurisdictionCode: 'MD', programCode: 'SNAP', tenantId: 'tenant-beta'},
+    ]);
+    assert.equal(
+      evaluateCalls,
+      2,
+      'each tenant must evaluate the same household independently',
+    );
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('tax-credit estimate requires explicit facts and converts dollars to cents', async () => {
+  const {server, baseUrl} = await startTestServer();
+  taxCreditServiceMode = 'approved-result';
+  try {
+    const response = await post(baseUrl, '/tax-credit-estimate', {
+      earnedAnnualIncomeDollars: 32_000,
+      adjustedGrossIncomeDollars: 31_500,
+      investmentIncomeDollars: 125,
+      numberOfQualifyingChildren: 1,
+      numberOfOtherDependents: 0,
+      filingStatus: 'single',
+      taxYear: 2025,
+      programs: ['EITC'],
+    });
+
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.eitc, 12_345);
+    assert.equal(
+      body.results[0].calculationMethod,
+      'approved_parameter_calculation',
+    );
+    assert.equal(taxCreditCalls.length, 1);
+    assert.equal(taxCreditCalls[0].creditType, 'eitc');
+    assert.equal(taxCreditCalls[0].facts.earnedIncomeCents, 3_200_000);
+    assert.equal(taxCreditCalls[0].facts.adjustedGrossIncomeCents, 3_150_000);
+    assert.equal(taxCreditCalls[0].facts.investmentIncomeCents, 12_500);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('tax-credit estimate requires manual review instead of returning a zero fallback', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const response = await post(baseUrl, '/tax-credit-estimate', {
+      earnedAnnualIncomeDollars: 32_000,
+      adjustedGrossIncomeDollars: 31_500,
+      investmentIncomeDollars: 125,
+      numberOfQualifyingChildren: 1,
+      numberOfOtherDependents: 0,
+      filingStatus: 'single',
+      taxYear: 2025,
+      programs: ['EITC'],
+    });
+
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.eitc, null);
+    assert.equal(body.results[0].manualReviewRequired, true);
+    assert.equal(body.results[0].calculationMethod, 'manual_review');
+    assert.equal('estimatedCredit' in body.results[0], false);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('tax-credit estimate rejects missing tax-year and filing facts before calculation', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const response = await post(baseUrl, '/tax-credit-estimate', {
+      grossAnnualIncome: 32_000,
+    });
+    assert.equal(response.status, 400);
+    assert.equal(taxCreditCalls.length, 0);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('GET and POST screeners reject unsupported jurisdictions without federal fallback', async () => {
+  const {server, baseUrl} = await startTestServer();
+  try {
+    const getResponse = await getScreener(baseUrl, {jurisdictionCode: 'XX'});
+    assert.equal(getResponse.status, 400);
+    assert.equal((await getResponse.json()).error, 'UNSUPPORTED_JURISDICTION');
+
+    const postResponse = await post(baseUrl, '/screener', {
+      jurisdictionCode: 'XX',
+      adults: 1,
+      children: 0,
+    });
+    assert.equal(postResponse.status, 400);
+    assert.equal((await postResponse.json()).error, 'UNSUPPORTED_JURISDICTION');
+    assert.equal(
+      evaluateCalls,
+      0,
+      'unsupported jurisdictions must not reach the engine',
+    );
+  } finally {
+    await stopTestServer(server);
+  }
+});

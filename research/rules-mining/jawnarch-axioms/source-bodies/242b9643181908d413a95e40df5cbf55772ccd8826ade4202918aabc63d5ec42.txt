@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createUnavailableIevsResult } from './ievsCrossMatch.adapter';
+
+test('unavailable IEVS results cannot be labeled self-reported or auto-approved', () => {
+  const result = createUnavailableIevsResult(
+    {
+      caseId: 'case-1',
+      programCode: 'SNAP',
+      applicantId: 'applicant-1',
+      reportedIncomeCents: 100_00,
+      reportedIncomeSource: 'wages',
+      taxYear: 2026,
+      requestedBy: 'worker-1',
+      jurisdictionCode: 'PA',
+    },
+    'match-1',
+    'governed-readiness-blocked',
+  );
+
+  assert.equal(result.isStub, true);
+  assert.equal(result.incomeVerificationMethod, 'unavailable');
+  assert.equal(result.eligibilityWorkerAction, 'manual_review');
+  assert.equal(result.adverseActionRequired, false);
+});

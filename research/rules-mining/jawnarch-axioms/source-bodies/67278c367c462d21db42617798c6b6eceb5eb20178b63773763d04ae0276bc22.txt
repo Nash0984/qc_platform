@@ -1,0 +1,631 @@
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { requireAuth, requireRole, requireAAL } from '../../../middleware/auth';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { caseDataService } from '../../../../cases/determinations/caseData.service';
+import { householdService } from '../../../../cases/households/household.service';
+import {
+  caseworkWorkflowService,
+  InvalidCaseTransitionError,
+} from '../../../../cases/workflow/caseworkWorkflow.service';
+import { caseEventTrackingService } from '../../../../cases/determinations/caseEventTracking.service';
+import { churnPredictionService } from '../../../../quality-control/prediction/churnPrediction.service';
+import { safeError } from '../../../utils/safeErrorMessage';
+import {
+  findRequestTenantCase,
+  getUserId,
+  createCaseSchema,
+} from '../casework.utils';
+import { logger } from '../../../shared/logger.service';
+import { validateBody } from '../../../middleware/validateBody';
+import { pdfService } from '../../../../documents/output/pdf.service';
+import { legalHoldService } from '../../../../compliance/legalHold/legalHold.service';
+import { getProgramCaseConfig } from '../../../../cases/determinations/programCaseConfig';
+
+const router = Router({ mergeParams: true });
+
+router.delete(
+  '/:caseId/documents/:documentId',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const caseId = parseInt(String(req.params.caseId));
+      const documentId = String(req.params.documentId);
+
+      if (isNaN(caseId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid caseId' });
+      }
+      if (!(await findRequestTenantCase(req, caseId))) {
+        return res.status(404).json({ success: false, error: 'Case not found' });
+      }
+
+      let docHold = { held: true, reasons: ['Legal hold check unavailable'] };
+      let caseHold = { held: true, reasons: ['Legal hold check unavailable'] };
+      try {
+        [docHold, caseHold] = await Promise.all([
+          legalHoldService.checkLegalHold(
+            'case_document',
+            `${caseId}:${documentId}`,
+          ),
+          legalHoldService.checkLegalHold('case', String(caseId)),
+        ]);
+      } catch (holdErr) {
+        logger.error('Legal hold check failed — defaulting to blocked', {
+          holdErr,
+        });
+      }
+      if (docHold.held || caseHold.held) {
+        const reasons = [...docHold.reasons, ...caseHold.reasons];
+        legalHoldService
+          .logBlockedDeletion(
+            'case_document',
+            `${caseId}:${documentId}`,
+            reasons,
+            userId,
+          )
+          .catch((err) => logger.error('Legal hold audit log failed', { err }));
+        return res.status(403).json({
+          success: false,
+          error: 'Deletion blocked by legal hold',
+          details: reasons,
+        });
+      }
+
+      const deleted = await caseDataService.softDeleteDocument(
+        caseId,
+        documentId,
+      );
+      if (!deleted) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Document not found on this case' });
+      }
+
+      auditLogService
+        .log({
+          userId,
+          action: 'DOCUMENT_SOFT_DELETED',
+          resource: 'document',
+          resourceId: documentId,
+          details: { caseId },
+        })
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Error soft-deleting case document', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create ","auth":"user","description":"Creates a new casework record. Requires authentication.","requestShape":{"householdId":"required","program":"required"}} */
+router.post(
+  '/',
+  requireAuth,
+  validateBody(createCaseSchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const { householdId, program } = req.body;
+
+      const programCfg = getProgramCaseConfig(program.toLowerCase());
+      const newCase = await caseDataService.create({
+        householdId,
+        program,
+        status: 'draft',
+        applicationData: programCfg
+          ? {
+              determinationDays: programCfg.determinationDays,
+              renewalPeriodDays: programCfg.renewalPeriodDays,
+              certificationPeriodMonths: programCfg.certificationPeriodMonths,
+              determinationCfr: programCfg.determinationCfr,
+              changeReportingDays: programCfg.changeReportingDays,
+            }
+          : undefined,
+      });
+
+      auditLogService
+        .log({
+          userId,
+          action: 'CREATE_CASE',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: newCase,
+        })
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      res.status(201).json(newCase);
+    } catch (error) {
+      logger.error('Error creating case', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Submit","auth":"user","description":"Submits the submit for processing. Requires authentication."} */
+router.post(
+  '/:id/submit',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const caseId = parseInt(String(req.params.id));
+
+      // Presentation-layer auth guard — needs householdId before service call
+      const preCheck =
+        await caseDataService.getByIdForRequestTenant(caseId);
+      if (!preCheck) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+      if (req.user?.role === 'applicant') {
+        const userHouseholds =
+          await householdService.getByUserForRequestTenant(userId);
+        if (!userHouseholds.some((h) => h.id === preCheck.householdId)) {
+          return res
+            .status(403)
+            .json({ success: false, error: 'Access denied' });
+        }
+      }
+
+      const result = await caseworkWorkflowService.submitCase(caseId, {
+        actorId: userId,
+        actorRole: req.user?.role ?? 'applicant',
+        jurisdiction: req.tenant?.tenant?.jurisdictionCode ?? undefined,
+      });
+
+      if (!result)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+
+      res.json(result.updatedCase);
+    } catch (error) {
+      if (error instanceof InvalidCaseTransitionError) {
+        return res.status(409).json({
+          success: false,
+          error: safeError(error, 'Case transition failed'),
+          fromState: error.fromState,
+          toState: error.toState,
+        });
+      }
+      logger.error('Error submitting case', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Escalate","auth":"role-restricted","description":"Creates a new escalate record. Requires appropriate role."} */
+router.post(
+  '/:id/escalate',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const caseId = parseInt(String(req.params.id));
+      if (!(await findRequestTenantCase(req, caseId))) {
+        return res.status(404).json({ success: false, error: 'Case not found' });
+      }
+
+      const result = await caseworkWorkflowService.escalateCase(caseId, {
+        actorId: userId,
+        actorRole: req.user?.role ?? 'eligibility_worker',
+      });
+
+      if (!result)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+
+      res.json(result);
+    } catch (error) {
+      if (error instanceof InvalidCaseTransitionError) {
+        return res.status(409).json({
+          success: false,
+          error: safeError(error, 'Case transition failed'),
+          fromState: error.fromState,
+          toState: error.toState,
+        });
+      }
+      logger.error('Error escalating case', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Generate Pdf","auth":"role-restricted","description":"Returns a single generate pdf record by the provided identifier. Requires appropriate role."} */
+router.get(
+  '/:id/generate-pdf',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const caseId = parseInt(String(req.params.id));
+      const formType = (req.query.form as string) || 'MD_LIHEAP_APP';
+
+      const caseData = await caseDataService.getByIdForRequestTenant(caseId);
+      if (!caseData) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const householdRecord = await householdService.getByIdForRequestTenant(
+        caseData.householdId as number,
+      );
+
+      const flatData = {
+        caseName: `Case #${caseId}`,
+        address: householdRecord?.address
+          ? String(householdRecord.address)
+          : 'Address not provided',
+        income: householdRecord?.totalMonthlyIncome || '0',
+        monthlyIncome: householdRecord?.totalMonthlyIncome || '0',
+        householdSize: String(householdRecord?.householdSize || 1),
+        isEmployed: false,
+        hasAssets: Number(householdRecord?.totalAssets || 0) > 0,
+      };
+
+      const pdfBytes = await pdfService.fillForm(formType, flatData);
+
+      auditLogService
+        .logSensitiveAccess(
+          getUserId(req),
+          'case',
+          String(caseId),
+          ['householdIncome', 'address', 'assets', 'pdfExport'],
+          req,
+        )
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="Case_${caseId}_${formType}.pdf"`,
+      );
+      res.send(Buffer.from(pdfBytes));
+    } catch (error) {
+      logger.error('Error generating PDF', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Snap","auth":"none","description":"Creates a new snap record. No authentication required.","requestShape":{"applicant":"required","householdMembers":"optional","address":"optional","householdSize":"optional","totalMonthlyIncome":"optional","totalAssets":"optional","housingType":"optional","monthlyRent":"optional","utilities":"optional","vehicles":"optional","childCareCosts":"optional","medicalExpenses":"optional","childSupportPaid":"optional","selfEmploymentIncome":"optional","expeditedScreening":"optional","authorizedRep":"optional","signature":"optional"}} */
+router.patch(
+  '/:id/close',
+  requireAuth,
+  requireRole('supervisor', 'program_admin'),
+  requireAAL(3),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const caseId = parseInt(String(req.params.id));
+      const { reason } = req.body;
+      if (!(await findRequestTenantCase(req, caseId))) {
+        return res.status(404).json({ success: false, error: 'Case not found' });
+      }
+
+      const result = await caseworkWorkflowService.closeCase(caseId, reason, {
+        actorId: userId,
+        actorRole: req.user?.role ?? 'supervisor',
+        jurisdiction: req.tenant?.tenant?.jurisdictionCode ?? undefined,
+      });
+
+      if (!result)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+
+      churnPredictionService
+        .recordOutcome(String(caseId), 'disenrollment_risk', {
+          occurred: true,
+          reason: 'case_closed_by_supervisor',
+          closureReason: reason ?? null,
+          actorRole: req.user?.role ?? 'supervisor',
+          timestamp: new Date().toISOString(),
+        })
+        .catch((err: unknown) => {
+          logger.warn(
+            '[Casework] recordOutcome fire-and-forget failed on case close',
+            {
+              caseId,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          );
+        });
+
+      res.json(result.updatedCase);
+    } catch (error) {
+      if (error instanceof InvalidCaseTransitionError) {
+        return res.status(409).json({
+          success: false,
+          error: safeError(error, 'Case transition failed'),
+          fromState: error.fromState,
+          toState: error.toState,
+        });
+      }
+      logger.error('Error closing case', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Reduce","auth":"role-restricted","description":"Partially updates the reduce record identified by the path parameter. Requires appropriate role.","requestShape":{"newAmount":"required","reason":"required"}} */
+router.patch(
+  '/:id/benefits/reduce',
+  requireAuth,
+  requireRole('supervisor', 'program_admin'),
+  requireAAL(3),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const caseId = parseInt(String(req.params.id));
+      const { newAmount, reason } = req.body;
+      if (!(await findRequestTenantCase(req, caseId))) {
+        return res.status(404).json({ success: false, error: 'Case not found' });
+      }
+
+      if (typeof newAmount !== 'number' || newAmount < 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'newAmount must be a non-negative number',
+          code: 'INVALID_AMOUNT',
+        });
+      }
+      if (!reason || typeof reason !== 'string' || reason.trim().length < 5) {
+        return res.status(400).json({
+          success: false,
+          error: 'reason is required (min 5 chars)',
+          code: 'REASON_REQUIRED',
+        });
+      }
+
+      const existing =
+        await caseDataService.getByIdForRequestTenant(caseId);
+      if (!existing)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+
+      const previousAmount = existing.benefitAmount;
+      const updatedCase = await caseDataService.updateStatus(
+        caseId,
+        existing.status as string,
+        {
+          benefitAmount: String(newAmount),
+        },
+      );
+
+      await auditLogService.log({
+        action: 'BenefitAmountReduced',
+        resource: 'Case',
+        resourceId: String(caseId),
+        userId,
+        success: true,
+        sensitiveDataAccessed: true,
+        req,
+        changesBefore: { benefitAmount: previousAmount },
+        changesAfter: { benefitAmount: String(newAmount) },
+        details: { caseId, newAmount, reason, actorRole: req.user?.role },
+      });
+
+      res.json({
+        success: true,
+        caseId,
+        newAmount,
+        previousAmount,
+        reason,
+        updatedAt: updatedCase.updatedAt,
+      });
+    } catch (error) {
+      logger.error('Error reducing case benefits', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Appeal","auth":"user","description":"Creates a new appeal record. Requires authentication.","requestShape":{"reason":"optional"}} */
+router.post(
+  '/:id/appeal',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const caseId = parseInt(String(req.params.id));
+      const { reason } = req.body;
+
+      // Presentation-layer auth guard — applicant household ownership check
+      if (req.user?.role === 'applicant') {
+        const preCheck =
+          await caseDataService.getByIdForRequestTenant(caseId);
+        if (!preCheck)
+          return res
+            .status(404)
+            .json({ success: false, error: 'Case not found' });
+        const userHouseholds =
+          await householdService.getByUserForRequestTenant(userId);
+        if (!userHouseholds.some((h) => h.id === preCheck.householdId)) {
+          return res
+            .status(403)
+            .json({ success: false, error: 'Access denied' });
+        }
+      }
+
+      const result = await caseworkWorkflowService.fileAppeal(caseId, reason, {
+        actorId: userId,
+        actorRole: req.user?.role ?? 'applicant',
+        jurisdiction: req.tenant?.tenant?.jurisdictionCode ?? undefined,
+      });
+
+      if (!result)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+
+      res.json(result);
+    } catch (error) {
+      if (error instanceof InvalidCaseTransitionError) {
+        return res.status(409).json({
+          success: false,
+          error: safeError(error, 'Case transition failed'),
+          fromState: error.fromState,
+          toState: error.toState,
+        });
+      }
+      logger.error('Error filing appeal', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * PATCH /api/cases/:id/fvo-waiver
+ *
+ * Activate or deactivate a Family Violence Option (FVO) waiver on a TANF case.
+ * Restricted to supervisor and above (45 CFR § 260.52 requires supervisory oversight).
+ *
+ * Body: { fvoWaiverActive: boolean }
+ * Returns: updated case record (fvo fields included)
+ *
+ * Audit: every activation/deactivation is written to the cryptographic audit ledger
+ * with actor, timestamp, case ID, and CFR citation per AU-2/AU-3 (NIST SP 800-53).
+ */
+const fvoWaiverSchema = z.object({
+  fvoWaiverActive: z.boolean(),
+});
+
+/** @apiDoc {"title":"Update Fvo Waiver","auth":"role-restricted","description":"Partially updates the fvo waiver record identified by the path parameter. Requires appropriate role.","requestShape":{"fvoWaiverActive":"required"}} */
+router.patch(
+  '/:id/fvo-waiver',
+  requireAuth,
+  requireRole('supervisor', 'program_admin'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const caseId = parseInt(String(req.params.id));
+
+      if (isNaN(caseId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const parsed = fvoWaiverSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid request body',
+          details: parsed.error.issues,
+        });
+      }
+
+      const { fvoWaiverActive } = parsed.data;
+
+      if (!(await findRequestTenantCase(req, caseId))) {
+        return res.status(404).json({ success: false, error: 'Case not found' });
+      }
+      const existing =
+        await caseDataService.getByIdForRequestTenant(caseId);
+      if (!existing) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      if (existing.program !== 'tanf') {
+        return res.status(422).json({
+          success: false,
+          error: 'fvo_waiver_tanf_only',
+          message:
+            'FVO waivers may only be set on TANF cases (42 U.S.C. § 608(a)(7)(C); 45 CFR § 260.52).',
+          program: existing.program,
+        });
+      }
+
+      const updatedCase = await caseDataService.updateFvoWaiver(
+        caseId,
+        fvoWaiverActive,
+        userId,
+      );
+      if (!updatedCase) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const action = fvoWaiverActive
+        ? 'FVO_WAIVER_ACTIVATED'
+        : 'FVO_WAIVER_DEACTIVATED';
+      auditLogService
+        .log({
+          userId,
+          action,
+          resource: 'case',
+          resourceId: String(caseId),
+          caseId: String(caseId),
+          complianceFramework: '45 CFR 260.52',
+          details: {
+            fvoWaiverActive,
+            citation: '42 U.S.C. § 608(a)(7)(C); 45 CFR § 260.52',
+            eligibilityWorkerId: userId,
+            grantedAt: updatedCase.fvoWaiverGrantedAt?.toISOString() ?? null,
+            program: existing.program,
+          },
+          req,
+        })
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      caseEventTrackingService
+        .recordFvoWaiverChange(
+          String(caseId),
+          fvoWaiverActive,
+          userId,
+          req.user?.role ?? 'unknown',
+          Boolean(existing.fvoWaiverActive),
+          existing.tenantId ?? undefined,
+        )
+        .catch((err) => logger.warn('Case event tracking failed', { err }));
+
+      logger.info('[FVO] Waiver updated', {
+        caseId,
+        fvoWaiverActive,
+        actorId: userId,
+        actorRole: req.user?.role,
+      });
+
+      res.json({
+        success: true,
+        caseId,
+        fvoWaiverActive: updatedCase.fvoWaiverActive,
+        fvoWaiverGrantedAt: updatedCase.fvoWaiverGrantedAt,
+        fvoWaiverEligibilityWorkerId: updatedCase.fvoWaiverEligibilityWorkerId,
+      });
+    } catch (error) {
+      logger.error('Error updating FVO waiver', { error });
+      next(error);
+    }
+  }),
+);
+
+export default router;

@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  LifecycleCliUsageError,
+  parseLifecycleArguments,
+} from './cliArguments';
+import { lifecycleManifest } from './lifecycle';
+
+const parse = (argv: string[]) =>
+  parseLifecycleArguments(
+    argv,
+    lifecycleManifest.operations.map(({ id, purpose }) => ({ id, purpose })),
+  );
+
+test('Commander supports help without connection configuration', () => {
+  for (const argv of [['--help'], ['-h'], ['help'], ['db:migrate', '--help']]) {
+    const result = parse(argv);
+    assert.equal(result.kind, 'help');
+    if (result.kind === 'help') assert.match(result.text, /db:migrate/u);
+  }
+});
+
+test('Commander parses separated and equals-style values identically', () => {
+  for (const argv of [
+    ['db:api-key:register', '--secret-env=EXISTING_SECRET', '--tenant-id=us'],
+    ['db:api-key:register', '--secret-env', 'EXISTING_SECRET', '--tenant-id', 'us'],
+  ]) {
+    const result = parse(argv);
+    assert.equal(result.kind, 'command');
+    if (result.kind === 'command') {
+      assert.equal(result.operationId, 'db:api-key:register');
+      assert.equal(result.argument('secret-env'), 'EXISTING_SECRET');
+      assert.equal(result.argument('tenant-id'), 'us');
+      assert.equal(result.argument('unknown'), undefined);
+    }
+  }
+});
+
+test('every registered operation has an explicit command and option contract', () => {
+  for (const operation of lifecycleManifest.operations) {
+    const result = parse([operation.id]);
+    assert.equal(result.kind, 'command');
+    if (result.kind === 'command') assert.equal(result.operationId, operation.id);
+  }
+});
+
+test('unknown commands, options, extra arguments and missing option values are rejected', () => {
+  for (const argv of [
+    [], ['not-a-command'], ['db:migrate', '--batch-size=10'],
+    ['db:migrate', 'extra'], ['db:migrate', '--', 'extra'],
+    ['db:policy-embeddings:backfill', '--table'],
+    ['db:rules-as-code:publish', '--domain=program-parameters'],
+  ]) {
+    assert.throws(() => parse(argv), LifecycleCliUsageError);
+  }
+});
+
+test('usage errors never echo arbitrary command, flag or secret-shaped values', () => {
+  for (const argv of [
+    ['argument_secret_marker'],
+    ['db:migrate', '--password=argument_secret_marker'],
+    ['db:migrate', 'argument_secret_marker'],
+  ]) {
+    assert.throws(() => parse(argv), (error: unknown) =>
+      error instanceof LifecycleCliUsageError &&
+      !error.message.includes('argument_secret_marker'),
+    );
+  }
+});
+
+test('the package-run separator is accepted without relaxing command validation', () => {
+  const result = parse(['--', 'db:migrate']);
+  assert.equal(result.kind, 'command');
+  if (result.kind === 'command') assert.equal(result.operationId, 'db:migrate');
+});

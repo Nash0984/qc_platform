@@ -1,0 +1,132 @@
+/**
+ * FTI Cross-Program Consent — Immutable Policy Parameters
+ * =========================================================
+ *
+ * Federal Tax Information (FTI) is defined by 26 U.S.C. § 6103(b)(2) as any
+ * return or return information filed under Title 26.  FTI is subject to the
+ * strictest federal confidentiality protections in the social-services domain.
+ *
+ * PRIMARY STATUTE:
+ *   26 U.S.C. § 6103 — Confidentiality and Disclosure of Returns and Return
+ *   Information.  Makes tax returns and return information confidential and
+ *   prohibits disclosure except in enumerated circumstances.
+ *     § 6103(a)  — General rule of confidentiality
+ *     § 6103(b)  — Definitions ("return information", "FTI")
+ *     § 6103(c)  — Taxpayer-consent disclosure mechanism — the ONLY pathway
+ *                  that allows a VITA client's FTI to be shared with a benefit-
+ *                  eligibility screening service without a specific statutory
+ *                  agency-to-agency data-sharing agreement.
+ *     § 6103(l)  — Disclosures to specific Federal and State agencies for
+ *                  benefit-program administration (narrow, agency-specific;
+ *                  does NOT apply to VITA-initiated cross-enrollment without
+ *                  a formal data-sharing agreement).
+ *   Criminal penalties: 26 U.S.C. § 7213 (unauthorized disclosure — felony).
+ *   Civil liability:    26 U.S.C. § 7431.
+ *
+ * IMPLEMENTATION GUIDANCE:
+ *   IRS Publication 1075 — Tax Information Security Guidelines for Federal,
+ *   State, and Local Agencies.
+ *     § 4   — Authorized Uses and Disclosures of FTI
+ *     § 4.4 — Limits on cross-program use; requires that FTI only be used for
+ *             the specific purpose for which it was obtained (tax administration)
+ *             unless the taxpayer provides written consent under § 6103(c).
+ *     § 9.4 — Audit and accountability (AU-3/AU-9 controls for FTI access logs)
+ *   IRS Publication 4671 — VITA/TCE Program Overview (ERO obligations)
+ *   IRS Publication 4012 — VITA Quality Site Requirements
+ *
+ * CROSS-PROGRAM INCOME VERIFICATION AUTHORITY:
+ *   42 U.S.C. § 1320b-7 — Income and Eligibility Verification System (IEVS).
+ *   Requires states to operate income/eligibility verification systems and
+ *   authorises matching of benefit applicant data with federal records — but
+ *   the FTI pathway requires the taxpayer's § 6103(c) written consent because
+ *   VITA clients are filing returns voluntarily through a tax-preparation
+ *   program, not applying for benefits via a statutory IEVS process.
+ *
+ * NIST CONTROLS:
+ *   NIST SP 800-53 Rev 5:
+ *     AU-3  — Content of audit records (FTI access must be logged with identity,
+ *              timestamp, and purpose)
+ *     AU-9  — Protection of audit information (HMAC-SHA256 entry_hash on every
+ *              FTI access log row)
+ *     AC-3  — Access enforcement (consent gate must be checked before any
+ *              BenefitsCrossEnrollmentService.screenForBenefitsFromVita() call)
+ *     SC-28 — Protection of information at rest (SSN/DOB columns AES-256-GCM)
+ *
+ * JAWN ENFORCEMENT:
+ *   The consent gate is enforced in two complementary layers:
+ *   1. DB layer   — vita_intake_sessions.vita_to_benefits_consent (boolean NOT
+ *                   NULL DEFAULT false) ensures the consent flag can never be
+ *                   null-coerced to truthy.
+ *   2. Service layer — BenefitsCrossEnrollmentService.screenForBenefitsFromVita()
+ *                   reads vita_to_benefits_consent from the DB and throws a
+ *                   typed ConsentMissingError if the flag is false, blocking
+ *                   all FTI cross-use regardless of how the caller got here.
+ */
+
+/** Primary statutory authority string used in audit log entries. */
+export const FTI_CONSENT_LEGAL_BASIS =
+  '26 U.S.C. § 6103(c); IRS Pub 1075 §4.4; 42 U.S.C. §1320b-7' as const;
+
+/**
+ * GDPR/consent-record purpose string for VITA→Benefits consent.
+ * This value is the primary key into the gdpr_consents table for this
+ * consent type — never change it after first use (breaks consent lookup).
+ */
+export const FTI_CONSENT_PURPOSE =
+  'VITA_FTI_TO_BENEFITS_CROSS_ENROLLMENT' as const;
+
+/**
+ * Audit action written to audit_logs.action when a client consents.
+ * AU-3 requires the action to be self-describing.
+ */
+export const FTI_CONSENT_AUDIT_ACTION_GIVEN =
+  'VITA_BENEFITS_CONSENT_GIVEN' as const;
+
+/**
+ * Audit action written to audit_logs.action when a client declines.
+ */
+export const FTI_CONSENT_AUDIT_ACTION_DECLINED =
+  'VITA_BENEFITS_CONSENT_DECLINED' as const;
+
+/**
+ * Programs that may be screened using FTI when consent is given.
+ * This list is disclosed to the client in plain language at VITA intake.
+ * Mutating this list requires updating VitaToBenefitsConsent.tsx disclosure text
+ * AND regenerating the consent version string below.
+ */
+export const FTI_SCREENED_PROGRAMS = [
+  'SNAP',
+  'TANF',
+  'Medicaid',
+  'OHEP',
+  'SSI',
+] as const;
+
+export type FtiScreenedProgram = (typeof FTI_SCREENED_PROGRAMS)[number];
+
+/**
+ * FTI fields shared with the cross-enrollment screener.
+ * Disclosed to the client in plain language.  If additional fields are added
+ * to TaxFilingData and used by screenForBenefits(), they must be listed here
+ * and disclosed before the consent version below is incremented.
+ */
+export const FTI_FIELDS_SHARED = [
+  'Adjusted Gross Income (AGI)',
+  'Earned income and wages',
+  'Number of dependents',
+  'Household size',
+] as const;
+
+/**
+ * Consent disclosure version string.
+ * Increment when the disclosed programs list or the FTI fields list changes.
+ * Old version strings should be kept in PRIOR_CONSENT_VERSIONS so historical
+ * consent records can be re-linked.
+ */
+export const FTI_CONSENT_VERSION = 'VITA_BENEFITS_CONSENT_v1' as const;
+
+/** Error message thrown by screenForBenefitsFromVita() when consent is absent. */
+export const FTI_CONSENT_MISSING_MESSAGE =
+  'Client has not consented to FTI cross-use for benefit screening ' +
+  '(26 U.S.C. § 6103(c) / IRS Pub 1075 §4.4 / 42 U.S.C. §1320b-7). ' +
+  'Present the VitaToBenefitsConsent panel to the client at VITA intake.';

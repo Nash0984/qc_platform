@@ -1,0 +1,427 @@
+/**
+ * Blind Index Integrity Check & Backfill Handler
+ *
+ * Provides two runtime-safe operations for the startup probe and the scheduled
+ * job runner:
+ *
+ *   runBlindIndexIntegrityCheck()
+ *     — Counts household_members rows that have an encrypted PII column but are
+ *       missing the companion HMAC blind index.  These rows are invisible to
+ *       lookupApplicationStatus() DOB/SSN equality searches.
+ *
+ *   runBlindIndexBackfill()
+ *     — Auto-repairs the gaps found by the integrity check.  For each row with a
+ *       NULL blind index it decrypts the companion encrypted column and writes the
+ *       HMAC token.  Rows whose ciphertext cannot be decrypted (key mismatch,
+ *       corrupted blob) receive an empty-string sentinel so the row exits the NULL
+ *       state and is not repeatedly retried on every startup.  An empty string is
+ *       never a valid 64-hex HMAC so it will never produce a false positive match
+ *       in equality searches.
+ *
+ *     Pagination: always re-queries the TOP of the eligible set without OFFSET so
+ *     updated rows (which now have a non-NULL blind index) naturally drop out of
+ *     the result set on the next batch fetch.  This avoids the classic
+ *     shrinking-result-set row-skipping bug.
+ *
+ *     Batch abort guard: if every row in a batch fails (e.g. the DB is read-only),
+ *     the loop breaks immediately to prevent an infinite retry cycle.
+ *
+ * Both functions are fail-open: they never throw.  Any uncaught error is the
+ * caller's responsibility (the startup block wraps them in try/catch).
+ *
+ * Compliance:
+ *   OWASP ASVS 4.0 §8.3.4  — blind indexes for searchable encrypted fields
+ *   IRS Pub 1075 §9.3.16.6  — FTI must be encrypted at rest with independent search
+ *   CMS MARS-E 2.2 SC-28    — Protection of Information at Rest
+ *
+ * Tenant isolation: runBlindIndexIntegrityCheck() and runBlindIndexBackfill() use
+ * getTenantDb() so they operate on the RLS-pinned connection when called from within
+ * a runWithTenantContext scope. The top-level handler iterates all active tenants
+ * and wraps each per-tenant pass in runWithTenantContext (ADR-038 § 9.3).
+ */
+
+import { db, getTenantDb, runWithTenantContext } from '../../db';
+import { sql, eq } from 'drizzle-orm';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { createLogger } from '../../shared/logger.service';
+import {
+  decryptDOB,
+  computeDobBlindIndex,
+  decryptSSNLastFour,
+  hmacBlindIndex,
+} from '../../../compliance/pii/piiFieldEncryption.service';
+
+const log = createLogger('blindIndexIntegrityCheck.handler');
+
+const BACKFILL_BATCH_SIZE = 250;
+
+export interface BlindIndexIntegrityResult {
+  missingDobIndex: number;
+  missingSsnIndex: number;
+  totalChecked: number;
+  checkedAt: string;
+}
+
+export interface BlindIndexBackfillResult {
+  repairedDobIndex: number;
+  repairedSsnIndex: number;
+  sentinelDobRows: number;
+  sentinelSsnRows: number;
+  failedRows: number;
+}
+
+export async function runBlindIndexIntegrityCheck(): Promise<BlindIndexIntegrityResult> {
+  log.info(
+    '[blindIndexIntegrityCheck] Starting PII blind index integrity check',
+  );
+
+  // Column names match the live schema (household.schema.ts):
+  //   date_of_birth_encrypted   — AES-256-GCM encrypted DOB (NOT NULL since migration task#3958)
+  //   dob_blind_index           — HMAC-SHA256 blind index for DOB equality lookups
+  //   ssn_last_four_blind_index — HMAC-SHA256 blind index for SSN equality lookups
+  //
+  // NOTE: ssn_last_four (the encrypted source column) was intentionally dropped in migration
+  // task #7248 (IRS Pub 1075 §9.3.16.6 minimum necessary data retention). All SSN equality
+  // lookups now use ssn_last_four_blind_index exclusively. There are no rows to backfill;
+  // missingSsnIndex is always 0 after the column drop.
+  //
+  // The previous version queried non-existent columns ("dob", "ssn_blind_index") which caused
+  // silent failures at startup. Fixed in Task #5047.
+  //
+  // getTenantDb() returns the RLS-pinned connection when called inside runWithTenantContext,
+  // and falls back to the global db otherwise — safe for startup probe callers.
+  const tdb = getTenantDb();
+
+  const dobResult = await tdb.execute(sql`
+    SELECT COUNT(*)::int AS count
+    FROM household_members
+    WHERE date_of_birth_encrypted IS NOT NULL AND dob_blind_index IS NULL
+  `);
+
+  const dobRow = (dobResult as { rows?: unknown[] }).rows?.[0] as
+    Record<string, unknown> | undefined;
+
+  const missingDobIndex = Number(dobRow?.['count'] ?? 0);
+  const missingSsnIndex = 0; // ssn_last_four column dropped in migration task#7248
+
+  if (missingDobIndex > 0 || missingSsnIndex > 0) {
+    log.error('[blindIndexIntegrityCheck] BLIND INDEX GAP DETECTED', {
+      missingDobIndex,
+      missingSsnIndex,
+      action:
+        'Run npx tsx scripts/encrypt-pii-columns.ts to backfill missing indexes.',
+    });
+  } else {
+    log.info(
+      '[blindIndexIntegrityCheck] OK — all household_members rows have valid blind indexes',
+      {
+        missingDobIndex,
+        missingSsnIndex,
+      },
+    );
+  }
+
+  return {
+    missingDobIndex,
+    missingSsnIndex,
+    totalChecked: missingDobIndex + missingSsnIndex,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Auto-repair blind index gaps found by runBlindIndexIntegrityCheck().
+ *
+ * For each household_members row that has a populated encrypted column but a NULL
+ * blind index:
+ *   1. Decrypt the column value with the platform KMS key.
+ *   2. Compute the HMAC-SHA256 blind index using the domain-separated key.
+ *   3. Write the token back to the row (conditional on the index still being NULL
+ *      to avoid clobbering a concurrent write).
+ *
+ * Rows whose ciphertext cannot be decrypted (key rotation, corruption) receive an
+ * empty-string sentinel ('') so they exit the NULL state permanently.  Empty-string
+ * sentinels are never a valid 64-hex HMAC token and will never produce a false match.
+ *
+ * This function is designed to be called from the startup probe immediately after
+ * runBlindIndexIntegrityCheck() detects gaps.  It is fail-open: it catches per-row
+ * DB errors and reports them in failedRows rather than throwing.
+ *
+ * getTenantDb() returns the RLS-pinned connection when called inside runWithTenantContext,
+ * and falls back to the global db otherwise — safe for startup probe callers.
+ */
+export async function runBlindIndexBackfill(): Promise<BlindIndexBackfillResult> {
+  log.info('[blindIndexBackfill] Starting blind index auto-repair backfill');
+
+  const tdb = getTenantDb();
+
+  let repairedDobIndex = 0;
+  let repairedSsnIndex = 0;
+  let sentinelDobRows = 0;
+  let sentinelSsnRows = 0;
+  let failedRows = 0;
+
+  // ── DOB blind index gaps ─────────────────────────────────────────────────────
+  // Fetch rows where date_of_birth_encrypted is set but dob_blind_index is NULL.
+  // No OFFSET: as each row is updated it drops out of the eligible set so the next
+  // LIMIT query naturally advances to the next un-processed batch.
+  while (true) {
+    const dobRows = await tdb.execute(sql`
+      SELECT id, date_of_birth_encrypted
+      FROM household_members
+      WHERE date_of_birth_encrypted IS NOT NULL AND dob_blind_index IS NULL
+      ORDER BY id
+      LIMIT ${BACKFILL_BATCH_SIZE}
+    `);
+
+    const rows = (dobRows as { rows?: unknown[] }).rows ?? [];
+    if (rows.length === 0) break;
+
+    let batchErrors = 0;
+
+    for (const rawRow of rows) {
+      const row = rawRow as Record<string, unknown>;
+      const id = row['id'];
+      const ciphertext = row['date_of_birth_encrypted'] as string | null;
+
+      // Decrypt; fall back to empty-string sentinel on failure so the row exits
+      // the NULL state and is not retried on every subsequent startup.
+      const plainDob = decryptDOB(ciphertext);
+      const isSentinel = !plainDob;
+      const blindIndex = plainDob ? computeDobBlindIndex(plainDob) : '';
+
+      if (isSentinel) {
+        log.error(
+          '[blindIndexBackfill] DOB decryption failed — writing empty-string sentinel to dob_blind_index',
+          {
+            id,
+            reason:
+              'Ciphertext could not be decrypted (key mismatch or corrupted blob). ' +
+              'Row exits NULL state but will NOT match any equality search. ' +
+              'Operator action required: investigate key rotation or data corruption for this row.',
+          },
+        );
+      }
+
+      try {
+        await tdb.execute(sql`
+          UPDATE household_members
+          SET dob_blind_index = ${blindIndex}
+          WHERE id = ${id} AND dob_blind_index IS NULL
+        `);
+        if (isSentinel) {
+          sentinelDobRows++;
+        } else {
+          repairedDobIndex++;
+        }
+      } catch (updateErr) {
+        log.error('[blindIndexBackfill] Failed to update dob_blind_index', {
+          id,
+          error: String(updateErr),
+        });
+        failedRows++;
+        batchErrors++;
+      }
+    }
+
+    // Abort if the entire batch failed — prevents an infinite loop when the DB
+    // is read-only or the table is locked.
+    if (batchErrors >= rows.length && rows.length > 0) {
+      log.error(
+        '[blindIndexBackfill] All rows in DOB batch failed — aborting DOB backfill loop to prevent infinite retry',
+      );
+      break;
+    }
+  }
+
+  // ── SSN blind index gaps ─────────────────────────────────────────────────────
+  // Same pattern for ssn_last_four / ssn_last_four_blind_index.
+  // decryptSSNLastFour handles both the legacy JSON-envelope format and the KMS
+  // base64 format transparently; it also returns the raw value for pre-encryption
+  // rows so hmacBlindIndex() can still derive a stable token.
+  while (true) {
+    const ssnRows = await tdb.execute(sql`
+      SELECT id, ssn_last_four
+      FROM household_members
+      WHERE ssn_last_four IS NOT NULL AND ssn_last_four_blind_index IS NULL
+      ORDER BY id
+      LIMIT ${BACKFILL_BATCH_SIZE}
+    `);
+
+    const rows = (ssnRows as { rows?: unknown[] }).rows ?? [];
+    if (rows.length === 0) break;
+
+    let batchErrors = 0;
+
+    for (const rawRow of rows) {
+      const row = rawRow as Record<string, unknown>;
+      const id = row['id'];
+      const ciphertext = row['ssn_last_four'] as string | null;
+
+      // Attempt KMS decrypt; fall back to raw value for pre-encryption plaintext rows;
+      // use empty-string sentinel if neither yields a value.
+      const decryptedSsn = decryptSSNLastFour(ciphertext);
+      const plainSsn = decryptedSsn ?? ciphertext ?? '';
+      const isSsnSentinel = !plainSsn;
+      const blindIndex = plainSsn ? hmacBlindIndex(plainSsn) : '';
+
+      if (isSsnSentinel) {
+        log.error(
+          '[blindIndexBackfill] SSN decryption failed — writing empty-string sentinel to ssn_last_four_blind_index',
+          {
+            id,
+            reason:
+              'Ciphertext could not be decrypted and no plaintext fallback was available. ' +
+              'Row exits NULL state but will NOT match any equality search. ' +
+              'Operator action required: investigate key rotation or data corruption for this row.',
+          },
+        );
+      }
+
+      try {
+        await tdb.execute(sql`
+          UPDATE household_members
+          SET ssn_last_four_blind_index = ${blindIndex}
+          WHERE id = ${id} AND ssn_last_four_blind_index IS NULL
+        `);
+        if (isSsnSentinel) {
+          sentinelSsnRows++;
+        } else {
+          repairedSsnIndex++;
+        }
+      } catch (updateErr) {
+        log.error(
+          '[blindIndexBackfill] Failed to update ssn_last_four_blind_index',
+          {
+            id,
+            error: String(updateErr),
+          },
+        );
+        failedRows++;
+        batchErrors++;
+      }
+    }
+
+    if (batchErrors >= rows.length && rows.length > 0) {
+      log.error(
+        '[blindIndexBackfill] All rows in SSN batch failed — aborting SSN backfill loop to prevent infinite retry',
+      );
+      break;
+    }
+  }
+
+  if (sentinelDobRows > 0 || sentinelSsnRows > 0) {
+    log.error(
+      '[blindIndexBackfill] Sentinel values written — operator review required',
+      {
+        sentinelDobRows,
+        sentinelSsnRows,
+        reason:
+          'These rows could not be decrypted. They now hold an empty-string blind index and will ' +
+          'never match an equality search. Investigate key rotation history or ciphertext corruption.',
+      },
+    );
+  }
+
+  log.info('[blindIndexBackfill] Backfill complete', {
+    repairedDobIndex,
+    repairedSsnIndex,
+    sentinelDobRows,
+    sentinelSsnRows,
+    failedRows,
+  });
+
+  return {
+    repairedDobIndex,
+    repairedSsnIndex,
+    sentinelDobRows,
+    sentinelSsnRows,
+    failedRows,
+  };
+}
+
+export async function blindIndexIntegrityCheckHandler(): Promise<{
+  itemsProcessed: number;
+  failed: number;
+}> {
+  const activeTenants = await db
+    .select({ id: tenants.id, jurisdictionCode: tenants.jurisdictionCode })
+    .from(tenants)
+    .where(eq(tenants.status, 'active'));
+
+  if (activeTenants.length === 0) {
+    log.info('[blindIndexIntegrityCheck] No active tenants — skipping');
+    return { itemsProcessed: 0, failed: 0 };
+  }
+
+  let totalRepaired = 0;
+  let totalFailed = 0;
+
+  for (const tenant of activeTenants) {
+    await runWithTenantContext(
+      tenant.id,
+      tenant.jurisdictionCode ?? undefined,
+      async () => {
+        const preCheck = await runBlindIndexIntegrityCheck();
+        const preGaps = preCheck.missingDobIndex + preCheck.missingSsnIndex;
+
+        if (preGaps === 0) {
+          log.info('[blindIndexIntegrityCheck] Tenant OK — no gaps found', {
+            tenantId: tenant.id,
+            itemsProcessed: preCheck.totalChecked,
+          });
+          return;
+        }
+
+        log.warn(
+          '[blindIndexIntegrityCheck] Gaps detected — running auto-repair backfill',
+          {
+            tenantId: tenant.id,
+            missingDobIndex: preCheck.missingDobIndex,
+            missingSsnIndex: preCheck.missingSsnIndex,
+          },
+        );
+
+        const backfill = await runBlindIndexBackfill();
+
+        log.info('[blindIndexIntegrityCheck] Backfill complete', {
+          tenantId: tenant.id,
+          repairedDobIndex: backfill.repairedDobIndex,
+          repairedSsnIndex: backfill.repairedSsnIndex,
+          failedRows: backfill.failedRows,
+        });
+
+        const postCheck = await runBlindIndexIntegrityCheck();
+        const postGaps = postCheck.missingDobIndex + postCheck.missingSsnIndex;
+
+        if (postGaps === 0) {
+          log.info(
+            '[blindIndexIntegrityCheck] Post-repair check: all gaps resolved — blind index integrity OK',
+            {
+              tenantId: tenant.id,
+              repairedDobIndex: backfill.repairedDobIndex,
+              repairedSsnIndex: backfill.repairedSsnIndex,
+            },
+          );
+        } else {
+          log.error(
+            '[blindIndexIntegrityCheck] Post-repair check: gaps remain after backfill — manual intervention required',
+            {
+              tenantId: tenant.id,
+              missingDobIndex: postCheck.missingDobIndex,
+              missingSsnIndex: postCheck.missingSsnIndex,
+              failedRows: backfill.failedRows,
+              action:
+                'Run npx tsx scripts/encrypt-pii-columns.ts to remediate.',
+            },
+          );
+        }
+
+        totalRepaired += backfill.repairedDobIndex + backfill.repairedSsnIndex;
+        totalFailed += postGaps + backfill.failedRows;
+      },
+    );
+  }
+
+  return { itemsProcessed: totalRepaired, failed: totalFailed };
+}

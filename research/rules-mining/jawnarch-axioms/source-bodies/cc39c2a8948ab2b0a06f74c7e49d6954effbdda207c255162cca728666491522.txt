@@ -1,0 +1,626 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { logger } from '../shared/logger.service';
+import { USER_ROLES } from '../../shared/schema/userRoles';
+import { ROLE_LEVEL, ROLE_DISPLAY_NAMES, ROLE_DESCRIPTIONS, SUPPORTED_JURISDICTION_CODES } from '../../shared/schema/enums';
+import { getFooterConfig } from '../infrastructure/platformDiagnostics.service';
+import {
+  getPlatformDocumentation,
+  getDocumentationSection,
+} from '../../engine/policy/documentation/platformDocumentation.service';
+import {
+  getNavigationForRole,
+  getFullNavigationConfig,
+} from '../../users/management/navigationConfig.service';
+import { dashboardConfigService } from '../infrastructure/dashboardConfig.service';
+import { tenantCountiesService } from '../../users/management/tenantCounties.service';
+import { roleProgramAccessService } from '../../quality-control/review/roleProgramAccess.service';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { tenantService } from '../../users/management/tenant.service';
+import { safeError } from '../utils/safeErrorMessage';
+import type { UserRole } from '../../shared/schema/userRoles';
+import type { AuthUser } from '../../shared/models/auth';
+
+export const tenantCountiesRouter = Router();
+export const authenticatedConfigRouter = Router();
+export const tenantsRouter = Router();
+export const publicTenantCurrentRouter = Router();
+export const footerConfigRouter = Router();
+
+/**
+ * Canonical set of jurisdiction codes accepted by county-lookup consumers
+ * (GET /api/tenant-counties/:jurisdictionCode and /:jurisdictionCode/offices).
+ *
+ * Built from SUPPORTED_JURISDICTION_CODES (the same single source of truth
+ * used by SLUG_TO_STATE_CODE below) rather than a hardcoded `length === 2`
+ * check. That naive length check is what let PA's 2-letter codes through
+ * while silently rejecting the platform's legitimate 3-letter city/territory
+ * codes ('PHL', 'NYC') — the exact class of bug that broke the federal
+ * tenant ('US' vs raw 'federal', Task #10446). Any jurisdiction registered
+ * in SUPPORTED_JURISDICTION_CODES is valid here regardless of code length.
+ */
+const VALID_TENANT_COUNTY_CODES = new Set<string>(SUPPORTED_JURISDICTION_CODES);
+
+function isValidTenantCountyStateCode(
+  jurisdictionCode: string | undefined,
+): jurisdictionCode is string {
+  return (
+    !!jurisdictionCode &&
+    VALID_TENANT_COUNTY_CODES.has(jurisdictionCode.toUpperCase())
+  );
+}
+
+/** @apiDoc {"title":"Get ","auth":"none","description":"Returns a single platformconfig record by the provided identifier. No authentication required."} */
+tenantCountiesRouter.get(
+  '/:jurisdictionCode',
+  asyncHandler(async (req: Request, res: Response): Promise<unknown> => {
+    try {
+      const jurisdictionCode = req.params.jurisdictionCode as string;
+
+      if (!isValidTenantCountyStateCode(jurisdictionCode)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid state code',
+          message:
+            'Please provide a valid jurisdiction code (e.g. a 2-letter state code, or a registered city/territory code such as PHL or NYC)',
+        });
+      }
+
+      const counties =
+        await tenantCountiesService.getCountiesByState(jurisdictionCode);
+
+      return res.json({
+        jurisdictionCode: jurisdictionCode.toUpperCase(),
+        counties: counties.map((name) => ({
+          value: name.toLowerCase().replace(/['\s]/g, '-'),
+          label: name,
+        })),
+        count: counties.length,
+      });
+    } catch (error) {
+      logger.error('[API] Error fetching tenant counties:', { error });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch counties',
+        message: 'Unable to retrieve county list',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Office","auth":"none","description":"Returns a single offices record by the provided identifier. No authentication required."} */
+tenantCountiesRouter.get(
+  '/:jurisdictionCode/offices',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const jurisdictionCode = req.params.jurisdictionCode as string;
+
+      if (!isValidTenantCountyStateCode(jurisdictionCode)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid state code',
+          message:
+            'Please provide a valid jurisdiction code (e.g. a 2-letter state code, or a registered city/territory code such as PHL or NYC)',
+        });
+      }
+
+      const countiesWithOffices =
+        await tenantCountiesService.getCountiesWithOffices(jurisdictionCode);
+
+      return res.json({
+        jurisdictionCode: jurisdictionCode.toUpperCase(),
+        counties: countiesWithOffices,
+        count: countiesWithOffices.length,
+      });
+    } catch (error) {
+      logger.error('[API] Error fetching tenant counties with offices:', {
+        error,
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch counties',
+        message: 'Unable to retrieve county list',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Roles","auth":"none","description":"Returns a list of roles records in the Other domain. No authentication required."} */
+authenticatedConfigRouter.get(
+  '/roles',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const roles = USER_ROLES.map((role) => ({
+        value: role,
+        label: ROLE_DISPLAY_NAMES[role],
+        level: ROLE_LEVEL[role],
+        description: ROLE_DESCRIPTIONS[role],
+      }));
+
+      return res.json({ roles });
+    } catch (error) {
+      logger.error('[API] Error fetching roles:', { error });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch roles' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Footer Config","auth":"none","description":"Returns footer branding and contact config for the default federal tenant. No authentication required — used by the public-facing Footer component on every page."} */
+footerConfigRouter.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const defaultTenantId = 'us'; // US tenant (national portal default)
+
+      const { branding: rawBranding, state: rawState } =
+        await getFooterConfig(defaultTenantId);
+
+      const stateName =
+        (rawState?.jurisdiction_name as string | undefined) || 'United States';
+      const contactEmail =
+        (rawState?.support_email as string | undefined) ||
+        'support@benefits.gov';
+      const contactPhone =
+        (rawState?.support_phone as string | undefined) || '1-800-BENEFITS';
+
+      // When the tenant branding row exists, use it; otherwise fall back to a
+      // well-structured default so public pages always receive a usable response.
+      // A 404 here would be silently swallowed by the client Footer component,
+      // but the response would be undefined and the footer would render nothing.
+      let footerConfig: Record<string, unknown>;
+
+      if (rawBranding?.footer_config) {
+        footerConfig =
+          typeof rawBranding.footer_config === 'string'
+            ? JSON.parse(rawBranding.footer_config)
+            : (rawBranding.footer_config as Record<string, unknown>);
+      } else {
+        footerConfig = {
+          sections: [
+            {
+              key: 'about',
+              heading: 'About',
+              type: 'text',
+              content: `JAWN helps ${stateName} residents find and apply for public benefit programs including SNAP, Medicaid, TANF, LIHEAP, and more.`,
+            },
+            {
+              key: 'programs',
+              heading: 'Programs',
+              type: 'links',
+              links: [
+                { label: 'SNAP (Food Assistance)', href: '/screener' },
+                { label: 'Medicaid', href: '/screener' },
+                { label: 'TANF', href: '/screener' },
+                { label: 'LIHEAP (Energy Assistance)', href: '/screener' },
+                { label: 'Check All Programs', href: '/screener' },
+              ],
+            },
+            {
+              key: 'contact',
+              heading: 'Contact Us',
+              type: 'contact',
+              email: contactEmail,
+              phone: contactPhone,
+            },
+          ],
+          contact: {
+            hours: 'Monday – Friday, 8 AM – 6 PM',
+            hoursLabel: 'Hours',
+          },
+          bottomBar: {
+            copyrightSuffix: `${stateName} Department of Human Services`,
+            licenseLabel: 'Accessibility Statement',
+            licenseHref: '/accessibility',
+            quickLinks: [
+              { label: 'Privacy Policy', href: '/privacy' },
+              { label: 'Terms of Use', href: '/terms' },
+              { label: 'Accessibility', href: '/accessibility' },
+            ],
+          },
+        };
+      }
+
+      // Merge dynamic contact data into DB-sourced config sections
+      if (Array.isArray(footerConfig.sections)) {
+        footerConfig.sections = (
+          footerConfig.sections as Record<string, unknown>[]
+        ).map((section) => {
+          if (section.key === 'about' && section.content) {
+            section.content = (section.content as string).replace(
+              '{stateName}',
+              stateName,
+            );
+          }
+          if (section.key === 'contact') {
+            section.email = contactEmail;
+            section.phone = contactPhone;
+          }
+          return section;
+        });
+      }
+
+      return res.json(footerConfig);
+    } catch (error) {
+      if (error instanceof Error) {
+        logger.error('[API] Error fetching footer config', error);
+      } else {
+        logger.error('[API] Error fetching footer config', {
+          errorType: typeof error,
+        });
+      }
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch footer configuration',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Platform Documentation","auth":"none","description":"Returns a list of platform documentation records in the Other domain. No authentication required."} */
+authenticatedConfigRouter.get(
+  '/platform-documentation',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const documentation = getPlatformDocumentation();
+      return res.json(documentation);
+    } catch (error) {
+      logger.error('[API] Error fetching platform documentation:', { error });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch platform documentation',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Platform Documentation","auth":"none","description":"Returns a single platform documentation record by the provided identifier. No authentication required."} */
+authenticatedConfigRouter.get(
+  '/platform-documentation/:sectionKey',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const sectionKey = req.params.sectionKey as string;
+      const section = getDocumentationSection(sectionKey);
+
+      if (!section) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Section not found' });
+      }
+
+      return res.json(section);
+    } catch (error) {
+      logger.error('[API] Error fetching documentation section:', { error });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch documentation section',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Navigation Config","auth":"none","description":"Returns a list of navigation config records in the Other domain. No authentication required."} */
+authenticatedConfigRouter.get(
+  '/navigation-config',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userRole = req.user?.role || 'applicant';
+
+      if (userRole === 'platform_admin') {
+        const fullConfig = getFullNavigationConfig();
+        return res.json(fullConfig);
+      }
+
+      const navigationConfig = getNavigationForRole(userRole as UserRole);
+      return res.json(navigationConfig);
+    } catch (error) {
+      logger.error('[API] Error fetching navigation config:', { error });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch navigation configuration',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Dashboard Config","auth":"none","description":"Returns a list of dashboard config records in the Other domain. No authentication required."} */
+authenticatedConfigRouter.get(
+  '/dashboard-config',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userRole = req.user?.role || 'applicant';
+      const config = dashboardConfigService.getDashboardContext(userRole);
+
+      if (!config) {
+        return res.status(404).json({
+          success: false,
+          error: 'No dashboard configuration found for role',
+        });
+      }
+
+      return res.json(config);
+    } catch (error) {
+      logger.error('[API] Error fetching dashboard config:', { error });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch dashboard configuration',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Eligibility Operations","auth":"user","description":"Returns a list of eligibility operations records in the Other domain. Requires authentication."} */
+authenticatedConfigRouter.get(
+  '/dashboard-config/eligibility-operations',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const operations = dashboardConfigService.getEligibilityOperationTypes();
+      return res.json({ operations });
+    } catch (error) {
+      logger.error('[API] Error fetching eligibility operation types:', {
+        error,
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch eligibility operation types',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Role Access","auth":"user","description":"Returns a list of role access records in the Other domain. Requires authentication."} */
+authenticatedConfigRouter.get(
+  '/role-access',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      const roleKey = user?.role || 'applicant';
+
+      const roleAccess =
+        roleProgramAccessService.getProgramAccessForRole(roleKey);
+
+      if (!roleAccess) {
+        return res.status(404).json({
+          success: false,
+          error: 'Role access configuration not found',
+        });
+      }
+
+      return res.json(roleAccess);
+    } catch (error) {
+      logger.error('[API] Error fetching role access:', { error });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch role access configuration',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List All","auth":"role-restricted","description":"Returns a list of all records in the Other domain. Requires appropriate role."} */
+authenticatedConfigRouter.get(
+  '/role-access/all',
+  requireAuth,
+  requireRole('program_admin', 'platform_admin'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const allAccess = roleProgramAccessService.getAllMappings();
+      return res.json({ roles: allAccess, count: allAccess.length });
+    } catch (error) {
+      logger.error('[API] Error fetching all role access:', { error });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch all role access configurations',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Program","auth":"user","description":"Returns a single programs record by the provided identifier. Requires authentication."} */
+authenticatedConfigRouter.get(
+  '/role-access/programs/:role',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const roleKey = String(req.params.role || '').toLowerCase();
+      const programs = roleProgramAccessService.getAccessiblePrograms(roleKey);
+      return res.json({ role: roleKey, programs, count: programs.length });
+    } catch (error) {
+      logger.error('[API] Error fetching role programs:', { error });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch role programs' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Can Access","auth":"user","description":"Returns a list of can access records in the Other domain. Requires authentication."} */
+authenticatedConfigRouter.get(
+  '/role-access/can-access',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      const roleKey = String(req.query.role || user?.role || 'applicant');
+      const program = String(req.query.program || '').toUpperCase();
+      const accessLevel = String(req.query.accessLevel || 'view') as
+        'view' | 'process' | 'approve' | 'admin';
+
+      if (!program) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing required query parameter: program',
+        });
+      }
+
+      const canAccess = roleProgramAccessService.canAccessProgram(
+        roleKey,
+        program,
+        accessLevel,
+      );
+      return res.json({ role: roleKey, program, accessLevel, canAccess });
+    } catch (error) {
+      logger.error('[API] Error checking program access:', { error });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to check program access' });
+    }
+  }),
+);
+
+/**
+ * Normalizes a raw jurisdiction/state code value to the platform's uppercase
+ * jurisdictionCode convention.
+ *
+ * Two sources feed this function:
+ *  - `jurisdiction` pgEnum column values: lowercase ISO codes ('us', 'pa', 'phl'). After
+ *    ADR-088 the federal tier is 'us' — `.toUpperCase()` yields 'US' correctly.
+ *  - `tenants.jurisdiction_code` (varchar): the federal tenant row stores the legacy string
+ *    'federal' in this column (Task #9191 Phase 2; the column is a plain varchar, not the
+ *    pgEnum, so the ADR-088 migration did not change it). The special-case branch below
+ *    preserves correct 'federal' → 'US' resolution for all tenant-scoped reads until that
+ *    column is separately migrated to 'us'.
+ *
+ * WARNING: Do NOT remove the 'federal' branch without also migrating tenants.jurisdiction_code.
+ * Removing it silently breaks jurisdictionCode resolution for every federal-tenant request — the
+ * exact failure mode documented in .agents/memory/federal-tenant-jurisdiction-code.md.
+ */
+export function normalizeStateCode(
+  rawCode: string | null | undefined,
+): string | undefined {
+  if (!rawCode) return undefined;
+  if (rawCode.toLowerCase() === 'federal') return 'US';
+  return rawCode.toUpperCase();
+}
+
+/**
+ * Reverse of {@link normalizeStateCode}: converts the platform's uppercase ISO 3166 code
+ * ('US', 'PA') to the lowercase `jurisdiction` pgEnum value ('us', 'pa') needed for SQL
+ * enum casts and DB equality checks.
+ *
+ * After ADR-088 the pgEnum value for the federal tier is 'us' (not 'federal').
+ * The 'federal' input guard handles callers that receive the legacy
+ * tenants.jurisdiction_code varchar before it is normalized through normalizeStateCode.
+ */
+export function denormalizeJurisdictionCode(
+  code: string | null | undefined,
+): string | undefined {
+  if (!code) return undefined;
+  if (code.toLowerCase() === 'federal') return 'us';
+  return code.toLowerCase();
+}
+
+/** @apiDoc {"title":"Get Current Tenant","auth":"none","description":"Returns the active tenant identity and branding for the requesting hostname. No authentication required — used by TenantContext on every public page to resolve jurisdiction and apply branding."} */
+publicTenantCurrentRouter.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      // An entry tenant must be resolved from an authorized hostname. A
+      // jurisdiction or an unspecified hostname is not a tenant identity.
+      if (req.tenant) {
+        const { tenant: t, branding: b } = req.tenant;
+        const cfg = (t.config ?? {}) as Record<string, unknown>;
+        const rawStateCode =
+          t.jurisdictionCode ??
+          (cfg['jurisdictionCode'] as string | undefined);
+        const resolvedStateCode = normalizeStateCode(rawStateCode);
+        if (
+          !t.jurisdictionCode &&
+          !cfg['jurisdictionCode']
+        ) {
+          logger.warn(
+            '[API] Tenant jurisdiction missing from DB and configuration',
+            {
+              slug: t.slug,
+            },
+          );
+        }
+        return res.json({
+          tenant: {
+            id: t.id,
+            slug: t.slug,
+            name: t.name,
+            type: t.type,
+            contextResolved: true,
+            // An exact tenant-domain match under the restricted .gov namespace
+            // supports an official-domain claim. An active tenant alone does not.
+            governmentWebsiteVerified:
+              /\.gov$/i.test(req.hostname) &&
+              t.domain?.toLowerCase() === req.hostname.toLowerCase(),
+            config: {
+              jurisdictionCode: resolvedStateCode,
+              stateName: (cfg['stateName'] as string | undefined) ?? t.name,
+              agencyName: (cfg['agencyName'] as string | undefined) ?? t.name,
+              programs: (cfg['programs'] as string[] | undefined) ?? [],
+              features: (cfg['features'] as
+                Record<string, boolean> | undefined) ?? {},
+            },
+          },
+          branding: b
+            ? {
+                id: `branding-${t.slug}`,
+                tenantId: t.id,
+                primaryColor: b.primaryColor ?? '#1A5CEA',
+                secondaryColor: b.secondaryColor ?? '#17AB4D',
+              }
+            : null,
+        });
+      }
+
+      return res.status(404).json({
+        error: 'No tenant is configured for this entry',
+      });
+    } catch (error) {
+      logger.error('[API] Error fetching current tenant:', { error });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch tenant configuration',
+      });
+    }
+  }),
+);
+
+/**
+ * GET /api/tenants/active
+ *
+ * Production-ready endpoint for the jurisdiction impersonation picker.
+ * Returns active tenants joined with their state configuration.
+ *
+ * Access control: platform_admin only — checked against BOTH the effective
+ * role (req.user.role) AND the original role (req.user.originalRole) so the
+ * endpoint remains reachable when X-Impersonate-Role has downgraded the
+ * effective role. Actor authority (platform_admin) governs access, not the
+ * Subject role.
+ *
+ * The `id` field in each response row is `tenants.id` (the PostgreSQL UUID
+ * that the RLS middleware reads from X-Impersonate-Tenant). The JOIN logic
+ * lives in tenantService.getActiveTenantsWithStateConfig() — not here.
+ */
+/** @apiDoc {"title":"List Active","auth":"user","description":"Returns a list of active records in the Other domain. Requires authentication."} */
+tenantsRouter.get(
+  '/active',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const user = req.user as AuthUser;
+    if (
+      user.role !== 'platform_admin' &&
+      user.originalRole !== 'platform_admin'
+    ) {
+      return res.status(403).json({ error: 'platform_admin required' });
+    }
+    try {
+      const activeTenants =
+        await tenantService.getActiveTenantsWithStateConfig();
+      res.json(activeTenants);
+    } catch (error: unknown) {
+      logger.error('Failed to fetch active tenants for impersonation picker', {
+        error,
+      });
+      res
+        .status(500)
+        .json({ error: safeError(error, 'Failed to fetch active tenants') });
+    }
+  }),
+);

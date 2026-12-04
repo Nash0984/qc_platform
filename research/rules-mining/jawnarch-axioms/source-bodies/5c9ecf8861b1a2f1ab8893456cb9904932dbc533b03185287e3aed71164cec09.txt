@@ -1,0 +1,308 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { after, before, mock, test } from 'node:test';
+import type { NextFunction, Request, Response } from 'express';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+
+// startup-boundary-suite: disposable-postgresql
+type LocalCluster = {
+  root: string;
+  dataDirectory: string;
+  socketDirectory: string;
+  port: number;
+  pgCtl: string;
+};
+
+type JsonBody = { error?: string; message?: string };
+
+class TestResponse extends EventEmitter {
+  statusCode = 200;
+  body: JsonBody | undefined;
+
+  status(code: number): this {
+    this.statusCode = code;
+    return this;
+  }
+
+  json(body: JsonBody): this {
+    this.body = body;
+    return this;
+  }
+}
+
+const fixtureKeys = {
+  expired: 'integration-expired-key',
+  revoked: 'integration-revoked-key',
+  tenantA: 'integration-tenant-a-key',
+  tenantB: 'integration-tenant-b-key',
+} as const;
+
+let cluster: LocalCluster | undefined;
+let adminPool: pg.Pool | undefined;
+let runtimePool: pg.Pool | undefined;
+let apiKeyService: typeof import('../infrastructure/apiKey.service').apiKeyService;
+let requireApiKey: typeof import('./apiKeyAuth').requireApiKey;
+const authenticationErrors: unknown[] = [];
+
+function postgresBinary(name: string): string {
+  const binary = execFileSync('sh', ['-c', `command -v ${name}`], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  }).trim();
+  if (!binary) throw new Error(`PostgreSQL prerequisite unavailable: ${name}`);
+  return binary;
+}
+
+function run(command: string, args: readonly string[]): void {
+  execFileSync(command, [...args], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+async function availablePort(): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (!address || typeof address === 'string') {
+        server.close();
+        reject(new Error('Could not allocate a disposable PostgreSQL port.'));
+        return;
+      }
+      server.close((error) => (error ? reject(error) : resolve(address.port)));
+    });
+  });
+}
+
+function digest(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function requestFor(key: string, requestedTenant?: string): Request {
+  return {
+    headers: {
+      'x-api-key': key,
+      ...(requestedTenant ? { 'x-tenant-id': requestedTenant } : {}),
+    },
+  } as unknown as Request;
+}
+
+async function invoke(key: string, requestedTenant?: string) {
+  const request = requestFor(key, requestedTenant);
+  const response = new TestResponse();
+  let nextCalls = 0;
+  await requireApiKey('eligibility:read')(
+    request,
+    response as unknown as Response,
+    (() => {
+      nextCalls += 1;
+    }) as NextFunction,
+  );
+  return { request, response, nextCalls };
+}
+
+before(async () => {
+  const initdb = postgresBinary('initdb');
+  const pgCtl = postgresBinary('pg_ctl');
+  const root = mkdtempSync(join(tmpdir(), 'jawn-iee-key-auth-'));
+  const dataDirectory = join(root, 'data');
+  const socketDirectory = join(root, 'socket');
+  mkdirSync(socketDirectory);
+  const port = await availablePort();
+  cluster = { root, dataDirectory, socketDirectory, port, pgCtl };
+
+  run(initdb, ['-D', dataDirectory, '-A', 'trust', '--no-locale']);
+  run(pgCtl, [
+    '-D',
+    dataDirectory,
+    '-o',
+    `-k ${socketDirectory} -p ${port}`,
+    '-l',
+    join(root, 'postgres.log'),
+    '-w',
+    'start',
+  ]);
+
+  const adminUrl = `postgresql://${process.env.USER ?? 'runner'}@127.0.0.1:${port}/postgres`;
+  adminPool = new pg.Pool({ connectionString: adminUrl });
+  await adminPool.query(`
+    CREATE ROLE jawn_iee_migrations NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+    CREATE ROLE jawn_iee_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE;
+    CREATE SCHEMA jawn_iee AUTHORIZATION jawn_iee_migrations;
+    REVOKE ALL ON SCHEMA jawn_iee FROM PUBLIC;
+    GRANT USAGE ON SCHEMA jawn_iee TO jawn_iee_runtime;
+    CREATE TABLE jawn_iee.api_keys (
+      id varchar(64) PRIMARY KEY,
+      tenant_id varchar(64),
+      jurisdiction_id varchar(10),
+      user_id varchar(64),
+      name varchar(255) NOT NULL,
+      key_hash varchar(255) NOT NULL UNIQUE,
+      key_prefix varchar(20),
+      scopes jsonb DEFAULT '[]'::jsonb,
+      rate_limit integer DEFAULT 1000,
+      expires_at timestamp,
+      last_used_at timestamp,
+      is_active boolean DEFAULT true,
+      status varchar(20) DEFAULT 'active',
+      created_by varchar(64),
+      request_count integer DEFAULT 0,
+      revoked_at timestamp,
+      revoked_by varchar(64),
+      dsa_id integer,
+      created_at timestamp DEFAULT now(),
+      updated_at timestamp DEFAULT now()
+    );
+    ALTER TABLE jawn_iee.api_keys OWNER TO jawn_iee_migrations;
+    ALTER TABLE jawn_iee.api_keys ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE jawn_iee.api_keys FORCE ROW LEVEL SECURITY;
+  `);
+
+  const baselinePath = fileURLToPath(
+    new URL('../../../migrations/0000_jawn_iee_baseline.sql', import.meta.url),
+  );
+  const baseline = readFileSync(baselinePath, 'utf8');
+  const migrationStart = baseline.indexOf(
+    '-- BEGIN FORMER MIGRATION 0035_restore_api_key_lookup_contract.sql',
+  );
+  const migrationEnd = baseline.indexOf(
+    '-- END FORMER MIGRATION 0035_restore_api_key_lookup_contract.sql',
+    migrationStart,
+  );
+  if (migrationStart < 0 || migrationEnd < 0) {
+    throw new Error(
+      'clean jawn_iee baseline is missing the API-key lookup contract',
+    );
+  }
+  // The baseline file is retained as immutable historical provenance.  The
+  // disposable current-identity rehearsal executes its former migration
+  // fragment against the canonical IEE schema.
+  await adminPool.query(
+    baseline
+      .slice(migrationStart, migrationEnd)
+      .replaceAll('jawn_api', 'jawn_iee'),
+  );
+  await adminPool.query(
+    `INSERT INTO jawn_iee.api_keys
+       (id, tenant_id, name, key_hash, scopes, expires_at, is_active, status, revoked_at)
+     VALUES
+       ('expired', 'tenant-a', 'expired', $1, '["eligibility:read"]', now() - interval '1 hour', true, 'active', NULL),
+       ('revoked', 'tenant-a', 'revoked', $2, '["eligibility:read"]', NULL, true, 'revoked', now()),
+       ('tenant-a', 'tenant-a', 'tenant-a', $3, '["eligibility:read"]', NULL, true, 'active', NULL),
+       ('tenant-b', 'tenant-b', 'tenant-b', $4, '["eligibility:read"]', NULL, true, 'active', NULL)`,
+    [
+      digest(fixtureKeys.expired),
+      digest(fixtureKeys.revoked),
+      digest(fixtureKeys.tenantA),
+      digest(fixtureKeys.tenantB),
+    ],
+  );
+
+  const runtimeUrl = new URL(adminUrl);
+  runtimeUrl.username = 'jawn_iee_runtime';
+  runtimePool = new pg.Pool({
+    connectionString: runtimeUrl.toString(),
+    options: '-c search_path=jawn_iee,pg_catalog',
+  });
+  const runtimeDb = drizzle(runtimePool);
+  const rlsDb = {
+    update: () => ({
+      set: () => ({
+        where: () => Promise.resolve(),
+      }),
+    }),
+  };
+
+  mock.module('../db', {
+    namedExports: {
+      db: runtimeDb,
+      acquireTenantRlsLease: async () => ({
+        rlsDb,
+        release: async () => undefined,
+      }),
+      tenantContextStore: {
+        run: (_context: unknown, callback: () => void) => callback(),
+        getStore: () => undefined,
+      },
+    },
+  });
+  mock.module('../shared/logger.service', {
+    namedExports: {
+      createLogger: () => ({
+        error: (...args: unknown[]) => authenticationErrors.push(args),
+        warn: () => undefined,
+        info: () => undefined,
+      }),
+    },
+  });
+
+  apiKeyService = (await import('../infrastructure/apiKey.service'))
+    .apiKeyService;
+  requireApiKey = (await import('./apiKeyAuth')).requireApiKey;
+});
+
+after(async () => {
+  await runtimePool?.end();
+  await adminPool?.end();
+  if (cluster) {
+    try {
+      run(cluster.pgCtl, [
+        '-D',
+        cluster.dataDirectory,
+        '-m',
+        'fast',
+        '-w',
+        'stop',
+      ]);
+    } finally {
+      rmSync(cluster.root, { recursive: true, force: true });
+    }
+  }
+});
+
+test('API-key lookup rejects missing, expired, and revoked keys and pins tenant to the key', async () => {
+  assert.equal(await apiKeyService.validateApiKey('missing-key'), null);
+
+  const invalid = await invoke('missing-key');
+  assert.equal(invalid.response.statusCode, 401);
+  assert.equal(invalid.response.body?.message, 'Invalid API key');
+  assert.equal(invalid.nextCalls, 0);
+
+  const expiredRecord = await apiKeyService.validateApiKey(fixtureKeys.expired);
+  assert.equal(expiredRecord?.id, 'expired');
+  const expired = await invoke(fixtureKeys.expired);
+  assert.equal(expired.response.statusCode, 403);
+  assert.equal(expired.response.body?.message, 'API key has expired');
+  assert.equal(expired.nextCalls, 0);
+
+  const revokedRecord = await apiKeyService.validateApiKey(fixtureKeys.revoked);
+  assert.equal(revokedRecord?.id, 'revoked');
+  const revoked = await invoke(fixtureKeys.revoked);
+  assert.equal(revoked.response.statusCode, 403);
+  assert.equal(revoked.response.body?.message, 'API key is revoked');
+  assert.equal(revoked.nextCalls, 0);
+
+  const callerSuppliedTenant = await invoke(fixtureKeys.tenantA, 'tenant-b');
+  assert.equal(callerSuppliedTenant.response.statusCode, 200);
+  assert.equal(callerSuppliedTenant.nextCalls, 1);
+  assert.equal(callerSuppliedTenant.request.apiKey?.id, 'tenant-a');
+  assert.equal(callerSuppliedTenant.request.apiTenantId, 'tenant-a');
+
+  const valid = await invoke(fixtureKeys.tenantB);
+  assert.equal(valid.response.statusCode, 200);
+  assert.equal(valid.nextCalls, 1);
+  assert.equal(valid.request.apiKey?.id, 'tenant-b');
+  assert.equal(valid.request.apiTenantId, 'tenant-b');
+
+  assert.deepEqual(authenticationErrors, []);
+});

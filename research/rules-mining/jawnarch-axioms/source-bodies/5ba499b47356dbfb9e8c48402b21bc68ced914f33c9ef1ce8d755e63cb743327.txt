@@ -1,0 +1,469 @@
+import crypto from 'crypto';
+import { db } from '../../api/db';
+import { jurisdictionProfiles } from '../auth/schema/platform.schema';
+import { jurisdictionOffices } from '../auth/schema/tenancy.schema';
+import { eq } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+
+/**
+ * Tenant-Aware Counties Service
+ * Provides database-driven county lookups by tenant/state
+ * Replaces hardcoded state-specific county arrays
+ */
+
+const FALLBACK_COUNTIES: Record<string, string[]> = {
+  MD: [
+    'Allegany',
+    'Anne Arundel',
+    'Baltimore City',
+    'Baltimore County',
+    'Calvert',
+    'Caroline',
+    'Carroll',
+    'Cecil',
+    'Charles',
+    'Dorchester',
+    'Frederick',
+    'Garrett',
+    'Harford',
+    'Howard',
+    'Kent',
+    'Montgomery',
+    "Prince George's",
+    "Queen Anne's",
+    'Somerset',
+    "St. Mary's",
+    'Talbot',
+    'Washington',
+    'Wicomico',
+    'Worcester',
+  ],
+  UT: [
+    'Beaver',
+    'Box Elder',
+    'Cache',
+    'Carbon',
+    'Daggett',
+    'Davis',
+    'Duchesne',
+    'Emery',
+    'Garfield',
+    'Grand',
+    'Iron',
+    'Juab',
+    'Kane',
+    'Millard',
+    'Morgan',
+    'Piute',
+    'Rich',
+    'Salt Lake',
+    'San Juan',
+    'Sanpete',
+    'Sevier',
+    'Summit',
+    'Tooele',
+    'Uintah',
+    'Utah',
+    'Wasatch',
+    'Washington',
+    'Wayne',
+    'Weber',
+  ],
+  IN: [
+    'Adams',
+    'Allen',
+    'Bartholomew',
+    'Benton',
+    'Blackford',
+    'Boone',
+    'Brown',
+    'Carroll',
+    'Cass',
+    'Clark',
+    'Clay',
+    'Clinton',
+    'Crawford',
+    'Daviess',
+    'Dearborn',
+    'Decatur',
+    'DeKalb',
+    'Delaware',
+    'Dubois',
+    'Elkhart',
+    'Fayette',
+    'Floyd',
+    'Fountain',
+    'Franklin',
+    'Fulton',
+    'Gibson',
+    'Grant',
+    'Greene',
+    'Hamilton',
+    'Hancock',
+    'Harrison',
+    'Hendricks',
+    'Henry',
+    'Howard',
+    'Huntington',
+    'Jackson',
+    'Jasper',
+    'Jay',
+    'Jefferson',
+    'Jennings',
+    'Johnson',
+    'Knox',
+    'Kosciusko',
+    'LaGrange',
+    'Lake',
+    'LaPorte',
+    'Lawrence',
+    'Madison',
+    'Marion',
+    'Marshall',
+    'Martin',
+    'Miami',
+    'Monroe',
+    'Montgomery',
+    'Morgan',
+    'Newton',
+    'Noble',
+    'Ohio',
+    'Orange',
+    'Owen',
+    'Parke',
+    'Perry',
+    'Pike',
+    'Porter',
+    'Posey',
+    'Pulaski',
+    'Putnam',
+    'Randolph',
+    'Ripley',
+    'Rush',
+    'St. Joseph',
+    'Scott',
+    'Shelby',
+    'Spencer',
+    'Starke',
+    'Steuben',
+    'Sullivan',
+    'Switzerland',
+    'Tippecanoe',
+    'Tipton',
+    'Union',
+    'Vanderburgh',
+    'Vermillion',
+    'Vigo',
+    'Wabash',
+    'Warren',
+    'Warrick',
+    'Washington',
+    'Wayne',
+    'Wells',
+    'White',
+    'Whitley',
+  ],
+  MI: [
+    'Alcona',
+    'Alger',
+    'Allegan',
+    'Alpena',
+    'Antrim',
+    'Arenac',
+    'Baraga',
+    'Barry',
+    'Bay',
+    'Benzie',
+    'Berrien',
+    'Branch',
+    'Calhoun',
+    'Cass',
+    'Charlevoix',
+    'Cheboygan',
+    'Chippewa',
+    'Clare',
+    'Clinton',
+    'Crawford',
+    'Delta',
+    'Dickinson',
+    'Eaton',
+    'Emmet',
+    'Genesee',
+    'Gladwin',
+    'Gogebic',
+    'Grand Traverse',
+    'Gratiot',
+    'Hillsdale',
+    'Houghton',
+    'Huron',
+    'Ingham',
+    'Ionia',
+    'Iosco',
+    'Iron',
+    'Isabella',
+    'Jackson',
+    'Kalamazoo',
+    'Kalkaska',
+    'Kent',
+    'Keweenaw',
+    'Lake',
+    'Lapeer',
+    'Leelanau',
+    'Lenawee',
+    'Livingston',
+    'Luce',
+    'Mackinac',
+    'Macomb',
+    'Manistee',
+    'Marquette',
+    'Mason',
+    'Mecosta',
+    'Menominee',
+    'Midland',
+    'Missaukee',
+    'Monroe',
+    'Montcalm',
+    'Montmorency',
+    'Muskegon',
+    'Newaygo',
+    'Oakland',
+    'Oceana',
+    'Ogemaw',
+    'Ontonagon',
+    'Osceola',
+    'Oscoda',
+    'Otsego',
+    'Ottawa',
+    'Presque Isle',
+    'Roscommon',
+    'Saginaw',
+    'St. Clair',
+    'St. Joseph',
+    'Sanilac',
+    'Schoolcraft',
+    'Shiawassee',
+    'Tuscola',
+    'Van Buren',
+    'Washtenaw',
+    'Wayne',
+    'Wexford',
+  ],
+  // Philadelphia is a consolidated city-county (single-county municipal
+  // tenant, jurisdiction_code='PHL'). It has exactly one "county" for the
+  // purposes of the county picker.
+  PHL: ['Philadelphia'],
+  // New York City is a municipal tenant (jurisdiction_code='NYC') spanning
+  // five boroughs, each coextensive with a New York county.
+  NYC: [
+    'Bronx',
+    'Kings (Brooklyn)',
+    'New York (Manhattan)',
+    'Queens',
+    'Richmond (Staten Island)',
+  ],
+};
+
+export interface CountyInfo {
+  name: string;
+  jurisdictionCode: string;
+  officeId?: string;
+  officeName?: string;
+}
+
+class TenantCountiesService {
+  /**
+   * Get counties for a state code
+   * Database-first with fallback to specification
+   */
+  async getCountiesByState(jurisdictionCode: string): Promise<string[]> {
+    const normalizedCode = jurisdictionCode.toUpperCase();
+
+    try {
+      const [stateConfig] = await db
+        .select()
+        .from(jurisdictionProfiles)
+        .where(eq(jurisdictionProfiles.jurisdictionCode, normalizedCode))
+        .limit(1);
+
+      if (
+        stateConfig?.counties &&
+        Array.isArray(stateConfig.counties) &&
+        stateConfig.counties.length > 0
+      ) {
+        logger.debug(
+          `[TenantCounties] Loaded ${stateConfig.counties.length} counties from database for ${normalizedCode}`,
+        );
+        return stateConfig.counties;
+      }
+    } catch (error) {
+      logger.warn('[TenantCounties] Database lookup failed, using fallback:', {
+        error: error instanceof Error ? error.message : String(error),
+        jurisdictionCode: normalizedCode,
+      });
+    }
+
+    const fallback = FALLBACK_COUNTIES[normalizedCode] || [];
+    logger.debug(
+      `[TenantCounties] Using ${fallback.length} fallback counties for ${normalizedCode}`,
+    );
+    return fallback;
+  }
+
+  /**
+   * Get counties for a tenant ID
+   */
+  async getCountiesByTenant(tenantId: string): Promise<string[]> {
+    try {
+      const [stateConfig] = await db
+        .select()
+        .from(jurisdictionProfiles)
+        .where(eq(jurisdictionProfiles.tenantId, tenantId))
+        .limit(1);
+
+      if (stateConfig?.jurisdictionCode) {
+        return this.getCountiesByState(stateConfig.jurisdictionCode);
+      }
+    } catch (error) {
+      logger.warn('[TenantCounties] Tenant lookup failed:', {
+        error: error instanceof Error ? error.message : String(error),
+        tenantId,
+      });
+    }
+
+    return [];
+  }
+
+  /**
+   * Get counties with office information
+   */
+  async getCountiesWithOffices(
+    jurisdictionCode: string,
+  ): Promise<CountyInfo[]> {
+    const counties = await this.getCountiesByState(jurisdictionCode);
+    const result: CountyInfo[] = [];
+
+    try {
+      const officeRecords = await db
+        .select()
+        .from(jurisdictionOffices)
+        .where(
+          eq(
+            jurisdictionOffices.jurisdictionCode,
+            jurisdictionCode.toUpperCase(),
+          ),
+        );
+
+      const officeMap = new Map<string, { id: string; name: string }>();
+      for (const office of officeRecords) {
+        if (office.countyCode) {
+          officeMap.set(office.countyCode.toLowerCase(), {
+            id: String(office.id),
+            name: office.officeName || office.countyCode,
+          });
+        }
+      }
+
+      for (const county of counties) {
+        const office = officeMap.get(county.toLowerCase());
+        result.push({
+          name: county,
+          jurisdictionCode: jurisdictionCode.toUpperCase(),
+          officeId: office?.id,
+          officeName: office?.name,
+        });
+      }
+    } catch (error) {
+      logger.warn('[TenantCounties] Office lookup failed:', {
+        error: error instanceof Error ? error.message : String(error),
+        jurisdictionCode,
+      });
+
+      for (const county of counties) {
+        result.push({
+          name: county,
+          jurisdictionCode: jurisdictionCode.toUpperCase(),
+        });
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Get random counties for sampling (for BAR stratification)
+   */
+  async getRandomCountiesForSampling(
+    jurisdictionCode: string,
+    count: number,
+  ): Promise<string[]> {
+    const allCounties = await this.getCountiesByState(jurisdictionCode);
+
+    if (allCounties.length <= count) {
+      return allCounties;
+    }
+
+    const shuffled = [...allCounties];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(0, i + 1);
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, count);
+  }
+
+  /**
+   * Check if a county exists in a state
+   */
+  async isValidCounty(
+    jurisdictionCode: string,
+    countyName: string,
+  ): Promise<boolean> {
+    const counties = await this.getCountiesByState(jurisdictionCode);
+    const normalized = countyName.toLowerCase().trim();
+    return counties.some((c) => c.toLowerCase().trim() === normalized);
+  }
+
+  async getSupportedStates(): Promise<string[]> {
+    try {
+      const configs = await db
+        .select({ jurisdictionCode: jurisdictionProfiles.jurisdictionCode })
+        .from(jurisdictionProfiles)
+        .where(eq(jurisdictionProfiles.isActive, true));
+
+      const states = configs
+        .map((c) => c.jurisdictionCode)
+        .filter((code): code is string => !!code);
+
+      if (states.length > 0) {
+        return states;
+      }
+    } catch (error) {
+      logger.warn(
+        '[TenantCounties] Failed to get supported states from database:',
+        {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+    }
+
+    return Object.keys(FALLBACK_COUNTIES);
+  }
+
+  async getStateConfigByTenant(tenantId: string) {
+    try {
+      const [config] = await db
+        .select()
+        .from(jurisdictionProfiles)
+        .where(eq(jurisdictionProfiles.tenantId, tenantId))
+        .limit(1);
+      return config ?? null;
+    } catch (error) {
+      logger.warn('[TenantCounties] getStateConfigByTenant failed', {
+        tenantId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }
+  }
+}
+
+export const tenantCountiesService = new TenantCountiesService();

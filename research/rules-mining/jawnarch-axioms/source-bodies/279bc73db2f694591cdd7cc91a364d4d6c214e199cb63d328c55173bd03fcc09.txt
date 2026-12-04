@@ -1,0 +1,18 @@
+/**
+ * seedFederalBenefitParams — stubbed no-op.
+ *
+ * Reference data previously emitted by this seed has been moved to
+ * migrations/20260722120000_seed_federal_benefit_params.sql.
+ * This function is retained as a no-op so that existing callers in
+ * seed-critical.ts and seed.ts continue to compile without modification.
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedFederalBenefitParams');
+
+export async function seedFederalBenefitParams(): Promise<void> {
+  logger.info(
+    '[seedFederalBenefitParams] no-op: data managed by migration 20260722120000',
+  );
+}

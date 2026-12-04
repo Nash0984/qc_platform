@@ -1,0 +1,188 @@
+/**
+ * NSLP application route — POST /api/applications/nslp
+ *
+ * Regulatory citations:
+ *   42 U.S.C. § 1758(b) — eligibility
+ *   42 U.S.C. § 1758(b)(3) — determination within 10 school days
+ *   7 CFR § 245.5 — non-discrimination
+ *   7 CFR § 245.6 — application requirements
+ *   7 CFR § 245.6(c)(3) — annual renewal requirement
+ */
+
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { validateBody } from '../../../middleware/validateBody';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { applicationSubmissionService } from '../../../../cases/applications/applicationSubmission.service';
+import { logger } from '../../../shared/logger.service';
+import { getSubmissionNextSteps } from './submissionNextSteps';
+import { tryAdapterSubmit } from '../../../utils/adapterSubmit';
+import { attestationSchema, maskPii } from './sharedApplicationSchemas';
+
+const router = Router({ mergeParams: true });
+
+// ── Schema ──────────────────────────────────────────────────────────────────
+
+const nslpApplicationSchema = z
+  .object({
+    program: z.literal('nslp'),
+    applicant: z
+      .object({
+        applicantFirstName: z.string().min(1),
+        applicantLastName: z.string().min(1),
+        rightsAcknowledged: z.literal(true),
+        penaltyWarningAcknowledged: z.literal(true),
+        signatureConsent: z.literal(true),
+      })
+      .passthrough()
+      .and(attestationSchema),
+    students: z.array(z.object({}).passthrough()).optional(),
+    householdMembers: z.array(z.object({}).passthrough()).optional(),
+    signature: z.object({}).passthrough().optional(),
+    submittedAt: z.string().optional(),
+    turnstileToken: z.string().optional(),
+  })
+  .passthrough();
+
+// ── Handler ─────────────────────────────────────────────────────────────────
+
+/** @apiDoc {"title":"Submit NSLP Application","auth":"none","description":"Submits an NSLP (National School Lunch Program) application for free or reduced-price school meals. 42 U.S.C. § 1758(b); 7 CFR § 245.6. Determination within 10 school days (42 U.S.C. § 1758(b)(3)).","requestShape":{"program":"required","applicant":"required","students":"optional","householdMembers":"optional","signature":"optional","submittedAt":"optional","turnstileToken":"optional"}} */
+router.post(
+  '/nslp',
+  validateBody(nslpApplicationSchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { applicant, students, householdMembers, uploadedDocumentIds } =
+        req.body;
+      const userId = req.user?.id || 'public_applicant';
+
+      // 42 CFR § 457.380 — attestation gate
+      const attestationResult = attestationSchema.safeParse(applicant);
+      if (!attestationResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Attestation required — 42 CFR § 457.380',
+          details: attestationResult.error.flatten(),
+        });
+      }
+
+      const maskedPayload = maskPii({ ...req.body });
+
+      auditLogService
+        .logSensitiveAccess(
+          userId,
+          'nslp_application',
+          'submit',
+          ['ssnLastFour', 'dateOfBirth', 'monthlyIncome'],
+          req,
+        )
+        .catch((err) => logger.error('[nslp] Audit log write failed', { err }));
+
+      const allMembers = [
+        ...(Array.isArray(householdMembers) ? householdMembers : []),
+      ] as Record<string, unknown>[];
+
+      const { household } =
+        await applicationSubmissionService.createHouseholdForMultiBenefit({
+          primaryUserId: userId,
+          address: 'Not provided',
+          householdSize: allMembers.length + 1,
+          totalMonthlyIncome: String(
+            applicant?.totalHouseholdMonthlyIncome || '0',
+          ),
+          totalAssets: '0',
+          head: {
+            firstName: applicant?.applicantFirstName || 'Applicant',
+            lastName: applicant?.applicantLastName || '',
+            dateOfBirth: null,
+            ssnLastFour: null,
+            citizenshipStatus: 'citizen',
+            hasDisability: false,
+            employmentStatus: null,
+          },
+          additionalMembers: allMembers.map((m) => ({
+            firstName: String(m.firstName || ''),
+            lastName: String(m.lastName || ''),
+            dateOfBirth: null,
+            ssnLastFour: null,
+            relationship: 'other',
+            citizenshipStatus: 'citizen',
+            hasDisability: false,
+          })),
+          primaryLanguageCode: null,
+        });
+
+      // Insert case row — program_code = 'NSLP'
+      const newCase =
+        await applicationSubmissionService.submitMultiBenefitProgram({
+          householdId: household.id,
+          tenantId: req.tenant?.tenant?.id ?? null,
+          programKey: 'nslp',
+          applicationData: maskedPayload,
+          uploadedBy: userId,
+          uploadedDocumentIds: Array.isArray(uploadedDocumentIds)
+            ? uploadedDocumentIds
+            : undefined,
+        });
+
+      const confirmationNumber = `NSLP-${newCase.id}-${Date.now().toString(36).toUpperCase()}`;
+
+      auditLogService
+        .log({
+          userId,
+          action: 'NSLP_APPLICATION_SUBMITTED',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId: household.id,
+            program: 'NSLP',
+            studentCount: Array.isArray(students) ? students.length : 0,
+          },
+        })
+        .catch((err) =>
+          logger.error('[nslp] Case audit log write failed', { err }),
+        );
+
+      logger.info('[nslp] Application submitted', {
+        caseId: newCase.id,
+        confirmationNumber,
+        tenantId: req.tenant?.tenant?.id,
+      });
+
+      const nslpNextSteps = await getSubmissionNextSteps(
+        'NSLP_SUBMISSION_NEXT_STEPS',
+        [
+          'Your NSLP income screening record has been saved for navigator support.',
+          "To receive school meals, you must submit an application directly to your child's school (7 CFR § 245.6).",
+          'Eligibility is determined within 10 school days of application receipt (42 U.S.C. § 1758(b)(3)).',
+          'This record must be renewed each school year (7 CFR § 245.6(c)(3)).',
+        ],
+      );
+
+      const nslpJurisdiction = req.tenant?.tenant?.jurisdictionCode || 'us';
+      const nslpDirect = await tryAdapterSubmit(
+        'NSLP',
+        nslpJurisdiction,
+        newCase.id,
+        maskedPayload as Record<string, unknown>,
+      );
+      return res.status(201).json({
+        success: true,
+        applicationId: String(newCase.id),
+        confirmationNumber,
+        nextSteps: [
+          ...nslpNextSteps,
+          `Your confirmation number is ${confirmationNumber} — retain this for your records.`,
+        ],
+        ...nslpDirect,
+      });
+    } catch (error) {
+      logger.error('[nslp] Error submitting NSLP application', { error });
+      next(error);
+    }
+  }),
+);
+
+export default router;

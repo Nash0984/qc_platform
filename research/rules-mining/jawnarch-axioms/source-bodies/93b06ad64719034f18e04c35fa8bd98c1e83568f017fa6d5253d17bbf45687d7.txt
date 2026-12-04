@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getPermissionsForRole, hasPermission } from './permissions';
+import { ROLE_INHERITANCE_PARENTS } from './schema/enums';
+
+test('security_admin remains domain-isolated from the jurisdiction admin chain', () => {
+  assert.deepEqual(ROLE_INHERITANCE_PARENTS.security_admin, []);
+  assert.equal(hasPermission('security_admin', 'cases:read'), false);
+  assert.equal(hasPermission('security_admin', 'admin:audit'), true);
+  assert.equal(
+    getPermissionsForRole('security_admin').includes('cases:read'),
+    false,
+  );
+});

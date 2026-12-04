@@ -1,0 +1,82 @@
+/**
+ * FNS SNAP E&T Activity Code Taxonomy
+ *
+ * Canonical typed const for the seven standard FNS SNAP Employment &
+ * Training (E&T) component codes as defined at 7 CFR 273.7(d)(1).
+ *
+ * These codes are the authoritative identifiers for ABAWD work-hour
+ * attribution in QC error-rate reporting (FNS-310) and partner activity
+ * submissions via the JAWN Partner API.
+ *
+ * Reference: 7 CFR 273.7 — Employment and Training programs
+ * FNS Handbook 501: SNAP Employment & Training Handbook
+ */
+
+export const FNS_ET_ACTIVITY_CODES = {
+  JSS: {
+    code: 'JSS',
+    label: 'Job Search and Job Search Training',
+    description:
+      'Supervised job search activities and training in job-search techniques, ' +
+      'including resume writing and interview skills.',
+    cfrCitation: '7 CFR 273.7(d)(1)(i)',
+  },
+  EDU: {
+    code: 'EDU',
+    label: 'Education',
+    description:
+      'Basic literacy, remedial education, English as a second language (ESL), ' +
+      'GED preparation, and other educational activities.',
+    cfrCitation: '7 CFR 273.7(d)(1)(ii)',
+  },
+  WEX: {
+    code: 'WEX',
+    label: 'Work Experience',
+    description:
+      'Unpaid work experience placements at public or private non-profit organizations ' +
+      'providing hands-on job skills.',
+    cfrCitation: '7 CFR 273.7(d)(1)(iii)',
+  },
+  OJT: {
+    code: 'OJT',
+    label: 'On-the-Job Training',
+    description:
+      'Training provided by an employer while the participant performs a job, ' +
+      'with the employer reimbursed for a portion of training costs.',
+    cfrCitation: '7 CFR 273.7(d)(1)(iv)',
+  },
+  VTR: {
+    code: 'VTR',
+    label: 'Vocational Training and Job Skills Training',
+    description:
+      'Occupational skills training directly related to employment, ' +
+      'including technical and vocational school programs.',
+    cfrCitation: '7 CFR 273.7(d)(1)(v)',
+  },
+  WKF: {
+    code: 'WKF',
+    label: 'Workfare',
+    description:
+      'Work assignments with public or private non-profit agencies in exchange ' +
+      'for SNAP benefits, calculated at the applicable minimum wage.',
+    cfrCitation: '7 CFR 273.7(d)(1)(vi)',
+  },
+  CSR: {
+    code: 'CSR',
+    label: 'Community Service',
+    description:
+      'Volunteer work at public or private non-profit community organizations ' +
+      'acceptable as an approved E&T component.',
+    cfrCitation: '7 CFR 273.7(d)(1)(vii)',
+  },
+} as const;
+
+export type FnsEtActivityCode = keyof typeof FNS_ET_ACTIVITY_CODES;
+
+export const FNS_ET_CODE_LIST: readonly FnsEtActivityCode[] = Object.keys(
+  FNS_ET_ACTIVITY_CODES,
+) as FnsEtActivityCode[];
+
+export function isFnsEtActivityCode(code: string): code is FnsEtActivityCode {
+  return Object.prototype.hasOwnProperty.call(FNS_ET_ACTIVITY_CODES, code);
+}

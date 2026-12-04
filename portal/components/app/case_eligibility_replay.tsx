@@ -16,22 +16,53 @@ import {Banner, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
 import {Input} from '@/components/ui/input';
+import {ProgramRuleFacts} from './program_rule_facts';
 
 interface RecordSummary {
   id: string;
   at: string;
   caseVersion: number;
-  eligible: boolean;
+  eligible: boolean | null;
   matchesReviewedInputs: boolean;
 }
 
 interface ReplayList {
   supported: boolean;
+  program: string;
+  usesSnapWorksheet: boolean;
+  ruleChecks?: SourceAxiomCheck[];
   version: number;
   inputs?: Record<string, unknown>;
   message?: string;
   verification?: {verifiedAt: string};
   records: RecordSummary[];
+}
+
+interface SourceAxiomCheck {
+  ruleId: string;
+  title: string;
+  program: string;
+  jurisdiction: string;
+  effective: {from: string; to?: string};
+  source: {
+    repository: string;
+    sourceId: string;
+    locator: string;
+    versionSha256: string;
+    sourceOccurrenceCount: number;
+  };
+  status:
+    | 'verified'
+    | 'facts_missing'
+    | 'solver_unavailable'
+    | 'engine_mismatch';
+  mappedFactUnits: Record<string, string>;
+  missingFacts?: string[];
+  result?: boolean;
+  evaluatorResult?: unknown;
+  solverResult?: unknown;
+  proof?: {ruleSetHash: string; scriptSha256: string; rulesUsed: string[]};
+  limitation: string;
 }
 
 interface Replay {
@@ -41,9 +72,15 @@ interface Replay {
     verification: {evidenceReference: string};
     calculationHash: string;
     calculation: {
+      kind?: 'program_rules';
+      program?: string;
       scope: {rulesInForceOn: string; jurisdiction?: string};
       inputs: Record<string, unknown>;
-      result: {elig: boolean; allot: number};
+      result: {
+        elig?: boolean;
+        allot?: number;
+        sourceAxioms?: SourceAxiomCheck[];
+      };
       evaluations: unknown[];
       proofs: unknown[];
       rules: {
@@ -52,6 +89,13 @@ interface Replay {
         jurisdiction: string;
         effective: unknown;
         source: unknown;
+        origin?: {
+          repository: string;
+          sourceId: string;
+          locator: string;
+          versionSha256: string;
+          sourceOccurrences?: unknown[];
+        };
       }[];
     };
   };
@@ -125,7 +169,7 @@ export function CaseEligibilityReplay({
     setVerified(false);
     try {
       await api('POST', `${root}/eligibility-verification`, {
-        version: caseVersion,
+        version: list.data?.version ?? caseVersion,
         evidenceReference: evidence.trim(),
       });
       setEvidence('');
@@ -144,7 +188,7 @@ export function CaseEligibilityReplay({
     return null;
   return (
     <Panel
-      title="SNAP eligibility calculation"
+      title={`${list.data?.program ?? 'Program'} QC rule review`}
       className="mb-4"
       hint="Advisory evidence for this QC review. It cannot change a household’s benefits or decide the case."
     >
@@ -152,18 +196,41 @@ export function CaseEligibilityReplay({
       {list.data?.supported && (
         <div className="space-y-3 text-sm">
           {list.data.message && <p>{list.data.message}</p>}
+          {!list.data.usesSnapWorksheet && (
+            <>
+              <p>
+                Each applicable rule is checked separately. These checks do not
+                calculate a combined eligibility decision or a SNAP allotment.
+              </p>
+              {editable && (
+                <ProgramRuleFacts
+                  caseId={caseId}
+                  version={list.data.version}
+                  inputs={(list.data.inputs ?? {}) as Record<string, {
+                    value: number | boolean | string; unit: string;
+                  }>}
+                  missing={(list.data.ruleChecks ?? []).flatMap(check => check.missingFacts ?? [])}
+                  onSaved={list.reload}
+                />
+              )}
+              <Detail label="Current program rule checks" value={list.data.ruleChecks ?? []} />
+              {!list.data.ruleChecks?.length && (
+                <p>No active boolean rules match this program, jurisdiction, and sample date.</p>
+              )}
+            </>
+          )}
           {editable && list.data.inputs && (
             <details className="space-y-2">
               <summary className="cursor-pointer font-medium">
                 Verify the current case inputs
               </summary>
               <p>
-                Compare the saved income, expenses, resources, and member facts
-                with the case evidence. Record where you verified them; do not
+                Compare the saved facts and their units with the case evidence
+                and the applicable rule source. Record where you verified them; do not
                 include personal numbers.
               </p>
               <Detail
-                label="Current inputs (amounts in cents)"
+                label="Current inputs and units"
                 value={list.data.inputs}
               />
               <Label htmlFor="eligibility-evidence-reference">
@@ -183,8 +250,7 @@ export function CaseEligibilityReplay({
                 disabled={
                   saving ||
                   evidence.trim().length < 5 ||
-                  list.loading ||
-                  list.data.version !== caseVersion
+                  list.loading
                 }
               >
                 I verified these inputs
@@ -218,8 +284,8 @@ export function CaseEligibilityReplay({
                 {list.data.records.map(r => (
                   <option key={r.id} value={r.id}>
                     {fmtDateTime(r.at)} · version {r.caseVersion} ·{' '}
-                    {r.eligible ? 'meets' : 'does not meet'} evaluated
-                    requirements
+                    {r.eligible === null ? 'individual rule checks' :
+                      r.eligible ? 'meets evaluated requirements' : 'does not meet evaluated requirements'}
                   </option>
                 ))}
               </select>
@@ -260,19 +326,21 @@ export function CaseEligibilityReplay({
                 <p>
                   Sample date {current.advice.calculation.scope.rulesInForceOn}{' '}
                   · Case version {current.advice.caseVersion} ·{' '}
-                  {current.advice.calculation.result.elig
+                  {current.advice.calculation.kind === 'program_rules'
+                    ? 'Individual program rule checks; no combined eligibility decision or benefit amount.'
+                    : <>{current.advice.calculation.result.elig
                     ? 'Meets'
                     : 'Does not meet'}{' '}
                   the evaluated requirements ·{' '}
-                  {money(current.advice.calculation.result.allot)} calculated
-                  allotment.
+                  {money(current.advice.calculation.result.allot!)} calculated
+                  allotment.</>}
                 </p>
                 <p>
                   Evidence reference:{' '}
                   {current.advice.verification.evidenceReference}
                 </p>
                 <Detail
-                  label="Verified inputs (amounts in cents)"
+                  label="Verified inputs and units"
                   value={current.advice.calculation.inputs}
                 />
                 <Detail
@@ -283,8 +351,91 @@ export function CaseEligibilityReplay({
                     jurisdiction: r.jurisdiction,
                     effective: r.effective,
                     source: r.source,
+                    origin: r.origin,
                   }))}
                 />
+                <section
+                  aria-labelledby="captured-axiom-checks-heading"
+                  className="space-y-2 rounded border p-3"
+                >
+                  <h3
+                    id="captured-axiom-checks-heading"
+                    className="font-semibold"
+                  >
+                    Captured source-rule checks
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    These rule checks do not decide a QC finding or change
+                    benefits. A verified predicate is not a complete
+                    program decision or proof of legal authority.
+                  </p>
+                  {current.advice.calculation.result.sourceAxioms?.length ? (
+                    <ul className="space-y-3">
+                      {current.advice.calculation.result.sourceAxioms.map(
+                        check => (
+                          <li
+                            key={`${check.ruleId}-${check.source.versionSha256}`}
+                            className="min-w-0 rounded border p-3"
+                          >
+                            <p className="break-words font-medium">
+                              {check.title} · {check.ruleId}
+                            </p>
+                            <p className="mt-1 text-xs">
+                              {check.program} · {check.jurisdiction} · in force{' '}
+                              {check.effective.from}
+                              {check.effective.to
+                                ? ` through ${check.effective.to}`
+                                : ''}
+                            </p>
+                            <p className="mt-1 text-xs">
+                              {check.status === 'verified'
+                                ? check.result
+                                  ? 'Z3 verified: predicate satisfied.'
+                                  : 'Z3 verified: predicate not satisfied.'
+                                : check.status === 'facts_missing'
+                                  ? 'Not evaluated: mapped facts are missing.'
+                                  : check.status === 'engine_mismatch'
+                                    ? 'Not verified: evaluator and Z3 disagree.'
+                                    : 'Not verified: evaluator or Z3 unavailable.'}
+                            </p>
+                            {check.missingFacts?.length ? (
+                              <p className="mt-1 break-words text-xs">
+                                Missing source facts:{' '}
+                                {check.missingFacts.join(', ')}
+                              </p>
+                            ) : null}
+                            {Object.keys(check.mappedFactUnits).length > 0 && (
+                              <p className="mt-1 break-words text-xs">
+                                Mapped units:{' '}
+                                {Object.entries(check.mappedFactUnits)
+                                  .map(([name, unit]) => `${name}: ${unit}`)
+                                  .join('; ')}
+                              </p>
+                            )}
+                            <p className="mt-1 break-all font-mono text-xs">
+                              Source version SHA-256:{' '}
+                              {check.source.versionSha256}
+                            </p>
+                            {check.proof && (
+                              <p className="mt-1 break-all font-mono text-xs">
+                                Solver script SHA-256:{' '}
+                                {check.proof.scriptSha256}
+                              </p>
+                            )}
+                            <p className="mt-2 text-xs text-muted-foreground">
+                              {check.limitation}
+                            </p>
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No active source predicates matched this case&apos;s
+                      program, jurisdiction, and date.
+                    </p>
+                  )}
+                </section>
                 <Detail
                   label="Arithmetic, rule steps, and solver checks"
                   value={{

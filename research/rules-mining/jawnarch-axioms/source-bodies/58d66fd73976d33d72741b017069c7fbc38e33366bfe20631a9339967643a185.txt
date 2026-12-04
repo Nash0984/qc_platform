@@ -1,0 +1,204 @@
+/**
+ * Jurisdiction Rules Config Service — T018 Mandate
+ * JAWN v10.6.0 Federal Standard
+ *
+ * Dynamic Z3 jurisdiction configuration loader.
+ * Before Z3 symbolic assertions execute, the solver must load:
+ *   - BBCE (Broad-Based Categorical Eligibility) flag + FPL multiplier
+ *   - SUA (Standard Utility Allowance) in cents
+ *   - TANF time limit months
+ *   - State FPL multipliers for SNAP/Medicaid
+ *
+ * Fail-closed: any DB error or missing jurisdiction configuration throws. A
+ * federal baseline is not a substitute for an explicitly selected jurisdiction.
+ *
+ * Wire into:
+ *   - caseAssertion.service.ts (before Z3 solver)
+ *   - snapBenefitConfig.service.ts
+ *   - tanfRulesEngine.service.ts
+ */
+
+import {db} from '../../../api/db';
+import {standardUtilityAllowances} from '../../../programs/snap/schema/programRules.schema';
+import {eq, and, lte, or, isNull, gte, desc} from 'drizzle-orm';
+import {logger} from '../../../api/shared/logger.service';
+import {getJurisdictionSnapOptions as getStateSnapOptions} from '../policyParams.service';
+import {getFederalSnapIncomeLimitPercent} from '@workspace/policy-parameters';
+
+export interface JurisdictionRulesConfig {
+  jurisdictionCode: string;
+  bbceEnabled: boolean;
+  bbceFplMultiplier: number;
+  snapGrossIncomeFplPct: number;
+  suaHeatingCoolingCents: number;
+  suaLimitedUtilityCents: number;
+  suaTelephoneCents: number;
+  source: 'db';
+}
+
+export class JurisdictionRulesConfigUnavailableError extends Error {
+  readonly jurisdictionCode: string;
+  readonly reason: 'database_unavailable' | 'not_configured';
+
+  constructor(
+    jurisdictionCode: string,
+    reason: 'database_unavailable' | 'not_configured',
+    cause?: unknown,
+  ) {
+    super(
+      reason === 'database_unavailable'
+        ? `Jurisdiction policy configuration is unavailable for "${jurisdictionCode}".`
+        : `Jurisdiction policy configuration is not configured for "${jurisdictionCode}".`,
+      cause === undefined ? undefined : {cause},
+    );
+    this.name = 'JurisdictionRulesConfigUnavailableError';
+    this.jurisdictionCode = jurisdictionCode;
+    this.reason = reason;
+  }
+}
+
+/**
+ * Primary export — `getJurisdictionRulesConfig(jurisdictionCode)`.
+ * Used by caseAssertion.service.ts, snapBenefitConfig.service.ts,
+ * and tanfRulesEngine.service.ts before Z3 solver executes.
+ */
+export async function getJurisdictionRulesConfig(
+  jurisdictionCode: string,
+): Promise<JurisdictionRulesConfig> {
+  const key = jurisdictionCode.toUpperCase();
+
+  try {
+    return await loadFromDb(key);
+  } catch (err) {
+    if (err instanceof JurisdictionRulesConfigUnavailableError) throw err;
+
+    logger.error(
+      '[JurisdictionRulesConfig] DB lookup failed — refusing federal fallback',
+      {
+        jurisdictionCode: key,
+        error: (err as Error).message,
+      },
+    );
+    throw new JurisdictionRulesConfigUnavailableError(
+      key,
+      'database_unavailable',
+      err,
+    );
+  }
+}
+
+async function loadFromDb(
+  jurisdictionCode: string,
+): Promise<JurisdictionRulesConfig> {
+  const tenantIdLike = jurisdictionCode.toLowerCase();
+
+  const [suaRows, snapOptions] = await Promise.all([
+    // Order by effectiveDate DESC so that .find() always picks the newest-effective
+    // row for a given allowanceType. Without this, multiple active FY rows for the
+    // same tenant+type (e.g. FY2025 and FY2026) produce nondeterministic selection.
+    // 7 CFR 273.9(d)(6)(iii) — annual SUA updates effective Oct 1 each FY.
+    db
+      .select()
+      .from(standardUtilityAllowances)
+      .where(
+        and(
+          eq(standardUtilityAllowances.tenantId, tenantIdLike),
+          eq(standardUtilityAllowances.isActive, true),
+          lte(
+            standardUtilityAllowances.effectiveDate,
+            new Date().toISOString().slice(0, 10),
+          ),
+          or(
+            isNull(standardUtilityAllowances.endDate),
+            gte(
+              standardUtilityAllowances.endDate,
+              new Date().toISOString().slice(0, 10),
+            ),
+          ),
+        ),
+      )
+      .orderBy(desc(standardUtilityAllowances.effectiveDate))
+      .limit(20),
+
+    getStateSnapOptions(jurisdictionCode),
+  ]);
+
+  // getSua returns the amountCents for the newest-effective row matching the given
+  // allowanceType.  suaRows is already ordered by effectiveDate DESC from the DB
+  // query, but we sort here as well for defense-in-depth against partial-mock or
+  // upstream ordering drift.  7 CFR 273.9(d)(6)(iii) — annual SUA effective Oct 1.
+  const getSua = (type: string): number => {
+    const matchingRows = suaRows
+      .filter(r => r.allowanceType === type)
+      .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate));
+    return matchingRows[0]?.amountCents ?? 0;
+  };
+
+  if (snapOptions === null) {
+    throw new JurisdictionRulesConfigUnavailableError(
+      jurisdictionCode,
+      'not_configured',
+    );
+  }
+
+  const heatingCooling =
+    getSua('HEATING_COOLING') ||
+    getSua('SUA') ||
+    snapOptions.heatingCoolingCents;
+  const limitedUtility =
+    getSua('LIMITED_UTILITY') || getSua('LUA') || snapOptions.suaCents;
+  const telephone =
+    getSua('TELEPHONE') || getSua('TELEPHONE_ONLY') || snapOptions.phoneCents;
+
+  const bbceEnabled = snapOptions.hasBbce;
+  const bbceFplMultiplier = snapOptions.bbceGrossLimitPct / 100;
+  const snapGrossIncomeFplPct = bbceEnabled
+    ? bbceFplMultiplier
+    : getFederalSnapIncomeLimitPercent(
+        'gross',
+        'US',
+        new Date().toISOString().slice(0, 10),
+      ) / 100;
+  if (
+    !Number.isFinite(heatingCooling) ||
+    !Number.isFinite(limitedUtility) ||
+    !Number.isFinite(telephone) ||
+    !Number.isFinite(bbceFplMultiplier) ||
+    !Number.isFinite(snapGrossIncomeFplPct) ||
+    heatingCooling < 0 ||
+    limitedUtility < 0 ||
+    telephone < 0 ||
+    snapGrossIncomeFplPct <= 0 ||
+    (bbceEnabled && bbceFplMultiplier <= 0)
+  ) {
+    throw new JurisdictionRulesConfigUnavailableError(
+      jurisdictionCode,
+      'not_configured',
+    );
+  }
+
+  const config: JurisdictionRulesConfig = {
+    jurisdictionCode,
+    bbceEnabled,
+    bbceFplMultiplier,
+    snapGrossIncomeFplPct,
+    suaHeatingCoolingCents: heatingCooling,
+    suaLimitedUtilityCents: limitedUtility,
+    suaTelephoneCents: telephone,
+    source: 'db',
+  };
+
+  logger.info('[JurisdictionRulesConfig] Loaded', {
+    jurisdictionCode,
+    source: config.source,
+    bbceEnabled,
+    bbceFplMultiplier,
+    suaHC: heatingCooling,
+    snapOptionsSource:
+      snapOptions !== null
+        ? 'state_snap_options'
+        : 'categoricalEligibilityRules',
+  });
+
+  return config;
+}

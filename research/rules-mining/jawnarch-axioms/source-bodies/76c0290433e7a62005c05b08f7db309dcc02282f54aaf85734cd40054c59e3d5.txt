@@ -1,0 +1,114 @@
+-- Explicit least-privilege runtime contract for human authentication.
+-- Schema creation and destructive authority remain migration-owned.
+SET search_path TO jawn_iee, pg_catalog;
+
+DO $$
+DECLARE
+  relation_name text;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jawn_iee_runtime') THEN
+    RAISE EXCEPTION 'Required runtime role jawn_iee_runtime is missing';
+  END IF;
+
+  FOREACH relation_name IN ARRAY ARRAY[
+    'users',
+    'sessions',
+    'webauthn_credentials',
+    'jawn_qc_assignments',
+    'jawn_qc_identity_lifecycle_audit',
+    'authority_appointments',
+    'authority_lifecycle_events',
+    'audit_logs'
+  ] LOOP
+    IF to_regclass(format('jawn_iee.%I', relation_name)) IS NULL THEN
+      RAISE EXCEPTION
+        'Required jawn_iee authentication relation is missing: %',
+        relation_name;
+    END IF;
+  END LOOP;
+END
+$$;
+
+-- Authentication must resolve an identity before tenant context exists. The
+-- product startup identity is therefore the RLS boundary for central users.
+ALTER TABLE jawn_iee.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jawn_iee.users FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS jawn_api_direct_tenant_access ON jawn_iee.users;
+DROP POLICY IF EXISTS jawn_iee_product_context_guard ON jawn_iee.users;
+DROP POLICY IF EXISTS jawn_iee_identity_product_access ON jawn_iee.users;
+CREATE POLICY jawn_iee_identity_product_access
+  ON jawn_iee.users
+  FOR ALL
+  TO jawn_iee_runtime
+  USING (current_setting('app.product_id', true) = 'jawn_iee')
+  WITH CHECK (current_setting('app.product_id', true) = 'jawn_iee');
+
+-- QC authority is product-local and never inferred from users.role.
+ALTER TABLE jawn_iee.jawn_qc_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jawn_iee.jawn_qc_assignments FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS jawn_qc_assignments_product_access
+  ON jawn_iee.jawn_qc_assignments;
+DROP POLICY IF EXISTS jawn_iee_product_context_guard
+  ON jawn_iee.jawn_qc_assignments;
+DROP POLICY IF EXISTS jawn_iee_qc_assignment_product_access
+  ON jawn_iee.jawn_qc_assignments;
+CREATE POLICY jawn_iee_qc_assignment_product_access
+  ON jawn_iee.jawn_qc_assignments
+  FOR ALL
+  TO jawn_iee_runtime
+  USING (current_setting('app.product_id', true) = 'jawn_iee')
+  WITH CHECK (current_setting('app.product_id', true) = 'jawn_iee');
+
+-- Lifecycle evidence is append-only for the runtime.
+ALTER TABLE jawn_iee.jawn_qc_identity_lifecycle_audit
+  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jawn_iee.jawn_qc_identity_lifecycle_audit
+  FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS jawn_qc_lifecycle_audit_insert
+  ON jawn_iee.jawn_qc_identity_lifecycle_audit;
+DROP POLICY IF EXISTS jawn_qc_lifecycle_audit_read
+  ON jawn_iee.jawn_qc_identity_lifecycle_audit;
+DROP POLICY IF EXISTS jawn_iee_qc_lifecycle_audit_insert
+  ON jawn_iee.jawn_qc_identity_lifecycle_audit;
+DROP POLICY IF EXISTS jawn_iee_qc_lifecycle_audit_read
+  ON jawn_iee.jawn_qc_identity_lifecycle_audit;
+CREATE POLICY jawn_iee_qc_lifecycle_audit_insert
+  ON jawn_iee.jawn_qc_identity_lifecycle_audit
+  FOR INSERT
+  TO jawn_iee_runtime
+  WITH CHECK (current_setting('app.product_id', true) = 'jawn_iee');
+CREATE POLICY jawn_iee_qc_lifecycle_audit_read
+  ON jawn_iee.jawn_qc_identity_lifecycle_audit
+  FOR SELECT
+  TO jawn_iee_runtime
+  USING (current_setting('app.product_id', true) = 'jawn_iee');
+
+-- Reconcile exact operations instead of restoring the former blanket schema
+-- grant. DELETE/TRUNCATE and all DDL remain unavailable unless listed below.
+REVOKE ALL ON TABLE
+  jawn_iee.users,
+  jawn_iee.sessions,
+  jawn_iee.webauthn_credentials,
+  jawn_iee.jawn_qc_assignments,
+  jawn_iee.jawn_qc_identity_lifecycle_audit,
+  jawn_iee.authority_appointments,
+  jawn_iee.authority_lifecycle_events,
+  jawn_iee.audit_logs
+  FROM jawn_iee_runtime;
+
+GRANT SELECT, INSERT, UPDATE ON TABLE
+  jawn_iee.users,
+  jawn_iee.webauthn_credentials,
+  jawn_iee.jawn_qc_assignments,
+  jawn_iee.authority_appointments
+  TO jawn_iee_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  jawn_iee.sessions
+  TO jawn_iee_runtime;
+GRANT SELECT, INSERT ON TABLE
+  jawn_iee.jawn_qc_identity_lifecycle_audit
+  TO jawn_iee_runtime;
+GRANT INSERT ON TABLE
+  jawn_iee.authority_lifecycle_events,
+  jawn_iee.audit_logs
+  TO jawn_iee_runtime;

@@ -1,0 +1,110 @@
+/**
+ * BC-01 CaseManagement — Household Service
+ *
+ * Domain boundary for all household and household-member database operations.
+ * Route handlers delegate to this service instead of calling db directly.
+ *
+ * HIPAA § 164.312(b): All access logged by callers via auditLogService.
+ */
+import { db, tenantContextStore } from '../../api/db';
+import { households, householdMembers } from '../determinations/schema/household.schema';
+import { eq } from 'drizzle-orm';
+
+export type HouseholdMemberInsert = typeof householdMembers.$inferInsert;
+export type Household = typeof households.$inferSelect;
+export type HouseholdMember = typeof householdMembers.$inferSelect;
+
+function requireTenantRlsDb() {
+  const rlsDb = tenantContextStore.getStore()?.rlsDb;
+  if (!rlsDb) {
+    throw new Error('Access denied - tenant RLS context is required');
+  }
+  return rlsDb;
+}
+
+class HouseholdService {
+  async getByUserForRequestTenant(userId: string): Promise<Household[]> {
+    return requireTenantRlsDb()
+      .select()
+      .from(households)
+      .where(eq(households.primaryUserId, userId));
+  }
+
+  async getByIdForRequestTenant(
+    householdId: number,
+  ): Promise<Household | undefined> {
+    const [row] = await requireTenantRlsDb()
+      .select()
+      .from(households)
+      .where(eq(households.id, householdId))
+      .limit(1);
+    return row;
+  }
+
+  async getMembersByHouseholdForRequestTenant(
+    householdId: number,
+  ): Promise<HouseholdMember[]> {
+    return requireTenantRlsDb()
+      .select()
+      .from(householdMembers)
+      .where(eq(householdMembers.householdProfileId, householdId));
+  }
+
+  async getByUser(userId: string): Promise<Household[]> {
+    return db
+      .select()
+      .from(households)
+      .where(eq(households.primaryUserId, userId));
+  }
+
+  async getById(householdId: number): Promise<Household | undefined> {
+    const [row] = await db
+      .select()
+      .from(households)
+      .where(eq(households.id, householdId));
+    return row;
+  }
+
+  async create(data: {
+    primaryUserId: string;
+    address?: unknown;
+    householdSize?: number;
+    totalMonthlyIncome?: string | number;
+    totalAssets?: string | number;
+  }): Promise<Household> {
+    const [row] = await db
+      .insert(households)
+      .values({
+        primaryUserId: data.primaryUserId,
+        address: data.address as (typeof households.$inferInsert)['address'],
+        householdSize: data.householdSize ?? 1,
+        totalMonthlyIncome: parseInt(String(data.totalMonthlyIncome ?? 0)) || 0,
+        totalAssets: parseInt(String(data.totalAssets ?? 0)) || 0,
+      })
+      .returning();
+    return row;
+  }
+
+  async getMembersByHousehold(householdId: number): Promise<HouseholdMember[]> {
+    return db
+      .select()
+      .from(householdMembers)
+      .where(eq(householdMembers.householdProfileId, householdId));
+  }
+
+  async addMember(
+    householdId: number,
+    memberData: Omit<HouseholdMemberInsert, 'householdProfileId'>,
+  ): Promise<HouseholdMember> {
+    const [row] = await db
+      .insert(householdMembers)
+      .values({
+        ...memberData,
+        householdProfileId: householdId,
+      })
+      .returning();
+    return row;
+  }
+}
+
+export const householdService = new HouseholdService();

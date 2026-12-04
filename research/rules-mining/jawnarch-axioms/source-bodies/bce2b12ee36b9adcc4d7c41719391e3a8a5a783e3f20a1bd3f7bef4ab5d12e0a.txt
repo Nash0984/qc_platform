@@ -1,0 +1,164 @@
+import { Request, Response, NextFunction } from 'express';
+import { v4 as uuidv4 } from 'uuid';
+import { logger } from '../shared/logger.service';
+import { asRecord } from '../utils/typeUtils';
+
+const SAFE_500_MESSAGE = 'An internal server error occurred.';
+
+// Patterns that indicate internal implementation details must not reach clients.
+// Groups:
+//   1. Drizzle ORM / PostgreSQL error disclosure (DAST-005)
+//   2. Node.js filesystem errors — ENOENT/EACCES messages include the full
+//      internal file path (e.g. "ENOENT: no such file or directory, open
+//      '/home/runner/workspace/api/...'"). Leaking these paths enables
+//      directory enumeration and reveals the server's filesystem layout.
+//   3. Module resolution errors — "Cannot find module '...'" leaks paths too.
+const INTERNAL_DETAIL_PATTERNS: ReadonlyArray<(msg: string) => boolean> = [
+  // Drizzle / PostgreSQL
+  (m) => m.startsWith('Failed query:'),
+  (m) => m.startsWith('select '),
+  (m) => m.startsWith('insert '),
+  (m) => m.startsWith('update '),
+  (m) => m.startsWith('delete '),
+  (m) => m.includes('from "'),
+  (m) => m.includes('pg_query'),
+  (m) => m.includes('syntax error at'),
+  (m) => m.includes('relation "'),
+  // Node.js filesystem errors
+  (m) => /^ENOENT:|^EACCES:|^EPERM:|^EISDIR:|^ENOTDIR:/.test(m),
+  (m) => m.includes('no such file or directory'),
+  (m) => m.includes('permission denied'),
+  // Module resolution
+  (m) => m.startsWith('Cannot find module'),
+  (m) => m.startsWith('Cannot find package'),
+];
+
+function sanitizeErrorMessage(err: unknown): string {
+  const raw =
+    err instanceof Error ? err.message : 'An unexpected error occurred';
+  if (INTERNAL_DETAIL_PATTERNS.some((test) => test(raw))) {
+    return SAFE_500_MESSAGE;
+  }
+  return raw;
+}
+
+function errorChain(err: unknown): unknown[] {
+  const chain: unknown[] = [];
+  let current = err;
+  while (current !== undefined && current !== null && chain.length < 4) {
+    if (chain.includes(current)) break;
+    chain.push(current);
+    current = asRecord(current)?.cause;
+  }
+  return chain;
+}
+
+function classifyError(err: unknown): string {
+  const message = errorChain(err)
+    .filter((item): item is Error => item instanceof Error)
+    .map((item) => item.message.toLowerCase())
+    .join(' ');
+  if (/database|postgres|sql|drizzle|failed query|relation "/.test(message)) {
+    return 'database';
+  }
+  if (/redis|rate.?limit/.test(message)) return 'rate_limit_store';
+  if (/session|cookie store/.test(message)) return 'session_store';
+  if (/turnstile|captcha/.test(message)) return 'turnstile';
+  if (/cors|origin not allowed/.test(message)) return 'cors_origin';
+  return 'unclassified';
+}
+
+function safeStackFrames(err: unknown): string[] {
+  if (!(err instanceof Error) || !err.stack) return [];
+  return err.stack
+    .split('\n')
+    .slice(1, 7)
+    .flatMap((line) => {
+      const frame = line.trim().match(
+        /^at (?:(.*?) \()?((?:file:\/\/)?[^\s()]+):(\d+):(\d+)\)?$/,
+      );
+      if (!frame) return [];
+      const location = frame[2]
+        .replace(/\\/g, '/')
+        .split('/')
+        .slice(-3)
+        .join('/');
+      const functionName = (frame[1] ?? '').replace(
+        /[^A-Za-z0-9_.$<>: -]/g,
+        '',
+      );
+      return [
+        `${functionName ? `${functionName} ` : ''}${location}:${frame[3]}:${frame[4]}`,
+      ];
+    });
+}
+
+export function globalErrorHandler(
+  err: unknown,
+  req: Request,
+  res: Response,
+  _next: NextFunction,
+): void {
+  const error = sanitizeErrorMessage(err);
+  const code = (asRecord(err)?.code as string) || 'INTERNAL_SERVER_ERROR';
+  const traceId = (asRecord(req)?.traceId as string) || uuidv4();
+  const rawStatus = asRecord(err)?.status;
+  const status =
+    typeof rawStatus === 'number' &&
+    Number.isInteger(rawStatus) &&
+    rawStatus >= 400 &&
+    rawStatus <= 599
+      ? rawStatus
+      : 500;
+
+  const rawCode = asRecord(err)?.code;
+  const safeCode =
+    typeof rawCode === 'string' && /^[A-Z0-9_]{1,64}$/.test(rawCode)
+      ? rawCode
+      : undefined;
+  const rawName = err instanceof Error ? err.name : 'NonErrorThrown';
+  const errorType = /^[A-Za-z][A-Za-z0-9_$]{0,63}$/.test(rawName)
+    ? rawName
+    : 'Error';
+  const causeTypes = errorChain(err).map((cause) => {
+    const name = cause instanceof Error ? cause.name : 'NonErrorThrown';
+    return /^[A-Za-z][A-Za-z0-9_$]{0,63}$/.test(name) ? name : 'Error';
+  });
+  const causeCodes = errorChain(err)
+    .map((cause) => asRecord(cause)?.code)
+    .filter(
+      (value): value is string =>
+        typeof value === 'string' && /^[A-Z0-9_]{1,64}$/.test(value),
+    );
+  const safeTraceId = /^[A-Fa-f0-9-]{16,64}$/.test(traceId)
+    ? traceId
+    : undefined;
+  const routeGroup =
+    req.path
+      .split('/')
+      .filter(Boolean)
+      .slice(0, 2)
+      .join('/') || '(unmatched)';
+
+  const errorContext = {
+    service: 'globalErrorHandler',
+    action: 'unhandledRequest',
+    traceId: safeTraceId,
+    method: req.method,
+    routeGroup: `/${routeGroup}`,
+    status,
+    errorCode: safeCode,
+    errorType,
+    causeTypes,
+    causeCodes,
+    errorCategory: classifyError(err),
+    stackFrames: safeStackFrames(err),
+  };
+  if (status >= 500) {
+    logger.error('Unhandled API request error', errorContext);
+  } else {
+    logger.warn('Rejected API request', errorContext);
+  }
+
+  res.status(status).json({ error, code, traceId });
+}

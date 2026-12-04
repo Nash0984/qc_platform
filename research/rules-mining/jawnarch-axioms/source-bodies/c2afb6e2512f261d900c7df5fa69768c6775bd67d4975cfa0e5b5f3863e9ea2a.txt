@@ -1,0 +1,61 @@
+/**
+ * Case Submission Failures — eligibility worker queue banner endpoint
+ *
+ * GET /api/eligibility-worker/submission-failures[?caseId=<id>]
+ *   Returns the count and caseIds of cases in the current tenant that have
+ *   permanently failed direct submissions to the state E&E system.
+ *   Covers both data paths:
+ *     1. directSubmissionQueue.status = 'permanently_failed'
+ *        (written by directSubmissionRetry.handler via the queue table)
+ *     2. cases.applicationData->'directSubmission'->>'permanentlyFailed' = 'true'
+ *        (written by adapterSubmitRetry.handler directly into the JSONB column)
+ *   When ?caseId=<id> is supplied the result is filtered to that single case
+ *   (used by CaseDetail.tsx to check per-case failure status).
+ *
+ * Auth: any authenticated eligibility-worker-level user (requireAuth applied in group).
+ */
+
+import { Router } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { getDb } from '../infrastructure/database';
+import { sql } from 'drizzle-orm';
+
+const router = Router();
+
+router.get(
+  '/submission-failures',
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+
+    const rawCaseId = req.query['caseId'];
+    const filterCaseId =
+      rawCaseId !== undefined && !Array.isArray(rawCaseId) && rawCaseId !== ''
+        ? parseInt(rawCaseId as string, 10)
+        : null;
+
+    const caseIdClause =
+      filterCaseId !== null && !isNaN(filterCaseId)
+        ? sql` AND case_id = ${filterCaseId}`
+        : sql``;
+
+    const rows = await db.execute<{ case_id: number }>(sql`
+      SELECT DISTINCT case_id
+      FROM (
+        SELECT case_id
+        FROM direct_submission_queue
+        WHERE status = 'permanently_failed'
+        UNION
+        SELECT id AS case_id
+        FROM cases
+        WHERE application_data->'directSubmission'->>'permanentlyFailed' = 'true'
+      ) AS combined_failures
+      WHERE 1 = 1${caseIdClause}
+    `);
+
+    const caseIds = rows.rows.map((r) => r.case_id);
+
+    res.json({ count: caseIds.length, caseIds });
+  }),
+);
+
+export default router;

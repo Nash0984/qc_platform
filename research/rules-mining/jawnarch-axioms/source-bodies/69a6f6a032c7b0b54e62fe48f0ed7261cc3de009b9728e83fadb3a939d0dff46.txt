@@ -1,0 +1,204 @@
+import fs from 'fs/promises';
+import fsSync from 'fs';
+import os from 'os';
+import path from 'path';
+import { getEnv } from './envConfig.service';
+
+export type ProductStorageArea =
+  'uploads' | 'notices' | 'print-spool' | 'exports' | 'temp';
+
+export class ProductStorageConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProductStorageConfigurationError';
+  }
+}
+
+export interface ProductStorageProvider {
+  getRoot(area: ProductStorageArea): string;
+  getPath(area: ProductStorageArea, relativePath: string): string;
+  resolve(area: ProductStorageArea, storedPath: string): string;
+  write(
+    area: ProductStorageArea,
+    relativePath: string,
+    data: Uint8Array | string,
+  ): Promise<string>;
+  read(area: ProductStorageArea, storedPath: string): Promise<Buffer>;
+  delete(area: ProductStorageArea, storedPath: string): Promise<void>;
+  isAllowedPath(area: ProductStorageArea, storedPath: string): boolean;
+}
+
+const DEFAULT_PRODUCT_STORAGE_ROOT = path.join(
+  os.homedir(),
+  '.local',
+  'share',
+  'jawn',
+);
+const CHECKOUT_ROOT = path.resolve(process.cwd());
+
+function isWithin(root: string, candidate: string): boolean {
+  const relative = path.relative(root, candidate);
+  return (
+    relative === '' ||
+    (relative !== '..' &&
+      !relative.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relative))
+  );
+}
+
+function assertOutsideCheckout(candidate: string, settingName: string): string {
+  const resolved = path.resolve(candidate);
+  let probe = resolved;
+  const suffix: string[] = [];
+  while (!fsSync.existsSync(probe) && probe !== path.dirname(probe)) {
+    suffix.unshift(path.basename(probe));
+    probe = path.dirname(probe);
+  }
+  const physicalResolved = path.join(
+    fsSync.realpathSync.native(probe),
+    ...suffix,
+  );
+  if (
+    isWithin(CHECKOUT_ROOT, resolved) ||
+    isWithin(CHECKOUT_ROOT, physicalResolved)
+  ) {
+    throw new ProductStorageConfigurationError(
+      `${settingName} must point outside the application checkout; received "${candidate}"`,
+    );
+  }
+  return resolved;
+}
+
+function configuredRoot(settingName: string): string | undefined {
+  const value = (getEnv() as unknown as Record<string, string | undefined>)[
+    settingName
+  ]?.trim();
+  return value ? assertOutsideCheckout(value, settingName) : undefined;
+}
+
+function areaOverride(area: ProductStorageArea): string | undefined {
+  if (area === 'notices') return configuredRoot('NOTICE_STORAGE_PATH');
+  if (area === 'print-spool') return configuredRoot('PRINT_SPOOL_DIR');
+  return undefined;
+}
+
+function defaultAreaRoot(area: ProductStorageArea): string {
+  const root =
+    configuredRoot('PRODUCT_STORAGE_PATH') ??
+    assertOutsideCheckout(DEFAULT_PRODUCT_STORAGE_ROOT, 'PRODUCT_STORAGE_PATH');
+  return path.join(root, area);
+}
+
+function relativePathOrThrow(relativePath: string): string {
+  if (!relativePath || path.isAbsolute(relativePath)) {
+    throw new ProductStorageConfigurationError(
+      `Product storage keys must be non-empty relative paths; received "${relativePath}"`,
+    );
+  }
+  const normalized = path.normalize(relativePath);
+  if (normalized === '..' || normalized.startsWith(`..${path.sep}`)) {
+    throw new ProductStorageConfigurationError(
+      `Product storage key escapes its storage area: "${relativePath}"`,
+    );
+  }
+  return normalized;
+}
+
+function legacyRoots(area: ProductStorageArea): string[] {
+  // Keep existing applicant uploads readable during migration. New writes never
+  // use this path, and it remains outside the checkout.
+  return area === 'uploads'
+    ? [
+        assertOutsideCheckout(
+          path.join(os.tmpdir(), 'jawn-uploads'),
+          'legacy upload path',
+        ),
+      ]
+    : [];
+}
+
+class FilesystemProductStorage implements ProductStorageProvider {
+  getRoot(area: ProductStorageArea): string {
+    const override = areaOverride(area);
+    return assertOutsideCheckout(
+      override ?? defaultAreaRoot(area),
+      `${area} storage root`,
+    );
+  }
+
+  getPath(area: ProductStorageArea, relativePath: string): string {
+    const key = relativePathOrThrow(relativePath);
+    const root = this.getRoot(area);
+    const resolved = path.resolve(root, key);
+    if (!isWithin(root, resolved)) {
+      throw new ProductStorageConfigurationError(
+        `Product storage key escapes its storage area: "${relativePath}"`,
+      );
+    }
+    assertOutsideCheckout(resolved, `${area} storage path`);
+    return resolved;
+  }
+
+  resolve(area: ProductStorageArea, storedPath: string): string {
+    // New records may store a portable relative key (for example generated
+    // notices), while migrated records can still contain an absolute path.
+    // Resolve relative keys beneath their configured area and validate both
+    // forms against the same boundary.
+    const resolved = path.isAbsolute(storedPath)
+      ? path.resolve(storedPath)
+      : this.getPath(area, storedPath);
+    const allowedRoots = [this.getRoot(area), ...legacyRoots(area)];
+    if (!allowedRoots.some((root) => isWithin(root, resolved))) {
+      throw new ProductStorageConfigurationError(
+        `Path is outside the configured ${area} product storage boundary: "${storedPath}"`,
+      );
+    }
+    assertOutsideCheckout(resolved, `${area} storage path`);
+    return resolved;
+  }
+
+  async write(
+    area: ProductStorageArea,
+    relativePath: string,
+    data: Uint8Array | string,
+  ): Promise<string> {
+    const filePath = this.getPath(area, relativePath);
+    await fs.mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
+    await fs.writeFile(filePath, data, { mode: 0o600 });
+    await fs.chmod(filePath, 0o600);
+    return filePath;
+  }
+
+  async read(area: ProductStorageArea, storedPath: string): Promise<Buffer> {
+    return fs.readFile(this.resolve(area, storedPath));
+  }
+
+  async delete(area: ProductStorageArea, storedPath: string): Promise<void> {
+    await fs.unlink(this.resolve(area, storedPath));
+  }
+
+  isAllowedPath(area: ProductStorageArea, storedPath: string): boolean {
+    try {
+      this.resolve(area, storedPath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+export const productStorage: ProductStorageProvider =
+  new FilesystemProductStorage();
+
+/**
+ * Validate every configured product-storage boundary during startup or a health
+ * check. This performs no filesystem writes; actual writes fail explicitly if
+ * the configured volume is unavailable.
+ */
+export function validateProductStorageConfiguration(): void {
+  productStorage.getRoot('uploads');
+  productStorage.getRoot('notices');
+  productStorage.getRoot('print-spool');
+  productStorage.getRoot('exports');
+  productStorage.getRoot('temp');
+}

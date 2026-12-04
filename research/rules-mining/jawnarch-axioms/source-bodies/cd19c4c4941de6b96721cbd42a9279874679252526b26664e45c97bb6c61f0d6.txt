@@ -1,0 +1,39 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, type Request, type Response } from 'express';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { getDssOffices } from '../infrastructure/offices.service';
+
+const logger = createLogger('md-config');
+const router = Router();
+
+/**
+ * GET /api/md-config/dss-offices
+ * GET /api/md-config/dss-offices?jurisdiction=MD
+ *
+ * Returns active DSS office locations for the OfficeLocator page.
+ * Optionally filtered by jurisdiction/state code.
+ * No authentication required — publicly visible office locator data.
+ *
+ * @apiDoc {"title":"DSS Offices","auth":"none","description":"Returns active DSS office locations, optionally filtered by jurisdiction state code. Used by the public OfficeLocator page."}
+ */
+router.get(
+  '/dss-offices',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    try {
+      const jurisdiction =
+        typeof req.query.jurisdiction === 'string'
+          ? req.query.jurisdiction
+          : undefined;
+      const offices = await getDssOffices(jurisdiction);
+      void res.json({ offices, total: offices.length });
+    } catch (error) {
+      logger.error('Failed to fetch DSS offices', {
+        error: safeError(error, 'Internal error'),
+      });
+      void res.status(500).json({ error: 'Failed to fetch DSS offices' });
+    }
+  }),
+);
+
+export default router;

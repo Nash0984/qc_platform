@@ -1,0 +1,80 @@
+import {
+  pgTable,
+  uuid,
+  varchar,
+  jsonb,
+  timestamp,
+  text,
+  index,
+  integer,
+} from 'drizzle-orm/pg-core';
+
+export const rulesAsCodeDrafts = pgTable(
+  'rac_rule_drafts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ruleSet: varchar('rule_set', { length: 100 }).notNull(),
+    ruleType: varchar('rule_type', { length: 100 }).notNull(),
+    ownerProduct: varchar('owner_product', { length: 100 }).notNull(),
+    domain: varchar('domain', { length: 64 }).notNull(),
+    scope: varchar('scope', { length: 32 }).notNull(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 32 }).notNull(),
+    programCode: varchar('program_code', { length: 64 }).notNull(),
+    version: integer('version').notNull(),
+    representation: varchar('representation', { length: 16 }).notNull(),
+    sourceIdentity: varchar('source_identity', { length: 255 }).notNull(),
+    sourceLocator: varchar('source_locator', { length: 2048 }).notNull(),
+    authorityId: varchar('authority_id', { length: 255 }).notNull(),
+    sourceDigest: varchar('source_digest', { length: 80 }).notNull(),
+    citation: text('citation').notNull(),
+    governingSources: jsonb('governing_sources'),
+    formalizationRevision: varchar('formalization_revision', {
+      length: 64,
+    }).notNull(),
+    replayEvidence: jsonb('replay_evidence').notNull(),
+    effectiveDate: timestamp('effective_date', {
+      withTimezone: true,
+    }).notNull(),
+    expirationDate: timestamp('expiration_date', { withTimezone: true }),
+    dependencies: jsonb('dependencies').notNull().default([]),
+    applicability: jsonb('applicability').notNull().default({}),
+    payload: jsonb('payload').notNull(),
+    status: varchar('status', { length: 48 }).notNull().default('draft'),
+    createdBy: varchar('created_by', { length: 255 }).notNull(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('rac_rule_drafts_scope_idx').on(
+      table.domain,
+      table.jurisdictionCode,
+      table.programCode,
+      table.status,
+    ),
+  ],
+);
+
+export const rulesAsCodeReviews = pgTable(
+  'rac_rule_reviews',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    draftId: uuid('draft_id').notNull(),
+    decision: varchar('decision', { length: 16 }).notNull(),
+    reason: text('reason').notNull(),
+    reviewerId: varchar('reviewer_id', { length: 255 }).notNull(),
+    draftSnapshotDigest: varchar('draft_snapshot_digest', { length: 64 }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('rac_rule_reviews_draft_idx').on(table.draftId, table.createdAt),
+  ],
+);
+
+export type RulesAsCodeDraftRow = typeof rulesAsCodeDrafts.$inferSelect;

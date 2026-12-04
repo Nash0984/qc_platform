@@ -1,0 +1,126 @@
+// @control(7CFR/273.2-j): Vermont SNAP broad-based categorical eligibility (BBCE) — gross income limit raised to 185% FPL, asset test eliminated, per 3 V.S.A. § 3091 and 7 CFR 273.2(j)
+// @control(42CFR/435.912): Vermont Medicaid — ACA expansion state; adults 138% FPL under 33 V.S.A. § 1901d and 42 CFR 435.912
+// @control(42USC/608a7): Vermont TANF (Reach Up) — 60-month federal lifetime limit (33 V.S.A. § 1124; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Vermont jurisdiction record scopes all eligibility workers to VT cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/VT.ts
+ *
+ * Vermont — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Vermont DCF (Department for Children and Families) administers SNAP, TANF (Reach Up),
+ *   and child welfare through district DCF offices. Vermont DVHA (Department of Vermont
+ *   Health Access) administers Vermont Medicaid and CHIP (Dr. Dynasaur). LIHEAP is
+ *   administered through DVHA, ACCD (Agency of Commerce and Community Development), and CAAs.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — VermontRulesEngine):
+ *   SNAP     — BBCE at 185% FPL; asset test eliminated (3 V.S.A. § 3091; 7 CFR 273.2(j))
+ *   TANF     — Reach Up; 60-month federal limit (33 V.S.A. § 1124; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — ACA expansion; adults 138% FPL (33 V.S.A. § 1901d; ACA § 2001; 42 U.S.C. § 1396a)
+ *              Children <19: 312% FPL (Dr. Dynasaur CHIP); Pregnant: 213% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child Care Financial Assistance; income ceiling per VT state plan (45 CFR 98.20)
+ *   LIHEAP   — Home Heating Fuel Assistance Programme administered through DVHA/CAAs
+ */
+
+/** Base JurisdictionRecord for Vermont — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_VT',
+  code: 'VT',
+  name: 'Vermont',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Vermont SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * Vermont holds a statewide BBCE waiver raising the gross income test to 185% FPL
+ * and eliminating the asset test. Net income test (100% FPL) still applies.
+ *
+ * Citation: 3 V.S.A. § 3091; 7 CFR 273.2(j).
+ */
+export const VT_SNAP_OVERRIDES = {
+  bbceEnabled: true,
+  /** Gross income limit as a FPL percentage multiplier. */
+  grossIncomeLimitFplPct: 185,
+  /** Net income limit remains standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test waived under BBCE. */
+  assetTestWaived: true,
+  citations: ['3 V.S.A. § 3091', '7 CFR 273.2(j)'],
+} as const;
+
+/**
+ * Vermont TANF (Reach Up) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: VermontRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Vermont applies the full federal 60-month limit. Reach Up provides cash assistance
+ * and employment support with a strong work-first emphasis.
+ *
+ * Citation: 33 V.S.A. § 1124; 42 U.S.C. § 608(a)(7).
+ */
+export const VT_TANF_OVERRIDES = {
+  programName: 'Reach Up',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months (federal 60-month; Vermont applies full federal limit). */
+  lifetimeMonthLimit: 60,
+  citations: ['33 V.S.A. § 1124', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Vermont Medicaid programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: VermontRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Vermont is an ACA expansion state. Vermont Medicaid covers adults 19–64 at or below
+ * 138% FPL. Vermont has one of the most comprehensive coverage systems in the country,
+ * including Dr. Dynasaur for children at 312% FPL.
+ *
+ * Citations: 33 V.S.A. § 1901d; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const VT_MEDICAID_OVERRIDES = {
+  programName: 'Vermont Medicaid / Dr. Dynasaur',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (Dr. Dynasaur CHIP). */
+  childrenFplPct: 312,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 213,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['33 V.S.A. § 1901d', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * Vermont LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: VermontRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Vermont LIHEAP (Home Heating Fuel Assistance) is administered through DVHA and CAAs.
+ *
+ * Citation: 42 U.S.C. § 8624; Vermont LIHEAP State Plan.
+ */
+export const VT_LIHEAP_OVERRIDES = {
+  programName: 'Vermont Home Heating Fuel Assistance Programme',
+  administeredBy: 'Vermont DVHA / Community Action Agencies',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'Vermont LIHEAP State Plan'],
+} as const;

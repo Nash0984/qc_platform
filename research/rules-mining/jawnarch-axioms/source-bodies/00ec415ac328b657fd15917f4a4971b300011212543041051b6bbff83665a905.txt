@@ -1,0 +1,311 @@
+import {
+  getFederalSummerEbtIncomeLimitPercent,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+import {getCcdfIncomeLimit} from '../../programs/ccdf/ccdfLookup.service';
+import {getProgramParameterPercentExact} from '../policy/programParameter.service';
+import type {PolicyAsOf} from '../policy/policyAsOf';
+import {normalizeFplParameterProgramCode} from './fplProgramIdentity';
+
+export interface IncomeFplRule {
+  ruleName: string;
+  z3Logic: string | null;
+  jurisdictionCode?: string | null;
+  resolvedFplPolicyExpressions?: readonly string[];
+}
+
+export interface CaseAssertion {
+  predicateName: string | null;
+  predicateValue: string | null;
+}
+
+export type PercentResolver = (
+  programCode: string,
+  parameterKey: string,
+  jurisdictionCode: string,
+  asOf: PolicyAsOf,
+) => Promise<number>;
+
+export type CcdfLimitResolver = (
+  jurisdictionCode: string,
+  householdSize: number,
+  asOf: PolicyAsOf,
+) => Promise<number>;
+
+const FPL_COMPARISON =
+  /\(assert\s+\(<=\s+\(\*\s*100\s+(monthlyGrossIncome|monthlyNetIncome|magiIncome|annualGrossIncome)\)\s+\(\*\s*\d+\s+(federalPovertyLevel|annualFPL)\)\)\)/i;
+
+const FPL_PARAMETER_KEYS = new Map([
+  ['SNAP', ['gross_income_limit_pct', 'net_income_limit_pct']],
+  ['TANF', ['tanf_gross_income_fpl_pct']],
+  ['WIC', ['income_limit_fpl_pct']],
+  ['MEDASSIST', ['income_limit_fpl_pct']],
+  ['CHIP', ['income_limit_fpl_pct']],
+  ['LIHEAP', ['income_limit_fpl_pct']],
+  ['CCAP', ['income_limit_fpl_pct']],
+  ['LIFELINE', ['income_limit_fpl_pct']],
+  ['NSLP', ['free_income_limit_fpl_pct', 'reduced_income_limit_fpl_pct']],
+  ['SBP', ['free_income_limit_fpl_pct', 'reduced_income_limit_fpl_pct']],
+  ['SNA', ['income_limit_fpl_pct']],
+  ['CHI_UBR', ['income_limit_fpl_pct']],
+  ['CHI_EMERGENCY_AID', ['income_limit_fpl_pct']],
+]);
+
+function normalizeProgramCode(programCode: string): string | undefined {
+  const input = normalizeFplParameterProgramCode(programCode);
+  const supportedCodes = [
+    ...FPL_PARAMETER_KEYS.keys(),
+    'CCDF',
+    'MEDICAID',
+    'SEBT',
+  ];
+  return supportedCodes.find(code => input === code);
+}
+
+function parameterKeyForRule(
+  programCode: string,
+  ruleName: string,
+  incomeVariable: string,
+  jurisdictionCode: string,
+  asOfDate: string,
+): string {
+  const ruleIdentity = ruleName.toLowerCase();
+
+  if (programCode === 'SNAP') {
+    if (incomeVariable === 'monthlyNetIncome') return 'net_income_limit_pct';
+    if (incomeVariable === 'monthlyGrossIncome')
+      return 'gross_income_limit_pct';
+    throw new ManualReviewRequiredError(
+      {
+        key: `${programCode}.income_limit_fpl_pct.${incomeVariable}`,
+        jurisdictionCode,
+        asOfDate,
+      },
+      'invalid',
+    );
+  }
+  if (programCode === 'MEDICAID') {
+    if (/pathways/.test(ruleIdentity)) {
+      return 'pathways_income_limit_fpl_pct';
+    }
+    if (/pregnan|maternity/.test(ruleIdentity)) {
+      return 'pregnant_income_limit_fpl_pct';
+    }
+    if (/child|pediatric|under[_ -]?19/.test(ruleIdentity)) {
+      return 'children_income_limit_fpl_pct';
+    }
+    return 'income_limit_pct';
+  }
+  if (programCode === 'SEBT') return 'income_limit_percent_fpl';
+  if (programCode === 'LIHEAP' && jurisdictionCode === 'us')
+    return 'federal_fpl_ceiling_pct';
+  if (programCode === 'LIHEAP' && jurisdictionCode === 'md')
+    return 'md_income_limit_fpl_pct';
+
+  const keys = FPL_PARAMETER_KEYS.get(programCode);
+  if (programCode === 'NSLP' || programCode === 'SBP') {
+    return /reduced/.test(ruleIdentity)
+      ? 'reduced_income_limit_fpl_pct'
+      : 'free_income_limit_fpl_pct';
+  }
+  if (keys?.length === 1) return keys[0]!;
+  if (keys?.length === 2) return keys[0]!;
+
+  throw new ManualReviewRequiredError(
+    {
+      key: `${programCode}.income_limit_fpl_pct`,
+      jurisdictionCode,
+      asOfDate,
+    },
+    'missing',
+  );
+}
+
+function buildIncomeFplComparison(
+  incomeVariable: string,
+  fplVariable: string,
+  percent: number,
+): string | undefined {
+  const decimal = /^(\d+)(?:\.(\d+))?$/.exec(String(percent));
+  if (!decimal) return undefined;
+  const fraction = decimal[2] ?? '';
+  const incomeMultiplier = 100 * 10 ** fraction.length;
+  const fplMultiplier = Number(`${decimal[1]}${fraction}`);
+  if (
+    !Number.isSafeInteger(incomeMultiplier) ||
+    !Number.isSafeInteger(fplMultiplier)
+  ) {
+    return undefined;
+  }
+  return (
+    `(assert (<= (* ${incomeMultiplier} ${incomeVariable}) ` +
+    `(* ${fplMultiplier} ${fplVariable})))`
+  );
+}
+
+export async function resolveBenefitIncomeFplZ3Parameters<
+  Rule extends IncomeFplRule,
+>(
+  rules: readonly Rule[],
+  jurisdictionCode: string,
+  inputProgramCode: string,
+  asOfDate: string,
+  assertions: readonly CaseAssertion[],
+  percentResolver: PercentResolver = getProgramParameterPercentExact,
+  ccdfLimitResolver: CcdfLimitResolver = getCcdfIncomeLimit,
+): Promise<Array<Rule & {resolvedFplPolicyExpressions?: readonly string[]}>> {
+  const programCode = normalizeProgramCode(inputProgramCode);
+  const policyAsOf: PolicyAsOf = {asOfDate, timeZone: 'UTC'};
+  const percentCache = new Map<string, Promise<number>>();
+  const ccdfLimitCache = new Map<string, Promise<number>>();
+
+  const resolveRule = async (rule: Rule) => {
+    const originalLogic = rule.z3Logic;
+    if (!originalLogic || !FPL_COMPARISON.test(originalLogic)) return rule;
+
+    // Ordinary Medicaid MAGI groups are bound by the dedicated resolver.
+    // Pathways has its own authority key and must not inherit an adult limit.
+    if (programCode === 'MEDICAID' && !/pathways/i.test(rule.ruleName))
+      return rule;
+    if (!programCode) {
+      throw new ManualReviewRequiredError(
+        {
+          key: `${inputProgramCode.trim()}.income_limit_fpl_pct`,
+          jurisdictionCode: rule.jurisdictionCode?.trim() || jurisdictionCode,
+          asOfDate,
+        },
+        'missing',
+      );
+    }
+
+    let z3Logic = originalLogic;
+    const resolvedExpressions = [...(rule.resolvedFplPolicyExpressions ?? [])];
+    const parameterJurisdiction = (
+      rule.jurisdictionCode?.trim() || jurisdictionCode
+    ).toLowerCase();
+    const originalMatches = [
+      ...originalLogic.matchAll(new RegExp(FPL_COMPARISON.source, 'gi')),
+    ];
+
+    for (const match of originalMatches) {
+      const incomeVariable = match[1]!;
+      const fplVariable = match[2]!;
+
+      if (programCode === 'CCDF') {
+        if (incomeVariable !== 'monthlyGrossIncome') {
+          throw new ManualReviewRequiredError(
+            {
+              key: 'CCDF.ccdf_monthly_income_limit_{householdSize}person',
+              jurisdictionCode: parameterJurisdiction,
+              asOfDate,
+            },
+            'invalid',
+          );
+        }
+        const householdSizeAssertions = assertions.filter(
+          assertion =>
+            assertion.predicateName
+              ?.replace(/[^a-z0-9]/gi, '')
+              .toLowerCase() === 'householdsize',
+        );
+        const householdSizes = new Set(
+          householdSizeAssertions.map(assertion => assertion.predicateValue),
+        );
+        const householdSizeAssertion = householdSizeAssertions[0];
+        const householdSize = Number(householdSizeAssertion?.predicateValue);
+        if (
+          householdSizes.size !== 1 ||
+          !Number.isSafeInteger(householdSize) ||
+          householdSize < 1
+        ) {
+          throw new ManualReviewRequiredError(
+            {
+              key: 'CCDF.ccdf_monthly_income_limit_{householdSize}person',
+              jurisdictionCode: parameterJurisdiction,
+              asOfDate,
+            },
+            'missing',
+          );
+        }
+        const ccdfCacheKey = `${parameterJurisdiction}:${householdSize}`;
+        let limitPromise = ccdfLimitCache.get(ccdfCacheKey);
+        if (!limitPromise) {
+          limitPromise = ccdfLimitResolver(
+            parameterJurisdiction,
+            householdSize,
+            policyAsOf,
+          );
+          ccdfLimitCache.set(ccdfCacheKey, limitPromise);
+        }
+        const incomeLimitCents = await limitPromise;
+        if (!Number.isSafeInteger(incomeLimitCents) || incomeLimitCents < 0) {
+          throw new ManualReviewRequiredError(
+            {
+              key: `CCDF.ccdf_monthly_income_limit_${householdSize}person`,
+              jurisdictionCode: parameterJurisdiction,
+              asOfDate,
+            },
+            'invalid',
+          );
+        }
+        const expression = `(assert (<= ${incomeVariable} ${incomeLimitCents}))`;
+        z3Logic = z3Logic.replace(match[0], expression);
+        resolvedExpressions.push(expression);
+        continue;
+      }
+
+      const parameterKey = parameterKeyForRule(
+        programCode,
+        rule.ruleName,
+        incomeVariable,
+        parameterJurisdiction,
+        asOfDate,
+      );
+      const lookupJurisdiction =
+        programCode === 'SEBT' ? 'us' : parameterJurisdiction;
+      const cacheKey = `${programCode}:${parameterKey}:${lookupJurisdiction}`;
+      let percentPromise = percentCache.get(cacheKey);
+      if (!percentPromise) {
+        percentPromise =
+          programCode === 'SEBT'
+            ? Promise.resolve(getFederalSummerEbtIncomeLimitPercent(asOfDate))
+            : percentResolver(
+                programCode,
+                parameterKey,
+                parameterJurisdiction,
+                policyAsOf,
+              );
+        percentCache.set(cacheKey, percentPromise);
+      }
+      const percent = await percentPromise;
+      const expression =
+        Number.isFinite(percent) && percent >= 0
+          ? buildIncomeFplComparison(incomeVariable, fplVariable, percent)
+          : undefined;
+      if (!expression) {
+        throw new ManualReviewRequiredError(
+          {
+            key: parameterKey,
+            jurisdictionCode: parameterJurisdiction,
+            asOfDate,
+          },
+          'invalid',
+        );
+      }
+      z3Logic = z3Logic.replace(match[0], expression);
+      resolvedExpressions.push(expression);
+    }
+
+    return {
+      ...rule,
+      z3Logic,
+      resolvedFplPolicyExpressions: resolvedExpressions,
+    };
+  };
+  const resolvedRules: Array<
+    Rule & {resolvedFplPolicyExpressions?: readonly string[]}
+  > = [];
+  // Request-pinned PostgreSQL clients must not receive concurrent queries.
+  for (const rule of rules) resolvedRules.push(await resolveRule(rule));
+  return resolvedRules;
+}

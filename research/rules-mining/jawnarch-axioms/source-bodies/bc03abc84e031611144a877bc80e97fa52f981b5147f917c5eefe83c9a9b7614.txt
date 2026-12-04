@@ -1,0 +1,64 @@
+/**
+ * Z3 Rule Skip Events — Task #2221
+ * =================================
+ * Persistent record of every Z3 formal rule that was silently skipped during
+ * eligibility determination.  Survives server restarts so operators can audit
+ * the full history of skipped constraints regardless of deployment cadence.
+ *
+ * Statutory relevance:
+ *   NIST SP 800-53 AU-2 / AU-12 — security-relevant events must be observable
+ *   and retained.  A skipped eligibility rule is an audit-relevant defect.
+ *   7 CFR 273.2(f) — SNAP determinations must be based on all required criteria.
+ */
+
+import {
+  pgTable,
+  serial,
+  varchar,
+  text,
+  timestamp,
+  index,
+} from 'drizzle-orm/pg-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+
+export const z3RuleSkipEvents = pgTable(
+  'z3_rule_skip_events',
+  {
+    id: serial('id').primaryKey(),
+
+    ruleId: varchar('rule_id', { length: 255 }).notNull(),
+    ruleName: varchar('rule_name', { length: 500 }).notNull(),
+
+    /** First 200 chars of z3Logic — avoids storing arbitrarily large strings. */
+    z3LogicSnippet: text('z3_logic_snippet').notNull(),
+
+    reason: varchar('reason', { length: 50 }).notNull(),
+
+    skippedAt: timestamp('skipped_at', { withTimezone: true }).notNull(),
+
+    /** Set when a platform_admin acknowledges and resolves the event. */
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+
+    /** Username / user ID of the platform_admin who acknowledged the event. */
+    acknowledgedBy: varchar('acknowledged_by', { length: 255 }),
+
+    /**
+     * Timestamp of the most recent alert email sent for this skip event.
+     * Used by z3SkipAlertSweep to prevent re-alerting within the cooldown
+     * window (default: 4 h, configurable via Z3_SKIP_ALERT_INTERVAL_HOURS).
+     * Null means no alert has been sent yet for this event.
+     */
+    lastAlertedAt: timestamp('last_alerted_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('idx_z3_skip_events_rule_id').on(table.ruleId),
+    index('idx_z3_skip_events_skipped_at').on(table.skippedAt),
+    index('idx_z3_skip_events_acknowledged').on(table.acknowledgedAt),
+  ],
+);
+
+export type Z3RuleSkipEvent = typeof z3RuleSkipEvents.$inferSelect;
+export type InsertZ3RuleSkipEvent = typeof z3RuleSkipEvents.$inferInsert;
+
+export const insertZ3RuleSkipEventSchema = createInsertSchema(z3RuleSkipEvents);
+export const selectZ3RuleSkipEventSchema = createSelectSchema(z3RuleSkipEvents);

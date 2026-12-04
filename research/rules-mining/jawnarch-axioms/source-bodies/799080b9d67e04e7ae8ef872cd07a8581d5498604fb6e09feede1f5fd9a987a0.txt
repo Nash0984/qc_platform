@@ -1,0 +1,209 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { getManualSectionsList } from '../../engine/z3/policyManualQuery.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { getDb } from '../infrastructure/database';
+import { manualSections, manualSectionRevisions } from '../../engine/policy/schema/policy.schema';
+import { resolveManualSectionCitations } from '../../engine/policy/policyManualCitations.service';
+import { eq, desc } from 'drizzle-orm';
+import { z } from 'zod';
+
+const logger = createLogger('manualSections');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('eligibility_worker'));
+
+/** @apiDoc {"title":"List Policy Manual Sections","auth":"min_role:eligibility_worker","description":"Returns policy-manual sections visible to authenticated eligibility staff."} */
+router.get(
+  '/',
+  asyncHandler(
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const rawProgram =
+          typeof req.query.program === 'string' ? req.query.program : undefined;
+        const program = rawProgram ? rawProgram.toUpperCase() : undefined;
+        const sections = await getManualSectionsList(program);
+        res.json({ data: sections, total: sections.length });
+      } catch (error) {
+        logger.error('Failed to fetch manual sections', {
+          error: safeError(error, 'Internal server error'),
+        });
+        next(error);
+      }
+    },
+  ),
+);
+
+/** @apiDoc {"title":"Get Policy Manual Section","auth":"min_role:eligibility_worker","description":"Returns one policy-manual section and its resolved citations."} */
+router.get(
+  '/:sectionNumber',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const sectionNumber = String(req.params.sectionNumber);
+      const rows = await getDb()
+        .select()
+        .from(manualSections)
+        .where(eq(manualSections.sectionNumber, sectionNumber))
+        .limit(1);
+      if (rows.length === 0) {
+        return res.status(404).json({ error: 'Section not found' });
+      }
+
+      const section = rows[0];
+      const programCode =
+        section.metadata && typeof section.metadata === 'object'
+          ? (section.metadata as Record<string, unknown>).program
+          : undefined;
+      const citations = await resolveManualSectionCitations(
+        section.content,
+        typeof programCode === 'string' ? programCode : undefined,
+      );
+
+      res.json({ data: { ...section, citations } });
+    } catch (error) {
+      logger.error('Failed to fetch manual section content', {
+        sectionNumber: req.params.sectionNumber,
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Policy Manual Section Revisions","auth":"min_role:eligibility_worker","description":"Returns revision history for one policy-manual section."} */
+router.get(
+  '/:sectionNumber/revisions',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const sectionNumber = String(req.params.sectionNumber);
+
+      const section = await getDb()
+        .select({ id: manualSections.id })
+        .from(manualSections)
+        .where(eq(manualSections.sectionNumber, sectionNumber))
+        .limit(1);
+
+      if (section.length === 0) {
+        return res.status(404).json({ error: 'Section not found' });
+      }
+
+      const revisions = await getDb()
+        .select()
+        .from(manualSectionRevisions)
+        .where(eq(manualSectionRevisions.sectionId, section[0].id))
+        .orderBy(desc(manualSectionRevisions.changedAt))
+        .limit(50);
+
+      res.json({ data: revisions });
+    } catch (error) {
+      logger.error('Failed to fetch manual section revisions', {
+        sectionNumber: req.params.sectionNumber,
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+const PatchSectionSchema = z.object({
+  content: z.string().min(1, 'Content cannot be empty'),
+});
+
+/** @apiDoc {"title":"Update Policy Manual Section","auth":"min_role:platform_admin","description":"Updates section content and records the prior version." ,"requestShape":{"content":"required"}} */
+router.patch(
+  '/:sectionNumber',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    const parsed = PatchSectionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+    try {
+      const sectionNumber = String(req.params.sectionNumber);
+      const editorId = req.user?.id ?? 'unknown';
+      const now = new Date();
+
+      const existing = await getDb()
+        .select({
+          id: manualSections.id,
+          content: manualSections.content,
+          metadata: manualSections.metadata,
+        })
+        .from(manualSections)
+        .where(eq(manualSections.sectionNumber, sectionNumber))
+        .limit(1);
+
+      if (existing.length === 0) {
+        return res.status(404).json({ error: 'Section not found' });
+      }
+
+      const prevMeta =
+        existing[0].metadata && typeof existing[0].metadata === 'object'
+          ? (existing[0].metadata as Record<string, unknown>)
+          : {};
+
+      const updatedMeta = {
+        ...prevMeta,
+        lastModifiedBy: editorId,
+        lastModifiedAt: now.toISOString(),
+      };
+
+      await getDb()
+        .insert(manualSectionRevisions)
+        .values({
+          sectionId: existing[0].id,
+          editorUserId: editorId,
+          changedAt: now,
+          previousContent: existing[0].content ?? null,
+          newContent: parsed.data.content,
+        });
+
+      const updated = await getDb()
+        .update(manualSections)
+        .set({
+          content: parsed.data.content,
+          updatedAt: now,
+          lastModified: now,
+          metadata: updatedMeta,
+        })
+        .where(eq(manualSections.sectionNumber, sectionNumber))
+        .returning();
+
+      logger.info('Manual section updated by admin', {
+        sectionNumber,
+        editorId,
+      });
+
+      try {
+        await auditLogService.log({
+          action: 'MANUAL_SECTION_UPDATED',
+          resource: 'manual_section',
+          resourceId: sectionNumber,
+          userId: editorId,
+          details: { sectionNumber },
+        });
+      } catch (auditErr) {
+        logger.error('[manualSections] Audit log failed (non-blocking)', {
+          error: safeError(auditErr, 'Audit log failed'),
+        });
+      }
+
+      res.json({ data: updated[0] });
+    } catch (error) {
+      logger.error('Failed to update manual section', {
+        sectionNumber: req.params.sectionNumber,
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+export default router;

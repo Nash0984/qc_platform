@@ -19,6 +19,10 @@ import {
 } from './case_eligibility_fixture.js';
 import type {CaseService} from '../server/domain/cases.js';
 import type {ChatAnswer} from '../server/domain/policy_chat/service.js';
+import {
+  eligibilityDigest,
+  replayEligibility,
+} from '../server/domain/case_eligibility.js';
 
 type EligibilityRecords = Awaited<
   ReturnType<CaseService['eligibilityRecords']>
@@ -176,8 +180,34 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
   assert.equal(auditDetail.verificationId, replay.advice.verification.id);
   assert.equal((await e.audit.verify()).ok, true);
   assert.equal(replay.advice.verification.verifiedBy, scenario.ids.reviewerOne);
+  assert.notEqual(replay.advice.calculation.kind, 'program_rules');
+  if (replay.advice.calculation.kind === 'program_rules')
+    throw new Error('This scenario must replay the SNAP worksheet.');
   assert.equal(replay.advice.calculation.result.L[32], 30_600);
   assert.equal(replay.advice.calculation.result.L[34], expectedAllotment);
+  assert.deepEqual(replay.advice.calculation.result.sourceAxioms, []);
+  const legacyAdvice = structuredClone(replay.advice);
+  if (legacyAdvice.calculation.kind === 'program_rules')
+    throw new Error('The legacy archive fixture must be a SNAP worksheet.');
+  delete legacyAdvice.calculation.result.sourceAxioms;
+  legacyAdvice.calculationHash = eligibilityDigest(legacyAdvice.calculation);
+  const legacyBytes = JSON.stringify(legacyAdvice);
+  assert.equal(
+    await replayEligibility(legacyAdvice, 2_000),
+    true,
+    'a pre-source-check format-1 archive replays with its original result shape',
+  );
+  assert.equal(JSON.stringify(legacyAdvice), legacyBytes,
+    'replay does not rewrite the historical archive or its hash');
+  legacyAdvice.calculation.result.L[34]++;
+  await assert.rejects(
+    () => replayEligibility(legacyAdvice, 2_000),
+    {code: 'eligibility_replay_invalid'},
+    'legacy replay still rejects an altered archive with the original hash',
+  );
+  legacyAdvice.calculationHash = eligibilityDigest(legacyAdvice.calculation);
+  assert.equal(await replayEligibility(legacyAdvice, 2_000), false,
+    'a recomputed hash cannot disguise a result that differs from execution');
   assert.ok(
     replay.advice.calculation.evaluations.some((r: {targets: string[]}) =>
       r.targets.includes('snap.param.initial_month_min'),

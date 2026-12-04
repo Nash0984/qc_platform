@@ -1,0 +1,110 @@
+/**
+ * Applicant-Facing Determination Explanation Routes
+ *
+ * GET /api/applicant/my-explanation
+ *   Returns the plain-language proof explanation for the authenticated applicant's
+ *   most recent determination. Scoped exclusively to cases owned by the current
+ *   user via clientIdentifier — no cross-case data is ever returned.
+ *
+ * Regulatory basis: 7 CFR § 273.15 — applicant right to examine the basis of a
+ * determination. NIST-800-53/AC-2: owner-scoped access only.
+ *
+ * Task #12273 — plain-language Z3 proof explanation (applicant surface).
+ */
+import { Router, type Request, type Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth } from '../middleware/auth';
+import { hasProductPrincipal } from '../middleware/productPrincipal';
+import { db } from '../db';
+import {
+  eligibilityDeterminations,
+  cases,
+} from '../../cases/determinations/schema/eligibility.schema';
+import { eq, and, isNull, desc, inArray } from 'drizzle-orm';
+
+const router = Router();
+router.use(requireAuth);
+
+type ProofBullet = {
+  bullet: string;
+  predicate: string;
+  citation: string;
+  outcome: 'supports' | 'contradicts';
+};
+
+/**
+ * GET /api/applicant/my-explanation
+ *
+ * Owner-scoped: only returns data for cases where cases.clientIdentifier
+ * matches the authenticated user's ID. Never exposes other applicants' data.
+ */
+router.get(
+  '/my-explanation',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.user;
+    if (!hasProductPrincipal(user)) {
+      res.status(403).json({ success: false, error: 'Product authority required' });
+      return;
+    }
+    const userId = user.id;
+    const tenantId = user.productAuthorization.scope.tenantId;
+
+    const userCases = await db
+      .select({ id: cases.id })
+      .from(cases)
+      .where(
+        and(
+          eq(cases.clientIdentifier, String(userId)),
+          eq(cases.tenantId, tenantId),
+          isNull(cases.deletedAt),
+        ),
+      );
+
+    if (!userCases.length) {
+      res.json({ success: true, data: null });
+      return;
+    }
+
+    const caseIds = userCases.map((c) => c.id);
+
+    const [row] = await db
+      .select({
+        id: eligibilityDeterminations.id,
+        caseId: eligibilityDeterminations.caseId,
+        program: eligibilityDeterminations.program,
+        isEligible: eligibilityDeterminations.isEligible,
+        plainLanguageExplanation:
+          eligibilityDeterminations.plainLanguageExplanation,
+        createdAt: eligibilityDeterminations.createdAt,
+      })
+      .from(eligibilityDeterminations)
+      .where(
+        and(
+          inArray(eligibilityDeterminations.caseId, caseIds),
+          isNull(eligibilityDeterminations.deletedAt),
+        ),
+      )
+      .orderBy(desc(eligibilityDeterminations.createdAt))
+      .limit(1);
+
+    if (!row) {
+      res.json({ success: true, data: null });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: {
+        id: row.id,
+        caseId: row.caseId,
+        program: row.program,
+        isEligible: row.isEligible,
+        plainLanguageExplanation:
+          (row.plainLanguageExplanation as ProofBullet[] | null) ?? null,
+        createdAt: row.createdAt,
+      },
+    });
+  }),
+);
+
+export default router;

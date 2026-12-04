@@ -1,0 +1,15 @@
+wic.income_limit_fpl_pct:
+  description: WIC income_limit_fpl_pct
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        USDA FNS WIC Income Eligibility Guidelines FY2026 (fns.usda.gov/wic) —
+        185% FPL federal floor
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1786(b)(1); 7 CFR 246.7(d)(1)
+      value_cents: null
+      value_percent: 185
+      value_text: null

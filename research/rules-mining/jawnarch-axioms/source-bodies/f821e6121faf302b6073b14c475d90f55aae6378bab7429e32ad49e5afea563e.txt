@@ -1,0 +1,276 @@
+/**
+ * Integration health checks for SMTP, Twilio, and Redis.
+ *
+ * These are the server-side equivalents of the scripts/smoke-test-integrations.ts
+ * functions, scoped to the server bundle so the scripts/ utility is not pulled
+ * into production dist chunks.
+ */
+import { getEnv } from '../infrastructure/envConfig.service';
+
+export interface IntegrationHealthResult {
+  integration: string;
+  status: 'PASS' | 'FAIL' | 'SKIPPED';
+  latencyMs: number;
+  error?: string;
+}
+
+export async function testSmtp(): Promise<IntegrationHealthResult> {
+  const integration = 'SMTP';
+  const start = Date.now();
+  const env = getEnv();
+
+  const destination = env.SMOKE_TEST_EMAIL;
+  if (!destination) {
+    return {
+      integration,
+      status: 'SKIPPED',
+      latencyMs: 0,
+      error:
+        'SKIPPED (no test destination configured — set SMOKE_TEST_EMAIL to enable)',
+    };
+  }
+
+  const smtpHost = env.SMTP_HOST;
+  const smtpPort = env.SMTP_PORT;
+  const smtpUser = env.SMTP_USER;
+  const smtpPass = env.SMTP_PASS;
+  const smtpFrom = env.SMTP_FROM_EMAIL || env.SMTP_FROM;
+
+  if (!smtpHost || !smtpPort || !smtpUser || !smtpPass || !smtpFrom) {
+    return {
+      integration,
+      status: 'FAIL',
+      latencyMs: Date.now() - start,
+      error:
+        'SMTP credentials incomplete — SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM_EMAIL are all required',
+    };
+  }
+
+  try {
+    const nodemailerModule = await import('nodemailer');
+    const nodemailer = nodemailerModule.default || nodemailerModule;
+
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: { user: smtpUser, pass: smtpPass },
+    });
+
+    await transporter.verify();
+
+    await transporter.sendMail({
+      from: smtpFrom,
+      to: destination,
+      subject: '[JAWN Smoke Test] SMTP connectivity verification',
+      text: `This is an automated smoke test message sent at ${new Date().toISOString()}. If you received this, SMTP is correctly configured.`,
+      html: `<p>This is an automated smoke test message sent at <strong>${new Date().toISOString()}</strong>.</p><p>If you received this, SMTP is correctly configured.</p>`,
+    });
+
+    return { integration, status: 'PASS', latencyMs: Date.now() - start };
+  } catch (err) {
+    return {
+      integration,
+      status: 'FAIL',
+      latencyMs: Date.now() - start,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function testTwilio(): Promise<IntegrationHealthResult> {
+  const integration = 'Twilio';
+  const start = Date.now();
+  const env = getEnv();
+
+  const destination = env.SMOKE_TEST_PHONE;
+  if (!destination) {
+    return {
+      integration,
+      status: 'SKIPPED',
+      latencyMs: 0,
+      error:
+        'SKIPPED (no test destination configured — set SMOKE_TEST_PHONE to enable)',
+    };
+  }
+
+  const accountSid = env.TWILIO_ACCOUNT_SID;
+  const authToken = env.TWILIO_AUTH_TOKEN;
+  const fromPhone = env.TWILIO_PHONE_NUMBER;
+
+  if (!accountSid || !authToken || !fromPhone) {
+    return {
+      integration,
+      status: 'FAIL',
+      latencyMs: Date.now() - start,
+      error:
+        'Twilio credentials incomplete — TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER are all required',
+    };
+  }
+
+  try {
+    const body = new URLSearchParams({
+      From: fromPhone,
+      To: destination,
+      Body: `[JAWN Smoke Test] SMS connectivity verification sent at ${new Date().toISOString()}`,
+    });
+
+    const credentials = Buffer.from(`${accountSid}:${authToken}`).toString(
+      'base64',
+    );
+    const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
+
+    let response: Response;
+    if (typeof globalThis.fetch === 'function') {
+      response = await globalThis.fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${credentials}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: body.toString(),
+      });
+    } else {
+      const https = await import('node:https');
+      const bodyStr = body.toString();
+      const parsed = new URL(url);
+
+      const sid = await new Promise<string>((resolve, reject) => {
+        const req = https.request(
+          {
+            hostname: parsed.hostname,
+            path: parsed.pathname,
+            method: 'POST',
+            headers: {
+              Authorization: `Basic ${credentials}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Content-Length': Buffer.byteLength(bodyStr),
+            },
+          },
+          (res) => {
+            let data = '';
+            res.on('data', (chunk) => (data += chunk));
+            res.on('end', () => {
+              try {
+                const parsed = JSON.parse(data);
+                if (
+                  res.statusCode &&
+                  res.statusCode >= 200 &&
+                  res.statusCode < 300
+                ) {
+                  resolve(parsed.sid);
+                } else {
+                  reject(new Error(parsed.message || `HTTP ${res.statusCode}`));
+                }
+              } catch {
+                reject(new Error(`Non-JSON response (HTTP ${res.statusCode})`));
+              }
+            });
+          },
+        );
+        req.on('error', reject);
+        req.write(bodyStr);
+        req.end();
+      });
+
+      if (!sid) {
+        return {
+          integration,
+          status: 'FAIL',
+          latencyMs: Date.now() - start,
+          error: 'Twilio returned success but no message SID',
+        };
+      }
+      return { integration, status: 'PASS', latencyMs: Date.now() - start };
+    }
+
+    const data = (await response.json()) as {
+      sid?: string;
+      message?: string;
+      code?: number;
+    };
+
+    if (!response.ok) {
+      return {
+        integration,
+        status: 'FAIL',
+        latencyMs: Date.now() - start,
+        error: data.message || `HTTP ${response.status}`,
+      };
+    }
+
+    if (!data.sid) {
+      return {
+        integration,
+        status: 'FAIL',
+        latencyMs: Date.now() - start,
+        error: 'Twilio returned success but no message SID',
+      };
+    }
+
+    return { integration, status: 'PASS', latencyMs: Date.now() - start };
+  } catch (err) {
+    return {
+      integration,
+      status: 'FAIL',
+      latencyMs: Date.now() - start,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function testRedis(): Promise<IntegrationHealthResult> {
+  const integration = 'Redis';
+  const start = Date.now();
+  const env = getEnv();
+
+  const redisUrl = env.REDIS_URL;
+  if (!redisUrl) {
+    return {
+      integration,
+      status: 'SKIPPED',
+      latencyMs: 0,
+      error: 'SKIPPED (REDIS_URL not configured)',
+    };
+  }
+
+  let client: import('ioredis').Redis | null = null;
+  try {
+    const { default: Redis } = await import('ioredis');
+    client = new Redis(redisUrl, {
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 1,
+      connectTimeout: 5000,
+      lazyConnect: true,
+    });
+
+    await client.connect();
+    const pong = await client.ping();
+
+    if (pong !== 'PONG') {
+      return {
+        integration,
+        status: 'FAIL',
+        latencyMs: Date.now() - start,
+        error: `Expected PONG but got: ${pong}`,
+      };
+    }
+
+    return { integration, status: 'PASS', latencyMs: Date.now() - start };
+  } catch (err) {
+    return {
+      integration,
+      status: 'FAIL',
+      latencyMs: Date.now() - start,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  } finally {
+    if (client) {
+      try {
+        client.disconnect();
+      } catch {
+        // ignore disconnect errors
+      }
+    }
+  }
+}

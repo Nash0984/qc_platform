@@ -1,0 +1,2185 @@
+import {SUPPORTED_JURISDICTIONS} from './supportedJurisdictions';
+import {db} from '../../../api/db';
+import {engineRuns} from '../../policy/schema/policy.schema';
+import {sql} from 'drizzle-orm';
+import {nanoid} from 'nanoid';
+import {logger} from '../../../api/shared/logger.service';
+import type {SolverJurisdictionCode} from '../../../shared/schema/engineCodes';
+import {getExecutionContext} from './../../../api/middleware/executionContext.ts';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {z3SolverService} from '../../z3/z3Solver.service';
+import {isSolverJurisdictionCode} from '../../../shared/schema/engineCodes';
+import {caseAssertionService} from '../../../cases/determinations/caseAssertion.service';
+import {rulesEngine, type HouseholdFacts} from '../rulesEngine.service';
+import {
+  utahRulesEngine,
+  indianaRulesEngine,
+  michiganRulesEngine,
+  marylandRulesEngine,
+  pennsylvaniaRulesEngine,
+  virginiaRulesEngine,
+  californiaRulesEngine,
+  dcRulesEngine,
+  newMexicoRulesEngine,
+  nyRulesEngine,
+  nycRulesEngine,
+  calculateStateEligibility,
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  type SupportedProgram,
+} from '../../policy/adapters/jurisdictionRulesEngines.service';
+import {buildNormalizedIncomeContext} from './normalizedIncomeContext';
+import {
+  getRequiredMedicaidIncomeGroups,
+  resolveProgramIncomeZ3Rules,
+} from './programIncomeZ3ParameterBinding';
+import {resolveSnapZ3PolicyParameterAssertions} from './snapZ3PolicyParameterBinding';
+import {getMedicaidIncomeLimitFPLPercent} from '../../../programs/snap/snapBenefitConfig.service';
+import {resolveStateAxiomProgramCode} from './jurisdictionUtils';
+import {getSnapPolicyUnavailableDetails} from './policyAvailability';
+
+type StateEngineMethod = (
+  input: StateEligibilityInput,
+) => Promise<StateEligibilityResult>;
+import {
+  calculateEITCEligibility,
+  calculateCTCEligibility,
+  calculateLIHEAPEligibility,
+  calculateVITAEligibility,
+  calculateSEBTEligibility,
+} from '../../z3/benefitCalculation/jawnBenefitCalculationEngine.service';
+
+// Programs routed through calculateStateEligibility (STATE_ROUTED_DISPATCH in jurisdictionRulesEngines)
+// to leverage per-state engine implementations with federal fallback.
+// NYC_SNA and NYC_EMERGENCY_AID use calculateStateEligibility which dispatches to
+// NycRulesEngine.calculateSNAEligibility() and calculateEmergencyAidEligibility().
+const STATE_ENGINE_ROUTED_NSE = new Set([
+  'WIC',
+  'CCDF',
+  'SECTION_8',
+  'SSI',
+  'LIHEAP',
+  'NYC_SNA',
+  'NYC_EMERGENCY_AID',
+]);
+
+// CHI city-funded programs (City of Chicago) and COOK county property exemptions.
+// These programs are verified by the Z3 solver (stageVerify) using CHI-specific
+// axioms seeded via api/db/authority/sources/axiomData/chi.rules.ts. They are binary-eligibility
+// programs — no dollar monthly benefit is computed in Stage 6.
+//
+// Authority: MCC §§ 2-8-130, 2-200-010, 11-12-565; 35 ILCS 200/15-168 through 15-175.
+// CHI programs do NOT go through the IL rules engine path — that path handles IL state
+// programs (SNAP, Medicaid, TANF). City/county programs are CHI-only jurisdiction.
+const CHI_CITY_PROGRAM_CODES = new Set([
+  'CHI_UBR',
+  'CHI_CITYKEY',
+  'CHI_EMERGENCY_AID',
+  'COOK_HOMEOWNER_EXEMPTION',
+  'COOK_SENIOR_EXEMPTION',
+  'COOK_SENIOR_FREEZE',
+  'COOK_DISABILITY_EXEMPTION',
+]);
+
+function toHouseholdFacts(
+  input: HouseholdFactsInput,
+  jurisdictionCode: string,
+): HouseholdFacts {
+  const asOfDate = new Date().toISOString().slice(0, 10);
+  return {
+    householdSize: requirePositiveHouseholdSize(
+      input.householdSize,
+      jurisdictionCode,
+      asOfDate,
+    ),
+    monthlyIncome: requireNonNegativeCents(
+      input.grossMonthlyIncomeCents,
+      'case.gross_monthly_income',
+      jurisdictionCode,
+      asOfDate,
+    ),
+    assets: requireNonNegativeCents(
+      input.countableResourcesCents,
+      'case.countable_resources',
+      jurisdictionCode,
+      asOfDate,
+    ),
+    members: [],
+    address: {state: jurisdictionCode},
+  };
+}
+import {policySnapshotService} from './policySnapshot.service';
+import {performSwicaAbawdCrossMatch} from './swicaCrossMatch';
+import type {HouseholdFactsInput} from '../hybridGateway/types';
+import type {
+  PipelineContext,
+  ResolveResult,
+  ProgramDataBundle,
+  PolicySnapshot,
+  AssertionSet,
+  CaseAssertion,
+  VerificationResult,
+  BenefitCalculation,
+  CrossValidationResult,
+  DueProcessTrace,
+  EngineResult,
+  EngineOptions,
+  SwicaCrossMatchResult,
+  AppealRights,
+  DueProcessNotice,
+  ProofChainEntry,
+  SnapPolicyAuthority,
+} from './types';
+
+const STATE_PROGRAM_NAMES: Record<string, Record<string, string>> = {
+  MD: {SNAP: 'SNAP', TANF: 'TCA', LIHEAP: 'OHEP/MEAP', MEDICAID: 'Medicaid'},
+  UT: {TANF: 'FEP', LIHEAP: 'HEAT'},
+  MI: {TANF: 'FIP', LIHEAP: 'SER/MEAP'},
+  IN: {LIHEAP: 'EAP'},
+  CA: {
+    SNAP: 'CalFresh',
+    TANF: 'CalWORKs',
+    MEDICAID: 'Medi-Cal',
+    SSI: 'SSI/SSP',
+  },
+  GA: {
+    SNAP: 'SNAP',
+    TANF: 'TANF',
+    MEDICAID: 'Georgia Medicaid',
+    LIHEAP: 'LIHEAP',
+  },
+  WA: {
+    SNAP: 'Basic Food',
+    TANF: 'WorkFirst',
+    MEDICAID: 'Apple Health',
+    LIHEAP: 'LIHEAP',
+  },
+  CO: {
+    SNAP: 'SNAP',
+    TANF: 'Colorado Works',
+    MEDICAID: 'Health First Colorado',
+    LIHEAP: 'LEAP',
+  },
+  NJ: {
+    SNAP: 'NJ SNAP',
+    TANF: 'WFNJ/TANF',
+    MEDICAID: 'NJ FamilyCare',
+    LIHEAP: 'USF/LIHEAP',
+  },
+  DE: {
+    SNAP: 'SNAP',
+    TANF: 'TANF',
+    MEDICAID: 'Diamond State Health Plan',
+    LIHEAP: 'LIHEAP',
+  },
+  MA: {SNAP: 'SNAP', TANF: 'TAFDC', MEDICAID: 'MassHealth', LIHEAP: 'LIHEAP'},
+  NC: {
+    SNAP: 'Food and Nutrition Services',
+    TANF: 'Work First',
+    MEDICAID: 'NC Medicaid',
+    LIHEAP: 'LIEAP',
+  },
+  TN: {
+    SNAP: 'SNAP',
+    TANF: 'Families First',
+    MEDICAID: 'TennCare',
+    LIHEAP: 'LIHEAP',
+  },
+  AZ: {
+    SNAP: 'Nutrition Assistance',
+    TANF: 'Cash Assistance',
+    MEDICAID: 'AHCCCS',
+    LIHEAP: 'LIHEAP',
+  },
+  NYC: {
+    SNAP: 'SNAP (HRA 200% FPL BBCE)',
+    TANF: 'Safety Net Assistance (SNA)',
+    MEDICAID: 'Medicaid (NYC HRA)',
+    LIHEAP: 'HEAP (NYC Home Energy Assistance)',
+    // NYC-specific programs (no NY state counterpart)
+    NYC_SNA: 'Safety Net Assistance (SNA — HRA)',
+    NYC_EMERGENCY_AID: 'HRA Emergency Assistance (One-Shot Deal)',
+  },
+  // CHI city programs (City of Chicago DFSS/DWM) and COOK county property exemptions.
+  // All seven are binary-eligibility (SAT/UNSAT) programs with no monthly cash benefit.
+  CHI: {
+    CHI_UBR: 'Chicago Utility Billing Relief (UBR)',
+    CHI_CITYKEY: 'Chicago CityKey Municipal ID',
+    CHI_EMERGENCY_AID: 'Chicago DFSS Emergency Assistance',
+    COOK_HOMEOWNER_EXEMPTION: 'Cook County Homeowner Exemption',
+    COOK_SENIOR_EXEMPTION: 'Cook County Senior Exemption',
+    COOK_SENIOR_FREEZE: 'Cook County Senior Freeze Exemption',
+    COOK_DISABILITY_EXEMPTION: 'Cook County Person with Disabilities Exemption',
+  },
+};
+
+const STATE_ENGINE_MAP: Record<string, unknown> = {
+  UT: utahRulesEngine,
+  IN: indianaRulesEngine,
+  MI: michiganRulesEngine,
+  MD: marylandRulesEngine,
+  PA: pennsylvaniaRulesEngine,
+  VA: virginiaRulesEngine,
+  CA: californiaRulesEngine,
+  DC: dcRulesEngine,
+  NM: newMexicoRulesEngine,
+  NY: nyRulesEngine,
+  NYC: nycRulesEngine,
+};
+
+const ADDITIONAL_PROGRAMS = new Set([
+  'WIC',
+  'CCDF',
+  'SECTION_8',
+  'EITC',
+  'CTC',
+  'SSI',
+  'LIHEAP',
+  'OHEP',
+  'VITA_TAX',
+  'TAX_CREDITS',
+  'SEBT',
+  // NYC-only programs — routed through STATE_ENGINE_ROUTED_NSE via calculateStateEligibility
+  'NYC_SNA',
+  'NYC_EMERGENCY_AID',
+  // CHI city-funded programs — binary eligibility determined by Z3 solver in stageVerify;
+  // no dollar monthly benefit calculated in Stage 6 (property tax exemptions and utility
+  // relief are non-cash; Stage 6 returns zero with CHI_BINARY_ELIGIBILITY source).
+  'CHI_UBR',
+  'CHI_CITYKEY',
+  'CHI_EMERGENCY_AID',
+  'COOK_HOMEOWNER_EXEMPTION',
+  'COOK_SENIOR_EXEMPTION',
+  'COOK_SENIOR_FREEZE',
+  'COOK_DISABILITY_EXEMPTION',
+]);
+const CORE_PROGRAMS = new Set(['SNAP', 'TANF', 'MEDICAID']);
+
+/** @internal Exported for unit testing of hybrid-path field propagation. */
+export function toStateEligibilityInput(
+  input: HouseholdFactsInput,
+  jurisdictionCode: string,
+  programCode: string,
+): StateEligibilityInput {
+  const asOfDate = new Date().toISOString().slice(0, 10);
+  const householdSize = requirePositiveHouseholdSize(
+    input.householdSize,
+    jurisdictionCode,
+    asOfDate,
+  );
+  const grossIncomeCents = requireNonNegativeCents(
+    input.grossMonthlyIncomeCents,
+    'case.gross_monthly_income',
+    jurisdictionCode,
+    asOfDate,
+  );
+  const earnedIncomeCents = requireNonNegativeCents(
+    input.earnedIncomeCents,
+    'case.earned_income',
+    jurisdictionCode,
+    asOfDate,
+  );
+  if (earnedIncomeCents > grossIncomeCents) {
+    throw new ManualReviewRequiredError(
+      {
+        key: 'case.earned_income',
+        jurisdictionCode,
+        asOfDate,
+      },
+      'invalid',
+    );
+  }
+  return {
+    jurisdictionCode,
+    program: programCode as SupportedProgram,
+    householdSize,
+    grossMonthlyIncome: grossIncomeCents / 100,
+    earnedIncome: earnedIncomeCents / 100,
+    unearnedIncome: (grossIncomeCents - earnedIncomeCents) / 100,
+    assets:
+      input.countableResourcesCents === undefined
+        ? undefined
+        : input.countableResourcesCents / 100,
+    hasElderly: input.hasElderlyMember,
+    hasDisabled: input.hasDisabledMember,
+    shelterCosts:
+      input.shelterCostsCents === undefined
+        ? undefined
+        : input.shelterCostsCents / 100,
+    dependentCareExpenses:
+      input.dependentCareCostsCents === undefined
+        ? undefined
+        : input.dependentCareCostsCents / 100,
+    medicalExpenses:
+      input.medicalCostsCents === undefined
+        ? undefined
+        : input.medicalCostsCents / 100,
+    childSupportPaid:
+      input.childSupportPaidCents === undefined
+        ? undefined
+        : input.childSupportPaidCents / 100,
+    childrenUnder18: input.numberOfQualifyingChildren,
+    isPregnant: input.isPregnant,
+    filingStatus: input.filingStatus as StateEligibilityInput['filingStatus'],
+    numberOfChildren: input.numberOfQualifyingChildren,
+    childrenAges:
+      input.childrenAges ?? (input.childAge ? [input.childAge] : undefined),
+    isBreastfeeding: input.isBreastfeeding,
+    isEmployed: input.earnedIncomeCents
+      ? input.earnedIncomeCents > 0
+      : undefined,
+    childcareExpenses:
+      input.dependentCareCostsCents === undefined
+        ? undefined
+        : input.dependentCareCostsCents / 100,
+    rentExpenses:
+      input.shelterCostsCents === undefined
+        ? undefined
+        : input.shelterCostsCents / 100,
+    areaMedianIncome: input.areaMedianIncomeCents
+      ? input.areaMedianIncomeCents / 100
+      : undefined,
+    // Section 8 formula fields (24 CFR 982.505 + 982.514):
+    // adjustedGrossIncomeCents is the HUD "adjusted annual income" converted to monthly cents.
+    // grossRentCents maps from shelterCostsCents (what the household currently pays in rent/mortgage).
+    adjustedGrossIncomeCents: input.adjustedGrossIncomeCents,
+    grossRentCents: input.shelterCostsCents,
+    // Tribal TANF sovereign exclusion — 45 CFR § 286.1.
+    // Propagate voluntary disclosure flag from intake payload through to PA/PHL TANF engine.
+    tribalTanfEnrolled: input.tribalTanfEnrolled,
+    // NYC Emergency Assistance (One-Shot Deal) eviction criterion — NY SSL § 350-j.
+    // Ignored by all engines except NYC_EMERGENCY_AID.
+    imminentEviction: input.imminentEviction,
+  };
+}
+
+interface Stage6Result {
+  monthlyAmount: number;
+  components: Array<{name: string; amount: number; description: string}>;
+  calculationSource: string;
+  policyCitations: Array<{code: string; title: string; description: string}>;
+  fallbackReason?: string;
+  errors: Array<{
+    source: string;
+    program: string;
+    state: string;
+    message: string;
+    timestamp: string;
+  }>;
+}
+
+function requireNonNegativeCents(
+  value: number | undefined,
+  key: string,
+  jurisdictionCode: string,
+  asOfDate: string,
+): number {
+  if (value === undefined || value === null) {
+    throw new ManualReviewRequiredError(
+      {key, jurisdictionCode, asOfDate},
+      'missing',
+    );
+  }
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new ManualReviewRequiredError(
+      {key, jurisdictionCode, asOfDate},
+      'invalid',
+    );
+  }
+  return value;
+}
+
+function requireBenefitAmount(
+  value: number | null | undefined,
+  key: string,
+  jurisdictionCode: string,
+): number {
+  const asOfDate = new Date().toISOString().slice(0, 10);
+  if (value === undefined || value === null) {
+    throw new ManualReviewRequiredError(
+      {key, jurisdictionCode, asOfDate},
+      'missing',
+    );
+  }
+  if (!Number.isFinite(value) || value < 0) {
+    throw new ManualReviewRequiredError(
+      {key, jurisdictionCode, asOfDate},
+      'invalid',
+    );
+  }
+  return value;
+}
+
+function requirePositiveHouseholdSize(
+  value: number | undefined,
+  jurisdictionCode: string,
+  asOfDate: string,
+): number {
+  if (value === undefined || value === null) {
+    throw new ManualReviewRequiredError(
+      {key: 'case.household_size', jurisdictionCode, asOfDate},
+      'missing',
+    );
+  }
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new ManualReviewRequiredError(
+      {key: 'case.household_size', jurisdictionCode, asOfDate},
+      'invalid',
+    );
+  }
+  return value;
+}
+
+function calculateSnapFromAuthority(
+  input: HouseholdFactsInput,
+  authority: SnapPolicyAuthority,
+  jurisdictionCode: string,
+): Stage6Result {
+  const asOfDate = new Date().toISOString().slice(0, 10);
+  const householdSize = input.householdSize;
+  if (
+    householdSize === undefined ||
+    householdSize === null ||
+    !Number.isSafeInteger(householdSize) ||
+    householdSize < 1
+  ) {
+    throw new ManualReviewRequiredError(
+      {key: 'case.household_size', jurisdictionCode, asOfDate},
+      householdSize === undefined || householdSize === null
+        ? 'missing'
+        : 'invalid',
+    );
+  }
+  const gross = requireNonNegativeCents(
+    input.grossMonthlyIncomeCents,
+    'case.gross_monthly_income',
+    jurisdictionCode,
+    asOfDate,
+  );
+  const earned = requireNonNegativeCents(
+    input.earnedIncomeCents,
+    'case.earned_income',
+    jurisdictionCode,
+    asOfDate,
+  );
+  const shelterCosts = requireNonNegativeCents(
+    input.shelterCostsCents,
+    'case.shelter_costs',
+    jurisdictionCode,
+    asOfDate,
+  );
+  const utilityCosts = requireNonNegativeCents(
+    input.utilityCostsCents,
+    'case.utility_costs',
+    jurisdictionCode,
+    asOfDate,
+  );
+  const medicalCosts = requireNonNegativeCents(
+    input.medicalCostsCents,
+    'case.medical_costs',
+    jurisdictionCode,
+    asOfDate,
+  );
+  const dependentCareCosts = requireNonNegativeCents(
+    input.dependentCareCostsCents,
+    'case.dependent_care_costs',
+    jurisdictionCode,
+    asOfDate,
+  );
+  const standard =
+    authority.deductions.standardDeductions.find(
+      d => householdSize <= d.maxHouseholdSize,
+    );
+  if (!standard) {
+    throw new Error(
+      'SNAP_POLICY_UNAVAILABLE: standard deduction is missing from the snapshot.',
+    );
+  }
+
+  const utility =
+    utilityCosts > 0
+      ? authority.utilityAllowances.heatingCoolingCents
+      : 0;
+  const medical = Math.max(
+    0,
+    medicalCosts - authority.deductions.medicalDeductionThreshold * 100,
+  );
+  const shelterBase =
+    gross -
+    Math.round(earned * authority.deductions.earnedIncomeDeductionRate) -
+    standard.amount * 100 -
+    dependentCareCosts -
+    medical;
+  const excessShelter = Math.max(
+    0,
+    Math.round((shelterCosts + utility - shelterBase) / 2),
+  );
+  const netIncome = Math.max(
+    0,
+    shelterBase -
+      Math.min(excessShelter, authority.deductions.shelterDeductionCap * 100),
+  );
+  const maxAllotments = authority.allotments.maxAllotments;
+  const maxAllotment = maxAllotments[Math.min(householdSize, maxAllotments.length) - 1];
+  if (maxAllotment === undefined) {
+    throw new Error(
+      'SNAP_POLICY_UNAVAILABLE: allotment is missing from the snapshot.',
+    );
+  }
+  const additional =
+    householdSize > maxAllotments.length
+      ? (householdSize - maxAllotments.length) *
+        authority.allotments.additionalPersonAllotment
+      : 0;
+  const netIncomeContribution = Math.round(
+    (netIncome * authority.allotments.netIncomeAllotmentPercent) / 100,
+  );
+  const calculatedAmount = Math.max(
+    0,
+    maxAllotment + additional - netIncomeContribution,
+  );
+  const monthlyAmount =
+    calculatedAmount > 0 &&
+    calculatedAmount < authority.deductions.minimumBenefit
+      ? authority.deductions.minimumBenefit
+      : calculatedAmount;
+
+  return {
+    monthlyAmount,
+    components: [
+      {
+        name: 'Maximum allotment',
+        amount: maxAllotment + additional,
+        description: 'Snapshot-backed SNAP allotment.',
+      },
+      {
+        name: 'Net income contribution',
+        amount: -netIncomeContribution,
+        description: '30% of snapshot-backed net income.',
+      },
+    ],
+    calculationSource: 'policy_snapshot',
+    policyCitations: [
+      {
+        code: 'SNAP_POLICY_SNAPSHOT',
+        title: authority.fiscalYear,
+        description: authority.effectiveDate,
+      },
+    ],
+    errors: [],
+  };
+}
+
+function validateHouseholdFacts(input: HouseholdFactsInput): {
+  valid: boolean;
+  missingFields: string[];
+} {
+  const missingFields: string[] = [];
+  if (
+    !Number.isSafeInteger(input.householdSize) ||
+    input.householdSize === undefined ||
+    input.householdSize === null ||
+    input.householdSize < 1
+  ) {
+    missingFields.push('householdSize');
+  }
+  if (
+    !Number.isSafeInteger(input.grossMonthlyIncomeCents) ||
+    input.grossMonthlyIncomeCents === undefined ||
+    input.grossMonthlyIncomeCents === null ||
+    input.grossMonthlyIncomeCents < 0
+  ) {
+    missingFields.push('grossMonthlyIncomeCents');
+  }
+  return {valid: missingFields.length === 0, missingFields};
+}
+
+async function calculateJurisdictionBenefit(
+  jurisdictionCode: string,
+  programCode: string,
+  input: HouseholdFactsInput,
+): Promise<Stage6Result> {
+  const normalizedProgram = programCode.toUpperCase();
+  const errors: Stage6Result['errors'] = [];
+
+  const validation = validateHouseholdFacts(input);
+  if (!validation.valid) {
+    logger.warn(
+      '[Engine:Stage6] Input validation failed — missing required fields',
+      {
+        missingFields: validation.missingFields,
+        program: normalizedProgram,
+        state: jurisdictionCode,
+      },
+    );
+    throw new ManualReviewRequiredError(
+      {
+        key: 'case.benefit_calculation_inputs',
+        jurisdictionCode,
+        asOfDate: new Date().toISOString().slice(0, 10),
+      },
+      'missing',
+    );
+  }
+
+  const stateInput = toStateEligibilityInput(
+    input,
+    jurisdictionCode,
+    programCode,
+  );
+
+  if (ADDITIONAL_PROGRAMS.has(normalizedProgram)) {
+    // CHI city-funded programs and COOK county property exemptions are binary-eligibility
+    // programs: eligibility is formally determined by the Z3 solver in stageVerify.
+    // Stage 6 (benefit calculation) returns a zero monthly amount and a canonical
+    // source tag so the audit trail accurately reflects that no cash benefit is computed.
+    // This is not a fallback — property tax exemptions and utility billing relief
+    // do not produce a monthly cash disbursement (ADR-006 monetary-only mandate
+    // applies only where a dollar figure exists).
+    if (CHI_CITY_PROGRAM_CODES.has(normalizedProgram)) {
+      return {
+        monthlyAmount: 0,
+        components: [
+          {
+            name: normalizedProgram,
+            amount: 0,
+            description:
+              'CHI/COOK city-funded program: binary eligibility — no monthly cash benefit. ' +
+              'Eligibility formally determined by Z3 solver (stageVerify). ' +
+              'Property tax exemptions and utility billing relief are non-cash benefits.',
+          },
+        ],
+        calculationSource: 'CHI_BINARY_ELIGIBILITY',
+        policyCitations: [],
+        errors: [],
+      };
+    }
+
+    let result: StateEligibilityResult | null = null;
+    try {
+      if (STATE_ENGINE_ROUTED_NSE.has(normalizedProgram)) {
+        // Route through calculateStateEligibility to leverage STATE_ROUTED_DISPATCH.
+        // This ensures per-state engine implementations are used when available,
+        // with federal fallback for US or unregistered state codes.
+        // stateInput.program is already set by toStateEligibilityInput; calculateStateEligibility
+        // normalizes it to uppercase internally.
+        result = await calculateStateEligibility(stateInput);
+      } else {
+        switch (normalizedProgram) {
+          case 'EITC':
+            result = await calculateEITCEligibility(stateInput);
+            break;
+          case 'CTC':
+            result = await calculateCTCEligibility(stateInput);
+            break;
+          // OHEP is a Maryland-specific energy program; route to federal LIHEAP calculator.
+          case 'OHEP':
+            result = await calculateLIHEAPEligibility(stateInput);
+            break;
+          case 'VITA_TAX':
+          case 'TAX_CREDITS':
+            result = await calculateVITAEligibility(stateInput);
+            break;
+          case 'SEBT':
+            result = await calculateSEBTEligibility(stateInput);
+            break;
+        }
+      }
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      logger.warn(
+        '[Engine:Stage6] Additional program calculator threw exception',
+        {
+          program: normalizedProgram,
+          state: jurisdictionCode,
+          error: errorMsg,
+        },
+      );
+      errors.push({
+        source: 'jawnBenefitCalculationEngine',
+        program: normalizedProgram,
+        state: jurisdictionCode,
+        message: errorMsg,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    if (result === null && errors.length > 0) {
+      throw new ManualReviewRequiredError(
+        {
+          key: `benefit.${normalizedProgram.toLowerCase()}.calculation`,
+          jurisdictionCode,
+          asOfDate: new Date().toISOString().slice(0, 10),
+        },
+        'unavailable',
+      );
+    }
+
+    if (result === null) {
+      throw new ManualReviewRequiredError(
+        {
+          key: `benefit.${normalizedProgram.toLowerCase()}.calculation`,
+          jurisdictionCode,
+          asOfDate: new Date().toISOString().slice(0, 10),
+        },
+        'missing',
+      );
+    }
+
+    const monthlyAmount = requireBenefitAmount(
+      result.monthlyBenefit,
+      `benefit.${normalizedProgram.toLowerCase()}.monthly_amount`,
+      jurisdictionCode,
+    );
+    return {
+      monthlyAmount,
+      components: [
+        {
+          name: 'Calculated monthly benefit',
+          amount: monthlyAmount,
+          description: result.calculationBreakdown.join(' '),
+        },
+      ],
+      calculationSource: `jawnBenefitCalculationEngine/${normalizedProgram}`,
+      policyCitations: result.policyCitations || [],
+      errors,
+    };
+  }
+
+  if (CORE_PROGRAMS.has(normalizedProgram)) {
+    const stateEngine = STATE_ENGINE_MAP[jurisdictionCode];
+    if (stateEngine) {
+      let result: StateEligibilityResult | null = null;
+      const methodName = `calculate${normalizedProgram.charAt(0) + normalizedProgram.slice(1).toLowerCase()}Eligibility`;
+      const dynamicEngine = stateEngine as Record<
+        string,
+        StateEngineMethod | unknown
+      >;
+      const engineMethods = Object.getOwnPropertyNames(
+        Object.getPrototypeOf(stateEngine),
+      ).filter(m => typeof dynamicEngine[m] === 'function');
+      const matchedMethod =
+        engineMethods.find(m => m.toLowerCase() === methodName.toLowerCase()) ||
+        methodName;
+      try {
+        const candidate = dynamicEngine[matchedMethod];
+        if (typeof candidate === 'function') {
+          result = await (candidate as StateEngineMethod)(stateInput);
+        } else {
+          const reason = `State engine ${jurisdictionCode} missing method ${methodName} (searched: ${engineMethods.filter(m => m.startsWith('calculate')).join(', ')})`;
+          logger.warn(`[Engine:Stage6] ${reason}`);
+          errors.push({
+            source: 'jurisdictionRulesEngines',
+            program: normalizedProgram,
+            state: jurisdictionCode,
+            message: reason,
+            timestamp: new Date().toISOString(),
+          });
+        }
+      } catch (err) {
+        const errorMsg = err instanceof Error ? err.message : String(err);
+        logger.warn(
+          '[Engine:Stage6] State-specific calculator threw exception',
+          {
+            state: jurisdictionCode,
+            program: normalizedProgram,
+            error: errorMsg,
+          },
+        );
+        errors.push({
+          source: 'jurisdictionRulesEngines',
+          program: normalizedProgram,
+          state: jurisdictionCode,
+          message: errorMsg,
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      if (result) {
+        const monthlyAmount = requireBenefitAmount(
+          result.monthlyBenefit,
+          `benefit.${normalizedProgram.toLowerCase()}.monthly_amount`,
+          jurisdictionCode,
+        );
+        return {
+          monthlyAmount,
+          components: [
+            ...(result.deductions
+              ? [
+                  {
+                    name: 'Standard Deduction',
+                    amount: result.deductions.standard,
+                    description: 'Standard deduction applied',
+                  },
+                  {
+                    name: 'Earned Income Deduction',
+                    amount: result.deductions.earnedIncome,
+                    description: '20% earned income disregard',
+                  },
+                  {
+                    name: 'Dependent Care',
+                    amount: result.deductions.dependentCare,
+                    description: 'Dependent care costs',
+                  },
+                  {
+                    name: 'Shelter Deduction',
+                    amount: result.deductions.shelter,
+                    description: 'Excess shelter deduction',
+                  },
+                  {
+                    name: 'Medical Deduction',
+                    amount: result.deductions.medical,
+                    description: 'Medical expense deduction (elderly/disabled)',
+                  },
+                ]
+              : []),
+            {
+              name: 'Monthly Benefit',
+              amount: monthlyAmount,
+              description: `${result.stateProgramName} benefit amount`,
+            },
+          ],
+          calculationSource: `jurisdictionRulesEngines/${jurisdictionCode}/${normalizedProgram}`,
+          policyCitations: result.policyCitations || [],
+          errors,
+        };
+      }
+    } else {
+      const reason = `No state engine registered for ${jurisdictionCode}; falling back to generic`;
+      logger.warn(`[Engine:Stage6] ${reason}`);
+      errors.push({
+        source: 'jurisdictionRulesEngines',
+        program: normalizedProgram,
+        state: jurisdictionCode,
+        message: reason,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+
+  const fallbackReasons: string[] = [];
+  if (
+    !ADDITIONAL_PROGRAMS.has(normalizedProgram) &&
+    !CORE_PROGRAMS.has(normalizedProgram)
+  ) {
+    fallbackReasons.push(
+      `Program ${normalizedProgram} is not recognized as core or additional`,
+    );
+  }
+  if (
+    CORE_PROGRAMS.has(normalizedProgram) &&
+    !STATE_ENGINE_MAP[jurisdictionCode]
+  ) {
+    fallbackReasons.push(`No state engine for ${jurisdictionCode}`);
+  }
+  if (errors.length > 0) {
+    fallbackReasons.push(...errors.map(e => e.message));
+  }
+  if (fallbackReasons.length === 0) {
+    fallbackReasons.push('State engine method returned null result');
+  }
+
+  const reason = fallbackReasons.join('; ');
+  logger.warn('[Engine:Stage6] Calculation requires manual review', {
+    jurisdictionCode,
+    programCode: normalizedProgram,
+    reason,
+  });
+  throw new ManualReviewRequiredError(
+    {
+      key: `benefit.${normalizedProgram.toLowerCase()}.calculation`,
+      jurisdictionCode,
+      asOfDate: new Date().toISOString().slice(0, 10),
+    },
+    'unavailable',
+  );
+}
+
+export {performSwicaAbawdCrossMatch} from './swicaCrossMatch';
+
+class NeuroSymbolicHybridEngine {
+  async evaluate(
+    caseId: string,
+    jurisdictionCode: string,
+    programCode: string,
+    householdFacts: HouseholdFactsInput,
+    options: EngineOptions = {},
+  ): Promise<EngineResult> {
+    const engineRunId = `nse_${nanoid()}`;
+    const startTime = Date.now();
+
+    const alsCtx = getExecutionContext();
+    const ctx: PipelineContext = {
+      engineRunId,
+      caseId,
+      jurisdictionCode: jurisdictionCode.toUpperCase(),
+      programCode: programCode.toUpperCase(),
+      tenantId: options.tenantId ?? alsCtx?.tenantId,
+      triggeredBy: options.triggeredBy ?? alsCtx?.userId,
+      startTime,
+      stages: [],
+      errors: [],
+    };
+
+    logger.info('[NeuroSymbolicEngine] Pipeline started', {
+      engineRunId,
+      caseId,
+      jurisdictionCode: ctx.jurisdictionCode,
+      programCode: ctx.programCode,
+    });
+
+    try {
+      const resolveResult = await this.stageResolve(ctx, options);
+      await this.stageLoad(ctx);
+      const snapshotResult = await this.stageSnapshot(ctx);
+      const swicaResult = await this.runAbawdSwicaCrossMatch(ctx, options);
+      const assertionResult = await this.stageAssert(
+        ctx,
+        householdFacts,
+        options,
+        swicaResult,
+      );
+      const normalizedCtx = await buildNormalizedIncomeContext(
+        householdFacts,
+        ctx.jurisdictionCode,
+        ctx.programCode,
+        snapshotResult.snapAuthority,
+      );
+      const verifyResult = await this.stageVerify(
+        ctx,
+        assertionResult,
+        snapshotResult,
+        normalizedCtx,
+      );
+      const calcResult = await this.stageCalculate(
+        ctx,
+        householdFacts,
+        verifyResult,
+        normalizedCtx,
+      );
+      const crossResult = await this.stageCrossValidate(
+        ctx,
+        householdFacts,
+        verifyResult,
+      );
+      const traceResult = await this.stageTrace(
+        ctx,
+        verifyResult,
+        snapshotResult,
+        crossResult,
+      );
+
+      const z3WasPrimary =
+        verifyResult.result === 'SAT' || verifyResult.result === 'UNSAT';
+      // T002 Fix: circuit breaker bypass forces pending_review and isLegallyGrounded=false (#147)
+      const cbBypassed = verifyResult.circuitBreakerBypassed === true;
+      const determination =
+        cbBypassed ||
+        verifyResult.result === 'UNKNOWN' ||
+        verifyResult.result === 'TIMEOUT'
+          ? 'pending_review'
+          : verifyResult.isEligible
+            ? 'eligible'
+            : 'ineligible';
+      const isLegallyGrounded = z3WasPrimary && !cbBypassed;
+      const totalMs = Date.now() - startTime;
+
+      const result: EngineResult = {
+        engineRunId,
+        caseId,
+        jurisdictionCode: ctx.jurisdictionCode,
+        programCode: ctx.programCode,
+        determination,
+        isLegallyGrounded,
+        pipelineStages: ctx.stages,
+        resolve: resolveResult,
+        policySnapshot: snapshotResult,
+        verification: verifyResult,
+        benefitCalculation: calcResult,
+        crossValidation: crossResult,
+        dueProcessTrace: traceResult,
+        ...(swicaResult ? {swicaCrossMatch: swicaResult} : {}),
+        totalProcessingTimeMs: totalMs,
+        timestamp: new Date().toISOString(),
+      };
+
+      await this.persistEngineRun(result);
+
+      this.recordPipelineMetrics(ctx, result, totalMs).catch(err =>
+        logger.warn('[NeuroSymbolicEngine] Metrics recording failed', {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+
+      logger.info('[NeuroSymbolicEngine] Pipeline complete', {
+        engineRunId,
+        determination,
+        isLegallyGrounded: result.isLegallyGrounded,
+        totalMs,
+        stageCount: ctx.stages.length,
+      });
+
+      return result;
+    } catch (error) {
+      const totalMs = Date.now() - startTime;
+      logger.error('[NeuroSymbolicEngine] Pipeline failed', {
+        engineRunId,
+        error: error instanceof Error ? error.message : String(error),
+        totalMs,
+        completedStages: ctx.stages.length,
+      });
+
+      this.recordFailureMetrics(ctx, totalMs).catch(err =>
+        logger.warn('[NeuroSymbolicEngine] Failure metrics recording failed', {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+
+      await this.persistFailedRun(
+        ctx,
+        error,
+        totalMs,
+        getSnapPolicyUnavailableDetails(error),
+      );
+      throw error;
+    }
+  }
+
+  private async stageResolve(
+    ctx: PipelineContext,
+    options: EngineOptions = {},
+  ): Promise<ResolveResult> {
+    const start = Date.now();
+
+    const alsCtx = getExecutionContext();
+    let resolvedState = options.stateCodeHint || ctx.jurisdictionCode;
+    const federalFallback = false;
+
+    if (!SUPPORTED_JURISDICTIONS.includes(resolvedState)) {
+      if (
+        alsCtx?.jurisdictionId &&
+        SUPPORTED_JURISDICTIONS.includes(alsCtx.jurisdictionId)
+      ) {
+        resolvedState = alsCtx.jurisdictionId;
+      } else {
+        throw new Error(
+          `Unsupported jurisdiction "${ctx.jurisdictionCode}" reached policy evaluation; refusing federal substitution.`,
+        );
+      }
+    }
+
+    const localProgramName =
+      STATE_PROGRAM_NAMES[resolvedState]?.[ctx.programCode] || ctx.programCode;
+
+    const result: ResolveResult = {
+      tenantId: ctx.tenantId || `tenant_${resolvedState.toLowerCase()}`,
+      jurisdictionCode: resolvedState,
+      federalFallbackApplied: federalFallback,
+      resolvedJurisdiction: `${resolvedState}_${localProgramName}`,
+    };
+
+    ctx.jurisdictionCode = resolvedState;
+
+    ctx.stages.push({
+      stage: 'resolve',
+      status: 'success',
+      durationMs: Date.now() - start,
+      data: result,
+    });
+
+    return result;
+  }
+
+  private async stageLoad(ctx: PipelineContext): Promise<ProgramDataBundle> {
+    const start = Date.now();
+
+    type RacRuleRow = {
+      id: string;
+      jurisdiction_code: string;
+      rule_id: string;
+      content: unknown;
+      citation: string | null;
+      effective_date: Date | string;
+      expiration_date: Date | string | null;
+    };
+    let federalRows: RacRuleRow[] = [];
+    let stateRows: RacRuleRow[] = [];
+
+    try {
+      // Load approved formal rules for this program from the DB.
+      // Federal baseline: jurisdictionCode = 'US'.
+      // State-specific: jurisdictionCode = ctx.jurisdictionCode (may equal 'US' for federal-only programs).
+      const [federalResult, stateResult] = await Promise.all([
+        db.execute(sql`
+          SELECT id::text, jurisdiction_code, rule_id, content, citation, effective_date, expiration_date
+          FROM jawn_iee.rac_rules
+          WHERE lower(program_code) = lower(${ctx.programCode})
+            AND lower(jurisdiction_code) = 'us'
+            AND representation = 'z3'
+            AND status = 'approved'
+            AND effective_date <= now()
+            AND (expiration_date IS NULL OR expiration_date > now())
+          ORDER BY rule_id, version
+        `),
+        ctx.jurisdictionCode !== 'US'
+          ? db.execute(sql`
+              SELECT id::text, jurisdiction_code, rule_id, content, citation, effective_date, expiration_date
+              FROM jawn_iee.rac_rules
+              WHERE lower(program_code) = lower(${resolveStateAxiomProgramCode(ctx.jurisdictionCode, ctx.programCode)})
+                AND lower(jurisdiction_code) = lower(${ctx.jurisdictionCode})
+                AND representation = 'z3'
+                AND status = 'approved'
+                AND effective_date <= now()
+                AND (expiration_date IS NULL OR expiration_date > now())
+              ORDER BY rule_id, version
+            `)
+          : Promise.resolve({rows: []}),
+      ]);
+
+      federalRows = federalResult.rows as unknown as RacRuleRow[];
+      stateRows = stateResult.rows as unknown as RacRuleRow[];
+    } catch (loadErr) {
+      logger.error('[NSE stageLoad] Approved formal-rule query failed', {
+        programCode: ctx.programCode,
+        jurisdictionCode: ctx.jurisdictionCode,
+        error: String(loadErr),
+      });
+      throw loadErr;
+    }
+
+    if (federalRows.length === 0 && stateRows.length === 0) {
+      throw new Error(
+        `No approved formal rules are configured for program="${ctx.programCode}" jurisdiction="${ctx.jurisdictionCode}".`,
+      );
+    }
+
+    const mapRow = (
+      row: RacRuleRow,
+      source: 'federal' | 'state',
+    ): import('./types').ProgramRule => {
+      const content =
+        typeof row.content === 'object' && row.content !== null
+          ? (row.content as Record<string, unknown>)
+          : {};
+      const z3Logic =
+        typeof content.z3Logic === 'string' ? content.z3Logic : '';
+      const description =
+        typeof content.description === 'string'
+          ? content.description
+          : row.rule_id;
+      const ontologyTermsUsed = Array.isArray(content.ontologyTermsUsed)
+        ? content.ontologyTermsUsed.filter(
+            (term): term is string => typeof term === 'string',
+          )
+        : [];
+      void ontologyTermsUsed;
+      return {
+        ruleId: row.id,
+        description,
+        statutoryCitation: row.citation ?? '',
+        regulatoryText: description,
+        effectiveDate: new Date(row.effective_date).toISOString(),
+        expirationDate: row.expiration_date
+          ? new Date(row.expiration_date).toISOString()
+          : undefined,
+        source,
+        fieldName: row.rule_id,
+        operator: 'eq',
+        value: z3Logic,
+      } as import('./types').ProgramRule;
+    };
+
+    const bundle: ProgramDataBundle = {
+      programCode: ctx.programCode,
+      jurisdictionCode: ctx.jurisdictionCode,
+      federalRules: federalRows.map(r => mapRow(r, 'federal')),
+      stateRules: stateRows.map(r => mapRow(r, 'state')),
+      thresholds: {},
+      deductions: [],
+      incomeExclusions: [],
+      categoricalEligibility: null,
+      provenanceChain: [],
+    };
+
+    ctx.stages.push({
+      stage: 'load',
+      status: 'success',
+      durationMs: Date.now() - start,
+      data: {
+        programCode: ctx.programCode,
+        jurisdictionCode: ctx.jurisdictionCode,
+        federalRulesLoaded: federalRows.length,
+        stateRulesLoaded: stateRows.length,
+      },
+    });
+
+    return bundle;
+  }
+
+  private async stageSnapshot(ctx: PipelineContext): Promise<PolicySnapshot> {
+    const start = Date.now();
+
+    try {
+      const snapshot = await policySnapshotService.createSnapshot(
+        ctx.programCode,
+        ctx.jurisdictionCode,
+      );
+
+      ctx.stages.push({
+        stage: 'snapshot',
+        status: 'success',
+        durationMs: Date.now() - start,
+        data: {
+          snapshotId: snapshot.snapshotId,
+          ruleCount: snapshot.rules.length,
+        },
+      });
+
+      return snapshot;
+    } catch (error) {
+      ctx.stages.push({
+        stage: 'snapshot',
+        status: 'error',
+        durationMs: Date.now() - start,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Performs a SWICA wage cross-match for SNAP ABAWD evaluation when an SSN is
+   * available (7 CFR 273.24(b)(2)). Returns null when the program is not SNAP or
+   * no SSN was supplied. Never throws — errors are caught and logged.
+   */
+  private async runAbawdSwicaCrossMatch(
+    ctx: PipelineContext,
+    options: EngineOptions,
+  ): Promise<SwicaCrossMatchResult | null> {
+    return performSwicaAbawdCrossMatch({
+      programCode: ctx.programCode,
+      jurisdictionCode: ctx.jurisdictionCode,
+      engineRunId: ctx.engineRunId,
+      ssn: options.ssn,
+    });
+  }
+
+  private async stageAssert(
+    ctx: PipelineContext,
+    householdFacts: HouseholdFactsInput,
+    options: EngineOptions,
+    swicaResult?: SwicaCrossMatchResult | null,
+  ): Promise<AssertionSet> {
+    const start = Date.now();
+    const numericCaseId = parseInt(ctx.caseId, 10) || 0;
+    const numericProfileId = options.householdProfileId
+      ? parseInt(options.householdProfileId, 10)
+      : undefined;
+
+    let assertions: Awaited<
+      ReturnType<typeof caseAssertionService.createAssertionsFromHousehold>
+    > = [];
+    try {
+      assertions = await caseAssertionService.createAssertionsFromHousehold(
+        numericCaseId,
+        ctx.jurisdictionCode,
+        ctx.programCode,
+        householdFacts,
+        numericProfileId,
+        ctx.tenantId,
+      );
+    } catch (error) {
+      logger.warn(
+        '[NeuroSymbolicEngine] DB assertion creation failed, using in-memory',
+        {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+      const rawAssertions: unknown =
+        caseAssertionService.buildInMemoryAssertions(
+          numericCaseId,
+          ctx.jurisdictionCode,
+          ctx.programCode,
+          householdFacts,
+        );
+      assertions = rawAssertions as Awaited<
+        ReturnType<typeof caseAssertionService.createAssertionsFromHousehold>
+      >;
+    }
+
+    const mappedAssertions = assertions.map((a, idx) => ({
+      assertionId: `a_${idx}`,
+      predicateName: a.predicateName || `fact_${idx}`,
+      predicateValue: a.predicateValue,
+      source: 'application' as CaseAssertion['source'],
+      confidence: 1.0,
+    }));
+
+    // Inject SWICA-derived wageRecordFound assertion for SNAP ABAWD Z3 evaluation.
+    // Only live (non-stub) records that meet the 80-hour threshold set wageRecordFound=true
+    // (7 CFR 273.24(b)(2)). Stub records are never treated as verified evidence.
+    if (swicaResult?.performed) {
+      mappedAssertions.push({
+        assertionId: 'a_swica_wage',
+        predicateName: 'wageRecordFound',
+        predicateValue: swicaResult.wageRecordFound ? 'true' : 'false',
+        source: swicaResult.wageRecordFound
+          ? ('verification' as const)
+          : ('system' as const),
+        confidence: swicaResult.wageRecordFound ? 1.0 : 0.0,
+      });
+
+      logger.info(
+        '[NeuroSymbolicEngine:Assert] Injected SWICA wageRecordFound assertion',
+        {
+          engineRunId: ctx.engineRunId,
+          wageRecordFound: swicaResult.wageRecordFound,
+          isStubMode: swicaResult.isStubMode,
+          verifiedHours: swicaResult.verifiedHours,
+        },
+      );
+    }
+
+    const result: AssertionSet = {
+      caseId: ctx.caseId,
+      assertions: mappedAssertions,
+      householdFacts,
+      assertionTimestamp: new Date().toISOString(),
+    };
+
+    ctx.stages.push({
+      stage: 'assert',
+      status: 'success',
+      durationMs: Date.now() - start,
+      data: {
+        assertionCount: mappedAssertions.length,
+        ...(swicaResult?.performed
+          ? {
+              swicaWageRecordFound: swicaResult.wageRecordFound,
+              swicaStubMode: swicaResult.isStubMode,
+              swicaVerifiedHours: swicaResult.verifiedHours,
+              ...(swicaResult.isStubMode
+                ? {swicaStubDisclaimer: swicaResult.stubDisclaimer}
+                : {}),
+            }
+          : {}),
+      },
+    });
+
+    return result;
+  }
+
+  private async stageVerify(
+    ctx: PipelineContext,
+    assertionSet: AssertionSet,
+    snapshot: PolicySnapshot,
+    normalizedCtx?: Awaited<ReturnType<typeof buildNormalizedIncomeContext>>,
+  ): Promise<VerificationResult> {
+    const start = Date.now();
+
+    try {
+      const normalizedProgram = ctx.programCode
+        .toUpperCase()
+        .replace(/^(NYC_|NY_)/, '');
+      const incomeLimitPredicates: Record<string, string> = {
+        SNAP: 'snapGrossIncomeLimitCents',
+        WIC: 'wicGrossIncomeLimitCents',
+        TANF: 'tanfGrossIncomeLimitCents',
+        CHIP: 'chipGrossIncomeLimitCents',
+        CCDF: 'ccdfGrossIncomeLimitCents',
+      };
+      const incomeLimitPredicate = incomeLimitPredicates[normalizedProgram];
+      const asOfDate =
+        normalizedCtx?.resolvedAt.slice(0, 10) ??
+        new Date().toISOString().slice(0, 10);
+      const resolvedIncomeLimits: Record<string, number> = {
+        gross: normalizedCtx?.grossIncomeLimitCents ?? Number.NaN,
+        net: normalizedCtx?.netIncomeLimitCents ?? Number.NaN,
+      };
+      if (normalizedProgram === 'MEDICAID' && normalizedCtx) {
+        const medicaidGroups = getRequiredMedicaidIncomeGroups(snapshot.rules);
+        await Promise.all(
+          medicaidGroups.map(async group => {
+            resolvedIncomeLimits[group] =
+              group === 'adult'
+                ? normalizedCtx.grossIncomeLimitCents
+                : Math.round(
+                    normalizedCtx.fplMonthlyCents *
+                      (await getMedicaidIncomeLimitFPLPercent(
+                        ctx.jurisdictionCode,
+                        group,
+                        {asOfDate, timeZone: 'UTC'},
+                      )),
+                  );
+          }),
+        );
+      }
+      const verificationRules = resolveProgramIncomeZ3Rules(
+        snapshot.rules,
+        ctx.jurisdictionCode,
+        ctx.programCode,
+        asOfDate,
+        resolvedIncomeLimits,
+      );
+      const assertions = [...assertionSet.assertions];
+      if (incomeLimitPredicate || normalizedProgram === 'MEDICAID') {
+        if (!normalizedCtx) {
+          throw new Error(
+            `${normalizedProgram}_POLICY_UNAVAILABLE: the resolved income limit is missing.`,
+          );
+        }
+        if (normalizedProgram === 'MEDICAID') {
+          for (const group of getRequiredMedicaidIncomeGroups(snapshot.rules)) {
+            const value = resolvedIncomeLimits[group];
+            assertions.push({
+              assertionId: `system_medicaid_${group}_income_limit`,
+              predicateName: `medicaid${group[0].toUpperCase()}${group.slice(1)}IncomeLimitCents`,
+              predicateValue: value,
+              source: 'system',
+              confidence: 1,
+            });
+          }
+        } else if (normalizedProgram === 'SNAP') {
+          assertions.push(
+            ...(await resolveSnapZ3PolicyParameterAssertions({
+              jurisdictionCode: ctx.jurisdictionCode,
+              asOf: {asOfDate, timeZone: 'UTC'},
+              householdSize: assertionSet.householdFacts.householdSize,
+              hasElderlyMember:
+                assertionSet.householdFacts.hasElderlyMember,
+              hasDisabledMember:
+                assertionSet.householdFacts.hasDisabledMember,
+              grossIncomeLimitCents:
+                normalizedCtx.grossIncomeLimitCents,
+              netIncomeLimitCents: normalizedCtx.netIncomeLimitCents,
+            })),
+          );
+        } else {
+          assertions.push({
+            assertionId: `system_${normalizedProgram.toLowerCase()}_gross_income_limit`,
+            predicateName: incomeLimitPredicate,
+            predicateValue: normalizedCtx.grossIncomeLimitCents,
+            source: 'system',
+            confidence: 1,
+          });
+        }
+      }
+      const z3Assertions: unknown = assertions;
+      if (!isSolverJurisdictionCode(ctx.jurisdictionCode)) {
+        throw new Error(
+          `[NeuroSymbolicEngine] Invalid jurisdiction in pipeline context: ${ctx.jurisdictionCode}`,
+        );
+      }
+      const solverResult = await z3SolverService.verifyCaseEligibility(
+        ctx.caseId,
+        ctx.jurisdictionCode as SolverJurisdictionCode,
+        ctx.programCode,
+        z3Assertions as Parameters<
+          typeof z3SolverService.verifyCaseEligibility
+        >[3],
+        undefined,
+        undefined,
+        verificationRules.map(rule => ({
+          ruleId: rule.ruleId,
+          description: rule.description,
+          statutoryCitation: rule.statutoryCitation,
+          effectiveDate: rule.effectiveDate,
+          expirationDate: (rule as typeof rule & {expirationDate?: string})
+            .expirationDate,
+          z3Logic: (rule as typeof rule & {z3Logic?: string}).z3Logic,
+        })),
+      );
+
+      const z3EndTime = Date.now();
+      const z3ExecutionTimeMs = solverResult.executionTimeMs;
+      const overallStageTimeMs = z3EndTime - start;
+
+      const proofChain: ProofChainEntry[] = verificationRules.map(
+        (rule, idx) => ({
+          step: idx + 1,
+          assertion: rule.fieldName,
+          rule: rule.ruleId,
+          result:
+            solverResult.result === 'SAT'
+              ? ('satisfied' as const)
+              : ('violated' as const),
+          citation: rule.statutoryCitation,
+        }),
+      );
+
+      const isUnknown = solverResult.result === 'UNKNOWN';
+      const isError = solverResult.result === 'ERROR';
+
+      const result: VerificationResult = {
+        solverRunId: solverResult.runId,
+        result: solverResult.result as 'SAT' | 'UNSAT' | 'UNKNOWN' | 'TIMEOUT',
+        status: solverResult.status,
+        isEligible:
+          solverResult.result === 'SAT' || solverResult.status === 'eligible',
+        violations: (solverResult.violations || []).map(v => ({
+          ruleId: v.ruleId || 'unknown',
+          description: v.explanation || '',
+          statutoryCitation: v.citation || '',
+          violatedPredicate: (v.predicatesFailed || [])[0] || '',
+          actualValue: undefined,
+          requiredValue: undefined,
+          severity: 'disqualifying' as const,
+        })),
+        unsatCore: solverResult.unsatCore || [],
+        proofChain,
+        policySnapshotId: snapshot.snapshotId,
+        z3ExecutionTimeMs,
+        // T002: propagate circuit breaker bypass status (#147)
+        circuitBreakerBypassed: solverResult.circuitBreakerBypassed ?? false,
+      };
+
+      logger.info('[NeuroSymbolicEngine:Stage5] Z3 verification timing', {
+        engineRunId: ctx.engineRunId,
+        z3SolverTimeMs: z3ExecutionTimeMs,
+        overallStageTimeMs,
+        overheadMs: overallStageTimeMs - z3ExecutionTimeMs,
+        solverResult: solverResult.result,
+      });
+
+      if (isUnknown) {
+        ctx.stages.push({
+          stage: 'verify',
+          status: 'success',
+          durationMs: overallStageTimeMs,
+          data: {
+            solverResult: 'UNKNOWN',
+            isEligible: result.isEligible,
+            violationCount: result.violations.length,
+            policySnapshotId: snapshot.snapshotId,
+            z3SolverTimeMs: z3ExecutionTimeMs,
+            overallStageTimeMs,
+            resultCategory: 'inconclusive',
+            fallbackReason:
+              'Z3 returned UNKNOWN — solver was inconclusive, not an error',
+          },
+        });
+      } else if (isError) {
+        ctx.stages.push({
+          stage: 'verify',
+          status: 'error',
+          durationMs: overallStageTimeMs,
+          data: {
+            solverResult: 'ERROR',
+            isEligible: result.isEligible,
+            violationCount: result.violations.length,
+            policySnapshotId: snapshot.snapshotId,
+            z3SolverTimeMs: z3ExecutionTimeMs,
+            overallStageTimeMs,
+            resultCategory: 'solver_error',
+            fallbackReason: 'Z3 solver returned an error status',
+          },
+        });
+      } else {
+        ctx.stages.push({
+          stage: 'verify',
+          status: 'success',
+          durationMs: overallStageTimeMs,
+          data: {
+            solverResult: result.result,
+            isEligible: result.isEligible,
+            violationCount: result.violations.length,
+            policySnapshotId: snapshot.snapshotId,
+            z3SolverTimeMs: z3ExecutionTimeMs,
+            overallStageTimeMs,
+            resultCategory: result.result === 'SAT' ? 'eligible' : 'ineligible',
+          },
+        });
+      }
+
+      return result;
+    } catch (error) {
+      const overallStageTimeMs = Date.now() - start;
+
+      logger.warn(
+        '[NeuroSymbolicEngine:Stage5] Z3 verification unavailable; pending review',
+        {
+          engineRunId: ctx.engineRunId,
+          error: error instanceof Error ? error.message : String(error),
+          overallStageTimeMs,
+        },
+      );
+
+      const result: VerificationResult = {
+        solverRunId: `fallback_${nanoid()}`,
+        result: 'UNKNOWN',
+        status: 'pending_review',
+        isEligible: false,
+        violations: [],
+        unsatCore: [],
+        proofChain: [],
+        policySnapshotId: snapshot.snapshotId,
+        z3ExecutionTimeMs: overallStageTimeMs,
+      };
+
+      ctx.stages.push({
+        stage: 'verify',
+        status: 'error',
+        durationMs: overallStageTimeMs,
+        error: `Z3 unavailable; no legacy fallback was used. ${error instanceof Error ? error.message : String(error)}`,
+        data: {
+          fallbackUsed: false,
+          isEligible: false,
+          resultCategory: 'z3_exception',
+          fallbackReason: `Z3 solver unavailable: ${error instanceof Error ? error.message : String(error)}`,
+          z3SolverTimeMs: 0,
+          overallStageTimeMs,
+        },
+      });
+
+      return result;
+    }
+  }
+
+  private async stageCalculate(
+    ctx: PipelineContext,
+    householdFacts: HouseholdFactsInput,
+    verification: VerificationResult,
+    normalizedCtx?: Awaited<ReturnType<typeof buildNormalizedIncomeContext>>,
+  ): Promise<BenefitCalculation | null> {
+    const start = Date.now();
+
+    if (!verification.isEligible) {
+      ctx.stages.push({
+        stage: 'calculate',
+        status: 'skipped',
+        durationMs: Date.now() - start,
+        data: {reason: 'Not eligible — no benefit calculation needed'},
+      });
+      return null;
+    }
+
+    try {
+      const snapshotAuthority = normalizedCtx?.snapAuthority;
+      if (ctx.programCode.toUpperCase() === 'SNAP' && !snapshotAuthority) {
+        throw new Error(
+          'SNAP_POLICY_UNAVAILABLE: snapshot-backed SNAP policy is required; pending review.',
+        );
+      }
+      if (ctx.programCode.toUpperCase() === 'SNAP' && snapshotAuthority) {
+        const snapshotCalc = calculateSnapFromAuthority(
+          householdFacts,
+          snapshotAuthority,
+          ctx.jurisdictionCode,
+        );
+        ctx.stages.push({
+          stage: 'calculate',
+          status: 'success',
+          durationMs: Date.now() - start,
+          data: {
+            monthlyBenefitAmount: snapshotCalc.monthlyAmount,
+            calculationSource: snapshotCalc.calculationSource,
+            policyAuthority: snapshotAuthority.fiscalYear,
+          },
+        });
+        return {
+          programCode: ctx.programCode,
+          jurisdictionCode: ctx.jurisdictionCode,
+          monthlyBenefitAmount: snapshotCalc.monthlyAmount,
+          calculationMethod: 'deterministic_post_z3:policy_snapshot',
+          components: snapshotCalc.components,
+          effectivePeriod: {
+            start: snapshotAuthority.effectiveDate,
+            end: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
+              .toISOString()
+              .slice(0, 10),
+          },
+        };
+      }
+      const jurisdictionCalc = await calculateJurisdictionBenefit(
+        ctx.jurisdictionCode,
+        ctx.programCode,
+        householdFacts,
+      );
+
+      const monthlyAmount = jurisdictionCalc.monthlyAmount;
+      const components = jurisdictionCalc.components;
+      const calculationSource = jurisdictionCalc.calculationSource;
+      const fallbackReason = jurisdictionCalc.fallbackReason;
+
+      const result: BenefitCalculation = {
+        programCode: ctx.programCode,
+        jurisdictionCode: ctx.jurisdictionCode,
+        monthlyBenefitAmount: monthlyAmount,
+        calculationMethod: `deterministic_post_z3:${calculationSource}`,
+        components:
+          components.length > 0
+            ? components
+            : [
+                {
+                  name: 'Base Benefit',
+                  amount: monthlyAmount,
+                  description: `${ctx.programCode} monthly benefit from the resolved jurisdiction rules.`,
+                },
+              ],
+        effectivePeriod: {
+          start: new Date().toISOString().slice(0, 10),
+          end: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
+            .toISOString()
+            .slice(0, 10),
+        },
+      };
+
+      ctx.stages.push({
+        stage: 'calculate',
+        status: fallbackReason ? 'success' : 'success',
+        durationMs: Date.now() - start,
+        data: {
+          monthlyBenefitAmount: monthlyAmount,
+          calculationSource,
+          policyCitations: jurisdictionCalc.policyCitations.length,
+          ...(normalizedCtx
+            ? {
+                normalizedIncomeLimitPct: normalizedCtx.grossIncomeLimitPercent,
+                normalizedIncomeLimitCents: normalizedCtx.grossIncomeLimitCents,
+                bbceApplied: normalizedCtx.bbceApplied,
+                resourceTestWaived: normalizedCtx.resourceTestWaived,
+                incomeLimitSource: normalizedCtx.incomeLimitSource,
+              }
+            : {}),
+          ...(fallbackReason ? {fallbackReason} : {}),
+          ...(jurisdictionCalc.errors.length > 0
+            ? {stage6Errors: jurisdictionCalc.errors}
+            : {}),
+        },
+      });
+
+      return result;
+    } catch (error) {
+      ctx.stages.push({
+        stage: 'calculate',
+        status: 'error',
+        durationMs: Date.now() - start,
+        error: error instanceof Error ? error.message : String(error),
+        data: {
+          fallbackReason: `Stage 6 top-level exception: ${error instanceof Error ? error.message : String(error)}`,
+        },
+      });
+      return null;
+    }
+  }
+
+  private async stageCrossValidate(
+    ctx: PipelineContext,
+    householdFacts: HouseholdFactsInput,
+    verification: VerificationResult,
+  ): Promise<CrossValidationResult> {
+    const start = Date.now();
+
+    if (ctx.programCode.toUpperCase() === 'SNAP') {
+      const result: CrossValidationResult = {
+        verified: true,
+        z3Decision: verification.isEligible,
+        benefitVerificationDecision: null,
+        rulesEngineDecision: null,
+        agreement: 'pe_unavailable',
+        discrepancies: [],
+      };
+      ctx.stages.push({
+        stage: 'crossValidate',
+        status: 'skipped',
+        durationMs: Date.now() - start,
+        data: {
+          agreement: 'pe_unavailable',
+          legacyEngineUsed: false,
+          reason:
+            'Legacy rules engine is excluded from binding SNAP authority.',
+        },
+      });
+      return result;
+    }
+
+    const benefitVerificationDecision: boolean | null = null;
+    let rulesEngineDecision: boolean | null = null;
+
+    try {
+      const deterministic = await rulesEngine.evaluate(
+        ctx.programCode.toLowerCase(),
+        toHouseholdFacts(householdFacts, ctx.jurisdictionCode),
+      );
+      rulesEngineDecision = deterministic?.isEligible ?? null;
+    } catch {
+      logger.warn('[NeuroSymbolicEngine] RulesEngine cross-validation failed');
+    }
+
+    // Direct Z3 vs legacy-rules-engine divergence check.
+    // Fires on every NSE run where the rules engine produced a result.
+    // Z3 is the legally authoritative determination (ADR-009); any disagreement
+    // is informational only and does NOT change the eligibility outcome.
+    // This log is the alertable signal for audit/QC purposes.
+    if (
+      rulesEngineDecision !== null &&
+      rulesEngineDecision !== verification.isEligible
+    ) {
+      logger.warn(
+        '[NeuroSymbolicEngine:CrossValidate] LEGACY_ENGINE_DIVERGENCE: rules engine disagrees with Z3',
+        {
+          action: 'LEGACY_ENGINE_DIVERGENCE',
+          engineRunId: ctx.engineRunId,
+          caseId: ctx.caseId,
+          program: ctx.programCode,
+          jurisdiction: ctx.jurisdictionCode,
+          z3Decision: verification.isEligible,
+          rulesEngineDecision,
+          z3Result: verification.result,
+          solverRunId: verification.solverRunId,
+          note: 'Z3 is legally authoritative (ADR-009); this is informational only — no outcome change',
+        },
+      );
+    }
+
+    let agreement: 'full' | 'partial' | 'none' | 'pe_unavailable' =
+      'pe_unavailable';
+    const discrepancies: CrossValidationResult['discrepancies'] = [];
+
+    if (benefitVerificationDecision !== null) {
+      const z3Agrees = verification.isEligible;
+      const peAgrees = benefitVerificationDecision;
+      const reAgrees = rulesEngineDecision;
+
+      if (z3Agrees === peAgrees && z3Agrees === reAgrees) {
+        agreement = 'full';
+      } else if (z3Agrees === peAgrees || z3Agrees === reAgrees) {
+        agreement = 'partial';
+      } else {
+        agreement = 'none';
+      }
+
+      if (z3Agrees !== peAgrees) {
+        discrepancies.push({
+          field: 'eligibility',
+          z3Value: z3Agrees,
+          benefitVerificationValue: peAgrees,
+          rulesEngineValue: reAgrees,
+          resolution:
+            'Z3 SMT solver is the legally grounded primary authority per Neuro-Symbolic Framework',
+          authority: 'z3_primary',
+        });
+      }
+    }
+
+    const result: CrossValidationResult = {
+      verified:
+        agreement === 'full' ||
+        agreement === 'partial' ||
+        agreement === 'pe_unavailable',
+      z3Decision: verification.isEligible,
+      benefitVerificationDecision,
+      rulesEngineDecision,
+      agreement,
+      discrepancies,
+    };
+
+    ctx.stages.push({
+      stage: 'crossValidate',
+      status: 'success',
+      durationMs: Date.now() - start,
+      data: {agreement, discrepancyCount: discrepancies.length},
+    });
+
+    return result;
+  }
+
+  private async stageTrace(
+    ctx: PipelineContext,
+    verification: VerificationResult,
+    snapshot: PolicySnapshot,
+    crossValidation: CrossValidationResult,
+  ): Promise<DueProcessTrace> {
+    const start = Date.now();
+    const traceId = `trace_${nanoid()}`;
+    const determination = verification.isEligible ? 'eligible' : 'ineligible';
+
+    const notice: DueProcessNotice = {
+      noticeType: verification.isEligible ? 'approval' : 'denial',
+      language: 'en',
+      plainLanguageExplanation: this.buildPlainLanguageExplanation(
+        ctx.programCode,
+        ctx.jurisdictionCode,
+        determination,
+        verification,
+      ),
+      statutoryCitations: snapshot.rules.map(r => r.statutoryCitation),
+      livingManualCitations: snapshot.livingManualVersion
+        ? [`Living Policy Manual v${snapshot.livingManualVersion}`]
+        : [],
+      conflictingPredicates: crossValidation.discrepancies.map(
+        d =>
+          `${d.field}: Z3=${d.z3Value}, PE=${d.benefitVerificationValue}, RE=${d.rulesEngineValue}`,
+      ),
+      determinationBasis: `Z3 SMT Solver result: ${verification.result} | Policy Snapshot: ${snapshot.snapshotId} | Rules Hash: ${snapshot.rulesHash.slice(0, 12)}`,
+      generatedAt: new Date().toISOString(),
+    };
+
+    const now = new Date();
+    const appealDeadline = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+
+    const appealRights: AppealRights = {
+      hasRightToAppeal: true,
+      appealDeadlineDays: 90,
+      appealDeadlineDate: appealDeadline.toISOString().slice(0, 10),
+      legalBasis:
+        'Goldberg v. Kelly, 397 U.S. 254 (1970) — right to hearing before termination of benefits',
+      goldbergVKellyCompliant: true,
+      continuedBenefitsPending: determination === 'ineligible',
+      hearingType: 'fair_hearing',
+    };
+
+    const trace: DueProcessTrace = {
+      traceId,
+      engineRunId: ctx.engineRunId,
+      caseId: ctx.caseId,
+      determination,
+      policySnapshotId: snapshot.snapshotId,
+      notice,
+      appealRights,
+      auditTrail: {
+        gatewayRunId: ctx.engineRunId,
+        neuralExtractionConfidence: null,
+        solverRunId: verification.solverRunId,
+        ontologyTermsMatched: [],
+        unsatCore: verification.unsatCore,
+        statutoryCitations: snapshot.rules.map(r => r.statutoryCitation),
+        processingPath: ctx.stages.map(s => `${s.stage}:${s.status}`),
+        totalProcessingTimeMs: Date.now() - ctx.startTime,
+      },
+    };
+
+    ctx.stages.push({
+      stage: 'trace',
+      status: 'success',
+      durationMs: Date.now() - start,
+      data: {
+        traceId,
+        determination,
+        goldbergCompliant: true,
+        appealDeadline: appealDeadline.toISOString().slice(0, 10),
+      },
+    });
+
+    return trace;
+  }
+
+  private buildPlainLanguageExplanation(
+    programCode: string,
+    jurisdictionCode: string,
+    determination: string,
+    verification: VerificationResult,
+  ): string {
+    if (determination === 'eligible') {
+      return (
+        `Based on the information you provided, you appear to be eligible for ${programCode} benefits in ${jurisdictionCode}. ` +
+        'This determination was made using a legally grounded process that checked your household information against ' +
+        'the official program rules. You have the right to request a fair hearing if you disagree with any aspect of this determination.'
+      );
+    }
+
+    const violationSummary = verification.violations
+      .map(v => v.description)
+      .filter(Boolean)
+      .join('; ');
+
+    return (
+      `Based on the information you provided, you do not appear to meet the eligibility requirements for ${programCode} ` +
+      `benefits in ${jurisdictionCode} at this time. ${violationSummary ? `Reasons: ${violationSummary}. ` : ''}` +
+      'This determination was made using a legally grounded process. ' +
+      'You have the right to appeal this decision within 90 days. ' +
+      'You may continue to receive benefits while your appeal is pending (Goldberg v. Kelly, 397 U.S. 254).'
+    );
+  }
+
+  private async recordPipelineMetrics(
+    ctx: PipelineContext,
+    result: EngineResult,
+    totalMs: number,
+  ): Promise<void> {
+    try {
+      const {metricsService} =
+        await import('../../../api/infrastructure/metrics.service');
+
+      await metricsService.recordMetric(
+        'engine_pipeline_total',
+        totalMs,
+        {
+          engineRunId: ctx.engineRunId,
+          program: ctx.programCode,
+          jurisdiction: ctx.jurisdictionCode,
+          determination: result.determination,
+          stageCount: ctx.stages.length,
+        },
+        ctx.tenantId,
+      );
+
+      for (const stage of ctx.stages) {
+        await metricsService.recordMetric(
+          'engine_stage_timing',
+          stage.durationMs,
+          {
+            engineRunId: ctx.engineRunId,
+            stage: stage.stage,
+            status: stage.status,
+            program: ctx.programCode,
+            jurisdiction: ctx.jurisdictionCode,
+          },
+          ctx.tenantId,
+        );
+      }
+
+      if (result.verification) {
+        await metricsService.recordMetric(
+          'engine_z3_execution',
+          result.verification.z3ExecutionTimeMs,
+          {
+            engineRunId: ctx.engineRunId,
+            solverResult: result.verification.result,
+            program: ctx.programCode,
+            jurisdiction: ctx.jurisdictionCode,
+            violationCount: result.verification.violations.length,
+          },
+          ctx.tenantId,
+        );
+      }
+
+      if (result.benefitCalculation) {
+        const calcStage = ctx.stages.find(s => s.stage === 'calculate');
+        const calcStageData = calcStage?.data as
+          {calculationSource?: string; fallbackReason?: string} | undefined;
+        if (calcStageData?.calculationSource === 'generic_fallback') {
+          await metricsService.recordMetric(
+            'engine_fallback',
+            1,
+            {
+              engineRunId: ctx.engineRunId,
+              program: ctx.programCode,
+              jurisdiction: ctx.jurisdictionCode,
+              fallbackReason: calcStageData?.fallbackReason || 'unknown',
+            },
+            ctx.tenantId,
+          );
+        }
+      }
+    } catch (err) {
+      logger.warn('[NeuroSymbolicEngine] Failed to record pipeline metrics', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  private async recordFailureMetrics(
+    ctx: PipelineContext,
+    totalMs: number,
+  ): Promise<void> {
+    try {
+      const {metricsService} =
+        await import('../../../api/infrastructure/metrics.service');
+
+      await metricsService.recordMetric(
+        'engine_pipeline_total',
+        totalMs,
+        {
+          engineRunId: ctx.engineRunId,
+          program: ctx.programCode,
+          jurisdiction: ctx.jurisdictionCode,
+          determination: 'error',
+          stageCount: ctx.stages.length,
+          failed: true,
+        },
+        ctx.tenantId,
+      );
+
+      for (const stage of ctx.stages) {
+        await metricsService.recordMetric(
+          'engine_stage_timing',
+          stage.durationMs,
+          {
+            engineRunId: ctx.engineRunId,
+            stage: stage.stage,
+            status: stage.status,
+            program: ctx.programCode,
+            jurisdiction: ctx.jurisdictionCode,
+          },
+          ctx.tenantId,
+        );
+      }
+    } catch (err) {
+      logger.warn('[NeuroSymbolicEngine] Failed to record failure metrics', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  private async persistEngineRun(result: EngineResult): Promise<void> {
+    try {
+      const numericCaseId = parseInt(result.caseId, 10);
+      await db.insert(engineRuns).values({
+        engineRunId: result.engineRunId,
+        caseId: isNaN(numericCaseId) ? null : numericCaseId,
+        programCode: result.programCode,
+        jurisdictionCode: result.jurisdictionCode,
+        tenantId: result.resolve.tenantId,
+        policySnapshotId: result.policySnapshot.snapshotId,
+        determination: result.determination,
+        isLegallyGrounded: result.isLegallyGrounded,
+        solverResult:
+          result.verification.result === 'TIMEOUT'
+            ? 'UNKNOWN'
+            : result.verification.result,
+        solverRunId: result.verification.solverRunId,
+        benefitAmount:
+          result.benefitCalculation?.monthlyBenefitAmount?.toString() || null,
+        crossValidationAgreement: result.crossValidation.agreement,
+        pipelineStages: result.pipelineStages,
+        householdFacts: null,
+        verificationResult: result.verification,
+        benefitCalculation: result.benefitCalculation,
+        crossValidationResult: result.crossValidation,
+        dueProcessTrace: result.dueProcessTrace,
+        totalProcessingTimeMs: result.totalProcessingTimeMs,
+        triggeredBy: null,
+      });
+    } catch (error) {
+      logger.warn('[NeuroSymbolicEngine] Failed to persist engine run', {
+        engineRunId: result.engineRunId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private async persistFailedRun(
+    ctx: PipelineContext,
+    error: unknown,
+    totalMs: number,
+    policyUnavailable?: ReturnType<typeof getSnapPolicyUnavailableDetails>,
+  ): Promise<void> {
+    try {
+      await db.insert(engineRuns).values({
+        engineRunId: ctx.engineRunId,
+        caseId: parseInt(ctx.caseId, 10) || null,
+        programCode: ctx.programCode,
+        jurisdictionCode: ctx.jurisdictionCode,
+        tenantId: ctx.tenantId,
+        determination: policyUnavailable ? 'pending_review' : 'error',
+        isLegallyGrounded: false,
+        pipelineStages: ctx.stages,
+        totalProcessingTimeMs: totalMs,
+        errorMessage: error instanceof Error ? error.message : String(error),
+        policyUnavailableReason: policyUnavailable,
+        policyAuthorityVersion: policyUnavailable?.authorityVersion ?? null,
+      });
+    } catch (dbErr) {
+      logger.error('[NeuroSymbolicEngine] Failed to persist error run', {
+        error: dbErr instanceof Error ? dbErr.message : String(dbErr),
+      });
+    }
+  }
+}
+
+export const neuroSymbolicEngine = new NeuroSymbolicHybridEngine();
+export {NeuroSymbolicHybridEngine};
+// Exported for regression testing — allows direct exercising of the
+// Stage 6 benefit dispatch path without running the full NSE pipeline.
+export {calculateJurisdictionBenefit};

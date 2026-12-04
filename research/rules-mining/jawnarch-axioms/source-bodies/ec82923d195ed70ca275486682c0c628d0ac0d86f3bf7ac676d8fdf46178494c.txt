@@ -1,0 +1,437 @@
+/**
+ * PII Data Masking Utilities
+ *
+ * Redacts sensitive information from logs, error messages, and responses
+ * Prevents accidental exposure of SSNs, account numbers, passwords, API keys
+ */
+
+// Social Security number: 9 digits, or 3-2-4 groups split by dash, space or dot.
+// Matches "078-05-1120", "078 05 1120", "078.05.1120" and "078051120"; rejects "2025" and "410 555 1234".
+// https://regex101.com/?flavor=javascript&regex=%5Cb%5Cd%7B3%7D%5B-%5Cs.%5D%3F%5Cd%7B2%7D%5B-%5Cs.%5D%3F%5Cd%7B4%7D%5Cb&flags=gm&testString=078-05-1120%0A078%2005%201120%0A078.05.1120%0A078051120%0A2025%0A410%20555%201234
+const SSN_PATTERN = /\b\d{3}[-\s.]?\d{2}[-\s.]?\d{4}\b/g;
+const ACCOUNT_NUMBER_PATTERN = /\b\d{8,17}\b/g;
+const EMAIL_PATTERN = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g;
+const PHONE_PATTERN = /\b(\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g;
+const CREDIT_CARD_16_PATTERN = /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g;
+const CREDIT_CARD_15_PATTERN = /\b\d{4}[-\s]?\d{6}[-\s]?\d{5}\b/g;
+const API_KEY_PATTERN = /\b[A-Za-z0-9]{32,}\b/g;
+const EIN_PATTERN = /\b\d{2}-\d{7}\b/g;
+const ITIN_PATTERN = /\b9\d{2}-\d{2}-\d{4}\b/g;
+const ROUTING_NUMBER_PATTERN = /\b[0-2][0-9]{8}\b/g;
+
+/**
+ * Luhn algorithm (ISO/IEC 7812) — validates credit/debit card numbers.
+ * Returns true for numbers that pass the checksum.
+ * Used in scrubMessage() to identify genuine card numbers vs false-positive digit strings.
+ */
+function luhnCheck(digits: string): boolean {
+  const nums = digits.replace(/\D/g, '');
+  if (nums.length < 13 || nums.length > 19) return false;
+  let sum = 0;
+  let alt = false;
+  for (let i = nums.length - 1; i >= 0; i--) {
+    let n = parseInt(nums[i], 10);
+    if (alt) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
+    sum += n;
+    alt = !alt;
+  }
+  return sum % 10 === 0;
+}
+
+// Common sensitive field names
+const SENSITIVE_FIELDS = [
+  'password',
+  'passwd',
+  'pwd',
+  'secret',
+  'token',
+  'apiKey',
+  'api_key',
+  'apikey',
+  'accessToken',
+  'access_token',
+  'refreshToken',
+  'refresh_token',
+  'privateKey',
+  'private_key',
+  'ssn',
+  'socialSecurityNumber',
+  'social_security_number',
+  'accountNumber',
+  'account_number',
+  'bankAccount',
+  'bank_account',
+  'bankAccountNumber',
+  'bank_account_number',
+  'bankRouting',
+  'bank_routing',
+  'bankRoutingNumber',
+  'bank_routing_number',
+  'routingNumber',
+  'routing_number',
+  'creditCard',
+  'credit_card',
+  'cvv',
+  'pin',
+  'dob',
+  'dateOfBirth',
+  'date_of_birth',
+  // IRS Pub 1075 §4.2: Federal Tax Information identifiers
+  'ein',
+  'taxId',
+  'tax_id',
+  'taxIdentifier',
+  'tax_identifier',
+  // HIPAA §164.514: Medicare/Medicaid beneficiary identifiers
+  'medicareId',
+  'medicare_id',
+  'medicareNumber',
+  'medicare_number',
+  'medicaidId',
+  'medicaid_id',
+  'medicaidNumber',
+  'medicaid_number',
+];
+
+export class PiiMaskingUtils {
+  /**
+   * scrubMessage — Replaces ALL detected PII/FTI patterns with [REDACTED].
+   * Use in error handlers and audit-log emission paths where partial masking
+   * (preserving last 4 digits) is unacceptable. This is stricter than redactPII().
+   * Covered patterns: SSN, ITIN, EIN, credit card, bank account number, phone, email, API key.
+   */
+  static scrubMessage(text: string): string {
+    if (!text) return text;
+    let scrubbed = text;
+    // SSN first (prevents ITIN regex from double-matching)
+    scrubbed = scrubbed.replace(SSN_PATTERN, '[REDACTED]');
+    scrubbed = scrubbed.replace(ITIN_PATTERN, '[REDACTED]');
+    scrubbed = scrubbed.replace(EIN_PATTERN, '[REDACTED]');
+    // Credit cards — 16-digit (Visa/MC/Discover) and 15-digit AmEx (4-6-5):
+    // Formatted 16-digit patterns are always redacted (spacing/dashes signal card format).
+    scrubbed = scrubbed.replace(CREDIT_CARD_16_PATTERN, '[REDACTED]');
+    // Formatted 15-digit AmEx pattern: apply Luhn gate — only redact valid card numbers.
+    scrubbed = scrubbed.replace(CREDIT_CARD_15_PATTERN, (match) =>
+      luhnCheck(match) ? '[REDACTED]' : match,
+    );
+    // ABA routing numbers (9-digit, first digit 0-2)
+    scrubbed = scrubbed.replace(ROUTING_NUMBER_PATTERN, '[REDACTED]');
+    scrubbed = scrubbed.replace(PHONE_PATTERN, '[REDACTED]');
+    scrubbed = scrubbed.replace(EMAIL_PATTERN, '[REDACTED]');
+    // Bank account numbers (8–17 digits, ACCOUNT_NUMBER_PATTERN). Applied after SSN/EIN/ITIN/routing to
+    // avoid false-positive masking of identifiers shorter than realistic account lengths.
+    // This redacts any remaining numeric sequences of 8–17 digits that could be
+    // account numbers. Callers may opt out via redactObject() for structured data.
+    scrubbed = scrubbed.replace(ACCOUNT_NUMBER_PATTERN, '[REDACTED]');
+    scrubbed = scrubbed.replace(API_KEY_PATTERN, '[REDACTED]');
+    return scrubbed;
+  }
+
+  /**
+   * Mask SSN (XXX-XX-1234)
+   */
+  static maskSSN(value: string): string {
+    return value.replace(SSN_PATTERN, (match) => {
+      const cleaned = match.replace(/[^0-9]/g, '');
+      if (cleaned.length === 9) {
+        return `XXX-XX-${cleaned.slice(-4)}`;
+      }
+      return 'XXX-XX-XXXX';
+    });
+  }
+
+  /**
+   * Mask account number (****1234)
+   */
+  static maskAccountNumber(value: string): string {
+    if (value.length >= 4) {
+      return '*'.repeat(value.length - 4) + value.slice(-4);
+    }
+    return '****';
+  }
+
+  /**
+   * Mask email (j***@example.com)
+   */
+  static maskEmail(email: string): string {
+    return email.replace(EMAIL_PATTERN, (match) => {
+      const [local, domain] = match.split('@');
+      if (local.length <= 2) {
+        return `${local[0]}***@${domain}`;
+      }
+      return `${local[0]}***${local[local.length - 1]}@${domain}`;
+    });
+  }
+
+  /**
+   * Mask phone number (XXX-XXX-1234)
+   */
+  static maskPhone(phone: string): string {
+    const cleaned = phone.replace(/[^0-9]/g, '');
+    if (cleaned.length === 10) {
+      return `XXX-XXX-${cleaned.slice(-4)}`;
+    }
+    if (cleaned.length === 11) {
+      return `X-XXX-XXX-${cleaned.slice(-4)}`;
+    }
+    return 'XXX-XXX-XXXX';
+  }
+
+  /**
+   * Mask credit card (****-****-****-1234)
+   */
+  static maskCreditCard(card: string): string {
+    const cleaned = card.replace(/[^0-9]/g, '');
+    if (cleaned.length === 16) {
+      return `****-****-****-${cleaned.slice(-4)}`;
+    }
+    return '****-****-****-****';
+  }
+
+  /**
+   * Mask a string value (generic redaction)
+   */
+  static maskString(value: string, visibleChars: number = 4): string {
+    if (value.length <= visibleChars) {
+      return '*'.repeat(value.length);
+    }
+    return '*'.repeat(value.length - visibleChars) + value.slice(-visibleChars);
+  }
+
+  /**
+   * Redact PII from a string (log messages, error messages, etc.)
+   */
+  static redactPII(text: string): string {
+    if (!text) return text;
+
+    let redacted = text;
+
+    // Redact SSNs (also catches ITINs beginning with 9xx — applied first)
+    redacted = redacted.replace(SSN_PATTERN, 'XXX-XX-XXXX');
+
+    // Redact ITINs (9xx-xx-xxxx, not already caught by SSN pattern)
+    redacted = redacted.replace(ITIN_PATTERN, 'XXX-XX-XXXX');
+
+    // Redact EINs (xx-xxxxxxx)
+    redacted = redacted.replace(EIN_PATTERN, 'XX-XXXXXXX');
+
+    // Redact credit cards
+    redacted = redacted.replace(CREDIT_CARD_16_PATTERN, '****-****-****-****');
+
+    // Redact emails (partial)
+    redacted = redacted.replace(EMAIL_PATTERN, (match) =>
+      this.maskEmail(match),
+    );
+
+    // Redact phone numbers
+    redacted = redacted.replace(PHONE_PATTERN, 'XXX-XXX-XXXX');
+
+    // Redact long alphanumeric strings that look like API keys
+    redacted = redacted.replace(API_KEY_PATTERN, (match) => {
+      if (match.length >= 32) {
+        return `${match.slice(0, 8)}...${match.slice(-4)}`;
+      }
+      return match;
+    });
+
+    return redacted;
+  }
+
+  /**
+   * Redact sensitive fields from an object (for logging)
+   * Protected against circular references
+   */
+  static redactObject<T extends Record<string, unknown>>(
+    obj: T,
+    visited: WeakSet<object> = new WeakSet(),
+  ): T {
+    if (!obj || typeof obj !== 'object') {
+      return obj;
+    }
+
+    if (visited.has(obj)) {
+      const u: unknown = '[CIRCULAR]';
+      return u as T;
+    }
+
+    visited.add(obj);
+
+    const redacted: Record<string, unknown> = { ...obj };
+
+    for (const key in redacted) {
+      const lowerKey = key.toLowerCase();
+
+      if (
+        SENSITIVE_FIELDS.some((field) => lowerKey.includes(field.toLowerCase()))
+      ) {
+        redacted[key] = '[REDACTED]';
+        continue;
+      }
+
+      if (typeof redacted[key] === 'object' && redacted[key] !== null) {
+        if (Array.isArray(redacted[key])) {
+          redacted[key] = (redacted[key] as unknown[]).map((item: unknown) =>
+            typeof item === 'object' && item !== null
+              ? this.redactObject(item as Record<string, unknown>, visited)
+              : item,
+          );
+        } else {
+          redacted[key] = this.redactObject(
+            redacted[key] as Record<string, unknown>,
+            visited,
+          );
+        }
+      }
+
+      if (typeof redacted[key] === 'string') {
+        // The patterns carry the g flag, so .test() would keep lastIndex between
+        // calls and skip every other match. String.search() ignores lastIndex.
+        if ((redacted[key] as string).search(SSN_PATTERN) >= 0) {
+          redacted[key] = this.maskSSN(redacted[key] as string);
+        } else if ((redacted[key] as string).search(CREDIT_CARD_16_PATTERN) >= 0) {
+          redacted[key] = this.maskCreditCard(redacted[key] as string);
+        } else if ((redacted[key] as string).search(PHONE_PATTERN) >= 0) {
+          redacted[key] = this.maskPhone(redacted[key] as string);
+        } else if ((redacted[key] as string).search(EMAIL_PATTERN) >= 0) {
+          redacted[key] = this.maskEmail(redacted[key] as string);
+        }
+      }
+    }
+
+    return redacted as T;
+  }
+
+  /**
+   * Create a safe version of an object for logging
+   */
+  static sanitizeForLog<T extends Record<string, unknown>>(obj: T): T {
+    const redacted: Record<string, unknown> = { ...this.redactObject(obj) };
+
+    for (const key in redacted) {
+      if (typeof redacted[key] === 'string') {
+        redacted[key] = this.redactPII(redacted[key] as string);
+      }
+    }
+
+    return redacted as T;
+  }
+
+  /**
+   * Check if a string contains PII
+   */
+  static containsPII(text: string): boolean {
+    if (!text) return false;
+
+    // String.search() ignores the g flag's lastIndex, which .test() would keep.
+    return [
+      SSN_PATTERN,
+      ITIN_PATTERN,
+      EIN_PATTERN,
+      CREDIT_CARD_16_PATTERN,
+      EMAIL_PATTERN,
+      PHONE_PATTERN,
+    ].some((pattern) => text.search(pattern) >= 0);
+  }
+
+  /**
+   * Get list of PII field names found in an object
+   * Protected against circular references
+   */
+  static getPIIFields(
+    obj: Record<string, unknown>,
+    visited: WeakSet<object> = new WeakSet(),
+  ): string[] {
+    const piiFields: string[] = [];
+
+    // Prevent circular reference infinite loop
+    if (visited.has(obj)) {
+      return piiFields;
+    }
+
+    visited.add(obj);
+
+    for (const key in obj) {
+      const lowerKey = key.toLowerCase();
+
+      if (
+        SENSITIVE_FIELDS.some((field) => lowerKey.includes(field.toLowerCase()))
+      ) {
+        piiFields.push(key);
+      }
+
+      if (
+        typeof obj[key] === 'string' &&
+        this.containsPII(obj[key] as string)
+      ) {
+        piiFields.push(key);
+      }
+
+      if (typeof obj[key] === 'object' && obj[key] !== null) {
+        const nestedFields = this.getPIIFields(
+          obj[key] as Record<string, unknown>,
+          visited,
+        );
+        piiFields.push(...nestedFields.map((f) => `${key}.${f}`));
+      }
+    }
+
+    return piiFields;
+  }
+}
+
+// Note: Console override functionality has been deprecated in favor of
+// using the centralized logger service which already implements PII masking.
+// The logger service (../shared/logger.service) automatically
+// redacts sensitive data before logging.
+//
+// If you need to mask PII in logs, use the logger service directly:
+//   import { logger } from '../shared/logger.service';
+//   logger.info('message', { data: someData }); // PII is automatically masked
+//
+// For manual PII masking in other contexts, use the utility methods in this class:
+//   PiiMaskingUtils.redactPII(text) - for strings
+//   PiiMaskingUtils.redactObject(obj) - for objects
+//
+// IMPORTANT: Do not override console methods as it conflicts with the
+// centralized logger service and can cause issues in production.
+
+// ============================================================
+// FTI / Income variance bucketing helpers
+// IRS Publication 1075 §4.2: exact income amounts must not appear in
+// unsecured application logs. Use these helpers instead of logging raw
+// dollar values so log aggregators receive only range information.
+// ============================================================
+
+/**
+ * Bucket a financial variance (in US cents) into a non-FTI range label.
+ * Use in place of logging the raw cent amount.
+ *
+ * @example
+ *   logger.info('HITL variance', { varianceBucket: bucketVariance(variance) });
+ */
+export function bucketVariance(cents: number): string {
+  const abs = Math.abs(cents);
+  if (abs < 10_000) return '<$100';
+  if (abs < 50_000) return '$100-$500';
+  if (abs < 200_000) return '$500-$2000';
+  return '>$2000';
+}
+
+/**
+ * Bucket a discrepancy expressed in basis points (100 bps = 1%) into a
+ * non-FTI range label. Use in place of logging the raw bps value so log
+ * aggregators cannot correlate the relative ratio against known income figures.
+ *
+ * @example
+ *   logger.info('discrepancy', { discrepancyBucket: bucketDiscrepancyBps(bps) });
+ */
+export function bucketDiscrepancyBps(basisPoints: number): string {
+  const abs = Math.abs(basisPoints);
+  if (abs < 100) return '<1%';
+  if (abs < 500) return '1%-5%';
+  if (abs < 1000) return '5%-10%';
+  return '>10%';
+}

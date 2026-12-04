@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  coveredQcCapabilityIdentities,
+  omittedQcCapabilityIdentities,
+  runQcCapabilityParityOutcomes,
+} from './qcCapabilityParityOutcomes';
+
+test('IEE executes equivalent deterministic QC capability operations', () => {
+  const outcomes = runQcCapabilityParityOutcomes();
+  assert.deepEqual(coveredQcCapabilityIdentities, [
+    'error_prediction',
+    'fairness_evaluation',
+    'feature_engineering',
+  ]);
+  assert.equal(outcomes.error_prediction.band, 'high');
+  assert.equal(outcomes.fairness_evaluation.statisticallyComparable, true);
+  assert.equal(Number.isFinite(outcomes.feature_engineering.riskScore), true);
+});
+
+test('IEE does not claim non-equivalent capabilities as parity-covered', () => {
+  assert.equal(omittedQcCapabilityIdentities.length, 12);
+});

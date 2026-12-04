@@ -69,6 +69,9 @@ export interface RuleSource {
   governing?: GoverningSource[];
 }
 
+import type {RuleOrigin} from './provenance.js';
+export type {RuleOrigin, RuleSourceOccurrence, RuleSourceCopy} from './provenance.js';
+
 /** Expression tree stored as JSON so it can be shown, diffed, tested and edited without running code. */
 export type Expr =
   | number
@@ -77,7 +80,10 @@ export type Expr =
   | {fact: string}
   | {ref: string}
   | {field: Expr; key: string}
-  | {op: 'add' | 'sub' | 'mul' | 'min' | 'max' | 'and' | 'or'; args: Expr[]}
+  | {
+      op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'and' | 'or';
+      args: Expr[];
+    }
   | {op: 'not'; args: [Expr]}
   | {op: 'eq' | 'ne' | 'lt' | 'le' | 'gt' | 'ge'; args: [Expr, Expr]}
   | {op: 'if'; args: [Expr, Expr, Expr]}
@@ -106,6 +112,8 @@ export interface RuleRecord {
   /** Rule ids and fact keys the expression reads. Checked against the expression by lintRules. */
   inputs?: string[];
   source: RuleSource;
+  /** Imported source identity; never upgrades the source evidence tier. */
+  origin?: RuleOrigin;
   status: 'active' | 'draft' | 'retired';
   /** Rules from a jurisdiction that has a parent only: the authority under which this differs from, or restates, the rule above it. Required when the rule reuses the id of a rule in a jurisdiction above. */
   authority?: Authority;

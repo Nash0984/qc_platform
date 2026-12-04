@@ -1,0 +1,191 @@
+/**
+ * Blind Index Startup Alert — Ops Slack Notification
+ *
+ * Fire-and-forget: alert the ops channel when the startup blind-index integrity
+ * check finds rows that are still missing HMAC indexes after the repair window.
+ *
+ * This is a DATA-GAP alert, not an exception alert — notifyStartupFailure() is
+ * the wrong tool here because it takes an Error object and describes a thrown
+ * failure, whereas this path means the server started fine but persistent
+ * ciphertext rows were not indexed.  Operators need the row counts and a clear
+ * remediation pointer, not a stack trace.
+ *
+ * Deduplication: within the cooldown window (BLIND_INDEX_ALERT_COOLDOWN_MINUTES,
+ * default 15 min), a second call with the same total gap count suppresses the
+ * Slack post and logs a structured note instead.  A count change (partial
+ * remediation) always fires a fresh alert regardless of the cooldown.  Pass
+ * { force: true } to bypass the dedup entirely (e.g. from an admin-triggered re-check).
+ *
+ * The structured warn log always fires — only the Slack webhook is rate-limited.
+ *
+ * Never throws — must not disrupt the startup sequence.
+ *
+ * Compliance:
+ *   IRS Publication 1075 §9.3.16.6 — FTI must be encrypted at rest
+ *   OWASP ASVS 4.0 §8.3.4 — blind indexes for searchable encrypted fields
+ */
+
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { createLogger } from '../../api/shared/logger.service';
+
+const startupLogger = createLogger('startup');
+
+/**
+ * How long (ms) to suppress duplicate Slack posts for the same blind-index gap
+ * count.  Within this window a second restart with identical unresolved row
+ * counts will log a structured note but will not re-post to Slack.  A count
+ * change (partial remediation) always bypasses the cooldown.
+ *
+ * Resolved at call-time from BLIND_INDEX_ALERT_COOLDOWN_MINUTES (default 15).
+ * The module-level state (_blindIndexGapAlert) is null on every fresh process
+ * start, so the first alert after a deploy always fires immediately regardless
+ * of this cooldown value.
+ */
+export function getBlindIndexGapCooldownMs(): number {
+  return (getEnv().BLIND_INDEX_ALERT_COOLDOWN_MINUTES ?? 15) * 60 * 1000;
+}
+
+/**
+ * Module-level dedup state for notifyBlindIndexGap.
+ *
+ * Tracks the total row count and the wall-clock time of the last Slack post.
+ * Reset only on process restart (module re-evaluation).  This is intentionally
+ * NOT persisted to the DB — the goal is to reduce Slack noise across rapid
+ * redeploys, not to silence alerts indefinitely.
+ */
+interface _BlindIndexGapAlertState {
+  lastTotal: number;
+  firedAt: number; // Date.now() at last Slack post
+}
+let _blindIndexGapAlert: _BlindIndexGapAlertState | null = null;
+
+/**
+ * Reset blind-index gap dedup state.  Intended for testing only.
+ * @internal
+ */
+export function _resetBlindIndexGapAlert(): void {
+  _blindIndexGapAlert = null;
+}
+
+/**
+ * Send a Slack ops alert when persistent blind-index gaps are detected at startup.
+ *
+ * Called after the post-backfill re-check — only if gaps remain after the
+ * auto-repair window. A zero total (missingDob=0, missingSsn=0) means the
+ * backfill succeeded; this function must NOT post in that case.
+ *
+ * @param missingDob - Count of household_members rows with NULL dob_blind_index
+ * @param missingSsn - Count of household_members rows with NULL ssn_last_four_blind_index
+ * @param opts.force - Bypass the dedup cooldown (e.g. admin-triggered re-check)
+ */
+export function notifyBlindIndexGap(
+  missingDob: number,
+  missingSsn: number,
+  opts: { force?: boolean } = {},
+): void {
+  const total = missingDob + missingSsn;
+
+  if (total === 0) {
+    startupLogger.info(
+      '[startup] notifyBlindIndexGap called with 0 counts — no alert sent',
+    );
+    return;
+  }
+
+  startupLogger.warn(
+    '[startup] BLIND INDEX GAP — persistent missing indexes detected after startup repair window',
+    { gapCount: total },
+  );
+
+  const now = Date.now();
+  if (!opts.force && _blindIndexGapAlert !== null) {
+    const sameCount = _blindIndexGapAlert.lastTotal === total;
+    const cooldownMs = getBlindIndexGapCooldownMs();
+    const withinCooldown = now - _blindIndexGapAlert.firedAt < cooldownMs;
+    if (sameCount && withinCooldown) {
+      startupLogger.info(
+        '[startup] Blind index gap Slack alert suppressed — same gap count within cooldown window (pass force:true to override)',
+        {
+          gapCount: total,
+          lastFiredAt: new Date(_blindIndexGapAlert.firedAt).toISOString(),
+          cooldownRemainingMs: cooldownMs - (now - _blindIndexGapAlert.firedAt),
+        },
+      );
+      return;
+    }
+  }
+
+  const { SLACK_OPS_WEBHOOK_URL, SLACK_WEBHOOK_URL } = getEnv();
+  const webhookUrl = SLACK_OPS_WEBHOOK_URL ?? SLACK_WEBHOOK_URL;
+  if (!webhookUrl) return;
+
+  const ts = new Date().toISOString();
+  const payload = {
+    blocks: [
+      {
+        type: 'header',
+        text: {
+          type: 'plain_text',
+          text: ':rotating_light: JAWN — Blind Index Backfill: Persistent Errors',
+          emoji: true,
+        },
+      },
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text:
+            `*${total} household_members row(s) still have missing HMAC blind indexes* after startup.\n` +
+            'These rows will be silently skipped by `lookupApplicationStatus`. ' +
+            'Likely cause: corrupted ciphertext that the auto-repair could not re-index.',
+        },
+      },
+      {
+        type: 'section',
+        fields: [
+          {
+            type: 'mrkdwn',
+            text: `*Missing DOB index:*\n${missingDob} row(s)`,
+          },
+          {
+            type: 'mrkdwn',
+            text: `*Missing SSN index:*\n${missingSsn} row(s)`,
+          },
+          { type: 'mrkdwn', text: `*Detected at (UTC):*\n${ts}` },
+          {
+            type: 'mrkdwn',
+            text: `*Action required:*\nInspect corrupted rows and re-run the PII encryption routine after remediation. Check startup logs for row IDs.`,
+          },
+        ],
+      },
+    ],
+  };
+
+  // Record state before the fetch so that a second call that arrives while
+  // the request is in-flight is also suppressed (fire-and-forget semantics).
+  _blindIndexGapAlert = { lastTotal: total, firedAt: now };
+
+  fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+    .then((res) => {
+      if (!res.ok) {
+        startupLogger.warn(
+          '[startup] Blind index gap Slack alert returned non-OK status',
+          {
+            status: res.status,
+          },
+        );
+      }
+    })
+    .catch((err) => {
+      startupLogger.warn(
+        '[startup] Blind index gap Slack alert request failed',
+        {
+          error: String(err),
+        },
+      );
+    });
+}

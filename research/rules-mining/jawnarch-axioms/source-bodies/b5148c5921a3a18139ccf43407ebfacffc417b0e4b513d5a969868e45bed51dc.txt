@@ -1,0 +1,443 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Ex Parte Renewal API Routes
+ * ===========================
+ *
+ * API endpoints for automatic case renewals per H.R.1 advocacy guidance
+ * and Beeck Center IEE standards.
+ *
+ * Routes:
+ * - POST /api/ex-parte-renewal/process - Process batch renewals
+ * - GET /api/ex-parte-renewal/pending - Get cases pending renewal
+ * - POST /api/ex-parte-renewal/case/:caseId - Process single case renewal
+ * - GET /api/ex-parte-renewal/notice/:renewalId - Generate renewal notice
+ */
+
+import { Router, Request, Response } from 'express';
+import {
+  exParteRenewalService,
+  getConnectionStatus,
+} from '../../cases/renewals/exParteRenewal.service';
+import { logger } from '../shared/logger.service';
+import {
+  requireAuth,
+  requireStaff,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { researchPatternsIntegrationService } from '../../engine/policy/research/researchPatternsIntegration.service';
+import { caseDataService } from '../../cases/determinations/caseData.service';
+import { churnPredictionService } from '../../quality-control/prediction/churnPrediction.service';
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+
+const ExParteRenewalPostSchema = z.object({
+  programCode: z.string().optional(),
+  daysUntilExpiration: z.string().optional(),
+});
+
+const ExParteRenewalPostSchema2 = z.object({
+  renewalResult: z.string(),
+  language: z.string().optional(),
+});
+
+const router = Router();
+
+router.use(requireAuth, requireStaff);
+router.use(attachExecutionContext);
+router.use(requireMinimumRole('eligibility_worker'));
+
+/**
+ * Process batch ex parte renewals for a program
+ * POST /api/ex-parte-renewal/process
+ */
+/** @apiDoc {"title":"Process Proces","auth":"none","description":"Creates a new process record. No authentication required.","requestShape":{"programCode":"required","daysUntilExpiration":"required"}} */
+router.post(
+  '/process',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _parsed0 = ExParteRenewalPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { programCode = 'snap', daysUntilExpiration = 60 } = req.body;
+
+      if (!['snap', 'medicaid', 'tanf', 'liheap'].includes(programCode)) {
+        return res.status(400).json({
+          success: false,
+          error:
+            'Invalid program code. Must be one of: snap, medicaid, tanf, liheap',
+        });
+      }
+
+      const results = await exParteRenewalService.processExParteRenewals(
+        undefined,
+        programCode,
+        daysUntilExpiration,
+      );
+
+      const summary = {
+        totalProcessed: results.length,
+        autoRenewed: results.filter((r) => r.outcome === 'auto_renewed').length,
+        pendingReview: results.filter((r) => r.outcome === 'pending_review')
+          .length,
+        needsAction: results.filter((r) => r.outcome === 'needs_action').length,
+        ineligible: results.filter((r) => r.outcome === 'ineligible').length,
+        errors: results.filter((r) => r.outcome === 'error').length,
+      };
+
+      logger.info('Ex parte renewal batch processed via API', {
+        programCode,
+        summary,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'EX_PARTE_RENEWAL_INITIATE',
+          resource: 'ex_parte_renewal',
+          resourceId: 'batch',
+          details: { programCode, daysUntilExpiration, summary },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.json({
+        success: true,
+        summary,
+        results,
+      });
+    } catch (error) {
+      logger.error('Ex parte renewal batch API error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to process ex parte renewals',
+      });
+    }
+  }),
+);
+
+/**
+ * Get cases pending renewal
+ * GET /api/ex-parte-renewal/pending
+ */
+/** @apiDoc {"title":"List Pending","auth":"none","description":"Returns a list of pending records in the Other domain. No authentication required."} */
+router.get(
+  '/pending',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const programCode = (req.query.programCode as string) || 'snap';
+      const daysAhead = parseInt(req.query.daysAhead as string) || 90;
+
+      const pendingCases = await exParteRenewalService.getCasesPendingRenewal(
+        undefined,
+        programCode,
+        daysAhead,
+      );
+
+      const urgencyBreakdown = {
+        critical: pendingCases.filter((c) => c.daysUntilExpiration <= 7).length,
+        urgent: pendingCases.filter(
+          (c) => c.daysUntilExpiration > 7 && c.daysUntilExpiration <= 30,
+        ).length,
+        upcoming: pendingCases.filter(
+          (c) => c.daysUntilExpiration > 30 && c.daysUntilExpiration <= 60,
+        ).length,
+        future: pendingCases.filter((c) => c.daysUntilExpiration > 60).length,
+      };
+
+      const shapedCases = pendingCases.map((c) => ({
+        id: String(c.caseId),
+        clientId: c.clientId,
+        caseNumber: c.caseNumber ?? String(c.caseId),
+        clientName: c.clientName ?? 'Unknown',
+        program: c.programCode ?? programCode,
+        expiringItem: 'Certification Period',
+        expirationDate: c.expirationDate?.toISOString() ?? '',
+        daysUntilExpiration: c.daysUntilExpiration,
+        notificationSent: c.notificationSent,
+        recertificationStatus: 'not-started' as const,
+      }));
+
+      return res.json({
+        success: true,
+        programCode,
+        totalPending: shapedCases.length,
+        urgencyBreakdown,
+        cases: shapedCases,
+      });
+    } catch (error) {
+      logger.error('Get pending renewals API error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve pending renewals',
+      });
+    }
+  }),
+);
+
+/**
+ * Process single case renewal
+ * POST /api/ex-parte-renewal/case/:caseId
+ * Loads real case/household data from database for accurate eligibility verification
+ */
+/** @apiDoc {"title":"Create Case","auth":"none","description":"Creates a new case record. No authentication required."} */
+router.post(
+  '/case/:caseId',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const caseIdParam = Array.isArray(req.params.caseId)
+        ? req.params.caseId[0]
+        : req.params.caseId;
+      const caseId = parseInt(caseIdParam);
+      if (isNaN(caseId)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid case ID',
+        });
+      }
+
+      const renewalCase =
+        await caseDataService.getCaseWithHouseholdForRenewal(caseId);
+
+      if (!renewalCase) {
+        return res.status(404).json({
+          success: false,
+          error: 'Case not found',
+        });
+      }
+
+      const result = await exParteRenewalService.processExParteRenewalForCase({
+        caseId: renewalCase.caseId,
+        householdId: renewalCase.householdId,
+        programCode: renewalCase.programCode,
+        tenantId: renewalCase.tenantId,
+        expirationDate: renewalCase.expirationDate,
+        householdSize: renewalCase.householdSize,
+        monthlyIncome: renewalCase.monthlyIncome,
+      });
+
+      logger.info('Single case ex parte renewal processed', {
+        caseId,
+        outcome: result.outcome,
+        renewalId: result.renewalId,
+      });
+
+      researchPatternsIntegrationService
+        .onRenewalProcessed(
+          String(caseId),
+          renewalCase.programCode || 'SNAP',
+          'US',
+          'ex_parte',
+          result.outcome === 'auto_renewed'
+            ? 'approved'
+            : result.outcome === 'ineligible'
+              ? 'denied'
+              : 'pending',
+          req.user?.id || 'system',
+          req.user?.role || 'system',
+        )
+        .catch((err) => {
+          logger.warn('[exParteRenewal] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      if (
+        result.outcome === 'auto_renewed' ||
+        result.outcome === 'ineligible'
+      ) {
+        churnPredictionService
+          .recordOutcome(String(caseId), 'disenrollment_risk', {
+            occurred: result.outcome === 'ineligible',
+            reason:
+              result.outcome === 'auto_renewed'
+                ? 'renewal_completed'
+                : 'ex_parte_ineligible',
+            renewalId: result.renewalId,
+            program: renewalCase.programCode || 'snap',
+            timestamp: new Date().toISOString(),
+          })
+          .catch((err: unknown) => {
+            logger.warn(
+              '[ExParteRenewal] recordOutcome fire-and-forget failed',
+              {
+                caseId,
+                outcome: result.outcome,
+                error: err instanceof Error ? err.message : String(err),
+              },
+            );
+          });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'EX_PARTE_RENEWAL_UPDATE',
+          resource: 'ex_parte_renewal',
+          resourceId: String(caseId),
+          details: {
+            caseId,
+            outcome: result.outcome,
+            renewalId: result.renewalId,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.json({
+        success: true,
+        result,
+      });
+    } catch (error) {
+      logger.error('Single case renewal API error', {
+        caseId: req.params.caseId,
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to process case renewal',
+      });
+    }
+  }),
+);
+
+/**
+ * Generate renewal notice
+ * GET /api/ex-parte-renewal/notice
+ */
+/** @apiDoc {"title":"Create Notice","auth":"none","description":"Creates a new notice record. No authentication required.","requestShape":{"renewalResult":"required","language":"required"}} */
+router.post(
+  '/notice',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _parsed1 = ExParteRenewalPostSchema2.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const { renewalResult, language = 'en' } = req.body;
+
+      if (!renewalResult) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing renewal result',
+        });
+      }
+
+      const notice = await exParteRenewalService.generateRenewalNotice(
+        renewalResult,
+        language,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'EX_PARTE_RENEWAL_COMPLETE',
+          resource: 'ex_parte_renewal',
+          resourceId: String(renewalResult?.renewalId || 'notice'),
+          details: { language, outcome: renewalResult?.outcome },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.json({
+        success: true,
+        notice,
+      });
+    } catch (error) {
+      logger.error('Generate notice API error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to generate notice',
+      });
+    }
+  }),
+);
+
+/**
+ * Get data connection status for all 6 ex parte data sources
+ * GET /api/ex-parte-renewal/connection-status
+ * Returns per-source governed readiness status; requires program_admin or
+ * platform_admin role. Does not make network calls and never treats
+ * environment-variable presence as production readiness.
+ */
+/** @apiDoc {"title":"List Connection Status","auth":"min_role:program_admin","description":"Returns a list of connection status records in the Other domain. Requires minimum program_admin role."} */
+router.get(
+  '/connection-status',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const report = await getConnectionStatus();
+      return res.json({
+        success: true,
+        ...report,
+      });
+    } catch (error) {
+      logger.error('Connection status API error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve connection status',
+      });
+    }
+  }),
+);
+
+/**
+ * Get due process rights information
+ * GET /api/ex-parte-renewal/due-process-rights
+ * Loads rights and languages from database (fail closed if not found)
+ */
+/** @apiDoc {"title":"List Due Process Rights","auth":"none","description":"Returns a list of due process rights records in the Other domain. No authentication required."} */
+router.get(
+  '/due-process-rights',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const { rights, languages } =
+        await exParteRenewalService.getDueProcessRightsAndLanguages();
+
+      return res.json({
+        success: true,
+        rights,
+        languages,
+      });
+    } catch (error) {
+      logger.error('Due process rights API error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to load due process rights',
+      });
+    }
+  }),
+);
+
+export default router;

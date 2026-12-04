@@ -9,6 +9,12 @@ Both this Replit project and the connected GitHub repository, `Nash0984/qc_platf
 
 **How to apply:** Use `qc_platform` for both locations; do not infer another product or integration from the mistaken name.
 
+Screens must not be labeled with repository names.
+
+**Why:** The owner explicitly requested product screens without repository-name labels.
+
+**How to apply:** Use functional screen and panel titles. Preserve repository attribution in source provenance rather than turning it into a product screen name.
+
 Treat JAWNmono1 as a historical pattern reference, not the current state of sibling products.
 
 **Why:** The owner described JAWNmono1 as a five-month-old snapshot containing useful patterns.

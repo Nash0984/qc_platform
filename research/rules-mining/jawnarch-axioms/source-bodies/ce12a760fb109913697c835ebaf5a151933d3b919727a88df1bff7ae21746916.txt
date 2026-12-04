@@ -1,0 +1,26 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_DE_CCDF_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_de_ccdf_185fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'de',
+    programCode: 'ccdf_de',
+    ruleName:
+      'DE CCDF Income Test — 185% FPL @needs-research (Del. Code tit. 31 § 509)',
+    description:
+      'Delaware Child Care Assistance (CCDF): household gross monthly income estimated at ' +
+      'not exceeding 185% of the Federal Poverty Level for the household size. @needs-research ' +
+      '— verify against direct DE DHSS CCDF State Plan FY2024-2025 before production use. ' +
+      'This axiom provides L1 SCREEN-level coverage; full Z3 adapter pending. ' +
+      '100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel (ADR-006 integer cross-multiply).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation:
+      'Del. Code tit. 31 § 509; DE DHSS CCDF State Plan FY2024-2025 @needs-research; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

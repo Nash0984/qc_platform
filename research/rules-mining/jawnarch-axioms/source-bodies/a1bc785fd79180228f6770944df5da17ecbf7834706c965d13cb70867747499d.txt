@@ -1,0 +1,58 @@
+/**
+ * Canonical client-facing FNS-310 element type.
+ *
+ * Derived from FNS_310_ELEMENTS_SPECIFICATION in
+ * server/domain/documentIntelligence/fns310Elements.service.ts.
+ *
+ * A compile-time guard in scripts/check-fns310-type-sync.ts verifies that
+ * every entry in FNS_310_ELEMENTS_SPECIFICATION satisfies Fns310ElementSpec,
+ * so adding new required fields to the spec produces a TypeScript error until
+ * this type is updated alongside it.
+ *
+ * Import on the client via: @/types/fns310
+ * DO NOT use @/lib/types/fns310Types or @/types/fns310.types — those are
+ * deprecated re-export shims and will be removed.
+ */
+
+/**
+ * Core spec shape: matches every object in FNS_310_ELEMENTS_SPECIFICATION.
+ * All fields here are non-optional because the spec always provides them.
+ */
+export interface Fns310ElementSpec {
+  elementCode: string | number;
+  elementGroup: string;
+  elementName: string;
+  cfr: string;
+  cfrReference: string;
+  cfrTitle: string;
+  errorType: string;
+  affectsOverissuance: boolean;
+  affectsUnderissuance: boolean;
+  riskWeight: number;
+  natureCodesAllowed: string[];
+  sourceDocument: string;
+}
+
+/**
+ * Extended element type returned by the /api/fns310/elements endpoint.
+ * Includes DB-side fields (fiscalYear, isActive, etc.) which are optional
+ * so this type is compatible with both spec objects and full DB records.
+ */
+export interface Fns310Element extends Fns310ElementSpec {
+  id?: string;
+  description?: string | null;
+  natureCode?: string | null;
+  causeCode?: string | null;
+  discoveryCode?: string | null;
+  verifiedCode?: string | null;
+  varianceThreshold?: number | null;
+  isReportable?: boolean | null;
+  requiresZ3Verification?: boolean | null;
+  commonRootCauses?: unknown[];
+  correctiveActionTemplates?: unknown[];
+  trainingModules?: unknown[];
+  fiscalYear?: number;
+  isActive?: boolean | null;
+  createdAt?: Date | string | null;
+  updatedAt?: Date | string | null;
+}

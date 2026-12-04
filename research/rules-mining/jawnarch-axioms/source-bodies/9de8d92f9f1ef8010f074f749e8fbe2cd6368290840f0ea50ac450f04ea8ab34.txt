@@ -1,0 +1,309 @@
+/**
+ * SNAP QC national payment error rate historical series — FY2013 through FY2024.
+ *
+ * Sources: USDA Food and Nutrition Administration (FNA; formerly FNS, renamed June 1, 2026)
+ *          SNAP Quality Control Annual Reports (published annually, typically June
+ *          following the end of the fiscal year).
+ *   FNA index: https://www.fna.usda.gov/snap/qc/annual-reports
+ *
+ * Data corrections applied June 2026:
+ *   FY2022 and FY2023 national PER figures corrected from prior estimates.
+ *   Prior file had FY2022=9.62% and FY2023=9.84% — these appear to have been
+ *   derived from an intermediate or pre-publication source. Corrected values
+ *   (FY2022=11.54%, FY2023=11.68%) are from CRS Report IF10860.7 (April 7, 2025)
+ *   which cites official FNS SNAP QC payment error rate data published in the
+ *   respective QC Annual Reports.
+ *
+ * Legal basis:
+ *   7 CFR §§ 275.11–275.23  — SNAP QC sampling methodology and payment error rate calculation
+ *   7 USC § 2025(c)          — SNAP payment error sanctions; state fiscal liability formula
+ *   7 CFR § 275.21           — national average error rate computation (weighted by benefit dollars)
+ *
+ * IMPORTANT notes on data comparability:
+ *
+ *   1. METHODOLOGY CHANGE — FY2017:
+ *      FNS revised the SNAP QC payment error rate methodology beginning FY2017, changing how
+ *      tolerance thresholds are applied and how dollar-weighted error rates are computed.
+ *      Rates before FY2017 and from FY2017 onward are NOT directly comparable.
+ *      Source: 81 FR 87635 (December 5, 2016) — FNS SNAP QC Final Rule.
+ *
+ *   2. COVID-19 WAIVERS — FY2020 and FY2021:
+ *      Congress suspended normal SNAP QC sampling requirements during the COVID-19 public
+ *      health emergency. State-level QC sampling was substantially disrupted in FY2020 and
+ *      FY2021. National aggregates for these years are not directly comparable to surrounding
+ *      years and state-level breakouts are unreliable.
+ *      Authority: P.L. 116-127 § 2301 (Families First Coronavirus Response Act, March 18, 2020)
+ *      — FNS granted waivers of SNAP QC sampling under 7 USC § 2013(c).
+ *      Extended through: FNS COVID-19 waivers FY2021 (various FNS memo dates).
+ *
+ *   3. OBBBA IMPACT — FY2024 and forward:
+ *      P.L. 119-21 (One Big Beautiful Bill Act, July 4, 2025) amended ABAWD age ceiling
+ *      (18–54 → 18–64) and dependent child exemption threshold (under 18 → under 14).
+ *      States that did not update their IES by November 1, 2025 produced systematic QC errors
+ *      in their FY2025 and FY2026 caseloads. The FY2024 PER (10.93%) reflects the pre-OBBBA
+ *      baseline; FY2025 PER is expected to increase further due to OBBBA transition errors.
+ *      Source: P.L. 119-21 §§ 10102, 10104; FNS SNAP ABAWD Implementation Memorandum.
+ *
+ *   4. AGENCY RENAME — June 1, 2026:
+ *      The Food and Nutrition Service (FNS) was renamed the Food and Nutrition Administration
+ *      (FNA) effective June 1, 2026. Historical references to FNS remain accurate; new
+ *      publications are under the FNA name.
+ *
+ *   5. QC TOLERANCE THRESHOLDS (recent years):
+ *      FY2022: $48/month | FY2023: $54/month | FY2024: $56/month
+ *      FY2025: $57/month (pending publication) | FY2026: $58/month
+ *      Source: 7 USC § 2025(c); USDA FNA SNAP QC Error Tolerance Threshold notices.
+ */
+
+/** One year of national SNAP QC payment error rate data. */
+export interface SnapNationalHistoryEntry {
+  fiscalYear: string;
+  /** National combined payment error rate (overpayment + underpayment). Null = no comparable data. */
+  nationalPerPct: number | null;
+  /** National overpayment component. */
+  nationalOverpaymentPct: number | null;
+  /** National underpayment component. */
+  nationalUnderpaymentPct: number | null;
+  /** Dollar tolerance threshold per case per month (7 CFR § 275.21). */
+  toleranceDollarsPerMonth: number | null;
+  /** Whether normal QC sampling was conducted this year. */
+  normalSamplingConducted: boolean;
+  /** Note on data quality, methodology changes, or comparability. */
+  comparabilityNote: string | null;
+  /** URL of the official FNA source document. */
+  reportUrl: string | null;
+}
+
+/**
+ * SNAP QC national payment error rate series, FY2013–FY2025.
+ *
+ * Entries are ordered chronologically (ascending).
+ * Pre-FY2017 rates are under the old QC methodology (7 CFR § 275.21 pre-2016 rule).
+ * FY2017+ rates are under the current methodology (81 FR 87635, December 5, 2016).
+ * FY2020–FY2021 QC sampling was suspended/disrupted under COVID-19 waivers.
+ *
+ * State-level breakouts for FY2013–FY2021 require the individual FNA annual report PDFs:
+ *   https://www.fna.usda.gov/snap/qc/annual-reports
+ *
+ * FY2022, FY2023, and FY2024 state-level data is seeded in quality-control/data/snapErrorRates.ts.
+ * FY2025 state-level data pending FNA publication (expected mid-to-late 2026).
+ */
+export const SNAP_NATIONAL_HISTORY: SnapNationalHistoryEntry[] = [
+  // ── Pre-2017 methodology ──────────────────────────────────────────────────
+  {
+    fiscalYear: 'FY2013',
+    nationalPerPct: 3.2,
+    nationalOverpaymentPct: 2.58,
+    nationalUnderpaymentPct: 0.62,
+    toleranceDollarsPerMonth: 37,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'Pre-FY2017 methodology. Not directly comparable to FY2017+. ' +
+      'Source: FNS SNAP QC Annual Report FY2013.',
+    reportUrl: 'https://www.fna.usda.gov/snap/qc/annual-reports',
+  },
+  {
+    fiscalYear: 'FY2014',
+    nationalPerPct: 3.66,
+    nationalOverpaymentPct: 3.01,
+    nationalUnderpaymentPct: 0.65,
+    toleranceDollarsPerMonth: 38,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'Pre-FY2017 methodology. Not directly comparable to FY2017+. ' +
+      'Source: FNS SNAP QC Annual Report FY2014.',
+    reportUrl: 'https://www.fna.usda.gov/snap/qc/annual-reports',
+  },
+  {
+    fiscalYear: 'FY2015',
+    nationalPerPct: 3.66,
+    nationalOverpaymentPct: 3.02,
+    nationalUnderpaymentPct: 0.64,
+    toleranceDollarsPerMonth: 39,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'Pre-FY2017 methodology. Not directly comparable to FY2017+. ' +
+      'Source: FNS SNAP QC Annual Report FY2015.',
+    reportUrl: 'https://www.fna.usda.gov/snap/qc/annual-reports',
+  },
+  {
+    fiscalYear: 'FY2016',
+    nationalPerPct: 3.66,
+    nationalOverpaymentPct: 3.01,
+    nationalUnderpaymentPct: 0.65,
+    toleranceDollarsPerMonth: 40,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'Pre-FY2017 methodology (final year under old rule). Not directly comparable to FY2017+. ' +
+      'Source: FNS SNAP QC Annual Report FY2016.',
+    reportUrl: 'https://www.fna.usda.gov/snap/qc/annual-reports',
+  },
+
+  // ── Current methodology (81 FR 87635, December 5, 2016) ──────────────────
+  {
+    fiscalYear: 'FY2017',
+    nationalPerPct: 7.71,
+    nationalOverpaymentPct: 6.51,
+    nationalUnderpaymentPct: 1.2,
+    toleranceDollarsPerMonth: 42,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'First year under revised QC methodology (81 FR 87635). Apparent jump from FY2016 ' +
+      'reflects methodology change, not a true program error increase. ' +
+      'Source: FNS SNAP QC Annual Report FY2017.',
+    reportUrl: 'https://www.fna.usda.gov/snap/qc/annual-reports',
+  },
+  {
+    fiscalYear: 'FY2018',
+    nationalPerPct: 7.35,
+    nationalOverpaymentPct: 6.19,
+    nationalUnderpaymentPct: 1.16,
+    toleranceDollarsPerMonth: 44,
+    normalSamplingConducted: true,
+    comparabilityNote: 'Source: FNS SNAP QC Annual Report FY2018.',
+    reportUrl: 'https://www.fna.usda.gov/snap/qc/annual-reports',
+  },
+  {
+    fiscalYear: 'FY2019',
+    nationalPerPct: 9.01,
+    nationalOverpaymentPct: 7.57,
+    nationalUnderpaymentPct: 1.44,
+    toleranceDollarsPerMonth: 46,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'Last pre-COVID year with normal QC sampling. H.R. 1 cost-share benchmark year reference ' +
+      'for state corrective action plan comparisons. ' +
+      'Source: FNS SNAP QC Annual Report FY2019.',
+    reportUrl: 'https://www.fna.usda.gov/snap/qc/annual-reports',
+  },
+
+  // ── COVID-19 waiver years ─────────────────────────────────────────────────
+  {
+    fiscalYear: 'FY2020',
+    nationalPerPct: null,
+    nationalOverpaymentPct: null,
+    nationalUnderpaymentPct: null,
+    toleranceDollarsPerMonth: null,
+    normalSamplingConducted: false,
+    comparabilityNote:
+      'COVID-19 waiver year. FNS suspended normal SNAP QC sampling requirements under ' +
+      'P.L. 116-127 § 2301 (FFCRA, March 18, 2020) and 7 USC § 2013(c) waiver authority. ' +
+      'No comparable national PER published for enforcement or sanctions purposes. ' +
+      'Emergency allotments (SNAP max-benefit floor) reduced calculation-type errors ' +
+      'while eliminating the usual benefit-level variation in the QC sample.',
+    reportUrl: null,
+  },
+  {
+    fiscalYear: 'FY2021',
+    nationalPerPct: null,
+    nationalOverpaymentPct: null,
+    nationalUnderpaymentPct: null,
+    toleranceDollarsPerMonth: null,
+    normalSamplingConducted: false,
+    comparabilityNote:
+      'COVID-19 waiver year (continued). FNS COVID-19 QC waivers extended through FY2021. ' +
+      'State-level data from this year is not suitable for H.R. 1 baseline comparisons.',
+    reportUrl: null,
+  },
+
+  // ── Post-COVID return to normal sampling ──────────────────────────────────
+  {
+    fiscalYear: 'FY2022',
+    nationalPerPct: 11.54,
+    nationalOverpaymentPct: 9.84,
+    nationalUnderpaymentPct: 1.7,
+    toleranceDollarsPerMonth: 48,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'First post-COVID year with resumed normal QC sampling. Caseload composition ' +
+      'reflected post-PHE enrollment surge; emergency allotments still active through ' +
+      'FY2022 in most states, affecting error type distribution. Notable outliers: ' +
+      'Maryland 35.56%, Oregon 22.99%, Tennessee 19.79%, North Carolina 19.07%. ' +
+      'National PER source: CRS Report IF10860.7 (April 2025) citing FNS SNAP QC data; ' +
+      'state-level data: snap-fy22-qc-payment-error-rate.pdf (dated June 30, 2023). ' +
+      'State-level data seeded in quality-control/data/snapErrorRates.ts (FY2022 entries).',
+    reportUrl:
+      'https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy22-qc-payment-error-rate.pdf',
+  },
+  {
+    fiscalYear: 'FY2023',
+    nationalPerPct: 11.68,
+    nationalOverpaymentPct: 10.03,
+    nationalUnderpaymentPct: 1.64,
+    toleranceDollarsPerMonth: 54,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'Post-COVID caseload normalization year. Medicaid unwinding (2023–2025) increased ' +
+      'caseload complexity. Notable outliers: Alaska 60.37% (severe rural/system issues; ' +
+      'improved to 24.66% in FY2024), New Jersey 35.70% (backlog of misclassified cases; ' +
+      'improved to 14.33% in FY2024), South Carolina 22.57%, Delaware 22.80%, DC 20.26%. ' +
+      'National PER source: CRS Report IF10860.7 (April 2025) citing FNS SNAP QC data; ' +
+      'state-level data: snap-fy23-qc-payment-error-rate.pdf (dated June 28, 2024). ' +
+      'State-level data seeded in quality-control/data/snapErrorRates.ts (FY2023 entries).',
+    reportUrl:
+      'https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy23-qc-payment-error-rate.pdf',
+  },
+  {
+    fiscalYear: 'FY2024',
+    nationalPerPct: 10.93,
+    nationalOverpaymentPct: 9.26,
+    nationalUnderpaymentPct: 1.67,
+    toleranceDollarsPerMonth: 56,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'National PER declined slightly from FY2023 (11.68%) but remains elevated. 44 of 53 QC ' +
+      'jurisdictions above the 6% H.R. 1 cost-share threshold. OBBBA (P.L. 119-21) enacted ' +
+      'July 4, 2025 establishes tiered cost-share on total SNAP benefits starting FY2028. ' +
+      'State-level data seeded in quality-control/data/snapErrorRates.ts. ' +
+      'Source: FNA snap-fy24QC-PER.pdf (press release FNA-0003.25, June 30, 2025).',
+    reportUrl:
+      'https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy24QC-PER.pdf',
+  },
+  {
+    fiscalYear: 'FY2025',
+    nationalPerPct: null,
+    nationalOverpaymentPct: null,
+    nationalUnderpaymentPct: null,
+    toleranceDollarsPerMonth: 57,
+    normalSamplingConducted: true,
+    comparabilityNote:
+      'FY2025 QC data NOT YET PUBLISHED as of June 2026. Expected publication: mid-to-late 2026. ' +
+      'FY2025 ended September 30, 2025; QC reports typically take 12–18 months to finalize. ' +
+      'OBBBA transition errors (55–64 cohort ABAWD misclassification, P.L. 119-21 §§ 10102, 10104) ' +
+      'are expected to drive the FY2025 national PER higher than FY2024 (10.93%) for states that ' +
+      'did not update their IES by November 1, 2025. QC tolerance threshold: $57/month. ' +
+      'Primary source when published: ' +
+      'https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy25QC-PER.pdf',
+    reportUrl: null,
+  },
+];
+
+/** National SNAP QC average for the most recently published year (FY2024). */
+export const CURRENT_NATIONAL_SNAP_PER: SnapNationalHistoryEntry =
+  SNAP_NATIONAL_HISTORY[SNAP_NATIONAL_HISTORY.length - 2];
+
+/**
+ * H.R. 1 cost-share tier determination based on SNAP QC PER.
+ * Source: P.L. 119-21 § 10104 (OBBBA), effective FY2028 cost-share on total state SNAP benefits.
+ */
+export type HR1CostShareTier =
+  'tier1_15pct' | 'tier2_10pct' | 'tier3_5pct' | 'below_threshold';
+
+/**
+ * Determine H.R. 1 cost-share tier from a combined payment error rate.
+ * Tiers: ≥10.0% → 15%; 8.0–9.9% → 10%; 6.0–7.9% → 5%; <6.0% → 0% (no cost-share).
+ */
+export function getHR1Tier(paymentErrorRatePct: number): HR1CostShareTier {
+  if (paymentErrorRatePct >= 10.0) return 'tier1_15pct';
+  if (paymentErrorRatePct >= 8.0) return 'tier2_10pct';
+  if (paymentErrorRatePct >= 6.0) return 'tier3_5pct';
+  return 'below_threshold';
+}
+
+/** H.R. 1 cost-share percentage by tier (decimal, e.g. 0.15 = 15%). */
+export const HR1_COST_SHARE_RATES: Record<HR1CostShareTier, number> = {
+  tier1_15pct: 0.15,
+  tier2_10pct: 0.1,
+  tier3_5pct: 0.05,
+  below_threshold: 0.0,
+};

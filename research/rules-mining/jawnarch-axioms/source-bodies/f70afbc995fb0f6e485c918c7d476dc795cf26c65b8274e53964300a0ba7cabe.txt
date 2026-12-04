@@ -1,0 +1,342 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import {
+  calculateStateEligibility,
+  JurisdictionNotConfiguredError,
+  SUPPORTED_JURISDICTIONS,
+  SUPPORTED_PROGRAMS,
+  UnknownProgramCodeError,
+  type StateEligibilityInput,
+} from '../../engine/policy/adapters/jurisdictionRulesEngines.service';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const routeLogger = createLogger('jurisdictionRules');
+
+import { z } from 'zod';
+
+const HouseholdSchema = z
+  .object({
+    id: z.union([z.string(), z.number()]).optional(),
+    householdSize: z.number(),
+    grossMonthlyIncome: z.number(),
+    earnedIncome: z.number().optional(),
+    unearnedIncome: z.number().optional(),
+    assets: z.number().optional(),
+    childrenUnder18: z.number().optional(),
+    isPregnant: z.boolean().optional(),
+    hasElderlyOrDisabled: z.boolean().optional(),
+    hasElderly: z.boolean().optional(),
+    hasDisabled: z.boolean().optional(),
+    filingStatus: z.string().optional(),
+    numberOfChildren: z.number().optional(),
+    childrenAges: z.union([z.string(), z.array(z.number())]).optional(),
+    isBreastfeeding: z.boolean().optional(),
+    isEmployed: z.boolean().optional(),
+    isInTraining: z.boolean().optional(),
+    childcareExpenses: z.number().optional(),
+    rentExpenses: z.number().optional(),
+    areaMedianIncome: z.number().optional(),
+    tribalTanfEnrolled: z.boolean().optional(),
+    medicalExpenses: z.number().optional(),
+    dependentCareExpenses: z.number().optional(),
+    shelterCosts: z.number().optional(),
+    // Section 8 Housing Choice Voucher fields (24 CFR 982.514)
+    grossRentCents: z.number().optional(),
+    adjustedGrossIncomeCents: z.number().optional(),
+    phaCode: z.string().optional(),
+    // SSI / Disability specific (42 U.S.C. § 1382c(a)(2))
+    isBlind: z.boolean().optional(),
+  })
+  .strict();
+
+const StateRulesPostSchema = z
+  .object({
+    jurisdictionCode: z.string(),
+    program: z.string(),
+  })
+  .merge(HouseholdSchema.omit({ id: true }));
+
+const StateRulesPostSchema2 = z.object({
+  jurisdictionCode: z.string().optional(),
+  programs: z.union([z.string(), z.array(z.string())]).optional(),
+  households: z
+    .array(HouseholdSchema)
+    .min(1, 'households must be a non-empty array'),
+});
+
+const router = Router();
+
+const SUPPORTED_STATES = SUPPORTED_JURISDICTIONS;
+
+router.use(requireAuth);
+router.use(requireMinimumRole('eligibility_worker'));
+
+/** @apiDoc {"title":"List Supported States","auth":"min_role:eligibility_worker","description":"Returns supported states and programs. Requires minimum eligibility_worker role."} */
+router.get('/supported-states', (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: {
+      states: SUPPORTED_STATES,
+      programs: SUPPORTED_PROGRAMS,
+    },
+  });
+});
+
+/** @apiDoc {"title":"Calculate","auth":"min_role:eligibility_worker","description":"Calculates jurisdiction eligibility. Requires minimum eligibility_worker role.","requestShape":{"jurisdictionCode":"required","program":"required"}} */
+router.post(
+  '/calculate',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _parsed0 = StateRulesPostSchema.safeParse(req.body);
+
+    if (!_parsed0.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _parsed0.error.issues,
+      });
+
+    const {
+      jurisdictionCode,
+      program,
+      householdSize,
+      grossMonthlyIncome,
+      earnedIncome,
+      unearnedIncome,
+      assets,
+      childrenUnder18,
+      isPregnant,
+      hasElderlyOrDisabled,
+      hasElderly,
+      hasDisabled,
+      filingStatus,
+      numberOfChildren,
+      childrenAges,
+      isBreastfeeding,
+      isEmployed,
+      isInTraining,
+      childcareExpenses,
+      rentExpenses,
+      areaMedianIncome,
+      tribalTanfEnrolled,
+      medicalExpenses,
+      dependentCareExpenses,
+      shelterCosts,
+    } = req.body;
+
+    if (
+      !jurisdictionCode ||
+      !program ||
+      householdSize === undefined ||
+      grossMonthlyIncome === undefined
+    ) {
+      return res.status(400).json({
+        success: false,
+        error:
+          'jurisdictionCode, program, householdSize, and grossMonthlyIncome are required',
+      });
+    }
+
+    try {
+      const input: StateEligibilityInput = {
+        jurisdictionCode: jurisdictionCode,
+        program,
+        householdSize,
+        grossMonthlyIncome,
+        earnedIncome: earnedIncome || 0,
+        unearnedIncome: unearnedIncome || 0,
+        assets,
+        childrenUnder18,
+        isPregnant,
+        hasElderly: hasElderly ?? hasElderlyOrDisabled ?? false,
+        hasDisabled: hasDisabled ?? hasElderlyOrDisabled ?? false,
+        filingStatus,
+        numberOfChildren,
+        childrenAges,
+        isBreastfeeding,
+        isEmployed,
+        isInTraining,
+        childcareExpenses,
+        rentExpenses,
+        areaMedianIncome,
+        tribalTanfEnrolled,
+        medicalExpenses,
+        dependentCareExpenses,
+        shelterCosts,
+      };
+
+      const result = await calculateStateEligibility(input);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'STATE_RULE_CALCULATE',
+          resource: 'state_rule',
+          resourceId: String(jurisdictionCode),
+          details: {
+            jurisdictionCode,
+            program,
+            householdSize,
+            source: 'db-driven-jurisdictionRulesEngines',
+          },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({ success: true, data: result });
+    } catch (err: unknown) {
+      const isUnsupportedInput =
+        err instanceof JurisdictionNotConfiguredError ||
+        err instanceof UnknownProgramCodeError;
+      routeLogger.error('Failed to calculate eligibility', {
+        action: 'calculateEligibility',
+        route: '/api/jurisdiction-rules/calculate',
+        error: safeError(err, 'Internal server error'),
+      });
+      res.status(isUnsupportedInput ? 422 : 500).json({
+        success: false,
+        error: safeError(err, 'Failed to calculate eligibility'),
+        ...(isUnsupportedInput
+          ? {
+              errorCode:
+                err instanceof UnknownProgramCodeError
+                  ? 'UNKNOWN_PROGRAM_CODE'
+                  : 'UNSUPPORTED_JURISDICTION_PROGRAM',
+            }
+          : {}),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Batch Calculate","auth":"min_role:eligibility_worker","description":"Calculates eligibility for a household batch. Requires minimum eligibility_worker role.","requestShape":{"jurisdictionCode":"required","programs":"required","households":"required"}} */
+router.post(
+  '/batch-calculate',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _parsed1 = StateRulesPostSchema2.safeParse(req.body);
+
+    if (!_parsed1.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _parsed1.error.issues,
+      });
+
+    const { jurisdictionCode, programs, households } = req.body;
+
+    if (!households || !Array.isArray(households)) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'households array is required' });
+    }
+
+    if (households.length > 50) {
+      return res.status(400).json({
+        success: false,
+        error: 'Maximum 50 households per batch request',
+      });
+    }
+
+    const programList: string[] = Array.isArray(programs)
+      ? programs
+      : programs
+        ? [programs]
+        : ['SNAP'];
+
+    try {
+      const results = await Promise.all(
+        households.map(async (hh: Record<string, unknown>) => {
+          const eligibility: Record<string, unknown> = {};
+          for (const program of programList) {
+            const input: StateEligibilityInput = {
+              jurisdictionCode: jurisdictionCode,
+              program: program as StateEligibilityInput['program'],
+              householdSize: hh.householdSize as number,
+              grossMonthlyIncome: hh.grossMonthlyIncome as number,
+              earnedIncome: (hh.earnedIncome as number | undefined) || 0,
+              unearnedIncome: (hh.unearnedIncome as number | undefined) || 0,
+              assets: hh.assets as number,
+              childrenUnder18: hh.childrenUnder18 as number,
+              isPregnant: hh.isPregnant as boolean,
+              hasElderly:
+                (hh.hasElderly as boolean | undefined) ??
+                (hh.hasElderlyOrDisabled as boolean | undefined) ??
+                false,
+              hasDisabled:
+                (hh.hasDisabled as boolean | undefined) ??
+                (hh.hasElderlyOrDisabled as boolean | undefined) ??
+                false,
+              filingStatus:
+                hh.filingStatus as StateEligibilityInput['filingStatus'],
+              numberOfChildren: hh.numberOfChildren as number | undefined,
+              childrenAges: hh.childrenAges as number[] | undefined,
+              isBreastfeeding: hh.isBreastfeeding as boolean | undefined,
+              isEmployed: hh.isEmployed as boolean | undefined,
+              isInTraining: hh.isInTraining as boolean | undefined,
+              childcareExpenses: hh.childcareExpenses as number | undefined,
+              rentExpenses: hh.rentExpenses as number | undefined,
+              areaMedianIncome: hh.areaMedianIncome as number | undefined,
+              tribalTanfEnrolled: hh.tribalTanfEnrolled as boolean | undefined,
+              medicalExpenses: hh.medicalExpenses as number | undefined,
+              dependentCareExpenses: hh.dependentCareExpenses as
+                number | undefined,
+              shelterCosts: hh.shelterCosts as number | undefined,
+              grossRentCents: hh.grossRentCents as number | undefined,
+              adjustedGrossIncomeCents: hh.adjustedGrossIncomeCents as
+                number | undefined,
+              phaCode: hh.phaCode as string | undefined,
+              isBlind: hh.isBlind as boolean | undefined,
+            };
+            eligibility[program] = await calculateStateEligibility(input);
+          }
+          return { id: hh.id, eligibility };
+        }),
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'STATE_RULE_BATCH_CALCULATE',
+          resource: 'state_rule',
+          resourceId: String(jurisdictionCode || 'unknown'),
+          details: {
+            jurisdictionCode,
+            programs: programList,
+            householdCount: households.length,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        data: {
+          totalHouseholds: households.length,
+          results,
+        },
+      });
+    } catch (err: unknown) {
+      routeLogger.error('Failed to batch calculate eligibility', {
+        action: 'batchCalculateEligibility',
+        route: '/api/jurisdiction-rules/batch-calculate',
+        error: safeError(err, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: safeError(err, 'Failed to batch calculate eligibility'),
+      });
+    }
+  }),
+);
+
+export default router;

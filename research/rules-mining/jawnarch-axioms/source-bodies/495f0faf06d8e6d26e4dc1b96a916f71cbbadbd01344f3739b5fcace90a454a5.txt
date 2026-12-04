@@ -1,0 +1,323 @@
+/**
+ * Master Application Service
+ * Application Layer Orchestrator — Phase E DB Extraction (BC-11)
+ *
+ * Wraps infrastructure telemetry access (getDbMetrics) so that
+ * master.routes.ts has no direct imports from the Infrastructure Layer.
+ *
+ * Latency history is persisted to Redis (LPUSH + LTRIM) when REDIS_URL is
+ * configured, so the 15-minute trend line survives server restarts and
+ * deployments. When Redis is absent the original in-memory ring buffer is
+ * used unchanged. CPU and memory histories are in-memory only (no persistence
+ * needed for those shorter-lived signals).
+ *
+ * Redis TTL (LATENCY_HISTORY_TTL_SECONDS) is configurable via:
+ *   1. DB override stored in admin_config_settings (category=system,
+ *      key=latency_ttl_seconds) — takes precedence when present.
+ *   2. LATENCY_HISTORY_TTL_SECONDS environment variable — fallback.
+ *   3. Hard-coded default of 3600 s when neither source is set.
+ *
+ * The DB override is loaded once at initialize() and cached in-process so
+ * recordLatency() (synchronous hot path) never blocks on a DB round-trip.
+ * PATCH /api/system/latency-ttl calls setLatencyTtlOverride() to update
+ * both the DB and the in-process cache atomically (from the caller's view).
+ */
+
+import Redis from 'ioredis';
+import { getDbMetrics, db } from '../db';
+import { getEnv } from '../infrastructure/envConfig.service';
+import { createLogger } from '../shared/logger.service';
+import { sql } from 'drizzle-orm';
+
+const serviceLogger = createLogger('master.service');
+
+export interface DbMetricsSnapshot {
+  totalQueries: number;
+  slowQueries: number;
+  errorCount: number;
+  avgDurationMs: number;
+  p95DurationMs: number;
+  queriesPerSecond: number;
+  uptimeSeconds: number;
+  totalDurationMs: number;
+  resetAt: number;
+}
+
+const RING_BUFFER_SIZE = 30;
+const REDIS_KEY = 'jawn:latency_history';
+const DEFAULT_LATENCY_TTL_SECONDS = 3600;
+
+const LATENCY_TTL_CATEGORY = 'system';
+const LATENCY_TTL_SETTING_KEY = 'latency_ttl_seconds';
+
+/** Generic ring-buffer entry used for CPU and memory histories. */
+interface RingEntry {
+  ts: number;
+  value: number;
+}
+
+/** Latency entry — uses `ms` field so Redis JSON payloads are self-describing. */
+interface LatencyEntry {
+  ts: number;
+  ms: number;
+}
+
+class MasterService {
+  private readonly latencyBuffer: LatencyEntry[] = [];
+  private readonly cpuBuffer: RingEntry[] = [];
+  private readonly memoryBuffer: RingEntry[] = [];
+  private redis: Redis | null = null;
+  private redisReady = false;
+  /**
+   * In-process cache of the DB-backed TTL override.
+   * null  → no DB override; env-var / default applies.
+   * 0     → TTL explicitly disabled (no EXPIRE call).
+   * >0    → TTL in seconds.
+   */
+  private _latencyTtlOverride: number | null = null;
+
+  // ── TTL resolution ─────────────────────────────────────────────────────────
+
+  /**
+   * Returns the effective TTL in seconds for the Redis latency-history key.
+   * Priority: DB override → LATENCY_HISTORY_TTL_SECONDS env-var → 3600 s default.
+   */
+  getLatencyTtlSeconds(): number {
+    if (this._latencyTtlOverride !== null) {
+      return this._latencyTtlOverride;
+    }
+    const raw = getEnv().LATENCY_HISTORY_TTL_SECONDS;
+    if (raw === undefined) return DEFAULT_LATENCY_TTL_SECONDS;
+    return raw;
+  }
+
+  /**
+   * Update the in-process TTL cache.  Called by the system route after it
+   * persists the new value to the DB so every subsequent recordLatency() /
+   * loadFromRedis() picks it up without a restart.
+   */
+  setLatencyTtlOverride(seconds: number | null): void {
+    this._latencyTtlOverride = seconds;
+  }
+
+  /** Returns the current in-process override value (null = no override set). */
+  getLatencyTtlOverride(): number | null {
+    return this._latencyTtlOverride;
+  }
+
+  // ── DB-backed TTL bootstrap ─────────────────────────────────────────────────
+
+  private async loadLatencyTtlFromDb(): Promise<void> {
+    try {
+      const result = await db.execute<{ setting_value: unknown }>(sql`
+        SELECT setting_value
+        FROM admin_config_settings
+        WHERE category = ${LATENCY_TTL_CATEGORY}
+          AND setting_key = ${LATENCY_TTL_SETTING_KEY}
+          AND is_active = true
+        LIMIT 1
+      `);
+
+      const row = (result.rows ?? [])[0];
+      if (!row) return;
+
+      const raw = row.setting_value;
+      const parsed = typeof raw === 'number' ? raw : parseInt(String(raw), 10);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        this._latencyTtlOverride = parsed;
+        serviceLogger.info(`Latency TTL: loaded DB override — ${parsed} s`);
+      }
+    } catch (err) {
+      serviceLogger.warn(
+        'Failed to load latency TTL from DB — using env-var / default',
+        {
+          error: String(err),
+        },
+      );
+    }
+  }
+
+  // ── Generic helpers for CPU / memory (in-memory only) ─────────────────────
+
+  private push(buf: RingEntry[], value: number): void {
+    buf.push({ ts: Date.now(), value });
+    if (buf.length > RING_BUFFER_SIZE) {
+      buf.shift();
+    }
+  }
+
+  private history(buf: RingEntry[], windowMs = 15 * 60 * 1000): number[] {
+    const cutoff = Date.now() - windowMs;
+    return buf.filter((e) => e.ts >= cutoff).map((e) => e.value);
+  }
+
+  // ── Redis lifecycle ────────────────────────────────────────────────────────
+
+  /**
+   * Call once at server startup. Connects to Redis if REDIS_URL is set and
+   * pre-populates the in-memory latency buffer from the persisted list.
+   * Safe to skip — falls back to pure in-memory mode without it.
+   */
+  async initialize(): Promise<void> {
+    await this.loadLatencyTtlFromDb();
+
+    const redisUrl = getEnv().REDIS_URL;
+    if (!redisUrl) {
+      serviceLogger.info(
+        'REDIS_URL not set — latency history stored in-memory only',
+      );
+      return;
+    }
+
+    try {
+      this.redis = new Redis(redisUrl, {
+        retryStrategy: (times) => {
+          if (times > 3) {
+            serviceLogger.warn(
+              'Redis unavailable for latency history — running in-memory only (expected in dev)',
+            );
+            this.redisReady = false;
+            return null;
+          }
+          return Math.min(times * 100, 3000);
+        },
+        maxRetriesPerRequest: 3,
+        enableReadyCheck: true,
+        lazyConnect: true,
+      });
+
+      this.redis.on('ready', () => {
+        this.redisReady = true;
+        serviceLogger.info('Latency history: Redis ready');
+      });
+
+      this.redis.on('error', () => {
+        if (this.redisReady) {
+          serviceLogger.warn(
+            'Latency history: Redis connection error — writes paused',
+          );
+          this.redisReady = false;
+        }
+      });
+
+      this.redis.on('end', () => {
+        if (this.redisReady) {
+          serviceLogger.warn(
+            'Latency history: Redis connection closed — writes paused',
+          );
+          this.redisReady = false;
+        }
+      });
+
+      await this.redis.connect();
+      this.redisReady = true;
+      serviceLogger.info('Latency history: Redis connected');
+
+      await this.loadFromRedis();
+    } catch (err) {
+      serviceLogger.warn(
+        'Latency history Redis init failed — falling back to in-memory',
+        {
+          error: String(err),
+        },
+      );
+      this.redis = null;
+      this.redisReady = false;
+    }
+  }
+
+  private async loadFromRedis(): Promise<void> {
+    if (!this.redis || !this.redisReady) return;
+    try {
+      const raw = await this.redis.lrange(REDIS_KEY, 0, RING_BUFFER_SIZE - 1);
+      const entries: LatencyEntry[] = raw
+        .map((s) => {
+          try {
+            return JSON.parse(s) as LatencyEntry;
+          } catch {
+            return null;
+          }
+        })
+        .filter(
+          (e): e is LatencyEntry =>
+            e !== null && typeof e.ts === 'number' && typeof e.ms === 'number',
+        );
+
+      // List is stored newest-first (LPUSH); reverse for chronological order
+      entries.reverse();
+
+      this.latencyBuffer.length = 0;
+      for (const entry of entries) {
+        this.latencyBuffer.push(entry);
+      }
+
+      serviceLogger.info(
+        `Latency history: loaded ${entries.length} entries from Redis`,
+      );
+
+      if (entries.length > 0) {
+        const ttl = this.getLatencyTtlSeconds();
+        if (ttl > 0) {
+          await this.redis.expire(REDIS_KEY, ttl);
+        }
+      }
+    } catch (err) {
+      serviceLogger.warn('Failed to load latency history from Redis', {
+        error: String(err),
+      });
+    }
+  }
+
+  // ── Public API ─────────────────────────────────────────────────────────────
+
+  recordLatency(ms: number): void {
+    const entry: LatencyEntry = { ts: Date.now(), ms };
+    this.latencyBuffer.push(entry);
+    if (this.latencyBuffer.length > RING_BUFFER_SIZE) {
+      this.latencyBuffer.shift();
+    }
+
+    if (this.redis && this.redisReady) {
+      const ttl = this.getLatencyTtlSeconds();
+      const pipeline = this.redis
+        .pipeline()
+        .lpush(REDIS_KEY, JSON.stringify(entry))
+        .ltrim(REDIS_KEY, 0, RING_BUFFER_SIZE - 1);
+      if (ttl > 0) {
+        pipeline.expire(REDIS_KEY, ttl);
+      }
+      pipeline.exec().catch((err: unknown) => {
+        serviceLogger.warn('Failed to persist latency entry to Redis', {
+          error: String(err),
+        });
+      });
+    }
+  }
+
+  getLatencyHistory(windowMs = 15 * 60 * 1000): number[] {
+    const cutoff = Date.now() - windowMs;
+    return this.latencyBuffer.filter((e) => e.ts >= cutoff).map((e) => e.ms);
+  }
+
+  recordCpu(pct: number): void {
+    this.push(this.cpuBuffer, pct);
+  }
+
+  getCpuHistory(windowMs = 15 * 60 * 1000): number[] {
+    return this.history(this.cpuBuffer, windowMs);
+  }
+
+  recordMemory(pct: number): void {
+    this.push(this.memoryBuffer, pct);
+  }
+
+  getMemoryHistory(windowMs = 15 * 60 * 1000): number[] {
+    return this.history(this.memoryBuffer, windowMs);
+  }
+
+  getSystemMetrics(): DbMetricsSnapshot {
+    return getDbMetrics() as DbMetricsSnapshot;
+  }
+}
+
+export const masterService = new MasterService();

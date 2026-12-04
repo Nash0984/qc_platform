@@ -1,0 +1,36 @@
+// @control(7CFR/273.9): Kansas SNAP — standard 130% FPL gross income test; no statewide BBCE waiver; resource test applies (KAR 30-4-44; 7 CFR 273.9)
+// @control(42CFR/435.912): Kansas Medicaid (KanCare) — not an ACA expansion state; adults without dependents not covered; children ≤206% FPL (K.S.A. § 39-709; 42 U.S.C. § 1396a)
+// @control(NIST-800-53/AC-4): Kansas jurisdiction record scopes eligibility workers to KS cases only; tenant isolation enforced at case-management layer
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/KS.ts
+ *
+ * Kansas — State jurisdiction configuration record.
+ *
+ * Administrative context:
+ *   Kansas DCF (Department for Children and Families) administers SNAP, TANF (HOPE),
+ *   and works with KDHE (Kansas Department of Health and Environment) for KanCare Medicaid.
+ *
+ * Key state-specific rules:
+ *   SNAP     — Standard 130% FPL gross test; resource test applies; no BBCE waiver (KAR 30-4-44)
+ *   TANF     — HOPE (Helping Opportunities for Parents to Excel); 60-month federal limit;
+ *              36-month state limit for adults without minor children (K.S.A. § 39-709c)
+ *   MEDICAID — KanCare managed care; NOT ACA expansion state; adults very limited coverage;
+ *              children ≤206% FPL (CHIP); pregnant ≤171% FPL (K.S.A. § 39-709)
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   LIHEAP   — LIEAP; 150% FPL (K.S.A. § 75-4920)
+ *
+ * Z3 axioms are defined in engine/z3/jurisdictionRules/ks.rules.ts (Task #9482).
+ * KS is promoted to SUPPORTED_STATES as of Task #9482.
+ */
+
+export const record: JurisdictionRecord = {
+  id: 'jur_KS',
+  code: 'KS',
+  name: 'Kansas',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};

@@ -1,0 +1,23 @@
+/**
+ * seedSMIThresholds — no-op stub.
+ *
+ * Data has been promoted to migration 20260724150001_seed_smi_thresholds.sql.
+ * 64 idempotent rows (8 jurisdictions × 8 household sizes) are applied at
+ * deploy time by the Drizzle migration runner, not by the seed runner.
+ *
+ * This stub is retained so that existing callers in seed-critical.ts and
+ * seed.ts continue to compile without modification.
+ *
+ * To update SMI values: edit the migration and create a new numbered migration
+ * using ON CONFLICT (jurisdiction_code, fiscal_year, household_size) DO UPDATE SET.
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedSMIThresholds');
+
+export async function seedSMIThresholds(): Promise<void> {
+  logger.info(
+    '[seedSMIThresholds] no-op: data managed by migration 20260724150001',
+  );
+}

@@ -1,0 +1,281 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import {
+  requireMinimumRole,
+  attachOrganizationContext,
+} from '../middleware/auth';
+import { parsePagination } from '../middleware/pagination';
+import { logger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { evaluationService } from '../../documents/verification/evaluation.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+export const evaluationRouter = Router();
+
+evaluationRouter.use(attachOrganizationContext);
+
+/** @apiDoc {"title":"List Test Cases","auth":"min_role:supervisor","description":"Returns a list of test cases records in the Other domain. Requires minimum supervisor role."} */
+evaluationRouter.get(
+  '/test-cases',
+  requireMinimumRole('supervisor'),
+  asyncHandler(
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const pagination = parsePagination(req);
+        const { program, jurisdiction: _jurisdiction } = req.query;
+
+        const results = await evaluationService.listTestCases(
+          {
+            program: program && program !== 'all' ? String(program) : undefined,
+          },
+          pagination,
+        );
+
+        res.json(results);
+      } catch (error: unknown) {
+        if ((error as { code?: string })?.code === '42703') {
+          logger.warn(
+            'evaluation_test_cases table schema mismatch, returning empty array',
+            {
+              error: safeError(error, 'Internal server error'),
+            },
+          );
+          res.status(500).json({
+            error: 'Failed to retrieve data',
+            code: 'DATA_FETCH_ERROR',
+          });
+        } else {
+          next(error);
+        }
+      }
+    },
+  ),
+);
+
+/** @apiDoc {"title":"Test Case","auth":"min_role:supervisor","description":"Creates a new test cases record. Requires minimum supervisor role."} */
+evaluationRouter.post(
+  '/test-cases',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const {
+        name,
+        description,
+        program,
+        category,
+        inputData,
+        expectedOutput,
+        tolerance,
+        isActive,
+        tags,
+        source,
+        tenantId,
+      } = req.body;
+
+      const testCase = await evaluationService.createTestCase({
+        name,
+        description,
+        program,
+        category,
+        inputData,
+        expectedOutput,
+        tolerance,
+        isActive,
+        tags,
+        source,
+        tenantId,
+        createdBy: req.user?.id || null,
+      });
+
+      res.json(testCase);
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === '42703') {
+        logger.warn('evaluation_test_cases table schema mismatch', {
+          error: safeError(error, 'Internal server error'),
+        });
+        res.status(422).json({
+          success: false,
+          error: 'Table schema requires migration. Contact administrator.',
+        });
+      } else {
+        next(error);
+      }
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Test Case","auth":"min_role:supervisor","description":"Partially updates the test cases record identified by the path parameter. Requires minimum supervisor role."} */
+evaluationRouter.patch(
+  '/test-cases/:id',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const {
+        name,
+        description,
+        program,
+        category,
+        inputData,
+        expectedOutput,
+        tolerance,
+        isActive,
+        tags,
+        source,
+      } = req.body;
+
+      const updated = await evaluationService.updateTestCase(
+        Number(req.params.id),
+        {
+          name,
+          description,
+          program,
+          category,
+          inputData,
+          expectedOutput,
+          tolerance,
+          isActive,
+          tags,
+          source,
+          updatedAt: new Date(),
+        },
+      );
+
+      if (!updated) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Test case not found' });
+      }
+      res.json(updated);
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === '42703') {
+        logger.warn('evaluation_test_cases table schema mismatch', {
+          error: safeError(error, 'Internal server error'),
+        });
+        res.status(422).json({
+          success: false,
+          error: 'Table schema requires migration. Contact administrator.',
+        });
+      } else {
+        next(error);
+      }
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Delete Test Case","auth":"min_role:supervisor","description":"Permanently removes the test cases record identified by the path parameter. Requires minimum supervisor role."} */
+evaluationRouter.delete(
+  '/test-cases/:id',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || '',
+          action: 'DELETE',
+          resource: 'evaluation_test_case',
+          resourceId: String(req.params.id),
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      await evaluationService.deleteTestCase(Number(req.params.id));
+      res.json({ success: true });
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === '42703') {
+        logger.warn('evaluation_test_cases table schema mismatch', {
+          error: safeError(error, 'Internal server error'),
+        });
+        res.status(422).json({
+          success: false,
+          error: 'Table schema requires migration. Contact administrator.',
+        });
+      } else {
+        next(error);
+      }
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Runs","auth":"min_role:supervisor","description":"Returns a list of runs records in the Other domain. Requires minimum supervisor role."} */
+evaluationRouter.get(
+  '/runs',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const pagination = parsePagination(req);
+      const runs = await evaluationService.listEvaluationRuns(pagination);
+      res.json(runs);
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === '42703') {
+        logger.warn(
+          'evaluation_runs table schema mismatch, returning empty array',
+          {
+            error: safeError(error, 'Internal server error'),
+          },
+        );
+        res
+          .status(500)
+          .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+      } else {
+        next(error);
+      }
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Run","auth":"min_role:supervisor","description":"Creates a new runs record. Requires minimum supervisor role."} */
+evaluationRouter.post(
+  '/runs',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { name, program, runConfig, tenantId } = req.body;
+
+      const run = await evaluationService.createEvaluationRun({
+        name,
+        program,
+        runConfig,
+        tenantId,
+        triggeredBy: req.user?.id || null,
+        status: 'pending',
+        createdAt: new Date(),
+      });
+
+      res.json(run);
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === '42703') {
+        logger.warn('evaluation_runs table schema mismatch', {
+          error: safeError(error, 'Internal server error'),
+        });
+        res.status(422).json({
+          success: false,
+          error: 'Table schema requires migration. Contact administrator.',
+        });
+      } else {
+        next(error);
+      }
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Result","auth":"min_role:supervisor","description":"Returns a single results record by the provided identifier. Requires minimum supervisor role."} */
+evaluationRouter.get(
+  '/runs/:id/results',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const pagination = parsePagination(req);
+      const results = await evaluationService.getEvaluationResults(
+        Number(req.params.id),
+        pagination,
+      );
+      res.json(results);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);

@@ -1,0 +1,26 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_NM_CCDF_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_nm_ccdf_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nm',
+    programCode: 'ccdf_nm',
+    ruleName: 'NM CCDF Income Test — 200% FPL (8.15.2 NMAC)',
+    description:
+      'New Mexico Child Care Assistance Program (CCAP/CCDF): household gross monthly income ' +
+      'must not exceed 200% of the Federal Poverty Level for the household size. New Mexico ' +
+      "uses 200% FPL — generous relative to the federal 85% SMI ceiling given NM's lower " +
+      'median income. The Z3 cross-multiply pattern avoids floating-point arithmetic (ADR-006): ' +
+      '100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel. ' +
+      'Activity requirement: employment, job search, education, or training (8.15.2.8 NMAC).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation:
+      '8.15.2 NMAC; NMSA § 9-2A-6; NM CYFD CCDF State Plan FY2024-2025; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

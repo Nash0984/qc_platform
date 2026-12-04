@@ -1,0 +1,123 @@
+# `compliance/` — Compliance Directory
+
+This directory contains all services responsible for regulatory compliance, privacy protection, audit logging, legal notice management, data governance, and research data controls. It is organized into six subdirectories by compliance domain.
+
+---
+
+## Subdirectories
+
+| Directory                  | Purpose                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| [`audit/`](#audit)         | Immutable audit trails, FTI access logging, and QC data bridge                 |
+| [`dsa/`](#dsa)             | Data-sharing agreement (DSA) drafting and AI-assisted review                   |
+| [`notices/`](#notices)     | ADA accessibility, plain-language compliance, and legal notice vault           |
+| [`pii/`](#pii)             | PII encryption, HIPAA/GDPR controls, consent, data retention, and e-signatures |
+| [`reporting/`](#reporting) | Federal reporting (TANF), data governance cataloguing, and export jobs         |
+| [`research/`](#research)   | Research data access controls gated behind DSA authorization                   |
+
+---
+
+## `audit/`
+
+Services that create and maintain tamper-evident audit logs required by federal statute.
+
+| File                        | What it does                                                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit.repository.ts`       | Data-access layer for the `audit_logs` table; used by other services to write and query audit records without direct ORM calls.                                                                               |
+| `eeData.repository.ts`      | Repository for eligibility-engine (EE) data audit records; captures inputs and outputs of each determination run for post-hoc review.                                                                         |
+| `ftiAuditLog.service.ts`    | Writes to the `fti_access_logs` table for every access to Federal Tax Information (FTI), satisfying IRS Publication 1075 § 4.5.2 mandatory audit trail requirements with 7-year retention.                    |
+| `jawnDataBridge.service.ts` | Queries the PER review queue and eligibility worker nudge tables to power the QC dashboard endpoints; returns `source: "db"` or `source: "empty-db"` so the UI can distinguish real data from an empty state. |
+
+### `audit/repositories/`
+
+| File                       | What it does                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `compliance.repository.ts` | Additional compliance-specific audit repository used for cross-domain compliance event writes. |
+
+---
+
+## `dsa/`
+
+Services that generate and review data-sharing agreements with external agencies and vendors.
+
+| File                      | What it does                                                                                                                                                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dsaReviewer.service.ts`  | Uses the Gemini AI integration to perform clause-by-clause red-flag review of submitted data-sharing agreements against NIST 800-53, 7 CFR 272.1(c), and IRS Publication 1075 requirements.                          |
+| `dsaTemplates.service.ts` | Generates legally-grounded DSA drafts for five agreement types: Computer Matching Agreement (CMA), Interagency Agreement (IAA), Business Associate Agreement (BAA), State Data Exchange, and FTI Data Use Agreement. |
+
+---
+
+## `notices/`
+
+Services that manage the legal notices and accessibility requirements for every client-facing communication.
+
+| File                                 | What it does                                                                                                                                                                       |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `adaCompliance.service.ts`           | Tracks and enforces ADA Title II web accessibility compliance; records WCAG 2.1 AA audit findings in `wcag_issue_tracking` and surfaces remediation tasks to the engineering team. |
+| `complianceRules.service.ts`         | Centralized registry of compliance rules (citation, description, required action) referenced by other notice and audit services.                                                   |
+| `noticeVault.service.ts`             | Manages versioned privacy, consent, and legal notices at the tenant level; requires users to acknowledge the active notice before accessing PII-bearing screens.                   |
+| `plainLanguageCompliance.service.ts` | Validates that outbound notices meet grade-6 readability requirements and runs plain-language user tests per OMB plain-writing guidance.                                           |
+
+---
+
+## `pii/`
+
+Services that protect personally identifiable information (PII) throughout its lifecycle — collection, storage, transmission, and deletion.
+
+| File                               | What it does                                                                                                                                                                                                                                               |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consent.service.ts`               | Records client consent for PII collection and processing with timestamp and version, satisfying GDPR Article 7 (freely given, specific, informed consent) and NIST 800-53 TR-1.                                                                            |
+| `dataRetention.service.ts`         | Enforces retention schedules (FTI: 7 years, PHI/HIPAA: 7 years, GDPR personal data: 90 days post-closure, audit logs: 3 years) and schedules purge jobs for expired records.                                                                               |
+| `encryptedPiiNullCheck.service.ts` | Validates that all PII fields flagged as required are non-null and properly encrypted before a record is committed; prevents silent null leaks in encrypted columns.                                                                                       |
+| `encryption.service.ts`            | Core symmetric encryption/decryption primitives (AES-256-GCM) used by all other PII services to encrypt field-level data at rest.                                                                                                                          |
+| `gdpr.service.ts`                  | Implements GDPR data-subject rights: right to erasure (cascade delete across PII tables), data portability (structured JSON export), breach notifications (written to `gdpr_breach_incidents` within 72 hours), and records of processing activities.      |
+| `hipaa.service.ts`                 | Enforces HIPAA Security Rule controls: unique user authentication (AAL-2), PHI access event logging to `hipaa_audit_logs`, TLS enforcement for PHI in transit, and minimum 7-year PHI retention.                                                           |
+| `piiEncryption.service.ts`         | Thin facade over `encryption.service.ts` providing named encrypt/decrypt helpers for common PII field types (SSN, DOB, income).                                                                                                                            |
+| `piiFieldEncryption.service.ts`    | Field-level encryption middleware that automatically encrypts designated columns on write and decrypts on read without requiring each service to call the encryption primitives directly.                                                                  |
+| `piiRedaction.service.ts`          | Redacts PII from log output and error messages before they leave the application layer, ensuring SSNs, DOBs, and account numbers never appear in plain text in logs.                                                                                       |
+| `signature.service.ts`             | Signature-ceremony service implementing IRS Publication 1075 two-party authorization controls for FTI submissions; attaches purpose-specific HMAC integrity certificates to MeF-related records. HMAC is not a digital signature or non-repudiation proof. |
+
+---
+
+## `reporting/`
+
+Services that produce federal and state reports and manage the data assets that feed them.
+
+| File                              | What it does                                                                                                                                                                                    |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataGovernance.service.ts`       | Catalogues all data assets in the system (tables, fields, processing purposes) to satisfy NIST 800-53 PM-5 (system component inventory) and GDPR Article 30 (records of processing activities). |
+| `exportJob.service.ts`            | In-memory job queue for analytics data exports in CSV, XML, XLSX, and JSON formats; jobs have a 2-hour TTL and run asynchronously in the background.                                            |
+| `tanfFederalReporting.service.ts` | Generates ACF-199 (TDRS quarterly data report) and ACF-196R (expenditure report) extract files per 45 CFR § 265 TANF federal reporting requirements.                                            |
+
+### `reporting/dto/`
+
+| File                | What it does                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `compliance.dto.ts` | TypeScript data-transfer objects shared between the reporting API routes and reporting services. |
+
+### `reporting/schema/`
+
+Drizzle ORM table definitions for the reporting domain:
+
+| File                                  | What it does                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `accessibilityTesting.schema.ts`      | WCAG audit finding and remediation tracking tables.                                        |
+| `adminBurden.schema.ts`               | Administrative burden component records for federal burden reporting.                      |
+| `compliance.schema.ts`                | Core compliance-event and rule-tracking tables shared across the domain.                   |
+| `crossProgramQC.schema.ts`            | Cross-program quality control check result tables.                                         |
+| `envHealthChecks.schema.ts`           | Environment health check result tables used by the monitoring layer.                       |
+| `federalGrants.schema.ts`             | Federal grant tracking and expenditure records.                                            |
+| `noticeVault.schema.ts`               | Versioned legal notice and acknowledgement records.                                        |
+| `qcPer.schema.ts`                     | PER (Payment Error Rate) quality control review queue and eligibility worker nudge tables. |
+| `securityExceptionAlertLog.schema.ts` | Security exception and alert log for compliance incident tracking.                         |
+| `tanfFederalReporting.schema.ts`      | ACF-199 and ACF-196R extract staging tables.                                               |
+
+---
+
+## `research/`
+
+Services that gate access to de-identified case data used for policy research and evaluation.
+
+| File                      | What it does                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `researchData.service.ts` | Provides read-only access to de-identified eligibility and household data for authorized researchers; access requires an active DSA and is logged to the FTI audit trail. |

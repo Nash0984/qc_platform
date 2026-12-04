@@ -1,0 +1,49 @@
+# engine/hybrid/neuroSymbolicEngine/
+
+The Neuro-Symbolic Engine (NSE) is JAWN's main eligibility orchestrator. It runs every case through an 8-stage pipeline that combines rule-based Z3 formal verification with neural OCR extraction and per-state calculation engines to produce a legally-grounded, auditable eligibility decision.
+
+## Pipeline stages (defined in `types.ts`, orchestrated in `index.ts`)
+
+| Stage | Name            | What it does                                                                                                                                                                                                                                   |
+| ----- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `resolve`       | Validates the incoming request: checks that the jurisdiction is in the allow-list (`supportedJurisdictions.ts`) and that required fields are present.                                                                                          |
+| 2     | `load`          | Fetches the household facts record from the database and builds the `HouseholdFacts` object consumed by downstream stages.                                                                                                                     |
+| 3     | `snapshot`      | Calls `policySnapshot.service.ts` to capture an immutable, content-hashed snapshot of every rule and regulatory citation that will govern this determination. The snapshot is persisted for 7-year audit retention.                            |
+| 4     | `assert`        | Pushes the household facts into the case assertion service, creating or updating the ABox (assertion box) that the Z3 solver reads.                                                                                                            |
+| 5     | `verify`        | Invokes the Z3 SMT solver to formally verify whether the household satisfies the logical axioms for the requested program. Returns a machine-checkable proof or a violation report.                                                            |
+| 6     | `calculate`     | Runs the benefit calculation engine — routes WIC, CCDF, SECTION_8, SSI, and LIHEAP through the per-state engine (via `calculateStateEligibility`) and other programs (EITC, CTC, LIHEAP, VITA, SEBT) through JAWN's own calculation functions. |
+| 7     | `crossValidate` | Checks the Z3 verification result against the benefit calculation result; flags any divergence as a pipeline error so it can be flagged for human review.                                                                                      |
+| 8     | `trace`         | Writes the full `PipelineContext` — including every stage's duration, status, and output — to the `engine_runs` table and builds the human-readable audit trail.                                                                               |
+
+## Files
+
+### `index.ts`
+
+The pipeline orchestrator. Exports a single async function that accepts a `HouseholdFactsInput` and a state code, runs all 8 stages in sequence, and returns a structured determination result. All uncaught errors are caught at the stage boundary and appended to `PipelineContext.errors` so the audit trail is always complete.
+
+### `policySnapshot.service.ts`
+
+Creates, stores, and retrieves **policy snapshots**: immutable records of the exact rule set (statutory citations, income thresholds, FPL percentages, Z3 expressions) that applied to a determination at the moment it was made. Snapshots are content-hashed (SHA-256) to detect tampering and retained for 7 years per federal record-keeping requirements. Federal SNAP rules are hard-coded as `FEDERAL_SNAP_RULES`; state-specific rules are loaded dynamically.
+
+### `supportedJurisdictions.ts`
+
+The single source of truth for which jurisdiction codes the NSE will accept. `SUPPORTED_JURISDICTIONS` is an allow-list of uppercase state/territory abbreviations plus `'US'` (federal fallback). A parity-guard test (`tests/domain/jurisdictionSupportedParity.test.ts`) enforces that every code in `shared/schema/enums.ts` appears here. **To add a new jurisdiction**, follow the four-step checklist in this file's header comment.
+
+### `jurisdictionUtils.ts`
+
+Exports `resolveStateAxiomProgramCode(stateCode, programCode)` — maps intake-layer canonical program codes (SNAP, TANF, MEDICAID, LIHEAP) to the `formal_rules.programCode` values used in the DB. NYC is special: TANF maps to `nyc_sna` because NYC Safety Net Assistance is 100% state-funded and not subject to the 60-month federal TANF clock (NY SSL §§ 157–159). All other jurisdictions follow the `{state_lower}_{program_lower}` convention.
+
+### `normalizedIncomeContext.ts`
+
+Builds a `NormalizedIncomeContext` for a given household, state, and program by walking the three-layer legal hierarchy: Federal baseline → NY State BBCE tiers → NYC flat override. Returns the resolved `grossIncomeLimitPercent`, `grossIncomeLimitCents`, `bbceApplied`, `resourceTestWaived`, and `incomeLimitSource` fields. Called in Stage 4 of the pipeline and the result is threaded into Stage 6 for audit logging.
+
+### `types.ts`
+
+All TypeScript types shared across the pipeline:
+
+- `PipelineStage` — union of the 8 stage names.
+- `PipelineContext` — the mutable context object threaded through all stages; holds `stages[]`, `errors[]`, and run metadata.
+- `StageResult` — per-stage outcome (status, duration, output data).
+- `PipelineError` — structured error record attached when a stage fails.
+- `ResolveResult`, `LoadResult`, `SnapshotResult`, etc. — per-stage return types.
+- `HouseholdFactsInput` and `AuditTrailEntry` are re-exported from `../hybridGateway/types`.

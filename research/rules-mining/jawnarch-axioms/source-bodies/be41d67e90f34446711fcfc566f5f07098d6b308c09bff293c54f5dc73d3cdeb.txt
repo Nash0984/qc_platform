@@ -1,0 +1,378 @@
+/**
+ * LEP Tagline Service — Section 1557 / GAP-LEP-001
+ *
+ * Generates HHS-approved language access taglines for the top 15 languages
+ * in each JAWN jurisdiction, per the 2024 Section 1557 Final Rule (89 FR 37522).
+ *
+ * Legal basis: ACA § 1557; 45 CFR Part 92 (2024 Final Rule, effective July 5, 2024);
+ *              Title VI of the Civil Rights Act of 1964; Executive Order 13166.
+ *
+ * Per-state language lists are sourced from:
+ *  - HHS Office for Civil Rights: "Top 15 Languages" data (2023 ACS-based)
+ *  - Variation approved for Medicaid-connected deployments per 42 CFR 435.905(b)
+ *
+ * Usage in PDF notices: NoticeGenerationService.drawSection1557Taglines() (already wired).
+ * Usage in email/portal notices: generateTaglineBlock(jurisdictionId) → prepend above body.
+ */
+
+export interface LanguageEntry {
+  code: string;
+  name: string;
+  tagline: string;
+}
+
+export const NATIONAL_TAGLINES: LanguageEntry[] = [
+  {
+    code: 'en',
+    name: 'English',
+    tagline:
+      'ENGLISH: Language assistance services, free of charge, are available. Call 1-800-332-6347.',
+  },
+  {
+    code: 'es',
+    name: 'Español',
+    tagline:
+      'ESPAÑOL: Hay servicios de asistencia de idiomas disponibles sin costo. Llame al 1-800-332-6347.',
+  },
+  {
+    code: 'zh',
+    name: '中文',
+    tagline: '中文: 您可以免费获得语言协助服务。请致电 1-800-332-6347。',
+  },
+  {
+    code: 'vi',
+    name: 'Tiếng Việt',
+    tagline:
+      'TIẾNG VIỆT: Các dịch vụ hỗ trợ ngôn ngữ miễn phí. Gọi số 1-800-332-6347.',
+  },
+  {
+    code: 'ko',
+    name: '한국어',
+    tagline:
+      '한국어: 무료 언어 지원 서비스가 제공됩니다. 전화번호 1-800-332-6347로 전화하십시오.',
+  },
+  {
+    code: 'tl',
+    name: 'Tagalog',
+    tagline:
+      'TAGALOG: Makukuha ang mga serbisyo sa tulong sa wika nang walang bayad. Tumawag sa 1-800-332-6347.',
+  },
+  {
+    code: 'fr',
+    name: 'Français',
+    tagline:
+      "FRANÇAIS: Des services d'aide linguistique gratuits sont disponibles. Appelez le 1-800-332-6347.",
+  },
+  {
+    code: 'ht',
+    name: 'Kreyòl Ayisyen',
+    tagline:
+      'KREYÒL AYISYEN: Gen sèvis asistans lang disponib gratis. Rele 1-800-332-6347.',
+  },
+  {
+    code: 'ar',
+    name: 'العربية',
+    tagline:
+      'العربية: تتوفر خدمات المساعدة اللغوية مجاناً. اتصل بـ 1-800-332-6347.',
+  },
+  {
+    code: 'ru',
+    name: 'Русский',
+    tagline:
+      'РУССКИЙ: Услуги языковой помощи предоставляются бесплатно. Звоните 1-800-332-6347.',
+  },
+  {
+    code: 'pt',
+    name: 'Português',
+    tagline:
+      'PORTUGUÊS: Serviços de assistência linguística estão disponíveis gratuitamente. Ligue para 1-800-332-6347.',
+  },
+  {
+    code: 'de',
+    name: 'Deutsch',
+    tagline:
+      'DEUTSCH: Kostenlose Sprachunterstützung ist verfügbar. Rufen Sie 1-800-332-6347 an.',
+  },
+  {
+    code: 'hi',
+    name: 'हिन्दी',
+    tagline:
+      'हिन्दी: भाषा सहायता सेवाएँ निःशुल्क उपलब्ध हैं। 1-800-332-6347 पर कॉल करें।',
+  },
+  {
+    code: 'pl',
+    name: 'Polski',
+    tagline:
+      'POLSKI: Usługi pomocy językowej są dostępne bezpłatnie. Zadzwoń pod numer 1-800-332-6347.',
+  },
+  {
+    code: 'it',
+    name: 'Italiano',
+    tagline:
+      'ITALIANO: Servizi di assistenza linguistica gratuiti sono disponibili. Chiami 1-800-332-6347.',
+  },
+];
+
+const JURISDICTION_LANGUAGE_CODES: Record<string, string[]> = {
+  us: [
+    'en',
+    'es',
+    'zh',
+    'vi',
+    'ko',
+    'tl',
+    'fr',
+    'ht',
+    'ar',
+    'ru',
+    'pt',
+    'de',
+    'hi',
+    'pl',
+    'it',
+  ],
+  md: [
+    'en',
+    'es',
+    'zh',
+    'ko',
+    'fr',
+    'vi',
+    'ht',
+    'pt',
+    'ru',
+    'tl',
+    'ar',
+    'de',
+    'pl',
+    'hi',
+    'it',
+  ],
+  ca: [
+    'en',
+    'es',
+    'zh',
+    'vi',
+    'tl',
+    'ko',
+    'ht',
+    'ru',
+    'ar',
+    'pt',
+    'hi',
+    'fr',
+    'de',
+    'it',
+    'pl',
+  ],
+  tx: [
+    'en',
+    'es',
+    'vi',
+    'zh',
+    'fr',
+    'ar',
+    'ht',
+    'ko',
+    'ru',
+    'pt',
+    'hi',
+    'tl',
+    'de',
+    'pl',
+    'it',
+  ],
+  ny: [
+    'en',
+    'es',
+    'zh',
+    'ru',
+    'it',
+    'ko',
+    'ht',
+    'ar',
+    'fr',
+    'pl',
+    'tl',
+    'hi',
+    'pt',
+    'vi',
+    'de',
+  ],
+  pa: [
+    'en',
+    'es',
+    'zh',
+    'ru',
+    'vi',
+    'ar',
+    'ko',
+    'fr',
+    'tl',
+    'it',
+    'de',
+    'pt',
+    'ht',
+    'pl',
+    'hi',
+  ],
+  va: [
+    'en',
+    'es',
+    'vi',
+    'ko',
+    'zh',
+    'ar',
+    'fr',
+    'ht',
+    'tl',
+    'ru',
+    'de',
+    'pt',
+    'hi',
+    'it',
+    'pl',
+  ],
+  dc: [
+    'en',
+    'es',
+    'fr',
+    'zh',
+    'vi',
+    'ar',
+    'ht',
+    'ko',
+    'pt',
+    'ru',
+    'tl',
+    'hi',
+    'de',
+    'it',
+    'pl',
+  ],
+  nm: [
+    'en',
+    'es',
+    'zh',
+    'vi',
+    'fr',
+    'ko',
+    'ar',
+    'ht',
+    'pt',
+    'de',
+    'ru',
+    'tl',
+    'hi',
+    'pl',
+    'it',
+  ],
+  mi: [
+    'en',
+    'es',
+    'ar',
+    'zh',
+    'ko',
+    'fr',
+    'vi',
+    'de',
+    'ht',
+    'ru',
+    'pt',
+    'tl',
+    'pl',
+    'hi',
+    'it',
+  ],
+  in: [
+    'en',
+    'es',
+    'zh',
+    'fr',
+    'ar',
+    'vi',
+    'ko',
+    'ht',
+    'pt',
+    'de',
+    'ru',
+    'tl',
+    'hi',
+    'pl',
+    'it',
+  ],
+  ut: [
+    'en',
+    'es',
+    'pt',
+    'fr',
+    'zh',
+    'ko',
+    'vi',
+    'tl',
+    'de',
+    'ar',
+    'ru',
+    'ht',
+    'hi',
+    'pl',
+    'it',
+  ],
+};
+
+/**
+ * PDF-safe (WinAnsiEncoding / Latin-1) taglines for use in pdf-lib PDFs.
+ * Standard PDF fonts (Helvetica, Times) only support the Latin-1 character set.
+ * Non-Latin scripts are represented by their romanized language name.
+ *
+ * Indexed by BCP-47 language code, matching NATIONAL_TAGLINES entries above.
+ */
+export const PDF_SAFE_TAGLINES: Record<string, string> = {
+  en: 'ENGLISH: Language assistance services, free. Call 1-800-332-6347.',
+  es: 'ESPANOL: Servicios de idiomas gratis. Llame 1-800-332-6347.',
+  zh: 'ZHONG WEN (Chinese): Language services free. Call 1-800-332-6347.',
+  vi: 'TIENG VIET: Dich vu ngon ngu mien phi. Goi 1-800-332-6347.',
+  ko: 'HANGUGEO (Korean): Language services free. Call 1-800-332-6347.',
+  tl: 'TAGALOG: Libreng tulong sa wika. Tumawag 1-800-332-6347.',
+  fr: 'FRANCAIS: Aide linguistique gratuite. Appelez 1-800-332-6347.',
+  ht: 'KREYOL AYISYEN: Sevi lang gratis. Rele 1-800-332-6347.',
+  ar: 'ARABIYA (Arabic): Language services free. Call 1-800-332-6347.',
+  ru: 'RUSSKIY (Russian): Language services free. Call 1-800-332-6347.',
+  pt: 'PORTUGUES: Servicos de idiomas gratis. Ligue 1-800-332-6347.',
+  de: 'DEUTSCH: Kostenlose Sprachunterstutzung. Rufen Sie 1-800-332-6347 an.',
+  hi: 'HINDI: Language services free. Call 1-800-332-6347.',
+  pl: 'POLSKI: Pomoc jezykowa gratis. Zadzwon 1-800-332-6347.',
+  it: 'ITALIANO: Assistenza linguistica gratuita. Chiami 1-800-332-6347.',
+};
+
+const TAGLINE_INDEX: Record<string, LanguageEntry> = {};
+for (const entry of NATIONAL_TAGLINES) {
+  TAGLINE_INDEX[entry.code] = entry;
+}
+
+export function getJurisdictionLanguages(
+  jurisdictionId: string,
+): LanguageEntry[] {
+  const key = (jurisdictionId || 'us').toLowerCase();
+  const codes =
+    JURISDICTION_LANGUAGE_CODES[key] ?? JURISDICTION_LANGUAGE_CODES['us'];
+  return codes
+    .map((c) => TAGLINE_INDEX[c])
+    .filter((e): e is LanguageEntry => e !== undefined);
+}
+
+/**
+ * Generates a plain-text tagline block suitable for email/portal notice headers.
+ * The PDF version uses NoticeGenerationService.drawSection1557Taglines().
+ *
+ * @param jurisdictionId  BCP-47 jurisdiction code (e.g. 'md', 'ca', 'us')
+ * @returns               Multi-line string, one tagline per language
+ */
+export function generateTaglineBlock(jurisdictionId: string): string {
+  const langs = getJurisdictionLanguages(jurisdictionId);
+  const header =
+    '--- LANGUAGE ACCESS / ACCESO AL IDIOMA (ACA § 1557 / 45 CFR Part 92) ---';
+  const body = langs.map((l) => l.tagline).join('\n');
+  const footer = '---';
+  return [header, body, footer].join('\n');
+}

@@ -18,6 +18,7 @@ import {
   type TraceEntry,
   type Tier,
 } from '../rules/types.js';
+import type {CapturedAxiomCheck} from '../rules/captured_axioms.js';
 import {
   evaluateEligibility,
   HOUSEHOLD_ROOT,
@@ -75,6 +76,8 @@ export interface CalcResult {
   trace: TraceEntry[];
   /** Present only when the case carried non-financial facts. Absent means those tests were not evaluated. */
   eligibility?: EligibilityResult;
+  /** Supplemental captured-source checks; never used to calculate `elig` or `allot`. */
+  sourceAxioms?: CapturedAxiomCheck[];
 }
 /** item8 is the FNS-380-1 Item 8 code (1-4) and is recorded even when the difference is at or below the error threshold (Handbook 310 s.621.3, s.1231). `over` says whether it counts toward the error rate. */
 export interface Variance {

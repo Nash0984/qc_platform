@@ -16,9 +16,37 @@ import {
   loadJurisdictionTree,
   loadRuleSet,
   readRuleFiles,
+  ruleKey,
 } from '../server/rules/store.js';
 import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
 import {ruleSetFromSourceFiles} from '../server/rules/load.js';
+
+test('database identities preserve distinct imported source versions', () => {
+  const base = readRuleFiles()[0]?.rule;
+  assert.ok(base);
+  const identity = {...base, id: 'test.imported_rule'};
+  const first = {
+    ...identity,
+    origin: {
+      repository: 'Nash0984/jawnarch',
+      sourceId: 'source-a',
+      locator: 'capture#a',
+      versionSha256: 'a'.repeat(64),
+    },
+  };
+  const second = {
+    ...identity,
+    origin: {
+      repository: 'Nash0984/jawnarch',
+      sourceId: 'source-b',
+      locator: 'capture#b',
+      versionSha256: 'b'.repeat(64),
+    },
+  };
+
+  assert.notEqual(ruleKey(first), ruleKey(second));
+  assert.equal(ruleKey(first), ruleKey({...first, origin: {...first.origin}}));
+});
 
 test('source rules are readable without writing agency database records', async () => {
   const db = await openTestDb();

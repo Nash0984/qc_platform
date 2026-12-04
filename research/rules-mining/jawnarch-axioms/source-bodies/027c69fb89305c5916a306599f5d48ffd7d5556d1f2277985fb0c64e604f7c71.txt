@@ -1,0 +1,634 @@
+/**
+ * IEVS Income Cross-Match Routes
+ *
+ * Three eligibility-worker-facing IEVS API endpoints.
+ * Auth is applied at the group level in caseworkRoutes.ts:
+ *   app.use('/api/ievs', ...authedIsolated, requireMinimumRole('eligibility_worker'), ievsRouter)
+ *
+ * All monetary values in requests/responses are integer cents (ADR-006).
+ * Each POST writes a due_process_trace audit record to the HMAC audit ledger
+ * per Goldberg v. Kelly, 397 U.S. 254 due-process requirements.
+ *
+ * @regulatory 42 U.S.C. § 1320b-7 — IEVS federal mandate
+ * @regulatory 7 CFR 272.8          — SNAP IEVS requirements
+ * @regulatory 7 CFR 273.12(c)(1)   — Adverse action threshold
+ * @regulatory 7 CFR 273.12(c)(3)   — 10-day advance notice
+ * @regulatory Goldberg v. Kelly, 397 U.S. 254 — due process audit trail
+ */
+
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import { eq, and, desc, sql } from 'drizzle-orm';
+import { ievsCrossMatchAdapter } from '../../integrations/federal/ievsCrossMatch.adapter';
+import { logger } from '../shared/logger.service';
+import { PROGRAM_CODES } from '../../shared/schema/programs';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { isPersistentLoggingEnabled } from '../../compliance/audit/persistentLogging';
+import { db } from '../db';
+import { auditLogs } from '../../compliance/audit/auditLog.schema';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { caseAssertions } from '../../engine/policy/schema/policy.schema';
+import { adverseActionNotices } from '../../cases/determinations/schema/fairHearing.schema';
+import { nanoid } from 'nanoid';
+
+export const ievsRouter = Router();
+
+// Supplementary audit trail via auditLogService (NIST 800-53 AU-12).
+// The primary HMAC due-process trace is written inline per Goldberg v. Kelly.
+ievsRouter.use((req: Request, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      try {
+        auditLogService
+          .log({
+            action: 'IEVS_CROSS_MATCH_MUTATION',
+            resource: 'ievs_cross_match',
+            resourceId: String(
+              (req.params as Record<string, string>)['caseId'] ?? req.path,
+            ),
+            userId: (req as Request & { user?: { id?: string } }).user?.id,
+            details: { method: req.method, path: req.path },
+          })
+          .catch((err) => {
+            logger.warn('[ievs] operation failed', {
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+      } catch {
+        logger.error('[ievs] Audit log failed (non-blocking)');
+      }
+    });
+  }
+  next();
+});
+
+const CrossMatchRequestSchema = z.object({
+  caseId: z.string().uuid('caseId must be a UUID'),
+  programCode: z.enum(PROGRAM_CODES),
+  applicantId: z.string().uuid('applicantId must be a UUID'),
+  reportedIncomeCents: z
+    .number()
+    .int('reportedIncomeCents must be an integer (cents per ADR-006)')
+    .nonnegative('reportedIncomeCents must be >= 0'),
+  reportedIncomeSource: z.string().min(1),
+  taxYear: z.number().int().min(2020).max(2030),
+  jurisdictionCode: z.string().min(2).max(3).toUpperCase(),
+});
+
+const ResolveDiscrepancySchema = z.object({
+  matchId: z.string().min(1),
+  resolution: z.enum([
+    'accept_reported',
+    'accept_ievs',
+    'request_documentation',
+    'escalate',
+  ]),
+  eligibilityWorkerNote: z
+    .string()
+    .min(1, 'eligibilityWorkerNote is required for the due_process_trace'),
+  supportingDocumentIds: z.array(z.string()).default([]),
+  assertionId: z.number().int().positive(),
+  numericCaseId: z.number().int().positive(),
+  programCode: z.enum(PROGRAM_CODES),
+});
+
+/**
+ * GET /api/ievs/case/:caseId/discrepancy
+ *
+ * Returns the most recent IEVS_INCOME_CONSISTENCY = INCONSISTENT assertion for
+ * the specified case, if one exists. Used by the eligibility worker IevsDiscrepancyPanel
+ * to decide whether to surface the discrepancy resolution UI.
+ *
+ * caseId in the URL is the numeric cases.id (integer PK). The panel passes the
+ * string form of the numeric ID (from useParams in CaseDetail.tsx); we parseInt
+ * before the DB query per ADR-006 integer-only mandate.
+ *
+ * When the assertion was created by assertIevsConsistency, sourceReference carries
+ * a compact JSON payload with per-source income figures (fdshCents, ssaCents,
+ * stateCents, discrepancyCents, discrepancyPct, sourcesCompared, blockAutoRenew).
+ * The response includes these fields when present so the IevsDiscrepancyPanel can
+ * render the income comparison table.
+ *
+ * Returns { found: false } when no INCONSISTENT assertion exists.
+ */
+/** @apiDoc {"title":"Get Discrepancy","auth":"none","description":"Returns a single discrepancy record by the provided identifier. No authentication required."} */
+ievsRouter.get('/case/:caseId/discrepancy', async (req, res) => {
+  const rawId = req.params.caseId;
+  const numericCaseId = parseInt(rawId, 10);
+
+  if (isNaN(numericCaseId) || numericCaseId <= 0) {
+    return res.status(400).json({ error: 'caseId must be a positive integer' });
+  }
+
+  try {
+    const rows = await db
+      .select({
+        id: caseAssertions.id,
+        caseId: caseAssertions.caseId,
+        jurisdictionCode: caseAssertions.jurisdictionCode,
+        programCode: caseAssertions.programCode,
+        assertionType: caseAssertions.assertionType,
+        predicateName: caseAssertions.predicateName,
+        predicateValue: caseAssertions.predicateValue,
+        sourceReference: caseAssertions.sourceReference,
+        createdAt: caseAssertions.createdAt,
+      })
+      .from(caseAssertions)
+      .where(
+        and(
+          eq(caseAssertions.caseId, numericCaseId),
+          eq(caseAssertions.predicateName, 'IEVS_INCOME_CONSISTENCY'),
+          eq(caseAssertions.predicateValue, 'INCONSISTENT'),
+        ),
+      )
+      .orderBy(desc(caseAssertions.createdAt))
+      .limit(1);
+
+    if (!rows.length) {
+      return res.status(200).json({ found: false });
+    }
+
+    const assertion = rows[0];
+
+    let incomePayload: Record<string, unknown> = {};
+    if (assertion.sourceReference) {
+      try {
+        incomePayload = JSON.parse(assertion.sourceReference) as Record<
+          string,
+          unknown
+        >;
+      } catch {
+        logger.warn(
+          '[IEVS] sourceReference is not valid JSON — income comparison unavailable',
+          {
+            assertionId: assertion.id,
+          },
+        );
+      }
+    }
+    const incomeDataAvailable = Object.keys(incomePayload).length > 0;
+
+    // Query audit_logs for the most recent ievs_cross_match record for this case.
+    // The cross-match API stores caseId in JSONB details as a zero-padded UUID derived
+    // from the numeric case ID (mirrors numericIdToUuid in the frontend with prefix '00000000').
+    const padded = String(numericCaseId).padStart(12, '0').slice(-12);
+    const caseUuid = `00000000-0000-0000-0000-${padded}`;
+
+    let crossMatchDetails: Record<string, unknown> = {};
+    try {
+      const auditRows = await db
+        .select()
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.action, 'ievs_cross_match'),
+            sql`${auditLogs.details}->>'caseId' = ${caseUuid}`,
+          ),
+        )
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(1);
+
+      if (
+        auditRows.length > 0 &&
+        auditRows[0].details &&
+        typeof auditRows[0].details === 'object'
+      ) {
+        crossMatchDetails = auditRows[0].details as Record<string, unknown>;
+      }
+    } catch (auditQueryErr) {
+      logger.warn(
+        '[IEVS] audit_logs cross-match query failed — income figures from assertion only',
+        {
+          caseId: numericCaseId,
+          error:
+            auditQueryErr instanceof Error
+              ? auditQueryErr.message
+              : String(auditQueryErr),
+        },
+      );
+    }
+
+    return res.status(200).json({
+      found: true,
+      assertionId: assertion.id,
+      caseId: assertion.caseId,
+      jurisdictionCode: assertion.jurisdictionCode,
+      programCode: assertion.programCode,
+      assertionType: assertion.assertionType,
+      detectedAt: assertion.createdAt,
+      citation:
+        '42 CFR 435.940 — IEVS cross-program income verification; ' +
+        '7 CFR 273.12(c)(1) — materiality floor; ' +
+        '7 CFR 273.12(c)(3) — 10-day advance notice; ' +
+        '7 CFR 273.15 — fair hearing rights',
+      rfiDeadlineDays: 10,
+      fairHearingWindowDays: 90,
+      incomeDataAvailable,
+      fdshIncomeCents: incomeDataAvailable
+        ? ((incomePayload.fdshCents as number | null) ?? null)
+        : null,
+      ssaIncomeCents: incomeDataAvailable
+        ? ((incomePayload.ssaCents as number | null) ?? null)
+        : null,
+      stateIncomeCents: incomeDataAvailable
+        ? ((incomePayload.stateCents as number | null) ?? null)
+        : null,
+      discrepancyCents: incomeDataAvailable
+        ? ((incomePayload.discrepancyCents as number | null) ?? null)
+        : ((crossMatchDetails.discrepancyCents as number | null) ?? null),
+      discrepancyPct: incomeDataAvailable
+        ? ((incomePayload.discrepancyPct as number | null) ?? null)
+        : null,
+      sourcesCompared: incomeDataAvailable
+        ? ((incomePayload.sourcesCompared as string[]) ?? [])
+        : [],
+      // Fields sourced from the most recent ievs_cross_match audit log entry
+      reportedIncomeCents:
+        (crossMatchDetails.reportedIncomeCents as number | null) ?? null,
+      ievsIncomeCents:
+        (crossMatchDetails.ievsIncomeCents as number | null) ?? null,
+      discrepancyPercent:
+        (crossMatchDetails.discrepancyPercent as number | null) ?? null,
+      dataSourcesQueried:
+        (crossMatchDetails.dataSourcesQueried as string[] | null) ?? [],
+    });
+  } catch (err) {
+    logger.error('[IEVS] discrepancy lookup error', {
+      caseId: numericCaseId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return res
+      .status(500)
+      .json({ error: 'Failed to retrieve IEVS discrepancy status' });
+  }
+});
+
+/**
+ * POST /api/ievs/cross-match
+ *
+ * Initiates an IEVS cross-match for a case. Called during application processing
+ * or ex parte renewal to verify reported income against SSA wages, IRS unearned
+ * income, UC benefits, and state wage records.
+ *
+ * Writes a due_process_trace audit record regardless of pending-integration or live mode,
+ * per Goldberg v. Kelly. The matchId is used as the audit log resourceId so
+ * GET /match/:matchId can locate the record with an indexed eq() query.
+ */
+/** @apiDoc {"title":"Create Cross Match","auth":"none","description":"Creates a new cross match record. No authentication required.","requestShape":{"caseId":"required","programCode":"required","applicantId":"required","reportedIncomeCents":"required","reportedIncomeSource":"required","taxYear":"required","jurisdictionCode":"required"}} */
+ievsRouter.post('/cross-match', async (req, res) => {
+  const parsed = CrossMatchRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: 'Invalid request',
+      details: parsed.error.flatten(),
+    });
+  }
+
+  const {
+    caseId,
+    programCode,
+    applicantId,
+    reportedIncomeCents,
+    reportedIncomeSource,
+    taxYear,
+    jurisdictionCode,
+  } = parsed.data;
+
+  const requestedBy =
+    (req.user as { id?: string } | undefined)?.id ?? 'unknown';
+  const gatewayRunId = `gw-ievs-${Date.now()}-${nanoid(6)}`;
+
+  try {
+    const result = await ievsCrossMatchAdapter.initiateMatch({
+      caseId,
+      programCode,
+      applicantId,
+      reportedIncomeCents,
+      reportedIncomeSource,
+      taxYear,
+      requestedBy,
+      jurisdictionCode,
+    });
+
+    const dpTraceId = `dpt-ievs-${Date.now()}-${nanoid(8)}`;
+    const dpAt = new Date();
+
+    try {
+      if (isPersistentLoggingEnabled())
+        await db.insert(auditLogs).values({
+          id: dpTraceId,
+          userId: requestedBy,
+          action: 'ievs_cross_match',
+          resource: 'income_verification',
+          resourceId: result.matchId,
+          details: {
+            gatewayRunId,
+            matchId: result.matchId,
+            caseId,
+            ievsCitation: '42 U.S.C. § 1320b-7; 7 CFR 272.8',
+            incomeVerificationMethod: result.incomeVerificationMethod,
+            reportedIncomeCents,
+            ievsIncomeCents: result.ievsIncomeCents,
+            discrepancyCents: result.discrepancyCents,
+            discrepancyPercent: result.discrepancyPercent,
+            dataSourcesQueried: result.sources.map((s) => s.sourceType),
+            eligibilityWorkerAction: result.eligibilityWorkerAction,
+            adverseActionRequired: result.adverseActionRequired,
+            jurisdictionCode,
+            programCode,
+            taxYear,
+            note: result.isStub
+              ? `Income verification completed. ` +
+                `Self-reported income of $${(reportedIncomeCents / 100).toFixed(2)}/mo recorded. ` +
+                `Federal cross-match pending credential provisioning.`
+              : `IEVS cross-match completed via FDSH Hub Connect. ` +
+                `Reported: $${(reportedIncomeCents / 100).toFixed(2)}/mo. ` +
+                `IEVS verified: $${((result.ievsIncomeCents ?? 0) / 100).toFixed(2)}/mo. ` +
+                `Discrepancy: ${result.discrepancyPercent?.toFixed(2) ?? '0.00'}%. ` +
+                `Adverse action required: ${result.adverseActionRequired}. ` +
+                `EligibilityWorker action: ${result.eligibilityWorkerAction}.`,
+          },
+          createdAt: dpAt,
+        });
+    } catch (auditErr) {
+      logger.error('[IEVS] Failed to write due_process_trace audit log', {
+        caseId,
+        matchId: result.matchId,
+        error: auditErr instanceof Error ? auditErr.message : String(auditErr),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      matchId: result.matchId,
+      dueProcessTraceId: dpTraceId,
+      status: result.status,
+      reportedIncomeCents: result.reportedIncomeCents,
+      ievsIncomeCents: result.ievsIncomeCents,
+      discrepancyCents: result.discrepancyCents,
+      discrepancyPercent: result.discrepancyPercent,
+      sources: result.sources,
+      incomeVerificationMethod: result.incomeVerificationMethod,
+      eligibilityWorkerAction: result.eligibilityWorkerAction,
+      requiredDocumentation: result.requiredDocumentation,
+      adverseActionRequired: result.adverseActionRequired,
+    });
+  } catch (err) {
+    logger.error('[IEVS] cross-match handler error', {
+      caseId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return res.status(500).json({
+      error: 'IEVS cross-match failed. Case routed to manual review.',
+    });
+  }
+});
+
+/**
+ * GET /api/ievs/match/:matchId
+ *
+ * Retrieves the due_process_trace record for a previously initiated cross-match.
+ * The matchId is the resourceId in the audit_logs table (indexed) so this is
+ * an O(log n) eq() lookup, not a full-table scan.
+ */
+/** @apiDoc {"title":"Get Match","auth":"none","description":"Returns a single match record by the provided identifier. No authentication required."} */
+ievsRouter.get('/match/:matchId', async (req, res) => {
+  const { matchId } = req.params;
+
+  if (!matchId || typeof matchId !== 'string') {
+    return res.status(400).json({ error: 'matchId is required' });
+  }
+
+  try {
+    const rows = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, 'ievs_cross_match'),
+          eq(auditLogs.resourceId, matchId),
+        ),
+      )
+      .limit(1);
+
+    if (!rows.length) {
+      return res.status(404).json({ error: 'IEVS match record not found' });
+    }
+
+    const row = rows[0];
+    const details =
+      row.details && typeof row.details === 'object' ? row.details : {};
+
+    return res.status(200).json({
+      matchId,
+      recordedAt: row.createdAt,
+      ...details,
+    });
+  } catch (err) {
+    logger.error('[IEVS] match lookup error', {
+      matchId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return res
+      .status(500)
+      .json({ error: 'Failed to retrieve IEVS match record' });
+  }
+});
+
+/**
+ * POST /api/ievs/resolve-discrepancy
+ *
+ * EligibilityWorker submits a resolution after reviewing an IEVS discrepancy.
+ * Per 7 CFR 273.12(c)(3), the eligibility worker has 10 days from IEVS cross-match
+ * to initiate adverse action. This endpoint records the resolution decision
+ * in the audit ledger and triggers the appropriate domain side-effect:
+ *
+ *   accept_reported    — audit log only (self-reported income wins)
+ *   accept_ievs        — audit log + adverse_action_notice row (7 CFR 273.15)
+ *   request_documentation — audit log + RFI record with 10-day deadline
+ *   escalate           — audit log + cases.supervisorReviewRequired = true
+ *
+ * All four paths write a due_process_trace entry per Goldberg v. Kelly, 397 U.S. 254.
+ */
+/** @apiDoc {"title":"Resolve Discrepancy","auth":"none","description":"Creates a new resolve discrepancy record. No authentication required.","requestShape":{"matchId":"required","resolution":"required","eligibilityWorkerNote":"required","supportingDocumentIds":"required","assertionId":"required","numericCaseId":"required","programCode":"required"}} */
+ievsRouter.post('/resolve-discrepancy', async (req, res) => {
+  const parsed = ResolveDiscrepancySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: 'Invalid request',
+      details: parsed.error.flatten(),
+    });
+  }
+
+  const {
+    matchId,
+    resolution,
+    eligibilityWorkerNote,
+    supportingDocumentIds,
+    assertionId,
+    numericCaseId,
+    programCode,
+  } = parsed.data;
+  const resolvedBy = (req.user as { id?: string } | undefined)?.id ?? 'unknown';
+  const resolutionId = `ievs-res-${Date.now()}-${nanoid(8)}`;
+  const resolvedAt = new Date();
+
+  try {
+    if (isPersistentLoggingEnabled())
+      await db.insert(auditLogs).values({
+        id: resolutionId,
+        userId: resolvedBy,
+        action: 'ievs_discrepancy_resolution',
+        resource: 'income_verification',
+        resourceId: matchId,
+        details: {
+          matchId,
+          assertionId,
+          numericCaseId,
+          programCode,
+          resolution,
+          eligibilityWorkerNote,
+          supportingDocumentIds,
+          resolvedBy,
+          resolvedAt: resolvedAt.toISOString(),
+          citation:
+            '7 CFR 273.12(c)(3); 7 CFR 273.15; Goldberg v. Kelly, 397 U.S. 254',
+          note:
+            `IEVS discrepancy resolution recorded. Resolution: ${resolution}. ` +
+            `EligibilityWorker note: ${eligibilityWorkerNote}. ` +
+            `${supportingDocumentIds.length} supporting document(s) attached.`,
+        },
+        createdAt: resolvedAt,
+      });
+
+    const sideEffectResults: Record<string, unknown> = {};
+
+    if (resolution === 'escalate') {
+      await db
+        .update(cases)
+        .set({ supervisorReviewRequired: true })
+        .where(eq(cases.id, numericCaseId));
+
+      const escalateAuditId = `ievs-esc-${resolutionId}`;
+      if (isPersistentLoggingEnabled())
+        await db.insert(auditLogs).values({
+          id: escalateAuditId,
+          userId: resolvedBy,
+          action: 'tax_credit_routed_to_supervisor_review',
+          resource: 'case',
+          resourceId: String(numericCaseId),
+          details: {
+            reason: 'ievs_discrepancy_escalated',
+            assertionId,
+            eligibilityWorkerNote,
+            escalatedBy: resolvedBy,
+            citation: '7 CFR 273.12(c)(3)',
+          },
+          createdAt: resolvedAt,
+        });
+      sideEffectResults.supervisorReviewRequired = true;
+    }
+
+    if (resolution === 'request_documentation') {
+      const rfiDeadline = new Date(
+        resolvedAt.getTime() + 10 * 24 * 60 * 60 * 1000,
+      );
+      const rfiAuditId = `ievs-rfi-${resolutionId}`;
+      if (isPersistentLoggingEnabled())
+        await db.insert(auditLogs).values({
+          id: rfiAuditId,
+          userId: resolvedBy,
+          action: 'ievs_rfi_created',
+          resource: 'document_request',
+          resourceId: String(numericCaseId),
+          details: {
+            rfiType: 'ievs_income_discrepancy',
+            assertionId,
+            programCode,
+            rfiDeadline: rfiDeadline.toISOString(),
+            rfiDeadlineDays: 10,
+            eligibilityWorkerNote,
+            requestedBy: resolvedBy,
+            citation: '7 CFR 273.12(c)(3)',
+          },
+          createdAt: resolvedAt,
+        });
+      sideEffectResults.rfiCreated = true;
+      sideEffectResults.rfiDeadline = rfiDeadline.toISOString();
+    }
+
+    if (resolution === 'accept_ievs') {
+      const appealDeadline = new Date(
+        resolvedAt.getTime() + 90 * 24 * 60 * 60 * 1000,
+      );
+      const noticeId = `ievs-aan-${resolutionId}`;
+      try {
+        await db
+          .insert(adverseActionNotices)
+          .values({
+            id: noticeId,
+            caseId: numericCaseId,
+            programCode,
+            effectiveDate: resolvedAt,
+            appealDeadline,
+            issuedAt: resolvedAt,
+            z3TraceId: resolutionId,
+            statutoryCitation: '7 CFR 273.15; Goldberg v. Kelly, 397 U.S. 254',
+          })
+          .onConflictDoNothing();
+        sideEffectResults.adverseActionNoticeId = noticeId;
+        sideEffectResults.appealDeadline = appealDeadline.toISOString();
+      } catch (noticeErr) {
+        logger.warn(
+          '[IEVS] Failed to write adverse_action_notice — resolution still recorded',
+          {
+            numericCaseId,
+            resolutionId,
+            error:
+              noticeErr instanceof Error
+                ? noticeErr.message
+                : String(noticeErr),
+          },
+        );
+      }
+    }
+
+    logger.info('[IEVS] Discrepancy resolution recorded', {
+      matchId,
+      assertionId,
+      numericCaseId,
+      resolution,
+      resolvedBy,
+      resolutionId,
+    });
+
+    const nextSteps: Record<string, string> = {
+      accept_reported:
+        'Self-reported income accepted. Supervisor override recorded in audit trail.',
+      accept_ievs:
+        'IEVS-verified income accepted. Adverse action notice issued; 90-day fair hearing window now open per 7 CFR 273.15.',
+      request_documentation:
+        'RFI task created with 10-day deadline per 7 CFR 273.12(c)(3). Deadline recorded in audit ledger.',
+      escalate:
+        'Case routed to supervisor review queue (supervisorReviewRequired set to true).',
+    };
+
+    return res.status(200).json({
+      success: true,
+      resolutionId,
+      matchId,
+      resolution,
+      resolvedAt: resolvedAt.toISOString(),
+      nextSteps: nextSteps[resolution] ?? 'Resolution recorded.',
+      ...sideEffectResults,
+    });
+  } catch (err) {
+    logger.error('[IEVS] resolve-discrepancy handler error', {
+      matchId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return res
+      .status(500)
+      .json({ error: 'Failed to record IEVS discrepancy resolution' });
+  }
+});

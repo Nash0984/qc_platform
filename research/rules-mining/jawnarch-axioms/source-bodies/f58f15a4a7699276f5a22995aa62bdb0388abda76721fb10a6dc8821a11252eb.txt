@@ -1,0 +1,77 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+/**
+ * Notice Vault Schema — JAWN Federal Standard
+ *
+ * privacy_notices: Append-only versioned privacy/consent notice store.
+ * notice_acknowledgements: Immutable user acknowledgement ledger.
+ */
+
+import {
+  pgTable,
+  serial,
+  varchar,
+  text,
+  boolean,
+  timestamp,
+  integer,
+  index,
+} from 'drizzle-orm/pg-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+
+export const privacyNotices = pgTable(
+  'privacy_notices',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 255 }).notNull(),
+    noticeType: varchar('notice_type', { length: 64 }).notNull(),
+    version: varchar('version', { length: 32 }).notNull(),
+    language: varchar('language', { length: 8 }).notNull().default('en'),
+    title: varchar('title', { length: 255 }).notNull(),
+    content: text('content').notNull(),
+    effectiveAt: timestamp('effective_at').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: varchar('created_by', { length: 255 }).notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_privacy_notices_tenant_type').on(t.tenantId, t.noticeType),
+    index('idx_privacy_notices_active').on(
+      t.tenantId,
+      t.noticeType,
+      t.isActive,
+    ),
+  ],
+);
+
+export const noticeAcknowledgements = pgTable(
+  'notice_acknowledgements',
+  {
+    id: serial('id').primaryKey(),
+    userId: varchar('user_id', { length: 255 }).notNull(),
+    noticeId: integer('notice_id').notNull(),
+    noticeVersion: varchar('notice_version', { length: 32 }).notNull(),
+    acknowledgedAt: timestamp('acknowledged_at').notNull(),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+  },
+  (t) => [
+    index('idx_notice_acks_user').on(t.userId),
+    index('idx_notice_acks_notice').on(t.noticeId),
+  ],
+);
+
+export const insertPrivacyNoticeSchema = createInsertSchema(privacyNotices);
+export const selectPrivacyNoticeSchema = createSelectSchema(privacyNotices);
+export type PrivacyNotice = typeof privacyNotices.$inferSelect;
+export type InsertPrivacyNotice = typeof privacyNotices.$inferInsert;
+
+export const insertNoticeAcknowledgementSchema = createInsertSchema(
+  noticeAcknowledgements,
+);
+export const selectNoticeAcknowledgementSchema = createSelectSchema(
+  noticeAcknowledgements,
+);
+export type NoticeAcknowledgement = typeof noticeAcknowledgements.$inferSelect;
+export type InsertNoticeAcknowledgement =
+  typeof noticeAcknowledgements.$inferInsert;

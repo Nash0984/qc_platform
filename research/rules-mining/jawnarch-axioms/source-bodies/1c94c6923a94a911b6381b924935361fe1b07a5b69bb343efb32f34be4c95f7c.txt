@@ -1,0 +1,71 @@
+# jawn_iee legacy database-access inventory
+
+Read-only PostgreSQL catalog observation, 2026-09-23. Target:
+`current_database() = jawn_iee`, observer `postgres`; migration ledger had
+18 entries. No query in this inventory changed the live database.
+
+The seven cluster-global roles with the `jawn_api_` prefix were
+`jawn_api_app`, `jawn_api_fixture`, `jawn_api_key_registrar`,
+`jawn_api_migrations`, `jawn_api_retention_disposer`,
+`jawn_api_retention_planner`, and `jawn_api_runtime`. Four had login
+(`app`, `fixture`, `retention_planner`, `retention_disposer`), as did
+`runtime`; the other two did not. None had BYPASSRLS or SUPERUSER.
+No membership involving these roles was observed.
+
+The shared server's `pg_shdepend` catalog recorded **990** database-local
+dependencies for these roles in `jawn_iee`, and zero in each checked other
+product database: `jawn_qc`, `jawn_vita`, `jawn_vita_efile_diy`,
+`jawn_canvas`, `jawn_architecture_review`, and
+`jawn_policy_reference`. The default `heliumdb` database also had zero.
+This establishes usage **on this server**, not on an unknown external cluster.
+No global role rename, attribute change, or drop is authorized by this result.
+
+Breakdown of `jawn_iee` local dependencies:
+
+| Kind | Legacy dependency |
+| --- | --- |
+| Namespace owner | `jawn_api_migrations` owns `jawn_iee_migration_evidence` |
+| Namespace ACL | Six legacy roles have USAGE on `jawn_iee`; migration role owns the evidence schema; runtime also has USAGE on `public` |
+| Relation ACL | `jawn_api_runtime`: 726 SELECT, 482 each INSERT/UPDATE/DELETE, 243 sequence USAGE; `jawn_api_app`: four SELECT, three each INSERT/UPDATE/DELETE, one sequence USAGE; registrar: one SELECT and INSERT |
+| Routine ACL | Four EXECUTE for runtime, one for registrar |
+| Default ACL | Four default table privileges for runtime, granted by `postgres` in `jawn_iee` |
+| Policy role | 241 direct tenant policies and one `tenant_isolation` for runtime; one bootstrap policy for migrations; two registrar policies |
+
+There were no relations, routines, or types owned by a legacy role in
+`jawn_iee`. The 241 direct tenant policies are permissive; their matching
+`jawn_iee_product_context_guard` policies are restrictive. They cannot just
+be dropped: the canonical runtime requires a permissive tenant policy too.
+The historical tenant helper function is still referenced by active policies
+and is therefore **not** renamed or dropped. A separate PUBLIC audit policy
+named `jawn_api_audit_read` was observed on `jawn_iee.audit_event`; it was
+not a role grant, but its predicate was restricted to the obsolete
+`app.product_id = 'jawn_api'` identity. Migration `0023_remove_legacy_audit_policy`
+removes it only when the canonical `jawn_iee_audit_read` policy is present and
+has the expected public-read shape.
+
+The database's `datacl` grants CONNECT and TEMPORARY to PUBLIC. Consequently
+the retirement migration intentionally removes the **product-local object
+dependencies and schema access**, not cluster-global logins or the shared
+PUBLIC database CONNECT default. Revoking PUBLIC CONNECT would affect every
+principal, including canonical product users, and requires a separate
+reviewed database admission policy. An old login may still establish a
+connection but must not have direct `jawn_iee` schema or relation access.
+
+Inventory method (run against each connected database on the same server):
+
+```sql
+SELECT current_database(), current_user;
+SELECT rolname, rolcanlogin, rolbypassrls, rolsuper
+  FROM pg_roles WHERE left(rolname, 9) = 'jawn_api_';
+SELECT d.dbid, d.classid::regclass, d.deptype, r.rolname, count(*)
+  FROM pg_shdepend d JOIN pg_roles r ON r.oid = d.refobjid
+ WHERE left(r.rolname, 9) = 'jawn_api_'
+ GROUP BY 1,2,3,4;
+```
+
+Detailed classification used `pg_namespace.nspowner/nspacl`,
+`pg_class.relowner/relacl`, `pg_proc.proowner/proacl`,
+`pg_default_acl.defaclacl`, `pg_policy.polroles`, and
+`pg_get_expr(polqual/polwithcheck)`; ACLs were expanded with `aclexplode`.
+The migration asserts no remaining database-local `pg_shdepend` entries
+for these roles, so an unclassified dependency fails the transaction.

@@ -1,0 +1,177 @@
+/**
+ * QC Accuracy Report Service
+ *
+ * Computes calibration metrics for QC error-prediction models by comparing
+ * predicted outcomes against actual outcomes written back via writePerOutcome().
+ *
+ * Regulatory basis:
+ *   7 CFR § 275 — SNAP QC payment accuracy requirements
+ *   45 CFR § 261 — TANF work participation quality control
+ *   42 CFR § 431 Subpart Q — Medicaid Eligibility Quality Control (MEQC)
+ *   CMS PERM Report FY2023 — Medicaid improper payment rate methodology
+ *
+ * Metrics returned:
+ *   totalPredictions        — all rows in the window for the program
+ *   labeledCount            — rows where actualOutcome has been written back
+ *   confirmedErrorRate      — fraction of labeled rows confirmed as errors
+ *   avgPredictedAmountCents — mean predictedErrorAmountCents across all rows
+ *   avgActualAmountCents    — mean actualOutcome.errorAmountCents for labeled rows
+ *   meanAbsoluteErrorCents  — mean |predicted - actual| for labeled rows
+ * Classification metrics compare stored high/critical selections with known
+ * confirmed_error/no_error outcomes. Unlabeled rows never become negatives.
+ * Metrics pool the available models within the requested program/window;
+ * label coverage is reported separately, not represented as recall.
+ */
+
+import {sql} from 'drizzle-orm';
+import {db} from '../../api/db';
+import {summarizePredictionClassification} from '@workspace/domain-contracts';
+
+export type AccuracyReportProgram = 'SNAP' | 'TANF' | 'MEDICAID';
+
+export interface QcAccuracyReport {
+  program: AccuracyReportProgram;
+  windowDays: number;
+  totalPredictions: number;
+  labeledCount: number;
+  confirmedErrorRate: number | null;
+  avgPredictedAmountCents: number | null;
+  avgActualAmountCents: number | null;
+  meanAbsoluteErrorCents: number | null;
+  precision: number | null;
+  recall: number | null;
+  accuracy: number | null;
+  f1Score: number | null;
+  classificationCount: number;
+  flaggedCount: number;
+  labelCoverage: number | null;
+  workload: number | null;
+  confusionMatrix: {
+    truePositives: number;
+    falsePositives: number;
+    trueNegatives: number;
+    falseNegatives: number;
+  };
+  generatedAt: string;
+}
+
+const PREDICTION_TYPE_MAP: Record<AccuracyReportProgram, string> = {
+  SNAP: 'snap_error_prediction',
+  TANF: 'tanf_error_prediction',
+  MEDICAID: 'medicaid_error_prediction',
+};
+
+function roundCents(value: number | null | undefined): number | null {
+  if (value == null || isNaN(value)) return null;
+  return Math.round(value);
+}
+
+function toRate(numerator: number, denominator: number): number | null {
+  if (denominator === 0) return null;
+  return Math.round((numerator / denominator) * 10000) / 10000;
+}
+
+export async function computeAccuracyReport(
+  program: AccuracyReportProgram,
+  days: number,
+): Promise<QcAccuracyReport> {
+  const predictionType = PREDICTION_TYPE_MAP[program];
+
+  // Compute the look-back cutoff in JavaScript so we pass a plain timestamp
+  // parameter to Drizzle — avoids the SQL string-concatenation interval pattern.
+  const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  type AggRow = {
+    total_predictions: string;
+    labeled_count: string;
+    confirmed_error_count: string;
+    true_positives: string;
+    false_positives: string;
+    true_negatives: string;
+    false_negatives: string;
+    flagged_count: string;
+    avg_predicted_cents: string | null;
+    avg_actual_cents: string | null;
+    mae_cents: string | null;
+  };
+
+  const result = await db.execute<AggRow>(sql`
+    SELECT
+      COUNT(*)::int                                                                           AS total_predictions,
+      COUNT(*) FILTER (WHERE actual_outcome->>'outcome' IN ('confirmed_error', 'no_error'))::int AS labeled_count,
+      COUNT(*) FILTER (WHERE prediction->>'errorRiskBand' IN ('high', 'critical'))::int AS flagged_count,
+      COUNT(*) FILTER (WHERE prediction->>'errorRiskBand' IN ('high', 'critical') AND actual_outcome->>'outcome' = 'confirmed_error')::int AS true_positives,
+      COUNT(*) FILTER (WHERE prediction->>'errorRiskBand' IN ('high', 'critical') AND actual_outcome->>'outcome' = 'no_error')::int AS false_positives,
+      COUNT(*) FILTER (WHERE prediction->>'errorRiskBand' IN ('low', 'medium') AND actual_outcome->>'outcome' = 'no_error')::int AS true_negatives,
+      COUNT(*) FILTER (WHERE prediction->>'errorRiskBand' IN ('low', 'medium') AND actual_outcome->>'outcome' = 'confirmed_error')::int AS false_negatives,
+      COUNT(*) FILTER (
+        WHERE actual_outcome IS NOT NULL
+          AND actual_outcome->>'outcome' = 'confirmed_error'
+      )::int                                                                                  AS confirmed_error_count,
+      AVG(
+        (prediction->>'predictedErrorAmountCents')::float
+      )                                                                                       AS avg_predicted_cents,
+      AVG(
+        CASE WHEN actual_outcome->>'outcome' IN ('confirmed_error', 'no_error')
+          THEN (actual_outcome->>'errorAmountCents')::float
+        END
+      )                                                                                       AS avg_actual_cents,
+      AVG(
+        CASE WHEN actual_outcome->>'outcome' IN ('confirmed_error', 'no_error')
+          AND jsonb_typeof(prediction->'predictedErrorAmountCents') = 'number'
+          AND jsonb_typeof(actual_outcome->'errorAmountCents') = 'number'
+          THEN ABS(
+            (prediction->>'predictedErrorAmountCents')::float
+            - (actual_outcome->>'errorAmountCents')::float
+          )
+        END
+      )                                                                                       AS mae_cents
+    FROM prediction_history
+    WHERE prediction_type = ${predictionType}
+      AND prediction->>'predictionStatus' = 'available'
+      AND created_at >= ${cutoff}
+  `);
+
+  const row = result.rows[0];
+
+  const totalPredictions = parseInt(String(row?.total_predictions ?? '0'), 10);
+  const labeledCount = parseInt(String(row?.labeled_count ?? '0'), 10);
+  const confirmedErrorCount = parseInt(
+    String(row?.confirmed_error_count ?? '0'),
+    10,
+  );
+
+  const avgPredictedRaw =
+    row?.avg_predicted_cents != null
+      ? parseFloat(String(row.avg_predicted_cents))
+      : null;
+  const avgActualRaw =
+    row?.avg_actual_cents != null
+      ? parseFloat(String(row.avg_actual_cents))
+      : null;
+  const maeRaw =
+    row?.mae_cents != null ? parseFloat(String(row.mae_cents)) : null;
+
+  return {
+    ...summarizePredictionClassification({
+      truePositives: Number(row?.true_positives ?? 0),
+      falsePositives: Number(row?.false_positives ?? 0),
+      trueNegatives: Number(row?.true_negatives ?? 0),
+      falseNegatives: Number(row?.false_negatives ?? 0),
+    }),
+    program,
+    windowDays: days,
+    totalPredictions,
+    labeledCount,
+    confirmedErrorRate: toRate(confirmedErrorCount, labeledCount),
+    avgPredictedAmountCents: roundCents(avgPredictedRaw),
+    avgActualAmountCents: roundCents(avgActualRaw),
+    meanAbsoluteErrorCents: roundCents(maeRaw),
+    flaggedCount: Number(row?.flagged_count ?? 0),
+    labelCoverage: toRate(labeledCount, totalPredictions),
+    workload: toRate(Number(row?.flagged_count ?? 0), totalPredictions),
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+export const qcAccuracyReportService = {computeAccuracyReport};

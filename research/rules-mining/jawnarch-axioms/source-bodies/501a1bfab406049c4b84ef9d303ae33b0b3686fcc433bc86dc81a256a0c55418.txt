@@ -1,0 +1,363 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardFlatCentsFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+} from '../jurisdictionRulesEngines.shared';
+
+export class WyomingRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    const snapData = await loadSNAPDataBundle(
+      'WY',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+      input.asOfDate,
+    );
+    breakdown.push(`Wyoming SNAP Eligibility`);
+
+    const snapFederalGrossPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'gross_income_limit_pct',
+    );
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalGrossPct)) *
+      100;
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+    breakdown.push(
+      `Gross income limit (130% FPL — no BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 130% FPL limit`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses)
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      shelterDeduction = Math.min(
+        Math.max(0, input.shelterCosts - Math.floor(incomeAfterDeductions / 2)),
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap,
+      );
+    }
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible)
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment -
+          Math.floor(netIncome * snapData.netIncomeAllotmentRate),
+      );
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'WY',
+      stateProgramName: 'Wyoming SNAP',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Wyoming SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '7 CFR 273.9(a)',
+          title: 'Wyoming SNAP',
+          description: '130% FPL standard gross income test; no BBCE',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Wyoming TANF Eligibility`);
+
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'WY',
+      input.householdSize,
+    );
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('WY');
+    const incomeLimit =
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100;
+    breakdown.push(
+      `Income limit (~36% FPL): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ~36% FPL TANF limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`Wyoming TANF requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible = incomePassed && hasChildren;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidFlatCents =
+        await loadTANFEarnedIncomeDisregardFlatCentsFromDB('WY'); // DB-driven, ADR-010; WY DFS POWER Policy Manual § 900 — flat dollar by AU size; 45 CFR § 260.30
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('WY'); // DB-driven, ADR-010; 45 CFR § 260.30
+      const eidDisregardWY =
+        Math.min(eidFlatCents, input.earnedIncome) +
+        Math.floor(
+          Math.max(0, input.earnedIncome - eidFlatCents) * (eidGrossPct / 100),
+        );
+      monthlyBenefit = Math.max(
+        0,
+        maxBenefit - Math.max(0, input.grossMonthlyIncome - eidDisregardWY),
+      );
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'WY',
+      stateProgramName: 'Wyoming TANF',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Wyoming TANF'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'W.S. § 42-2-103',
+          title: 'Wyoming TANF',
+          description: '~36% FPL income limit; 60-month federal lifetime limit',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Wyoming Medicaid Eligibility (NON-EXPANSION STATE)`);
+
+    // Wyoming has NOT expanded Medicaid under the ACA — one of the few remaining non-expansion states.
+    // Childless adults are generally ineligible. Coverage limited to traditional mandatory/optional categories.
+    let incomeLimit: number;
+    let category: string;
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('WY'),
+        )) * 100;
+      category = 'Pregnant Women (133% FPL)';
+    } else if (
+      input.childrenUnder18 &&
+      input.childrenUnder18 > 0 &&
+      (input.childrenAges || []).some((a) => a < 19)
+    ) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('WY'),
+        )) * 100;
+      category = 'Children (200% FPL — Kid Care CHIP)';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      // BUG FIX (ADR-082-v2): WY previously had NO caretaker-relative branch —
+      // a parent in a household with children was returned as categorically
+      // ineligible, even though parent/caretaker-relative Medicaid coverage is
+      // a federally mandatory eligibility group in every state (42 U.S.C. §
+      // 1396a(a)(10)(A)(i)(I); 42 CFR § 435.110), expansion or not. Value per
+      // CMS Medicaid & CHIP Eligibility Levels FY2026.
+      const wyAdultPct = await loadMedicaidAdultIncomeFplPctFromDB('WY');
+      incomeLimit =
+        (await getMonthlyFPLPercent(input.householdSize, wyAdultPct)) * 100;
+      category = `Parent/Caretaker Relative (${wyAdultPct}% FPL — Wyoming Medicaid)`;
+    } else {
+      // Non-expansion: childless adults ineligible unless disabled/elderly
+      ineligibilityReasons.push(
+        `Wyoming Medicaid: non-expansion state. Childless adults ineligible unless disabled/elderly.`,
+      );
+      breakdown.push(
+        `✗ Wyoming has NOT expanded Medicaid (W.S. § 42-4-103); adults not covered`,
+      );
+      return {
+        isEligible: false,
+        program: 'MEDICAID',
+        jurisdictionCode: 'WY',
+        stateProgramName: 'Wyoming Medicaid',
+        reason: ineligibilityReasons[0],
+        ineligibilityReasons,
+        incomeTest: {
+          passed: false,
+          grossLimit: 0,
+          actualGross: input.grossMonthlyIncome,
+        },
+        calculationBreakdown: breakdown,
+        policyCitations: [
+          {
+            code: 'W.S. § 42-4-103',
+            title: 'Wyoming Medicaid (non-expansion)',
+            description:
+              'Wyoming has NOT expanded Medicaid; childless adults generally ineligible',
+          },
+        ],
+      };
+    }
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`Category: ${category}`);
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'WY',
+      stateProgramName: 'Wyoming Medicaid',
+      reason: incomePassed
+        ? `Eligible for Wyoming Medicaid (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'W.S. § 42-4-103',
+          title: 'Wyoming Medicaid (non-expansion)',
+          description:
+            'NOT ACA expanded; 200% children (Kid Care CHIP); 133% pregnant',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'WY' });
+  }
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'WY' });
+  }
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'WY' });
+  }
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'WY' });
+  }
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateLIHEAPEligibility({ ...input, jurisdictionCode: 'WY' });
+  }
+}
+
+// ─── NORTH DAKOTA ──────────────────────────────────────────────────────────
+// ND — North Dakota NDDHS. TANF: 60-month federal limit (N.D. Admin. Code ch. 75-02-01.2).
+// SNAP: BBCE at 200% FPL (N.D. Admin. Code 75-02-01.2-65). Medicaid: ACA expansion 138% FPL.
+export const wyomingRulesEngine = new WyomingRulesEngine();

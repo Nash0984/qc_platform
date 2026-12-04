@@ -1340,8 +1340,7 @@ export default function CasePage({
         </Panel>
       )}
 
-      {s.type === 'Active' && (
-        <CaseEligibilityReplay
+      <CaseEligibilityReplay
           caseId={id}
           caseVersion={s.version}
           editable={editable}
@@ -1350,8 +1349,7 @@ export default function CasePage({
           onLink={id =>
             setEligibilityLink(id ? {id, version: s.version} : undefined)
           }
-        />
-      )}
+      />
       {(canClear || canReopen || C.clearances.length > 0) && (
         <Panel
           className="mb-4"

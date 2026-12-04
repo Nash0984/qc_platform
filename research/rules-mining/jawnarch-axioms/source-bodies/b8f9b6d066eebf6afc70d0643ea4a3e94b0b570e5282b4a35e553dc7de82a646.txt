@@ -1,0 +1,219 @@
+/**
+ * ProofExplainer Service — Task #12273
+ *
+ * Converts Z3 SMT-LIB proof predicates stored in an eligibility determination
+ * into plain-English bullet points, each tied to a specific statutory citation.
+ * Uses Gemini 2.5 Flash via the shared AI provider abstraction layer.
+ *
+ * Design constraints (Glass Box principle, ADR-001):
+ * - Gemini is used only for natural-language translation, NOT for making
+ *   eligibility decisions. The authoritative decision is in z3VerificationResult.
+ * - Results are cached in eligibility_determinations.plain_language_explanation.
+ * - Generation runs asynchronously after determination creation.
+ */
+import { createLogger } from '../../api/shared/logger.service';
+import { getTextProvider } from '../../api/infrastructure/aiProvider.service';
+
+const log = createLogger('proofExplainer');
+
+export interface ProofExplanationBullet {
+  bullet: string;
+  predicate: string;
+  citation: string;
+  outcome: 'supports' | 'contradicts';
+}
+
+export interface ProofExplainerInput {
+  program: string;
+  isEligible: boolean;
+  z3VerificationResult: {
+    status?: string;
+    proofTrace?: string;
+    violations?: Array<
+      string | { ruleId: string; description: string; citation?: string }
+    >;
+    isLegallyGrounded?: boolean;
+  };
+  statutoryCitations?: string[];
+  cfrCitation?: string;
+}
+
+const SYSTEM_CONTEXT = `You are a statutory interpretation assistant for JAWN, a government benefits administration platform.
+Your role is to translate formal Z3 SMT-LIB proof predicates into plain English explanations for eligibility workers.
+Guidelines:
+- Write for a eligibility worker audience: clear, professional, no jargon
+- Each bullet must reference the specific legal/regulatory basis
+- Use present tense: "The household's income..." not "Income was..."
+- Keep each bullet to 1-2 sentences
+- Outcome "supports" = this fact supports the determination; "contradicts" = this fact works against eligibility
+- Return ONLY valid JSON, no prose outside the JSON structure`;
+
+function buildPrompt(input: ProofExplainerInput): string {
+  const {
+    program,
+    isEligible,
+    z3VerificationResult,
+    statutoryCitations,
+    cfrCitation,
+  } = input;
+
+  const outcome = isEligible ? 'APPROVED' : 'DENIED';
+  const programUpper = program.toUpperCase();
+
+  const proofTrace =
+    z3VerificationResult.proofTrace ?? '(no raw trace available)';
+  const violations = Array.isArray(z3VerificationResult.violations)
+    ? z3VerificationResult.violations
+        .map((v) =>
+          typeof v === 'string'
+            ? v
+            : `Rule ${v.ruleId}: ${v.description}${v.citation ? ` [${v.citation}]` : ''}`,
+        )
+        .join('\n')
+    : '(none)';
+  const citations =
+    (statutoryCitations ?? []).join(', ') || cfrCitation || '(none)';
+
+  return `${SYSTEM_CONTEXT}
+
+TASK: Generate a plain-language explanation of why this ${programUpper} eligibility determination was ${outcome}.
+
+Z3 SOLVER STATUS: ${z3VerificationResult.status ?? 'UNKNOWN'}
+LEGALLY GROUNDED: ${z3VerificationResult.isLegallyGrounded ?? false}
+PROGRAM: ${programUpper}
+OUTCOME: ${outcome}
+
+Z3 PROOF TRACE (raw SMT-LIB predicates):
+${proofTrace}
+
+VIOLATIONS DETECTED:
+${violations}
+
+STATUTORY CITATIONS:
+${citations}
+
+Return a JSON array of 3 to 7 objects. Each object must have exactly these fields:
+- "bullet": Plain-English sentence explaining this factor (1-2 sentences, eligibility-worker-readable)
+- "predicate": The specific Z3 predicate or rule ID this bullet is derived from (abbreviated, ≤80 chars)
+- "citation": The regulatory citation (e.g., "7 CFR 273.9(a)(1)") — use the most relevant one
+- "outcome": Either "supports" (helps the determination) or "contradicts" (works against eligibility)
+
+Order bullets from most impactful to least impactful. For denials, lead with the disqualifying factor.
+
+Example format:
+[
+  {
+    "bullet": "The household's gross monthly income of $2,400 exceeds the 130% FPL limit of $2,215 for a 2-person household.",
+    "predicate": "snap_gross_income_130_fpl: grossMonthlyIncome > grossIncomeLimit",
+    "citation": "7 CFR 273.9(a)(1)",
+    "outcome": "contradicts"
+  }
+]
+
+Return ONLY the JSON array. No markdown, no explanation outside the JSON.`;
+}
+
+function parseBullets(raw: string): ProofExplanationBullet[] {
+  let cleaned = raw.trim();
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned
+      .replace(/^```[a-z]*\n?/, '')
+      .replace(/```$/, '')
+      .trim();
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/\[[\s\S]*\]/);
+    if (!match) throw new Error('No JSON array found in Gemini response');
+    parsed = JSON.parse(match[0]);
+  }
+
+  if (!Array.isArray(parsed)) throw new Error('Expected JSON array');
+
+  return parsed
+    .filter(
+      (item): item is ProofExplanationBullet =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as Record<string, unknown>).bullet === 'string' &&
+        typeof (item as Record<string, unknown>).predicate === 'string' &&
+        typeof (item as Record<string, unknown>).citation === 'string' &&
+        ((item as Record<string, unknown>).outcome === 'supports' ||
+          (item as Record<string, unknown>).outcome === 'contradicts'),
+    )
+    .slice(0, 7);
+}
+
+function buildFallbackBullets(
+  input: ProofExplainerInput,
+): ProofExplanationBullet[] {
+  const bullets: ProofExplanationBullet[] = [];
+  const { program, isEligible, z3VerificationResult, cfrCitation } = input;
+
+  bullets.push({
+    bullet: isEligible
+      ? `The ${program.toUpperCase()} eligibility determination was approved based on the formal Z3 verification of all applicable statutory rules.`
+      : `The ${program.toUpperCase()} eligibility determination was denied because one or more statutory requirements were not met.`,
+    predicate: `z3_status: ${z3VerificationResult.status ?? 'UNKNOWN'}`,
+    citation: cfrCitation ?? 'See attached statutory citations',
+    outcome: isEligible ? 'supports' : 'contradicts',
+  });
+
+  if (Array.isArray(z3VerificationResult.violations)) {
+    for (const v of z3VerificationResult.violations.slice(0, 3)) {
+      const desc =
+        typeof v === 'string' ? v : `${v.description} (Rule: ${v.ruleId})`;
+      const cite =
+        typeof v === 'string'
+          ? (cfrCitation ?? 'Federal regulations')
+          : (v.citation ?? cfrCitation ?? 'Federal regulations');
+      bullets.push({
+        bullet: desc,
+        predicate: typeof v === 'string' ? v.slice(0, 80) : `rule:${v.ruleId}`,
+        citation: cite,
+        outcome: 'contradicts',
+      });
+    }
+  }
+
+  return bullets;
+}
+
+export async function explainProof(
+  input: ProofExplainerInput,
+): Promise<ProofExplanationBullet[]> {
+  if (
+    !input.z3VerificationResult ||
+    (input.z3VerificationResult.status === 'UNKNOWN' &&
+      !input.z3VerificationResult.proofTrace &&
+      !input.z3VerificationResult.violations?.length)
+  ) {
+    log.warn(
+      'explainProof: no meaningful Z3 data — returning fallback bullets',
+    );
+    return buildFallbackBullets(input);
+  }
+
+  const prompt = buildPrompt(input);
+
+  try {
+    const provider = getTextProvider();
+    const raw = await provider.generateText(prompt);
+    const bullets = parseBullets(raw);
+    if (bullets.length === 0)
+      throw new Error('Parsed 0 bullets from Gemini response');
+    log.info('explainProof: generated explanation', {
+      program: input.program,
+      bulletCount: bullets.length,
+    });
+    return bullets;
+  } catch (err) {
+    log.warn('explainProof: Gemini call failed, using fallback', {
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return buildFallbackBullets(input);
+  }
+}

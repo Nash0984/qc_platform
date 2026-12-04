@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  calculateAOTCEligibility,
+  calculateCDCCEligibility,
+} from './jawnBenefitCalculationEngine.service';
+
+const baseInput = {
+  jurisdictionCode: 'US',
+  program: 'SNAP' as const,
+  householdSize: 3,
+  grossMonthlyIncome: 500_000,
+  earnedIncome: 400_000,
+  unearnedIncome: 100_000,
+  taxYear: 2025,
+};
+
+function assertManualReviewFor(key: string) {
+  return (error: unknown): boolean => {
+    assert.ok(error instanceof Error);
+    assert.equal(
+      (error as Error & {code?: string}).code,
+      'MANUAL_REVIEW_REQUIRED',
+    );
+    assert.match(error.message, new RegExp(key.replaceAll('.', '\\.')));
+    return true;
+  };
+}
+
+test('CDCC uses its approved tax-year expense caps and rate schedule', async () => {
+  const result = await calculateCDCCEligibility({
+    ...baseInput,
+    qualifyingCarePersons: 1,
+    qualifiedCareExpensesCents: 100_000,
+    annualAdjustedGrossIncomeCents: 6_000_000,
+  });
+
+  assert.equal(result.isEligible, true);
+  assert.match(result.calculationBreakdown.join(' '), /Annual CDCC: \$200\.00/);
+});
+
+test('CDCC requires manual review when the requested tax-year record is absent', async () => {
+  await assert.rejects(
+    calculateCDCCEligibility({
+      ...baseInput,
+      taxYear: 2023,
+      qualifyingCarePersons: 1,
+      qualifiedCareExpensesCents: 100_000,
+      annualAdjustedGrossIncomeCents: 6_000_000,
+    }),
+    assertManualReviewFor('federal.income_tax.cdcc.2023'),
+  );
+});
+
+test('AOTC uses approved tax-year parameters and shared education-credit phase-out values', async () => {
+  const result = await calculateAOTCEligibility({
+    ...baseInput,
+    filingStatus: 'single',
+    annualAdjustedGrossIncomeCents: 5_000_000,
+    aotcEligibleStudentExpensesCents: [400_000],
+  });
+
+  assert.equal(result.isEligible, true);
+  assert.match(
+    result.calculationBreakdown.join(' '),
+    /Annual AOTC credit: \$2500\.00/,
+  );
+});
+
+test('AOTC requires manual review when the requested tax-year record is absent', async () => {
+  await assert.rejects(
+    calculateAOTCEligibility({
+      ...baseInput,
+      taxYear: 2023,
+      filingStatus: 'single',
+      annualAdjustedGrossIncomeCents: 5_000_000,
+      aotcEligibleStudentExpensesCents: [400_000],
+    }),
+    assertManualReviewFor('federal.income_tax.aotc.2023'),
+  );
+});

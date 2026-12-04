@@ -19,9 +19,58 @@ import type {RuleRecord} from './types.js';
 
 type Queryable = Pick<Db, 'query'>;
 
-/** Stable database identity for a rule's jurisdiction and effective start date. */
-export const ruleKey = (r: RuleRecord): string =>
-  [r.id, r.jurisdiction, r.effective.from].join('|');
+interface SavedSourceOccurrenceIndex {
+  occurrences: {
+    path?: string;
+    archivePath?: string;
+    memberPath?: string;
+    sha256: string;
+    branches: string[];
+    revisions: string[];
+  }[];
+}
+
+let savedSourceOccurrenceIndex: SavedSourceOccurrenceIndex | undefined;
+
+/** Adds exact saved branch/revision lineage to versioned rules that point at captured source files. */
+function savedSourceOccurrences(rule: RuleRecord): RuleRecord {
+  const origin = rule.origin;
+  if (!origin || origin.sourceOccurrences?.length || !origin.locator) return rule;
+  const [sourcePath] = origin.locator.split('#', 1);
+  if (!sourcePath) return rule;
+  savedSourceOccurrenceIndex ??= JSON.parse(readFileSync(
+    new URL('../../research/rules-mining/jawnarch-axioms/source-occurrences.json', import.meta.url),
+    'utf8',
+  )) as SavedSourceOccurrenceIndex;
+  const match = savedSourceOccurrenceIndex.occurrences.filter(
+    occurrence =>
+      occurrence.path === sourcePath &&
+      occurrence.sha256 === origin.versionSha256,
+  );
+  if (!match.length) return rule;
+  const branches = new Set(match.flatMap(occurrence => occurrence.branches));
+  const revisions = new Set(match.flatMap(occurrence => occurrence.revisions));
+  return {
+    ...rule,
+    origin: {
+      ...origin,
+      sourceOccurrences: [{
+        sourceId: origin.sourceId,
+        sourcePath,
+        branches: [...branches].sort(),
+        revisions: [...revisions].sort(),
+        sourceBodySha256: origin.versionSha256,
+        recordSha256: origin.versionSha256,
+      }],
+    },
+  };
+}
+
+/** Stable identity for one rule version, including a captured source payload when present. */
+export const ruleKey = (r: RuleRecord): string => {
+  const identity = [r.id, r.jurisdiction, r.effective.from].join('|');
+  return r.origin ? `${identity}|${r.origin.versionSha256}` : identity;
+};
 
 /** Reads settings/rules/*.json with the file each rule came from. */
 export function readRuleFiles(
@@ -34,7 +83,9 @@ export function readRuleFiles(
     const j = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
     if (!Array.isArray(j.rules))
       throw new Error(`${file}: expected a "rules" array`);
-    for (const rule of j.rules as RuleRecord[]) out.push({file, rule});
+    for (const unhydrated of j.rules as RuleRecord[]) {
+      out.push({file, rule: savedSourceOccurrences(unhydrated)});
+    }
   }
   return out;
 }

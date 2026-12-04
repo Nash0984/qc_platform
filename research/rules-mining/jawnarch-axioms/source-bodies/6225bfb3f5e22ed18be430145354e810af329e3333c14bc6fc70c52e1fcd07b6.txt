@@ -1,0 +1,180 @@
+import pg from 'pg';
+
+const runtimeRole = 'jawn_iee_runtime';
+const databaseName = 'jawn_iee';
+const defaultPostgresPort = '5432';
+const identityQueryParameters = new Set([
+  'user',
+  'username',
+  'password',
+  'role',
+  'database',
+  'dbname',
+  'host',
+  'hostaddr',
+  'port',
+  'service',
+  'servicefile',
+  'options',
+]);
+
+function configurationError(settingName: string, detail: string): Error {
+  return new Error(`${settingName} ${detail}`);
+}
+
+function explicitPort(value: string): string | undefined {
+  const match = /^[a-z][a-z\d+.-]*:\/\/([^/?#]*)/i.exec(value);
+  if (!match) return undefined;
+
+  const hostPort = match[1].slice(match[1].lastIndexOf('@') + 1);
+  if (hostPort.startsWith('[')) {
+    const bracket = hostPort.indexOf(']');
+    return bracket >= 0 && hostPort[bracket + 1] === ':'
+      ? hostPort.slice(bracket + 2)
+      : undefined;
+  }
+
+  const colon = hostPort.lastIndexOf(':');
+  return colon >= 0 && hostPort.indexOf(':') === colon
+    ? hostPort.slice(colon + 1)
+    : undefined;
+}
+
+function decode(value: string, settingName: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw configurationError(settingName, 'contains invalid URL encoding');
+  }
+}
+
+function assertPort(value: string, settingName: string): void {
+  const port = explicitPort(value);
+  if (
+    port !== undefined &&
+    (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65_535)
+  ) {
+    throw configurationError(
+      settingName,
+      'must use a PostgreSQL port between 1 and 65535',
+    );
+  }
+}
+
+function parsePostgresUrl(value: string, settingName: string): URL {
+  if (!value) {
+    throw configurationError(settingName, 'is required as a PostgreSQL URL');
+  }
+  if (/\s/.test(value)) {
+    throw configurationError(settingName, 'must not contain raw whitespace');
+  }
+  if (value.includes('#')) {
+    throw configurationError(settingName, 'must not contain a URL fragment');
+  }
+  decode(value, settingName);
+  assertPort(value, settingName);
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw configurationError(settingName, 'must be a valid PostgreSQL URL');
+  }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+    throw configurationError(settingName, 'must be a valid PostgreSQL URL');
+  }
+  if (!url.hostname || url.hostname.includes(',')) {
+    throw configurationError(settingName, 'must identify one PostgreSQL host');
+  }
+
+  for (const parameter of url.searchParams.keys()) {
+    const key = parameter.toLowerCase();
+    if (key === 'target_session_attrs') {
+      throw configurationError(
+        settingName,
+        'uses target_session_attrs, which is not supported by the node-postgres connection parser',
+      );
+    }
+    if (identityQueryParameters.has(key)) {
+      throw configurationError(
+        settingName,
+        'must not override connection identity in its query string',
+      );
+    }
+  }
+
+  // node-postgres otherwise inherits PGPORT when the URL omits a port.
+  url.port ||= defaultPostgresPort;
+  return url;
+}
+
+function assertNodePostgresTarget(
+  url: URL,
+  settingName: string,
+  expectedUser: string,
+  expectedPassword: string,
+  expectedDatabase: string,
+): void {
+  let client: pg.Client;
+  try {
+    client = new pg.Client({ connectionString: url.toString() });
+  } catch {
+    throw configurationError(
+      settingName,
+      'is not understood by the node-postgres driver',
+    );
+  }
+
+  const normalizedHost = (host: string): string =>
+    host.replace(/^\[|\]$/g, '').toLowerCase();
+  if (
+    client.user !== expectedUser ||
+    client.password !== expectedPassword ||
+    client.database !== expectedDatabase ||
+    normalizedHost(client.host) !== normalizedHost(url.hostname) ||
+    client.port !== Number(url.port)
+  ) {
+    throw configurationError(
+      settingName,
+      'does not resolve to the declared node-postgres connection identity',
+    );
+  }
+}
+
+/** Validate the explicit, product-scoped runtime connection URI. */
+export function validateIeeRuntimeDatabaseUrl(
+  value: string | undefined,
+  expectedDatabaseName = databaseName,
+): string {
+  const settingName = 'DATABASE_URL (restricted IEE runtime)';
+  if (!value) {
+    throw configurationError(settingName, 'is required');
+  }
+
+  const url = parsePostgresUrl(value, settingName);
+  const username = decode(url.username, settingName);
+  const password = decode(url.password, settingName);
+  const database = decode(url.pathname.slice(1), settingName);
+  if (
+    username !== runtimeRole ||
+    !password ||
+    username.includes('\0') ||
+    password.includes('\0') ||
+    database.includes('\0') ||
+    database !== expectedDatabaseName
+  ) {
+    throw configurationError(
+      settingName,
+      `must authenticate as ${runtimeRole} on database ${expectedDatabaseName}`,
+    );
+  }
+
+  assertNodePostgresTarget(
+    url,
+    settingName,
+    username,
+    password,
+    expectedDatabaseName,
+  );
+  return url.toString();
+}

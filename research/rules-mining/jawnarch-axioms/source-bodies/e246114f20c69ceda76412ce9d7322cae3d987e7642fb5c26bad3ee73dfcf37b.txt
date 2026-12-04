@@ -1,0 +1,129 @@
+/**
+ * nc.rules.ts — Z3 SMT-LIB formal rules for North Carolina (NC) benefit programs.
+ * Layer 2 rules for Task #6211 (closes GAP-JUR-007).
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: North Carolina conforms to the federal 130% FPL gross income standard.
+ *   NC does NOT operate broad-based categorical eligibility (BBCE); resource
+ *   test applies. Authority: 10A NCAC 97B.
+ *
+ * TANF (Work First): North Carolina Work First income ceiling is approximately
+ *   49% FPL. NC has a 24-month state-funded time limit (families may continue
+ *   under federally-funded assistance up to 60 months).
+ *   Authority: NCGS § 108A-27; 10A NCAC 71A.
+ *
+ * MEDICAID: North Carolina adopted Medicaid expansion via the Transforming
+ *   Health and Clinical Learning Experience (THCLE) — effective October 1, 2023.
+ *   Adults 19-64 now covered at 138% FPL MAGI under Medicaid Expansion.
+ *   Authority: S.L. 2023-7 (NC Medicaid Expansion); NCGS § 108A-54.3B.
+ *
+ * @see server/db/seeds/seedZ3Axioms.ts
+ * @see server/domain/policyAndRules/adapters/jurisdictionRulesEngines.service.ts (NorthCarolinaRulesEngine)
+ */
+
+import type { StateAxiomSeed } from './ga.rules';
+import { FY2026 } from './ga.rules';
+
+/**
+ * North Carolina Z3 SMT-LIB axioms.
+ * Covers: nc_snap (2), nc_tanf (2), nc_medicaid (1).
+ */
+export const NC_AXIOMS: StateAxiomSeed[] = [
+  // ── NORTH CAROLINA SNAP (nc_snap) ─────────────────────────────────────────
+  {
+    id: 'fr_nc_snap_gross_income_130fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nc',
+    programCode: 'nc_snap',
+    ruleName:
+      'North Carolina SNAP — Gross Income Test (130% FPL; 10A NCAC 97B)',
+    description:
+      'North Carolina SNAP gross monthly income must not exceed 130% of the Federal Poverty ' +
+      'Level. NC conforms to the federal gross income standard (7 CFR 273.10(e)(1)(i)) without ' +
+      'broad-based categorical eligibility expansion. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: '10A NCAC 97B; NCGS § 108A-51; 7 CFR 273.10(e)(1)(i)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nc_snap_resource_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'nc',
+    programCode: 'nc_snap',
+    ruleName: 'North Carolina SNAP — Resource Limit ($2,750; 10A NCAC 97B)',
+    description:
+      'North Carolina SNAP liquid and countable resources must not exceed $2,750 for standard ' +
+      'households (integer cents: 275000). Households with an elderly (≥60) or disabled member ' +
+      'qualify for the $4,250 limit. NC does not operate BBCE, so the resource test applies. ' +
+      'Value encoded as integer cents per ADR-006.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= resourceCents 275000))',
+    statutoryCitation: '10A NCAC 97B; 7 CFR 273.8(b)',
+    effectiveDate: FY2026,
+  },
+
+  // ── NORTH CAROLINA TANF / WORK FIRST (nc_tanf) ───────────────────────────
+  {
+    id: 'fr_nc_tanf_lifetime_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'nc',
+    programCode: 'nc_tanf',
+    ruleName:
+      'North Carolina Work First — 60-Month Federal Lifetime Limit (NCGS § 108A-27)',
+    description:
+      'North Carolina Work First (TANF) countable months must not exceed 60 months over a ' +
+      'lifetime, conforming to the federal ceiling (45 CFR 264.0(b)(1)). NC also operates a ' +
+      '24-month state-funded time limit after which federal TANF-funded assistance may continue ' +
+      'to the 60-month ceiling.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation: 'NCGS § 108A-27; 10A NCAC 71A; 45 CFR 264.0(b)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nc_tanf_income_49fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nc',
+    programCode: 'nc_tanf',
+    ruleName:
+      'North Carolina Work First — Income Screen (~49% FPL; 10A NCAC 71A)',
+    description:
+      'North Carolina Work First payment standard income ceiling: gross monthly income must not ' +
+      'exceed approximately 49% of the Federal Poverty Level (based on the Work First payment ' +
+      'standard table per 10A NCAC 71A). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 49 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 49 federalPovertyLevel)))',
+    statutoryCitation: 'NCGS § 108A-27; 10A NCAC 71A; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── NORTH CAROLINA MEDICAID / NC MEDICAID EXPANSION (nc_medicaid) ─────────
+  {
+    id: 'fr_nc_medicaid_magi_138fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nc',
+    programCode: 'nc_medicaid',
+    ruleName:
+      'North Carolina Medicaid Expansion — MAGI Income Test (138% FPL; S.L. 2023-7)',
+    description:
+      'North Carolina Medicaid expansion (effective October 1, 2023 per S.L. 2023-7): adults ' +
+      '19-64 are eligible at ≤138% FPL MAGI. The 5% income disregard is folded into the 138% ' +
+      'threshold per CMS guidance (42 CFR 435.603(d)(3)). ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation: 'NCGS § 108A-54.3B; S.L. 2023-7; 42 CFR 435.603(d)(3)',
+    effectiveDate: FY2026,
+  },
+];

@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  CANONICAL_PROGRAM_PARAMETERS,
+  canonicalizeParameter,
+  validateProgramParameters,
+} from './programParameters';
+import { SNAP_ABAWD_PARAMS } from './sources/seedProgramParameters';
+
+test('source approval and evidence survive projection without bypassing the release gate', () => {
+  const source = SNAP_ABAWD_PARAMS[0]!;
+  const mapped = CANONICAL_PROGRAM_PARAMETERS[0]!;
+  assert.equal(source.status, 'approved');
+  assert.equal(mapped.status, source.status);
+  assert.equal(mapped.authorityStatus, source.status);
+  assert.equal(mapped.statutoryCitation, source.statutoryCitation);
+  assert.equal(mapped.effectiveDate, source.effectiveDate);
+  assert.equal(mapped.authorityId, null);
+
+  const incomplete = validateProgramParameters([mapped]);
+  assert.equal(incomplete.valid, false);
+  assert.equal(incomplete.counts.missingAuthority, 1);
+  assert.equal(incomplete.counts.missingProvenance, 1);
+  assert.ok(incomplete.errors.some((error) => error.includes('incomplete provenance')));
+
+  const evidenced = canonicalizeParameter({
+    ...source,
+    authorityId: 'authority-test',
+    sourceUrl: 'https://example.test/authority',
+    sourceDigest: 'sha256:' + 'a'.repeat(64),
+    sourceQuote: 'Source quotation',
+    sourceRetrievedAt: '2026-09-01T00:00:00.000Z',
+    reviewedBy: 'reviewer-test',
+    reviewedAt: '2026-09-02T00:00:00.000Z',
+    approvedByUserId: 'approver-test',
+    approvedAt: '2026-09-02T00:00:00.000Z',
+  });
+  assert.equal(evidenced.authorityStatus, 'approved');
+  assert.equal(evidenced.authorityId, 'authority-test');
+  assert.equal(evidenced.sourceDigest, 'sha256:' + 'a'.repeat(64));
+  assert.equal(evidenced.approvedByUserId, 'approver-test');
+  assert.equal(validateProgramParameters([evidenced]).valid, true);
+});
+
+const validRecord = {
+  ...CANONICAL_PROGRAM_PARAMETERS[0]!,
+  authorityId: 'authority-test',
+  authorityStatus: 'approved' as const,
+  sourceUrl: 'https://example.test/authority',
+  sourceDigest:
+    'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  sourceQuote: 'The authority fixture states the tested threshold.',
+  sourceRetrievedAt: '2026-09-01T00:00:00.000Z',
+  reviewedBy: 'reviewer-test',
+  reviewedAt: '2026-09-02T00:00:00.000Z',
+  approvedByUserId: 'approver-test',
+  approvedAt: '2026-09-02T00:00:00.000Z',
+};
+
+test('rejects approved parameters without reviewer identity or review time', () => {
+  const missingReviewer = validateProgramParameters([
+    { ...validRecord, reviewedBy: null },
+  ]);
+  assert.equal(missingReviewer.valid, false);
+  assert.equal(missingReviewer.counts.missingProvenance, 1);
+
+  const missingReviewTime = validateProgramParameters([
+    { ...validRecord, reviewedAt: null },
+  ]);
+  assert.equal(missingReviewTime.valid, false);
+  assert.equal(missingReviewTime.counts.missingProvenance, 1);
+});
+
+test('authority validation rejects missing, malformed, future, and reversed dates', () => {
+  const cases = [
+    {
+      name: 'missing',
+      record: { ...validRecord, effectiveDate: '' },
+      expected: 'effective date is required',
+    },
+    {
+      name: 'malformed',
+      record: { ...validRecord, effectiveDate: '2024-02-30' },
+      expected: 'not a calendar date',
+    },
+    {
+      name: 'future',
+      record: { ...validRecord, effectiveDate: '2999-01-01' },
+      expected: 'future effective date',
+    },
+    {
+      name: 'reversed',
+      record: {
+        ...validRecord,
+        effectiveDate: '2024-02-29',
+        expiresAt: '2024-02-28',
+      },
+      expected: 'must be after effective date',
+    },
+  ] as const;
+
+  for (const scenario of cases) {
+    const result = validateProgramParameters([scenario.record]);
+    assert.equal(result.valid, false, scenario.name);
+    assert.ok(
+      result.errors.some((error) => error.includes(scenario.expected)),
+      scenario.name,
+    );
+  }
+});
+
+test('accepts an approved parameter only when its unit and provenance are complete', () => {
+  const result = validateProgramParameters([validRecord]);
+  assert.equal(result.valid, true);
+
+  const mismatchedUnit = validateProgramParameters([
+    { ...validRecord, unit: 'cents' as const },
+  ]);
+  assert.equal(mismatchedUnit.valid, false);
+  assert.ok(
+    mismatchedUnit.errors.some((error) =>
+      error.includes('unit does not match'),
+    ),
+  );
+
+  const missingDigest = validateProgramParameters([
+    { ...validRecord, sourceDigest: null },
+  ]);
+  assert.equal(missingDigest.valid, false);
+  assert.ok(
+    missingDigest.errors.some((error) =>
+      error.includes('incomplete provenance'),
+    ),
+  );
+});

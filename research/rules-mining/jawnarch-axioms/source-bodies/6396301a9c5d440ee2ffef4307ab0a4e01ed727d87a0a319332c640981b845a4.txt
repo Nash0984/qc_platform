@@ -1,0 +1,34 @@
+/**
+ * ABAWD work-requirement statutory constants — Able-Bodied Adults Without Dependents.
+ *
+ * These are the single source of truth for ABAWD hour thresholds across the
+ * entire JAWN codebase. All engine files, verification services, and document
+ * vision modules must import from here rather than define inline constants.
+ *
+ * Corresponding program_parameters seeds are in:
+ *   api/db/authority/sources/seedProgramParameters.ts  (keys: SNAP/abawd_*_hours_requirement)
+ *
+ * Statutory basis: 7 U.S.C. § 2015(o); 7 CFR § 273.24(a)(1).
+ * Regulatory source: USDA FNS SNAP ABAWD Work Requirement Policy Memos (FY2026).
+ */
+
+/** Minimum hours of qualifying work or participation per WEEK for ABAWD compliance.
+ *  7 CFR § 273.24(a)(1): at least 20 hours per week, averaged over the month.
+ */
+export const ABAWD_REQUIRED_WEEKLY_HOURS = 20;
+
+/** Minimum hours of qualifying work or participation per MONTH for ABAWD compliance.
+ *  7 CFR § 273.24(a)(1): at least 80 hours per month (20 hrs/week × ~4 weeks).
+ *  Used by SWICA cross-match monthly batch evaluation.
+ */
+export const ABAWD_REQUIRED_MONTHLY_HOURS = 80;
+
+/**
+ * Minimum hours of qualifying work or participation per QUARTER for ABAWD compliance.
+ * Derived: 80 hours/month × 3 months = 240 hours per quarter.
+ * Used by abawdVerification.service.ts SWICA quarterly batch cross-match.
+ *
+ * 7 CFR § 273.24(a)(1) requires the monthly average, but SWICA records are
+ * reported quarterly — this threshold is the correct quarterly translation.
+ */
+export const ABAWD_REQUIRED_QUARTERLY_HOURS = 240;

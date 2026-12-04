@@ -1,0 +1,11 @@
+-- PostgreSQL grants EXECUTE on new functions to PUBLIC by default. Remove that
+-- broad default and grant the helper only to roles whose RLS policies call it.
+SET search_path TO jawn_iee, pg_catalog;
+
+REVOKE EXECUTE
+  ON FUNCTION jawn_iee.jawn_api_current_tenant_matches_text(text)
+  FROM PUBLIC;
+
+GRANT EXECUTE
+  ON FUNCTION jawn_iee.jawn_api_current_tenant_matches_text(text)
+  TO jawn_iee_runtime, jawn_iee_key_registrar;

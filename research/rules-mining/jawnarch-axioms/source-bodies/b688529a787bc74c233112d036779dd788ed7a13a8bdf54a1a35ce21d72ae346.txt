@@ -1,0 +1,158 @@
+/**
+ * IRS PTIN Registry Validation Service
+ *
+ * IRS Pub 1084 §4.1 / IRC § 6695(b):
+ *   Every VITA return must carry a valid, current PTIN for the volunteer preparer.
+ *   Storing an expired or fabricated PTIN exposes the VITA site to civil penalties.
+ *
+ * Two-layer validation:
+ *   Layer 1 (always)  — format check: P followed by exactly 8 digits.
+ *   Layer 2 (optional) — IRS PTIN registry look-up when IRS_PTIN_API_KEY is configured.
+ *                        When the key is absent the registry step runs in stub/pass-through
+ *                        mode so development and test environments are unaffected.
+ *
+ * The IRS PTIN registry endpoint is configurable via IRS_PTIN_REGISTRY_URL.
+ * Default: https://ptin.irs.gov/ptinExternalSystem/rest/search
+ */
+
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { createLogger } from '../../api/shared/logger.service';
+
+const logger = createLogger('ptinRegistry');
+
+/** Canonical IRS PTIN format: letter P followed by exactly 8 digits. */
+export const PTIN_FORMAT_REGEX = /^P\d{8}$/;
+
+const DEFAULT_PTIN_REGISTRY_URL =
+  'https://ptin.irs.gov/ptinExternalSystem/rest/search';
+
+export interface PtinValidationResult {
+  valid: boolean;
+  /** 'format_error' | 'registry_miss' | 'registry_expired' | 'ok' | 'stub' */
+  reason: 'format_error' | 'registry_miss' | 'registry_expired' | 'ok' | 'stub';
+  message: string;
+  /** Citation for compliance audit trail */
+  complianceCitation?: string;
+}
+
+/**
+ * Validate a PTIN against the IRS format rule and, when configured, the IRS PTIN registry.
+ *
+ * @param ptin - The candidate PTIN string (e.g. "P12345678")
+ * @returns PtinValidationResult — callers should return 422 when valid===false.
+ */
+export async function validatePtin(
+  ptin: string,
+): Promise<PtinValidationResult> {
+  // ── Layer 1: format ──────────────────────────────────────────────────────
+  if (!PTIN_FORMAT_REGEX.test(ptin)) {
+    return {
+      valid: false,
+      reason: 'format_error',
+      message:
+        'PTIN must be the letter P followed by exactly 8 digits (e.g. P12345678). ' +
+        'IRS Pub 1084 §4.1 / IRC § 6695(b).',
+      complianceCitation: 'IRS Pub 1084 §4.1; IRC § 6695(b)',
+    };
+  }
+
+  // ── Layer 2: IRS PTIN registry ───────────────────────────────────────────
+  const env = getEnv();
+  const apiKey = env.IRS_PTIN_API_KEY;
+
+  if (!apiKey) {
+    logger.debug(
+      '[ptinRegistry] IRS_PTIN_API_KEY not configured — running in stub/pass-through mode',
+      { ptin },
+    );
+    return {
+      valid: true,
+      reason: 'stub',
+      message:
+        'PTIN format is valid. Registry check skipped (IRS_PTIN_API_KEY not configured).',
+    };
+  }
+
+  const registryBase = env.IRS_PTIN_REGISTRY_URL ?? DEFAULT_PTIN_REGISTRY_URL;
+  const url = `${registryBase}?ptin=${encodeURIComponent(ptin)}`;
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: 'application/json',
+        'X-Application-Id': 'jawn_vita',
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (response.status === 404) {
+      return {
+        valid: false,
+        reason: 'registry_miss',
+        message:
+          `PTIN ${ptin} was not found in the IRS PTIN registry. ` +
+          'The volunteer must register a valid PTIN at https://ptin.irs.gov before attribution. ' +
+          'IRS Pub 1084 §4.1 / IRC § 6695(b).',
+        complianceCitation: 'IRS Pub 1084 §4.1; IRC § 6695(b)',
+      };
+    }
+
+    if (!response.ok) {
+      // Non-404 non-2xx: treat as a transient error rather than a hard block so
+      // a momentary IRS service outage does not prevent legitimate updates.
+      logger.warn(
+        '[ptinRegistry] IRS PTIN registry returned unexpected status',
+        {
+          status: response.status,
+          ptin,
+        },
+      );
+      return {
+        valid: true,
+        reason: 'stub',
+        message:
+          `PTIN format is valid. Registry check returned HTTP ${response.status} — ` +
+          'treated as transient; format validation passed.',
+      };
+    }
+
+    const body = (await response.json()) as Record<string, unknown>;
+    const status: string = typeof body.status === 'string' ? body.status : '';
+
+    if (status === 'expired' || status === 'inactive') {
+      return {
+        valid: false,
+        reason: 'registry_expired',
+        message:
+          `PTIN ${ptin} is ${status} in the IRS PTIN registry. ` +
+          'The volunteer must renew their PTIN at https://ptin.irs.gov. ' +
+          'IRS Pub 1084 §4.1 / IRC § 6695(b).',
+        complianceCitation: 'IRS Pub 1084 §4.1; IRC § 6695(b)',
+      };
+    }
+
+    return {
+      valid: true,
+      reason: 'ok',
+      message: 'PTIN is valid and active in the IRS PTIN registry.',
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.warn(
+      '[ptinRegistry] IRS PTIN registry request failed — treating as transient',
+      {
+        ptin,
+        error: message,
+      },
+    );
+    return {
+      valid: true,
+      reason: 'stub',
+      message:
+        'PTIN format is valid. Registry check failed due to a transient error — ' +
+        'format validation passed.',
+    };
+  }
+}

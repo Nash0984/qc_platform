@@ -1,0 +1,273 @@
+import { db } from '../db';
+import { programLegalDisclosures } from '../../compliance/reporting/schema/consentForms.schema';
+import { ivrMenus, noticeContentConfig } from '../../communications/notices/schema/outreach.schema';
+import { publicFaq } from '../../users/auth/schema/platform.schema';
+import { transactionLogs } from '../../quality-control/prediction/schema/ai.schema';
+import { publicNoticeTemplates } from '../../communications/notices/schema/outreach.schema';
+import { eq, and, or, ilike, sql } from 'drizzle-orm';
+
+export async function getVitaTopics() {
+  const result = await db.execute(sql`
+    SELECT id, title, category, content, tags,
+      created_at as "createdAt", updated_at as "updatedAt"
+    FROM vita_knowledge_topics
+    ORDER BY category, title
+  `);
+  return result.rows || [];
+}
+
+export async function getFederalBills() {
+  const result = await db.execute(sql`
+    SELECT id, bill_number as "billNumber", title, summary, status,
+      sponsors, introduced_date as "introducedDate",
+      latest_action_text as "lastAction",
+      latest_action_date as "lastActionDate",
+      related_programs as "programImpact",
+      created_at as "createdAt"
+    FROM federal_bills
+    ORDER BY introduced_date DESC
+    LIMIT 100
+  `);
+  return result.rows || [];
+}
+
+/**
+ * Retrieve scraped legislative bills for any supported state.
+ * All jurisdictions share the `maryland_bills` table, keyed by state_code.
+ */
+export async function getStateLegislativeBills(
+  jurisdictionCode: string,
+): Promise<unknown[]> {
+  const result = await db.execute(sql`
+    SELECT id, state_code as "jurisdictionCode", bill_number as "billNumber", title,
+      synopsis as "summary", status,
+      sponsors, introduced_date as "introducedDate",
+      status as "lastAction",
+      first_reading_date as "lastActionDate",
+      related_programs as "programImpact",
+      session as "sessionYear", bill_type as "chamber", created_at as "createdAt"
+    FROM maryland_bills
+    WHERE jurisdiction_code = ${jurisdictionCode.toUpperCase()}
+    ORDER BY introduced_date DESC
+    LIMIT 100
+  `);
+  return result.rows || [];
+}
+
+/** @deprecated Use getStateLegislativeBills('MD') */
+export async function getMarylandBills() {
+  return getStateLegislativeBills('MD');
+}
+
+export async function getLegalDisclosuresByProgram(
+  programCode: string,
+  disclosureType: string,
+) {
+  return db
+    .select()
+    .from(programLegalDisclosures)
+    .where(
+      and(
+        eq(programLegalDisclosures.programCode, programCode.toUpperCase()),
+        eq(programLegalDisclosures.disclosureType, disclosureType),
+        eq(programLegalDisclosures.isActive, true),
+      ),
+    );
+}
+
+export async function getAllActiveLegalDisclosures() {
+  return db
+    .select()
+    .from(programLegalDisclosures)
+    .where(eq(programLegalDisclosures.isActive, true));
+}
+
+export async function getLocalOffices(jurisdictionCode: string) {
+  const result = await db.execute(sql`
+    SELECT id, name as "officeName",
+      address, city, state as "jurisdictionCode", zip_code as "zipCode",
+      phone, fax, email, hours_of_operation as "hoursOfOperation",
+      is_active as "isActive"
+    FROM dss_offices
+    WHERE state = ${jurisdictionCode} AND is_active = true
+    ORDER BY name
+  `);
+  return result.rows || [];
+}
+
+export async function getPublishedPlatformDocumentation() {
+  const result = await db.execute(sql`
+    SELECT id, title, slug, content, category, subcategory,
+      version, status, author, tags, created_at as "createdAt",
+      updated_at as "updatedAt"
+    FROM platform_documentation
+    WHERE status = 'published'
+    ORDER BY category, title
+  `);
+  return result.rows || [];
+}
+
+export async function getExtractionJobs() {
+  const result = await db.execute(sql`
+    SELECT id, document_id as "documentId", status, extraction_type as "extractionType",
+      result, error, started_at as "startedAt", completed_at as "completedAt",
+      created_at as "createdAt"
+    FROM extraction_jobs
+    ORDER BY created_at DESC
+    LIMIT 100
+  `);
+  return result.rows || [];
+}
+
+export async function getIvrMenuForTenant(tenantId: string) {
+  const result = await db
+    .select()
+    .from(ivrMenus)
+    .where(eq(ivrMenus.tenantId, tenantId))
+    .limit(1);
+  return result[0] ?? null;
+}
+
+export async function getPublicNotices() {
+  return db
+    .select()
+    .from(noticeContentConfig)
+    .where(eq(noticeContentConfig.configType, 'public_notice'));
+}
+
+export async function insertPublicTransactionLog(
+  data: Partial<typeof transactionLogs.$inferInsert>,
+) {
+  await db
+    .insert(transactionLogs)
+    .values(data as typeof transactionLogs.$inferInsert);
+}
+
+/**
+ * Retrieve jurisdiction-specific plain-language notice templates.
+ * Returns rows where jurisdiction_code matches the caller's jurisdiction OR equals 'US'
+ * (federal fallback), ordered by sort_order.
+ *
+ * The caller passes a jurisdiction code resolved from the tenant/query context.
+ * Passing 'US' explicitly returns only the federal fallback set.
+ */
+export async function getPublicNoticeTemplates(jurisdictionCode: string) {
+  const code = jurisdictionCode?.toUpperCase() || 'US';
+  return db
+    .select({
+      id: publicNoticeTemplates.id,
+      jurisdictionCode: publicNoticeTemplates.jurisdictionCode,
+      noticeType: publicNoticeTemplates.noticeType,
+      noticeCode: publicNoticeTemplates.noticeCode,
+      plainLanguageTitle: publicNoticeTemplates.plainLanguageTitle,
+      whatItMeans: publicNoticeTemplates.whatItMeans,
+      whatToDoNext: publicNoticeTemplates.whatToDoNext,
+      importantDeadlines: publicNoticeTemplates.importantDeadlines,
+      appealRights: publicNoticeTemplates.appealRights,
+      appealHotline: publicNoticeTemplates.appealHotline,
+      sortOrder: publicNoticeTemplates.sortOrder,
+    })
+    .from(publicNoticeTemplates)
+    .where(
+      and(
+        eq(publicNoticeTemplates.isActive, true),
+        or(
+          eq(publicNoticeTemplates.jurisdictionCode, code),
+          eq(publicNoticeTemplates.jurisdictionCode, 'US'),
+        ),
+      ),
+    )
+    .orderBy(publicNoticeTemplates.sortOrder);
+}
+
+export async function getPublicFaqs(filters: {
+  category?: string;
+  program?: string;
+  jurisdiction?: string;
+  jurisdictionCode?: string;
+}) {
+  const conditions: import('drizzle-orm').SQL[] = [
+    eq(publicFaq.isActive, true),
+  ];
+  if (filters.category) {
+    conditions.push(eq(publicFaq.category, filters.category));
+  }
+  if (filters.program) {
+    conditions.push(
+      or(
+        eq(publicFaq.program, filters.program),
+        sql`${publicFaq.program} IS NULL`,
+      )!,
+    );
+  }
+  if (filters.jurisdictionCode) {
+    conditions.push(
+      or(
+        eq(publicFaq.jurisdictionCode, filters.jurisdictionCode),
+        sql`${publicFaq.jurisdictionCode} IS NULL`,
+      )!,
+    );
+  }
+  return db
+    .select({
+      id: publicFaq.id,
+      category: publicFaq.category,
+      question: publicFaq.question,
+      answer: publicFaq.answer,
+      relatedQuestions: publicFaq.relatedQuestions,
+      viewCount: publicFaq.viewCount,
+      program: publicFaq.program,
+    })
+    .from(publicFaq)
+    .where(and(...conditions))
+    .orderBy(publicFaq.sortOrder);
+}
+
+export async function searchPublicFaqs(filters: {
+  category?: string;
+  program?: string;
+  jurisdictionCode?: string;
+  q?: string;
+}) {
+  const conditions: import('drizzle-orm').SQL[] = [
+    eq(publicFaq.isActive, true),
+  ];
+  if (filters.category) {
+    conditions.push(eq(publicFaq.category, filters.category));
+  }
+  if (filters.program) {
+    conditions.push(
+      or(
+        eq(publicFaq.program, filters.program),
+        sql`${publicFaq.program} IS NULL`,
+      )!,
+    );
+  }
+  if (filters.jurisdictionCode) {
+    conditions.push(
+      or(
+        eq(publicFaq.jurisdictionCode, filters.jurisdictionCode),
+        sql`${publicFaq.jurisdictionCode} IS NULL`,
+      )!,
+    );
+  }
+  if (filters.q) {
+    const pattern = `%${filters.q}%`;
+    conditions.push(
+      or(ilike(publicFaq.question, pattern), ilike(publicFaq.answer, pattern))!,
+    );
+  }
+  return db
+    .select({
+      id: publicFaq.id,
+      category: publicFaq.category,
+      question: publicFaq.question,
+      answer: publicFaq.answer,
+      relatedQuestions: publicFaq.relatedQuestions,
+      program: publicFaq.program,
+    })
+    .from(publicFaq)
+    .where(and(...conditions))
+    .orderBy(publicFaq.sortOrder)
+    .limit(20);
+}

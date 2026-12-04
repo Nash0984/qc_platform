@@ -1,0 +1,797 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { after, mock, test } from 'node:test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import net from 'node:net';
+import express from 'express';
+import pg from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { users } from '../../shared/models/auth';
+import { auditLogs } from '../../compliance/audit/auditLog.schema';
+
+// startup-boundary-suite: disposable-postgresql
+const TEST_DATABASE_URL = process.env.JAWN_INITIAL_ADMIN_TEST_DATABASE_URL;
+const REQUIRE_POSTGRES_PREREQUISITE =
+  process.env.JAWN_INITIAL_ADMIN_TEST_REQUIRE_PREREQUISITE === 'true';
+const schemaName = `jawn_initial_admin_${process.pid}_${Date.now()}`;
+const databaseOptions = `-c search_path=${schemaName},public`;
+
+type LocalCluster = {
+  root: string;
+  dataDirectory: string;
+  socketDirectory: string;
+  port: number;
+  pgCtl: string;
+};
+
+let localCluster: LocalCluster | undefined;
+let adminPool: pg.Pool | undefined;
+let pool: pg.Pool | undefined;
+let database: ReturnType<typeof drizzle> | undefined;
+let authService: typeof import('./auth.service').authService | undefined;
+let authRouter:
+  typeof import('../../api/routes/auth.routes').default | undefined;
+let configuredToken = 'integration-setup-token';
+let legacyBootstrapEnabled = true;
+let skipReason: string | undefined;
+
+function postgresBinary(name: string): string | undefined {
+  try {
+    return (
+      execFileSync('sh', ['-c', `command -v ${name}`], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim() || undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+async function findAvailablePort(): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (!address || typeof address === 'string') {
+        server.close();
+        reject(new Error('Could not determine a disposable PostgreSQL port.'));
+        return;
+      }
+      server.close((error) => (error ? reject(error) : resolve(address.port)));
+    });
+  });
+}
+
+function run(
+  command: string,
+  args: readonly string[],
+  options?: { cwd?: string },
+) {
+  return execFileSync(command, [...args], {
+    cwd: options?.cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+async function startLocalCluster(): Promise<{
+  connectionString: string;
+  cluster: LocalCluster;
+}> {
+  const initdb = postgresBinary('initdb');
+  const pgCtl = postgresBinary('pg_ctl');
+  if (!initdb || !pgCtl) {
+    throw new Error(
+      'PostgreSQL prerequisite unavailable: initdb and pg_ctl must be on PATH, or set JAWN_INITIAL_ADMIN_TEST_DATABASE_URL to a disposable PostgreSQL database.',
+    );
+  }
+
+  const root = mkdtempSync(join(tmpdir(), 'jawn-initial-admin-'));
+  const dataDirectory = join(root, 'data');
+  const socketDirectory = join(root, 'socket');
+  mkdirSync(socketDirectory);
+  const port = await findAvailablePort();
+  const cluster = { root, dataDirectory, socketDirectory, port, pgCtl };
+
+  run(initdb, ['-D', dataDirectory, '-A', 'trust', '--no-locale']);
+  run(pgCtl, [
+    '-D',
+    dataDirectory,
+    '-o',
+    `-k ${socketDirectory} -p ${port}`,
+    '-l',
+    join(root, 'postgres.log'),
+    '-w',
+    'start',
+  ]);
+  localCluster = cluster;
+
+  return {
+    cluster,
+    connectionString: `postgresql://${process.env.USER ?? 'runner'}@127.0.0.1:${port}/postgres`,
+  };
+}
+
+const userTableSql = `
+  CREATE TABLE "${schemaName}"."users" (
+    "id" varchar PRIMARY KEY DEFAULT md5(random()::text || clock_timestamp()::text) NOT NULL,
+    "username" text NOT NULL,
+    "password" text DEFAULT '' NOT NULL,
+    "email" text,
+    "full_name" text,
+    "first_name" varchar,
+    "last_name" varchar,
+    "profile_image_url" varchar,
+    "phone" text,
+    "role" text DEFAULT 'applicant' NOT NULL,
+    "is_active" boolean DEFAULT true NOT NULL,
+    "tenant_id" varchar,
+    "county_id" varchar,
+    "created_at" timestamp DEFAULT now() NOT NULL,
+    "updated_at" timestamp DEFAULT now() NOT NULL,
+    "last_login" timestamp,
+    "failed_login_attempts" text,
+    "locked_until" timestamp,
+    "password_changed_at" timestamp,
+    "mfa_enabled" boolean DEFAULT false NOT NULL,
+    "mfa_secret" text,
+    "mfa_backup_codes" jsonb,
+    "mfa_enrolled_at" timestamp,
+    "mfa_method" text,
+    "global_mpi_id" varchar(36),
+    "deleted_at" timestamp,
+    "office_code" varchar(50),
+    "preferences" jsonb,
+    "dhs_employee_id" text,
+    "office_location" text,
+    "taxslayer_role" text,
+    "vita_certification_level" varchar(50),
+    "vita_certification_expiry" timestamp,
+    "vita_certification_date" timestamp,
+    "vita_certification_number" varchar(100),
+    "navigator_certification_expiry" timestamp,
+    "retention_category" text,
+    "retention_until" timestamp,
+    "retention_expires_at" timestamp,
+    "user_type" varchar(50) DEFAULT 'standard' NOT NULL,
+    "scheduled_for_deletion" boolean DEFAULT false NOT NULL,
+    "deletion_approved_by" varchar,
+    "deletion_approved_at" timestamp,
+    "legal_hold" boolean DEFAULT false,
+    "filed_at" timestamp,
+    "submitted_at" timestamp,
+    "service_date" timestamp,
+    "password_reset_token" text,
+    "password_reset_expiry" timestamp,
+    "qc_certified" boolean DEFAULT false NOT NULL,
+    "eligibility_certified" boolean DEFAULT false NOT NULL,
+    "primary_language_code" varchar(10),
+    "lep_status" text,
+    "interpretation_needed" boolean,
+    "translation_needed" boolean,
+    "preferred_contact_channel" text,
+    "language_source" text
+  );
+  CREATE UNIQUE INDEX "users_username_unique"
+    ON "${schemaName}"."users" ("username");
+`;
+
+const auditLogTableSql = `
+  CREATE TABLE "${schemaName}"."audit_logs" (
+    "id" varchar PRIMARY KEY,
+    "user_id" varchar,
+    "username" text,
+    "user_role" text,
+    "action" text NOT NULL,
+    "resource" text NOT NULL,
+    "resource_id" varchar,
+    "details" jsonb,
+    "changes_before" jsonb,
+    "changes_after" jsonb,
+    "ip_address" text,
+    "user_agent" text,
+    "session_id" text,
+    "request_id" text,
+    "sensitive_data_accessed" boolean,
+    "pii_fields" text[],
+    "success" boolean NOT NULL DEFAULT true,
+    "error_message" text,
+    "county_id" varchar,
+    "state_tenant_id" varchar,
+    "created_at" timestamp NOT NULL DEFAULT now(),
+    "updated_at" timestamp DEFAULT now(),
+    "retention_category" text,
+    "retention_until" timestamp,
+    "scheduled_for_deletion" boolean NOT NULL DEFAULT false,
+    "deletion_approved_by" varchar,
+    "deletion_approved_at" timestamp,
+    "sequence_number" serial,
+    "previous_hash" text,
+    "entry_hash" text NOT NULL DEFAULT '',
+    "hash_source" varchar(16),
+    "office_id" varchar,
+    "deletion_scheduled_date" date,
+    "retention_expires_at" timestamp,
+    "legal_hold" boolean DEFAULT false,
+    "filed_at" timestamp,
+    "submitted_at" timestamp,
+    "service_date" timestamp,
+    "deleted_at" timestamp
+  );
+`;
+async function setupDatabase(): Promise<void> {
+  let connectionString = TEST_DATABASE_URL;
+  if (!connectionString) {
+    const local = await startLocalCluster();
+    connectionString = local.connectionString;
+  }
+
+  adminPool = new pg.Pool({ connectionString });
+  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
+  await adminPool.query(userTableSql);
+  await adminPool.query(auditLogTableSql);
+
+  pool = new pg.Pool({
+    connectionString,
+    options: databaseOptions,
+    max: 4,
+  });
+  database = drizzle(pool, { schema: { users } });
+
+  mock.module('../../api/db', {
+    namedExports: {
+      db: database,
+      connectionString,
+      getTenantDb: () => database,
+      tenantContextStore: { getStore: () => undefined },
+      pool: { totalCount: 0, idleCount: 0, waitingCount: 0 },
+      sessionPool: { totalCount: 0, idleCount: 0, waitingCount: 0 },
+      checkPoolHealth: () => ({
+        totalCount: 0,
+        idleCount: 0,
+        waitingCount: 0,
+        maxConnections: 4,
+        poolUtilizationPct: 0,
+        isHealthy: true,
+      }),
+      getConnectionBudget: () => ({
+        primary: { max: 4, total: 0, idle: 0, active: 0, waiting: 0 },
+        session: { max: 3, total: 0, idle: 0, active: 0, waiting: 0 },
+        processMax: 7,
+        processActive: 0,
+        processWaiting: 0,
+        failedConnections: 0,
+      }),
+      getDbMetrics: () => ({
+        totalQueries: 0,
+        slowQueries: 0,
+        errorCount: 0,
+        totalDurationMs: 0,
+        resetAt: 0,
+        avgDurationMs: 0,
+        p95DurationMs: 0,
+        queriesPerSecond: 0,
+        uptimeSeconds: 0,
+      }),
+      queryWithRetry: async <T>(operation: () => Promise<T>) => operation(),
+      verifyConnection: async () => true,
+    },
+  });
+  mock.module('../../users/management/organization.service', {
+    namedExports: { organizationService: {} },
+  });
+  mock.module('../../api/shared/logger.service', {
+    namedExports: {
+      createLogger: () => ({ warn: () => {}, error: () => {}, info: () => {} }),
+      logger: { warn: () => {}, error: () => {}, info: () => {} },
+    },
+  });
+  mock.module('../../api/middleware/turnstile', {
+    namedExports: {
+      requireVerifiedTurnstile:
+        (_action: string) =>
+        (_req: unknown, _res: unknown, next: () => void) =>
+          next(),
+    },
+  });
+  mock.module('../../api/middleware/auth', {
+    namedExports: {
+      requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
+      requireIdentitySession: (_req: unknown, _res: unknown, next: () => void) =>
+        next(),
+      requireRecentMfa:
+        () => (_req: unknown, _res: unknown, next: () => void) =>
+          next(),
+    },
+  });
+  mock.module('../../users/auth/webauthn.service', {
+    namedExports: {
+      webAuthnService: {},
+      WebAuthnChallengeError: class WebAuthnChallengeError extends Error {},
+    },
+  });
+  mock.module('../../api/utils/safeErrorMessage', {
+    namedExports: {
+      safeError: (error: unknown) => String(error),
+      asLogError: (error: unknown) =>
+        error instanceof Error
+          ? error
+          : new Error(`Non-Error value thrown (${typeof error})`),
+    },
+  });
+  mock.module('../../api/utils/typeUtils', {
+    namedExports: {
+      asRecord: (value: unknown) => value as Record<string, unknown>,
+      asType: (value: unknown) => value,
+    },
+  });
+  mock.module('../../api/infrastructure/envConfig.service', {
+    namedExports: {
+      getEnv: () => ({
+        JAWN_API_INITIAL_ADMIN_SETUP_TOKEN: configuredToken,
+        JAWN_API_ALLOW_LEGACY_INITIAL_ADMIN_BOOTSTRAP: legacyBootstrapEnabled
+          ? 'true'
+          : undefined,
+        AUDIT_HMAC_KEY: 'disposable-initial-admin-audit-key',
+      }),
+    },
+  });
+  mock.module('../../api/middleware/enhancedRateLimiting', {
+    namedExports: {
+      credentialRevokeLimiter: (
+        _req: unknown,
+        _res: unknown,
+        next: () => void,
+      ) => next(),
+      passwordResetIpRateLimiter: (
+        _req: unknown,
+        _res: unknown,
+        next: () => void,
+      ) => next(),
+      passwordResetEmailRateLimiter: (
+        _req: unknown,
+        _res: unknown,
+        next: () => void,
+      ) => next(),
+    },
+  });
+  mock.module('../../api/config/timeouts', {
+    namedExports: { TIMEOUTS: { SESSION_ABSOLUTE_MAX_AGE_MS: 1_000 } },
+  });
+  mock.module('../../shared/schema', {
+    namedExports: {
+      webauthnCredentials: {},
+      users,
+      households: {},
+      jawnQcAssignments: {},
+      jawnQcIdentityLifecycleAudit: {},
+    },
+  });
+  ({ authService } = await import('./auth.service'));
+  ({ default: authRouter } = await import('../../api/routes/auth.routes'));
+}
+
+try {
+  await setupDatabase();
+} catch (error) {
+  skipReason = `Disposable PostgreSQL prerequisite unavailable; first-administrator integration proof skipped (${error instanceof Error ? error.message : String(error)}).`;
+}
+
+if (skipReason && REQUIRE_POSTGRES_PREREQUISITE) {
+  throw new Error(
+    `${skipReason} CI requires the disposable PostgreSQL prerequisite; release validation cannot skip this proof.`,
+  );
+}
+
+function validInput(suffix: string) {
+  return {
+    username: `postgres-first-admin-${suffix}`,
+    email: `Postgres.First.Admin+${suffix}@example.test`,
+    password: `Long!PostgresFirstAdmin${suffix}9`,
+    firstName: 'Postgres',
+    lastName: 'Administrator',
+  };
+}
+
+async function requestInitialAdmin(
+  input: unknown,
+  token: string,
+): Promise<Response> {
+  assert(authRouter);
+  const app = express();
+  app.use(express.json());
+  app.use('/api/auth', authRouter);
+  const server = app.listen(0);
+  try {
+    const address = server.address();
+    assert(address && typeof address === 'object');
+    return await fetch(
+      `http://127.0.0.1:${address.port}/api/auth/initial-admin`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-jawn-initial-admin-token': token,
+        },
+        body: JSON.stringify(input),
+      },
+    );
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+async function requestInitialAdminStatus(): Promise<Response> {
+  assert(authRouter);
+  const app = express();
+  app.use(express.json());
+  app.use('/api/auth', authRouter);
+  const server = app.listen(0);
+  try {
+    const address = server.address();
+    assert(address && typeof address === 'object');
+    return await fetch(
+      `http://127.0.0.1:${address.port}/api/auth/initial-admin/status`,
+    );
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+test(
+  'the retired first-user path refuses requests unless explicitly enabled',
+  { skip: skipReason ?? false },
+  async () => {
+    assert(pool);
+    legacyBootstrapEnabled = false;
+    try {
+      const response = await requestInitialAdmin(
+        validInput('disabled'),
+        configuredToken,
+      );
+      assert.equal(response.status, 410);
+      assert.equal((await response.json()).success, false);
+      const status = await requestInitialAdminStatus();
+      assert.equal(status.status, 410);
+      assert.equal((await status.json()).available, false);
+      const result = await pool.query(
+        `SELECT count(*) AS count FROM "${schemaName}"."users"`,
+      );
+      assert.equal(Number(result.rows[0]?.count), 0);
+    } finally {
+      legacyBootstrapEnabled = true;
+    }
+  },
+);
+
+test(
+  'parallel first-administrator requests create one PostgreSQL identity and transaction cleanup leaves none',
+  { skip: skipReason ?? false },
+  async () => {
+    assert(database);
+    assert(authService);
+    assert(pool);
+
+    const results = await Promise.all([
+      authService.bootstrapInitialSecurityAdmin(validInput('a')),
+      authService.bootstrapInitialSecurityAdmin(validInput('b')),
+    ]);
+
+    assert.equal(results.filter((result) => result.success).length, 1);
+    assert.equal(
+      results.filter(
+        (result) =>
+          result.error === 'Initial administrator setup is already closed',
+      ).length,
+      1,
+    );
+
+    const createdRows = await pool.query<{
+      username: string;
+      role: string;
+      tenant_id: string | null;
+      is_active: boolean;
+      password: string;
+      password_changed_at: Date | null;
+      mfa_enabled: boolean;
+      user_type: string;
+    }>(
+      `SELECT username, role, tenant_id, is_active, password, password_changed_at, mfa_enabled, user_type
+         FROM "${schemaName}"."users"`,
+    );
+    assert.equal(createdRows.rowCount, 1);
+    const createdRow = createdRows.rows[0];
+
+    const availableBeforeBootstrap = await requestInitialAdminStatus();
+    assert(createdRow);
+    assert.equal(createdRow.role, 'applicant');
+    assert.equal(createdRow.tenant_id, null);
+    assert.equal(createdRow.is_active, true);
+    assert.notEqual(createdRow.password, validInput('a').password);
+    assert.notEqual(createdRow.password, '');
+    assert(createdRow.password_changed_at);
+    assert.equal(createdRow.mfa_enabled, false);
+    assert.equal(createdRow.user_type, 'standard');
+
+    await assert.rejects(
+      database.transaction(async (transaction) => {
+        await transaction.delete(users);
+        throw new Error('rollback fixture transaction');
+      }),
+      /rollback fixture transaction/,
+    );
+    assert.equal(
+      Number(
+        (
+          await pool.query(
+            `SELECT count(*) AS count FROM "${schemaName}"."users"`,
+          )
+        ).rows[0]?.count,
+      ),
+      1,
+      'a failed Drizzle transaction must restore the administrator row',
+    );
+
+    await database.transaction(async (transaction) => {
+      await transaction.delete(users);
+    });
+    assert.equal(
+      Number(
+        (
+          await pool.query(
+            `SELECT count(*) AS count FROM "${schemaName}"."users"`,
+          )
+        ).rows[0]?.count,
+      ),
+      0,
+      'the transaction-isolated cleanup must leave no identity behind',
+    );
+  },
+);
+
+test(
+  'the initial-administrator route rejects an invalid token and serializes parallel PostgreSQL requests',
+  { skip: skipReason ?? false },
+  async () => {
+    assert(pool);
+
+    configuredToken = 'integration-setup-token';
+    const malformed = await requestInitialAdmin(
+      { ...validInput('malformed'), firstName: '' },
+      configuredToken,
+    );
+    assert.equal(malformed.status, 400);
+    assert.deepEqual(await malformed.json(), {
+      ok: false,
+      error: 'Validation failed',
+      code: 'VALIDATION_ERROR',
+      details: [
+        {
+          field: 'firstName',
+          message: 'String must contain at least 1 character(s)',
+        },
+      ],
+    });
+    assert.equal(
+      Number(
+        (
+          await pool.query(
+            `SELECT count(*) AS count FROM "${schemaName}"."users"`,
+          )
+        ).rows[0]?.count,
+      ),
+      0,
+      'a malformed administrator request must not create an identity',
+    );
+
+    const rejected = await requestInitialAdmin(
+      validInput('rejected'),
+      'wrong-token',
+    );
+    assert.equal(rejected.status, 404);
+    assert.deepEqual(await rejected.json(), {
+      success: false,
+      error: 'Initial access is unavailable',
+    });
+    assert.equal(
+      Number(
+        (
+          await pool.query(
+            `SELECT count(*) AS count FROM "${schemaName}"."users"`,
+          )
+        ).rows[0]?.count,
+      ),
+      0,
+      'a rejected setup token must not create an identity',
+    );
+
+    const responses = await Promise.all([
+      requestInitialAdmin(validInput('route-a'), configuredToken),
+      requestInitialAdmin(validInput('route-b'), configuredToken),
+    ]);
+    const responseBodies = await Promise.all(
+      responses.map((response) => response.json()),
+    );
+
+    assert.equal(
+      responses.filter((response) => response.status === 201).length,
+      1,
+    );
+    assert.equal(
+      responses.filter((response) => response.status === 409).length,
+      1,
+    );
+    const successBody = responseBodies.find((body) => body.success === true);
+    const closedBody = responseBodies.find(
+      (body) => body.error === 'Initial administrator setup is already closed',
+    );
+    assert(successBody);
+    assert.equal(successBody.mfaRequired, true);
+    assert.equal(successBody.user.role, 'applicant');
+    assert(closedBody);
+
+    const auditRows = await pool.query<{
+      user_id: string | null;
+      action: string;
+      resource: string;
+      resource_id: string | null;
+      details: { role?: string } | null;
+      created_at: string;
+      entry_hash: string;
+    }>(
+      `SELECT user_id, action, resource, resource_id, details,
+              to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
+              entry_hash
+         FROM "${schemaName}"."audit_logs"
+        WHERE action = 'AUTH_INITIAL_ADMIN_BOOTSTRAP'`,
+    );
+    assert.equal(
+      auditRows.rowCount,
+      1,
+      'the successful first-access request must leave exactly one audit event',
+    );
+    const auditRow = auditRows.rows[0];
+    assert(auditRow);
+    assert.equal(auditRow.user_id, String(successBody.user.id));
+    assert.equal(auditRow.action, 'AUTH_INITIAL_ADMIN_BOOTSTRAP');
+    assert.equal(auditRow.resource, 'user_account');
+    assert.equal(auditRow.resource_id, String(successBody.user.id));
+    assert.deepEqual(auditRow.details, {
+      role: 'applicant',
+      authorityGranted: false,
+    });
+    const { computeAuditHmac } =
+      await import('../../compliance/audit/auditLog.service');
+    assert.equal(
+      auditRow.entry_hash,
+      computeAuditHmac(
+        auditRow.user_id,
+        auditRow.action,
+        auditRow.resource,
+        auditRow.resource_id,
+        auditRow.created_at,
+      ),
+      'the first-access audit event must carry a valid integrity hash',
+    );
+
+    const unavailableAfterBootstrap = await requestInitialAdminStatus();
+    const createdRows = await pool.query<{
+      username: string;
+      role: string;
+      tenant_id: string | null;
+      is_active: boolean;
+      password: string;
+    }>(
+      `SELECT username, role, tenant_id, is_active, password
+         FROM "${schemaName}"."users"`,
+    );
+    assert.equal(createdRows.rowCount, 1);
+    assert.equal(
+      createdRows.rows[0]?.username.startsWith('postgres-first-admin-route-'),
+      true,
+    );
+    assert.equal(createdRows.rows[0]?.role, 'applicant');
+    assert.equal(createdRows.rows[0]?.tenant_id, null);
+    assert.equal(createdRows.rows[0]?.is_active, true);
+    assert(createdRows.rows[0]?.password);
+
+    await database?.transaction(async (transaction) => {
+      await transaction.delete(auditLogs);
+      await transaction.delete(users);
+    });
+    assert.equal(
+      Number(
+        (
+          await pool.query(
+            `SELECT count(*) AS count FROM "${schemaName}"."users"`,
+          )
+        ).rows[0]?.count,
+      ),
+      0,
+      'route proof cleanup must leave no identity behind',
+    );
+    assert.equal(
+      Number(
+        (
+          await pool.query(
+            `SELECT count(*) AS count FROM "${schemaName}"."audit_logs"`,
+          )
+        ).rows[0]?.count,
+      ),
+      0,
+      'route proof cleanup must leave no audit evidence behind',
+    );
+  },
+);
+
+test(
+  'the initial-administrator route does not report success when audit persistence fails',
+  { skip: skipReason ?? false },
+  async () => {
+    assert(adminPool);
+    assert(database);
+    assert(pool);
+
+    await adminPool.query(`DROP TABLE "${schemaName}"."audit_logs"`);
+    try {
+      const response = await requestInitialAdmin(
+        validInput('audit-failure'),
+        configuredToken,
+      );
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), {
+        success: false,
+        error:
+          'Initial administrator setup could not be completed because audit evidence could not be saved',
+      });
+      assert.equal(
+        Number(
+          (
+            await pool.query(
+              `SELECT count(*) AS count FROM "${schemaName}"."users"`,
+            )
+          ).rows[0]?.count,
+        ),
+        1,
+        'the identity transaction succeeds before the required audit write',
+      );
+    } finally {
+      await database.transaction(async (transaction) => {
+        await transaction.delete(users);
+      });
+      await adminPool.query(auditLogTableSql);
+    }
+  },
+);
+
+after(async () => {
+  await pool?.end();
+  if (adminPool) {
+    try {
+      await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+    } catch {
+      // The prerequisite may be unavailable before the admin connection opens.
+    } finally {
+      await adminPool.end();
+    }
+  }
+  if (localCluster) {
+    try {
+      run(localCluster.pgCtl, [
+        '-D',
+        localCluster.dataDirectory,
+        '-m',
+        'immediate',
+        '-w',
+        'stop',
+      ]);
+    } finally {
+      rmSync(localCluster.root, { recursive: true, force: true });
+    }
+  }
+  mock.restoreAll();
+});

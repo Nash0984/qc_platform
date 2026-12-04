@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {calculateMonthlyUnearnedIncomeCents} from './incomeFacts';
+
+test('calculates unearned income without clamping a valid breakdown', () => {
+  assert.equal(
+    calculateMonthlyUnearnedIncomeCents(125000, 75000, 'MD', '2026-10-22'),
+    50000,
+  );
+});
+
+test('requires manual review when earned income exceeds gross income', () => {
+  assert.throws(
+    () =>
+      calculateMonthlyUnearnedIncomeCents(
+        75000,
+        125000,
+        'MD',
+        '2026-10-22',
+      ),
+    ManualReviewRequiredError,
+  );
+});

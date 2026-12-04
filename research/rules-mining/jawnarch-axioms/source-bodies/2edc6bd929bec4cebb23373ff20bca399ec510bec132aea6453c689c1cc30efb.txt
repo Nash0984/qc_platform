@@ -1,0 +1,458 @@
+// @control(HIPAA/164.312-a-2-iv): Encrypts individual PII fields at column level per HIPAA encryption-at-rest requirements
+/**
+ * PII Field Encryption — Column-Level Helpers
+ *
+ * Provides AES-256-GCM field encryption and HMAC blind-index helpers for
+ * sensitive PII columns in household_members:
+ *   - hmacBlindIndex(): deterministic HMAC-SHA256 token for equality search
+ *   - encryptDOB() / decryptDOB(): transparent encrypt/decrypt for date-of-birth
+ *   - encryptIncomeAmount() / decryptIncomeAmount(): encrypt integer income (cents)
+ *
+ * KEY MANAGEMENT:
+ *   Encryption delegates to kmsService.platformEncryptField() / platformDecryptField()
+ *   (kms.service.ts), which is the canonical JAWN KMS primitive:
+ *     • Uses KMS_MASTER_KEY (64-hex-char, 32-byte AES-256-GCM) — lowest tier of the
+ *       3-tier MK→KEK→DEK hierarchy; no tenant context required at the call site.
+ *     • kmsService.encryptField(plaintext, tenantId) adds per-tenant KEK isolation —
+ *       use that path when a tenant ID is available at the call site.
+ *   The blind-index key is derived from ENCRYPTION_KEY with domain separation so
+ *   a compromise of the blind-index key never exposes the field ciphertext.
+ *
+ * WRITE PATTERN (new inserts):
+ *   - SSN last-4: stored AES-256-GCM encrypted; HMAC blind index written alongside.
+ *   - DOB / income: encrypted companion column is the source of truth; plaintext
+ *     column is written as NULL on all new inserts (not kept in parallel).
+ *
+ * READ PATTERN:
+ *   - Prefer the _encrypted companion column; fall back to the plaintext column
+ *     only for rows written before this migration (un-backfilled rows).
+ *   - Encrypted blobs and blind-index tokens are never exposed to API consumers.
+ *
+ * DROP PLAN:
+ *   - Run scripts/encrypt-pii-columns.ts to backfill existing rows.
+ *   - After verification, drop the plaintext columns (follow-up task #277).
+ *
+ * Compliance:
+ *   IRS Publication 1075 §9.3.16.6 — FTI must be encrypted at rest
+ *   HIPAA 45 CFR §164.312(a)(2)(iv) — PHI encryption at rest
+ *   CMS MARS-E 2.2 SC-28 — Protection of Information at Rest
+ *   OWASP ASVS 4.0 §8.3.4 — Blind indexes for searchable encrypted fields
+ */
+
+import { createHmac } from 'node:crypto';
+import { kmsService } from '../../api/infrastructure/kms.service';
+import { encryptionService } from './encryption.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { castTo } from './../../api/utils/castTo.ts';
+
+const logger = createLogger('piiFieldEncryption');
+
+const BLIND_INDEX_DOMAIN = 'jawn:pii:blind-index:v1:';
+const DOB_BLIND_INDEX_DOMAIN = 'jawn:pii:dob-blind-index:v1:';
+const VITA_SSN_BLIND_INDEX_DOMAIN = 'jawn:pii:vita-ssn-blind-index:v2:';
+
+/**
+ * Derive a stable HMAC key from ENCRYPTION_KEY with domain separation.
+ * The blind-index key is intentionally different from the encryption key so
+ * that a compromise of one does not compromise the other.
+ */
+function getBlindIndexKey(): Buffer {
+  const env = castTo<Record<string, string | undefined>>(getEnv());
+  const keyHex = env['ENCRYPTION_KEY'];
+  if (!keyHex) {
+    throw new Error(
+      'FATAL: ENCRYPTION_KEY is required for PII blind-index derivation',
+    );
+  }
+  const masterKey = Buffer.from(keyHex, 'hex');
+  const hmac = createHmac('sha256', masterKey);
+  hmac.update(BLIND_INDEX_DOMAIN);
+  return hmac.digest();
+}
+
+/**
+ * HMAC-SHA256 blind index for deterministic equality lookups on encrypted fields.
+ * Returns a 64-character hex string suitable for a database TEXT index.
+ *
+ * Values are normalized (lowercase, trimmed) before hashing to ensure
+ * consistent lookups regardless of original casing.
+ *
+ * OWASP ASVS 4.0 §8.3.4: blind indexes enable server-side equality comparison
+ * without revealing the plaintext value in the database.
+ */
+export function hmacBlindIndex(value: string): string {
+  if (!value) return '';
+  const key = getBlindIndexKey();
+  const hmac = createHmac('sha256', key);
+  hmac.update(value.toLowerCase().trim());
+  return hmac.digest('hex');
+}
+
+/**
+ * Compute the VITA taxpayer identity blind index.
+ *
+ * SSNs have too little entropy for an unkeyed digest to be a security
+ * boundary. This value is intentionally versioned and tenant-scoped so the
+ * database value cannot be used as a portable SSN dictionary.
+ *
+ * The raw SSN must reach this function only on the server over an authenticated
+ * TLS request. It must never be calculated in browser code or placed in a URL.
+ */
+export function hmacVitaSsnBlindIndex(
+  ssn: string,
+  tenantId: string | null | undefined,
+): string {
+  const normalized = ssn.replace(/\D/g, '');
+  if (!/^\d{9}$/.test(normalized)) {
+    throw new Error('VITA SSN must contain exactly 9 digits');
+  }
+
+  const key = getBlindIndexKey();
+  const hmac = createHmac('sha256', key);
+  hmac.update(VITA_SSN_BLIND_INDEX_DOMAIN);
+  hmac.update(tenantId ?? 'federal');
+  hmac.update(':');
+  hmac.update(normalized);
+  return `v2:${hmac.digest('hex')}`;
+}
+
+/**
+ * Derive a stable HMAC key for DOB blind indexes from ENCRYPTION_KEY with DOB-specific
+ * domain separation. Kept separate from getBlindIndexKey() so that a compromise of the
+ * DOB blind-index key never exposes SSN blind-index tokens (and vice versa).
+ */
+function getDobBlindIndexKey(): Buffer {
+  const env = castTo<Record<string, string | undefined>>(getEnv());
+  const keyHex = env['ENCRYPTION_KEY'];
+  if (!keyHex) {
+    throw new Error(
+      'FATAL: ENCRYPTION_KEY is required for DOB blind-index derivation',
+    );
+  }
+  const masterKey = Buffer.from(keyHex, 'hex');
+  const hmac = createHmac('sha256', masterKey);
+  hmac.update(DOB_BLIND_INDEX_DOMAIN);
+  return hmac.digest();
+}
+
+/**
+ * HMAC-SHA256 blind index for date-of-birth equality lookups without exposing
+ * the plaintext date. Uses a dedicated key derived from ENCRYPTION_KEY with
+ * DOB-specific domain separation ("jawn:pii:dob-blind-index:v1:") so it is
+ * completely independent from the SSN blind-index key.
+ *
+ * Input is normalized to ISO 8601 (YYYY-MM-DD) before hashing.
+ * Returns a 64-character hex string suitable for a database TEXT index.
+ *
+ * OWASP ASVS 4.0 §8.3.4: deterministic blind index enabling server-side
+ * DOB equality lookups without storing or querying the plaintext value.
+ */
+export function computeDobBlindIndex(dob: string | null | undefined): string {
+  if (!dob) return '';
+  const key = getDobBlindIndexKey();
+  const normalized = dob.trim();
+  const hmac = createHmac('sha256', key);
+  hmac.update(normalized);
+  return hmac.digest('hex');
+}
+
+/**
+ * Encrypt a string using kmsService.platformEncryptField() (AES-256-GCM, KMS_MASTER_KEY).
+ * This is the lowest tier of the 3-tier KMS hierarchy: MK-direct, no tenant KEK.
+ * Returns a base64-encoded blob: iv[12] || authTag[16] || ciphertext.
+ */
+function encryptField(plaintext: string): string {
+  return kmsService.platformEncryptField(plaintext);
+}
+
+/**
+ * Decrypt a blob produced by encryptField() / kmsService.platformEncryptField().
+ * Returns null on empty/null input.
+ * Falls back gracefully on decryption failure (e.g., rows written with a prior key)
+ * to prevent a bad row from blocking the entire read path.
+ */
+function decryptField(ciphertext: string | null | undefined): string | null {
+  if (!ciphertext) return null;
+  try {
+    return kmsService.platformDecryptField(ciphertext);
+  } catch {
+    // Row was encrypted with a different key or format — return null so callers
+    // can fall back to the legacy plaintext column (un-backfilled rows).
+    return null;
+  }
+}
+
+/**
+ * Encrypt a date-of-birth string (ISO 8601: YYYY-MM-DD) for storage in a companion column.
+ * Returns a JSON-encoded AES-256-GCM ciphertext string.
+ * Returns null on empty/null input.
+ */
+export function encryptDOB(dob: string | null | undefined): string | null {
+  if (!dob) return null;
+  return encryptField(dob);
+}
+
+/**
+ * Decrypt an encrypted date-of-birth value back to ISO 8601 string (YYYY-MM-DD).
+ * Returns null on empty/null input.
+ * Falls back to the raw string for un-backfilled rows (no recognized envelope).
+ */
+export function decryptDOB(
+  ciphertext: string | null | undefined,
+): string | null {
+  return decryptField(ciphertext);
+}
+
+/**
+ * Encrypt an income amount (in cents, integer) for storage in a companion column.
+ * Serializes to decimal string before encrypting.
+ * Returns null on null/undefined input.
+ */
+export function encryptIncomeAmount(
+  cents: number | null | undefined,
+): string | null {
+  if (cents === null || cents === undefined) return null;
+  return encryptField(String(cents));
+}
+
+/**
+ * Decrypt an encrypted income amount back to an integer (cents).
+ * Returns null if the ciphertext is invalid or the decrypted value is non-numeric.
+ * Falls back to null rather than throwing — callers should use the plaintext column
+ * as a fallback for rows that have not yet been backfilled.
+ */
+export function decryptIncomeAmount(
+  ciphertext: string | null | undefined,
+): number | null {
+  if (!ciphertext || ciphertext === '') return null;
+  try {
+    const plaintext = decryptField(ciphertext);
+    if (!plaintext) return null;
+    const parsed = parseInt(plaintext, 10);
+    return isNaN(parsed) ? null : parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Encrypt an SSN last-4 string using kmsService.platformEncryptField() (AES-256-GCM).
+ *
+ * Aligns SSN encryption with the DOB/income KMS-backed path so all three sensitive
+ * PII fields in household_members share the same key-management tier.
+ * The HMAC blind index (hmacBlindIndex()) must always be written alongside so that
+ * equality lookups can proceed without decryption.
+ *
+ * Returns null on empty/null input.
+ */
+export function encryptSSNLastFour(
+  ssn: string | null | undefined,
+): string | null {
+  if (!ssn) return null;
+  return encryptField(ssn);
+}
+
+/**
+ * Decrypt an SSN last-4 value stored in household_members.ssn_last_four.
+ *
+ * Handles two on-disk formats transparently:
+ *   1. Legacy JSON envelope { ciphertext, iv, authTag } — written by the original
+ *      encryptPII() / encryption.service path before Task #261.
+ *   2. KMS base64 blob (iv[12] || authTag[16] || ciphertext) — written by
+ *      encryptSSNLastFour() / kmsService.platformEncryptField from Task #261 onward.
+ *
+ * Returns the 4-digit plaintext string, or null on decryption failure.
+ */
+export function decryptSSNLastFour(
+  ciphertext: string | null | undefined,
+): string | null {
+  if (!ciphertext) return null;
+  // Detect legacy JSON envelope (encryptPII format).
+  try {
+    const parsed = JSON.parse(ciphertext);
+    if (
+      parsed !== null &&
+      typeof parsed === 'object' &&
+      'ciphertext' in parsed &&
+      'iv' in parsed &&
+      'authTag' in parsed
+    ) {
+      return encryptionService.decrypt(parsed) ?? null;
+    }
+  } catch {
+    /* not JSON — fall through to KMS path */
+  }
+  // KMS base64 blob path.
+  return decryptField(ciphertext);
+}
+
+/**
+ * Resolve the effective date-of-birth and income amount for a household_members row.
+ *
+ * Prefers the AES-256-GCM encrypted companion column; falls back to the legacy
+ * plaintext column for rows written before the PII encryption migration (or rows
+ * that have not yet been backfilled by scripts/encrypt-pii-columns.ts).
+ *
+ * Use this in EVERY read path that consumes dateOfBirth or incomeAmount from
+ * household_members so that both new (encrypted-only) rows and legacy rows are
+ * transparent to callers.
+ */
+export function resolveHouseholdMemberPii(member: {
+  dateOfBirthEncrypted?: string | null;
+  incomeAmountEncrypted?: string | null;
+}): { dateOfBirth: string | null; incomeAmount: number | null } {
+  const dateOfBirth =
+    (member.dateOfBirthEncrypted
+      ? decryptDOB(member.dateOfBirthEncrypted)
+      : null) ?? null;
+  const incomeAmount =
+    (member.incomeAmountEncrypted
+      ? decryptIncomeAmount(member.incomeAmountEncrypted)
+      : null) ?? null;
+  return { dateOfBirth, incomeAmount };
+}
+
+/**
+ * Encrypt a full SSN string (e.g. "123-45-6789" or "123456789") for storage in a companion column.
+ * Uses kmsService.platformEncryptField() (AES-256-GCM, KMS_MASTER_KEY).
+ * The HMAC blind index (hmacBlindIndex()) must always be written alongside for equality lookups.
+ * Returns null on empty/null input.
+ *
+ * IRS Pub 1075 §9.3.16.6 — FTI must be encrypted at rest.
+ */
+export function encryptSSN(ssn: string | null | undefined): string | null {
+  if (!ssn) return null;
+  return encryptField(ssn);
+}
+
+/**
+ * Decrypt a full SSN value stored as a kmsService.platformEncryptField() base64 blob.
+ * Returns null on empty/null input or decryption failure.
+ * Falls back gracefully so un-backfilled rows never block the read path.
+ */
+export function decryptSSN(
+  ciphertext: string | null | undefined,
+): string | null {
+  return decryptField(ciphertext);
+}
+
+/**
+ * Extract a normalised SSN string from the jsonb envelope used by vita_intake_sessions
+ * and household_profiles. The jsonb column stores either:
+ *   • A plain string (rare, early rows)
+ *   • An object with a 'value', 'ssn', or 'number' key
+ * Returns null when no usable value can be extracted.
+ */
+export function extractSsnFromJsonb(raw: unknown): string | null {
+  if (!raw) return null;
+  if (typeof raw === 'string') return raw.trim() || null;
+  if (typeof raw === 'object' && raw !== null) {
+    const obj = raw as Record<string, unknown>;
+    const candidate =
+      obj['value'] ?? obj['ssn'] ?? obj['number'] ?? obj['ssnValue'];
+    if (typeof candidate === 'string') return candidate.trim() || null;
+  }
+  return null;
+}
+
+/**
+ * Resolve the effective taxpayer and spouse PII for a vita_intake_sessions row.
+ *
+ * Prefers the AES-256-GCM encrypted companion columns; falls back to the legacy
+ * plaintext jsonb columns for rows not yet backfilled by the PII backfill script.
+ *
+ * Use this in EVERY read path that returns SSN data from vita_intake_sessions so
+ * both new (encrypted-only) rows and legacy rows are transparent to callers.
+ * Encrypted blobs and blind-index tokens must never be forwarded to API consumers.
+ */
+function _resolveVitaSessionSsnPii(session: {
+  primarySsnEncrypted?: string | null;
+  primarySSN?: unknown;
+  spouseSsnEncrypted?: string | null;
+  spouseSSN?: unknown;
+}): { primarySsn: string | null; spouseSsn: string | null } {
+  const primarySsn =
+    (session.primarySsnEncrypted
+      ? decryptSSN(session.primarySsnEncrypted)
+      : null) ?? extractSsnFromJsonb(session.primarySSN);
+  const spouseSsn =
+    (session.spouseSsnEncrypted
+      ? decryptSSN(session.spouseSsnEncrypted)
+      : null) ?? extractSsnFromJsonb(session.spouseSSN);
+  return { primarySsn, spouseSsn };
+}
+
+/**
+ * Resolve the effective taxpayer and spouse PII for a household_profiles row.
+ *
+ * Reads exclusively from AES-256-GCM encrypted companion columns — the plaintext
+ * taxpayer_ssn, taxpayer_date_of_birth, spouse_ssn, and spouse_date_of_birth columns
+ * were dropped in task #4956 after backfill confirmation (IRS Pub 1075 / HIPAA §164.312).
+ *
+ * Use this in EVERY read path that consumes SSN or DOB from household_profiles.
+ * Encrypted blobs and blind-index tokens must never be forwarded to API consumers.
+ */
+export function resolveHouseholdProfilePii(profile: {
+  taxpayerSsnEncrypted?: string | null;
+  taxpayerDateOfBirthEncrypted?: string | null;
+  spouseSsnEncrypted?: string | null;
+  spouseDateOfBirthEncrypted?: string | null;
+}): {
+  taxpayerSsn: string | null;
+  taxpayerDateOfBirth: string | null;
+  spouseSsn: string | null;
+  spouseDateOfBirth: string | null;
+} {
+  const taxpayerSsn = profile.taxpayerSsnEncrypted
+    ? decryptSSN(profile.taxpayerSsnEncrypted)
+    : null;
+  const taxpayerDateOfBirth = profile.taxpayerDateOfBirthEncrypted
+    ? decryptDOB(profile.taxpayerDateOfBirthEncrypted)
+    : null;
+  const spouseSsn = profile.spouseSsnEncrypted
+    ? decryptSSN(profile.spouseSsnEncrypted)
+    : null;
+  const spouseDateOfBirth = profile.spouseDateOfBirthEncrypted
+    ? decryptDOB(profile.spouseDateOfBirthEncrypted)
+    : null;
+  return { taxpayerSsn, taxpayerDateOfBirth, spouseSsn, spouseDateOfBirth };
+}
+
+/**
+ * Check whether a stored SSN/DOB/income value is already encrypted.
+ * Handles two storage formats:
+ *   1. JSON envelope { ciphertext, iv, authTag } — used by encryptPII() for SSN last-4.
+ *   2. KMS base64 blob (iv[12] || authTag[16] || ciphertext) — used by kmsService for DOB/income.
+ * Useful in the backfill script to skip rows that have already been encrypted.
+ */
+export function isEncryptedField(value: string | null | undefined): boolean {
+  if (!value) return false;
+  // Format 1: legacy JSON envelope (encryptPII for SSN).
+  try {
+    const parsed = JSON.parse(value);
+    if (
+      parsed !== null &&
+      typeof parsed === 'object' &&
+      'ciphertext' in parsed &&
+      'iv' in parsed &&
+      'authTag' in parsed
+    ) {
+      return true;
+    }
+  } catch {
+    /* not JSON */
+  }
+  // Format 2: KMS base64 blob — iv(12) + authTag(16) + ciphertext, minimum 28 bytes.
+  // A valid base64 string of ≥40 chars decodes to ≥28 bytes.
+  const BASE64_RE = /^[A-Za-z0-9+/]+=*$/;
+  if (BASE64_RE.test(value) && value.length >= 40) {
+    try {
+      const decoded = Buffer.from(value, 'base64');
+      return decoded.length >= 28;
+    } catch {
+      /* not valid base64 */
+    }
+  }
+  return false;
+}

@@ -12,6 +12,7 @@
 import {fmtD, money} from '@/lib/api';
 import {jurisdictionName} from '@/lib/terms';
 import type {GoverningSource} from '../../../server/rules/governing';
+import type {RuleOrigin} from '../../../server/rules/provenance';
 
 export interface RuleRow {
   id: string;
@@ -32,6 +33,7 @@ export interface RuleRow {
 }
 /** One version of a rule as /api/rules/:id sends it. */
 export interface RuleVersion {
+  origin?: RuleOrigin;
   id: string;
   title: string;
   jurisdiction: string;

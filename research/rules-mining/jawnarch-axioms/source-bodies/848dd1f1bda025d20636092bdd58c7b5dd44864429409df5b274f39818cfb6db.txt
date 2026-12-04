@@ -1,0 +1,152 @@
+// @control(NIST-800-53/AC-4): Routes cases to correct state/locality; enforces jurisdictional data boundary in multi-tenant environments
+import { researchPatternsStorage } from '../../api/infrastructure/storage/researchPatterns.storage';
+import type { JurisdictionRoutingConfig, InsertJurisdictionRoutingConfig } from './schema/workflowPatterns.schema';
+import { JURISDICTION_DISPLAY_NAMES, JURISDICTION_SYSTEM_NAMES, type JurisdictionCode } from '../../shared/schema/enums';
+
+export interface RoutingResult {
+  office: JurisdictionRoutingConfig;
+  stateName: string;
+  stateSystem: string;
+  programsCovered: string[];
+  appointmentRequired: boolean;
+  walkInAvailable: boolean;
+  virtualAvailable: boolean;
+  languagesServed: string[];
+}
+
+class JurisdictionRoutingService {
+  async resolveOffice(
+    jurisdictionCode: string,
+    countyFips: string,
+    programType: string,
+  ): Promise<RoutingResult | null> {
+    const route = await researchPatternsStorage.resolveRouting(
+      jurisdictionCode,
+      countyFips,
+      programType,
+    );
+    if (!route) return null;
+
+    const allRoutes =
+      await researchPatternsStorage.listRoutingByState(jurisdictionCode);
+    const countyRoutes = allRoutes.filter((r) => r.countyFips === countyFips);
+    const programsCovered = [
+      ...new Set(countyRoutes.map((r) => r.programType)),
+    ];
+
+    return {
+      office: route,
+      stateName:
+        JURISDICTION_DISPLAY_NAMES[jurisdictionCode as JurisdictionCode] ||
+        jurisdictionCode,
+      stateSystem:
+        JURISDICTION_SYSTEM_NAMES[jurisdictionCode as JurisdictionCode] ||
+        'Unknown',
+      programsCovered,
+      appointmentRequired: route.appointmentRequired ?? false,
+      walkInAvailable: route.walkInAvailable ?? true,
+      virtualAvailable: route.virtualServicesAvailable ?? false,
+      languagesServed: Array.isArray(route.languagesServed)
+        ? (route.languagesServed as string[])
+        : ['en'],
+    };
+  }
+
+  async getCountyOffices(
+    jurisdictionCode: string,
+  ): Promise<JurisdictionRoutingConfig[]> {
+    return researchPatternsStorage.listRoutingByState(jurisdictionCode);
+  }
+
+  async createRouting(
+    data: InsertJurisdictionRoutingConfig,
+  ): Promise<JurisdictionRoutingConfig> {
+    return researchPatternsStorage.createRoutingConfig(data);
+  }
+
+  async updateRouting(
+    id: number,
+    changes: Partial<InsertJurisdictionRoutingConfig>,
+  ): Promise<JurisdictionRoutingConfig | null> {
+    return researchPatternsStorage.updateRoutingConfig(id, changes);
+  }
+
+  async deleteRouting(id: number): Promise<boolean> {
+    return researchPatternsStorage.deleteRoutingConfig(id);
+  }
+
+  async getRoutingStats(
+    jurisdictionCode?: string,
+  ): Promise<ReturnType<typeof researchPatternsStorage.getRoutingStats>> {
+    return researchPatternsStorage.getRoutingStats(jurisdictionCode);
+  }
+
+  async getCoverageMatrix(jurisdictionCode: string): Promise<{
+    counties: Array<{
+      countyFips: string;
+      countyName: string;
+      programs: string[];
+      hasGaps: boolean;
+    }>;
+    totalCounties: number;
+    fullCoverage: number;
+    partialCoverage: number;
+  }> {
+    const routes =
+      await researchPatternsStorage.listRoutingByState(jurisdictionCode);
+    const primaryPrograms = ['snap', 'medicaid', 'tanf', 'liheap'];
+    const countyMap = new Map<
+      string,
+      { name: string; programs: Set<string> }
+    >();
+
+    for (const route of routes) {
+      const fips = route.countyFips || '';
+      if (!countyMap.has(fips)) {
+        countyMap.set(fips, {
+          name: route.countyName || '',
+          programs: new Set(),
+        });
+      }
+      countyMap.get(fips)!.programs.add(route.programType);
+    }
+
+    const counties = Array.from(countyMap.entries()).map(([fips, data]) => ({
+      countyFips: fips,
+      countyName: data.name,
+      programs: Array.from(data.programs),
+      hasGaps: primaryPrograms.some((p) => !data.programs.has(p)),
+    }));
+
+    return {
+      counties: counties.sort((a, b) =>
+        a.countyName.localeCompare(b.countyName),
+      ),
+      totalCounties: counties.length,
+      fullCoverage: counties.filter((c) => !c.hasGaps).length,
+      partialCoverage: counties.filter((c) => c.hasGaps).length,
+    };
+  }
+
+  async resolveByAddress(
+    jurisdictionCode: string,
+    countyName: string,
+    programType: string,
+  ): Promise<RoutingResult | null> {
+    const routes =
+      await researchPatternsStorage.listRoutingByState(jurisdictionCode);
+    const match = routes.find(
+      (r) =>
+        r.countyName?.toLowerCase() === countyName.toLowerCase() &&
+        r.programType === programType,
+    );
+    if (!match) return null;
+    return this.resolveOffice(
+      jurisdictionCode,
+      match.countyFips || '',
+      programType,
+    );
+  }
+}
+
+export const jurisdictionRoutingService = new JurisdictionRoutingService();

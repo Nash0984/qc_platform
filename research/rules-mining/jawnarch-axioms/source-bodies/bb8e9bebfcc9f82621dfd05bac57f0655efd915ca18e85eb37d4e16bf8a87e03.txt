@@ -1,0 +1,75 @@
+import multer from 'multer';
+import type { Request, Response, NextFunction } from 'express';
+import {
+  createDiskStorage,
+  applySecureFilePermissions,
+  cleanupTempFile,
+} from './uploadStorage';
+
+const storage = createDiskStorage();
+
+const fileFilter = (
+  _req: Request,
+  file: Express.Multer.File,
+  cb: multer.FileFilterCallback,
+) => {
+  // NOTE: image/gif is intentionally excluded here (GIF upload is not a
+  // supported use-case for jawn_documents). fileUploadSecurity.ts retains GIF
+  // in its magic-byte allowlist for defence-in-depth on future routes; see
+  // the MIME_TO_DETECTED_TYPES comment in that file for details.
+  const allowedMimeTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'application/pdf',
+  ];
+
+  if (allowedMimeTypes.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(
+      new Error(
+        'Invalid file type. Only JPG, PNG, WebP, and PDF files are allowed.',
+      ),
+    );
+  }
+};
+
+export const upload = multer({
+  storage,
+  fileFilter,
+  limits: {
+    fileSize: 8 * 1024 * 1024,
+  },
+});
+
+/**
+ * Applies 0o600 permissions to the temp file written by the preceding
+ * upload.single() / upload.array() multer step.  Must be placed immediately
+ * after the multer middleware in the route chain.
+ */
+export const applyUploadPermissions = async (
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  await applySecureFilePermissions(req.file);
+  next();
+};
+
+/**
+ * Registers a `res.finish` listener that deletes the multer temp file once
+ * the HTTP response has been flushed — regardless of whether the handler
+ * succeeded or errored.  Must be placed before the route handler so the
+ * listener is registered for every code-path.
+ */
+export const cleanupUploadOnFinish = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void => {
+  res.on('finish', () => {
+    cleanupTempFile(req.file).catch(() => {});
+  });
+  next();
+};

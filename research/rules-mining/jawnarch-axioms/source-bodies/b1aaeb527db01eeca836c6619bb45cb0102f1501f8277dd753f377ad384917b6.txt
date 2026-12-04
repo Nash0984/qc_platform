@@ -1,0 +1,423 @@
+// @control(NIST-800-53/AC-3): Enforces eligibility-worker-to-case assignment; blocks unauthorized transfer without supervisor approval
+import { db } from '../../api/db';
+import { cases } from './schema/eligibility.schema';
+import { households } from './schema/household.schema';
+import {
+  isIeeUserAssignmentRole,
+  requiredAalForIeeRole,
+} from '../../shared/auth/ieeProductAssignments';
+import { STAFF_ROLES } from '../../shared/schema/enums';
+import type { UserRole } from '../../shared/schema/userRoles';
+import { eq, sql } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+
+export interface CaseOwnershipResult {
+  authorized: boolean;
+  caseId?: number;
+  householdId?: number;
+  tenantId?: string;
+  reason?: string;
+}
+
+export interface ClientCaseInfo {
+  caseId: number;
+  householdId: number;
+  program: string;
+  status: string;
+  caseNumber: string | null;
+}
+
+export interface StaffCaseAccessResult {
+  authorized: boolean;
+  caseRecord?: typeof cases.$inferSelect;
+  reason?: string;
+}
+
+const IEE_APPOINTMENT_ROLES = [
+  'platform_admin',
+  'security_admin',
+  'program_admin',
+] as const;
+
+class CaseOwnershipService {
+  /**
+   * Resolve the current product-local authority, not the shared identity role
+   * or tenant. Filtering revoked assignments and inactive identities here
+   * keeps direct service callers fail-closed as well as authenticated routes.
+   */
+  private async getCurrentIeeAuthority(userId: string) {
+    if (!userId) return null;
+
+    const result = await db.execute(sql`
+      SELECT
+        'appointment'::text AS authority_source,
+        appointment.product_id,
+        appointment.tenant_id,
+        appointment.role,
+        appointment.status,
+        appointment.activated_user_id AS user_id,
+        NULL::smallint AS required_aal
+      FROM authority_appointments AS appointment
+      INNER JOIN users AS account
+        ON account.id = appointment.activated_user_id
+      INNER JOIN tenants AS assigned_tenant
+        ON assigned_tenant.id = appointment.tenant_id
+       AND assigned_tenant.status = 'active'
+      WHERE appointment.product_id = 'jawn_iee'
+        AND appointment.status = 'activated'
+        AND appointment.activated_user_id = ${userId}
+        AND account.is_active = true
+        AND account.deleted_at IS NULL
+      UNION ALL
+      SELECT
+        'assignment'::text AS authority_source,
+        assignment.product_id,
+        assignment.tenant_id,
+        assignment.role,
+        assignment.status,
+        assignment.user_id,
+        assignment.required_aal
+      FROM jawn_iee_user_assignments AS assignment
+      INNER JOIN users AS account
+        ON account.id = assignment.user_id
+      INNER JOIN tenants AS assigned_tenant
+        ON assigned_tenant.id = assignment.tenant_id
+       AND assigned_tenant.status = 'active'
+      WHERE assignment.product_id = 'jawn_iee'
+        AND assignment.status = 'active'
+        AND assignment.revoked_at IS NULL
+        AND assignment.user_id = ${userId}
+        AND account.is_active = true
+        AND account.deleted_at IS NULL
+    `);
+
+    const authorities = result.rows as Array<{
+      authority_source: string;
+      product_id: string;
+      tenant_id: string | null;
+      role: string;
+      status: string;
+      user_id: string | null;
+      required_aal: number | null;
+    }>;
+    if (authorities.length !== 1) return null;
+
+    const authority = authorities[0]!;
+    if (
+      authority.product_id !== 'jawn_iee' ||
+      authority.user_id !== userId ||
+      typeof authority.tenant_id !== 'string' ||
+      !authority.tenant_id.trim()
+    ) {
+      return null;
+    }
+
+    if (authority.authority_source === 'appointment') {
+      if (
+        authority.status !== 'activated' ||
+        !IEE_APPOINTMENT_ROLES.includes(
+          authority.role as (typeof IEE_APPOINTMENT_ROLES)[number],
+        ) ||
+        authority.required_aal !== null
+      ) {
+        return null;
+      }
+      return {
+        userId,
+        productId: 'jawn_iee' as const,
+        tenantId: authority.tenant_id,
+        role: authority.role as (typeof IEE_APPOINTMENT_ROLES)[number],
+        source: 'appointment' as const,
+        requiredAal:
+          authority.role === 'program_admin' ? (2 as const) : (3 as const),
+      };
+    }
+
+    if (
+      authority.authority_source !== 'assignment' ||
+      authority.status !== 'active' ||
+      !isIeeUserAssignmentRole(authority.role) ||
+      authority.required_aal !== requiredAalForIeeRole(authority.role)
+    ) {
+      return null;
+    }
+
+    return {
+      userId,
+      productId: 'jawn_iee' as const,
+      tenantId: authority.tenant_id,
+      role: authority.role,
+      source: 'assignment' as const,
+      requiredAal: requiredAalForIeeRole(authority.role),
+    };
+  }
+
+  async verifyClientCaseAccess(
+    userId: string,
+    caseId: number,
+  ): Promise<CaseOwnershipResult> {
+    try {
+      const authority = await this.getCurrentIeeAuthority(userId);
+      if (!authority) {
+        return {
+          authorized: false,
+          reason: 'An active JAWN IEE assignment is required',
+        };
+      }
+
+      if (authority.source !== 'assignment' || authority.role !== 'applicant') {
+        return {
+          authorized: false,
+          reason: 'Only applicant users can access this endpoint',
+        };
+      }
+
+      const [caseRecord] = await db
+        .select()
+        .from(cases)
+        .where(eq(cases.id, caseId))
+        .limit(1);
+
+      if (!caseRecord) {
+        return { authorized: false, reason: 'Case not found' };
+      }
+
+      if (
+        !caseRecord.tenantId ||
+        caseRecord.tenantId !== authority.tenantId
+      ) {
+        logger.warn(
+          'Applicant attempted to access case outside assigned tenant',
+          {
+            userId,
+            userTenantId: authority.tenantId,
+            caseId,
+            caseTenantId: caseRecord.tenantId,
+          },
+        );
+        return { authorized: false, reason: 'Case not found' };
+      }
+
+      if (!caseRecord.householdId) {
+        return { authorized: false, reason: 'Case has no household attached' };
+      }
+
+      const [household] = await db
+        .select()
+        .from(households)
+        .where(eq(households.id, caseRecord.householdId))
+        .limit(1);
+
+      if (!household) {
+        return { authorized: false, reason: 'Household not found' };
+      }
+
+      if (
+        !household.tenantId ||
+        household.tenantId !== authority.tenantId ||
+        household.tenantId !== caseRecord.tenantId
+      ) {
+        logger.warn(
+          'Applicant attempted to access household outside assigned tenant',
+          {
+            userId,
+            userTenantId: authority.tenantId,
+            caseId,
+            householdId: household.id,
+            householdTenantId: household.tenantId,
+          },
+        );
+        return { authorized: false, reason: 'Case not found' };
+      }
+
+      if (household.primaryUserId !== userId) {
+        logger.warn('Unauthorized case access attempt', {
+          userId,
+          caseId,
+          householdPrimaryUser: household.primaryUserId,
+        });
+        return {
+          authorized: false,
+          reason: 'You do not have access to this case',
+        };
+      }
+
+      return {
+        authorized: true,
+        caseId: caseRecord.id,
+        householdId: household.id,
+        tenantId: caseRecord.tenantId,
+      };
+    } catch (error) {
+      logger.error('Error verifying case access', { error, userId, caseId });
+      return { authorized: false, reason: 'Error verifying access' };
+    }
+  }
+
+  async verifyStaffCaseAccess(
+    staffUserId: string,
+    caseId: number,
+  ): Promise<StaffCaseAccessResult> {
+    try {
+      const authority = await this.getCurrentIeeAuthority(staffUserId);
+      if (!authority || !STAFF_ROLES.includes(authority.role as UserRole)) {
+        return {
+          authorized: false,
+          reason: 'An active JAWN IEE staff assignment is required',
+        };
+      }
+
+      const [caseRecord] = await db
+        .select()
+        .from(cases)
+        .where(eq(cases.id, caseId))
+        .limit(1);
+
+      if (!caseRecord) {
+        return { authorized: false, reason: 'Case not found' };
+      }
+
+      if (!caseRecord.tenantId) {
+        const isAppointedPlatformAdmin =
+          authority.source === 'appointment' &&
+          authority.role === 'platform_admin';
+        if (isAppointedPlatformAdmin) {
+          return { authorized: true, caseRecord };
+        }
+
+        logger.warn(
+          'Staff tried to access global case without platform appointment',
+          {
+            staffUserId,
+            staffRole: authority.role,
+            caseId,
+          },
+        );
+        return {
+          authorized: false,
+          reason: 'This case requires elevated permissions',
+        };
+      }
+
+      if (caseRecord.tenantId !== authority.tenantId) {
+        logger.warn('Staff attempted to access case in different tenant', {
+          staffUserId,
+          staffTenantId: authority.tenantId,
+          caseId,
+          caseTenantId: caseRecord.tenantId,
+        });
+        return {
+          authorized: false,
+          reason: 'Case belongs to a different organization',
+        };
+      }
+
+      return {
+        authorized: true,
+        caseRecord,
+      };
+    } catch (error) {
+      logger.error('Error verifying staff case access', {
+        error,
+        staffUserId,
+        caseId,
+      });
+      return { authorized: false, reason: 'Error verifying access' };
+    }
+  }
+
+  async caseExists(caseId: number): Promise<boolean> {
+    const [caseRecord] = await db
+      .select({ id: cases.id })
+      .from(cases)
+      .where(eq(cases.id, caseId))
+      .limit(1);
+    return !!caseRecord;
+  }
+
+  async getClientCases(userId: string): Promise<ClientCaseInfo[]> {
+    try {
+      const [household] = await db
+        .select()
+        .from(households)
+        .where(eq(households.primaryUserId, userId))
+        .limit(1);
+
+      if (!household) {
+        return [];
+      }
+
+      const clientCases = await db
+        .select({
+          caseId: cases.id,
+          householdId: cases.householdId,
+          program: cases.program,
+          status: cases.status,
+          caseNumber: cases.caseNumber,
+        })
+        .from(cases)
+        .where(eq(cases.householdId, household.id));
+
+      return clientCases.map((c) => ({
+        caseId: c.caseId,
+        householdId: c.householdId!,
+        program: c.program,
+        status: c.status,
+        caseNumber: c.caseNumber,
+      }));
+    } catch (error) {
+      logger.error('Error fetching client cases', { error, userId });
+      return [];
+    }
+  }
+
+  async linkUserToHousehold(
+    userId: string,
+    householdId: number,
+  ): Promise<boolean> {
+    try {
+      await db
+        .update(households)
+        .set({ primaryUserId: userId, updatedAt: new Date() })
+        .where(eq(households.id, householdId));
+
+      logger.info('Linked user to household', { userId, householdId });
+      return true;
+    } catch (error) {
+      logger.error('Error linking user to household', {
+        error,
+        userId,
+        householdId,
+      });
+      return false;
+    }
+  }
+
+  async verifyCaseNumberAccess(
+    userId: string,
+    caseNumber: string,
+  ): Promise<CaseOwnershipResult> {
+    try {
+      const [caseRecord] = await db
+        .select()
+        .from(cases)
+        .where(eq(cases.caseNumber, caseNumber))
+        .limit(1);
+
+      if (!caseRecord) {
+        return { authorized: false, reason: 'Case not found' };
+      }
+
+      return this.verifyClientCaseAccess(userId, caseRecord.id);
+    } catch (error) {
+      logger.error('Error verifying case number access', {
+        error,
+        userId,
+        caseNumber,
+      });
+      return { authorized: false, reason: 'Error verifying access' };
+    }
+  }
+}
+
+export const caseOwnershipService = new CaseOwnershipService();
