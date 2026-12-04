@@ -24,6 +24,8 @@ const MS_PER_MINUTE = 60_000;
 
 export interface Principal {
   id: string;
+  /** Database-backed visitor boundary; never supplied by a request or role mapping. */
+  practice?: boolean;
   kind: 'human' | 'service';
   roles: string[];
   office?: string | null;
@@ -60,6 +62,7 @@ export class Policy {
   }
 
   permissionsOf(p: Principal): Set<string> {
+    if (p.practice) return new Set(['practice:use']);
     const s = new Set<string>();
     if (this.isSoftwareOwner(p)) {
       for (const role of Object.values(this.cfg.roles))
@@ -74,6 +77,7 @@ export class Policy {
   /** Ownership is an explicit human role, not a wildcard permission or an inferred first user. */
   isSoftwareOwner(p: Principal): boolean {
     return (
+      !p.practice &&
       p.kind === 'human' &&
       p.roles.includes(SOFTWARE_OWNER_ROLE) &&
       this.cfg.roles[SOFTWARE_OWNER_ROLE]?.kind === 'human'

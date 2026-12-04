@@ -40,8 +40,14 @@ export async function principalOf(
       userId,
     ])
   ).map(r => r.role_id);
+  const practice = !!(await one(
+    resources.db,
+    'SELECT user_id FROM practice_accounts WHERE user_id=$1 AND agency_id=$2',
+    [userId, resources.cfg.agencyId],
+  ));
   return {
     id: u!.id,
+    practice,
     kind: u!.kind,
     roles,
     office: u!.office,

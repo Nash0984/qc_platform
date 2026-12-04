@@ -242,6 +242,19 @@ export async function installGate(
           .status(403)
           .send({error: 'csrf', message: 'Missing or invalid CSRF token'});
     }
+    // Defense in depth: public visitors never reach agency APIs, even a future
+    // endpoint that accidentally omits its local permission check.
+    if (
+      req.sess?.principal.practice &&
+      !/^\/api\/practice(?:\/|$)/.test(url) &&
+      !url.startsWith('/api/auth/') &&
+      url !== '/api/config/public'
+    )
+      throw new AuthError(
+        'practice_only',
+        'Practice accounts can use only their private practice workspace.',
+        403,
+      );
     if (pub) return;
     if (!req.sess)
       return reply

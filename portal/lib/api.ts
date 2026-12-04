@@ -16,6 +16,7 @@ import {clearCaseSearchMemory} from './case_search_memory.js';
 export type JobFunction = 'reviewer' | 'supervisor' | 'qaLead';
 export interface Me {
   authenticated: boolean;
+  practice?: boolean;
   stage?: string;
   csrf?: string;
   user?: {
@@ -77,6 +78,7 @@ interface PublicConfig {
   mfaMethods: string[];
   localSignIn: 'off' | 'break_glass_only' | 'demo';
   ownerLocalSignIn?: boolean;
+  practiceRegistration?: boolean;
   /** IANA time zone of the agency (accountManagement.workHours.timeZone). */
   agencyTimeZone: string;
 }
@@ -648,6 +650,6 @@ export async function loadMe() {
 }
 export async function loadContext() {
   S.pub = await api<PublicConfig>('GET', '/api/config/public');
-  if (S.me?.stage === 'full')
+  if (S.me?.stage === 'full' && !S.me.practice)
     S.ref = await api<Reference>('GET', '/api/reference');
 }

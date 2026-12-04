@@ -48,3 +48,16 @@ Render environment changes saved through its API do not activate in an already-s
 **Why:** The source deployment completed successfully while still serving the previous agency settings. Render's deployment documentation confirms that restart preserves the existing environment, unlike a new deployment.
 
 **How to apply:** After saving a selector change, activate it with a new deployment and verify the actual public configuration on both domains. Do not equate the saved provider setting or a successful source deployment with activation.
+
+Completion checks can run against newer main-branch code without refreshing the
+workspace's installed dependencies.
+
+**Why:** Previously passing checks failed after source integration because a
+package declared in the updated manifest and lockfile was absent locally.
+Restoring the declared dependency resolved loading; no source workaround was
+needed.
+
+**How to apply:** For a newly missing package during completion, compare current
+source, manifest, lockfile and installed modules before editing application code.
+Sync the declared dependencies, restart the application, and rerun the affected
+checks against the integrated checkout.
