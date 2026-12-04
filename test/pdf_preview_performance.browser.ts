@@ -2,19 +2,21 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Measures authenticated first-letter PDF transfer and page readiness under approved network profiles.
+ * @file Measures authenticated short and multi-page letter transfer, first-page readiness, and viewer controls under approved network profiles.
  * @module pdf_preview_performance.browser
  * @remarks Data handled: isolated letter fixtures; reports contain timing and asset sizes only.
  * Access: developer benchmark using the application's real sign-in and PDF route.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
+import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname} from 'node:path';
+import {PDFDocument} from 'pdf-lib';
 import {chromium, type CDPSession, type Page} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {verifyRepeatPdfPreviews} from './pdf_preview_repeat.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {LetterService} from '../server/domain/letters.js';
 import {
@@ -35,6 +37,27 @@ const profiles = [
   },
   {name: 'phone', width: 390, height: 844, mbps: 1.6, latency: 150, cpu: 4},
   {name: 'tablet', width: 768, height: 1024, mbps: 1.6, latency: 150, cpu: 4},
+];
+
+const shortBody =
+  'Dear {{household_head}}, please send your pay stubs by {{response_due}}.';
+const letterFixtures = [
+  {name: 'short', body: shortBody},
+  {
+    name: 'multi-page',
+    body: [
+      shortBody,
+      ...Array.from(
+        {length: 18},
+        (_, index) =>
+          `Document group ${index + 1}: Records for the review\n` +
+          'Keep the pages for each record together. Include the date, the name of the person the record is for, and all pages that explain the amount shown. ' +
+          'If a page is hard to read, send a clearer copy. Keep your original records and a copy of what you send. ' +
+          'Tell the reviewer which records you have sent so the reviewer can match each page to the request.',
+      ),
+      'End of the longer letter checklist.',
+    ].join('\n\n'),
+  },
 ];
 
 async function configure(cdp: CDPSession, profile: (typeof profiles)[number]) {
@@ -94,30 +117,8 @@ async function twoFrames(page: Page) {
   );
 }
 
-function pdfWorkerUrls(page: Page) {
-  return page
-    .workers()
-    .map(worker => worker.url())
-    .filter(url => /pdf\.worker.*\.mjs(?:[?#]|$)/i.test(url));
-}
-
-async function waitForPdfWorkerCount(page: Page, count: number) {
-  const deadline = Date.now() + 10_000;
-  let urls = pdfWorkerUrls(page);
-  while (urls.length !== count && Date.now() < deadline) {
-    await page.waitForTimeout(25);
-    urls = pdfWorkerUrls(page);
-  }
-  assert.equal(
-    urls.length,
-    count,
-    `Expected ${count} active PDF workers; found ${urls.length}: ${urls.join(', ')}`,
-  );
-  return urls;
-}
-
 test(
-  'measure authenticated PDF readiness and repeat-preview asset reuse',
+  'measure authenticated short and multi-page PDF previews on approved browser profiles',
   {timeout: 900_000},
   async () => {
     for (const key of [
@@ -135,7 +136,9 @@ test(
     const env = await apiEnv(cfg => {
       cfg.auth.localSignIn = 'demo';
     });
-    const scenario = await createCaseEligibilityScenario(env, {caseCount: 2});
+    const scenario = await createCaseEligibilityScenario(env, {
+      caseCount: letterFixtures.length,
+    });
     const actor = await createTestActor(env, {
       email: 'pdf-preview-performance@example.test',
       name: 'PDF Preview Performance Reviewer',
@@ -182,22 +185,48 @@ test(
       roles: ['policy_staff'],
       mustChange: false,
     });
-    const template = await letters.createTemplate(writer.principal, {
-      kind: 'verification_request',
-      language: 'en',
-      title: 'Verification request',
-      summary: 'We need papers from you for review {{review_no}}.',
-      body: 'Dear {{household_head}}, please send your pay stubs by {{response_due}}.',
-    });
-    await letters.approveTemplate(supervisor, template.id);
-    const prepared = await letters.generate(actor.principal, {
-      items: scenario.caseIds.map(caseId => ({
-        caseId,
-        kind: 'verification_request' as const,
-      })),
-    });
-    assert.equal(prepared.letterIds.length, 2);
-    await letters.createBatch(actor.principal, prepared.letterIds);
+    const fixtures: {
+      name: string;
+      letterId: string;
+      household: string;
+      reviewNo: string;
+      pageCount: number;
+      bytes: Buffer;
+    }[] = [];
+    for (const [index, fixture] of letterFixtures.entries()) {
+      const template = await letters.createTemplate(writer.principal, {
+        kind: 'verification_request',
+        language: 'en',
+        title: 'Verification request',
+        summary: 'We need papers from you for review {{review_no}}.',
+        body: fixture.body,
+      });
+      await letters.approveTemplate(supervisor, template.id);
+      const prepared = await letters.generate(actor.principal, {
+        items: [
+          {caseId: scenario.caseIds[index], kind: 'verification_request'},
+        ],
+      });
+      assert.equal(prepared.letterIds.length, 1);
+      await letters.createBatch(actor.principal, prepared.letterIds);
+      const bytes = Buffer.from(
+        await letters.letterPdf(actor.principal, prepared.letterIds[0]),
+      );
+      const pageCount = (await PDFDocument.load(bytes)).getPageCount();
+      if (fixture.name === 'short') assert.equal(pageCount, 1);
+      else {
+        assert.ok(pageCount > 1, 'The longer fixture must span multiple pages');
+        assert.ok(bytes.length > fixtures[0].bytes.length);
+      }
+      fixtures.push({
+        name: fixture.name,
+        letterId: prepared.letterIds[0],
+        household: `Test household ${index + 1}`,
+        reviewNo: String(990001 + index),
+        pageCount,
+        bytes,
+      });
+    }
 
     cpSync(process.env.QCP_BROWSER_BUILD_DIR, WEB_ROOT, {recursive: true});
     const browser = await chromium.launch(pdfBrowserOptions());
@@ -214,8 +243,22 @@ test(
         selectedProfiles.every(name => profiles.some(p => p.name === name)),
       'Unknown PDF preview profile',
     );
-    const samples: object[] = [];
+    const samples: {
+      profile: string;
+      document: string;
+      run: number;
+      firstPageReadyMs: number;
+      encodedBodyBytes: number;
+      transferBytes: number;
+      [key: string]: unknown;
+    }[] = [];
     const errors: string[] = [];
+    let repeatPreview: Awaited<
+      ReturnType<typeof verifyRepeatPdfPreviews>
+    > | null = null;
+    let complete = false;
+    const median = (values: number[]) =>
+      [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
     const save = () => {
       mkdirSync(dirname(output), {recursive: true});
       writeFileSync(
@@ -226,11 +269,43 @@ test(
             build: process.env.QCP_BROWSER_BUILD_DIR,
             transport: 'Real local HTTP, no response interception',
             cache:
-              'Disabled for first-open profiles; enabled for sequential-preview verification',
+              'Disabled for every timed preview; enabled for separate sequential-preview verification',
             readiness:
-              'Visible PDF canvas and readable text layer, followed by two animation frames',
+              'Visible first-page PDF canvas and selectable household text, followed by two animation frames; control actions excluded',
+            complete,
+            selectedProfiles,
             profiles,
-            samples,
+            documents: fixtures.map(({name, pageCount, bytes}) => ({
+              name,
+              pageCount,
+              pdfBodyBytes: bytes.length,
+            })),
+            medians: profiles
+              .filter(profile => selectedProfiles.includes(profile.name))
+              .flatMap(profile =>
+                fixtures.map(fixture => {
+                  const runs = samples.filter(
+                    sample =>
+                      sample.profile === profile.name &&
+                      sample.document === fixture.name,
+                  );
+                  return {
+                    profile: profile.name,
+                    document: fixture.name,
+                    runs: runs.length,
+                    firstPageReadyMs: runs.length
+                      ? median(runs.map(run => run.firstPageReadyMs))
+                      : null,
+                    encodedBodyBytes: runs.length
+                      ? median(runs.map(run => run.encodedBodyBytes))
+                      : null,
+                    transferBytes: runs.length
+                      ? median(runs.map(run => run.transferBytes))
+                      : null,
+                  };
+                }),
+              ),
+            samples: [...samples, ...(repeatPreview ? [{repeatPreview}] : [])],
             errors,
           },
           null,
@@ -252,310 +327,230 @@ test(
       for (const profile of profiles) {
         if (!selectedProfiles.includes(profile.name)) continue;
         for (let run = 1; run <= 3; run++) {
-          const page = await context.newPage();
-          await page.setViewportSize({
-            width: profile.width,
-            height: profile.height,
-          });
-          page.on('pageerror', error => errors.push(error.message));
-          page.on('response', response => {
-            if (response.status() >= 400)
-              errors.push(
-                `${response.status()} ${new URL(response.url()).pathname}`,
-              );
-          });
-          await configure(await context.newCDPSession(page), profile);
-          await page.goto(`${BASE_URL}/#/letters`);
-          await page
-            .getByRole('heading', {name: 'Letters', exact: true})
-            .waitFor();
-          await page.getByRole('tab', {name: 'Mailed letters'}).click();
-          const preview = page.getByRole('button', {
-            name: /View the request for documents for case 990001 \(PDF\)/i,
-          });
-          await preview.waitFor();
-          await page.evaluate(() => performance.clearResourceTimings());
-          const startedAt = await page.evaluate(() => performance.now());
-          await preview.click();
-          await page
-            .getByRole('heading', {
-              name: 'Request for documents for case 990001',
+          for (const fixture of fixtures) {
+            const page = await context.newPage();
+            await page.setViewportSize({
+              width: profile.width,
+              height: profile.height,
+            });
+            page.on('pageerror', error => errors.push(error.message));
+            page.on('response', response => {
+              if (response.status() >= 400)
+                errors.push(
+                  `${response.status()} ${new URL(response.url()).pathname}`,
+                );
+            });
+            await configure(await context.newCDPSession(page), profile);
+            await page.goto(`${BASE_URL}/#/letters`);
+            await page
+              .getByRole('heading', {name: 'Letters', exact: true})
+              .waitFor();
+            await page.getByRole('tab', {name: 'Mailed letters'}).click();
+            const preview = page.getByRole('button', {
+              name: `View the Request for documents for case ${fixture.reviewNo} (PDF)`,
               exact: true,
-            })
-            .waitFor();
-          await page.locator('.react-pdf__Page__canvas').waitFor({
-            state: 'visible',
-          });
-          const textLayer = page.locator('.react-pdf__Page__textContent');
-          await textLayer.waitFor({state: 'visible'});
-          assert.match(await textLayer.innerText(), /Test household 1/);
-          const toolbar = page.getByRole('toolbar');
-          for (const name of [
-            'Go to the previous page',
-            'Go to the next page',
-            'Make it smaller',
-            'Make it larger',
-            'Download the PDF',
-            'Print the PDF',
-          ])
-            await toolbar.getByRole('button', {name}).waitFor();
-          assert.equal(
-            await toolbar
-              .getByRole('button', {name: 'Download the PDF'})
-              .isEnabled(),
-            true,
-          );
-          assert.equal(
-            await toolbar
-              .getByRole('button', {name: 'Print the PDF'})
-              .isEnabled(),
-            true,
-          );
-          await page.getByText('Page 1 of 1', {exact: true}).waitFor();
-          await twoFrames(page);
-          const readyAt = await page.evaluate(() => performance.now());
-          await page.waitForLoadState('networkidle');
-          const resources = await page.evaluate(() =>
-            performance.getEntriesByType('resource').map(entry => {
-              const resource = entry as PerformanceResourceTiming;
-              return {
-                path: new URL(resource.name).pathname,
-                transferBytes: resource.transferSize,
-                encodedBytes: resource.encodedBodySize,
-                decodedBytes: resource.decodedBodySize,
-              };
-            }),
-          );
-          const pdf = resources.find(resource =>
-            resource.path.endsWith('/letter.pdf'),
-          );
-          assert.ok(pdf, 'Authenticated letter PDF was requested');
-          assert.equal(
-            pdf.encodedBytes,
-            pdf.decodedBytes,
-            'PDF route remains outside static-asset compression',
-          );
-          const viewerResources = resources.filter(
-            resource =>
-              /\.(js|mjs)$/.test(resource.path) &&
-              resource.encodedBytes > 100_000,
-          );
-          assert.ok(
-            viewerResources.some(resource => resource.path.endsWith('.js')),
-          );
-          assert.ok(
-            viewerResources.some(resource => resource.path.endsWith('.mjs')),
-          );
-          for (const resource of viewerResources)
+            });
+            await preview.waitFor();
+            await page.evaluate(() => performance.clearResourceTimings());
+            const startedAt = await page.evaluate(() => performance.now());
+            await preview.click();
+            await page
+              .getByRole('heading', {
+                name: `Request for documents for case ${fixture.reviewNo}`,
+                exact: true,
+              })
+              .waitFor();
+            await page.locator('.react-pdf__Page__canvas').waitFor({
+              state: 'visible',
+            });
+            const textLayer = page.locator('.react-pdf__Page__textContent');
+            await textLayer.waitFor({state: 'visible'});
             assert.ok(
-              resource.encodedBytes < resource.decodedBytes,
-              `${resource.path} is transferred compressed`,
+              (await textLayer.innerText()).includes(fixture.household),
             );
-          samples.push({
-            profile: profile.name,
-            run,
-            previewReadyMs: readyAt - startedAt,
-            pdf,
-            viewerResources,
-            resources,
-          });
-          save();
-          await page.close();
-          console.log(`Measured ${profile.name} PDF preview run ${run}`);
-        }
-      }
-
-      const repeatPage = await context.newPage();
-      const repeatErrors: string[] = [];
-      const networkResponses: {
-        phase: 'first' | 'second' | 'idle';
-        path: string;
-        status: number;
-        encodedBytes: number;
-        fromDiskCache: boolean;
-        fromServiceWorker: boolean;
-      }[] = [];
-      let previewPhase: 'first' | 'second' | 'idle' = 'idle';
-      const repeatCdp = await context.newCDPSession(repeatPage);
-      await repeatCdp.send('Network.enable');
-      repeatCdp.on('Network.responseReceived', event => {
-        const response = event.response;
-        const path = new URL(response.url).pathname;
-        if (!/\.(js|mjs)$/.test(path) || response.encodedDataLength < 100_000)
-          return;
-        networkResponses.push({
-          phase: previewPhase,
-          path,
-          status: response.status,
-          encodedBytes: response.encodedDataLength,
-          fromDiskCache: response.fromDiskCache ?? false,
-          fromServiceWorker: response.fromServiceWorker ?? false,
-        });
-      });
-      repeatPage.on('pageerror', error => repeatErrors.push(error.message));
-      repeatPage.on('console', message => {
-        if (message.type() === 'error') repeatErrors.push(message.text());
-      });
-      repeatPage.on('response', response => {
-        if (response.status() >= 400)
-          repeatErrors.push(
-            `${response.status()} ${new URL(response.url()).pathname}`,
-          );
-      });
-      await repeatPage.goto(`${BASE_URL}/#/letters`);
-      await repeatPage
-        .getByRole('heading', {name: 'Letters', exact: true})
-        .waitFor();
-      await repeatPage.getByRole('tab', {name: 'Mailed letters'}).click();
-      const firstLetter = repeatPage.getByRole('button', {
-        name: /^View the request for documents for case 990001 \(PDF\)$/i,
-      });
-      const secondLetter = repeatPage.getByRole('button', {
-        name: /^View the request for documents for case 990002 \(PDF\)$/i,
-      });
-      await firstLetter.waitFor();
-      await secondLetter.waitFor();
-
-      const openAndVerify = async (
-        button: typeof firstLetter,
-        reviewNo: string,
-        household: string,
-      ) => {
-        await button.click();
-        await repeatPage
-          .getByRole('heading', {
-            name: `Request for documents for case ${reviewNo}`,
-            exact: true,
-          })
-          .waitFor();
-        await repeatPage.locator('.react-pdf__Page__canvas').waitFor({
-          state: 'visible',
-        });
-        const textLayer = repeatPage.locator('.react-pdf__Page__textContent');
-        await textLayer.waitFor({state: 'visible'});
-        assert.match(await textLayer.innerText(), new RegExp(household));
-        const toolbar = repeatPage.getByRole('toolbar');
-        for (const name of [
-          'Go to the previous page',
-          'Go to the next page',
-          'Make it smaller',
-          'Make it larger',
-          'Download the PDF',
-          'Print the PDF',
-        ])
-          await toolbar.getByRole('button', {name}).waitFor();
-        for (const name of ['Download the PDF', 'Print the PDF'])
-          assert.equal(
-            await toolbar.getByRole('button', {name}).isEnabled(),
-            true,
-          );
-        await repeatPage.getByText('Page 1 of 1', {exact: true}).waitFor();
-        await twoFrames(repeatPage);
-        await repeatPage.waitForLoadState('networkidle');
-        return repeatPage.evaluate(() =>
-          performance
-            .getEntriesByType('resource')
-            .map(entry => {
-              const resource = entry as PerformanceResourceTiming;
-              return {
-                path: new URL(resource.name).pathname,
-                transferBytes: resource.transferSize,
-                encodedBytes: resource.encodedBodySize,
-                decodedBytes: resource.decodedBodySize,
-              };
-            })
-            .filter(
+            const selectedText = await textLayer.evaluate(layer => {
+              const range = layer.ownerDocument.createRange();
+              range.selectNodeContents(layer);
+              const selection =
+                layer.ownerDocument.defaultView!.getSelection()!;
+              selection.removeAllRanges();
+              selection.addRange(range);
+              const text = selection.toString();
+              selection.removeAllRanges();
+              return text;
+            });
+            assert.ok(selectedText.includes(fixture.household));
+            const toolbar = page.getByRole('toolbar');
+            for (const name of [
+              'Go to the previous page',
+              'Go to the next page',
+              'Make it smaller',
+              'Make it larger',
+              'Download the PDF',
+              'Print the PDF',
+            ])
+              await toolbar.getByRole('button', {name}).waitFor();
+            assert.equal(
+              await toolbar
+                .getByRole('button', {name: 'Download the PDF'})
+                .isEnabled(),
+              true,
+            );
+            assert.equal(
+              await toolbar
+                .getByRole('button', {name: 'Print the PDF'})
+                .isEnabled(),
+              true,
+            );
+            await page
+              .getByText(`Page 1 of ${fixture.pageCount}`, {exact: true})
+              .waitFor();
+            await twoFrames(page);
+            const readyAt = await page.evaluate(() => performance.now());
+            await page.waitForLoadState('networkidle');
+            const resources = await page.evaluate(() =>
+              performance.getEntriesByType('resource').map(entry => {
+                const resource = entry as PerformanceResourceTiming;
+                return {
+                  path: new URL(resource.name).pathname,
+                  transferBytes: resource.transferSize,
+                  encodedBytes: resource.encodedBodySize,
+                  decodedBytes: resource.decodedBodySize,
+                };
+              }),
+            );
+            const pdf = resources.find(
+              resource =>
+                resource.path === `/api/letters/${fixture.letterId}/letter.pdf`,
+            );
+            assert.ok(pdf, 'Authenticated letter PDF was requested');
+            assert.equal(pdf.encodedBytes, fixture.bytes.length);
+            assert.equal(
+              pdf.encodedBytes,
+              pdf.decodedBytes,
+              'PDF route remains outside static-asset compression',
+            );
+            const viewerResources = resources.filter(
               resource =>
                 /\.(js|mjs)$/.test(resource.path) &&
                 resource.encodedBytes > 100_000,
-            ),
-        );
-      };
-
-      await repeatPage.evaluate(() => performance.clearResourceTimings());
-      previewPhase = 'first';
-      const firstAssets = await openAndVerify(
-        firstLetter,
-        '990001',
-        'Test household 1',
-      );
-      assert.ok(firstAssets.some(resource => resource.path.endsWith('.js')));
-      assert.ok(firstAssets.some(resource => resource.path.endsWith('.mjs')));
-      const firstWorkerUrls = await waitForPdfWorkerCount(repeatPage, 1);
-
-      await repeatPage.keyboard.press('Escape');
-      await repeatPage
-        .getByRole('heading', {
-          name: 'Request for documents for case 990001',
-          exact: true,
-        })
-        .waitFor({state: 'hidden'});
-      await waitForPdfWorkerCount(repeatPage, 0);
-
-      await repeatPage.evaluate(() => performance.clearResourceTimings());
-      previewPhase = 'second';
-      const secondAssets = await openAndVerify(
-        secondLetter,
-        '990002',
-        'Test household 2',
-      );
-      const secondWorkerUrls = await waitForPdfWorkerCount(repeatPage, 1);
-      const assetReuse = firstAssets.map(asset => {
-        const repeat = secondAssets.find(item => item.path === asset.path);
-        const repeatResponse = networkResponses.find(
-          response =>
-            response.phase === 'second' && response.path === asset.path,
-        );
-        return {
-          path: asset.path,
-          firstTransferBytes: asset.transferBytes,
-          secondTransferBytes: repeat?.transferBytes ?? 0,
-          secondResourceTiming: repeat ? 'observed' : 'not observed',
-          secondNetworkResponse: repeatResponse ?? null,
-        };
-      });
-      for (const asset of assetReuse)
-        assert.equal(
-          asset.secondTransferBytes,
-          0,
-          `${asset.path} transferred again on the second preview`,
-        );
-
-      await repeatPage.keyboard.press('Escape');
-      await repeatPage
-        .getByRole('heading', {
-          name: 'Request for documents for case 990002',
-          exact: true,
-        })
-        .waitFor({state: 'hidden'});
-      await waitForPdfWorkerCount(repeatPage, 0);
-      assert.deepEqual(repeatErrors, []);
-      samples.push({
-        repeatPreview: {
-          profile: 'desktop-cache-enabled',
-          authenticatedSession: true,
-          firstPreview: {
-            reviewNo: '990001',
-            viewerAssets: firstAssets,
-            activePdfWorkers: firstWorkerUrls,
-          },
-          secondPreview: {
-            reviewNo: '990002',
-            viewerAssets: secondAssets,
-            activePdfWorkers: secondWorkerUrls,
-          },
-          assetReuse,
-          networkResponses,
-          activePdfWorkersAfterEachClose: 0,
-          errors: repeatErrors,
-        },
-      });
+            );
+            assert.ok(
+              viewerResources.some(resource => resource.path.endsWith('.js')),
+            );
+            assert.ok(
+              viewerResources.some(resource => resource.path.endsWith('.mjs')),
+            );
+            for (const resource of viewerResources)
+              assert.ok(
+                resource.encodedBytes < resource.decodedBytes,
+                `${resource.path} is transferred compressed`,
+              );
+            // Functional actions happen after the timing/resource snapshot.
+            const previous = toolbar.getByRole('button', {
+              name: 'Go to the previous page',
+            });
+            const next = toolbar.getByRole('button', {
+              name: 'Go to the next page',
+            });
+            assert.equal(await previous.isDisabled(), true);
+            assert.equal(await next.isEnabled(), fixture.pageCount > 1);
+            for (let number = 2; number <= fixture.pageCount; number++) {
+              await next.click();
+              await page
+                .locator(
+                  `.react-pdf__Page[data-page-number="${number}"] .react-pdf__Page__canvas`,
+                )
+                .waitFor({state: 'visible'});
+              await page
+                .getByText(`Page ${number} of ${fixture.pageCount}`, {
+                  exact: true,
+                })
+                .waitFor();
+              assert.ok((await textLayer.innerText()).trim().length);
+            }
+            if (fixture.pageCount > 1) {
+              assert.match(
+                await textLayer.innerText(),
+                /End of the longer letter checklist/,
+              );
+              assert.equal(await next.isDisabled(), true);
+              await previous.click();
+              await page
+                .locator(
+                  `.react-pdf__Page[data-page-number="${fixture.pageCount - 1}"] .react-pdf__Page__canvas`,
+                )
+                .waitFor({state: 'visible'});
+            }
+            const canvas = page.locator('.react-pdf__Page__canvas');
+            const originalWidth = await canvas.evaluate(el => el.clientWidth);
+            await toolbar
+              .getByRole('button', {name: 'Make it smaller'})
+              .click();
+            await page.waitForFunction(
+              "width => document.querySelector('canvas').clientWidth < width",
+              originalWidth,
+            );
+            await toolbar.getByRole('button', {name: 'Make it larger'}).click();
+            await page.waitForFunction(
+              "width => document.querySelector('canvas').clientWidth === width",
+              originalWidth,
+            );
+            const [download] = await Promise.all([
+              page.waitForEvent('download'),
+              toolbar.getByRole('button', {name: 'Download the PDF'}).click(),
+            ]);
+            assert.equal(
+              download.suggestedFilename(),
+              `letter-${fixture.reviewNo}.pdf`,
+            );
+            assert.deepEqual(
+              readFileSync((await download.path())!),
+              fixture.bytes,
+            );
+            samples.push({
+              profile: profile.name,
+              document: fixture.name,
+              pageCount: fixture.pageCount,
+              run,
+              firstPageReadyMs: readyAt - startedAt,
+              encodedBodyBytes: resources.reduce(
+                (sum, resource) => sum + resource.encodedBytes,
+                0,
+              ),
+              transferBytes: resources.reduce(
+                (sum, resource) => sum + resource.transferBytes,
+                0,
+              ),
+              viewerChecks: {
+                firstPageTextSelectable: true,
+                allPagesRendered: true,
+                pageNavigation: true,
+                zoom: true,
+                downloadedSavedPdf: true,
+                printButtonEnabled: true,
+              },
+              pdf,
+              viewerResources,
+              resources,
+            });
+            save();
+            await page.close();
+            console.log(
+              `Measured ${profile.name} ${fixture.name} PDF preview run ${run}`,
+            );
+          }
+        }
+      }
+      repeatPreview = await verifyRepeatPdfPreviews(context, fixtures);
       save();
-      await repeatCdp.detach();
-      await repeatPage.close();
-
       await context.close();
       assert.deepEqual(errors, []);
+      assert.equal(
+        samples.length,
+        selectedProfiles.length * fixtures.length * 3,
+      );
+      complete = true;
     } finally {
       save();
       await browser.close();

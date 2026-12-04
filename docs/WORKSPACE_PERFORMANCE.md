@@ -435,3 +435,92 @@ Primary implementation reference: [Fastify compression plugin v9.3.0](https://gi
 It supports Fastify 5, is MIT-licensed, and documents registering the compression
 hook before `@fastify/static`; the application scopes that hook to public web
 files rather than authenticated API or document responses.
+
+### Short and multi-page letter coverage
+
+Measured December 4, 2026, with Chromium 155.0.8059.79, after integrating the
+repeat-preview worker-cleanup change. The same benchmark now
+creates **two saved letters** through template approval, letter generation, and
+print-batch creation in its isolated database:
+
+- **Short:** the original one-page verification request, **24,871 PDF bytes**.
+- **Multi-page:** a verification request with 18 numbered document-checklist
+  sections and a closing marker, **four pages and 36,673 PDF bytes**.
+
+These are fabricated English-language, text-only letters, not agency-approved
+notice wording or a sample of live household correspondence. The longer letter
+stays within the production template's 8,000-character body limit. Its PDF has
+11,802 more bytes than the short letter; it does not represent scanned images,
+attachments, very large packets, or other writing systems.
+
+Each profile ran three short/long pairs sequentially, with a fresh browser page
+and disabled HTTP cache for **every document**, not a warm second preview.
+All profiles retained **1.6 Mbps download/upload, 150 ms latency, and 4× CPU
+slowdown**, using the viewports below. Real password sign-in and browser passkey
+enrollment established a normal server session before measurement. No request
+or authentication response was intercepted. The build completed before the
+measurement run; no other build or test suite ran alongside it.
+
+First-page readiness starts immediately before clicking the saved letter's
+preview button and ends after the first-page canvas is visible, the household
+text can be selected using the browser's Selection API, all six toolbar buttons
+are present, download and print are enabled, the correct page count is shown,
+and two animation frames have elapsed. Later-page, zoom, and download actions
+are **outside** the readiness timing and resource snapshot.
+
+Times below are three-run medians, rounded to the nearest millisecond. Transfer
+is for the complete preview interaction through first-page readiness and network
+settling, not just the PDF. It includes the dialog module, renderer, worker, and
+PDF; the full saved PDF is fetched before rendering.
+
+| Profile | Viewport | Short first page | Four-page letter first page | Encoded response-body bytes, short → long | Resource transfer bytes, short → long |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Constrained laptop | 1365 × 900 | 4,481 ms | 4,598 ms | 586,898 → 598,700 | 588,098 → 599,900 |
+| Phone | 390 × 844 | 5,042 ms | 4,462 ms | 586,898 → 598,700 | 588,098 → 599,900 |
+| Tablet | 768 × 1024 | 4,594 ms | 4,921 ms | 586,898 → 598,700 | 588,098 → 599,900 |
+
+The encoded-body and transfer totals were identical across all nine samples
+for each document. The extra preview body transfer exactly matches the longer
+PDF's additional 11,802 bytes. The renderer and worker remain compressed, and
+both authenticated PDFs remain uncompressed.
+
+Individual readiness samples in run order, in milliseconds (one decimal place):
+
+| Profile | Short runs 1 / 2 / 3 | Four-page runs 1 / 2 / 3 |
+| --- | --- | --- |
+| Constrained laptop | 4469.2 / 4508.8 / 4480.6 | 4420.6 / 5273.5 / 4598.1 |
+| Phone | 5087.9 / 4449.2 / 5042.2 | 4461.9 / 4500.2 / 4431.4 |
+| Tablet | 4514.5 / 5101.3 / 4594.1 | 4918.4 / 4921.3 / 5178.6 |
+
+**Result:** all 18 samples completed without unexpected browser or HTTP errors.
+Every sample checked first-page selectable household text, rendered every page
+with nonempty text, reached the longer letter's closing marker, and verified
+the next/previous boundary states and backward navigation. Both zoom controls
+changed/restored canvas width. Downloads matched the saved PDF byte for byte.
+All six viewer controls remained visible, with print enabled. The separate,
+untimed repeat-preview check also passed: it opened the short letter followed
+by the four-page letter with cache enabled, observed no second transfer of
+the renderer or worker, and verified one active PDF worker while open and zero
+after each close.
+
+**Limits:** four-page first-page medians ranged from 4.46 to 4.92 seconds.
+Compared with the short letter, laptop and tablet medians were 118 ms and
+327 ms slower, respectively, while the phone median was 580 ms faster.
+These three-run differences do not establish a statistically reliable
+improvement or non-regression guarantee. They establish neither a universal
+readiness limit nor performance on physical agency devices. No timing or
+byte-budget limits were added or changed. Print-button availability is checked,
+but the native print dialog and
+physical printing are **not verified**: headless Chromium's native PDF-frame
+navigation is not a reliable print test. Firefox and WebKit were not measured.
+
+The existing `npm run test:pdf-preview-performance` command now runs all 18
+timed samples and the untimed repeat-preview check by default.
+`PDF_PREVIEW_PERF_PROFILES` selects comma-separated profiles
+for a partial run, and `PDF_PREVIEW_PERF_REPORT` selects a report path. Each raw
+report records document page counts and PDF sizes, per-document/per-profile
+medians, per-run resources and viewer checks, browser version, selected
+profiles, errors, and a completion flag for the selected profiles. A failed run
+or missing sample cannot claim completion. Raw reports remain under ignored
+`generated-artifacts/pdf-preview-performance/`; the measurements above are
+retained here with the source.
