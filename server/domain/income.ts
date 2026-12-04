@@ -175,45 +175,51 @@ export class IncomeService {
   async setRestricted(p: Principal, input: unknown) {
     await this.need(p, 'doc:requirements:approve', 'income.restricted.write');
     const b = Restricted.parse(input);
-    await this.db.query(
-      'INSERT INTO income_settings (agency_id,restricted_income_allowed,restricted_income_reason,restricted_income_changed_by,restricted_income_changed_at,updated_by) VALUES ($1,$2,$3,$4,now(),$4) ON CONFLICT (agency_id) DO UPDATE SET restricted_income_allowed=$2, restricted_income_reason=$3, restricted_income_changed_by=$4, restricted_income_changed_at=now(), updated_by=$4, updated_at=now()',
-      [this.t, b.allowed, b.reason, p.id],
-    );
-    await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: 'income.restricted.write',
-      resourceType: 'income_settings',
-      outcome: 'success',
-      detail: {allowed: b.allowed, reason: b.reason},
+    const notify = await this.db.transaction(async tx => {
+      await tx.query(
+        'INSERT INTO income_settings (agency_id,restricted_income_allowed,restricted_income_reason,restricted_income_changed_by,restricted_income_changed_at,updated_by) VALUES ($1,$2,$3,$4,now(),$4) ON CONFLICT (agency_id) DO UPDATE SET restricted_income_allowed=$2, restricted_income_reason=$3, restricted_income_changed_by=$4, restricted_income_changed_at=now(), updated_by=$4, updated_at=now()',
+        [this.t, b.allowed, b.reason, p.id],
+      );
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'income.restricted.write',
+        resourceType: 'income_settings',
+        outcome: 'success',
+        detail: {allowed: b.allowed, reason: b.reason},
+      });
     });
+    notify();
   }
   async setSettings(p: Principal, input: unknown) {
     await this.need(p, 'doc:requirements:approve', 'income.settings.write');
     const s = Settings.parse(input);
-    await this.db.query(
-      'INSERT INTO income_settings (agency_id,self_attestation_allowed,default_window_days,conflict_tolerance_cents,consent_verification_offered,consent_letter_wording,wage_threshold_cents,updated_by,consent_use_wording,consent_disclose_wording) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (agency_id) DO UPDATE SET self_attestation_allowed=$2, default_window_days=$3, conflict_tolerance_cents=$4, consent_verification_offered=$5, consent_letter_wording=$6, wage_threshold_cents=$7, updated_by=$8, consent_use_wording=$9, consent_disclose_wording=$10, updated_at=now()',
-      [
-        this.t,
-        s.selfAttestationAllowed,
-        s.defaultWindowDays,
-        s.conflictToleranceCents,
-        s.consentVerificationOffered,
-        s.consentLetterWording,
-        s.wageThresholdCents,
-        p.id,
-        s.consentUseWording,
-        s.consentDiscloseWording,
-      ],
-    );
-    await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: 'income.settings.write',
-      resourceType: 'income_settings',
-      outcome: 'success',
-      detail: s,
+    const notify = await this.db.transaction(async tx => {
+      await tx.query(
+        'INSERT INTO income_settings (agency_id,self_attestation_allowed,default_window_days,conflict_tolerance_cents,consent_verification_offered,consent_letter_wording,wage_threshold_cents,updated_by,consent_use_wording,consent_disclose_wording) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (agency_id) DO UPDATE SET self_attestation_allowed=$2, default_window_days=$3, conflict_tolerance_cents=$4, consent_verification_offered=$5, consent_letter_wording=$6, wage_threshold_cents=$7, updated_by=$8, consent_use_wording=$9, consent_disclose_wording=$10, updated_at=now()',
+        [
+          this.t,
+          s.selfAttestationAllowed,
+          s.defaultWindowDays,
+          s.conflictToleranceCents,
+          s.consentVerificationOffered,
+          s.consentLetterWording,
+          s.wageThresholdCents,
+          p.id,
+          s.consentUseWording,
+          s.consentDiscloseWording,
+        ],
+      );
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'income.settings.write',
+        resourceType: 'income_settings',
+        outcome: 'success',
+        detail: s,
+      });
     });
+    notify();
   }
 
   async add(p: Principal, caseId: string, input: unknown) {

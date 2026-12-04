@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests who may read the income verification settings: a person who may change them can also read them, a document verifier can read them, and a role with neither is refused.
+ * @file Tests the income verification settings: who may read them (a person who may change them, a document verifier; a role with neither is refused) and that a failed audit write leaves the restricted-income setting unchanged.
  * @module income_settings.test
  * @remarks
  * Data handled: invented users; no real data.
@@ -32,4 +32,33 @@ test('a role with neither permission is refused', async () => {
   const jar = await policyStaff.signIn();
   const r = await e.call(jar, 'GET', '/api/income-settings');
   assert.equal(r.status, 403);
+});
+
+test('a failed audit write leaves the restricted-income setting unchanged', async t => {
+  const e = await apiEnv();
+  const director = await createTestActor(e, {
+    name: 'Test QC director',
+    roles: ['qc_director'],
+  });
+  const jar = await director.signIn();
+  const append = e.audit.appendIn.bind(e.audit);
+  t.mock.method(
+    e.audit,
+    'appendIn',
+    async (...args: Parameters<typeof append>) => {
+      if (args[1].action === 'income.restricted.write')
+        throw new Error('test audit write failure');
+      return append(...args);
+    },
+  );
+  const put = await e.call(jar, 'PUT', '/api/income-settings/restricted', {
+    allowed: true,
+    reason: 'The agency confirmed the section S-4 handling rules.',
+  });
+  assert.equal(put.status, 500);
+  const read = await e.call(jar, 'GET', '/api/income-settings');
+  assert.equal(
+    (read.json as {restrictedIncomeAllowed: boolean}).restrictedIncomeAllowed,
+    false,
+  );
 });
