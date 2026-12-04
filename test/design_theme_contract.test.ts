@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks the theme contract: every installed design is a theme file that defines every token in THEME_TOKENS, THEME_TOKENS matches the tokens in portal/index.css, the QC Standard theme file equals the first-paint values in index.css, text, link, action, focus and muted colors pass WCAG 2.2 AA in each theme (known gaps are listed and may only shrink), each agency accent color keeps link and action text at 4.5:1 on each theme (known gaps listed and may only shrink), a theme with a missing or unresolved token, a nested rule or a block outside the top level fails with a message that names it, and nothing in the portal uses a token that is not in THEME_TOKENS.
+ * @file Enforces installed theme tokens and WCAG contrast for default and agency-accent colors without exceptions; checks shared token declarations and invalid theme diagnostics.
  * @module design_theme_contract.test
  * @see docs/DESIGN_TOKENS.md
  * @remarks
@@ -14,6 +14,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {USWDS_ACCESSIBLE_ACCENTS} from '../server/config.js';
 import {contrastRatio} from '../shared/contrast.js';
+import {agencyAccentTokens} from '../shared/agency_accent.js';
 import {
   DEFAULT_DESIGN_SYSTEM,
   DESIGN_SYSTEMS,
@@ -176,14 +177,37 @@ const PAIRS = [
     bg: '--uswds-base-lightest',
     min: 3,
   },
+  {
+    name: 'link on subtle surface',
+    fg: '--color-action',
+    bg: '--color-surface-subtle',
+    min: 4.5,
+  },
+  {
+    name: 'link on header surface',
+    fg: '--color-action',
+    bg: '--color-header-surface',
+    min: 4.5,
+  },
+  {
+    name: 'soft action text',
+    fg: '--color-action-soft-text',
+    bg: '--color-action-soft',
+    min: 4.5,
+  },
+  {
+    name: 'rail focus on navigation',
+    fg: '--color-rail-focus',
+    bg: '--color-nav-footer',
+    min: 3,
+  },
+  {
+    name: 'current rail focus',
+    fg: '--color-rail-current-focus',
+    bg: '--color-nav-active',
+    min: 3,
+  },
 ] as const;
-
-/**
- * Pairs that fail today, as `theme|pair name`, with the ratio measured on 2026-11-30. A theme's colors are not changed
- * here. This list may only shrink: a pair that passes is removed (the test fails until it is), and a new theme or
- * change may not add one.
- */
-const KNOWN_GAPS: Record<string, number> = {};
 
 const ratioOf = (css: string, id: string, fg: string, bg: string) =>
   ratioFrom(parseThemeCss(css, id), id, fg, bg);
@@ -253,29 +277,16 @@ test('the QC Standard theme file has the same values as the first-paint block in
     );
 });
 
-test('each theme passes WCAG 2.2 AA for its text, link, action, focus and muted pairs, except the known gaps', () => {
-  const failing: string[] = [];
+test('each theme passes WCAG 2.2 AA for text, action, navigation and focus pairs', () => {
   for (const {id} of DESIGN_SYSTEMS)
     for (const {name, fg, bg, min} of PAIRS) {
       const ratio = ratioOf(themeCss(id), id, fg, bg);
       const key = `${id}|${name}`;
-      if (ratio < min) {
-        failing.push(key);
-        assert.ok(
-          key in KNOWN_GAPS,
-          `${key} is ${ratio.toFixed(2)}:1, below ${min}:1 (${fg} on ${bg})`,
-        );
-        assert.ok(
-          ratio <= KNOWN_GAPS[key],
-          `${key} was recorded at ${KNOWN_GAPS[key]}:1 and is now ${ratio.toFixed(2)}:1`,
-        );
-      }
+      assert.ok(
+        ratio >= min,
+        `${key} is ${ratio}:1, below ${min}:1 (${fg} on ${bg})`,
+      );
     }
-  for (const key of Object.keys(KNOWN_GAPS))
-    assert.ok(
-      failing.includes(key),
-      `${key} now passes: remove it from KNOWN_GAPS`,
-    );
 });
 
 const portalFiles = (pattern: RegExp) =>
@@ -397,135 +408,24 @@ test('a contrast pair with a value that is not a hex color fails with that messa
   );
 });
 
-/**
- * Agency accent colors (USWDS_ACCESSIBLE_ACCENTS, which server/config.ts checks only against white) on each theme, as
- * `theme|accent|pair`, with the ratio measured on 2026-11-30. applyAgencyAccent sets the accent as the action color, so
- * a link shows the accent on the theme surface and action-on text shows on the accent. Colors and the accent list are
- * not changed here; a later step fixes them. This list may only shrink.
- */
-const KNOWN_ACCENT_GAPS: Record<string, number> = {
-  'harbor|#0076d6|link on surface': 4.22,
-  'harbor|#0076d6|action-on on accent': 4.22,
-  'harbor|#0081a1|link on surface': 4.14,
-  'harbor|#0081a1|action-on on accent': 4.14,
-  'harbor|#008480|link on surface': 4.18,
-  'harbor|#008480|action-on on accent': 4.18,
-  'harbor|#008659|link on surface': 4.23,
-  'harbor|#008659|action-on on accent': 4.23,
-  'harbor|#008817|link on surface': 4.25,
-  'harbor|#008817|action-on on accent': 4.25,
-  'harbor|#0d7ea2|link on surface': 4.26,
-  'harbor|#0d7ea2|action-on on accent': 4.26,
-  'harbor|#168092|link on surface': 4.25,
-  'harbor|#168092|action-on on accent': 4.25,
-  'harbor|#2378c3|link on surface': 4.24,
-  'harbor|#2378c3|action-on on accent': 4.24,
-  'harbor|#2672de|link on surface': 4.24,
-  'harbor|#2672de|action-on on accent': 4.24,
-  'harbor|#2e8367|link on surface': 4.23,
-  'harbor|#2e8367|action-on on accent': 4.23,
-  'harbor|#3a7d95|link on surface': 4.24,
-  'harbor|#3a7d95|action-on on accent': 4.24,
-  'harbor|#40807e|link on surface': 4.18,
-  'harbor|#40807e|action-on on accent': 4.18,
-  'harbor|#4866ff|link on surface': 4.17,
-  'harbor|#4866ff|action-on on accent': 4.17,
-  'harbor|#496fd8|link on surface': 4.23,
-  'harbor|#496fd8|action-on on accent': 4.23,
-  'harbor|#4a77b4|link on surface': 4.2,
-  'harbor|#4a77b4|action-on on accent': 4.2,
-  'harbor|#4d8055|link on surface': 4.25,
-  'harbor|#4d8055|action-on on accent': 4.25,
-  'harbor|#538200|link on surface': 4.22,
-  'harbor|#538200|action-on on accent': 4.22,
-  'harbor|#607f35|link on surface': 4.2,
-  'harbor|#607f35|action-on on accent': 4.2,
-  'harbor|#656bd7|link on surface': 4.15,
-  'harbor|#656bd7|action-on on accent': 4.15,
-  'harbor|#676cc8|link on surface': 4.23,
-  'harbor|#676cc8|action-on on accent': 4.23,
-  'harbor|#6a7d00|link on surface': 4.24,
-  'harbor|#6a7d00|action-on on accent': 4.24,
-  'harbor|#6f7a41|link on surface': 4.25,
-  'harbor|#6f7a41|action-on on accent': 4.25,
-  'harbor|#71767a|link on surface': 4.21,
-  'harbor|#71767a|action-on on accent': 4.21,
-  'harbor|#745fe9|link on surface': 4.23,
-  'harbor|#745fe9|action-on on accent': 4.23,
-  'harbor|#757575|link on surface': 4.23,
-  'harbor|#757575|action-on on accent': 4.23,
-  'harbor|#7665d1|link on surface': 4.23,
-  'harbor|#7665d1|action-on on accent': 4.23,
-  'harbor|#76766a|link on surface': 4.22,
-  'harbor|#76766a|action-on on accent': 4.22,
-  'harbor|#8168b3|link on surface': 4.22,
-  'harbor|#8168b3|action-on on accent': 4.22,
-  'harbor|#8a7237|link on surface': 4.24,
-  'harbor|#8a7237|action-on on accent': 4.24,
-  'harbor|#8e704f|link on surface': 4.21,
-  'harbor|#8e704f|action-on on accent': 4.21,
-  'harbor|#9355dc|link on surface': 4.21,
-  'harbor|#9355dc|action-on on accent': 4.21,
-  'harbor|#936f38|link on surface': 4.21,
-  'harbor|#936f38|action-on on accent': 4.21,
-  'harbor|#947100|link on surface': 4.17,
-  'harbor|#947100|action-on on accent': 4.17,
-  'harbor|#a86437|link on surface': 4.24,
-  'harbor|#a86437|action-on on accent': 4.24,
-  'harbor|#b04abd|link on surface': 4.22,
-  'harbor|#b04abd|action-on on accent': 4.22,
-  'harbor|#bd5727|link on surface': 4.23,
-  'harbor|#bd5727|action-on on accent': 4.23,
-  'harbor|#be32d0|link on surface': 4.23,
-  'harbor|#be32d0|action-on on accent': 4.23,
-  'harbor|#c05600|link on surface': 4.21,
-  'harbor|#c05600|action-on on accent': 4.21,
-  'harbor|#c3512c|link on surface': 4.25,
-  'harbor|#c3512c|action-on on accent': 4.25,
-  'harbor|#c84281|link on surface': 4.23,
-  'harbor|#c84281|action-on on accent': 4.23,
-  'harbor|#cd425b|link on surface': 4.26,
-  'harbor|#cd425b|action-on on accent': 4.26,
-  'harbor|#cf4900|link on surface': 4.18,
-  'harbor|#cf4900|action-on on accent': 4.18,
-  'harbor|#d54309|link on surface': 4.15,
-  'harbor|#d54309|action-on on accent': 4.15,
-  'harbor|#d72d79|link on surface': 4.24,
-  'harbor|#d72d79|action-on on accent': 4.24,
-  'harbor|#d83933|link on surface': 4.23,
-  'harbor|#d83933|action-on on accent': 4.23,
-  'harbor|#e41d3d|link on surface': 4.24,
-  'harbor|#e41d3d|action-on on accent': 4.24,
-  'harbor|#e52207|link on surface': 4.22,
-  'harbor|#e52207|action-on on accent': 4.22,
-};
-
-test('each agency accent keeps link and action text at 4.5:1 on each theme, except the known gaps', () => {
-  const found: Record<string, number> = {};
+test('every permitted agency accent passes every theme contrast pair without exceptions', () => {
   for (const {id} of DESIGN_SYSTEMS) {
-    const tokens = parseThemeCss(themeCss(id), id);
-    const surface = resolveHexColor(tokens, '--color-surface');
-    const actionOn = resolveHexColor(tokens, '--color-action-on');
-    assert.ok(surface && actionOn, `${id} has a surface and action-on color`);
     for (const accent of USWDS_ACCESSIBLE_ACCENTS) {
-      for (const [pair, a, b] of [
-        ['link on surface', accent, surface],
-        ['action-on on accent', actionOn, accent],
-      ] as const) {
-        const ratio = contrastRatio(a, b)!;
-        if (ratio < 4.5)
-          found[`${id}|${accent}|${pair}`] = Number(ratio.toFixed(2));
+      const tokens = new Map(parseThemeCss(themeCss(id), id));
+      for (const [token, value] of Object.entries(agencyAccentTokens(accent)))
+        tokens.set(token, value);
+      for (const {name, fg, bg, min} of PAIRS) {
+        const ratio = ratioFrom(tokens, id, fg, bg);
+        assert.ok(
+          ratio >= min,
+          `${id}|${accent}|${name}: ${ratio}:1 < ${min}:1`,
+        );
       }
     }
   }
-  for (const [key, ratio] of Object.entries(found))
-    assert.ok(
-      key in KNOWN_ACCENT_GAPS && ratio >= KNOWN_ACCENT_GAPS[key] - 0.005,
-      `${key} is ${ratio}:1, below 4.5:1`,
-    );
-  for (const key of Object.keys(KNOWN_ACCENT_GAPS))
-    assert.ok(
-      key in found,
-      `${key} now passes: remove it from KNOWN_ACCENT_GAPS`,
-    );
+});
+
+test('accent token generation refuses malformed colors', () => {
+  for (const input of ['', '#fff', 'red', '#gggggg', '#ffffff; color:red'])
+    assert.deepEqual(agencyAccentTokens(input), {});
 });

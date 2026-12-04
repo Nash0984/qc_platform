@@ -120,6 +120,21 @@
   outline-offset: 2px;
 }
 
+:root[data-design-system='harbor']
+  .workspace-rail
+  :is(input, textarea, select):focus,
+:root[data-design-system='harbor']
+  .workspace-rail
+  :is(button, [href], [tabindex]):focus-visible {
+  outline-color: var(--color-rail-focus);
+}
+
+:root[data-design-system='harbor']
+  .workspace-rail
+  .workspace-nav-link[aria-current='page']:not(:hover):focus-visible {
+  outline-color: var(--color-focus);
+}
+
 :root[data-design-system='harbor'] button[class*='bg-primary'] {
   border-radius: var(--radius);
   font-weight: 700;
