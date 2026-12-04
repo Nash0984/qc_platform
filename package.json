@@ -51,6 +51,7 @@
     "test:bridge-ui": "bash scripts/browser_tests.sh test/uswds_bridge.browser.ts",
     "test:owner-ui": "bash scripts/browser_tests.sh test/software_owner_ui.browser.ts",
     "test:workspace-performance": "bash scripts/browser_tests.sh test/workspace_performance.browser.ts",
+    "test:pdf-preview-performance": "bash scripts/browser_tests.sh test/pdf_preview_performance.browser.ts",
     "test:workspace-performance:ci": "bash scripts/workspace_performance_ci.sh",
     "build:browser-fixture": "pnpm --dir portal run build:browser-fixture",
     "test:browser-report": "tsx scripts/browser_coverage_report.ts",
@@ -121,6 +122,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.5.15",
     "@electric-sql/pglite-pgvector": "^0.0.16",
+    "@fastify/compress": "^9.3.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^11.2.1",

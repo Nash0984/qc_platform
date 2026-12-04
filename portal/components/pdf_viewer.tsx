@@ -9,7 +9,6 @@
  * Access: none of its own. The server checks `letter:send` and case access when the page asks for the PDF; the caller decides who sees the button.
  */
 import {useEffect, useState} from 'react';
-import {Document, Page, pdfjs} from 'react-pdf';
 import {Button} from '@/components/ui/button';
 import {
   Dialog,
@@ -21,11 +20,25 @@ import {
 import {ApiError, errText} from '@/lib/api';
 import {Loading} from '@/components/app/bits';
 
-// react-pdf needs its worker file set in the same module that draws the pages.
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+type PdfRenderer = typeof import('react-pdf');
+type PdfWorker = InstanceType<PdfRenderer['pdfjs']['PDFWorker']>;
+type PdfReader = Pick<PdfRenderer, 'Document' | 'Page'> & {
+  options: {worker: PdfWorker};
+};
+
+// Keep React-PDF and its worker out of the dialog shell's first download.
+const workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
   import.meta.url,
 ).toString();
+
+async function loadPdfReader(): Promise<PdfReader> {
+  const {Document, Page, pdfjs} = await import('react-pdf');
+  // React-PDF requires this to be configured beside the components that render pages.
+  pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+  const worker = new pdfjs.PDFWorker();
+  return {Document, Page, options: {worker}};
+}
 
 /** Page width at 100% zoom, in CSS pixels. A US Letter page is 8.5 inches wide, 96 pixels to the inch. */
 const PAGE_WIDTH_100 = 816;
@@ -45,8 +58,11 @@ interface Props {
 }
 
 /** Asks for the PDF with the person's session. A refusal becomes the server's own message. */
-async function fetchPdf(url: string): Promise<Blob> {
-  const res = await fetch(url, {credentials: 'same-origin'});
+async function fetchPdf(url: string, signal: AbortSignal): Promise<Blob> {
+  const res = await fetch(url, {
+    credentials: 'same-origin',
+    signal,
+  });
   if (res.ok) return res.blob();
   const body: {message?: string; error?: string} | null = await res
     .json()
@@ -60,6 +76,7 @@ async function fetchPdf(url: string): Promise<Blob> {
 
 function PdfViewer({url, title, filename, onClose}: Props) {
   const [file, setFile] = useState<Blob | null>(null);
+  const [reader, setReader] = useState<PdfReader | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [pages, setPages] = useState(0);
   const [page, setPage] = useState(1);
@@ -68,17 +85,47 @@ function PdfViewer({url, title, filename, onClose}: Props) {
   useEffect(() => {
     if (!url) return undefined;
     let current = true;
+    let claimed = false;
+    let disposed = false;
+    let loadedReader: PdfReader | null = null;
+    const controller = new AbortController();
+    const disposeReader = (next: PdfReader) => {
+      if (disposed) return;
+      disposed = true;
+      void next.options.worker.destroy();
+    };
+    const readerPromise = loadPdfReader().then(next => {
+      loadedReader = next;
+      if (!current) disposeReader(next);
+      return next;
+    });
     const load = async () => {
       try {
-        const blob = await fetchPdf(url);
-        if (current) setFile(blob);
+        const [blob, nextReader] = await Promise.all([
+          fetchPdf(url, controller.signal),
+          readerPromise,
+        ]);
+        if (current) {
+          claimed = true;
+          setFile(blob);
+          setReader(nextReader);
+        } else {
+          disposeReader(nextReader);
+        }
       } catch (e) {
         if (current) setFailed(errText(e));
+        if (loadedReader) disposeReader(loadedReader);
+        else void readerPromise.then(disposeReader, () => undefined);
       }
     };
     void load();
     return () => {
       current = false;
+      controller.abort();
+      if (!claimed) {
+        if (loadedReader) disposeReader(loadedReader);
+        else void readerPromise.then(disposeReader, () => undefined);
+      }
     };
   }, [url]);
 
@@ -177,9 +224,10 @@ function PdfViewer({url, title, filename, onClose}: Props) {
             </p>
           )}
           {!failed && !file && <Loading />}
-          {!failed && file && (
-            <Document
+          {!failed && file && reader && (
+            <reader.Document
               file={file}
+              options={reader.options}
               loading={<Loading />}
               error={
                 <p role="alert" className="p-4">
@@ -188,11 +236,11 @@ function PdfViewer({url, title, filename, onClose}: Props) {
               }
               onLoadSuccess={d => setPages(d.numPages)}
             >
-              <Page
+              <reader.Page
                 pageNumber={page}
                 width={(PAGE_WIDTH_100 * zoom) / PERCENT}
               />
-            </Document>
+            </reader.Document>
           )}
         </div>
       </DialogContent>

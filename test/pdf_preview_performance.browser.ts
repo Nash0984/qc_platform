@@ -1,0 +1,343 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Measures authenticated first-letter PDF transfer and page readiness under approved network profiles.
+ * @module pdf_preview_performance.browser
+ * @remarks Data handled: isolated letter fixtures; reports contain timing and asset sizes only.
+ * Access: developer benchmark using the application's real sign-in and PDF route.
+ */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
+import {dirname} from 'node:path';
+import {chromium, type CDPSession, type Page} from 'playwright-core';
+import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {LanguageAccessService} from '../server/domain/language_access.js';
+import {LetterService} from '../server/domain/letters.js';
+import {closePdfBrowser, pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {NoticeClockService} from '../server/domain/notice_clocks.js';
+
+const profiles = [
+  {name: 'desktop', width: 1365, height: 900, mbps: 10, latency: 40, cpu: 1},
+  {
+    name: 'constrained-laptop',
+    width: 1365,
+    height: 900,
+    mbps: 1.6,
+    latency: 150,
+    cpu: 4,
+  },
+  {name: 'phone', width: 390, height: 844, mbps: 1.6, latency: 150, cpu: 4},
+  {name: 'tablet', width: 768, height: 1024, mbps: 1.6, latency: 150, cpu: 4},
+];
+
+async function configure(cdp: CDPSession, profile: (typeof profiles)[number]) {
+  await cdp.send('Network.enable');
+  await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: profile.latency,
+    downloadThroughput: (profile.mbps * 1_000_000) / 8,
+    uploadThroughput: (profile.mbps * 1_000_000) / 8,
+    connectionType: 'cellular4g',
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate', {rate: profile.cpu});
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  await page.goto(BASE_URL);
+  await page.getByRole('textbox', {name: 'Email', exact: true}).fill(email);
+  await page.getByLabel('Password', {exact: true}).fill(password);
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      r =>
+        new URL(r.url()).pathname === '/api/auth/login' &&
+        r.request().method() === 'POST',
+    ),
+    page.getByRole('button', {name: 'Sign in', exact: true}).click(),
+  ]);
+  assert.equal(response.status(), 200);
+  await page
+    .getByRole('button', {
+      name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
+    })
+    .click();
+  await page.getByRole('heading', {name: 'Home', exact: true}).waitFor();
+  const me = (await page.evaluate(async () =>
+    (await fetch('/api/auth/me')).json(),
+  )) as {authenticated: boolean; stage: string};
+  assert.equal(me.authenticated, true);
+  assert.equal(me.stage, 'full');
+}
+
+async function twoFrames(page: Page) {
+  await page.evaluate(
+    'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+  );
+}
+
+test(
+  'measure authenticated first PDF preview on approved browser profiles',
+  {timeout: 900_000},
+  async () => {
+    for (const key of [
+      'DATABASE_URL',
+      'DATABASE_URL_DIRECT',
+      'TEST_DATABASE_URL',
+      'TEST_DATABASE_URL_DIRECT',
+    ])
+      assert.equal(process.env[key], undefined, 'Requires isolated storage');
+    assert.ok(
+      process.env.QCP_BROWSER_BUILD_DIR,
+      'Select a retained browser build with QCP_BROWSER_BUILD_DIR',
+    );
+
+    const env = await apiEnv(cfg => {
+      cfg.auth.localSignIn = 'demo';
+    });
+    const scenario = await createCaseEligibilityScenario(env, {caseCount: 1});
+    const actor = await createTestActor(env, {
+      email: 'pdf-preview-performance@example.test',
+      name: 'PDF Preview Performance Reviewer',
+      roles: ['qc_reviewer'],
+      office: 'Test County',
+      supervisorId: scenario.ids.supervisor,
+      mustChange: false,
+    });
+    const supervisor = await env.auth.principalOf(
+      scenario.ids.supervisor,
+      2,
+      new Date(),
+    );
+    await env.svc.assign(
+      supervisor,
+      scenario.caseIds[0],
+      actor.id,
+      'Assign the isolated PDF preview fixture.',
+    );
+
+    const language = new LanguageAccessService(env.db, env.cfg, env.audit);
+    const letters = new LetterService(
+      env.db,
+      env.cfg,
+      env.audit,
+      language,
+      new NoticeClockService(env.db, env.cfg, env.audit),
+    );
+    await language.setLanguage(supervisor, 'en', {
+      label: 'English',
+      tagline: 'Free help is available in other languages.',
+      enabled: true,
+    });
+    await language.setSection(supervisor, 'en', 'fair_hearing', {
+      title: 'Your right to a fair hearing',
+      content: 'You may ask for a hearing.',
+      source: 'Performance fixture',
+      sortOrder: 1,
+      enabled: true,
+    });
+    const writer = await createTestActor(env, {
+      name: 'PDF Preview Performance Writer',
+      roles: ['policy_staff'],
+      mustChange: false,
+    });
+    const template = await letters.createTemplate(writer.principal, {
+      kind: 'verification_request',
+      language: 'en',
+      title: 'Verification request',
+      summary: 'We need papers from you for review {{review_no}}.',
+      body: 'Dear {{household_head}}, please send your pay stubs by {{response_due}}.',
+    });
+    await letters.approveTemplate(supervisor, template.id);
+    const prepared = await letters.generate(actor.principal, {
+      items: [
+        {caseId: scenario.caseIds[0], kind: 'verification_request'},
+      ],
+    });
+    assert.equal(prepared.letterIds.length, 1);
+    await letters.createBatch(actor.principal, prepared.letterIds);
+
+    cpSync(process.env.QCP_BROWSER_BUILD_DIR, WEB_ROOT, {recursive: true});
+    const browser = await chromium.launch(pdfBrowserOptions());
+    const output =
+      process.env.PDF_PREVIEW_PERF_REPORT ??
+      'generated-artifacts/pdf-preview-performance/current.json';
+    const selectedProfiles =
+      process.env.PDF_PREVIEW_PERF_PROFILES?.split(',') ??
+      profiles.filter(profile => profile.mbps < 10).map(profile => profile.name);
+    assert.ok(
+      selectedProfiles.length &&
+        selectedProfiles.every(name => profiles.some(p => p.name === name)),
+      'Unknown PDF preview profile',
+    );
+    const samples: object[] = [];
+    const errors: string[] = [];
+    const save = () => {
+      mkdirSync(dirname(output), {recursive: true});
+      writeFileSync(
+        output,
+        JSON.stringify(
+          {
+            browser: browser.version(),
+            build: process.env.QCP_BROWSER_BUILD_DIR,
+            transport: 'Real local HTTP, no response interception',
+            cache: 'HTTP cache disabled for every preview run',
+            readiness:
+              'Visible PDF canvas and readable text layer, followed by two animation frames',
+            profiles,
+            samples,
+            errors,
+          },
+          null,
+          2,
+        ) + '\n',
+      );
+    };
+    try {
+      await env.app.listen({
+        port: new URL(BASE_URL).port ? Number(new URL(BASE_URL).port) : 80,
+        host: '127.0.0.1',
+      });
+      const context = await browser.newContext({
+        viewport: {width: 1365, height: 900},
+      });
+      const loginPage = await context.newPage();
+      await signIn(loginPage, actor.email, actor.password!);
+      await loginPage.close();
+      for (const profile of profiles) {
+        if (!selectedProfiles.includes(profile.name)) continue;
+        for (let run = 1; run <= 3; run++) {
+          const page = await context.newPage();
+          await page.setViewportSize({
+            width: profile.width,
+            height: profile.height,
+          });
+          page.on('pageerror', error => errors.push(error.message));
+          page.on('response', response => {
+            if (response.status() >= 400)
+              errors.push(
+                `${response.status()} ${new URL(response.url()).pathname}`,
+              );
+          });
+          await configure(await context.newCDPSession(page), profile);
+          await page.goto(`${BASE_URL}/#/letters`);
+          await page.getByRole('heading', {name: 'Letters', exact: true}).waitFor();
+          await page.getByRole('tab', {name: 'Mailed letters'}).click();
+          const preview = page.getByRole('button', {
+            name: /View the request for documents for case 990001 \(PDF\)/i,
+          });
+          await preview.waitFor();
+          await page.evaluate(() => performance.clearResourceTimings());
+          const startedAt = await page.evaluate(() => performance.now());
+          await preview.click();
+          await page
+            .getByRole('heading', {
+              name: 'Request for documents for case 990001',
+              exact: true,
+            })
+            .waitFor();
+          await page.locator('.react-pdf__Page__canvas').waitFor({
+            state: 'visible',
+          });
+          const textLayer = page.locator('.react-pdf__Page__textContent');
+          await textLayer.waitFor({state: 'visible'});
+          assert.match(await textLayer.innerText(), /Test household 1/);
+          const toolbar = page.getByRole('toolbar');
+          for (const name of [
+            'Go to the previous page',
+            'Go to the next page',
+            'Make it smaller',
+            'Make it larger',
+            'Download the PDF',
+            'Print the PDF',
+          ])
+            await toolbar.getByRole('button', {name}).waitFor();
+          assert.equal(
+            await toolbar
+              .getByRole('button', {name: 'Download the PDF'})
+              .isEnabled(),
+            true,
+          );
+          assert.equal(
+            await toolbar
+              .getByRole('button', {name: 'Print the PDF'})
+              .isEnabled(),
+            true,
+          );
+          await page.getByText('Page 1 of 1', {exact: true}).waitFor();
+          await twoFrames(page);
+          const readyAt = await page.evaluate(() => performance.now());
+          await page.waitForLoadState('networkidle');
+          const resources = await page.evaluate(() =>
+            performance.getEntriesByType('resource').map(entry => {
+              const resource = entry as PerformanceResourceTiming;
+              return {
+                path: new URL(resource.name).pathname,
+                transferBytes: resource.transferSize,
+                encodedBytes: resource.encodedBodySize,
+                decodedBytes: resource.decodedBodySize,
+              };
+            }),
+          );
+          const pdf = resources.find(resource =>
+            resource.path.endsWith('/letter.pdf'),
+          );
+          assert.ok(pdf, 'Authenticated letter PDF was requested');
+          assert.equal(
+            pdf.encodedBytes,
+            pdf.decodedBytes,
+            'PDF route remains outside static-asset compression',
+          );
+          const viewerResources = resources.filter(
+            resource =>
+              /\.(js|mjs)$/.test(resource.path) &&
+              resource.encodedBytes > 100_000,
+          );
+          assert.ok(viewerResources.some(resource => resource.path.endsWith('.js')));
+          assert.ok(
+            viewerResources.some(resource => resource.path.endsWith('.mjs')),
+          );
+          for (const resource of viewerResources)
+            assert.ok(
+              resource.encodedBytes < resource.decodedBytes,
+              `${resource.path} is transferred compressed`,
+            );
+          samples.push({
+            profile: profile.name,
+            run,
+            previewReadyMs: readyAt - startedAt,
+            pdf,
+            viewerResources,
+            resources,
+          });
+          save();
+          await page.close();
+          console.log(`Measured ${profile.name} PDF preview run ${run}`);
+        }
+      }
+      await context.close();
+      assert.deepEqual(errors, []);
+    } finally {
+      save();
+      await browser.close();
+      await closePdfBrowser();
+      await env.app.close();
+      await env.db.close();
+    }
+  },
+);
