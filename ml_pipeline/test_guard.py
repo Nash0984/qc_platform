@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Tests the ml-pipeline guard: the time and group splits (no timestamp or group in two splits, missing times refused, missing groups kept whole) and the single-use test set (a line that says no override was agreed blocks a second final test).
+# @file Tests the ml-pipeline guard: a split after the final test is refused, the time and group splits (no timestamp or group in two splits, missing times refused, missing groups kept whole) and the single-use test set (a line that says no override was agreed blocks a second final test).
 # @module ml_pipeline/test_guard
 # @remarks
 # Data handled: none - synthetic frames built in the test, written to a temporary folder.
@@ -90,6 +90,29 @@ def test_second_final_test_is_blocked_by_no_override_line(tmp_path):
             state_dir=tmp_path,
             pipeline_md=notes,
         )
+
+
+def test_split_after_final_test_cannot_reset_the_touch_count(tmp_path):
+    """A second split is refused once the frozen test set has been scored."""
+    frame = _monthly_frame([10, 10, 10, 10, 10])
+    notes = tmp_path / "PIPELINE.md"
+    notes.write_text("")
+    _, _, frozen = guard.split(
+        frame, target="y", time_col="date", state_dir=tmp_path
+    )
+    guard.split(frame, target="y", time_col="date", state_dir=tmp_path)
+    guard.final_test(
+        lambda features: features["x"].to_numpy() % 2,
+        frozen,
+        target="y",
+        metric_fn=_accuracy,
+        state_dir=tmp_path,
+        pipeline_md=notes,
+    )
+    with pytest.raises(guard.TestSetAlreadyUsed):
+        guard.split(frame, target="y", time_col="date", state_dir=tmp_path)
+    state = (tmp_path / ".guard_state.json").read_text()
+    assert '"test_touches": 1' in state
 
 
 def test_time_split_never_puts_one_timestamp_in_two_splits(tmp_path):
