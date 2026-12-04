@@ -37,3 +37,15 @@ its accessible name; addressing only the hidden state still left it unfindable.
 link independently of its changing badge text, open its actual disclosure, then
 click the visible link. Verify the rendered screen rather than assuming the
 registered page label equals the browser's accessible name.
+
+Headless Chromium is not evidence that a PDF's native print dialog or physical
+printing works. Keep print-button availability separate from end-to-end printing
+claims.
+
+**Why:** The native PDF frame can fail to navigate in headless mode and can reject
+the parent page's print call as cross-origin, even when the saved PDF downloads
+and renders correctly.
+
+**How to apply:** Use a normal, headed browser for print acceptance. Performance
+benchmarks may assert print availability, but must state that limit rather than
+suppress browser errors or substitute a fake print implementation.
