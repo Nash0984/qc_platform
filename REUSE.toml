@@ -41,6 +41,20 @@ precedence = "override"
 SPDX-FileCopyrightText = "Nash0984"
 SPDX-License-Identifier = "LicenseRef-Proprietary"
 
+# Captured text bodies mined from the owner's jawnarch archives. The data files in the same folder are covered by the big list at the top.
+[[annotations]]
+path = "research/rules-mining/jawnarch-axioms/source-bodies/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Nash0984"
+SPDX-License-Identifier = "LicenseRef-Proprietary"
+
+# Performance budget numbers for the staff web app tests. Data file, so it carries no header.
+[[annotations]]
+path = "test/workspace_performance_budgets.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
+SPDX-License-Identifier = "LicenseRef-Proprietary"
+
 # Third-party files below keep their own authors and license. scripts/check_headers.ts skips them.
 # shadcn/ui components copied into the project.
 [[annotations]]
