@@ -1,7 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-"""Check caption timing and escaping without reading application databases."""
+#
+# @file Tests caption timestamp formatting and text escaping.
+# @module platform_video_export_test
+# @remarks
+# Data handled: none; tests fixed in-memory timestamps and strings.
+# Access: none - isolated unit test.
+#
 
 import unittest
 

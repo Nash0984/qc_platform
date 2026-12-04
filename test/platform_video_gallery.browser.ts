@@ -3,8 +3,9 @@
 
 /**
  * @file Checks the website video section at phone, tablet and desktop sizes.
- * @module platform_video_gallery
- * @remarks Recorded example-only media; no server, account or database access.
+ * @module platform_video_gallery.browser
+ * @remarks
+ * Data handled: local generated walkthrough media and browser measurements; no server, account or database access.
  * Access: local browser verification of the shared website embed.
  */
 import assert from 'node:assert/strict';

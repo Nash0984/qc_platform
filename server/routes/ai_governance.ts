@@ -36,10 +36,8 @@ export function registerAiGovernanceRoutes(
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
-  app.get(
-    '/api/ai-governance',
-    {schema: {tags: ['admin']}},
-    async req => d.svc.list(await d.principalOf(req)),
+  app.get('/api/ai-governance', {schema: {tags: ['admin']}}, async req =>
+    d.svc.list(await d.principalOf(req)),
   );
   app.post(
     '/api/ai-governance',
@@ -65,42 +63,85 @@ export function registerAiGovernanceRoutes(
         body: AiGovernanceUseCaseUpdateSchema,
       },
     },
-    async req =>
-      d.svc.update(await d.principalOf(req), idFrom(req), req.body),
+    async req => d.svc.update(await d.principalOf(req), idFrom(req), req.body),
   );
   app.post(
     '/api/ai-governance/:id/assessments',
-    {schema: {tags: ['admin'], params: idParams, body: AiGovernanceAssessmentSchema}},
+    {
+      schema: {
+        tags: ['admin'],
+        params: idParams,
+        body: AiGovernanceAssessmentSchema,
+      },
+    },
     async req =>
       d.svc.createAssessment(await d.principalOf(req), idFrom(req), req.body),
   );
   app.post(
     '/api/ai-governance/:id/determinations',
-    {schema: {tags: ['admin'], params: idParams, body: AiGovernanceDeterminationSchema}},
+    {
+      schema: {
+        tags: ['admin'],
+        params: idParams,
+        body: AiGovernanceDeterminationSchema,
+      },
+    },
     async req =>
-      d.svc.recordDetermination(await d.principalOf(req), idFrom(req), req.body),
+      d.svc.recordDetermination(
+        await d.principalOf(req),
+        idFrom(req),
+        req.body,
+      ),
   );
   app.post(
     '/api/ai-governance/:id/independent-reviews',
-    {schema: {tags: ['admin'], params: idParams, body: AiGovernanceIndependentReviewSchema}},
+    {
+      schema: {
+        tags: ['admin'],
+        params: idParams,
+        body: AiGovernanceIndependentReviewSchema,
+      },
+    },
     async req =>
-      d.svc.recordIndependentReview(await d.principalOf(req), idFrom(req), req.body),
+      d.svc.recordIndependentReview(
+        await d.principalOf(req),
+        idFrom(req),
+        req.body,
+      ),
   );
   app.post(
     '/api/ai-governance/:id/monitoring-schedules',
-    {schema: {tags: ['admin'], params: idParams, body: AiGovernanceScheduleSchema}},
+    {
+      schema: {
+        tags: ['admin'],
+        params: idParams,
+        body: AiGovernanceScheduleSchema,
+      },
+    },
     async req =>
       d.svc.createSchedule(await d.principalOf(req), idFrom(req), req.body),
   );
   app.post(
     '/api/ai-governance/:id/events',
-    {schema: {tags: ['admin'], params: idParams, body: AiGovernanceEventSchema}},
+    {
+      schema: {
+        tags: ['admin'],
+        params: idParams,
+        body: AiGovernanceEventSchema,
+      },
+    },
     async req =>
       d.svc.recordEvent(await d.principalOf(req), idFrom(req), req.body),
   );
   app.post(
     '/api/ai-governance/:id/events/:eventId/updates',
-    {schema: {tags: ['admin'], params: eventParams, body: AiGovernanceEventUpdateSchema}},
+    {
+      schema: {
+        tags: ['admin'],
+        params: eventParams,
+        body: AiGovernanceEventUpdateSchema,
+      },
+    },
     async req =>
       d.svc.updateEvent(
         await d.principalOf(req),

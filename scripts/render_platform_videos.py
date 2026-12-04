@@ -2,7 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-"""Export recorded portal clips with readable captions, posters and web metadata."""
+#
+# @file Exports recorded platform walkthroughs as captioned videos with chapters and posters.
+# @module scripts/render_platform_videos
+# @remarks
+# Data handled: local recordings made with disposable example accounts and cases; no live household records.
+# Access: developer-run export; reads the local recording manifest and writes generated video artifacts.
+#
 
 import json
 import subprocess
