@@ -5,7 +5,7 @@
  * @file Evaluates one immutable model version on later closed random QC reviews for monitoring and replacement evidence.
  * @module domain/closed_qc_model_evaluation
  * @remarks Data handled: case features and labels in memory; returns only aggregate counts and rates.
- * Access: callers enforce model governance permissions; no worker-facing sample information.
+ * Access: callers enforce model governance or authorized impact-study permissions; no worker-facing sample information.
  */
 import type {AgencyConfig} from '../config.js';
 import {q, type Db} from '../db/client.js';
@@ -15,6 +15,12 @@ import {elementLabel, elementOutcomeKnown} from './second_look_elements.js';
 import {backtest} from './second_look_backtest.js';
 import {indexRules, loadDeliveredList} from './second_look_rules.js';
 import {DomainError} from './errors.js';
+export {
+  evaluateAdvisoryImpact,
+  type AdvisoryImpactResult,
+  type ImpactOutcomeRow,
+  type ImpactProtocolForAnalysis,
+} from './advisory_impact_evaluation.js';
 
 export async function evaluateClosedQcVersion(
   db: Db,

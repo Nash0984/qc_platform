@@ -45,3 +45,4 @@
 - [Sass module emission](sass-module-emission.md) — Load one forwarded component graph into a cascade layer; repeated load-css calls can duplicate shared dependencies.
 - [Workspace performance policy](workspace-performance-policy.md) — Owner-approved download limits block regressions; three-run readiness medians warn pending CI timing calibration.
 - [Visitor practice onboarding](visitor-practice-onboarding.md) — Self-registration and guided practice belong in the real QC Platform, with isolated cases and no separate demo service.
+- [Project work history](project-work-history.md) — The owner says only they and Replit Agent have worked in this folder and code.

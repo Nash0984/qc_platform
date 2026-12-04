@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file SNAP QC Review Prioritization: the monthly human-review list for flagged sampled cases and a blind comparison group, its run report, and the governed settings, evidence and fairness report.
+ * @file SNAP QC Review Prioritization: human review of flagged sampled cases and a blind comparison group, run reports, governed model settings and evidence, fairness reporting, model monitoring, and agency-authorized advisory-impact evaluation.
  * @module pages/second_look_list
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
- * Data handled: Case numbers and decisions on the work list; counts, rates, list names, user ids and free-text reasons elsewhere. A past-cases file chosen on the Settings tab is read in the browser (to list its groups), sent once for scoring and not kept; the server stores only counts and rates.
+ * Data handled: Case numbers and decisions on the work list; counts, rates, list names, user ids and reasons elsewhere. Impact-upload files use opaque keys, QC labels, assignments, and operational measures for one request; the server stores digests and aggregates, not case rows.
  * Access: Open the page with second_look:work, second_look:read, second_look:run or second_look:configure. Deciding a case needs second_look:work; starting a run needs second_look:run; proposing a change or preparing evidence needs second_look:configure; approving a change needs the QC director (qc_director) with step-up. The server checks the same permissions.
  */
 import {useMemo, useState} from 'react';
@@ -51,6 +51,7 @@ import {
 } from '@/components/app/element_training_results';
 import type {ElementTrainingResult} from '@/lib/predictive_contracts';
 import {ModelMonitoring} from '@/components/app/model_monitoring';
+import {AdvisoryImpact} from '@/components/app/advisory_impact';
 
 interface Interval {
   estimate: number | null;
@@ -2016,7 +2017,7 @@ export default function SecondLookList() {
   );
   const [tab, setTab] = useUrlTab(mayWork ? 'work' : 'settings', [
     ...(mayWork ? ['work'] : []),
-    ...(mayGovern ? ['settings', 'monitoring'] : []),
+    ...(mayGovern ? ['settings', 'monitoring', 'impact'] : []),
     ...(mayTrain ? ['training'] : []),
   ]);
   return (
@@ -2036,6 +2037,9 @@ export default function SecondLookList() {
           )}
           {mayGovern && (
             <TabsTrigger value="monitoring">Model monitoring</TabsTrigger>
+          )}
+          {mayGovern && (
+            <TabsTrigger value="impact">Impact evaluation</TabsTrigger>
           )}
         </TabsList>
         {mayWork && (
@@ -2067,6 +2071,11 @@ export default function SecondLookList() {
         {mayGovern && (
           <TabsContent value="monitoring">
             <ModelMonitoring />
+          </TabsContent>
+        )}
+        {mayGovern && (
+          <TabsContent value="impact">
+            <AdvisoryImpact canConfigure={has('second_look:configure')} />
           </TabsContent>
         )}
       </Tabs>
