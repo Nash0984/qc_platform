@@ -164,7 +164,10 @@ def split(
     seed: int = 0,
     state_dir: str | Path = "ml_pipeline",
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Split into (train, val, test) the way the pipeline's step 6 requires, and freeze the test set."""
+    """Split into (train, val, test) the way the pipeline's step 6 requires, and freeze the test set.
+
+    Raises ``TestSetAlreadyUsed`` when the frozen test set was already evaluated, so a second split cannot reset the count.
+    """
     if not (
         0 < test_size < 1 and 0 <= val_size < 1 and test_size + val_size < 1
     ):
@@ -217,7 +220,16 @@ def split(
 
     state_dir = Path(state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)
-    (state_dir / STATE_FILE).write_text(
+    state_path = state_dir / STATE_FILE
+    if (
+        state_path.is_file()
+        and json.loads(state_path.read_text()).get("test_touches", 0) >= 1
+    ):
+        raise TestSetAlreadyUsed(
+            "the frozen test set was already evaluated once; a new split would reset that count. "
+            "Agree a new test strategy with the user, then delete the state file by hand"
+        )
+    state_path.write_text(
         json.dumps(
             {
                 "test_fingerprint": _fingerprint(test),
