@@ -5,6 +5,8 @@
  * @file Combines captured JAWN registry and workbook Z3 versions without losing copies.
  * @module rules/jawnarch_all_z3
  * @remarks
+ * Data handled: captured public policy versions and their source provenance.
+ * Access: internal read-only source projection; does not activate database rules.
  * Equal normalized policy-version hashes are linked into one review candidate;
  * every source payload and occurrence remains attached as provenance.
  */
@@ -13,7 +15,11 @@ import {
   type JawnarchCapturedRule,
 } from './jawnarch_capture.js';
 import {jawnarchWorkbookZ3Axioms} from './jawnarch_workbook_capture.js';
-import type {RuleRecord, RuleSourceCopy, RuleSourceOccurrence} from './types.js';
+import type {
+  RuleRecord,
+  RuleSourceCopy,
+  RuleSourceOccurrence,
+} from './types.js';
 import {currentJurisdictions} from './jurisdictions.js';
 
 interface CombinedCapture {
@@ -67,7 +73,9 @@ function sourceOccurrences(
 
 function mergeVersion(rules: JawnarchCapturedRule[]): JawnarchCapturedRule {
   const preferred =
-    rules.find(rule => rule.proposal.available && rule.sourceFamily === 'registry_z3') ??
+    rules.find(
+      rule => rule.proposal.available && rule.sourceFamily === 'registry_z3',
+    ) ??
     rules.find(rule => rule.proposal.available) ??
     rules[0];
   const families = new Set(rules.map(rule => rule.sourceFamily));
@@ -98,10 +106,9 @@ function mergeVersion(rules: JawnarchCapturedRule[]): JawnarchCapturedRule {
             'Matching policy-version bodies produced different import results; review the linked source copies before proposing.',
         }
       : preferred.proposal;
-  const preferredOrigin =
-    preferred.proposal.available
-      ? preferred.proposal.record.origin
-      : undefined;
+  const preferredOrigin = preferred.proposal.available
+    ? preferred.proposal.record.origin
+    : undefined;
   const record: RuleRecord | null =
     proposal.available && preferred.proposal.available && preferredOrigin
       ? {

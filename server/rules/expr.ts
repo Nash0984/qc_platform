@@ -144,7 +144,10 @@ export function evalExpr(e: Expr, env: Env): unknown {
       if (d < 0n) quotient = -quotient;
       const result = Number(quotient);
       if (!Number.isSafeInteger(result))
-        throw new RuleError('bad_type', 'div result exceeds safe whole numbers');
+        throw new RuleError(
+          'bad_type',
+          'div result exceeds safe whole numbers',
+        );
       return result;
     }
     case 'min':

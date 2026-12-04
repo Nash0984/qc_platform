@@ -2,7 +2,7 @@ modules = ["web", "python-3.12", "bash", "nodejs-24", "postgresql-16"]
 
 [nix]
 channel = "stable-26_05"
-packages = ["alsa-lib", "at-spi2-atk", "at-spi2-core", "atk", "cairo", "clamav", "cups", "dbus", "file", "fontconfig", "freetype", "gcc-unwrapped", "glib", "glibcLocales", "libgbm", "libxkbcommon", "mesa", "nspr", "nss", "openssl", "pango", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb", "tesseract"]
+packages = ["alsa-lib", "at-spi2-atk", "at-spi2-core", "atk", "cairo", "clamav", "cups", "dbus", "file", "fontconfig", "freetype", "gcc-unwrapped", "glib", "glibcLocales", "libgbm", "libxkbcommon", "mesa", "nspr", "nss", "openssl", "pango", "tesseract", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb"]
 
 [agent]
 expertMode = true

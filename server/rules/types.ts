@@ -70,7 +70,11 @@ export interface RuleSource {
 }
 
 import type {RuleOrigin} from './provenance.js';
-export type {RuleOrigin, RuleSourceOccurrence, RuleSourceCopy} from './provenance.js';
+export type {
+  RuleOrigin,
+  RuleSourceOccurrence,
+  RuleSourceCopy,
+} from './provenance.js';
 
 /** Expression tree stored as JSON so it can be shown, diffed, tested and edited without running code. */
 export type Expr =

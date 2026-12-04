@@ -16,8 +16,7 @@ import {jawnarchPolicyPackage} from '../server/rules/jawnarch_policy_package.js'
 
 test('coverage reconciles every captured source family and its copies', () => {
   const coverage = buildJawnarchCoverage(ruleSetFromSourceFiles().all());
-  const family = (id: string) =>
-    coverage.families.find(item => item.id === id);
+  const family = (id: string) => coverage.families.find(item => item.id === id);
 
   assert.equal(coverage.capture.branchCount, 47);
   assert.equal(coverage.capture.revisionCount, 46);
@@ -77,7 +76,9 @@ test('installed versions distinguish drafts and expose non-SNAP program review a
   assert.equal(coverage.installedJawnarchRuleVersions, pkg.rules.length);
   assert.equal(coverage.activeJawnarchRuleVersions, pkg.accounting.active);
   assert.equal(coverage.draftJawnarchRuleVersions, pkg.accounting.draft);
-  const tanf = coverage.matrix.find(row => row.program === 'TANF' && row.jurisdiction.id === 'WA');
+  const tanf = coverage.matrix.find(
+    row => row.program === 'TANF' && row.jurisdiction.id === 'WA',
+  );
   assert.ok(tanf && tanf.activeRuleVersions > 0);
   assert.equal(tanf.boundToProgramReview, tanf.activeRuleVersions);
   assert.equal(tanf.boundToSnapCase, 0);
@@ -85,9 +86,15 @@ test('installed versions distinguish drafts and expose non-SNAP program review a
   assert.ok(coverage.programs.includes('American Opportunity Tax Credit'));
   assert.ok(coverage.programs.includes('Lifetime Learning Credit'));
   assert.ok(coverage.programs.includes('Tax Credits'));
-  assert.ok(coverage.programs.includes('Philadelphia Longtime Owner Occupants Program'));
-  assert.ok(coverage.programs.includes('Philadelphia SPLASH utility assistance'));
-  assert.ok(coverage.programs.includes('Philadelphia Utility Emergency Services Fund'));
+  assert.ok(
+    coverage.programs.includes('Philadelphia Longtime Owner Occupants Program'),
+  );
+  assert.ok(
+    coverage.programs.includes('Philadelphia SPLASH utility assistance'),
+  );
+  assert.ok(
+    coverage.programs.includes('Philadelphia Utility Emergency Services Fund'),
+  );
   for (const program of [
     'American Opportunity Tax Credit',
     'Lifetime Learning Credit',
@@ -102,6 +109,7 @@ test('installed versions distinguish drafts and expose non-SNAP program review a
   const sharedTaxCredit = coverage.matrix.find(
     item => item.program === 'Tax Credits' && item.jurisdiction.id === 'US',
   );
-  assert.ok(sharedTaxCredit && sharedTaxCredit.activeRuleVersions === 8);
+  assert.ok(sharedTaxCredit);
+  assert.equal(sharedTaxCredit.activeRuleVersions, 8);
   assert.equal(sharedTaxCredit.boundToProgramReview, 8);
 });

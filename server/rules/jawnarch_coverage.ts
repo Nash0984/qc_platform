@@ -5,6 +5,8 @@
  * @file Summarizes source, proposal, activation, and workflow coverage by program and jurisdiction.
  * @module rules/jawnarch_coverage
  * @remarks
+ * Data handled: public policy source records and rule coverage summaries.
+ * Access: internal coverage computation; routes enforce permissions on returned records.
  * Source files are read as JSON data only. Counts distinguish source presence
  * from import readiness, activation, and case binding.
  */
@@ -144,9 +146,7 @@ function ontologyVersionHash(payload: Record<string, unknown>): string {
     modality: payload.modality ?? null,
     priority: payload.priority ?? null,
   };
-  return createHash('sha256')
-    .update(canonicalJson(version))
-    .digest('hex');
+  return createHash('sha256').update(canonicalJson(version)).digest('hex');
 }
 
 function signature(row: CapturedSourceRow): string {
@@ -206,12 +206,10 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
     const code = text(payload.programCode);
     const jurisdiction = text(payload.jurisdictionCode)?.toUpperCase() ?? null;
     return {
-    family: 'registry_z3',
+      family: 'registry_z3',
       sourceKey,
       id: text(payload.id),
-      program: code
-        ? canonicalProgramOf(code).canonicalProgram
-        : null,
+      program: code ? canonicalProgramOf(code).canonicalProgram : null,
       sourceProgram: code,
       jurisdiction,
       sourceJurisdiction: text(payload.jurisdictionCode),
@@ -219,7 +217,7 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       effectiveTo: date(payload.expirationDate),
       logic: text(payload.z3Logic),
       versionSha256: capturedRuleVersionHash(payload),
-       ready: registryReadiness.get(`${sourceKey}|${contentSha256}`) ?? false,
+      ready: registryReadiness.get(`${sourceKey}|${contentSha256}`) ?? false,
     };
   });
   const z3Rows: CapturedSourceRow[] = workbookZ3.rules.map(rule => ({
@@ -360,10 +358,7 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
         registryByPolicy,
         workbookByPolicy,
       ),
-      workbookZ3SameIdAndLogic: overlaps(
-        registryByIdLogic,
-        workbookByIdLogic,
-      ),
+      workbookZ3SameIdAndLogic: overlaps(registryByIdLogic, workbookByIdLogic),
       workbookOntologySameRuleBody: overlaps(
         ontologyByPolicy,
         workbookOntologyByPolicy,
@@ -404,8 +399,9 @@ export function buildJawnarchCoverage(
   const source = loadSourceCoverage();
   const z3Import = jawnarchAllZ3Axioms();
   const active = activeOriginRules(ruleRecords);
-  const installed = ruleRecords.filter(rule =>
-    rule.origin?.repository === 'Nash0984/jawnarch');
+  const installed = ruleRecords.filter(
+    rule => rule.origin?.repository === 'Nash0984/jawnarch',
+  );
   const programLabel = (value: string) =>
     canonicalProgramOf(value).canonicalProgram.toLowerCase();
   const programs = [
@@ -440,11 +436,14 @@ export function buildJawnarchCoverage(
       const referencedByProgramTests = new Set(
         active
           .filter(rule => rule.kind === 'test' && rule.unit === 'bool')
-          .flatMap(rule => (rule.inputs ?? []).filter(input => !input.startsWith('fact:'))),
+          .flatMap(rule =>
+            (rule.inputs ?? []).filter(input => !input.startsWith('fact:')),
+          ),
       );
-      const programReview = activeRows.filter(rule =>
-        (rule.kind === 'test' && rule.unit === 'bool') ||
-        referencedByProgramTests.has(rule.id),
+      const programReview = activeRows.filter(
+        rule =>
+          (rule.kind === 'test' && rule.unit === 'bool') ||
+          referencedByProgramTests.has(rule.id),
       );
       return {
         program,
@@ -454,22 +453,20 @@ export function buildJawnarchCoverage(
           type: jurisdiction.type,
         },
         sourceRecords: matching.length,
-         distinctSourceVersions: new Set(
-           matching.map(row => row.versionSha256),
-         ).size,
+        distinctSourceVersions: new Set(matching.map(row => row.versionSha256))
+          .size,
         registryRules: registryRows.length,
-         registryProposalReady: registryRows.filter(row => row.ready).length,
-         registryProposalBlocked: registryRows.filter(
-           row => row.ready === false,
-         ).length,
+        registryProposalReady: registryRows.filter(row => row.ready).length,
+        registryProposalBlocked: registryRows.filter(row => row.ready === false)
+          .length,
         workbookZ3Rows: matching.filter(row => row.family === 'workbook_z3')
           .length,
-         workbookZ3ProposalReady: matching.filter(
-           row => row.family === 'workbook_z3' && row.ready,
-         ).length,
-         workbookZ3ProposalBlocked: matching.filter(
-           row => row.family === 'workbook_z3' && row.ready === false,
-         ).length,
+        workbookZ3ProposalReady: matching.filter(
+          row => row.family === 'workbook_z3' && row.ready,
+        ).length,
+        workbookZ3ProposalBlocked: matching.filter(
+          row => row.family === 'workbook_z3' && row.ready === false,
+        ).length,
         ontologyRows: matching.filter(row => row.family === 'ontology').length,
         workbookOntologyRows: matching.filter(
           row => row.family === 'workbook_ontology',
@@ -525,6 +522,7 @@ export function buildJawnarchCoverage(
     })),
     activeJawnarchRuleVersions: active.length,
     installedJawnarchRuleVersions: installed.length,
-    draftJawnarchRuleVersions: installed.filter(rule => rule.status === 'draft').length,
+    draftJawnarchRuleVersions: installed.filter(rule => rule.status === 'draft')
+      .length,
   };
 }

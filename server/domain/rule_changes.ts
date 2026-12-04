@@ -35,7 +35,10 @@ import {
   type RuleRecord,
 } from '../rules/index.js';
 import {todayYmd} from './deadlines.js';
-import {jawnarchAllZ3Axiom, jawnarchAllZ3Axioms} from '../rules/jawnarch_all_z3.js';
+import {
+  jawnarchAllZ3Axiom,
+  jawnarchAllZ3Axioms,
+} from '../rules/jawnarch_all_z3.js';
 
 const isoDate = z
   .string()
@@ -52,9 +55,7 @@ const capturedSourceJson = z
     try {
       const parsed: unknown = JSON.parse(value);
       return (
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        !Array.isArray(parsed)
+        typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
       );
     } catch {
       return false;
@@ -431,29 +432,49 @@ export class RuleChangeService {
   ): Promise<{status: 'activated' | 'already_active'; changeId?: string}> {
     if (!this.policy.soloOwner(p))
       return this.deny(
-        p, 'rule.capture.activate', captureId,
+        p,
+        'rule.capture.activate',
+        captureId,
         'Captured-rule activation requires the configured solo software owner',
       );
     const gate = this.policy.canDecide(p, 'HG-7', {proposedBy: p.id});
     if (!gate.allow)
       return this.deny(
-        p, 'rule.capture.activate', captureId, gate.reason,
+        p,
+        'rule.capture.activate',
+        captureId,
+        gate.reason,
         !!gate.needsStepUp,
       );
-    const why = reason(explanation, 'Say why the captured rules should be activated');
+    const why = reason(
+      explanation,
+      'Say why the captured rules should be activated',
+    );
     const captured = jawnarchAllZ3Axiom(captureId);
     if (!captured)
-      throw new DomainError('not_found', 'The captured rule version was not found.', 404);
+      throw new DomainError(
+        'not_found',
+        'The captured rule version was not found.',
+        404,
+      );
     if (!captured.proposal.available)
       throw new DomainError('source_incomplete', captured.proposal.reason, 422);
-    const rec = ProposedRuleSchema.parse(captured.proposal.record) as RuleRecord;
+    const rec = ProposedRuleSchema.parse(
+      captured.proposal.record,
+    ) as RuleRecord;
     const sameRecord = (record: RuleRecord) => {
-      const {changedBy: _by, changedAt: _at, reason: _why, ...body} =
-        ProposedRuleSchema.parse(record);
+      const {
+        changedBy: _by,
+        changedAt: _at,
+        reason: _why,
+        ...body
+      } = ProposedRuleSchema.parse(record);
       return proposalDigest(body) === proposalDigest(rec);
     };
     const key = ruleKey(rec);
-    const installed = (await loadRuleRecords(this.db)).find(r => ruleKey(r) === key);
+    const installed = (await loadRuleRecords(this.db)).find(
+      r => ruleKey(r) === key,
+    );
     if (installed) {
       if (installed.status === 'active' && sameRecord(installed))
         return {status: 'already_active'};
@@ -464,13 +485,17 @@ export class RuleChangeService {
       );
     }
     const competing = jawnarchAllZ3Axioms().rules.some(other => {
-      if (!other.proposal.available || other.captureId === captureId) return false;
+      if (!other.proposal.available || other.captureId === captureId)
+        return false;
       const candidate = other.proposal.record;
-      return candidate.id === rec.id &&
+      return (
+        candidate.id === rec.id &&
         candidate.program === rec.program &&
         candidate.jurisdiction === rec.jurisdiction &&
-        (!candidate.effective.to || candidate.effective.to >= rec.effective.from) &&
-        (!rec.effective.to || rec.effective.to >= candidate.effective.from);
+        (!candidate.effective.to ||
+          candidate.effective.to >= rec.effective.from) &&
+        (!rec.effective.to || rec.effective.to >= candidate.effective.from)
+      );
     });
     if (competing)
       throw new DomainError(
@@ -489,7 +514,8 @@ export class RuleChangeService {
         'A differing proposal already exists for this version. Review it individually.',
         409,
       );
-    const change = pending ?? await this.propose(p, {record: rec, reason: why});
+    const change =
+      pending ?? (await this.propose(p, {record: rec, reason: why}));
     await this.decide(p, change.id, {approve: true, note: why});
     return {status: 'activated', changeId: change.id};
   }

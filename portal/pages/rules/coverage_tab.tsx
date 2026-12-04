@@ -18,7 +18,8 @@ import {
   Panel,
   Stat,
 } from '@/components/app/bits';
-import {Field} from '@/components/app/form';
+import {Field, PickField} from '@/components/app/form';
+import {Table} from '@/components/ui/table';
 import {Input} from '@/components/ui/input';
 import {useApi, useUrlParam} from '@/lib/hooks';
 import {has} from '@/lib/api';
@@ -169,8 +170,10 @@ export function CoverageTab() {
   const selectedSourceProgram = useMemo(() => {
     if (!sourceCoverage?.programs.length) return '';
     if (sourceCoverage.programs.includes(sourceProgram)) return sourceProgram;
-    return sourceCoverage.programs.find(value => value === 'SNAP') ??
-      sourceCoverage.programs[0];
+    return (
+      sourceCoverage.programs.find(value => value === 'SNAP') ??
+      sourceCoverage.programs[0]
+    );
   }, [sourceCoverage, sourceProgram]);
   const sourceRows = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -242,10 +245,11 @@ export function CoverageTab() {
           ) : !sourceCoverage ? null : (
             <div className="space-y-4">
               <p className="text-sm">
-                The captured source set covers {sourceCoverage.capture.branchCount}{' '}
-                branches and {sourceCoverage.capture.revisionCount} revisions.
-                It contains {sourceCoverage.capture.sourceFileOccurrences}{' '}
-                source-file occurrences across{' '}
+                The captured source set covers{' '}
+                {sourceCoverage.capture.branchCount} branches and{' '}
+                {sourceCoverage.capture.revisionCount} revisions. It contains{' '}
+                {sourceCoverage.capture.sourceFileOccurrences} source-file
+                occurrences across{' '}
                 {sourceCoverage.capture.distinctSourceFileBodies} distinct file
                 bodies. These counts describe captured material, not active
                 policy.
@@ -277,7 +281,8 @@ export function CoverageTab() {
                 are installed in this database, including{' '}
                 {sourceCoverage.draftJawnarchRuleVersions} drafts awaiting
                 resolution. Available program rule reviews use reviewer-verified
-                facts; availability does not mean a case has already been checked.
+                facts; availability does not mean a case has already been
+                checked.
               </p>
               <p className="text-sm text-muted-foreground">
                 {sourceCoverage.z3Import.registryRuleVersions} registry and{' '}
@@ -288,15 +293,24 @@ export function CoverageTab() {
                 Matching IDs or logic alone do not merge distinct versions.
               </p>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
+                <Table
+                  aria-label="Captured source families"
+                  className="w-full border-collapse text-left text-sm"
+                >
                   <caption className="sr-only">
                     Captured JAWN source families and their record counts
                   </caption>
                   <thead>
                     <tr className="border-b">
-                      <th scope="col" className="px-2 py-2">Source family</th>
-                      <th scope="col" className="px-2 py-2">Records</th>
-                      <th scope="col" className="px-2 py-2">Occurrences</th>
+                      <th scope="col" className="px-2 py-2">
+                        Source family
+                      </th>
+                      <th scope="col" className="px-2 py-2">
+                        Records
+                      </th>
+                      <th scope="col" className="px-2 py-2">
+                        Occurrences
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -310,7 +324,7 @@ export function CoverageTab() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Captured source program" className="w-full">
@@ -339,19 +353,34 @@ export function CoverageTab() {
               </div>
               {sourceRows.length ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[72rem] border-collapse text-left text-sm">
+                  <Table
+                    aria-label="Captured policy execution status"
+                    className="w-full border-collapse text-left text-sm"
+                  >
                     <caption className="sr-only">
                       Captured JAWN policy and execution status for{' '}
                       {selectedSourceProgram}
                     </caption>
                     <thead>
                       <tr className="border-b">
-                        <th scope="col" className="px-2 py-2">Jurisdiction</th>
-                        <th scope="col" className="px-2 py-2">Registry Z3</th>
-                        <th scope="col" className="px-2 py-2">Workbook Z3</th>
-                        <th scope="col" className="px-2 py-2">Ontology</th>
-                        <th scope="col" className="px-2 py-2">Active here</th>
-                        <th scope="col" className="px-2 py-2">Case binding</th>
+                        <th scope="col" className="px-2 py-2">
+                          Jurisdiction
+                        </th>
+                        <th scope="col" className="px-2 py-2">
+                          Registry Z3
+                        </th>
+                        <th scope="col" className="px-2 py-2">
+                          Workbook Z3
+                        </th>
+                        <th scope="col" className="px-2 py-2">
+                          Ontology
+                        </th>
+                        <th scope="col" className="px-2 py-2">
+                          Active here
+                        </th>
+                        <th scope="col" className="px-2 py-2">
+                          Case binding
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -380,25 +409,25 @@ export function CoverageTab() {
                             {row.ontologyRows} ontology ·{' '}
                             {row.workbookOntologyRows} workbook
                           </td>
-                          <td className="px-2 py-2">{row.activeRuleVersions}</td>
+                          <td className="px-2 py-2">
+                            {row.activeRuleVersions}
+                          </td>
                           <td className="px-2 py-2">
                             {row.workflowStatus.replaceAll('_', ' ')}
                           </td>
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
               ) : (
-                <Empty>
-                  No jurisdictions match this program and search.
-                </Empty>
+                <Empty>No jurisdictions match this program and search.</Empty>
               )}
               <p className="text-sm">
-                Ontology records remain visible but are not treated as executable
-                Z3 rules. Unsupported expressions, missing dates, and unmapped
-                program labels stay blocked; source labels do not establish
-                authority or applicability.
+                Ontology records remain visible but are not treated as
+                executable Z3 rules. Unsupported expressions, missing dates, and
+                unmapped program labels stay blocked; source labels do not
+                establish authority or applicability.
               </p>
               {sourceCoverage.outsideQcTree.length > 0 && (
                 <details>
@@ -427,7 +456,9 @@ export function CoverageTab() {
                   </summary>
                   <ul className="columns-1 list-disc pl-6 text-sm sm:columns-2">
                     {sourceCoverage.unresolvedProgramLabels.map(item => (
-                      <li key={item} className="break-words">{item}</li>
+                      <li key={item} className="break-words">
+                        {item}
+                      </li>
                     ))}
                   </ul>
                 </details>
@@ -480,22 +511,17 @@ export function CoverageTab() {
         hint={`Rule records that resolve on ${asOfText}. Inherited rules are counted separately from rules issued by the jurisdiction itself.`}
       >
         <div className="mb-4 flex flex-wrap items-end gap-4">
-          <Field label="Program" className="w-64">
-            {attrs => (
-              <select
-                {...attrs}
-                className="usa-select"
-                value={selectedProgram}
-                onChange={event => setProgram(event.target.value)}
-              >
-                {data.programs.map(item => (
-                  <option key={item.program} value={item.program}>
-                    {item.program}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <PickField
+            label="Program"
+            className="w-64"
+            value={selectedProgram}
+            onChange={setProgram}
+            placeholder={null}
+            options={data.programs.map(item => ({
+              value: item.program,
+              label: item.program,
+            }))}
+          />
           <Field
             label="As-of date"
             hint="Leave blank to use today."

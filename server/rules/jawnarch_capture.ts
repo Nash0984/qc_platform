@@ -6,6 +6,8 @@
  * source body through the existing captured-rule adapter.
  * @module rules/jawnarch_capture
  * @remarks
+ * Data handled: captured public policy JSON, hashes, and source occurrences.
+ * Access: internal source reader; activation requires the governed rule-change path.
  * Source records are data only. This module never evaluates source code or
  * writes rule records; approved proposals still use RuleChangeService.
  */
@@ -85,18 +87,14 @@ export interface JawnarchCapturedRule {
   contentSha256: string;
   versionSha256: string;
   sourceOccurrenceCount: number;
-  sourceFamily?:
-    | 'registry_z3'
-    | 'workbook_z3'
-    | 'registry_and_workbook_z3';
+  sourceFamily?: 'registry_z3' | 'workbook_z3' | 'registry_and_workbook_z3';
   sourcePayloadSha256?: string;
   captureSourceRecordSha256?: string;
   sourceRecordJson?: string;
   sourceOccurrences?: RuleSourceOccurrence[];
   sourceRecordCopies?: RuleSourceCopy[];
   proposal:
-    | {available: true; record: RuleRecord}
-    | {available: false; reason: string};
+    {available: true; record: RuleRecord} | {available: false; reason: string};
 }
 
 let captured:
@@ -145,9 +143,7 @@ export function capturedRuleVersionHash(
     statutoryCitation: payload.statutoryCitation ?? null,
     z3Logic: payload.z3Logic ?? null,
   };
-  return createHash('sha256')
-    .update(canonicalJson(normalized))
-    .digest('hex');
+  return createHash('sha256').update(canonicalJson(normalized)).digest('hex');
 }
 
 function sourceDetail(
@@ -230,8 +226,7 @@ function load(): NonNullable<typeof captured> {
     );
     const detail = sourceDetail(row, index, sourceOccurrences);
     const contentSha256 = detail.contentSha256;
-    const ruleId =
-      typeof row.payload.id === 'string' ? row.payload.id : null;
+    const ruleId = typeof row.payload.id === 'string' ? row.payload.id : null;
     const program =
       typeof row.payload.programCode === 'string'
         ? row.payload.programCode
@@ -296,7 +291,7 @@ function load(): NonNullable<typeof captured> {
     rules,
   };
   capturedTree = currentJurisdictions();
-  return captured!;
+  return captured;
 }
 
 /** The complete captured registry, including explicit unsupported entries. */

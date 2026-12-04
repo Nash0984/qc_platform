@@ -273,7 +273,7 @@ test('the rule set hash changes when a rule changes', () => {
   const f = household();
   const a = proveResult(ctx.rules, f, ctx.scope, TARGETS);
   const rec = ctx.rules.resolve('snap.param.gross_addl', ctx.scope).rule;
-  const changed = new RuleSet(ctx.rules.all());
+  const changed = new RuleSet(ctx.rules.all().filter(rule => rule !== rec));
   changed.add({
     ...rec,
     value: (rec.value as number) + NUDGE,

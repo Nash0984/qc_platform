@@ -203,14 +203,10 @@ export function ChangeReview({
                     </div>
                     <div>
                       <dt className="font-semibold">Source location</dt>
-                      <dd className="break-all">
-                        {c.proposed.origin.locator}
-                      </dd>
+                      <dd className="break-all">{c.proposed.origin.locator}</dd>
                     </div>
                     <div>
-                      <dt className="font-semibold">
-                        QC rule-version SHA-256
-                      </dt>
+                      <dt className="font-semibold">QC rule-version SHA-256</dt>
                       <dd className="break-all font-mono">
                         {c.proposed.origin.versionSha256}
                       </dd>
@@ -254,7 +250,9 @@ export function ChangeReview({
                                   'Not recorded'}
                               </p>
                               <p className="break-words">
-                                Branches: {occurrence.branches.join(', ') || 'None recorded'}
+                                Branches:{' '}
+                                {occurrence.branches.join(', ') ||
+                                  'None recorded'}
                               </p>
                               <p className="break-all">
                                 {occurrence.sourcePath}
@@ -266,7 +264,8 @@ export function ChangeReview({
                                   : ''}
                               </p>
                               <p className="break-all font-mono">
-                                Source body SHA-256: {occurrence.sourceBodySha256}
+                                Source body SHA-256:{' '}
+                                {occurrence.sourceBodySha256}
                               </p>
                             </li>
                           ),

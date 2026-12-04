@@ -36,7 +36,8 @@ export interface CapturedZ3RulePreview {
 
 export interface CompiledCapturedZ3Rule extends CapturedZ3RulePreview {
   rule: RuleRecord;
-  testDateBasis: 'source_effective_date' | 'source_tax_year' | 'user_selected_test_date';
+  testDateBasis:
+    'source_effective_date' | 'source_tax_year' | 'user_selected_test_date';
 }
 
 export type CapturedZ3RuleProposal =
@@ -83,9 +84,7 @@ const sourceRecord = (detail: CapturedRuleSourceDetail) => {
     ? detail.capturedValue
     : null;
   if (detail.capturedValueIsSourceRecord && capturedValue) return capturedValue;
-  return isObject(detail.sourceRecord)
-    ? detail.sourceRecord
-    : capturedValue;
+  return isObject(detail.sourceRecord) ? detail.sourceRecord : capturedValue;
 };
 
 const sourcePayload = (detail: CapturedRuleSourceDetail) =>
@@ -159,8 +158,12 @@ function sourceTaxYear(
     return null;
   const years = new Set<number>();
   const inspectYear = (value: unknown) => {
-    if (typeof value === 'number' && Number.isInteger(value) &&
-        value >= 1900 && value <= 2100)
+    if (
+      typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= 1900 &&
+      value <= 2100
+    )
       years.add(value);
     if (typeof value === 'string' && /^20\d{2}$/.test(value))
       years.add(Number(value));
@@ -216,9 +219,13 @@ function sourceJurisdictionCode(
   const explicit = sourceString(record, payload, 'jurisdictionCode');
   if (explicit) return explicit;
   const id = sourceString(record, payload, 'id')?.toLowerCase() ?? '';
-  const program = sourceString(record, payload, 'programCode')?.toUpperCase() ?? '';
-  if (program.startsWith('COOK_') || id.startsWith('fr_chi_cook_') ||
-      id.startsWith('fr_cook_'))
+  const program =
+    sourceString(record, payload, 'programCode')?.toUpperCase() ?? '';
+  if (
+    program.startsWith('COOK_') ||
+    id.startsWith('fr_chi_cook_') ||
+    id.startsWith('fr_cook_')
+  )
     return 'COOK';
   if (id.startsWith('fr_fed_cross_') || program.startsWith('CROSS_ENROLLMENT_'))
     return 'US';
@@ -236,9 +243,10 @@ function sourceRuleTitle(
     fr_wa_ccdf_60smi: 'Washington CCDF 60% SMI income test',
     fr_fed_chip_income_200: 'Federal CHIP 200% FPL income test',
     fr_fed_wic_nutritional_risk: 'Federal WIC nutritional-risk condition',
-    fr_fed_wic_participant_category: 'Federal WIC participant-category condition',
+    fr_fed_wic_participant_category:
+      'Federal WIC participant-category condition',
   };
-  return id ? derivedTitles[id] ?? null : null;
+  return id ? (derivedTitles[id] ?? null) : null;
 }
 
 function sourceCitation(
@@ -249,7 +257,7 @@ function sourceCitation(
   const explicit = sourceString(record, payload, 'statutoryCitation');
   if (explicit) return explicit;
   const citation = title?.match(/\(([^()]*§[^()]*)\)/u)?.[1]?.trim();
-  return citation || null;
+  return citation === '' ? null : (citation ?? null);
 }
 
 function lex(source: string): string[] {
@@ -264,7 +272,8 @@ function lex(source: string): string[] {
     }
     if (source[at] === ';') {
       // SMT-LIB comments extend through the end of the line, not the expression.
-      while (at < source.length && source[at] !== '\n' && source[at] !== '\r') at++;
+      while (at < source.length && source[at] !== '\n' && source[at] !== '\r')
+        at++;
       continue;
     }
     if (source[at] === '(' || source[at] === ')') {
@@ -574,14 +583,19 @@ function parseAssertions(
     const list = requireList(form);
     if (list[0] === 'declare-const') {
       const [, name, sort] = list;
-      if (list.length !== 3 || typeof name !== 'string' ||
-          !/^[A-Za-z_][A-Za-z0-9_.-]{0,159}$/.test(name) ||
-          (sort !== 'Int' && sort !== 'Bool'))
+      if (
+        list.length !== 3 ||
+        typeof name !== 'string' ||
+        !/^[A-Za-z_][A-Za-z0-9_.-]{0,159}$/.test(name) ||
+        (sort !== 'Int' && sort !== 'Bool')
+      )
         throw new CapturedZ3RuleError(
           'Captured declarations must name an Int or Bool constant.',
         );
       if (declared.has(name))
-        throw new CapturedZ3RuleError(`The captured constant "${name}" is declared more than once.`);
+        throw new CapturedZ3RuleError(
+          `The captured constant "${name}" is declared more than once.`,
+        );
       declared.set(name, sort === 'Int' ? 'number' : 'boolean');
       continue;
     }
@@ -592,7 +606,9 @@ function parseAssertions(
     assertions.push(compileTerm(list[1]));
   }
   if (!assertions.length)
-    throw new CapturedZ3RuleError('The captured record contains no assertions.');
+    throw new CapturedZ3RuleError(
+      'The captured record contains no assertions.',
+    );
   return assertions.length === 1
     ? assertions[0]
     : {op: 'and', args: assertions};
@@ -602,8 +618,8 @@ function parseSourceLogic(
   source: string | string[],
   declared = new Map<string, SourceFactType>(),
 ): Expr {
-  const expressions = (Array.isArray(source) ? source : [source]).map(
-    item => parseAssertions(item, declared),
+  const expressions = (Array.isArray(source) ? source : [source]).map(item =>
+    parseAssertions(item, declared),
   );
   return expressions.length === 1
     ? expressions[0]
@@ -735,8 +751,7 @@ export function compileCapturedZ3Rule(
       repository: 'Nash0984/jawnarch',
       sourceId: preview.sourceId,
       locator: `${preview.locator}#${preview.jsonPointer}`,
-      versionSha256:
-        detail.policyVersionSha256 ?? preview.contentSha256,
+      versionSha256: detail.policyVersionSha256 ?? preview.contentSha256,
       ...(detail.captureSourceRecordSha256
         ? {captureSourceRecordSha256: detail.captureSourceRecordSha256}
         : {}),
@@ -799,13 +814,13 @@ export function prepareCapturedZ3RuleProposal(
       programMapping,
     };
 
-  const from = preview.sourceEffectiveFrom ??
-    `${preview.sourceTaxYear}-01-01`;
-  const to = preview.sourceEffectiveTo ??
+  const from = preview.sourceEffectiveFrom ?? `${preview.sourceTaxYear}-01-01`;
+  const to =
+    preview.sourceEffectiveTo ??
     (preview.sourceTaxYear ? `${preview.sourceTaxYear}-12-31` : null);
   const compiled = compileCapturedZ3Rule(detail, from);
-  const sourceTaxYearScoped = !preview.sourceEffectiveFrom &&
-    preview.sourceTaxYear !== null;
+  const sourceTaxYearScoped =
+    !preview.sourceEffectiveFrom && preview.sourceTaxYear !== null;
   const record: RuleRecord = {
     ...compiled.rule,
     program: programMapping.canonicalProgram,
@@ -821,7 +836,9 @@ export function prepareCapturedZ3RuleProposal(
       `Source occurrence: ${preview.sourceId} ${preview.locator}#${preview.jsonPointer}.`,
       `Captured payload SHA-256: ${preview.contentSha256}.`,
       ...(sourceTaxYearScoped
-        ? [`The source explicitly identifies tax year ${preview.sourceTaxYear}; this version is limited to that tax year.`]
+        ? [
+            `The source explicitly identifies tax year ${preview.sourceTaxYear}; this version is limited to that tax year.`,
+          ]
         : []),
       ...(detail.policyVersionSha256
         ? [`QC rule-version SHA-256: ${detail.policyVersionSha256}.`]

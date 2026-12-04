@@ -8,7 +8,8 @@
  * Access: local test fixtures; never starts a real server or scanner.
  */
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
+import {once} from 'node:events';
 import {
   chmodSync,
   copyFileSync,
@@ -96,6 +97,58 @@ test('a failed portal build stops startup rather than serving a broken preview',
     assert.equal(readFileSync(join(root, 'order'), 'utf8'), 'build\n');
     assert.equal(existsSync(join(root, 'public/index.html')), false);
   } finally {
+    rmSync(root, {recursive: true, force: true});
+  }
+});
+
+test('a second preview cannot replace the certificate of a running scanner', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'qc-scanner-lock-'));
+  const state = join(root, 'cache/qc-platform/clamav-preview');
+  mkdirSync(join(root, 'scripts'));
+  mkdirSync(join(root, 'bin'));
+  mkdirSync(join(state, 'runtime'), {recursive: true});
+  const certificate = join(state, 'runtime/preview-scanner.crt');
+  writeFileSync(certificate, 'existing certificate\n');
+  copyFileSync(
+    'scripts/start-preview-with-clamav.sh',
+    join(root, 'scripts/start-preview-with-clamav.sh'),
+  );
+  for (const command of ['clamd', 'clamscan', 'freshclam', 'openssl']) {
+    const file = join(root, 'bin', command);
+    writeFileSync(
+      file,
+      `#!/usr/bin/env bash\n${command === 'clamscan' ? "echo 'ClamAV 1.4.6/test'" : 'exit 99'}\n`,
+    );
+    chmodSync(file, 0o700);
+  }
+  const holder = spawn('flock', [
+    '-x',
+    join(state, 'preview.lock'),
+    'bash',
+    '-c',
+    'printf ready; cat',
+  ]);
+  try {
+    await once(holder.stdout, 'data');
+    const result = spawnSync('bash', ['scripts/start-preview-with-clamav.sh'], {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: {
+        PATH: `${root}/bin:${process.env.PATH ?? ''}`,
+        HOME: root,
+        XDG_CACHE_HOME: join(root, 'cache'),
+      },
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /scanner is already running/);
+    assert.equal(readFileSync(certificate, 'utf8'), 'existing certificate\n');
+    assert.equal(existsSync(join(state, 'runtime/freshclam.conf')), false);
+  } finally {
+    const exited = once(holder, 'exit');
+    holder.stdin.end();
+    await exited;
     rmSync(root, {recursive: true, force: true});
   }
 });

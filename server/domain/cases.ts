@@ -1389,14 +1389,23 @@ export class CaseService {
   }
 
   private usesSnapWorksheet(s: CaseShape) {
-    return s.case_type === 'Active' &&
-      s.data.face.program.trim().toUpperCase() === 'SNAP';
+    return (
+      s.case_type === 'Active' &&
+      s.data.face.program.trim().toUpperCase() === 'SNAP'
+    );
   }
 
   private calculateCaseRules(s: CaseShape, ctx: RuleContext) {
     return this.usesSnapWorksheet(s)
-      ? calculateEligibility(ctx, eligibilityInputs(s.data.sq, ctx.scope, s.data.sqCopied ?? []))
-      : calculateProgramRules(ctx, s.data.face.program.trim(), s.data.ruleFacts ?? {});
+      ? calculateEligibility(
+          ctx,
+          eligibilityInputs(s.data.sq, ctx.scope, s.data.sqCopied ?? []),
+        )
+      : calculateProgramRules(
+          ctx,
+          s.data.face.program.trim(),
+          s.data.ruleFacts ?? {},
+        );
   }
 
   private verification(db: Queryable, caseId: string, inputHash: string) {
@@ -1512,7 +1521,7 @@ export class CaseService {
         message: 'This rule review is available for QC cases.',
       };
     try {
-      const {inputs, inputHash} = this.adviceInputs(s, ctx);
+      const {inputHash} = this.adviceInputs(s, ctx);
       const verification = await this.verification(this.db, id, inputHash);
       if (!verification)
         return {
@@ -1588,10 +1597,16 @@ export class CaseService {
       supported,
       program: s.data.face.program,
       usesSnapWorksheet: this.usesSnapWorksheet(s),
-      ruleChecks: supported && !this.usesSnapWorksheet(s)
-        ? (await calculateProgramRules(this.ctx(s.sample_month), s.data.face.program.trim(),
-            verification ? s.data.ruleFacts ?? {} : {})).result.sourceAxioms
-        : undefined,
+      ruleChecks:
+        supported && !this.usesSnapWorksheet(s)
+          ? (
+              await calculateProgramRules(
+                this.ctx(s.sample_month),
+                s.data.face.program.trim(),
+                verification ? (s.data.ruleFacts ?? {}) : {},
+              )
+            ).result.sourceAxioms
+          : undefined,
       version: r.version,
       inputs: prepared?.inputs,
       message,
@@ -1699,7 +1714,7 @@ export class CaseService {
       );
     const ctx = this.ctx(s.sample_month);
     try {
-      const {inputs, inputHash} = this.adviceInputs(s, ctx);
+      const {inputHash} = this.adviceInputs(s, ctx);
       const verification = await this.verification(tx, s.id, inputHash);
       const {advice} = saved;
       if (

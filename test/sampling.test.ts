@@ -515,6 +515,11 @@ test('published rates: Delaware FY2025 and the national rate come from the store
     'FNS did not publish a national rate for FY2021',
   );
   assert.equal(o.forState('ZZ', 2025), null);
+  assert.equal(
+    o.forNation(1900),
+    null,
+    'an absent fiscal year has no published rate',
+  );
   assert.throws(
     () =>
       new OfficialRates({

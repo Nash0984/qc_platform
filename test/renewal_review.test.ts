@@ -443,7 +443,12 @@ test('signed-in review uses source-linked Medicaid and CHIP rules without keepin
   const options = await e.call(director, 'GET', `${path}/jurisdictions`);
   assert.equal(options.status, 200);
   const jurisdictions = options.json as {id: string}[];
-  assert.equal(jurisdictions.length, 58);
+  assert.deepEqual(
+    jurisdictions.map(jurisdiction => jurisdiction.id).sort(),
+    readJurisdictionFile()
+      .map(jurisdiction => jurisdiction.id)
+      .sort(),
+  );
   for (const id of ['AS', 'GU', 'MP', 'PR', 'VI', 'DC', 'MN', 'AL']) {
     assert.ok(
       jurisdictions.some(r => r.id === id),

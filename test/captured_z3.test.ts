@@ -22,6 +22,7 @@ import {evaluate} from '../server/rules/evaluate.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import {lintRule} from '../server/rules/lint.js';
 import {solve, stopSolver} from '../server/rules/solve.js';
+import {jsonObject} from './support.js';
 
 const files = {
   federal: new URL(
@@ -74,20 +75,35 @@ test('rule identifier casing is normalized without changing the original capture
   const originalId = 'FR_GA_CHIP_INCOME_247FPL';
   const upper = {
     ...detail,
-    capturedValue: {...detail.capturedValue as Record<string, unknown>, id: originalId},
-    policyPayload: {...detail.policyPayload as Record<string, unknown>, id: originalId},
+    capturedValue: {
+      ...(detail.capturedValue as Record<string, unknown>),
+      id: originalId,
+    },
+    policyPayload: {
+      ...(detail.policyPayload as Record<string, unknown>),
+      id: originalId,
+    },
   };
   const compiled = compileCapturedZ3Rule(upper, '2026-01-01');
   assert.equal(compiled.ruleId, originalId.toLowerCase());
   assert.equal(compiled.rule.id, originalId.toLowerCase());
-  assert.equal(JSON.parse(compiled.rule.origin!.sourceRecordJson!).id, originalId);
-  assert.deepEqual(compiled.rule.expr, compileCapturedZ3Rule(detail, '2026-01-01').rule.expr);
+  assert.equal(
+    jsonObject(JSON.parse(compiled.rule.origin!.sourceRecordJson!)).id,
+    originalId,
+  );
+  assert.deepEqual(
+    compiled.rule.expr,
+    compileCapturedZ3Rule(detail, '2026-01-01').rule.expr,
+  );
   const invalid = {
     ...upper,
     capturedValue: {...upper.capturedValue, id: 'TAX; DROP TABLE rules'},
     policyPayload: {...upper.policyPayload, id: 'TAX; DROP TABLE rules'},
   };
-  assert.throws(() => inspectCapturedZ3Rule(invalid), /identifier does not match/);
+  assert.throws(
+    () => inspectCapturedZ3Rule(invalid),
+    /identifier does not match/,
+  );
 });
 
 test('captured CHIP expression runs through the existing evaluator and Z3', async () => {
@@ -354,20 +370,31 @@ test('comments, typed declarations and min/max preserve evaluator and solver agr
   ].join('\n');
   const changed = {
     ...detail,
-    capturedValue: {...detail.capturedValue as object, z3Logic: logic},
+    capturedValue: {...(detail.capturedValue as object), z3Logic: logic},
     policyPayload: {...payload, z3Logic: logic},
   };
   const compiled = compileCapturedZ3Rule(changed, '2026-01-01');
-  assert.deepEqual(compiled.inputTypes, {amount: 'number', permitted: 'boolean'});
+  assert.deepEqual(compiled.inputTypes, {
+    amount: 'number',
+    permitted: 'boolean',
+  });
   const rules = new RuleSet([compiled.rule]);
   const scope = {rulesInForceOn: '2026-01-01', jurisdiction: 'GA'};
   for (const [amount, permitted, expected] of [
-    [200, true, true], [201, true, false], [201, false, true],
+    [200, true, true],
+    [201, true, false],
+    [201, false, true],
   ] as const) {
     const facts = {amount, permitted};
-    assert.equal(evaluate(rules, facts, scope, [compiled.ruleId]).values[compiled.ruleId], expected);
-    assert.equal((await solve(rules, facts, scope, [compiled.ruleId], {timeoutMs: 2000}))
-      .values[compiled.ruleId], expected);
+    assert.equal(
+      evaluate(rules, facts, scope, [compiled.ruleId]).values[compiled.ruleId],
+      expected,
+    );
+    assert.equal(
+      (await solve(rules, facts, scope, [compiled.ruleId], {timeoutMs: 2000}))
+        .values[compiled.ruleId],
+      expected,
+    );
   }
   for (const invalid of [
     '(declare-const amount Bool) (assert (> amount 1))',
@@ -376,11 +403,13 @@ test('comments, typed declarations and min/max preserve evaluator and solver agr
     '(assert true) (check-sat)',
     '; no assertions',
   ]) {
-    assert.throws(() => inspectCapturedZ3Rule({
-      ...changed,
-      capturedValue: {...changed.capturedValue, z3Logic: invalid},
-      policyPayload: {...changed.policyPayload, z3Logic: invalid},
-    }));
+    assert.throws(() =>
+      inspectCapturedZ3Rule({
+        ...changed,
+        capturedValue: {...changed.capturedValue, z3Logic: invalid},
+        policyPayload: {...changed.policyPayload, z3Logic: invalid},
+      }),
+    );
   }
 });
 
@@ -408,10 +437,15 @@ test('integer division preserves Z3 floor semantics and evaluator agreement', as
     [-5, false],
   ] as const) {
     const facts = {monthlyGrossIncome};
-    const stepped = evaluate(rules, facts, {
-      rulesInForceOn: '2026-01-01',
-      jurisdiction: 'GA',
-    }, [compiled.ruleId]);
+    const stepped = evaluate(
+      rules,
+      facts,
+      {
+        rulesInForceOn: '2026-01-01',
+        jurisdiction: 'GA',
+      },
+      [compiled.ruleId],
+    );
     const symbolic = await solve(
       rules,
       facts,

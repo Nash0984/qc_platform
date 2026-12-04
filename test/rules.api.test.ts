@@ -10,12 +10,15 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {apiEnv} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {installRuleFixture} from './rule_fixture.js';
 import {currentJurisdictions} from '../server/rules/index.js';
 import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
-import {readRuleFiles} from '../server/rules/store.js';
+import {loadRuleRecords, readRuleFiles} from '../server/rules/store.js';
+import {buildRulesInventory} from '../server/rules/inventory.js';
+import {inventoryExportStream} from '../server/rules/inventory_export.js';
 import {readFileSync} from 'node:fs';
 import type {UtilityStandard} from '../server/domain/utility.js';
 import type {Evaluation, RuleRecord} from '../server/rules/types.js';
@@ -129,7 +132,7 @@ async function installRuleCatalog(
   await installRuleFixture(env, ruleRecords, jurisdictionIds);
 }
 
-test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
+test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async t => {
   const e = await apiEnv();
   await installRuleCatalog(e);
   assert.equal((await e.call({}, 'GET', '/api/rules')).status, 401);
@@ -235,7 +238,10 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(inventory.json.scope.includes('tax preparation and filing'));
   assert.ok(inventory.json.sources.length > 0);
   const capturedRule = inventory.json.captured.records.find(
-    (record: {id: string}) => record.id === 'fr_al_snap_gross_income_130fpl',
+    (record: {id: string; locator: string}) =>
+      record.id === 'fr_al_snap_gross_income_130fpl' &&
+      record.locator ===
+        'research/rules-mining/recovered-jawnarch/jawn-iee/rules-001.json',
   );
   assert.ok(capturedRule, 'the source register contains the Alabama SNAP rule');
   assert.ok(Array.isArray(inventory.json.glossary));
@@ -382,13 +388,46 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
       (record: {capturedValue?: unknown}) => record.capturedValue === undefined,
     ),
   );
-  const exported = await callAs<InventoryExportResponse>(
-    e.call,
-    inventoryJar,
-    'GET',
-    '/api/rules/inventory/export',
+  // The real source export exceeds Node's single-string limit; consume it as a download.
+  t.mock.timers.enable({apis: ['Date'], now: Date.now()});
+  const download = await e.app.inject({
+    method: 'GET',
+    url: '/api/rules/inventory/export',
+    headers: {cookie: inventoryJar.cookie!},
+    payloadAsStream: true,
+  });
+  assert.equal(download.statusCode, 200);
+  assert.match(String(download.headers['content-type']), /application\/json/);
+  assert.equal(download.headers['cache-control'], 'private, no-store');
+  let bytes = 0;
+  const downloadHash = createHash('sha256');
+  for await (const chunk of download.stream()) {
+    assert.ok(Buffer.isBuffer(chunk));
+    bytes += chunk.byteLength;
+    downloadHash.update(chunk);
+  }
+  assert.ok(
+    bytes > 0,
+    'the source download completes without buffering a single string',
   );
-  assert.equal(exported.status, 200);
+  // Check the full export model separately from transport; stream serialization has its own round-trip test.
+  const exported = {
+    json: (await buildRulesInventory(await loadRuleRecords(e.db), undefined, {
+      inspectRuntimeEvidence: true,
+      includeSourceDetails: true,
+    })) as InventoryExportResponse,
+  };
+  const expectedHash = createHash('sha256');
+  for await (const chunk of inventoryExportStream(exported.json)) {
+    assert.ok(typeof chunk === 'string');
+    expectedHash.update(chunk);
+  }
+  assert.equal(
+    downloadHash.digest('hex'),
+    expectedHash.digest('hex'),
+    'the streamed HTTP download preserves every byte of the full inventory',
+  );
+  t.mock.timers.reset();
   assert.equal(
     exported.json.sourceRecords.length,
     exported.json.captured.totalOccurrences,
@@ -564,9 +603,9 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
   assert.equal(coverage.asOf, '2026-10-01');
   assert.deepEqual(
     coverage.programs.map(program => program.program),
-    ['CHIP', 'Medicaid', 'SNAP', 'SNAP-QC'],
+    ['CHIP', 'Medicaid', 'SNAP', 'SNAP-QC', 'aotc', 'education_credit', 'llc'],
   );
-  assert.equal(coverage.programCount, 4);
+  assert.equal(coverage.programCount, 7);
   assert.equal(coverage.jurisdictionCount, currentJurisdictions().all().length);
   assert.equal(coverage.limitations.completenessCertified, false);
   assert.equal(coverage.islandAreas.baselineCount, 5);

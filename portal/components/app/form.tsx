@@ -238,11 +238,13 @@ export const PickField = ({
   value,
   onChange,
   options,
+  disabled,
   placeholder = 'Choose one',
 }: C & {
   value: string;
   onChange: (v: string) => void;
   options: Opt[];
+  disabled?: boolean;
   placeholder?: string | null;
 }) => (
   <Field {...{id, label, hint, error, optional, className}}>
@@ -251,6 +253,7 @@ export const PickField = ({
         {...a}
         className={cn('usa-select', error && 'usa-input--error')}
         value={value}
+        disabled={disabled}
         onChange={e => onChange(e.target.value)}
       >
         {placeholder !== null && <option value="">- {placeholder} -</option>}

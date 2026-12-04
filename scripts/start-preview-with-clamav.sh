@@ -23,6 +23,10 @@ missing=()
 for command_name in clamd clamscan freshclam openssl; do
   command -v "$command_name" >/dev/null 2>&1 || missing+=("$command_name")
 done
+if ! command -v flock >/dev/null 2>&1; then
+  echo "Preview startup requires flock to protect the scanner certificate." >&2
+  exit 1
+fi
 if (("${#missing[@]}")); then
   printf 'WARNING: local ClamAV preview scanner is unavailable (%s); starting the synthetic preview without it. Uploads remain fail-closed.\n' "${missing[*]}" >&2
   exec npm run dev
@@ -36,6 +40,12 @@ fi
 echo "Preview ClamAV engine: $ALLOWED_CLAMAV_VERSION (required)"
 
 mkdir -p "$DATABASE_DIR" "$RUNTIME_DIR"
+# Hold the lock through child shutdown so another start cannot rotate a live proxy's certificate.
+exec 9>"$STATE_DIR/preview.lock"
+if ! flock -n 9; then
+  echo "Preview scanner is already running; stop its owning workflow before restarting." >&2
+  exit 1
+fi
 cat >"$RUNTIME_DIR/freshclam.conf" <<EOF
 DatabaseDirectory $DATABASE_DIR
 DatabaseMirror database.clamav.net
@@ -89,13 +99,13 @@ trap 'exit 143' TERM
 
 ready=0
 for _ in {1..30}; do
-  if (echo >"/dev/tcp/127.0.0.1/$SCANNER_PORT") >/dev/null 2>&1; then
-    ready=1
-    break
-  fi
   if ! kill -0 "$clamd_pid" 2>/dev/null; then
     echo "ClamAV daemon exited before becoming ready; see $RUNTIME_DIR/clamd.log." >&2
     exit 1
+  fi
+  if (echo >"/dev/tcp/127.0.0.1/$SCANNER_PORT") >/dev/null 2>&1; then
+    ready=1
+    break
   fi
   sleep 1
 done
@@ -113,13 +123,13 @@ proxy_pid=$!
 
 tls_ready=0
 for _ in {1..30}; do
-  if (echo >"/dev/tcp/127.0.0.1/$TLS_PORT") >/dev/null 2>&1; then
-    tls_ready=1
-    break
-  fi
   if ! kill -0 "$proxy_pid" 2>/dev/null; then
     echo "Local TLS proxy exited before becoming ready; see $RUNTIME_DIR/tls-proxy.log." >&2
     exit 1
+  fi
+  if (echo >"/dev/tcp/127.0.0.1/$TLS_PORT") >/dev/null 2>&1; then
+    tls_ready=1
+    break
   fi
   sleep 1
 done
@@ -130,6 +140,6 @@ fi
 
 export NODE_EXTRA_CA_CERTS="$TLS_CERT"
 bash scripts/verify-preview-clamav.sh
-npm run dev &
+QCP_ALLOW_DEV_KEY=1 node --import tsx server/server.ts &
 app_pid=$!
 wait "$app_pid"

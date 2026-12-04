@@ -283,11 +283,11 @@ test('different imported versions sharing an id and date stay separate drafts', 
       reason: 'Preserve a distinct captured version',
     });
     assert.equal(response.status, 200);
-    assert.equal(response.json.kind, 'new');
+    assert.equal(field(response.json, 'kind'), 'new');
     const decision = await e.call(
       director,
       'POST',
-      `/api/rule-changes/${response.json.id}/decide`,
+      `/api/rule-changes/${stringField(response.json, 'id')}/decide`,
       {approve: true, note: 'Stored without activating the source conflict'},
     );
     assert.equal(decision.status, 200);
@@ -297,14 +297,14 @@ test('different imported versions sharing an id and date stay separate drafts', 
   await proposeVersion('a', 55);
   await proposeVersion('b', 60);
   const saved = await e.call(policy, 'GET', `/api/rules/${TOL}`);
-  const variants = (saved.json.versions as Ver[]).filter(
-    rule => rule.origin?.repository === 'Nash0984/jawnarch',
-  );
+  const variants = arrayField(saved.json, 'versions')
+    .map(v => ServedRuleSchema.parse(v))
+    .filter(rule => rule.origin?.repository === 'Nash0984/jawnarch');
   assert.equal(variants.length, 2);
-  assert.deepEqual(
-    variants.map(rule => rule.origin?.versionSha256).sort(),
-    ['a'.repeat(64), 'b'.repeat(64)],
-  );
+  assert.deepEqual(variants.map(rule => rule.origin?.versionSha256).sort(), [
+    'a'.repeat(64),
+    'b'.repeat(64),
+  ]);
   assert.ok(variants.every(rule => rule.status === 'draft'));
 });
 
@@ -321,34 +321,59 @@ test('SOD-4: the proposer cannot decide their own change; only the proposer can 
   const self = await e.call(
     dir,
     'POST',
-    `/api/rule-changes/${pr.json.id}/decide`,
+    `/api/rule-changes/${stringField(pr.json, 'id')}/decide`,
     {approve: true},
   );
   assert.equal(self.status, 403);
-  assert.match(self.json.message, /cannot decide/i);
+  assert.match(stringField(self.json, 'message'), /cannot decide/i);
   assert.equal(
-    (await e.call(dir, 'GET', `/api/rule-changes/${pr.json.id}`)).json
-      .canDecide,
+    field(
+      (
+        await e.call(
+          dir,
+          'GET',
+          `/api/rule-changes/${stringField(pr.json, 'id')}`,
+        )
+      ).json,
+      'canDecide',
+    ),
     false,
   );
   assert.equal(
-    (await e.call(pol, 'POST', `/api/rule-changes/${pr.json.id}/withdraw`))
-      .status,
+    (
+      await e.call(
+        pol,
+        'POST',
+        `/api/rule-changes/${stringField(pr.json, 'id')}/withdraw`,
+      )
+    ).status,
     403,
   );
   assert.equal(
-    (await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/withdraw`))
-      .status,
+    (
+      await e.call(
+        dir,
+        'POST',
+        `/api/rule-changes/${stringField(pr.json, 'id')}/withdraw`,
+      )
+    ).status,
     200,
   );
   assert.equal(
-    (await e.call(dir, 'GET', `/api/rule-changes/${pr.json.id}`)).json.status,
+    field(
+      (
+        await e.call(
+          dir,
+          'GET',
+          `/api/rule-changes/${stringField(pr.json, 'id')}`,
+        )
+      ).json,
+      'status',
+    ),
     'withdrawn',
   );
   assert.equal(
-    (await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find(
-      (x: Served) => x.effective.from === FY27,
-    ).value,
+    (await version(e, dir, TOL, FY27)).value,
     50,
     'nothing was applied',
   );
@@ -363,29 +388,35 @@ test('reject needs a reason and leaves the rule alone', async () => {
     reason: 'proposal',
   });
   assert.equal(
-    (
-      await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, {
-        approve: false,
-      })
-    ).json.error,
+    field(
+      (
+        await e.call(
+          dir,
+          'POST',
+          `/api/rule-changes/${stringField(pr.json, 'id')}/decide`,
+          {
+            approve: false,
+          },
+        )
+      ).json,
+      'error',
+    ),
     'text_required',
   );
   const rj = await e.call(
     dir,
     'POST',
-    `/api/rule-changes/${pr.json.id}/decide`,
+    `/api/rule-changes/${stringField(pr.json, 'id')}/decide`,
     {approve: false, note: 'Source does not say that'},
   );
-  assert.equal(rj.json.status, 'rejected');
-  assert.equal(
-    (await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find(
-      (x: Served) => x.effective.from === FY27,
-    ).value,
-    50,
-  );
+  assert.equal(field(rj.json, 'status'), 'rejected');
+  assert.equal((await version(e, dir, TOL, FY27)).value, 50);
   const list = await e.call(dir, 'GET', '/api/rule-changes?status=rejected');
-  assert.equal(list.json.length, 1);
-  assert.equal(list.json[0].decisionNote, 'Source does not say that');
+  assert.equal(jsonArray(list.json).length, 1);
+  assert.equal(
+    field(jsonArray(list.json)[0], 'decisionNote'),
+    'Source does not say that',
+  );
 });
 
 test('proposals are checked: lint, evidence, overlap, no-op and scope', async () => {
@@ -411,8 +442,8 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
       snippet: 'x',
     },
   });
-  assert.equal(noEv.json.error, 'evidence_required');
-  assert.equal((await post(cur)).json.error, 'no_change');
+  assert.equal(field(noEv.json, 'error'), 'evidence_required');
+  assert.equal(field((await post(cur)).json, 'error'), 'no_change');
 
   const badExpr = await post({
     ...cur,
@@ -425,10 +456,10 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
     effective: {from: '2030-01-01'},
   });
   assert.equal(badExpr.status, 422);
-  assert.equal(badExpr.json.error, 'lint_failed');
+  assert.equal(field(badExpr.json, 'error'), 'lint_failed');
   assert.ok(
-    badExpr.json.detail.problems.some((p: string) =>
-      p.includes('Unknown operator'),
+    arrayField(field(badExpr.json, 'detail'), 'problems').some(p =>
+      jsonString(p).includes('Unknown operator'),
     ),
   );
 
@@ -439,7 +470,9 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   });
   assert.equal(overlap.status, 422);
   assert.ok(
-    overlap.json.detail.problems.some((p: string) => p.includes('overlap')),
+    arrayField(field(overlap.json, 'detail'), 'problems').some(p =>
+      jsonString(p).includes('overlap'),
+    ),
   );
 
   const fy = await post({
@@ -450,7 +483,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
     unit: 'count',
   });
   assert.equal(fy.status, 200);
-  assert.equal(fy.json.kind, 'new');
+  assert.equal(field(fy.json, 'kind'), 'new');
 
   const wrongState = await post({
     ...cur,
@@ -481,8 +514,8 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   });
   assert.equal(gate.status, 422);
   assert.ok(
-    gate.json.detail.problems.some((p: string) =>
-      p.includes('can only come from a top jurisdiction'),
+    arrayField(field(gate.json, 'detail'), 'problems').some(p =>
+      jsonString(p).includes('can only come from a top jurisdiction'),
     ),
   );
 });
@@ -502,7 +535,7 @@ test('no jurisdiction configured: rules below the top cannot be proposed', async
     },
     reason: 'because the state changed it',
   });
-  assert.equal(r.json.error, 'no_state_configured');
+  assert.equal(field(r.json, 'error'), 'no_state_configured');
 });
 
 test('approval refuses a stale proposal and re-runs the checks', async () => {
@@ -517,16 +550,20 @@ test('approval refuses a stale proposal and re-runs the checks', async () => {
     "UPDATE rule_records SET record = jsonb_set(record, '{value}', '51') WHERE id=$1 AND effective_from=$2",
     [TOL, FY27],
   );
-  const view = await e.call(dir, 'GET', `/api/rule-changes/${pr.json.id}`);
-  assert.equal(view.json.stale, true);
+  const view = await e.call(
+    dir,
+    'GET',
+    `/api/rule-changes/${stringField(pr.json, 'id')}`,
+  );
+  assert.equal(field(view.json, 'stale'), true);
   const r = await e.call(
     dir,
     'POST',
-    `/api/rule-changes/${pr.json.id}/decide`,
+    `/api/rule-changes/${stringField(pr.json, 'id')}/decide`,
     {approve: true},
   );
   assert.equal(r.status, 409);
-  assert.equal(r.json.error, 'stale');
+  assert.equal(field(r.json, 'error'), 'stale');
 });
 
 test('a director whose second factor is not recent is asked to step up, and the attempt is audited', async () => {
@@ -543,17 +580,12 @@ test('a director whose second factor is not recent is asked to step up, and the 
   const r = await e.call(
     dir,
     'POST',
-    `/api/rule-changes/${pr.json.id}/decide`,
+    `/api/rule-changes/${stringField(pr.json, 'id')}/decide`,
     {approve: true},
   );
   assert.equal(r.status, 401);
-  assert.equal(r.json.error, 'step_up_required');
-  assert.equal(
-    (await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find(
-      (x: Served) => x.effective.from === FY27,
-    ).value,
-    50,
-  );
+  assert.equal(field(r.json, 'error'), 'step_up_required');
+  assert.equal((await version(e, dir, TOL, FY27)).value, 50);
 });
 
 test('a tier 0 or 1 rule must name complete governing sources, and a tampered proposal cannot be approved', async () => {
@@ -580,7 +612,7 @@ test('a tier 0 or 1 rule must name complete governing sources, and a tampered pr
   ] as const) {
     const r = await bad(g);
     assert.equal(r.status, 400, what);
-    assert.equal(r.json.error, 'governing_sources_required', what);
+    assert.equal(field(r.json, 'error'), 'governing_sources_required', what);
   }
   assert.equal(
     (await bad([{...GOV, role: 'made_up'}])).status,
@@ -595,16 +627,16 @@ test('a tier 0 or 1 rule must name complete governing sources, and a tampered pr
   assert.equal(pr.status, 200);
   await e.db.query(
     "UPDATE rule_changes SET proposed = jsonb_set(proposed, '{value}', '9900') WHERE id=$1",
-    [pr.json.id],
+    [stringField(pr.json, 'id')],
   );
   const dec = await e.call(
     dir,
     'POST',
-    `/api/rule-changes/${pr.json.id}/decide`,
+    `/api/rule-changes/${stringField(pr.json, 'id')}/decide`,
     {approve: true},
   );
   assert.equal(dec.status, 409);
-  assert.equal(dec.json.error, 'proposal_altered');
+  assert.equal(field(dec.json, 'error'), 'proposal_altered');
   assert.equal(live(e), 50, 'the rule did not change');
 });
 
@@ -654,8 +686,8 @@ test('a new version of a tier 0 rule, sent the way the rules screen sends it, ke
     },
     reason: 'FNS published the FY2027 threshold',
   });
-  assert.equal(r.status, 200, r.json.message);
-  assert.equal(r.json.kind, 'new');
+  assert.equal(r.status, 200, String(field(r.json, 'message')));
+  assert.equal(field(r.json, 'kind'), 'new');
 });
 
 test('a tier 0 or 1 proposal with no governing sources gets a message that says what to do, and keeps its code', async () => {
@@ -668,10 +700,13 @@ test('a tier 0 or 1 proposal with no governing sources gets a message that says 
     reason: 'FNS published the FY2027 threshold',
   });
   assert.equal(r.status, 400);
-  assert.equal(r.json.error, 'governing_sources_required');
-  assert.match(r.json.message, /governing source/i);
-  assert.match(r.json.message, /choose a lower tier/i);
-  assert.doesNotMatch(r.json.message, /governing_sources_required/);
+  assert.equal(field(r.json, 'error'), 'governing_sources_required');
+  assert.match(stringField(r.json, 'message'), /governing source/i);
+  assert.match(stringField(r.json, 'message'), /choose a lower tier/i);
+  assert.doesNotMatch(
+    stringField(r.json, 'message'),
+    /governing_sources_required/,
+  );
 });
 
 test('the database requires governing sources for tier 0 and tier 1 rules', async () => {
@@ -729,7 +764,7 @@ test('policy documents: registered by policy staff, reviewed by the director wit
   const policyList = await e.call(pol, 'GET', '/api/policy-documents');
   assert.equal(policyList.status, 200);
   assert.equal(
-    policyList.json[0].reviewable,
+    field(jsonArray(policyList.json)[0], 'reviewable'),
     false,
     'the registrar cannot review their own submission',
   );
@@ -740,72 +775,112 @@ test('policy documents: registered by policy staff, reviewed by the director wit
   );
   assert.equal(directorList.status, 200);
   assert.equal(
-    directorList.json[0].reviewable,
+    field(jsonArray(directorList.json)[0], 'reviewable'),
     true,
     'the separate director can review the pending submission',
   );
   assert.equal(
-    (await e.call(pol, 'POST', '/api/policy-documents', DOC)).json.error,
+    field(
+      (await e.call(pol, 'POST', '/api/policy-documents', DOC)).json,
+      'error',
+    ),
     'duplicate',
   );
   assert.equal(
     (
-      await e.call(pol, 'POST', `/api/policy-documents/${reg.json.id}/review`, {
-        applies: true,
-        note: 'yes it applies',
-      })
+      await e.call(
+        pol,
+        'POST',
+        `/api/policy-documents/${stringField(reg.json, 'id')}/review`,
+        {
+          applies: true,
+          note: 'yes it applies',
+        },
+      )
     ).status,
     403,
     'policy staff cannot review',
   );
   assert.equal(
-    (
-      await e.call(dir, 'POST', `/api/policy-documents/${reg.json.id}/review`, {
-        applies: true,
-        note: '',
-      })
-    ).json.error,
+    field(
+      (
+        await e.call(
+          dir,
+          'POST',
+          `/api/policy-documents/${stringField(reg.json, 'id')}/review`,
+          {
+            applies: true,
+            note: '',
+          },
+        )
+      ).json,
+      'error',
+    ),
     'text_required',
   );
   assert.equal(
-    (
-      await e.call(dir, 'POST', `/api/policy-documents/${reg.json.id}/review`, {
-        applies: true,
-        note: 'COLA changes the tables',
-        linkedChanges: ['no-such-change'],
-      })
-    ).json.error,
+    field(
+      (
+        await e.call(
+          dir,
+          'POST',
+          `/api/policy-documents/${stringField(reg.json, 'id')}/review`,
+          {
+            applies: true,
+            note: 'COLA changes the tables',
+            linkedChanges: ['no-such-change'],
+          },
+        )
+      ).json,
+      'error',
+    ),
     'bad_value',
   );
   assert.equal(
-    (
-      await e.call(dir, 'POST', `/api/policy-documents/${reg.json.id}/review`, {
-        applies: false,
-        note: 'Not our program',
-        linkedChanges: ['x'],
-      })
-    ).json.error,
+    field(
+      (
+        await e.call(
+          dir,
+          'POST',
+          `/api/policy-documents/${stringField(reg.json, 'id')}/review`,
+          {
+            applies: false,
+            note: 'Not our program',
+            linkedChanges: ['x'],
+          },
+        )
+      ).json,
+      'error',
+    ),
     'bad_value',
   );
   const ok = await e.call(
     dir,
     'POST',
-    `/api/policy-documents/${reg.json.id}/review`,
+    `/api/policy-documents/${stringField(reg.json, 'id')}/review`,
     {applies: true, note: 'COLA changes the tables'},
   );
   assert.equal(ok.status, 200);
-  assert.equal(ok.json.status, 'applies');
+  assert.equal(field(ok.json, 'status'), 'applies');
   assert.equal(
-    (
-      await e.call(dir, 'POST', `/api/policy-documents/${reg.json.id}/review`, {
-        applies: false,
-        note: 'changed my mind',
-      })
-    ).json.error,
+    field(
+      (
+        await e.call(
+          dir,
+          'POST',
+          `/api/policy-documents/${stringField(reg.json, 'id')}/review`,
+          {
+            applies: false,
+            note: 'changed my mind',
+          },
+        )
+      ).json,
+      'error',
+    ),
     'wrong_state',
     'decided once',
   );
   const list = await e.call(dir, 'GET', '/api/policy-documents?status=applies');
-  assert.equal(list.json.length, 1);
-  assert.equal(list.json[0].identifier, 'AT 26-05');
+  assert.equal(jsonArray(list.json).length, 1);
+  assert.equal(field(jsonArray(list.json)[0], 'identifier'), 'AT 26-05');
 });

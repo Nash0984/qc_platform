@@ -91,7 +91,11 @@ export async function installPolicyPackage(
   // Revalidate an internal supplied package too; a digest is not validation.
   const checked = validatedPolicyPackage(pkg.rules, pkg.jurisdictions);
   if (checked.digest !== pkg.digest)
-    throw new DomainError('invalid_policy_package', 'The package fingerprint does not match its records.', 422);
+    throw new DomainError(
+      'invalid_policy_package',
+      'The package fingerprint does not match its records.',
+      422,
+    );
   if (digest !== pkg.digest)
     throw new DomainError(
       'stale_policy_package',

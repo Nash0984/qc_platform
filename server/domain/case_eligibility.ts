@@ -54,13 +54,17 @@ export function eligibilityDigest(value: unknown): string {
 export type EligibilityInputs = Omit<Inputs, 'uf'> & {elig: EligibilityBlock};
 
 /** Explicit source-variable values, confirmed by the assigned human reviewer. */
-export const programRuleFactsSchema = z.record(
-  z.string().regex(/^[a-zA-Z0-9_.-]{1,160}$/),
-  z.object({
-    value: z.union([z.number().finite(), z.boolean(), z.string().max(200)]),
-    unit: z.string().trim().min(1).max(200),
-  }).strict(),
-).refine(facts => Object.keys(facts).length <= 100, 'Too many rule facts');
+export const programRuleFactsSchema = z
+  .record(
+    z.string().regex(/^[a-zA-Z0-9_.-]{1,160}$/),
+    z
+      .object({
+        value: z.union([z.number().finite(), z.boolean(), z.string().max(200)]),
+        unit: z.string().trim().min(1).max(200),
+      })
+      .strict(),
+  )
+  .refine(facts => Object.keys(facts).length <= 100, 'Too many rule facts');
 export type ProgramRuleFacts = z.infer<typeof programRuleFactsSchema>;
 
 export function eligibilityInputs(
@@ -155,8 +159,12 @@ export async function calculateProgramRules(
     factsFor: () => {
       const entries = Object.entries(parsed);
       return {
-        facts: Object.fromEntries(entries.map(([name, fact]) => [name, fact.value])),
-        units: Object.fromEntries(entries.map(([name, fact]) => [name, fact.unit])),
+        facts: Object.fromEntries(
+          entries.map(([name, fact]) => [name, fact.value]),
+        ),
+        units: Object.fromEntries(
+          entries.map(([name, fact]) => [name, fact.unit]),
+        ),
       };
     },
   });
@@ -273,19 +281,25 @@ export async function replayEligibility(
     );
   const {rules, jurisdictions, scope, inputs, minTier} = advice.calculation;
   const ctx = {
-      rules: new RuleSet(rules, new JurisdictionTree(jurisdictions)),
-      scope,
-      minTier,
-      solverTimeoutMs,
+    rules: new RuleSet(rules, new JurisdictionTree(jurisdictions)),
+    scope,
+    minTier,
+    solverTimeoutMs,
   };
-  const replayed = 'kind' in advice.calculation &&
-    advice.calculation.kind === 'program_rules'
-    ? await calculateProgramRules(ctx, advice.calculation.program, advice.calculation.inputs)
-    : await calculateEligibility(ctx, inputs as EligibilityInputs);
+  const replayed =
+    'kind' in advice.calculation && advice.calculation.kind === 'program_rules'
+      ? await calculateProgramRules(
+          ctx,
+          advice.calculation.program,
+          advice.calculation.inputs,
+        )
+      : await calculateEligibility(ctx, inputs as EligibilityInputs);
   // Format-1 SNAP archives predate source checks. Compare their original result
   // shape without modifying the archive, its hash, or current-format checks.
-  if (replayed.kind !== 'program_rules' &&
-      !Object.hasOwn(advice.calculation.result, 'sourceAxioms'))
+  if (
+    replayed.kind !== 'program_rules' &&
+    !Object.hasOwn(advice.calculation.result, 'sourceAxioms')
+  )
     delete replayed.result.sourceAxioms;
   return eligibilityDigest(replayed) === advice.calculationHash;
 }

@@ -188,12 +188,9 @@ test('same-start source variants remain distinct and block ambiguous execution',
   assert.equal(rules.versions('income.limit').length, 2);
   assert.throws(
     () =>
-      evaluate(
-        rules,
-        {},
-        {rulesInForceOn: '2025-10-01', jurisdiction: 'US'},
-        ['income.limit'],
-      ),
+      evaluate(rules, {}, {rulesInForceOn: '2025-10-01', jurisdiction: 'US'}, [
+        'income.limit',
+      ]),
     (error: {code?: string}) => error.code === 'ambiguous',
   );
 });
