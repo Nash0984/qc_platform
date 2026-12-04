@@ -1,6 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
+# @file Streams only the verified public SNAP reference fields to the local candidate builder.
+# @module ml_pipeline/export_public_qc
+# @remarks
+# Data handled: published SNAP quality-control covariates, outcome labels and release provenance.
+# Access: explicit local analysis command; rejects a release that does not match its pinned receipt.
+
 """Stream the pinned public reference projection to the local candidate builder.
 
 This is public-data IPC, not a tenant-data export. Reported unit size and the

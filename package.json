@@ -35,7 +35,7 @@
     "test:coverage": "c8 --merge-async --reporter=lcovonly --exclude='test/**' npm run --silent test",
     "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "verify": "bash scripts/verify.sh",
-    "tools:python": "python3 -m venv .venv && .venv/bin/python -m pip install --quiet --require-hashes -r requirements-dev.txt",
+    "tools:python": "python3 -m venv .venv && env -u PIP_CONFIG_FILE -u PYTHONUSERBASE .venv/bin/python -I -m pip install --quiet --require-hashes -r requirements-dev.txt",
     "scan:secrets": "tsx scripts/scan_secrets.ts .",
     "check:headers": "tsx scripts/check_headers.ts",
     "check:preview-network": "python3 -I scripts/check_replit_network.py",

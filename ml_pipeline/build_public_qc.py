@@ -1,6 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
+# @file Builds the checksummed public SNAP quality-control reference release without losing source columns.
+# @module ml_pipeline/build_public_qc
+# @remarks
+# Data handled: published SNAP quality-control records, source manifests, checksums and derived local Parquet output.
+# Access: explicit local builder command; requires verified source files and a new output directory, never a tenant database.
+
 """Build a checksummed, public-only SNAP QC reference table in bounded memory.
 
 Run: python3 -I ml_pipeline/build_public_qc.py RAW_DIR NEW_OUTPUT_DIR

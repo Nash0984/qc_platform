@@ -1,5 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
+# @file Mines readable candidate predicates using CPU-only XGBoost and random forests.
+# @module ml_pipeline/bgl_candidate_mining
+# @remarks
+# Data handled: numeric training features and labels received on standard input; only candidate predicates are returned.
+# Access: local subprocess of the explicitly requested research pipeline; no files, tenant database, identifiers or models are exported.
 """Mine readable SNAP candidates with CPU-only XGBoost and random forests.
 
 Owner-approved Python adaptation of BGL snap_qc v2.7.0, not ranger parity.

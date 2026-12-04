@@ -16,6 +16,15 @@ import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
   Actions,
   AreaField,
   CheckRow,
@@ -604,77 +613,74 @@ function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
           <dd className="break-words">{analysis.uncertainty}</dd>
         </div>
       </dl>
-      <div
-        className="mt-3 overflow-x-auto"
-        tabIndex={0}
-        role="region"
+      <Table
+        className="mt-3 min-w-[68rem] text-xs"
         aria-label="Review-capacity shares and aggregate counts"
       >
-        <table className="w-full min-w-[68rem] text-left text-xs">
-          <caption className="sr-only">
-            Aggregate workload counts and intervals at each review-capacity
-            share
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col" className="py-2 pr-3">
-                Capacity share
-              </th>
-              <th scope="col" className="pr-3">
-                Available slots
-              </th>
-              <th scope="col" className="pr-3">
-                Flagged
-              </th>
-              <th scope="col" className="pr-3">
-                Unused slots
-              </th>
-              <th scope="col" className="pr-3">
-                Errors found; precision interval
-              </th>
-              <th scope="col" className="pr-3">
-                False flags
-              </th>
-              <th scope="col" className="pr-3">
-                Missed errors
-              </th>
-              <th scope="col" className="pr-3">
-                Random expected errors
-              </th>
-              <th scope="col" className="pr-3">
-                Excluded cases
-              </th>
-              <th scope="col">Excluded errors; interval</th>
-            </tr>
-          </thead>
-          <tbody>
-            {analysis.sweeps.map(sweep => (
-              <tr key={sweep.share} className="border-t">
-                <td className="py-2 pr-3">{pct(sweep.share)}</td>
-                <td className="pr-3">{sweep.capacity}</td>
-                <td className="pr-3">{sweep.flagged}</td>
-                <td className="pr-3">{sweep.capacity - sweep.flagged}</td>
-                <td className="pr-3">
-                  {sweep.errorsFound}; {ci(sweep.precision)}
-                </td>
-                <td className="pr-3">{sweep.falseFlags}</td>
-                <td className="pr-3">{sweep.missedErrors}</td>
-                <td className="pr-3">
-                  {sweep.randomExpectedErrors === null
-                    ? 'No data'
-                    : sweep.randomExpectedErrors.toLocaleString('en-US', {
-                        maximumFractionDigits: 1,
-                      })}
-                </td>
-                <td className="pr-3">{sweep.exclusion.cases}</td>
-                <td>
-                  {sweep.exclusion.errors}; {ci(sweep.exclusion.errorShare)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        <TableCaption className="sr-only">
+          Aggregate workload counts and intervals at each review-capacity share
+        </TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className="py-2 pr-3">
+              Capacity share
+            </TableHead>
+            <TableHead scope="col" className="pr-3">
+              Available slots
+            </TableHead>
+            <TableHead scope="col" className="pr-3">
+              Flagged
+            </TableHead>
+            <TableHead scope="col" className="pr-3">
+              Unused slots
+            </TableHead>
+            <TableHead scope="col" className="pr-3">
+              Errors found; precision interval
+            </TableHead>
+            <TableHead scope="col" className="pr-3">
+              False flags
+            </TableHead>
+            <TableHead scope="col" className="pr-3">
+              Missed errors
+            </TableHead>
+            <TableHead scope="col" className="pr-3">
+              Random expected errors
+            </TableHead>
+            <TableHead scope="col" className="pr-3">
+              Excluded cases
+            </TableHead>
+            <TableHead scope="col">Excluded errors; interval</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {analysis.sweeps.map(sweep => (
+            <TableRow key={sweep.share}>
+              <TableCell className="py-2 pr-3">{pct(sweep.share)}</TableCell>
+              <TableCell className="pr-3">{sweep.capacity}</TableCell>
+              <TableCell className="pr-3">{sweep.flagged}</TableCell>
+              <TableCell className="pr-3">
+                {sweep.capacity - sweep.flagged}
+              </TableCell>
+              <TableCell className="pr-3">
+                {sweep.errorsFound}; {ci(sweep.precision)}
+              </TableCell>
+              <TableCell className="pr-3">{sweep.falseFlags}</TableCell>
+              <TableCell className="pr-3">{sweep.missedErrors}</TableCell>
+              <TableCell className="pr-3">
+                {sweep.randomExpectedErrors === null
+                  ? 'No data'
+                  : sweep.randomExpectedErrors.toLocaleString('en-US', {
+                      maximumFractionDigits: 1,
+                    })}
+              </TableCell>
+              <TableCell className="pr-3">{sweep.exclusion.cases}</TableCell>
+              <TableCell>
+                {sweep.exclusion.errors}; {ci(sweep.exclusion.errorShare)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       <p className="mt-3 text-sm">
         <b>Excluded-workload note:</b>{' '}
         {analysis.sweeps[0]?.exclusion.note ??
@@ -1865,8 +1871,8 @@ function TrainingTab({
             {run.evaluation.capacity && (
               <ReviewCapacityAnalysis analysis={run.evaluation.capacity} />
             )}
-            {(run.modelCard?.referencePool ||
-              run.modelCard?.targetDefinition ||
+            {(run.modelCard?.referencePool ??
+              run.modelCard?.targetDefinition ??
               run.modelCard?.confidenceBound) && (
               <details className="mt-3 rounded border p-3">
                 <summary className="min-h-11 cursor-pointer py-2 font-semibold">

@@ -1,6 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
+# @file Validates pinned public SNAP quality-control source archives, release manifests and expected months.
+# @module ml_pipeline/public_qc_source
+# @remarks
+# Data handled: public source-file bytes, field names, year coverage and cryptographic hashes.
+# Access: local validation library; reads source archives without extracting their contents or contacting agencies.
+
 """Validate the pinned public SNAP QC sources without extracting ZIP members."""
 
 from __future__ import annotations

@@ -3,9 +3,10 @@
 
 /**
  * @file Verifies public-reference feature timing boundaries, source labels and refusal of direct agency publication.
- * @module test/public_qc_reference
- * @remarks Uses invented public-format rows and an empty analysis; no agency data, model activation or external requests.
- * Access: test runner only.
+ * @module public_qc_reference.test
+ * @remarks
+ * Data handled: invented public-format quality-control rows and local analysis outputs; no agency records.
+ * Access: isolated test runner; no external requests or model activation.
  */
 import assert from 'node:assert/strict';
 import {mkdtempSync, existsSync, rmSync} from 'node:fs';

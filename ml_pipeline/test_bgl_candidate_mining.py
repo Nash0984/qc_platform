@@ -1,5 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
+# @file Tests candidate-rule extraction from isolated training-only model fixtures.
+# @module ml_pipeline/test_bgl_candidate_mining
+# @remarks
+# Data handled: in-memory feature names, numeric thresholds and invented labels only.
+# Access: test runner; no records, saved model, tenant data or external service.
+
 """Independent checks of predicate export and the local mining protocol."""
 
 from types import SimpleNamespace
