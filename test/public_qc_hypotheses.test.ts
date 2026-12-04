@@ -3,9 +3,10 @@
 
 /**
  * @file Verifies reference provenance, source separation and independent local admission of public hypotheses.
- * @module test/public_qc_hypotheses
- * @remarks Reads the public aggregate release; all local reviews are invented and no model is activated.
- * Access: isolated test runner.
+ * @module public_qc_hypotheses.test
+ * @remarks
+ * Data handled: public aggregate predicates and invented local review fixtures; no household records.
+ * Access: isolated test runner; no external calls, tenant database or model activation.
  */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -32,6 +33,13 @@ import {
 import {learnRules} from '../server/domain/second_look_train.js';
 import {trainingInputSha256} from '../server/domain/second_look_training.js';
 import type {LabelledCase} from '../server/domain/second_look_backtest.js';
+
+function asRecord(value: unknown): Record<string, unknown> {
+  assert.ok(
+    value !== null && typeof value === 'object' && !Array.isArray(value),
+  );
+  return value as Record<string, unknown>;
+}
 
 test('the national release supplies only versioned SNAP predicates, not public cases or performance weights', () => {
   const loaded = loadPublicHypotheses();
@@ -69,12 +77,14 @@ test('a changed reference program or dataset identity is refused before local an
       copyFileSync(name, join(root, name));
     }
     const original = readFileSync(file, 'utf8');
-    const wrongProgram = JSON.parse(original);
+    const wrongProgram = asRecord(JSON.parse(original));
     wrongProgram.program = 'Medicaid';
     writeFileSync(join(root, file), JSON.stringify(wrongProgram));
     assert.throws(() => loadPublicHypotheses(root));
-    const wrongDataset = JSON.parse(original);
-    wrongDataset.source.receipt.dataset_sha256 = '0'.repeat(64);
+    const wrongDataset = asRecord(JSON.parse(original));
+    const source = asRecord(wrongDataset.source);
+    const receipt = asRecord(source.receipt);
+    receipt.dataset_sha256 = '0'.repeat(64);
     writeFileSync(join(root, file), JSON.stringify(wrongDataset));
     assert.throws(() => loadPublicHypotheses(root), /provenance/);
   } finally {

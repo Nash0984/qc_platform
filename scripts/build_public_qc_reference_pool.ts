@@ -5,6 +5,7 @@
  * @file Builds a non-deployable national SNAP hypothesis pool from a verified public reference release.
  * @module scripts/build_public_qc_reference_pool
  * @remarks Public covariates and labels stay in memory. Only predicates, aggregate evidence and provenance are written.
+ * Data handled: verified public SNAP record fields, labels, learned predicates, aggregate evaluation results, and source hashes.
  * Access: local analysis command; never connects to an agency database or activates a model.
  */
 import {createHash} from 'node:crypto';

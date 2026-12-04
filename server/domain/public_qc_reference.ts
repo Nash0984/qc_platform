@@ -4,8 +4,9 @@
 /**
  * @file Reads the verified public SNAP reference projection and maps documented covariates separately from labels.
  * @module domain/public_qc_reference
- * @remarks Public data only. No tenant database, financial reconstruction, operational scoring or activation.
- * Access: local analysis command; agency workflows must separately validate any resulting hypotheses.
+ * @remarks
+ * Data handled: verified public SNAP quality-control record fields, documented covariates, labels and source provenance.
+ * Access: local reference-analysis command only; reads verified public releases and never queries an agency database.
  */
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
@@ -226,9 +227,8 @@ export async function loadPublicReference(
           const row = rowSchema.parse(value);
           const source = header.sources.find(s => s.id === row.SOURCE_RELEASE);
           if (
-            !source ||
-            source.fiscal_year !== row.SOURCE_YEAR ||
-            row.SOURCE_RECORD !== (ordinals.get(source.id) ?? 0) + 1
+            source?.fiscal_year !== row.SOURCE_YEAR ||
+            row.SOURCE_RECORD !== (ordinals.get(source?.id ?? '') ?? 0) + 1
           )
             throw new Error(
               'Public-reference source identity or ordinal is inconsistent',
@@ -247,8 +247,8 @@ export async function loadPublicReference(
     ]);
     if (
       !header ||
-      count !== header.receipt.rows ||
-      header.sources.some(s => ordinals.get(s.id) !== s.rows)
+      count !== header?.receipt.rows ||
+      header?.sources.some(s => ordinals.get(s.id) !== s.rows)
     )
       throw new Error('Public-reference projection is incomplete');
     return {header, years};

@@ -4,8 +4,9 @@
 /**
  * @file Loads versioned public SNAP predicates as optional vocabulary, never agency evidence or an approved model.
  * @module domain/public_qc_hypotheses
- * @remarks Reads public aggregate artifacts only. No public rows enter tenant training, validation or evaluation.
- * Access: internal; the training service authorizes requests and retains its existing approval lifecycle.
+ * @remarks
+ * Data handled: versioned public aggregate predicates, source metadata and checksums; no record-level household data.
+ * Access: optional reference during authorized model training; agency training data and approval remain separate.
  */
 import {createHash} from 'node:crypto';
 import {readFileSync, statSync} from 'node:fs';

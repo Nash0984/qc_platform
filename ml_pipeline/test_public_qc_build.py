@@ -1,5 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
+# @file Tests public SNAP source validation, lossless ingestion and checksummed local output.
+# @module ml_pipeline/test_public_qc_build
+# @remarks
+# Data handled: invented source-format rows and temporary checksummed files only.
+# Access: isolated test runner and temporary directories; no external source or tenant database.
 
 """Exercise source integrity and lossless ingestion using invented public-format rows."""
 
