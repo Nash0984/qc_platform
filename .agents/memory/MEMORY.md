@@ -40,3 +40,4 @@
 - [Browser measurement isolation](browser-measurement-isolation.md) — Run paired timing samples without competing checks; theme application alone does not prove the app is ready.
 - [Sass module emission](sass-module-emission.md) — Load one forwarded component graph into a cascade layer; repeated load-css calls can duplicate shared dependencies.
 - [Workspace performance policy](workspace-performance-policy.md) — Owner-approved download limits block regressions; three-run readiness medians warn pending CI timing calibration.
+- [Visitor practice onboarding](visitor-practice-onboarding.md) — Self-registration and guided practice belong in the real QC Platform, with isolated cases and no separate demo service.
