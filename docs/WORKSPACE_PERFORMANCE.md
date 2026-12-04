@@ -126,6 +126,79 @@ from version control. This document retains the measured comparison.
 rerun; omit it for all configured profiles, including the tablet profile added
 for the stylesheet comparison below. The local HTTP test uses port 3999.
 
+## Continuous regression check
+
+The owner approved the following limits on December 3, 2026. They are project
+budgets based on the comparison above, not government or industry requirements.
+The executable values live in `test/workspace_performance_budgets.json`.
+
+| Blocking check                                              | Maximum         |
+| ----------------------------------------------------------- | --------------- |
+| Sign-in and signed-in Home resource transfer, each          | 1,600,000 bytes |
+| Sign-in and signed-in Home JavaScript response bodies, each | 580,000 bytes   |
+| First Cases JavaScript response bodies                      | 43,000 bytes    |
+| First Account JavaScript response bodies                    | 2,200 bytes     |
+| Return Home and repeat Cases JavaScript requests            | Zero            |
+
+Limits use decimal bytes and apply to **every sample**, not the median.
+Startup and sign-in also reject requests for unopened Cases, case detail,
+account administration, Rules, PDF viewer, and PDF worker modules, even when
+the recorded transfer is zero. These checks detect unwanted downloads
+separately from timing changes. First visits must contain JavaScript transfer
+evidence; missing, malformed, duplicated, or incomplete measurements fail.
+
+Readiness is **advisory**: for each profile and task, a three-run median above
+125% of the documented after-change median prints `READINESS WARNING` and is
+retained in the report. One slow sample does not determine the median.
+Warnings do not fail merging. The owner additionally approved including the
+tablet profile after the stylesheet work merged. Its advisory baseline uses
+the rounded after-change medians in the stylesheet comparison below: sign-in
+6,112 ms, Home 7,205 ms, first Cases 1,035 ms, first Account 1,535 ms,
+return Home 1,992 ms, and repeat Cases 411 ms. The original three profiles'
+approved baselines and all download limits are unchanged.
+Machine scheduling, CPU performance, and browser
+changes can affect time without changing downloads; three local samples do not
+establish a reliable CI timing distribution. Do not raise byte budgets merely
+to suppress a timing warning.
+
+Semaphore's **Workspace performance** block runs
+`npm run test:workspace-performance:ci` on its own VM job, using the pipeline's
+existing machine type and Playwright-matched Chromium installation.
+The production fixture build completes before measurement; all four profiles
+and their three runs execute sequentially, with test concurrency one.
+Other pipeline jobs run on separate agents, not alongside measurement on this
+job's machine. The runner clears partial-profile overrides. The existing
+browser runner removes external database connections and uses isolated
+fictional records with actual password sign-in and browser passkey enrollment.
+No authentication response is mocked. This remains a Chromium performance
+check, not a cross-browser navigation claim.
+
+Run the exact CI command locally with:
+
+```sh
+source scripts/replit_env.sh
+npm run test:workspace-performance:ci
+```
+
+The job uploads `generated-artifacts/workspace-performance/` to **job artifacts**
+on success and after ordinary failures. `current.json` contains raw resources,
+all samples, browser version, selected profiles, measurement status, byte-budget
+failures, readiness warnings, and medians. It is checkpointed after each
+completed sample; a failed build or browser launch may leave only `run.log`.
+That log preserves build output, test failures, and readiness warnings.
+The runner removes previous report/log files so stale successes cannot pass.
+Its 25-minute timeout leaves the normal job time limit available for failure
+artifact upload; a force-stopped or canceled Semaphore job cannot guarantee
+epilogue execution. On a successful test, upload failure also fails the job.
+Retention follows the project's Semaphore job-artifact retention policy
+(Semaphore's documented maximum is 400 days); this change does not alter
+account-wide retention settings or branch-protection settings.
+
+An oversized transfer fails the same test command used in CI. Review the
+reported asset paths and compare response-body sizes before changing budgets.
+For timing warnings, compare multiple isolated CI runs with the same browser
+and machine type before treating a difference as a regression.
+
 ## Primary guidance
 
 - [USWDS: How to track performance](https://designsystem.digital.gov/performance/how/)
@@ -138,6 +211,12 @@ for the stylesheet comparison below. The local HTTP test uses port 3999.
   lazy declarations, loading boundaries, caching, and error-boundary handling.
 - [Vite: build optimizations](https://vite.dev/guide/features.html#build-optimizations)
   documents dynamic-import chunking and parallel dependency loading.
+- [Semaphore: jobs](https://docs.semaphore.io/using-semaphore/jobs) documents
+  dedicated job environments.
+- [Semaphore: pipeline epilogues](https://docs.semaphore.io/reference/pipeline-yaml#epilogue-in-task)
+  documents failure handling and the cancellation/timeout limitations.
+- [Semaphore: artifacts](https://docs.semaphore.io/using-semaphore/artifacts)
+  documents folder uploads, job scope, and retention.
 
 These sources do not prescribe a universal agency laptop or connection speed.
 

@@ -51,6 +51,7 @@
     "test:bridge-ui": "bash scripts/browser_tests.sh test/uswds_bridge.browser.ts",
     "test:owner-ui": "bash scripts/browser_tests.sh test/software_owner_ui.browser.ts",
     "test:workspace-performance": "bash scripts/browser_tests.sh test/workspace_performance.browser.ts",
+    "test:workspace-performance:ci": "bash scripts/workspace_performance_ci.sh",
     "build:browser-fixture": "pnpm --dir portal run build:browser-fixture",
     "test:browser-report": "tsx scripts/browser_coverage_report.ts",
     "test:all-roles-ui": "bash scripts/browser_tests.sh test/federation_roles.browser.ts test/rbac_ui.browser.ts test/account_lifecycle_ui.browser.ts test/case_handoff_ui.browser.ts test/snap_payment_correction.browser.ts test/manual_ui.browser.ts test/rules_coverage_ui.browser.ts test/captured_rule_ui.browser.ts test/medicaid_rules_ui.browser.ts test/rule_bundle_import_ui.browser.ts test/second_look_training_ui.browser.ts test/second_look_ui.browser.ts test/second_look_permissions_ui.browser.ts test/reviewer_tasks_ui.browser.ts test/start_reviewer_ui.browser.ts test/start_manager_ui.browser.ts test/start_director_ui.browser.ts test/start_policy_ui.browser.ts test/review_intake_forecast_ui.browser.ts test/software_owner_ui.browser.ts",

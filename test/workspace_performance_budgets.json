@@ -1,0 +1,41 @@
+{
+  "startupTransferBytes": 1600000,
+  "startupJavaScriptBytes": 580000,
+  "firstCasesJavaScriptBytes": 43000,
+  "firstAccountJavaScriptBytes": 2200,
+  "readinessWarningMultiplier": 1.25,
+  "readinessBaselineMs": {
+    "desktop": {
+      "signin": 1669,
+      "startup": 1822,
+      "cases-first": 882,
+      "account-first": 844,
+      "home-return": 205,
+      "cases-repeat": 323
+    },
+    "constrained-laptop": {
+      "signin": 7887,
+      "startup": 9263,
+      "cases-first": 1068,
+      "account-first": 445,
+      "home-return": 381,
+      "cases-repeat": 451
+    },
+    "phone": {
+      "signin": 7797,
+      "startup": 9308,
+      "cases-first": 1075,
+      "account-first": 1554,
+      "home-return": 1561,
+      "cases-repeat": 314
+    },
+    "tablet": {
+      "signin": 6112,
+      "startup": 7205,
+      "cases-first": 1035,
+      "account-first": 1535,
+      "home-return": 1992,
+      "cases-repeat": 411
+    }
+  }
+}

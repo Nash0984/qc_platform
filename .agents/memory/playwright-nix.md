@@ -26,3 +26,14 @@ When refreshing shared navigation, check both the rendered contrast and the visi
 **Why:** A utility can override a component's intended text color across CSS layers, and a text locator can match the hidden desktop label as well as the visible mobile label.
 
 **How to apply:** Inspect the captured browser image in addition to running behavior tests. Scope assertions to the visible navigation surface, and keep decorative labels separate from the text a user needs to identify.
+
+Navigation labels and accessible names can differ when live count badges are
+included. Including hidden elements does not correct an exact-name mismatch.
+
+**Why:** A collapsed Cases link had both a hidden-state constraint and a count in
+its accessible name; addressing only the hidden state still left it unfindable.
+
+**How to apply:** For recording/navigation helpers, identify the real destination
+link independently of its changing badge text, open its actual disclosure, then
+click the visible link. Verify the rendered screen rather than assuming the
+registered page label equals the browser's accessible name.

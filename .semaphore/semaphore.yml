@@ -66,6 +66,22 @@ blocks:
           commands:
             - npm run test:public-glossary-ui
 
+  - name: Workspace performance
+    dependencies: []
+    task:
+      prologue:
+        commands:
+          - npx --no-install playwright-core install --with-deps chromium
+      jobs:
+        - name: Workspace transfer budgets and readiness measurements
+          commands:
+            - npm run test:workspace-performance:ci
+            - artifact push job generated-artifacts/workspace-performance
+      epilogue:
+        on_fail:
+          commands:
+            - test ! -d generated-artifacts/workspace-performance || artifact push job generated-artifacts/workspace-performance
+
   - name: Coverage
     dependencies:
       - Checks
