@@ -80,7 +80,8 @@ export const TAGS = [
   },
   {
     name: 'screening',
-    description: 'The extra check list, pre-approval checks and flag lists.',
+    description:
+      'SNAP QC review prioritization, pre-approval checks and flag lists.',
   },
   {
     name: 'rules',

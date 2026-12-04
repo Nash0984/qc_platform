@@ -28,136 +28,136 @@ These are frontend entry addresses, not a list of authentication callbacks or ba
 
 ## Complete screen map
 
-| Group                       | Screen                       | Address                            | Screen admission                                                                                                               |
-| --------------------------- | ---------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| My queue                    | Home                         | `/#/`                              | Every authenticated user                                                                                                       |
-| Casework                    | Cases                        | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| Linked detail/account       | Case                         | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| My queue                    | My tasks                     | `/#/my-tasks`                      | `case:work:assigned`                                                                                                           |
-| Casework                    | Extra checks before approval | `/#/pre-approval`                  | `preapproval:read`                                                                                                             |
-| Casework                    | Supervisory review           | `/#/review`                        | `case:clear`                                                                                                                   |
-| Casework                    | Case board                   | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| My queue                    | Alerts                       | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                                                                   |
-| My queue                    | Notifications                | `/#/notifications`                 | Every authenticated user                                                                                                       |
-| Casework                    | Letters                      | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                                                             |
-| Policy and guidance         | Policy manual                | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                                                       |
-| Casework                    | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                                                           |
-| Casework                    | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle`                                       |
-| Casework                    | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                                                                |
-| Casework                    | Benefits mailroom            | `/#/mailroom`                      | `mailroom:work` OR `mailroom:configure`                                                                                        |
-| Casework                    | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                                                              |
-| Casework                    | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                                                          |
-| Quality control             | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                                                                |
-| Quality control             | QA follow-up                 | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                                                                   |
-| Quality control             | Document checks              | `/#/document-checks`               | `doc:requirements:approve`                                                                                                     |
-| Quality control             | Post-QA audits               | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                                                       |
-| Quality control             | Independent assurance        | `/#/assurance`                     | `assurance:read`                                                                                                               |
-| Quality control             | Flagged cases                | `/#/qa-flagged`                    | `sample:manage`                                                                                                                |
-| Quality control             | QC summary                   | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| Quality control             | Timeliness                   | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| Quality control             | Payment error rate           | `/#/payment-error-rate`            | `analytics:read:state`                                                                                                         |
-| Quality control             | Error results                | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`                                                     |
-| Performance and improvement | Corrective actions           | `/#/corrective-actions`            | `ca:read`                                                                                                                      |
-| Performance and improvement | Findings for my work         | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                                                      |
-| Policy and guidance         | Training                     | `/#/training`                      | Every authenticated user                                                                                                       |
-| Performance and improvement | Reviewer reports             | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                                                                  |
-| Performance and improvement | Unit workload                | `/#/unit-workload`                 | `coaching:read:unit`                                                                                                           |
-| Policy and guidance         | Policy chat                  | `/#/chat`                          | Every authenticated user; flag: policyChat                                                                                     |
-| Policy and guidance         | Rules and sources            | `/#/rules`                         | Every authenticated user                                                                                                       |
-| Policy and guidance         | How it works                 | `/#/how-it-works`                  | Every authenticated user                                                                                                       |
-| Administration              | Jurisdiction configuration   | `/#/configuration`                 | Every authenticated user                                                                                                       |
-| Administration              | Accounts                     | `/#/accounts`                      | `user:admin`                                                                                                                   |
-| Administration              | Staff                        | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                                                                  |
-| Administration              | Audit log                    | `/#/audit`                         | `audit:read`                                                                                                                   |
-| Administration              | Eligibility system           | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                                                                  |
-| Administration              | Extra check list             | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure`                                       |
-| Administration              | AI governance                | `/#/ai-governance`                 | `ai_governance:read` OR `ai_governance:manage` OR `ai_governance:review` OR `ai_governance:decide` OR `ai_governance:feedback` |
-| Administration              | Access settings              | `/#/access`                        | `access:read`                                                                                                                  |
-| Administration              | Security notices             | `/#/security-notices`              | `access:notices`                                                                                                               |
-| Administration              | Access reviews               | `/#/access-reviews`                | `access:notices`                                                                                                               |
-| Administration              | Emergency access             | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                                                                   |
-| Administration              | System health                | `/#/ops`                           | `ops:read` OR `ops:manage`                                                                                                     |
-| Linked detail/account       | My account                   | `/#/account`                       | Every authenticated user                                                                                                       |
+| Group                       | Screen                        | Address                            | Screen admission                                                                                                               |
+| --------------------------- | ----------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| My queue                    | Home                          | `/#/`                              | Every authenticated user                                                                                                       |
+| Casework                    | Cases                         | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| Linked detail/account       | Case                          | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| My queue                    | My tasks                      | `/#/my-tasks`                      | `case:work:assigned`                                                                                                           |
+| Casework                    | Extra checks before approval  | `/#/pre-approval`                  | `preapproval:read`                                                                                                             |
+| Casework                    | Supervisory review            | `/#/review`                        | `case:clear`                                                                                                                   |
+| Casework                    | Case board                    | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| My queue                    | Alerts                        | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                                                                   |
+| My queue                    | Notifications                 | `/#/notifications`                 | Every authenticated user                                                                                                       |
+| Casework                    | Letters                       | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                                                             |
+| Policy and guidance         | Policy manual                 | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                                                       |
+| Casework                    | Fair hearings                 | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                                                           |
+| Casework                    | Language access               | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle`                                       |
+| Casework                    | Calls                         | `/#/calls`                         | `call:handle`; flag: callCenter                                                                                                |
+| Casework                    | Benefits mailroom             | `/#/mailroom`                      | `mailroom:work` OR `mailroom:configure`                                                                                        |
+| Casework                    | Federal upload file           | `/#/transmittal`                   | `transmit:create`                                                                                                              |
+| Casework                    | Disputes and arbitration      | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                                                          |
+| Quality control             | QA reviews                    | `/#/qa-reviews`                    | `sample:manage`                                                                                                                |
+| Quality control             | QA follow-up                  | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                                                                   |
+| Quality control             | Document checks               | `/#/document-checks`               | `doc:requirements:approve`                                                                                                     |
+| Quality control             | Post-QA audits                | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                                                       |
+| Quality control             | Independent assurance         | `/#/assurance`                     | `assurance:read`                                                                                                               |
+| Quality control             | Flagged cases                 | `/#/qa-flagged`                    | `sample:manage`                                                                                                                |
+| Quality control             | QC summary                    | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| Quality control             | Timeliness                    | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| Quality control             | Payment error rate            | `/#/payment-error-rate`            | `analytics:read:state`                                                                                                         |
+| Quality control             | Error results                 | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`                                                     |
+| Performance and improvement | Corrective actions            | `/#/corrective-actions`            | `ca:read`                                                                                                                      |
+| Performance and improvement | Findings for my work          | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                                                      |
+| Policy and guidance         | Training                      | `/#/training`                      | Every authenticated user                                                                                                       |
+| Performance and improvement | Reviewer reports              | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                                                                  |
+| Performance and improvement | Unit workload                 | `/#/unit-workload`                 | `coaching:read:unit`                                                                                                           |
+| Policy and guidance         | Policy chat                   | `/#/chat`                          | Every authenticated user; flag: policyChat                                                                                     |
+| Policy and guidance         | Rules and sources             | `/#/rules`                         | Every authenticated user                                                                                                       |
+| Policy and guidance         | How it works                  | `/#/how-it-works`                  | Every authenticated user                                                                                                       |
+| Administration              | Jurisdiction configuration    | `/#/configuration`                 | Every authenticated user                                                                                                       |
+| Administration              | Accounts                      | `/#/accounts`                      | `user:admin`                                                                                                                   |
+| Administration              | Staff                         | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                                                                  |
+| Administration              | Audit log                     | `/#/audit`                         | `audit:read`                                                                                                                   |
+| Administration              | Eligibility system            | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                                                                  |
+| Administration              | SNAP QC Review Prioritization | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure`                                       |
+| Administration              | AI governance                 | `/#/ai-governance`                 | `ai_governance:read` OR `ai_governance:manage` OR `ai_governance:review` OR `ai_governance:decide` OR `ai_governance:feedback` |
+| Administration              | Access settings               | `/#/access`                        | `access:read`                                                                                                                  |
+| Administration              | Security notices              | `/#/security-notices`              | `access:notices`                                                                                                               |
+| Administration              | Access reviews                | `/#/access-reviews`                | `access:notices`                                                                                                               |
+| Administration              | Emergency access              | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                                                                   |
+| Administration              | System health                 | `/#/ops`                           | `ops:read` OR `ops:manage`                                                                                                     |
+| Linked detail/account       | My account                    | `/#/account`                       | Every authenticated user                                                                                                       |
 
 ## Nested workspace destinations
 
 These links open the named section within its parent workspace. Case sections first ask the user to choose an authorized case. Manual section results are loaded at runtime from the current manual edition.
 
-| Parent                | Section                                   | Address                                        | Additional permission                                         | Availability                                      |
-| --------------------- | ----------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| Rules and sources     | Current rules                             | `/#/rules?tab=rules`                           | Parent page access                                            | Parent page and permission allow access           |
-| Rules and sources     | Coverage and gaps                         | `/#/rules?tab=coverage`                        | Parent page access                                            | Parent page and permission allow access           |
-| Rules and sources     | Staff source inventory                    | `/#/rules?tab=coverage&section=sources`        | `config:read`                                                 | Parent page and permission allow access           |
-| Rules and sources     | Policy documents                          | `/#/rules?tab=documents`                       | `config:read` OR `param:propose`                              | Parent page and permission allow access           |
-| Rules and sources     | Try a rule calculation                    | `/#/rules?tab=try`                             | Parent page access                                            | Parent page and permission allow access           |
-| Rules and sources     | Proposed rule changes                     | `/#/rules?tab=changes`                         | `config:read` OR `param:propose`                              | Parent page and permission allow access           |
-| Rules and sources     | Error elements                            | `/#/rules?tab=el`                              | Parent page access                                            | Parent page and permission allow access           |
-| Rules and sources     | Nature of error codes                     | `/#/rules?tab=na`                              | Parent page access                                            | Parent page and permission allow access           |
-| Rules and sources     | Cause of error codes                      | `/#/rules?tab=ca`                              | Parent page access                                            | Parent page and permission allow access           |
-| Alerts                | My alerts                                 | `/#/alerts?tab=inbox`                          | `alert:own`                                                   | Parent page and permission allow access           |
-| Alerts                | Alert delivery preferences                | `/#/alerts?tab=prefs`                          | `alert:own`                                                   | Parent page and permission allow access           |
-| Alerts                | Alert rules                               | `/#/alerts?tab=rules`                          | `alert:admin`                                                 | Parent page and permission allow access           |
-| Document checks       | Measure document checks                   | `/#/document-checks?tab=measure`               | Parent page access                                            | Parent page and permission allow access           |
-| Document checks       | Income verification settings              | `/#/document-checks?tab=income`                | Parent page access                                            | Parent page and permission allow access           |
-| Document checks       | IRS and Social Security income checks     | `/#/document-checks?tab=restricted`            | Parent page access                                            | Parent page and permission allow access           |
-| Document checks       | Wage data                                 | `/#/document-checks?tab=wage`                  | `wage:load`                                                   | Parent page and permission allow access           |
-| Fair hearings         | Hearings                                  | `/#/hearings?tab=hearings`                     | Parent page access                                            | Parent page and permission allow access           |
-| Fair hearings         | Hearing notices                           | `/#/hearings?tab=notices`                      | Parent page access                                            | Parent page and permission allow access           |
-| Fair hearings         | Hearing deadlines                         | `/#/hearings?tab=settings`                     | Parent page access                                            | Parent page and permission allow access           |
-| Language access       | Languages and required wording            | `/#/language-access?tab=languages`             | Parent page access                                            | Parent page and permission allow access           |
-| Language access       | Plain-language review                     | `/#/language-access?tab=reading`               | Parent page access                                            | Parent page and permission allow access           |
-| Language access       | Interpreter requests                      | `/#/language-access?tab=interpreters`          | Parent page access                                            | Parent page and permission allow access           |
-| Language access       | Language access report                    | `/#/language-access?tab=report`                | Parent page access                                            | Parent page and permission allow access           |
-| Letters               | Prepare letters                           | `/#/letters?tab=send`                          | Parent page access                                            | Parent page and permission allow access           |
-| Letters               | Mailed letters                            | `/#/letters?tab=mailed`                        | `letter:send`                                                 | Parent page and permission allow access           |
-| Letters               | Letter templates                          | `/#/letters?tab=templates`                     | Parent page access                                            | Parent page and permission allow access           |
-| Letters               | Contact permission                        | `/#/letters?tab=consent`                       | `notify:manage`                                               | Parent page and permission allow access           |
-| Policy manual         | Read and ask about policy                 | `/#/manual (or /#/manual/:caseId)?tab=read`    | Parent page access                                            | Parent page and permission allow access           |
-| Policy manual         | Policy manual flags and changes           | `/#/manual (or /#/manual/:caseId)?tab=flags`   | Parent page access                                            | Parent page and permission allow access           |
-| Policy manual         | Set up policy manual editions             | `/#/manual (or /#/manual/:caseId)?tab=setup`   | `param:propose`                                               | Parent page and permission allow access           |
-| System health         | System status                             | `/#/ops?tab=status`                            | Parent page access                                            | Parent page and permission allow access           |
-| System health         | System health targets                     | `/#/ops?tab=targets`                           | Parent page access                                            | Parent page and permission allow access           |
-| System health         | System incidents                          | `/#/ops?tab=incidents`                         | Parent page access                                            | Parent page and permission allow access           |
-| System health         | Record a system check                     | `/#/ops?tab=evidence`                          | `ops:manage`                                                  | Parent page and permission allow access           |
-| System health         | System releases                           | `/#/ops?tab=releases`                          | Parent page access                                            | Parent page and permission allow access           |
-| System health         | Check stored records for identifiers      | `/#/ops?tab=scan`                              | `ops:manage`                                                  | Parent page and permission allow access           |
-| Payment error rate    | Agency payment error results              | `/#/payment-error-rate?tab=results`            | Parent page access                                            | Parent page and permission allow access           |
-| Payment error rate    | Agency and Regional Office agreement      | `/#/payment-error-rate?tab=agreement`          | Parent page access                                            | Parent page and permission allow access           |
-| Post-QA audits        | Post-QA audits                            | `/#/qa-audits?tab=audits`                      | Parent page access                                            | Parent page and permission allow access           |
-| Post-QA audits        | How many cases to audit                   | `/#/qa-audits?tab=shares`                      | Parent page access                                            | Parent page and permission allow access           |
-| Post-QA audits        | QA reviewer feedback                      | `/#/qa-audits?tab=feedback`                    | Parent page access                                            | Parent page and permission allow access           |
-| QA follow-up          | QA errors and corrections                 | `/#/qa-follow-up?tab=errors`                   | Parent page access                                            | Parent page and permission allow access           |
-| QA follow-up          | QA error causes                           | `/#/qa-follow-up?tab=causes`                   | `sample:manage`                                               | Parent page and permission allow access           |
-| QA follow-up          | QA error rates                            | `/#/qa-follow-up?tab=rates`                    | `sample:manage`                                               | QA errors exist or the error check is unavailable |
-| QA follow-up          | QA corrections due                        | `/#/qa-follow-up?tab=who`                      | `sample:manage`                                               | QA errors exist or the error check is unavailable |
-| Reviewer reports      | Reviewer activity report                  | `/#/reports?tab=activity`                      | Parent page access                                            | Parent page and permission allow access           |
-| Reviewer reports      | Monthly review report                     | `/#/reports?tab=monthly`                       | Parent page access                                            | Parent page and permission allow access           |
-| Reviewer reports      | Error types for coaching                  | `/#/reports?tab=errors`                        | `coaching:errors:unit`                                        | Parent page and permission allow access           |
-| Staff                 | Staff workload and grades                 | `/#/staff?tab=work`                            | `case:assign` OR `case:read:state` OR `user:admin`            | Parent page and permission allow access           |
-| Staff                 | Who has system access                     | `/#/staff?tab=access`                          | `audit:read` OR `user:admin`                                  | Parent page and permission allow access           |
-| Training              | My training                               | `/#/training?tab=mine`                         | Parent page access                                            | Parent page and permission allow access           |
-| Training              | Training lesson library                   | `/#/training?tab=library`                      | Parent page access                                            | Parent page and permission allow access           |
-| Training              | My training badges                        | `/#/training?tab=badges`                       | Parent page access                                            | Parent page and permission allow access           |
-| Training              | My team training progress                 | `/#/training?tab=team`                         | `training:manage` OR `training:progress:team`                 | Parent page and permission allow access           |
-| Training              | Training and error trends                 | `/#/training?tab=trends`                       | `training:manage`                                             | Parent page and permission allow access           |
-| Training              | Error patterns and training               | `/#/training?tab=patterns`                     | `ca:read`                                                     | Parent page and permission allow access           |
-| Training              | Add or verify training lessons            | `/#/training?tab=create`                       | `training:author` OR `training:verify`                        | Parent page and permission allow access           |
-| Extra check list      | Extra check work list                     | `/#/second-look?tab=work`                      | `second_look:work` OR `second_look:read` OR `second_look:run` | Parent page and permission allow access           |
-| Extra check list      | Extra check settings and evidence         | `/#/second-look?tab=settings`                  | `second_look:configure` OR `second_look:read`                 | Parent page and permission allow access           |
-| Extra check list      | Extra check model training                | `/#/second-look?tab=training`                  | `second_look:train` OR `second_look:configure`                | Parent page and permission allow access           |
-| Extra check list      | Extra check model monitoring              | `/#/second-look?tab=monitoring`                | `second_look:configure` OR `second_look:read`                 | Parent page and permission allow access           |
-| Independent assurance | Assurance configuration                   | `/#/assurance?tab=configuration`               | Parent page access                                            | Parent page and permission allow access           |
-| Independent assurance | Assurance rule editions                   | `/#/assurance?tab=rules`                       | Parent page access                                            | Parent page and permission allow access           |
-| Independent assurance | Assurance tests and scans                 | `/#/assurance?tab=tests`                       | Parent page access                                            | Parent page and permission allow access           |
-| Independent assurance | Assurance change history                  | `/#/assurance?tab=changes`                     | Parent page access                                            | Parent page and permission allow access           |
-| Eligibility system    | Medicaid and separate CHIP renewal review | `/#/eligibility-system?section=renewal-review` | `iee:read`                                                    | Parent page and permission allow access           |
-| Case                  | Case overview                             | `/#/case/:caseId?tab=overview`                 | Parent page access                                            | Parent page and permission allow access           |
-| Case                  | Case field investigation                  | `/#/case/:caseId?tab=field`                    | Parent page access                                            | Parent page and permission allow access           |
-| Case                  | Case benefit computation                  | `/#/case/:caseId?tab=comp`                     | Parent page access                                            | Parent page and permission allow access           |
-| Case                  | Case findings and household schedule      | `/#/case/:caseId?tab=findings`                 | Parent page access                                            | Parent page and permission allow access           |
-| Case                  | Case narrative                            | `/#/case/:caseId?tab=narr`                     | Parent page access                                            | Parent page and permission allow access           |
-| Case                  | Case documents and income                 | `/#/case/:caseId?tab=docs`                     | Parent page access                                            | Parent page and permission allow access           |
-| Case                  | Case record preview                       | `/#/case/:caseId?tab=record`                   | Parent page access                                            | Parent page and permission allow access           |
+| Parent                        | Section                                   | Address                                        | Additional permission                                         | Availability                                      |
+| ----------------------------- | ----------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
+| Rules and sources             | Current rules                             | `/#/rules?tab=rules`                           | Parent page access                                            | Parent page and permission allow access           |
+| Rules and sources             | Coverage and gaps                         | `/#/rules?tab=coverage`                        | Parent page access                                            | Parent page and permission allow access           |
+| Rules and sources             | Staff source inventory                    | `/#/rules?tab=coverage&section=sources`        | `config:read`                                                 | Parent page and permission allow access           |
+| Rules and sources             | Policy documents                          | `/#/rules?tab=documents`                       | `config:read` OR `param:propose`                              | Parent page and permission allow access           |
+| Rules and sources             | Try a rule calculation                    | `/#/rules?tab=try`                             | Parent page access                                            | Parent page and permission allow access           |
+| Rules and sources             | Proposed rule changes                     | `/#/rules?tab=changes`                         | `config:read` OR `param:propose`                              | Parent page and permission allow access           |
+| Rules and sources             | Error elements                            | `/#/rules?tab=el`                              | Parent page access                                            | Parent page and permission allow access           |
+| Rules and sources             | Nature of error codes                     | `/#/rules?tab=na`                              | Parent page access                                            | Parent page and permission allow access           |
+| Rules and sources             | Cause of error codes                      | `/#/rules?tab=ca`                              | Parent page access                                            | Parent page and permission allow access           |
+| Alerts                        | My alerts                                 | `/#/alerts?tab=inbox`                          | `alert:own`                                                   | Parent page and permission allow access           |
+| Alerts                        | Alert delivery preferences                | `/#/alerts?tab=prefs`                          | `alert:own`                                                   | Parent page and permission allow access           |
+| Alerts                        | Alert rules                               | `/#/alerts?tab=rules`                          | `alert:admin`                                                 | Parent page and permission allow access           |
+| Document checks               | Measure document checks                   | `/#/document-checks?tab=measure`               | Parent page access                                            | Parent page and permission allow access           |
+| Document checks               | Income verification settings              | `/#/document-checks?tab=income`                | Parent page access                                            | Parent page and permission allow access           |
+| Document checks               | IRS and Social Security income checks     | `/#/document-checks?tab=restricted`            | Parent page access                                            | Parent page and permission allow access           |
+| Document checks               | Wage data                                 | `/#/document-checks?tab=wage`                  | `wage:load`                                                   | Parent page and permission allow access           |
+| Fair hearings                 | Hearings                                  | `/#/hearings?tab=hearings`                     | Parent page access                                            | Parent page and permission allow access           |
+| Fair hearings                 | Hearing notices                           | `/#/hearings?tab=notices`                      | Parent page access                                            | Parent page and permission allow access           |
+| Fair hearings                 | Hearing deadlines                         | `/#/hearings?tab=settings`                     | Parent page access                                            | Parent page and permission allow access           |
+| Language access               | Languages and required wording            | `/#/language-access?tab=languages`             | Parent page access                                            | Parent page and permission allow access           |
+| Language access               | Plain-language review                     | `/#/language-access?tab=reading`               | Parent page access                                            | Parent page and permission allow access           |
+| Language access               | Interpreter requests                      | `/#/language-access?tab=interpreters`          | Parent page access                                            | Parent page and permission allow access           |
+| Language access               | Language access report                    | `/#/language-access?tab=report`                | Parent page access                                            | Parent page and permission allow access           |
+| Letters                       | Prepare letters                           | `/#/letters?tab=send`                          | Parent page access                                            | Parent page and permission allow access           |
+| Letters                       | Mailed letters                            | `/#/letters?tab=mailed`                        | `letter:send`                                                 | Parent page and permission allow access           |
+| Letters                       | Letter templates                          | `/#/letters?tab=templates`                     | Parent page access                                            | Parent page and permission allow access           |
+| Letters                       | Contact permission                        | `/#/letters?tab=consent`                       | `notify:manage`                                               | Parent page and permission allow access           |
+| Policy manual                 | Read and ask about policy                 | `/#/manual (or /#/manual/:caseId)?tab=read`    | Parent page access                                            | Parent page and permission allow access           |
+| Policy manual                 | Policy manual flags and changes           | `/#/manual (or /#/manual/:caseId)?tab=flags`   | Parent page access                                            | Parent page and permission allow access           |
+| Policy manual                 | Set up policy manual editions             | `/#/manual (or /#/manual/:caseId)?tab=setup`   | `param:propose`                                               | Parent page and permission allow access           |
+| System health                 | System status                             | `/#/ops?tab=status`                            | Parent page access                                            | Parent page and permission allow access           |
+| System health                 | System health targets                     | `/#/ops?tab=targets`                           | Parent page access                                            | Parent page and permission allow access           |
+| System health                 | System incidents                          | `/#/ops?tab=incidents`                         | Parent page access                                            | Parent page and permission allow access           |
+| System health                 | Record a system check                     | `/#/ops?tab=evidence`                          | `ops:manage`                                                  | Parent page and permission allow access           |
+| System health                 | System releases                           | `/#/ops?tab=releases`                          | Parent page access                                            | Parent page and permission allow access           |
+| System health                 | Check stored records for identifiers      | `/#/ops?tab=scan`                              | `ops:manage`                                                  | Parent page and permission allow access           |
+| Payment error rate            | Agency payment error results              | `/#/payment-error-rate?tab=results`            | Parent page access                                            | Parent page and permission allow access           |
+| Payment error rate            | Agency and Regional Office agreement      | `/#/payment-error-rate?tab=agreement`          | Parent page access                                            | Parent page and permission allow access           |
+| Post-QA audits                | Post-QA audits                            | `/#/qa-audits?tab=audits`                      | Parent page access                                            | Parent page and permission allow access           |
+| Post-QA audits                | How many cases to audit                   | `/#/qa-audits?tab=shares`                      | Parent page access                                            | Parent page and permission allow access           |
+| Post-QA audits                | QA reviewer feedback                      | `/#/qa-audits?tab=feedback`                    | Parent page access                                            | Parent page and permission allow access           |
+| QA follow-up                  | QA errors and corrections                 | `/#/qa-follow-up?tab=errors`                   | Parent page access                                            | Parent page and permission allow access           |
+| QA follow-up                  | QA error causes                           | `/#/qa-follow-up?tab=causes`                   | `sample:manage`                                               | Parent page and permission allow access           |
+| QA follow-up                  | QA error rates                            | `/#/qa-follow-up?tab=rates`                    | `sample:manage`                                               | QA errors exist or the error check is unavailable |
+| QA follow-up                  | QA corrections due                        | `/#/qa-follow-up?tab=who`                      | `sample:manage`                                               | QA errors exist or the error check is unavailable |
+| Reviewer reports              | Reviewer activity report                  | `/#/reports?tab=activity`                      | Parent page access                                            | Parent page and permission allow access           |
+| Reviewer reports              | Monthly review report                     | `/#/reports?tab=monthly`                       | Parent page access                                            | Parent page and permission allow access           |
+| Reviewer reports              | Error types for coaching                  | `/#/reports?tab=errors`                        | `coaching:errors:unit`                                        | Parent page and permission allow access           |
+| Staff                         | Staff workload and grades                 | `/#/staff?tab=work`                            | `case:assign` OR `case:read:state` OR `user:admin`            | Parent page and permission allow access           |
+| Staff                         | Who has system access                     | `/#/staff?tab=access`                          | `audit:read` OR `user:admin`                                  | Parent page and permission allow access           |
+| Training                      | My training                               | `/#/training?tab=mine`                         | Parent page access                                            | Parent page and permission allow access           |
+| Training                      | Training lesson library                   | `/#/training?tab=library`                      | Parent page access                                            | Parent page and permission allow access           |
+| Training                      | My training badges                        | `/#/training?tab=badges`                       | Parent page access                                            | Parent page and permission allow access           |
+| Training                      | My team training progress                 | `/#/training?tab=team`                         | `training:manage` OR `training:progress:team`                 | Parent page and permission allow access           |
+| Training                      | Training and error trends                 | `/#/training?tab=trends`                       | `training:manage`                                             | Parent page and permission allow access           |
+| Training                      | Error patterns and training               | `/#/training?tab=patterns`                     | `ca:read`                                                     | Parent page and permission allow access           |
+| Training                      | Add or verify training lessons            | `/#/training?tab=create`                       | `training:author` OR `training:verify`                        | Parent page and permission allow access           |
+| SNAP QC Review Prioritization | Extra check work list                     | `/#/second-look?tab=work`                      | `second_look:work` OR `second_look:read` OR `second_look:run` | Parent page and permission allow access           |
+| SNAP QC Review Prioritization | Extra check settings and evidence         | `/#/second-look?tab=settings`                  | `second_look:configure` OR `second_look:read`                 | Parent page and permission allow access           |
+| SNAP QC Review Prioritization | Extra check model training                | `/#/second-look?tab=training`                  | `second_look:train` OR `second_look:configure`                | Parent page and permission allow access           |
+| SNAP QC Review Prioritization | Extra check model monitoring              | `/#/second-look?tab=monitoring`                | `second_look:configure` OR `second_look:read`                 | Parent page and permission allow access           |
+| Independent assurance         | Assurance configuration                   | `/#/assurance?tab=configuration`               | Parent page access                                            | Parent page and permission allow access           |
+| Independent assurance         | Assurance rule editions                   | `/#/assurance?tab=rules`                       | Parent page access                                            | Parent page and permission allow access           |
+| Independent assurance         | Assurance tests and scans                 | `/#/assurance?tab=tests`                       | Parent page access                                            | Parent page and permission allow access           |
+| Independent assurance         | Assurance change history                  | `/#/assurance?tab=changes`                     | Parent page access                                            | Parent page and permission allow access           |
+| Eligibility system            | Medicaid and separate CHIP renewal review | `/#/eligibility-system?section=renewal-review` | `iee:read`                                                    | Parent page and permission allow access           |
+| Case                          | Case overview                             | `/#/case/:caseId?tab=overview`                 | Parent page access                                            | Parent page and permission allow access           |
+| Case                          | Case field investigation                  | `/#/case/:caseId?tab=field`                    | Parent page access                                            | Parent page and permission allow access           |
+| Case                          | Case benefit computation                  | `/#/case/:caseId?tab=comp`                     | Parent page access                                            | Parent page and permission allow access           |
+| Case                          | Case findings and household schedule      | `/#/case/:caseId?tab=findings`                 | Parent page access                                            | Parent page and permission allow access           |
+| Case                          | Case narrative                            | `/#/case/:caseId?tab=narr`                     | Parent page access                                            | Parent page and permission allow access           |
+| Case                          | Case documents and income                 | `/#/case/:caseId?tab=docs`                     | Parent page access                                            | Parent page and permission allow access           |
+| Case                          | Case record preview                       | `/#/case/:caseId?tab=record`                   | Parent page access                                            | Parent page and permission allow access           |
 
 ## Retained older addresses
 
@@ -237,7 +237,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
@@ -362,7 +362,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 **Administration**
 
 - Jurisdiction configuration: `/#/configuration`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -451,7 +451,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -554,7 +554,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -664,7 +664,7 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 
 **Linked detail/account**
@@ -974,7 +974,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -1034,7 +1034,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -1334,7 +1334,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
@@ -1459,7 +1459,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 **Administration**
 
 - Jurisdiction configuration: `/#/configuration`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -1548,7 +1548,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -1651,7 +1651,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -1761,7 +1761,7 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 
 **Linked detail/account**
@@ -2071,7 +2071,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -2131,7 +2131,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -2431,7 +2431,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
@@ -2556,7 +2556,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 **Administration**
 
 - Jurisdiction configuration: `/#/configuration`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -2645,7 +2645,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -2748,7 +2748,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -2858,7 +2858,7 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 
 **Linked detail/account**
@@ -3168,7 +3168,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -3228,7 +3228,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -3528,7 +3528,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
@@ -3653,7 +3653,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 **Administration**
 
 - Jurisdiction configuration: `/#/configuration`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -3742,7 +3742,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -3845,7 +3845,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -3955,7 +3955,7 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 
 **Linked detail/account**
@@ -4265,7 +4265,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -4325,7 +4325,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -4625,7 +4625,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
@@ -4750,7 +4750,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 **Administration**
 
 - Jurisdiction configuration: `/#/configuration`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -4839,7 +4839,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -4942,7 +4942,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
@@ -5046,7 +5046,7 @@ Principal kind: **human**. 14 screen entries and 16 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 
 **Linked detail/account**
@@ -5343,7 +5343,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 
 **Linked detail/account**
 
@@ -5403,7 +5403,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Extra check list: `/#/second-look`
+- SNAP QC Review Prioritization: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`

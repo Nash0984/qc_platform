@@ -482,7 +482,7 @@ export class SecondLookEvidenceService {
     if (input.attestRandomSample !== true)
       throw new DomainError(
         'attestation_required',
-        'Confirm that every labelled case is from the random QC sample, not a case the extra check list sent for extra review',
+        'Confirm every labelled case is from the random QC sample, not from the SNAP QC review-prioritization list',
         400,
       );
     const roles = (input.roles ?? 'core') as RuleRoles;

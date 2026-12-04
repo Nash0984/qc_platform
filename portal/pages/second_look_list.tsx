@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Extra check list (called the second-look list in code and early design docs): the monthly work list of cases to look at again (decide each one), the run report, and the governed settings with the back-test evidence a rule list needs before it can be turned on, and a fairness report by group that the approver reads and that never blocks.
+ * @file SNAP QC Review Prioritization: the monthly human-review list for flagged sampled cases and a blind comparison group, its run report, and the governed settings, evidence and fairness report.
  * @module pages/second_look_list
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
@@ -1177,7 +1177,7 @@ function SettingsTab({
           elementCode: elementCode || null,
         }),
       );
-      toast.success('The extra check list is off');
+      toast.success('SNAP QC review prioritization is off');
       setOffReason('');
       void view.reload();
     } catch (e) {
@@ -1254,12 +1254,13 @@ function SettingsTab({
       <Banner tone={cur?.enabled ? 'ok' : 'warn'}>
         {cur?.enabled ? (
           <>
-            The extra check list is <b>on</b> (version {cur.version}) using{' '}
+            SNAP QC review prioritization is <b>on</b> (version {cur.version}){' '}
+            using{' '}
             <span className="wrap-anywhere">{listLabel(cur.listFile)}</span>.
           </>
         ) : (
           <>
-            The extra check list is <b>off</b>.{' '}
+            SNAP QC review prioritization is <b>off</b>.{' '}
             {cur
               ? `Version ${cur.version} switched it off.`
               : 'Nothing has been approved yet.'}
@@ -1445,7 +1446,7 @@ function SettingsTab({
                   </p>
                 </div>
                 <PickField
-                  label="Extra check list"
+                  label="SNAP QC review prioritization"
                   value={enabled}
                   onChange={setEnabled}
                   className="max-w-xs"
@@ -2002,7 +2003,7 @@ function TrainingTab({
   );
 }
 
-/** The extra check list: the work list for people who look at cases, and the settings and evidence for those who govern it. */
+/** SNAP QC Review Prioritization: the review list for staff, plus the settings and evidence for its approvers. */
 export default function SecondLookList() {
   const mayWork =
     has('second_look:work') ||
@@ -2021,8 +2022,8 @@ export default function SecondLookList() {
   return (
     <>
       <PageHead
-        title="Extra check list"
-        sub="A starting list of sampled QC cases to look at again, and the controls and evidence behind it. This is not Extra checks before approval, which workers see before they approve a case."
+        title="SNAP QC Review Prioritization"
+        sub="Applies approved rules to cases already selected in the random SNAP QC sample. The work list contains every flagged case plus an equal-sized blind random comparison group for human review. It does not change sample selection, eligibility, benefits, or official payment-error rates."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">

@@ -70,7 +70,10 @@ test('reviewers and supervisors cannot navigate into governed settings, includin
           `${BASE_URL}/?width=${width}#/second-look?tab=settings`,
         );
         await page
-          .getByRole('heading', {name: 'Extra check list', exact: true})
+          .getByRole('heading', {
+            name: 'SNAP QC Review Prioritization',
+            exact: true,
+          })
           .waitFor();
         await page.waitForLoadState('networkidle');
         assert.equal(

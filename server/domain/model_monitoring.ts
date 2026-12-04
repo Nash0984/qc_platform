@@ -163,7 +163,7 @@ export class ModelMonitoringService {
         statedPrecision: null,
         months: [],
         latest: null,
-        note: 'The extra check list is off, or has no approval evidence. Nothing to track.',
+        note: 'SNAP QC review prioritization is off, or has no approval evidence. Nothing to track.',
         models,
       };
     const months: MonthHealth[] = (
@@ -360,7 +360,7 @@ export class ModelMonitoringService {
     ) {
       raised += await this.alerts.raiseModel(
         `${r.listFile}:${r.latest.month}:${r.latest.level}`,
-        `Extra check list ${r.latest.month}`,
+        `SNAP QC review-prioritization results ${r.latest.month}`,
         `${r.latest.level === 'alert' ? 'Accuracy alert' : 'Accuracy warning'}. ${r.latest.note} Collect new labelled cases and re-run the back-test before the list is used further.`,
       );
     }

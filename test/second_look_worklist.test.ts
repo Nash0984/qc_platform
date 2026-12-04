@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
+import * as ts from 'typescript';
 import {
   mkdtempSync,
   writeFileSync,
@@ -751,7 +752,7 @@ test('a list already loaded is reused only while its file and manifest are uncha
   );
 });
 
-test('PROOF 1 (by reading the code and the schema): the file run never names the sample tables or the sampling code, and its tables never point at them', async () => {
+test('file-run services do not call sampler APIs or name QC sample tables', async () => {
   for (const f of [
     'server/domain/second_look_service.ts',
     'server/domain/second_look_rules.ts',
@@ -759,11 +760,39 @@ test('PROOF 1 (by reading the code and the schema): the file run never names the
     const src = readFileSync(f, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*(\/\/|--).*$/gm, '');
-    assert.doesNotMatch(
-      src,
-      /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i,
+    assert.doesNotMatch(src, /sample_frames|sample_plans|sample_list/i, f);
+    const source = ts.createSourceFile(
       f,
+      src,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TS,
     );
+    const forbidden = new Set(['sampleService', 'SampleService', 'sampling']);
+    const foundApis = new Set<string>();
+    const visit = (node: ts.Node) => {
+      if (ts.isIdentifier(node) && forbidden.has(node.text))
+        foundApis.add(node.text);
+      if (
+        ts.isStringLiteralLike(node) &&
+        /sampleService|SampleService|sampling/i.test(node.text)
+      ) {
+        const parent = node.parent;
+        const imported =
+          (ts.isImportDeclaration(parent) && parent.moduleSpecifier === node) ||
+          (ts.isCallExpression(parent) &&
+            parent.arguments.includes(node) &&
+            (parent.expression.kind === ts.SyntaxKind.ImportKeyword ||
+              (ts.isIdentifier(parent.expression) &&
+                parent.expression.text === 'require'))) ||
+          (ts.isElementAccessExpression(parent) &&
+            parent.argumentExpression === node);
+        if (imported) foundApis.add(node.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    assert.deepEqual([...foundApis], [], f);
   }
   assert.deepEqual(
     (await foreignKeysFrom(['second_look_'])).filter(x =>

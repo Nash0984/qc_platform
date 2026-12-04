@@ -14,7 +14,7 @@ Each rule below cites one or more of these sources by number. A rule marked "hou
 2. 18F Content Guide (federal digital service team): interface writing, specific words and phrases.
 3. U.S. Web Design System (USWDS) content and component guidance.
 4. GOV.UK style guide and design system patterns for errors, validation and dates. We use them for patterns the U.S. sources do not cover. US spelling and US date style replace UK ones.
-5. UK Government Analysis Function: writing about statistics, and communicating quality, uncertainty and change. We use it for the numbers on the extra check list.
+5. UK Government Analysis Function: writing about statistics, and communicating quality, uncertainty and change. We use it for the numbers on SNAP QC Review Prioritization.
 6. New York State plain-language rules (ny.gov/plain-language): grade 8 target, acronym rule.
 7. WCAG 2.2 level AA. Names, labels, errors, link text and page titles count: 2.4.2, 2.4.4, 2.4.6, 3.3.1, 3.3.2, 3.3.3, 4.1.2, 1.3.5.
 8. ADA Title II web rule (28 CFR Part 35, subpart H). Public entities that serve 50,000 people or more must meet WCAG 2.1 AA by April 26, 2027. Smaller entities and special districts have until April 26, 2028. We target WCAG 2.2 AA, which is stricter.
@@ -129,7 +129,7 @@ Use these plain meanings beside the terms. The regulation or handbook section is
 | Checked, no change needed   | The worker looked at the element and the case was right as it was                                                                        |
 | Checked and fixed           | The worker looked at the element and corrected the case                                                                                  |
 | Not needed                  | The worker judged the check did not apply. A reason is needed                                                                            |
-| Not checked                 | Extra check list only: the case was on the list but no one has looked at it yet                                                          |
+| Not checked                 | SNAP QC Review Prioritization only: the case was on the list but no one has looked at it yet                                             |
 | Agency figure               | The amount the agency issued, as the eligibility worker authorized it                                                                    |
 | QC figure                   | The amount the QC reviewer finds correct                                                                                                 |
 | Call center staff           | Staff who answer calls and may read the extra check note for a case. They cannot record an answer                                        |
@@ -139,7 +139,7 @@ Page-specific meanings that are not in the table must be added here before use.
 
 ## Names decided
 
-- The list screen is "Extra check list". Say "the list" for it, never "the screen".
+- The feature is "SNAP QC Review Prioritization". Say "the review list" in running text, never "the screen".
 - USDA renamed the Food and Nutrition Service (FNS) the Food and Nutrition Administration (FNA) on June 1, 2026. On first use on a page write "Food and Nutrition Administration (FNA, formerly FNS)". Regulation and handbook titles keep the name printed in the source. Open question for Graham: how long to keep "formerly FNS".
 
 - One name per thing (decided 2026-10-17). Screens read these from `portal/lib/terms.ts`, so a word changes in one place:

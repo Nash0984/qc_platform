@@ -367,7 +367,7 @@
     },
     {
       "key": "second-look",
-      "label": "Extra check list",
+      "label": "SNAP QC Review Prioritization",
       "group": "Administration",
       "rule": {
         "any": [

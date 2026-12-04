@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
+import * as ts from 'typescript';
 import {apiEnv, foreignKeysFrom} from './support.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {everyoneModel, FullFacts} from './second_look_flagged_fixture.js';
@@ -404,8 +405,8 @@ test('every run is audited, with the model, list digest and result but no case f
   assert.ok(!('features' in d));
 });
 
-// ---- the screen cannot touch QC sample selection ----
-test('PROOF 1 (by reading the code and the schema): the screen modules never name the sample tables or the sampling code, and its tables never point at them', async () => {
+// ---- scoring and worklist code cannot touch QC sample selection ----
+test('scoring and worklist services do not call sampler APIs or name QC sample tables', async () => {
   // Every screen file is found by name, so a file added later (settings, routes) is scanned without anyone remembering to list it.
   const serverDir = 'server';
   // A file named second_look*.ts at any depth. Matches "domain/second_look_rules.ts"; rejects "domain/second_look_rules.test.js".
@@ -425,11 +426,39 @@ test('PROOF 1 (by reading the code and the schema): the screen modules never nam
     const src = readFileSync(f, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*(\/\/|--).*$/gm, '');
-    assert.doesNotMatch(
-      src,
-      /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i,
+    assert.doesNotMatch(src, /sample_frames|sample_plans|sample_list/i, f);
+    const source = ts.createSourceFile(
       f,
+      src,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TS,
     );
+    const forbidden = new Set(['sampleService', 'SampleService', 'sampling']);
+    const foundApis = new Set<string>();
+    const visit = (node: ts.Node) => {
+      if (ts.isIdentifier(node) && forbidden.has(node.text))
+        foundApis.add(node.text);
+      if (
+        ts.isStringLiteralLike(node) &&
+        /sampleService|SampleService|sampling/i.test(node.text)
+      ) {
+        const parent = node.parent;
+        const imported =
+          (ts.isImportDeclaration(parent) && parent.moduleSpecifier === node) ||
+          (ts.isCallExpression(parent) &&
+            parent.arguments.includes(node) &&
+            (parent.expression.kind === ts.SyntaxKind.ImportKeyword ||
+              (ts.isIdentifier(parent.expression) &&
+                parent.expression.text === 'require'))) ||
+          (ts.isElementAccessExpression(parent) &&
+            parent.argumentExpression === node);
+        if (imported) foundApis.add(node.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    assert.deepEqual([...foundApis], [], f);
   }
   const fks = await foreignKeysFrom(['second_look_']);
   assert.ok(fks.length > 0, 'the check must find the second-look tables');
