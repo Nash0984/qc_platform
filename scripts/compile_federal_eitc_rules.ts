@@ -200,5 +200,18 @@ const rules = citation.years.flatMap(year => {
   ];
 });
 
+// Checked rules (tier 0 and 1) carry the hash of their quoted passage, so a later edit to the quote shows up (server/rules/integrity.ts).
+for (const rule of rules) {
+  const source = rule.source as unknown as {
+    tier: number;
+    snippet?: string;
+    snippetHash?: string;
+  };
+  if (source.tier <= 1 && source.snippet && !source.snippetHash)
+    source.snippetHash = createHash('sha256')
+      .update(source.snippet, 'utf8')
+      .digest('hex');
+}
+
 writeFileSync(outputPath, `${JSON.stringify({rules}, null, 2)}\n`);
 console.log(`Wrote ${rules.length} versioned EITC rules to ${outputPath}`);

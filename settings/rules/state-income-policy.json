@@ -26,7 +26,8 @@
             "sha256": "sha256:150b62e65ef8a141b5c2238eeeda78b151fb0e5b70936c932445194eaf3ebba6"
           }
         ],
-        "snippet": "Income amounts are based on 247 percent of the Federal Poverty Guidelines and are updated annually."
+        "snippet": "Income amounts are based on 247 percent of the Federal Poverty Guidelines and are updated annually.",
+        "snippetHash": "c17d544b330a2629afee4d2d03cd7ef594435e3b2466e257163694b73b28fcdf"
       },
       "origin": {
         "repository": "qc_platform",
@@ -70,7 +71,8 @@
             "sha256": "sha256:150b62e65ef8a141b5c2238eeeda78b151fb0e5b70936c932445194eaf3ebba6"
           }
         ],
-        "snippet": "Income amounts are based on 247 percent of the Federal Poverty Guidelines and are updated annually."
+        "snippet": "Income amounts are based on 247 percent of the Federal Poverty Guidelines and are updated annually.",
+        "snippetHash": "c17d544b330a2629afee4d2d03cd7ef594435e3b2466e257163694b73b28fcdf"
       },
       "origin": {
         "repository": "qc_platform",
@@ -154,7 +156,8 @@
             "sha256": "sha256:9b0e0613fa2baecb2a0b534f8dcdcf501a07e6f67eb40018c3468265d9254da2"
           }
         ],
-        "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA."
+        "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA.",
+        "snippetHash": "b3fdb297ca5b7237dce2cc758552e340db028d41908037d83f273f36c9373eda"
       },
       "origin": {
         "repository": "qc_platform",
@@ -209,7 +212,8 @@
             "sha256": "sha256:9b0e0613fa2baecb2a0b534f8dcdcf501a07e6f67eb40018c3468265d9254da2"
           }
         ],
-        "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA."
+        "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA.",
+        "snippetHash": "b3fdb297ca5b7237dce2cc758552e340db028d41908037d83f273f36c9373eda"
       },
       "origin": {
         "repository": "qc_platform",
@@ -304,7 +308,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Infants under 2: less than or equal to 283% FPG"
+        "snippet": "Infants under 2: less than or equal to 283% FPG",
+        "snippetHash": "b335dd52d032178297af025a40f87b6eedbea9aed6552e263e9ee4c7f4052fd8"
       },
       "origin": {
         "repository": "qc_platform",
@@ -370,7 +375,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Infants under 2: less than or equal to 283% FPG"
+        "snippet": "Infants under 2: less than or equal to 283% FPG",
+        "snippetHash": "b335dd52d032178297af025a40f87b6eedbea9aed6552e263e9ee4c7f4052fd8"
       },
       "origin": {
         "repository": "qc_platform",
@@ -465,7 +471,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Children 2 through 18: less than or equal to 275% FPG"
+        "snippet": "Children 2 through 18: less than or equal to 275% FPG",
+        "snippetHash": "e3102dab8d18730157ed7ef902459d7d8d9e56d30e752af8fc536c37d2fd5dab"
       },
       "origin": {
         "repository": "qc_platform",
@@ -531,7 +538,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Children 2 through 18: less than or equal to 275% FPG"
+        "snippet": "Children 2 through 18: less than or equal to 275% FPG",
+        "snippetHash": "e3102dab8d18730157ed7ef902459d7d8d9e56d30e752af8fc536c37d2fd5dab"
       },
       "origin": {
         "repository": "qc_platform",
@@ -626,7 +634,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Pregnant people: less than or equal to 278% FPG"
+        "snippet": "Pregnant people: less than or equal to 278% FPG",
+        "snippetHash": "27ca7ca54f2e52dcb266ae3ad297a9e03e7a78d64beae690b6c42e5f1a310cab"
       },
       "origin": {
         "repository": "qc_platform",
@@ -692,7 +701,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Pregnant people: less than or equal to 278% FPG"
+        "snippet": "Pregnant people: less than or equal to 278% FPG",
+        "snippetHash": "27ca7ca54f2e52dcb266ae3ad297a9e03e7a78d64beae690b6c42e5f1a310cab"
       },
       "origin": {
         "repository": "qc_platform",
@@ -787,7 +797,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Children 19 and 20: less than or equal to133% FPG"
+        "snippet": "Children 19 and 20: less than or equal to133% FPG",
+        "snippetHash": "272762b0bb0cf70e490486c87cab970177a7e497a60ee7d8aa51941761db3460"
       },
       "origin": {
         "repository": "qc_platform",
@@ -853,7 +864,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Children 19 and 20: less than or equal to133% FPG"
+        "snippet": "Children 19 and 20: less than or equal to133% FPG",
+        "snippetHash": "272762b0bb0cf70e490486c87cab970177a7e497a60ee7d8aa51941761db3460"
       },
       "origin": {
         "repository": "qc_platform",
@@ -948,7 +960,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Parent and caretaker relatives: less than or equal to 133% FPG"
+        "snippet": "Parent and caretaker relatives: less than or equal to 133% FPG",
+        "snippetHash": "2be57fbc089bae56d5411344201ff97b1fab05afb811ade3d655e47d2d618a80"
       },
       "origin": {
         "repository": "qc_platform",
@@ -1014,7 +1027,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Parent and caretaker relatives: less than or equal to 133% FPG"
+        "snippet": "Parent and caretaker relatives: less than or equal to 133% FPG",
+        "snippetHash": "2be57fbc089bae56d5411344201ff97b1fab05afb811ade3d655e47d2d618a80"
       },
       "origin": {
         "repository": "qc_platform",
@@ -1109,7 +1123,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Adults without children: less than or equal to 133% FPG"
+        "snippet": "Adults without children: less than or equal to 133% FPG",
+        "snippetHash": "9466382df7c6d2da4389cd6f744032bd1bea3bffd303ae034d63e6e141153b9e"
       },
       "origin": {
         "repository": "qc_platform",
@@ -1175,7 +1190,8 @@
             "sha256": "sha256:5a9a6de00621bac2e9ef580b213e31ea2bd04b2de87c22d6cb9f12230751ba33"
           }
         ],
-        "snippet": "Adults without children: less than or equal to 133% FPG"
+        "snippet": "Adults without children: less than or equal to 133% FPG",
+        "snippetHash": "9466382df7c6d2da4389cd6f744032bd1bea3bffd303ae034d63e6e141153b9e"
       },
       "origin": {
         "repository": "qc_platform",
