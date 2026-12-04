@@ -14,6 +14,7 @@ import {
   isDesignSystemId,
   type DesignSystemSelection,
 } from '../../shared/design_systems.js';
+import {agencyAccentTokens} from '../../shared/agency_accent.js';
 
 // Load the chosen package from this build, never from URLs an agency supplies.
 const packages = import.meta.glob('./*.css');
@@ -49,20 +50,6 @@ export function subscribeToDesignSystemPreview(listener: () => void) {
   return () => window.removeEventListener(PREVIEW_EVENT, listener);
 }
 
-function mix(hex: string, target: 0 | 255, amount: number) {
-  const channels = hex
-    .slice(1)
-    .match(/.{2}/g)!
-    .map(channel => parseInt(channel, 16));
-  return `#${channels
-    .map(channel =>
-      Math.round(channel * (1 - amount) + target * amount)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
-}
-
 /** Apply the saved, server-validated agency color to both USWDS and shared semantic tokens. */
 export function applyAgencyAccent(accent?: string | null) {
   const root = document.documentElement;
@@ -71,6 +58,7 @@ export function applyAgencyAccent(accent?: string | null) {
     '--uswds-primary-dark',
     '--uswds-primary-darker',
     '--uswds-primary-lighter',
+    '--uswds-focus',
     '--color-action',
     '--color-action-hover',
     '--color-action-soft',
@@ -87,25 +75,8 @@ export function applyAgencyAccent(accent?: string | null) {
     for (const property of properties) root.style.removeProperty(property);
     return;
   }
-  const dark = mix(accent, 0, 0.18);
-  const darker = mix(accent, 0, 0.3);
-  const light = mix(accent, 255, 0.9);
-  const deepLight = mix(accent, 0, 0.18);
-  root.style.setProperty('--uswds-primary', accent);
-  root.style.setProperty('--uswds-primary-dark', dark);
-  root.style.setProperty('--uswds-primary-darker', darker);
-  root.style.setProperty('--uswds-primary-lighter', light);
-  root.style.setProperty('--color-action', accent);
-  root.style.setProperty('--color-action-hover', dark);
-  root.style.setProperty('--color-action-soft', light);
-  root.style.setProperty('--color-action-soft-text', deepLight);
-  root.style.setProperty('--color-focus', accent);
-  root.style.setProperty('--color-nav-footer', dark);
-  root.style.setProperty('--color-nav-hover', darker);
-  root.style.setProperty('--color-nav-active', light);
-  root.style.setProperty('--color-nav-active-text', deepLight);
-  root.style.setProperty('--color-nav-count', light);
-  root.style.setProperty('--color-nav-count-text', deepLight);
+  for (const [property, value] of Object.entries(agencyAccentTokens(accent)))
+    root.style.setProperty(property, value);
 }
 
 /** Keep signed-out and signed-in entry points on the same agency design. */

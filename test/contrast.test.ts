@@ -44,6 +44,7 @@ test('text tone on an accent color is light on dark colors and dark on light col
   assert.equal(textToneOnAccent('#162e51'), 'light');
   assert.equal(textToneOnAccent('#000000'), 'light');
   assert.equal(textToneOnAccent('#005ea2'), 'light');
+  assert.equal(textToneOnAccent('#767676'), 'light');
   assert.equal(textToneOnAccent('#ffffff'), 'dark');
   assert.equal(textToneOnAccent('#ffbe2e'), 'dark');
   assert.equal(textToneOnAccent('#d9e8f6'), 'dark');
