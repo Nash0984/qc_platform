@@ -21,10 +21,7 @@ import {ApiError, errText} from '@/lib/api';
 import {Loading} from '@/components/app/bits';
 
 type PdfRenderer = typeof import('react-pdf');
-type PdfWorker = InstanceType<PdfRenderer['pdfjs']['PDFWorker']>;
-type PdfReader = Pick<PdfRenderer, 'Document' | 'Page'> & {
-  options: {worker: PdfWorker};
-};
+type PdfReader = Pick<PdfRenderer, 'Document' | 'Page'>;
 
 // Keep React-PDF and its worker out of the dialog shell's first download.
 const workerSrc = new URL(
@@ -36,8 +33,7 @@ async function loadPdfReader(): Promise<PdfReader> {
   const {Document, Page, pdfjs} = await import('react-pdf');
   // React-PDF requires this to be configured beside the components that render pages.
   pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
-  const worker = new pdfjs.PDFWorker();
-  return {Document, Page, options: {worker}};
+  return {Document, Page};
 }
 
 /** Page width at 100% zoom, in CSS pixels. A US Letter page is 8.5 inches wide, 96 pixels to the inch. */
@@ -85,20 +81,8 @@ function PdfViewer({url, title, filename, onClose}: Props) {
   useEffect(() => {
     if (!url) return undefined;
     let current = true;
-    let claimed = false;
-    let disposed = false;
-    let loadedReader: PdfReader | null = null;
     const controller = new AbortController();
-    const disposeReader = (next: PdfReader) => {
-      if (disposed) return;
-      disposed = true;
-      void next.options.worker.destroy();
-    };
-    const readerPromise = loadPdfReader().then(next => {
-      loadedReader = next;
-      if (!current) disposeReader(next);
-      return next;
-    });
+    const readerPromise = loadPdfReader();
     const load = async () => {
       try {
         const [blob, nextReader] = await Promise.all([
@@ -106,26 +90,17 @@ function PdfViewer({url, title, filename, onClose}: Props) {
           readerPromise,
         ]);
         if (current) {
-          claimed = true;
           setFile(blob);
           setReader(nextReader);
-        } else {
-          disposeReader(nextReader);
         }
       } catch (e) {
         if (current) setFailed(errText(e));
-        if (loadedReader) disposeReader(loadedReader);
-        else void readerPromise.then(disposeReader, () => undefined);
       }
     };
     void load();
     return () => {
       current = false;
       controller.abort();
-      if (!claimed) {
-        if (loadedReader) disposeReader(loadedReader);
-        else void readerPromise.then(disposeReader, () => undefined);
-      }
     };
   }, [url]);
 
@@ -227,7 +202,6 @@ function PdfViewer({url, title, filename, onClose}: Props) {
           {!failed && file && reader && (
             <reader.Document
               file={file}
-              options={reader.options}
               loading={<Loading />}
               error={
                 <p role="alert" className="p-4">
