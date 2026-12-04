@@ -128,8 +128,9 @@ export class NoticeClockService {
       );
     }
     const b = SettingsInput.parse(input);
-    await this.db.query(
-      `INSERT INTO notice_settings
+    const notify = await this.db.transaction(async tx => {
+      await tx.query(
+        `INSERT INTO notice_settings
         (agency_id, appeal_window_days, aid_pending_days, advance_notice_days, final_action_days, compliance_days, max_continuances, updated_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
        ON CONFLICT (agency_id) DO UPDATE SET
@@ -141,26 +142,28 @@ export class NoticeClockService {
         max_continuances=EXCLUDED.max_continuances,
         updated_by=EXCLUDED.updated_by,
         updated_at=now()`,
-      [
-        this.cfg.agencyId,
-        b.appealWindowDays,
-        b.aidPendingDays,
-        b.advanceNoticeDays,
-        b.finalActionDays,
-        b.complianceDays,
-        b.maxContinuances,
-        p.id,
-      ],
-    );
-    await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: 'notice.settings.set',
-      resourceType: 'notice_settings',
-      resourceId: undefined,
-      outcome: 'success',
-      detail: b,
+        [
+          this.cfg.agencyId,
+          b.appealWindowDays,
+          b.aidPendingDays,
+          b.advanceNoticeDays,
+          b.finalActionDays,
+          b.complianceDays,
+          b.maxContinuances,
+          p.id,
+        ],
+      );
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'notice.settings.set',
+        resourceType: 'notice_settings',
+        resourceId: undefined,
+        outcome: 'success',
+        detail: b,
+      });
     });
+    notify();
   }
 
   /** The last day a household may ask for a hearing. It counts from the notice date, never from the day the request arrives. */
