@@ -113,7 +113,10 @@ for (const [category, source] of Object.entries({
     );
     assert.equal(written.status, 0, written.stderr);
     const before = readFileSync(baseline, 'utf8');
-    assert.deepEqual(JSON.parse(before)[category], {count: 0});
+    const parsed: unknown = JSON.parse(before);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+      throw new Error('The saved UI baseline must be an object.');
+    assert.deepEqual(Reflect.get(parsed, category), {count: 0});
     const clean = run('--root', root, '--baseline', baseline);
     assert.equal(clean.status, 0, clean.stderr);
 

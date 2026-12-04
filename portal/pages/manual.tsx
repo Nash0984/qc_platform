@@ -12,7 +12,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, roleName, canOpen} from '@/lib/api';
-import {useApi, useUrlParam, useUrlTab} from '@/lib/hooks';
+import {useApi, useUrlParam, useUrlParamState, useUrlTab} from '@/lib/hooks';
 import {BookOpen, Copy, Search, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {
@@ -58,11 +58,8 @@ export default function Manual({
   >();
   const [readerOpen, setReaderOpen] = useState(false);
   const pendingChatFocus = useRef(false);
-  const requestedBook = useUrlParam('book') ?? '';
-  const [manualId, setManualId] = useState(requestedBook);
-  useEffect(() => {
-    if (requestedBook) setManualId(requestedBook);
-  }, [requestedBook]);
+  const [requestedBook, setRequestedBook] = useUrlParamState('book');
+  const manualId = requestedBook ?? '';
   const [tab, setTab] = useUrlTab('read', [
     'read',
     ...(mayRead ? ['flags'] : []),
@@ -222,7 +219,7 @@ export default function Manual({
                 <div className="pm-reader-sheet-body">
                   <Reader
                     selectedId={manualId}
-                    onSelectId={setManualId}
+                    onSelectId={setRequestedBook}
                     caseId={caseId}
                     toSetup={() => changeTab('setup')}
                     onAsk={askSection}

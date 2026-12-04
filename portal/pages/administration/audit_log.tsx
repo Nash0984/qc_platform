@@ -104,7 +104,8 @@ export function Audit() {
   );
   const pg = usePages(list, 25, JSON.stringify(f));
   if (v.loading || a.loading) return <Loading />;
-  if (v.error || a.error) return <ErrorBox e={(v.error || a.error)!} />;
+  if (v.error ?? a.error)
+    return <ErrorBox e={(v.error ?? a.error)!} />;
   const people = [...new Set(rows.map(r => r.actor_name ?? 'System'))].sort();
   const actions = [...new Set(rows.map(r => r.action))]
     .map(c => [c, actionName(c)] as [string, string])
@@ -283,7 +284,8 @@ export function Audit() {
 const parse = (d: unknown) => {
   if (typeof d !== 'string') return d;
   try {
-    return JSON.parse(d);
+    const parsed: unknown = JSON.parse(d);
+    return parsed;
   } catch {
     return d;
   }

@@ -12,7 +12,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cpSync, mkdirSync} from 'node:fs';
 import {chromium} from 'playwright-core';
-import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {
+  apiEnv,
+  BASE_URL,
+  WEB_ROOT,
+  jsonArray,
+  jsonObject,
+  jsonString,
+} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
@@ -64,15 +71,20 @@ test('AI governance is usable and truthful across screen sizes', async () => {
       nextReviewOn: null,
     });
     assert.equal(created.status, 200);
+    const createdId = jsonString(jsonObject(created.json).id);
     const authInfo = await e.call(jar, 'GET', '/api/auth/me');
     assert.equal(authInfo.status, 200);
+    const authBody = jsonObject(authInfo.json);
     assert.ok(
-      authInfo.json.pages.some(
-        (item: {key: string}) => item.key === 'ai-governance',
+      jsonArray(authBody.pages).some(
+        item => jsonObject(item).key === 'ai-governance',
       ),
       'the authenticated agency role is granted the page',
     );
-    if (authInfo.json.recheck?.due) {
+    if (
+      authBody.recheck !== undefined &&
+      jsonObject(authBody.recheck).due === true
+    ) {
       assert.equal(await e.stepUp(director.email, jar), 200);
     }
 
@@ -169,7 +181,7 @@ test('AI governance is usable and truthful across screen sizes', async () => {
         response =>
           response.request().method() === 'PUT' &&
           new URL(response.url()).pathname ===
-            `/api/ai-governance/${created.json.id}`,
+            `/api/ai-governance/${createdId}`,
       );
       await page
         .getByRole('button', {name: 'Save new version', exact: true})
@@ -182,16 +194,18 @@ test('AI governance is usable and truthful across screen sizes', async () => {
       const stored = await e.call(
         jar,
         'GET',
-        `/api/ai-governance/${created.json.id}`,
+        `/api/ai-governance/${createdId}`,
       );
       assert.equal(stored.status, 200);
+      const storedBody = jsonObject(stored.json);
+      const storedUseCase = jsonObject(storedBody.useCase);
       assert.equal(
-        stored.json.useCase.purpose,
+        storedUseCase.purpose,
         `Policy source retrieval at ${label} width.`,
       );
       assert.ok(
-        stored.json.useCase.evidenceLinks.some(
-          (link: {kind: string}) => link.kind === 'second_look_monitoring',
+        jsonArray(storedUseCase.evidenceLinks).some(
+          link => jsonObject(link).kind === 'second_look_monitoring',
         ),
       );
       await page.reload();
@@ -211,7 +225,7 @@ test('AI governance is usable and truthful across screen sizes', async () => {
         response =>
           response.request().method() === 'PUT' &&
           new URL(response.url()).pathname ===
-            `/api/ai-governance/${created.json.id}`,
+            `/api/ai-governance/${createdId}`,
       );
       await page
         .getByRole('button', {name: 'Save new version', exact: true})
@@ -224,12 +238,14 @@ test('AI governance is usable and truthful across screen sizes', async () => {
       const withoutEvidence = await e.call(
         jar,
         'GET',
-        `/api/ai-governance/${created.json.id}`,
+        `/api/ai-governance/${createdId}`,
       );
       assert.equal(withoutEvidence.status, 200);
       assert.equal(
-        withoutEvidence.json.useCase.evidenceLinks.some(
-          (link: {kind: string}) => link.kind === 'second_look_monitoring',
+        jsonArray(
+          jsonObject(jsonObject(withoutEvidence.json).useCase).evidenceLinks,
+        ).some(
+          link => jsonObject(link).kind === 'second_look_monitoring',
         ),
         false,
         'clearing an evidence selection persists',

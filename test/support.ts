@@ -12,6 +12,7 @@
 import {after, afterEach} from 'node:test';
 import {createServer, type Socket} from 'node:net';
 import {once} from 'node:events';
+import {z} from 'zod';
 import {
   calc as calcC,
   variance as varianceC,
@@ -199,6 +200,12 @@ export interface Jar {
   cookie?: string;
   csrf?: string;
 }
+
+/** Validate API response JSON before tests inspect fields or array entries. */
+export const jsonObject = (value: unknown) =>
+  z.record(z.string(), z.unknown()).parse(value);
+export const jsonArray = (value: unknown) => z.array(z.unknown()).parse(value);
+export const jsonString = (value: unknown) => z.string().parse(value);
 
 /**
  * A software passkey for tests: an ES256 (P-256) key that answers the server's WebAuthn registration and sign-in options the way a browser and authenticator would

@@ -10,6 +10,7 @@
  */
 import {SAML, ValidateInResponseTo} from '@node-saml/node-saml';
 import {randomUUID} from 'node:crypto';
+import {z} from 'zod';
 import {one} from '../db/client.js';
 import {sha256, token} from './crypto.js';
 import {finish, recheckFailed, staffRefOf} from './federated_session.js';
@@ -20,10 +21,30 @@ import {
   safeReturnTo,
   sameBrowser,
   samlName,
+  stringValues,
   SamlRequestIds,
 } from './federation_context.js';
 import {purgeExpired, redirectUri} from './federation_trips.js';
 import {AuthError} from './service.js';
+
+const SamlTripSchema = z
+  .object({
+    id: z.string().min(1),
+    returnTo: z.string().optional(),
+    sessionHash: z.string().optional(),
+    browser: z.string().optional(),
+  })
+  .strict();
+
+function readSamlTrip(value: string): z.infer<typeof SamlTripSchema> | null {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    const trip = SamlTripSchema.safeParse(parsed);
+    return trip.success ? trip.data : null;
+  } catch {
+    return null;
+  }
+}
 
 function samlFor(
   resources: FederationResources,
@@ -127,19 +148,20 @@ export async function samlAcs(
   if (!fresh)
     throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
   // Each request is answered once: the round-trip row for this request id is deleted as it is read.
+  const requestId =
+    typeof profile.inResponseTo === 'string' ? profile.inResponseTo : '';
   const tripRow = await one<{
     value: string;
     expires_at: Date;
   }>(
     resources.db,
     "DELETE FROM challenges WHERE id=$1 AND kind='saml' RETURNING value, expires_at",
-    ['samltrip:' + String(profile.inResponseTo ?? '')],
+    [`samltrip:${requestId}`],
   );
-  const trip = tripRow ? JSON.parse(tripRow.value) : null;
+  const trip = tripRow ? readSamlTrip(tripRow.value) : null;
   if (
     !tripRow ||
-    !trip ||
-    trip.id !== id ||
+    trip?.id !== id ||
     new Date(tripRow.expires_at).getTime() <= Date.now()
   )
     throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
@@ -149,10 +171,16 @@ export async function samlAcs(
       'Sign-in must finish in the browser that started it',
       400,
     );
-  const attrs = (profile.attributes ?? {}) as Record<string, unknown>;
-  const email = (profile.email ?? attrs.email) as string | undefined;
+  const attributes = z
+    .record(z.string(), z.unknown())
+    .safeParse(profile.attributes ?? {});
+  if (!attributes.success)
+    throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
+  const attrs = attributes.data;
+  const emailValue = profile.email ?? attrs.email;
+  const email = typeof emailValue === 'string' ? emailValue : undefined;
   const groups = p.groupAttribute
-    ? ([] as string[]).concat((attrs[p.groupAttribute] ?? []) as string[])
+    ? (stringValues(attrs[p.groupAttribute]) ?? [])
     : undefined;
   return finish(
     resources,
@@ -200,10 +228,9 @@ async function samlFailedTrip(
   }>(resources.db, "SELECT value FROM challenges WHERE id=$1 AND kind='saml'", [
     'samltrip:' + reqId,
   ]);
-  const trip = row ? JSON.parse(row.value) : null;
+  const trip = row ? readSamlTrip(row.value) : null;
   if (
-    !trip ||
-    trip.id !== id ||
+    trip?.id !== id ||
     !trip.sessionHash ||
     !sameBrowser(trip.browser, browser)
   )

@@ -10,7 +10,13 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {apiEnv, agencyDay} from './support.js';
+import {
+  apiEnv,
+  agencyDay,
+  jsonArray,
+  jsonObject,
+  jsonString,
+} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {AlertService} from '../server/domain/alerts.js';
 
@@ -60,7 +66,9 @@ test('the agency inventory starts empty and read-only staff cannot create or dec
   const e = await apiEnv();
   const a = await actors(e);
   assert.deepEqual(
-    (await e.call(a.staffSession, 'GET', '/api/ai-governance')).json,
+    jsonArray(
+      (await e.call(a.staffSession, 'GET', '/api/ai-governance')).json,
+    ),
     [],
   );
   assert.equal(
@@ -119,7 +127,9 @@ test('the agency inventory starts empty and read-only staff cannot create or dec
     200,
   );
   assert.equal(
-    (await e.call(a.staffSession, 'GET', '/api/ai-governance')).json.length,
+    jsonArray(
+      (await e.call(a.staffSession, 'GET', '/api/ai-governance')).json,
+    ).length,
     1,
   );
 });
@@ -134,8 +144,9 @@ test('use-case and assessment versions are append-only and incomplete evidence s
     useCase(),
   );
   assert.equal(created.status, 200);
-  const id = created.json.id as string;
-  assert.equal(created.json.versionId.length > 0, true);
+  const createdBody = jsonObject(created.json);
+  const id = jsonString(createdBody.id);
+  assert.ok(jsonString(createdBody.versionId).length > 0);
 
   const assessment = await e.call(
     a.adminSession,
@@ -144,7 +155,7 @@ test('use-case and assessment versions are append-only and incomplete evidence s
     {},
   );
   assert.equal(assessment.status, 200);
-  const assessmentId = assessment.json.id as string;
+  const assessmentId = jsonString(jsonObject(assessment.json).id);
 
   const detail = await e.call(
     a.staffSession,
@@ -152,9 +163,10 @@ test('use-case and assessment versions are append-only and incomplete evidence s
     `/api/ai-governance/${id}`,
   );
   assert.equal(detail.status, 200);
-  assert.equal(detail.json.readiness.status, 'incomplete');
-  assert.ok(detail.json.readiness.missing.length > 0);
-  assert.equal(detail.json.readiness.reviewed, false);
+  const readiness = jsonObject(jsonObject(detail.json).readiness);
+  assert.equal(readiness.status, 'incomplete');
+  assert.ok(jsonArray(readiness.missing).length > 0);
+  assert.equal(readiness.reviewed, false);
 
   await assert.rejects(
     () =>
@@ -187,11 +199,14 @@ test('use-case and assessment versions are append-only and incomplete evidence s
     'GET',
     `/api/ai-governance/${id}`,
   );
+  const historyBody = jsonObject(history.json);
   assert.deepEqual(
-    history.json.useCaseVersions.map((v: {version: number}) => v.version),
+    jsonArray(historyBody.useCaseVersions).map(
+      version => jsonObject(version).version,
+    ),
     [2, 1],
   );
-  assert.equal(history.json.assessmentVersions.length, 1);
+  assert.equal(jsonArray(historyBody.assessmentVersions).length, 1);
 });
 
 test('only a separate human reviewer and authorized director can review and accept', async () => {
@@ -203,14 +218,14 @@ test('only a separate human reviewer and authorized director can review and acce
     '/api/ai-governance',
     useCase(),
   );
-  const id = created.json.id as string;
+  const id = jsonString(jsonObject(created.json).id);
   const assessment = await e.call(
     a.adminSession,
     'POST',
     `/api/ai-governance/${id}/assessments`,
     {},
   );
-  const assessmentId = assessment.json.id as string;
+  const assessmentId = jsonString(jsonObject(assessment.json).id);
 
   const ownReview = await e.call(
     a.adminSession,
@@ -260,9 +275,12 @@ test('only a separate human reviewer and authorized director can review and acce
     'GET',
     `/api/ai-governance/${id}`,
   );
-  assert.equal(detail.json.useCase.determination.status, 'accepted');
-  assert.equal(detail.json.readiness.status, 'incomplete');
-  assert.equal(detail.json.riskAcceptances.length, 1);
+  const detailBody = jsonObject(detail.json);
+  const useCaseRecord = jsonObject(detailBody.useCase);
+  const determination = jsonObject(useCaseRecord.determination);
+  assert.equal(determination.status, 'accepted');
+  assert.equal(jsonObject(detailBody.readiness).status, 'incomplete');
+  assert.equal(jsonArray(detailBody.riskAcceptances).length, 1);
 });
 
 test('evidence links, feedback, schedules, reminders, and event updates stay agency-scoped', async () => {
@@ -306,18 +324,19 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
     termsUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
   });
   assert.equal(source.status, 200);
+  const sourceId = jsonString(jsonObject(source.json).id);
   const due = agencyDay(-1);
   const created = await e.call(
     a.adminSession,
     'POST',
     '/api/ai-governance',
     useCase({
-      evidenceLinks: [{kind: 'model_source', recordId: source.json.id}],
+      evidenceLinks: [{kind: 'model_source', recordId: sourceId}],
       nextReviewOn: due,
     }),
   );
   assert.equal(created.status, 200);
-  const id = created.json.id as string;
+  const id = jsonString(jsonObject(created.json).id);
 
   const foreignId = 'foreign-agency-ai-record';
   await e.db.query(
@@ -336,7 +355,7 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
   );
   const inventory = await e.call(a.staffSession, 'GET', '/api/ai-governance');
   assert.equal(
-    inventory.json.some((row: {id: string}) => row.id === foreignId),
+    jsonArray(inventory.json).some(row => jsonObject(row).id === foreignId),
     false,
   );
   assert.equal(
@@ -427,11 +446,13 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
     false,
   );
   assert.equal(
-    (await e.call(a.adminSession, 'GET', '/api/alerts')).json.length,
+    jsonArray((await e.call(a.adminSession, 'GET', '/api/alerts')).json)
+      .length,
     3,
   );
   assert.equal(
-    (await e.call(a.directorSession, 'GET', '/api/alerts')).json.length,
+    jsonArray((await e.call(a.directorSession, 'GET', '/api/alerts')).json)
+      .length,
     3,
   );
   assert.equal(
@@ -443,16 +464,19 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
     0,
   );
   const directorInbox = await e.call(a.directorSession, 'GET', '/api/alerts');
+  const firstAlertId = jsonString(
+    jsonObject(jsonArray(directorInbox.json)[0]).id,
+  );
   const manualEscalation = await e.call(
     a.directorSession,
     'POST',
-    `/api/alerts/${directorInbox.json[0].id}/escalate`,
+    `/api/alerts/${firstAlertId}/escalate`,
     {note: 'Route this open governance item to another reviewer.'},
   );
   assert.equal(manualEscalation.status, 200);
   const escalationTarget = await e.db.query<{escalated_to: string}>(
     'SELECT escalated_to FROM alerts WHERE id=$1',
-    [directorInbox.json[0].id],
+    [firstAlertId],
   );
   assert.equal(escalationTarget.rows[0].escalated_to, a.admin.id);
 
@@ -462,16 +486,15 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
     '/api/ai-governance/action-queue',
   );
   assert.equal(queue.status, 200);
-  assert.equal(queue.json.length, 3);
+  const queueItems = jsonArray(queue.json);
+  assert.equal(queueItems.length, 3);
   assert.ok(
-    queue.json.some(
-      (event: {eventType: string}) => event.eventType === 'staff_feedback',
+    queueItems.some(
+      event => jsonObject(event).eventType === 'staff_feedback',
     ),
   );
   assert.ok(
-    queue.json.some(
-      (event: {eventType: string}) => event.eventType === 'review_due',
-    ),
+    queueItems.some(event => jsonObject(event).eventType === 'review_due'),
   );
   const reminderAudit = await e.db.query(
     "SELECT count(*)::int AS count FROM audit_log WHERE agency_id=$1 AND action='ai_governance.reminder.create'",
@@ -484,24 +507,26 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
     'GET',
     `/api/ai-governance/${id}`,
   );
-  const linkedSources = before.json.evidence.linked.modelSources;
+  const beforeBody = jsonObject(before.json);
+  const linked = jsonObject(jsonObject(beforeBody.evidence).linked);
+  const linkedSources = jsonArray(linked.modelSources).map(jsonObject);
   assert.equal(linkedSources.length, 1);
-  assert.equal(linkedSources[0].id, source.json.id);
+  assert.equal(linkedSources[0].id, sourceId);
   assert.ok(
-    before.json.events.some(
-      (event: {eventType: string}) => event.eventType === 'review_due',
+    jsonArray(beforeBody.events).some(
+      event => jsonObject(event).eventType === 'review_due',
     ),
   );
   assert.ok(
-    before.json.events.some(
-      (event: {eventType: string}) => event.eventType === 'monitoring_due',
+    jsonArray(beforeBody.events).some(
+      event => jsonObject(event).eventType === 'monitoring_due',
     ),
   );
 
   const update = await e.call(
     a.directorSession,
     'POST',
-    `/api/ai-governance/${id}/events/${feedback.json.id}/updates`,
+    `/api/ai-governance/${id}/events/${jsonString(jsonObject(feedback.json).id)}/updates`,
     {
       status: 'resolved',
       note: 'Assigned follow-up to the policy operations team.',
@@ -510,10 +535,11 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
   );
   assert.equal(update.status, 200);
   const after = await e.call(a.staffSession, 'GET', `/api/ai-governance/${id}`);
+  const feedbackId = jsonString(jsonObject(feedback.json).id);
   assert.equal(
-    after.json.events.find(
-      (event: {id: string}) => event.id === feedback.json.id,
-    ).status,
+    jsonArray(jsonObject(after.json).events)
+      .map(jsonObject)
+      .find(event => event.id === feedbackId)?.status,
     'resolved',
   );
   assert.equal(await alerts.evaluateAiGovernance(), 0);
@@ -521,7 +547,7 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
     `SELECT count(*)::int AS count FROM alerts
      WHERE agency_id=$1 AND subject_kind='ai_governance' AND case_id=$2
        AND resolved_at IS NOT NULL`,
-    [e.cfg.agencyId, feedback.json.id],
+    [e.cfg.agencyId, feedbackId],
   );
   assert.equal(resolvedFeedbackAlerts.rows[0].count, 2);
   const remaining = await e.call(
@@ -529,5 +555,5 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
     'GET',
     '/api/ai-governance/action-queue',
   );
-  assert.equal(remaining.json.length, 2);
+  assert.equal(jsonArray(remaining.json).length, 2);
 });

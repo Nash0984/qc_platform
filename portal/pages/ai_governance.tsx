@@ -17,8 +17,15 @@ import {Button} from '@/components/ui/button';
 import './ai_governance.css';
 
 type Applicability = 'undetermined' | 'relevant' | 'not_relevant';
-type SourceReference = {title: string; citation?: string; url?: string};
-type EvidenceLink = {kind: string; recordId?: string};
+interface SourceReference {
+  title: string;
+  citation?: string;
+  url?: string;
+}
+interface EvidenceLink {
+  kind: string;
+  recordId?: string;
+}
 type EvidenceRow = Record<string, unknown> & {
   id: string;
   name?: string;
@@ -26,7 +33,7 @@ type EvidenceRow = Record<string, unknown> & {
   candidate_file?: string | null;
   status?: string;
 };
-type EvidenceData = {
+interface EvidenceData {
   links?: EvidenceLink[];
   available?: {
     modelSources?: EvidenceRow[];
@@ -64,8 +71,8 @@ type EvidenceData = {
     };
     feedback?: {decision: string; count: number}[];
   };
-};
-type QueueItem = {
+}
+interface QueueItem {
   id: string;
   useCaseId: string;
   useCaseName: string;
@@ -78,8 +85,8 @@ type QueueItem = {
   createdAt: string;
   status: string;
   assignedTo: string | null;
-};
-type UseCase = {
+}
+interface UseCase {
   id: string;
   version: number;
   name: string;
@@ -106,7 +113,7 @@ type UseCase = {
   readiness?: {status?: string; missing?: string[]; reviewed?: boolean};
   nextMonitoringOn?: string | null;
   monitoringDue?: boolean;
-};
+}
 type VersionedItem = Record<string, unknown> & {
   id?: string;
   version?: number;
@@ -114,7 +121,7 @@ type VersionedItem = Record<string, unknown> & {
   createdAt?: string;
   status?: string;
 };
-type Detail = {
+interface Detail {
   useCase: UseCase;
   useCaseVersions?: VersionedItem[];
   assessment?: {
@@ -131,7 +138,7 @@ type Detail = {
   events?: VersionedItem[];
   evidence?: EvidenceData;
   status?: string;
-};
+}
 
 const blankUseCase = (): Omit<
   UseCase,
@@ -218,6 +225,42 @@ const splitLines = (s: string) =>
     .filter(Boolean);
 const safeText = (v: unknown) =>
   typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+const formText = (value: unknown): string => {
+  if (typeof value === 'string') return value;
+  if (
+    Array.isArray(value) &&
+    value.every((item: unknown) => typeof item === 'string')
+  )
+    return value.join('\n');
+  return '';
+};
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+const stringList = (value: unknown): string[] | null => {
+  if (!Array.isArray(value)) return null;
+  const values: unknown[] = value;
+  return values.every((item): item is string => typeof item === 'string')
+    ? values
+    : null;
+};
+const formText = (value: unknown): string => {
+  if (typeof value === 'string') return value;
+  if (
+    Array.isArray(value) &&
+    value.every((item: unknown) => typeof item === 'string')
+  )
+    return value.join('\n');
+  return '';
+};
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+const stringList = (value: unknown): string[] | null => {
+  if (!Array.isArray(value)) return null;
+  const values: unknown[] = value;
+  return values.every((item): item is string => typeof item === 'string')
+    ? values
+    : null;
+};
 
 function Control({
   label,
@@ -680,7 +723,7 @@ function InventoryForm({
     ['intendedUsers', 'Intended users (one per line)', true],
   ];
   return (
-    <form className="aig-form" onSubmit={submit}>
+    <form className="aig-form" onSubmit={event => void submit(event)}>
       <p className="aig-note">
         Fields are saved as a new record version. Use only agency-approved
         information; do not enter case details, credentials, or chat text.
@@ -697,7 +740,7 @@ function InventoryForm({
             label={label}
             required={!area}
             textarea={!!area}
-            value={String(form[key] ?? '')}
+            value={formText(form[key])}
             onChange={v => set(key, v)}
           />
         ))}
@@ -721,14 +764,14 @@ function InventoryForm({
         <Control
           label="Source references"
           textarea
-          value={String(form.sourceReferences)}
+          value={formText(form.sourceReferences)}
           onChange={v => set('sourceReferences', v)}
           hint="One per line: title | citation | HTTPS link. Citation and link are optional."
         />
       </div>
       <EvidencePicker
         evidence={evidence}
-        value={form.evidenceLinks as EvidenceLink[]}
+        value={form.evidenceLinks}
         onChange={value => setForm(old => ({...old, evidenceLinks: value}))}
       />
       <div className="aig-actions">
@@ -758,10 +801,12 @@ function AssessmentForm({
       const defaults = assessmentShape[key];
       const saved = current[key];
       if (Array.isArray(defaults))
-        return Array.isArray(saved) ? saved : defaults;
+        return stringList(saved) ?? defaults.filter(
+          (item): item is string => typeof item === 'string',
+        );
       return {
-        ...(defaults as object),
-        ...(saved && typeof saved === 'object' ? (saved as object) : {}),
+        ...(isRecord(defaults) ? defaults : {}),
+        ...(isRecord(saved) ? saved : {}),
       };
     };
     return Object.fromEntries(
@@ -842,7 +887,7 @@ function AssessmentForm({
     }
   };
   return (
-    <form className="aig-form" onSubmit={submit}>
+    <form className="aig-form" onSubmit={event => void submit(event)}>
       <p className="aig-note">
         This is a human assessment record. Undetermined applicability is the
         initial state. Blank fields remain incomplete; no field creates a pass
@@ -870,7 +915,7 @@ function AssessmentForm({
                   value={getVal(fullPath) || 'undetermined'}
                   onChange={v => setVal(fullPath, v)}
                   options={
-                    (applicability
+                    applicability
                       ? [
                           ['undetermined', 'Undetermined'],
                           ['relevant', 'Relevant'],
@@ -879,7 +924,7 @@ function AssessmentForm({
                       : [
                           ['yes', 'Applicable'],
                           ['no', 'Not applicable'],
-                        ]) as [string, string][]
+                        ]
                   }
                 />
               ) : (
@@ -1021,7 +1066,7 @@ function RecordForm({
     ['not_relevant', 'Not relevant'],
   ];
   return (
-    <form onSubmit={submit} className="aig-form">
+    <form onSubmit={event => void submit(event)} className="aig-form">
       {error && (
         <div role="alert" className="aig-error">
           {error}
@@ -1261,7 +1306,7 @@ function EventUpdate({
     }
   };
   return (
-    <form onSubmit={save} className="aig-form">
+    <form onSubmit={event => void save(event)} className="aig-form">
       {error && (
         <div role="alert" className="aig-error">
           {error}
@@ -1616,7 +1661,7 @@ function DetailPane({
             <strong>{dateWord(useCase.nextReviewOn)}</strong>
           </div>
         </div>
-        {(useCase.reviewDue || useCase.monitoringDue) && (
+        {(useCase.reviewDue === true || useCase.monitoringDue === true) && (
           <div className="aig-rule">
             <strong>Human review is due.</strong>
             {useCase.reviewDue && (
@@ -1739,8 +1784,9 @@ function DetailPane({
             </dd>
             <dt>Decision rationale</dt>
             <dd>
-              {useCase.determination?.rationale ||
-                'No human determination rationale recorded.'}
+              {useCase.determination?.rationale?.trim()
+                ? useCase.determination.rationale
+                : 'No human determination rationale recorded.'}
             </dd>
           </dl>
         </section>
@@ -1873,13 +1919,15 @@ function DetailPane({
   );
 }
 
+const EMPTY_USE_CASES: UseCase[] = [];
+
 export default function AiGovernancePage() {
   const inventory = useApi<UseCase[]>('/api/ai-governance');
   const queue = useApi<QueueItem[]>('/api/ai-governance/action-queue');
   const [selectedId, setSelectedId] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const items = inventory.data ?? [];
+  const items = inventory.data ?? EMPTY_USE_CASES;
   const chosenId = items.some(item => item.id === selectedId)
     ? selectedId
     : (items[0]?.id ?? '');

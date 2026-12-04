@@ -108,7 +108,7 @@ export async function login(
     });
     throw generic;
   }
-  if (!u || u.status !== 'active') {
+  if (u?.status !== 'active') {
     await resources.audit.append({
       action: 'auth.login',
       outcome: 'failure',

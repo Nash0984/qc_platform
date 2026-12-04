@@ -121,7 +121,7 @@ const model = {
     if (destination.section) params.set('section', destination.section);
     const address = destination.caseTab
       ? `${route('case')}?tab=${destination.caseTab}`
-      : `${route(destination.page)}${params.size ? `?${params}` : ''}`;
+      : `${route(destination.page)}${params.size ? `?${params.toString()}` : ''}`;
     return {...destination, address};
   }),
   legacyRoutes: Object.entries(MOVED_ROUTES).map(([old, current]) => ({

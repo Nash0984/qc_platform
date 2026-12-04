@@ -549,7 +549,6 @@ function registerFeatureRoutes(
     alertSvc,
     qaFlags,
     secondLookDir,
-    aiGovernance,
     secondLookMonitoring,
     docSvc,
   } = c;
