@@ -50,3 +50,15 @@ reloaded.
 **How to apply:** After changing Nix channels or packages, restart compute from
 the command palette, then verify required commands with `command -v` in the
 environment that starts the app.
+
+Full local verification must receive the native document-processing tools in
+its own parent shell; a running application workflow does not supply its PATH
+to separate test commands.
+
+**Why:** The app and CI had OCR available, but a separate test shell did not.
+The wage-evidence test returned `unavailable` until run with the actual OCR
+executable; its assertions correctly exposed the missing prerequisite.
+
+**How to apply:** Check document-tool availability before a full run and use
+the same Nix tool environment as the application. Do not replace extraction
+with a mock or weaken assertions to accommodate a missing executable.

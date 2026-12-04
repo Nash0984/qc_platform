@@ -243,24 +243,6 @@ const stringList = (value: unknown): string[] | null => {
     ? values
     : null;
 };
-const formText = (value: unknown): string => {
-  if (typeof value === 'string') return value;
-  if (
-    Array.isArray(value) &&
-    value.every((item: unknown) => typeof item === 'string')
-  )
-    return value.join('\n');
-  return '';
-};
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-const stringList = (value: unknown): string[] | null => {
-  if (!Array.isArray(value)) return null;
-  const values: unknown[] = value;
-  return values.every((item): item is string => typeof item === 'string')
-    ? values
-    : null;
-};
 
 function Control({
   label,
@@ -801,8 +783,9 @@ function AssessmentForm({
       const defaults = assessmentShape[key];
       const saved = current[key];
       if (Array.isArray(defaults))
-        return stringList(saved) ?? defaults.filter(
-          (item): item is string => typeof item === 'string',
+        return (
+          stringList(saved) ??
+          defaults.filter((item): item is string => typeof item === 'string')
         );
       return {
         ...(isRecord(defaults) ? defaults : {}),

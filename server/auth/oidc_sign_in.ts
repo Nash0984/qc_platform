@@ -45,7 +45,9 @@ const OidcChallengeSchema = z
   })
   .strict();
 
-function readOidcChallenge(value: string): z.infer<typeof OidcChallengeSchema> | null {
+function readOidcChallenge(
+  value: string,
+): z.infer<typeof OidcChallengeSchema> | null {
   try {
     const parsed: unknown = JSON.parse(value);
     const challenge = OidcChallengeSchema.safeParse(parsed);
@@ -174,8 +176,7 @@ export async function oidcCallback(
       400,
     );
   const v = readOidcChallenge(ch.value);
-  if (v?.id !== id)
-    throw new AuthError('bad_state', 'Provider mismatch', 400);
+  if (v?.id !== id) throw new AuthError('bad_state', 'Provider mismatch', 400);
   if (!sameBrowser(v.browser, browser))
     throw new AuthError(
       'bad_state',

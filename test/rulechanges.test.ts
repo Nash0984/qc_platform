@@ -143,9 +143,7 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   assert.ok(
     arrayField(pr.json, 'changes').some(change => {
       const fields = jsonObject(change);
-      return (
-        fields.field === 'value' && fields.from === 50 && fields.to === 55
-      );
+      return fields.field === 'value' && fields.from === 50 && fields.to === 55;
     }),
   );
   assert.ok(
@@ -199,12 +197,15 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   const pending = await e.call(dir, 'GET', proposalPath);
   assert.equal(field(pending.json, 'status'), 'proposed');
   assert.equal(
-    (
-      await e.call(pol, 'POST', '/api/rule-changes', {
-        record: rec,
-        reason: 'again',
-      })
-    ).json,
+    field(
+      (
+        await e.call(pol, 'POST', '/api/rule-changes', {
+          record: rec,
+          reason: 'again',
+        })
+      ).json,
+      'error',
+    ),
     'open_proposal',
     'one open proposal per rule version',
   );
@@ -227,7 +228,7 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   assert.equal(v.value, 55);
   assert.equal(v.source.tier, 0);
   assert.equal(v.hash, 'ok');
-  assert.equal(v.changedBy.length > 0, true);
+  assert.ok(jsonString(v.changedBy).length > 0);
   assert.equal(v.reason, 'FNS published the FY2027 threshold');
   assert.equal(live(e), 55, 'running app picked the change up');
   assert.equal(
@@ -238,11 +239,14 @@ test('propose by policy staff, approve by the director: the rule changes, is has
     'approved',
   );
   assert.equal(
-    (
-      await e.call(dir, 'POST', `/api/rule-changes/${proposalId}/decide`, {
-        approve: true,
-      })
-    ).json,
+    field(
+      (
+        await e.call(dir, 'POST', `/api/rule-changes/${proposalId}/decide`, {
+          approve: true,
+        })
+      ).json,
+      'error',
+    ),
     'wrong_state',
   );
 

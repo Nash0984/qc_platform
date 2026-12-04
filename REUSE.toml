@@ -2,6 +2,12 @@ version = 1
 SPDX-PackageName = "qc-platform"
 SPDX-PackageSupplier = "Applied Policy Systems LLC"
 
+[[annotations]]
+path = ["website-link-fixes/README.md", "website-link-fixes/apsllccode.patch", "website-link-fixes/graham-oneill-website.patch"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
+SPDX-License-Identifier = "LicenseRef-Proprietary"
+
 # Files that are not source code: data, documentation, images and project configuration.
 # Source code carries its own license lines (docs/CONVENTIONS.md, "Top matter on every source file"); scripts/check_headers.ts fails a source file listed here.
 [[annotations]]

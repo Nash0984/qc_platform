@@ -137,20 +137,6 @@
       "count": 4
     }
   },
-  "portal/pages/admin.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
   "portal/pages/alerts.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 7
@@ -196,9 +182,6 @@
   },
   "portal/pages/cases.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
   },
@@ -365,26 +348,6 @@
       "count": 1
     }
   },
-  "server/auth/federation.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 9
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 16
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 2
-    }
-  },
   "server/auth/provisioning.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
@@ -402,14 +365,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
-    }
-  },
-  "server/auth/service.ts": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 5
     }
   },
   "server/auth/webauthn.ts": {
@@ -941,14 +896,8 @@
     }
   },
   "test/api.test.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 15
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 35
+      "count": 1
     }
   },
   "test/api_contract.test.ts": {
@@ -1318,16 +1267,13 @@
   },
   "test/rulechanges.test.ts": {
     "@typescript-eslint/no-unsafe-argument": {
-      "count": 6
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
+      "count": 5
     },
     "@typescript-eslint/no-unsafe-call": {
-      "count": 10
+      "count": 6
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 81
+      "count": 60
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
