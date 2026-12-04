@@ -113,9 +113,9 @@ interface JawnarchCoverage {
   jurisdictionCount: number;
   matrix: JawnarchCoverageRow[];
   outsideQcTree: {id: string; sourceRecords: number}[];
-  activeJawnarchRuleVersions: number;
-  installedJawnarchRuleVersions: number;
-  draftJawnarchRuleVersions: number;
+  activeRuleVersions: number;
+  installedRuleVersions: number;
+  draftRuleVersions: number;
 }
 
 const statusText = (status: CoverageRow['status']) =>
@@ -139,7 +139,7 @@ export function CoverageTab() {
     error: sourceCoverageError,
     loading: sourceCoverageLoading,
   } = useApi<JawnarchCoverage>(
-    has('config:read') ? '/api/rules/inventory/jawnarch/coverage' : null,
+    has('config:read') ? '/api/rules/source-coverage' : null,
   );
   const focusSources = useUrlParam('section') === 'sources';
   useEffect(() => {
@@ -273,19 +273,16 @@ export function CoverageTab() {
                 />
                 <Stat
                   label="Active imported rule versions"
-                  value={sourceCoverage.activeJawnarchRuleVersions}
-                  tone={
-                    sourceCoverage.activeJawnarchRuleVersions ? 'info' : 'warn'
-                  }
+                  value={sourceCoverage.activeRuleVersions}
+                  tone={sourceCoverage.activeRuleVersions ? 'info' : 'warn'}
                 />
               </div>
               <p className="text-sm">
-                {sourceCoverage.installedJawnarchRuleVersions} source versions
-                are installed in this database, including{' '}
-                {sourceCoverage.draftJawnarchRuleVersions} drafts awaiting
-                resolution. Available program rule reviews use reviewer-verified
-                facts; availability does not mean a case has already been
-                checked.
+                {sourceCoverage.installedRuleVersions} source versions are
+                installed in this database, including{' '}
+                {sourceCoverage.draftRuleVersions} drafts awaiting resolution.
+                Available program rule reviews use reviewer-verified facts;
+                availability does not mean a case has already been checked.
               </p>
               <p className="text-sm text-muted-foreground">
                 {sourceCoverage.z3Import.registryRuleVersions} registry and{' '}

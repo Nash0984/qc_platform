@@ -65,7 +65,7 @@ test('the matrix includes every QC jurisdiction for every discovered program', (
     [],
   );
   assert.equal(
-    coverage.activeJawnarchRuleVersions,
+    coverage.activeRuleVersions,
     16,
     'source-file rules are available in the package but are not a database installation claim',
   );
@@ -84,9 +84,9 @@ test('the matrix includes every QC jurisdiction for every discovered program', (
 test('installed versions distinguish drafts and expose non-SNAP program review availability', () => {
   const pkg = jawnarchPolicyPackage();
   const coverage = buildJawnarchCoverage(pkg.rules);
-  assert.equal(coverage.installedJawnarchRuleVersions, pkg.rules.length);
-  assert.equal(coverage.activeJawnarchRuleVersions, pkg.accounting.active);
-  assert.equal(coverage.draftJawnarchRuleVersions, pkg.accounting.draft);
+  assert.equal(coverage.installedRuleVersions, pkg.rules.length);
+  assert.equal(coverage.activeRuleVersions, pkg.accounting.active);
+  assert.equal(coverage.draftRuleVersions, pkg.accounting.draft);
   const tanf = coverage.matrix.find(
     row => row.program === 'TANF' && row.jurisdiction.id === 'WA',
   );

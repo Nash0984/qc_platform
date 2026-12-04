@@ -69,7 +69,7 @@ test('installed axioms are counted on the existing coverage page at phone, table
     await page.goto(`${BASE_URL}/#/rules?tab=coverage`);
     await page.getByText('Imported rule coverage', {exact: true}).waitFor();
     assert.equal(
-      await page.getByRole('heading', {name: /jawnarch|JAWN rules/i}).count(),
+      await page.getByRole('heading', {name: /captured policy rules/i}).count(),
       0,
     );
     const stat = page.getByText('Active imported rule versions', {exact: true});

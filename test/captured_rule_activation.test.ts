@@ -14,7 +14,7 @@ import {apiEnv, jsonObject, jsonString} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {jawnarchAllZ3Axioms} from '../server/rules/jawnarch_all_z3.js';
-import {loadRuleRecords} from '../server/rules/store.js';
+import {loadRuleRecords, ruleKey} from '../server/rules/store.js';
 import {executeCapturedAxioms} from '../server/rules/captured_axioms.js';
 import {stopSolver} from '../server/rules/solve.js';
 import {readRuleFiles} from '../server/rules/store.js';
@@ -27,8 +27,165 @@ import {
 } from '../server/domain/policy_package.js';
 import {calculateProgramRules} from '../server/domain/case_eligibility.js';
 import {RuleSet} from '../server/rules/ruleset.js';
+import {jawnarchCapturedAxioms} from '../server/rules/jawnarch_capture.js';
 
 after(stopSolver);
+
+const medicaidWorkRuleId = 'fr_fed_medicaid_work_req_4001';
+const medicaidExclusionRuleId = 'fr_fed_medicaid_work_req_exemption_4001';
+
+test('corrected federal sources activate through actual owner sign-in and preserve both source copies', async () => {
+  const e = await apiEnv(cfg => {
+    cfg.softwareOwnership.soloApproval = true;
+    cfg.softwareOwnership.localSignIn = true;
+  });
+  try {
+    await installRuleFixture(
+      e,
+      readRuleFiles().map(({rule}) => rule),
+      readJurisdictionFile().map(jurisdiction => jurisdiction.id),
+    );
+    const account = await createTestActor(e, {
+      name: 'Federal correction owner',
+      roles: ['system_admin'],
+    });
+    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, account.email);
+    const owner = await account.signIn();
+    await e.stepUp(account.email, owner);
+    const corrections = jawnarchPolicyPackage()
+      .rules.filter(rule => rule.source.verifiedBy?.startsWith('Replit Agent'))
+      .sort(
+        (a, b) =>
+          Number(b.kind === 'computation') - Number(a.kind === 'computation'),
+      );
+    assert.equal(corrections.length, 6);
+    for (const correction of corrections) {
+      const sources = jawnarchAllZ3Axioms().rules.filter(
+        source =>
+          source.proposal.available &&
+          ruleKey(source.proposal.record) === ruleKey(correction),
+      );
+      assert.equal(sources.length, 2);
+      for (const [index, source] of sources.entries()) {
+        const result = await e.call(
+          owner,
+          'POST',
+          `/api/rule-changes/captured/${source.captureId}/activate`,
+          {
+            reason:
+              'Exercise explicitly selected federal correction through governed approval',
+          },
+        );
+        assert.equal(result.status, 200, JSON.stringify(result.json));
+        assert.equal(
+          jsonObject(result.json).status,
+          index === 0 ? 'activated' : 'already_active',
+        );
+      }
+      const stored = (await loadRuleRecords(e.db)).find(
+        rule => ruleKey(rule) === ruleKey(correction),
+      );
+      assert.ok(stored);
+      assert.equal(stored.status, 'active');
+      assert.deepEqual(stored.origin, correction.origin);
+    }
+    const approved = await e.db.query<{count: string}>(
+      "SELECT count(*)::text AS count FROM rule_changes WHERE status='approved'",
+    );
+    assert.equal(
+      approved.rows[0].count,
+      '6',
+      'only isolated, signed-in test actions create human approval records',
+    );
+    assert.equal((await e.audit.verify()).ok, true);
+    const answer = await e.call(owner, 'POST', '/api/policy-chat/ask', {
+      question:
+        'Medicaid community engagement half-time education and monthly earnings',
+      rulesInForceOn: '2027-01-01',
+    });
+    assert.equal(answer.status, 200, JSON.stringify(answer.json));
+    const passages = (
+      answer.json as {passages: {citation: string; text: string}[]}
+    ).passages;
+    assert.ok(passages.some(passage => /1396a\(xx\)/i.test(passage.citation)));
+    assert.ok(!passages.some(passage => /1396o-1/i.test(passage.citation)));
+
+    const isolated = await apiEnv();
+    try {
+      const otherAgency = await createTestActor(isolated, {
+        name: 'Separate agency policy reviewer',
+        roles: ['policy_staff'],
+      });
+      const otherSession = await otherAgency.signIn();
+      const notShared = await isolated.call(
+        otherSession,
+        'POST',
+        '/api/policy-chat/ask',
+        {
+          question:
+            'Medicaid community engagement half-time education and monthly earnings',
+          rulesInForceOn: '2027-01-01',
+        },
+      );
+      assert.equal(notShared.status, 200, JSON.stringify(notShared.json));
+      const otherPassages = (
+        notShared.json as {passages: {id: string; citation: string}[]}
+      ).passages;
+      assert.ok(
+        !otherPassages.some(passage =>
+          [medicaidWorkRuleId, medicaidExclusionRuleId].includes(passage.id),
+        ),
+        'a separately signed-in agency cannot retrieve the first agency’s installed correction',
+      );
+    } finally {
+      await isolated.app.close();
+    }
+  } finally {
+    await e.app.close();
+  }
+});
+
+test('the installer refuses to replace previously installed uncorrected sources and leaves their bytes unchanged', async () => {
+  const e = await apiEnv();
+  try {
+    await installRuleFixture(
+      e,
+      readRuleFiles().map(({rule}) => rule),
+      readJurisdictionFile().map(jurisdiction => jurisdiction.id),
+    );
+    const pkg = jawnarchPolicyPackage();
+    const correctedSourceIds = new Set(
+      pkg.rules
+        .filter(rule => rule.source.verifiedBy?.startsWith('Replit Agent'))
+        .flatMap(rule => [rule.id, 'fr_fed_snap_work_verification_hr1']),
+    );
+    const originals = jawnarchCapturedAxioms().rules.flatMap(source =>
+      source.proposal.available && correctedSourceIds.has(source.ruleId!)
+        ? [source.proposal.record]
+        : [],
+    );
+    assert.equal(originals.length, 6);
+    const prior = validatedPolicyPackage(originals, readJurisdictionFile());
+    const installed = await e.db.transaction(tx =>
+      installPolicyPackage(tx, e.audit, {}, prior.digest, 'deployment', prior),
+    );
+    installed.notify();
+    const before = JSON.stringify(await loadRuleRecords(e.db));
+    await assert.rejects(
+      e.db.transaction(tx =>
+        installPolicyPackage(tx, e.audit, {}, pkg.digest, 'deployment', pkg),
+      ),
+      error =>
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'policy_package_conflict',
+    );
+    assert.equal(JSON.stringify(await loadRuleRecords(e.db)), before);
+    assert.equal((await e.audit.verify()).ok, true);
+  } finally {
+    await e.app.close();
+  }
+});
 
 test('the explicit installer persists every compilable version, activates unopposed rules, and preserves conflicts as drafts', async () => {
   const e = await apiEnv(cfg => {
@@ -54,6 +211,20 @@ test('the explicit installer persists every compilable version, activates unoppo
     await e.stepUp(ownerAccount.email, owner);
     const rules = jawnarchAllZ3Axioms().rules;
     const ready = rules.filter(rule => rule.proposal.available);
+    const readyRecords = [
+      ...new Map(
+        ready.flatMap(source =>
+          source.proposal.available
+            ? [
+                [
+                  ruleKey(source.proposal.record),
+                  source.proposal.record,
+                ] as const,
+              ]
+            : [],
+        ),
+      ).values(),
+    ];
     const blocked = rules.filter(rule => !rule.proposal.available);
     const pkg = jawnarchPolicyPackage();
     assert.equal(ready.length + blocked.length, rules.length);
@@ -103,7 +274,7 @@ test('the explicit installer persists every compilable version, activates unoppo
     first.notify();
     assert.equal(
       first.inserted,
-      ready.length - previouslySupportedCaptured.length,
+      readyRecords.length - previouslySupportedCaptured.length,
     );
     assert.ok(
       first.inserted > 0,
@@ -119,11 +290,11 @@ test('the explicit installer persists every compilable version, activates unoppo
     const installedEducationCredits = installed.filter(
       rule => rule.origin?.sourceId === 'seedEducationCreditConfig',
     );
-    assert.equal(installedCaptured.length, ready.length);
+    assert.equal(installedCaptured.length, readyRecords.length);
     assert.equal(installedEducationCredits.length, 16);
     assert.deepEqual(
       new Set(installedCaptured.map(rule => rule.origin!.versionSha256)),
-      new Set(ready.map(rule => rule.versionSha256)),
+      new Set(readyRecords.map(rule => rule.origin!.versionSha256)),
     );
     assert.equal(
       installed.filter(rule => rule.status === 'active').length,
@@ -150,7 +321,9 @@ test('the explicit installer persists every compilable version, activates unoppo
     for (const rule of ready) {
       const repeated = await activate(rule.captureId);
       const stored = installed.find(
-        record => record.origin!.versionSha256 === rule.versionSha256,
+        record =>
+          rule.proposal.available &&
+          ruleKey(record) === ruleKey(rule.proposal.record),
       )!;
       if (stored.status === 'active') {
         assert.equal(

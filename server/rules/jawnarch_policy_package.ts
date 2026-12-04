@@ -11,8 +11,9 @@
 import {jawnarchAllZ3Axioms} from './jawnarch_all_z3.js';
 import {readJurisdictionFile} from './jurisdictions.js';
 import {validatedPolicyPackage} from '../domain/policy_package.js';
-import {readRuleFiles} from './store.js';
+import {readRuleFiles, ruleKey} from './store.js';
 import type {RuleRecord} from './types.js';
+import {isDeepStrictEqual} from 'node:util';
 
 /**
  * Keeps every compilable source version. Competing applicability periods are
@@ -20,9 +21,21 @@ import type {RuleRecord} from './types.js';
  */
 export function jawnarchPolicyPackage() {
   const capture = jawnarchAllZ3Axioms();
-  const capturedRules = capture.rules.flatMap(source =>
+  const prepared = capture.rules.flatMap(source =>
     source.proposal.available ? [source.proposal.record] : [],
   );
+  // Several exact source versions can resolve to one reviewed executable record.
+  const byIdentity = new Map<string, RuleRecord>();
+  for (const rule of prepared) {
+    const key = ruleKey(rule);
+    const previous = byIdentity.get(key);
+    if (previous && !isDeepStrictEqual(previous, rule))
+      throw new Error(
+        `Differing captured proposals share one rule identity: ${key}`,
+      );
+    byIdentity.set(key, rule);
+  }
+  const capturedRules = [...byIdentity.values()];
   const reusableRules = readRuleFiles()
     .filter(
       ({file}) =>
@@ -68,6 +81,8 @@ export function jawnarchPolicyPackage() {
     ...pkg,
     accounting: {
       captured: capture.rules.length + reusableRules.length,
+      resolvedSourceVersions: prepared.length,
+      executableCapturedVersions: capturedRules.length,
       active: rules.filter(rule => rule.status === 'active').length,
       draft: rules.filter(rule => rule.status === 'draft').length,
       unresolved: capture.rules

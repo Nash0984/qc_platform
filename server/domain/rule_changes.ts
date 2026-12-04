@@ -489,6 +489,7 @@ export class RuleChangeService {
         return false;
       const candidate = other.proposal.record;
       return (
+        ruleKey(candidate) !== ruleKey(rec) &&
         candidate.id === rec.id &&
         candidate.program === rec.program &&
         candidate.jurisdiction === rec.jurisdiction &&
