@@ -97,6 +97,11 @@ interface CapturedAxiomPage {
   entries: CapturedAxiomEntry[];
 }
 
+interface TaxCorrectionBundle {
+  rules: RuleRecordInput[];
+  limitation: string;
+}
+
 /** Uploads JSON data to the existing rule proposal workflow without activating it. */
 export function RuleBundleImport({
   open,
@@ -123,6 +128,9 @@ export function RuleBundleImport({
   const [captureJurisdiction, setCaptureJurisdiction] = useState('');
   const [captureLoading, setCaptureLoading] = useState(false);
   const [captureError, setCaptureError] = useState('');
+  const [taxCorrectionLoading, setTaxCorrectionLoading] = useState(false);
+  const [taxCorrectionError, setTaxCorrectionError] = useState('');
+  const [taxCorrectionLimitation, setTaxCorrectionLimitation] = useState('');
   const [captureBlocked, setCaptureBlocked] = useState<CapturedAxiomEntry[]>(
     [],
   );
@@ -323,6 +331,45 @@ export function RuleBundleImport({
     }
   };
 
+  const loadTaxCorrections = async () => {
+    if (busy || captureLoading || taxCorrectionLoading) return;
+    setTaxCorrectionLoading(true);
+    setTaxCorrectionError('');
+    setError('');
+    try {
+      const bundle = await api<TaxCorrectionBundle>(
+        'GET',
+        '/api/rules/inventory/tax-corrections',
+      );
+      if (
+        !Array.isArray(bundle.rules) ||
+        bundle.rules.length === 0 ||
+        !bundle.rules.every(isRecord)
+      )
+        throw new Error('The reviewed tax correction bundle is invalid.');
+      setEntries(
+        bundle.rules.map(record => ({
+          record,
+          status: 'ready' as const,
+        })),
+      );
+      setFileName('Reviewed IRS and California FTB tax corrections');
+      setTaxCorrectionLimitation(bundle.limitation);
+      setCaptureBlocked([]);
+      setCaptureNextOffset(null);
+      setCaptureTotal(0);
+      setProgress('');
+    } catch (cause) {
+      setTaxCorrectionError(
+        cause instanceof Error
+          ? cause.message
+          : 'The reviewed tax corrections could not be loaded.',
+      );
+    } finally {
+      setTaxCorrectionLoading(false);
+    }
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const pending = entries
@@ -469,6 +516,33 @@ export function RuleBundleImport({
             Files are limited to 2 MB and {MAX_RULES} rules. The app checks each
             record with its existing rule validation before it can be approved.
           </p>
+          <div className="space-y-2 rounded-md border p-3">
+            <p className="text-sm text-muted-foreground">
+              Or load the reviewed corrections for the identified federal and
+              California tax rules. Each record still goes through the same
+              proposal and approval workflow.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || captureLoading || taxCorrectionLoading}
+              onClick={() => void loadTaxCorrections()}
+            >
+              {taxCorrectionLoading
+                ? 'Loading tax corrections…'
+                : 'Load reviewed tax corrections'}
+            </Button>
+            {taxCorrectionError && (
+              <p role="alert" className="text-sm text-bad">
+                {taxCorrectionError}
+              </p>
+            )}
+            {taxCorrectionLimitation && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {taxCorrectionLimitation}
+              </p>
+            )}
+          </div>
 
           <section
             aria-labelledby="jawnarch-capture-heading"
