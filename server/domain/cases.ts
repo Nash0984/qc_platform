@@ -2551,15 +2551,25 @@ export class CaseService {
       } else set.stage = this.marks.cleared;
     }
     this.hist(s.data, p, `Stage set to ${this.cfg.workflow.stages[set.stage]}`);
-    // The supervisory review task and the stage change commit together: a refused save (someone else's change) leaves no open task behind.
-    await this.db.transaction(async tx => {
+    // The supervisory review task, the stage change and its audit entry commit together: a refused save (someone else's change) leaves no open task behind, and a failed audit write leaves no unaudited stage change.
+    const notify = await this.db.transaction(async tx => {
       if (task)
         await tx.query(
           'INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
           task,
         );
       await this.save(id, s.data, set, version, tx);
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'case.advance',
+        resourceType: 'case',
+        resourceId: id,
+        outcome: 'success',
+        detail: {to: this.cfg.workflow.stages[set.stage]},
+      });
     });
+    notify();
     await this.event(
       p,
       id,
@@ -2568,15 +2578,6 @@ export class CaseService {
       this.stageName(set.stage),
       'normal',
     );
-    await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: 'case.advance',
-      resourceType: 'case',
-      resourceId: id,
-      outcome: 'success',
-      detail: {to: this.cfg.workflow.stages[set.stage]},
-    });
   }
 
   /** A case chosen for a second-party review (FNS Handbook 310 s.154.6) needs at least one second-party review record before it goes to supervisory review. With the review off nothing is read or written. */
@@ -3019,8 +3020,8 @@ export class CaseService {
       p,
       `${t.gate_id === 'HG-4' ? 'Intake exception' : 'Model suggestion'} ${accept ? 'accepted' : 'rejected'}: ${reason}`,
     );
-    // The decision and the case history go together, on the version read above: a save in between is refused and the task stays open.
-    await this.db.transaction(async tx => {
+    // The decision, the case history and the audit entry go together, on the version read above: a save in between is refused and the task stays open.
+    const notify = await this.db.transaction(async tx => {
       const decided = await q(
         tx,
         "UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE id=$1 AND status='open' RETURNING id",
@@ -3029,16 +3030,17 @@ export class CaseService {
       if (!decided.length)
         throw new DomainError('already_decided', 'Task already decided', 409);
       await this.save(r.id, s.data, {}, r.version, tx);
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'hitl.decide',
+        resourceType: 'case',
+        resourceId: r.id,
+        outcome: 'success',
+        detail: {gate: t.gate_id, accept, reason},
+      });
     });
-    await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: 'hitl.decide',
-      resourceType: 'case',
-      resourceId: r.id,
-      outcome: 'success',
-      detail: {gate: t.gate_id, accept, reason},
-    });
+    notify();
   }
 
   // ---------- supervisory review (HG-3): clear or return ----------
