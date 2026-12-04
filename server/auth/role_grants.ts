@@ -451,7 +451,7 @@ async function tellRequester(
 }
 
 /** What the decider is told about a request for the break-glass account, which changes only through its own two-approver flow (CWE-863). */
-function breakGlassGrantError(resources: AuthResources) {
+function breakGlassGrantError() {
   return new AuthError(
     'break_glass_account',
     'This is the emergency account. Refuse this request; the emergency account changes only on the Emergency access page.',
@@ -500,7 +500,7 @@ async function recheckUnderLock(
   next: string[],
 ) {
   if (await isBreakGlass(resources, userId, tx))
-    throw breakGlassGrantError(resources);
+    throw breakGlassGrantError();
   const target = await accountOf(resources, userId, tx);
   if (!target) throw new AuthError('not_found', NO_USER, 404);
   refuseHandRoles(resources, next, target.provisioned_by);
@@ -540,7 +540,7 @@ async function checkGrant(
   if (!target) throw new AuthError('not_found', NO_USER, 404);
   // The break-glass account is turned on and given roles only through its own two-approver flow (CWE-863).
   if (await isBreakGlass(resources, userId))
-    throw breakGlassGrantError(resources);
+    throw breakGlassGrantError();
   await mustBeOn(resources, userId, resources.db, true);
   // The request holds the full role set the account gets on approval.
   const next = roles;

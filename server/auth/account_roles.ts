@@ -695,5 +695,5 @@ export async function watchersLeftWithout(
     [resources.cfg.agencyId, roles],
   );
   const left = rows.filter(r => r.id !== userId).length;
-  return keepRoles && keepRoles.some(r => roles.includes(r)) ? left + 1 : left;
+  return keepRoles?.some(r => roles.includes(r)) ? left + 1 : left;
 }

@@ -246,7 +246,7 @@ export async function getSession(
     'SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1 AND agency_id=$2',
     [s.user_id, resources.cfg.agencyId],
   );
-  if (!user || user.status !== 'active') return null;
+  if (user?.status !== 'active') return null;
   const mfaAt = s.mfa_at ? new Date(s.mfa_at) : null;
   const principal = await principalOf(
     resources,

@@ -65,13 +65,20 @@ export function Account({go}: {go: (to: string) => void}) {
         >
           <PasskeyHelp />
           <Button
-            onClick={async () => {
-              try {
-                await stepUp(() => passkeyRegister('Passkey'));
-                setMsg({ok: true, t: 'Security key or passkey added.'});
-              } catch (e) {
-                setMsg({ok: false, t: (e as Error).message});
-              }
+            onClick={() => {
+              void stepUp(() => passkeyRegister('Passkey'))
+                .then(() =>
+                  setMsg({ok: true, t: 'Security key or passkey added.'}),
+                )
+                .catch((error: unknown) =>
+                  setMsg({
+                    ok: false,
+                    t:
+                      error instanceof Error
+                        ? error.message
+                        : 'The security key or passkey could not be added.',
+                  }),
+                );
             }}
           >
             Add a security key or passkey

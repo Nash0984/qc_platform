@@ -148,7 +148,8 @@ export function Users() {
     ],
   ]);
   if (u.loading || h.loading) return <Loading />;
-  if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
+  const error = u.error ?? h.error;
+  if (error) return <ErrorBox e={error} />;
   const roles = Object.keys(h.data!.roles).filter(
     r => r !== 'service_adapter' && r !== 'software_owner',
   );
@@ -380,7 +381,7 @@ export function Users() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => newKey(x)}
+                          onClick={() => void newKey(x)}
                         >
                           New API key
                           <span className="usa-sr-only">
@@ -597,7 +598,7 @@ export function Users() {
             />
           )}
           <Actions>
-            <Button onClick={saveRole}>
+            <Button onClick={() => void saveRole()}>
               {askToTurnOn(roleFor, newRole) ? 'Send request' : 'Save'}
             </Button>
             <Button variant="ghost" onClick={() => setRoleFor(null)}>

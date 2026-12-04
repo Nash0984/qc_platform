@@ -38,7 +38,7 @@ export function destinationLabelForLocation(
       entry.page === page &&
       (!tab || entry.tab === tab) &&
       (!section || entry.section === section) &&
-      (tab || section),
+      (Boolean(tab) || Boolean(section)),
   );
   if (!target) return null;
   if (page === 'eligibility-system' && section === 'renewal-review')

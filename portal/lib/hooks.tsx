@@ -74,6 +74,28 @@ export function useUrlParam(key: string): string | null {
   );
 }
 
+/** Read and update a query value in the current hash route, including Back/Forward navigation. */
+export function useUrlParamState(
+  key: string,
+): [string | null, (value: string | null) => void] {
+  const value = useUrlParam(key);
+  const setValue = useCallback(
+    (next: string | null) => {
+      const [path, query] = location.hash.split('?');
+      const params = new URLSearchParams(query ?? '');
+      if (next === null || next === '') params.delete(key);
+      else params.set(key, next);
+      const search = params.toString();
+      const address = `${path}${search ? `?${search}` : ''}`;
+      if (address === location.hash) return;
+      history.pushState(history.state, '', address);
+      window.dispatchEvent(new Event(TAB_EVENT));
+    },
+    [key],
+  );
+  return [value, setValue];
+}
+
 export function useApi<T>(url: string | null, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);

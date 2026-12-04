@@ -17,20 +17,36 @@ import {installRuleFixture} from './rule_fixture.js';
 import {hashSnippet} from '../server/rules/index.js';
 import {readRuleFiles} from '../server/rules/store.js';
 import {todayYmd} from '../server/domain/deadlines.js';
-import type {Evaluation, RuleRecord} from '../server/rules/types.js';
+import {z} from 'zod';
+import {ProposedRuleSchema} from '../server/domain/rule_changes.js';
+import type {Evaluation} from '../server/rules/types.js';
+import {jsonArray, jsonObject, jsonString} from './support.js';
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
-type Ver = RuleRecord;
-type Served = Ver & {inForce?: boolean; hash?: string; problems?: unknown};
+const ServedRuleSchema = ProposedRuleSchema.extend({
+  inForce: z.boolean().optional(),
+  hash: z.string().optional(),
+  problems: z.array(z.unknown()).optional(),
+});
+type Ver = z.infer<typeof ProposedRuleSchema>;
+type Served = z.infer<typeof ServedRuleSchema>;
 const asRecord = (v: Served): Ver => {
-  const {inForce: _i, hash: _h, problems: _p, ...r} = v;
-  return r;
+  const {inForce: _inForce, hash: _hash, problems: _problems, ...record} = v;
+  return ProposedRuleSchema.parse(record);
 };
+const field = (value: unknown, key: string) => jsonObject(value)[key];
+const arrayField = (value: unknown, key: string) =>
+  jsonArray(field(value, key));
+const stringField = (value: unknown, key: string) =>
+  jsonString(field(value, key));
 async function version(e: Env, jar: Jar, id: string, from: string) {
   const r = await e.call(jar, 'GET', `/api/rules/${id}`);
-  return asRecord(
-    r.json.versions.find((v: Served) => v.effective.from === from),
+  const versions = jsonArray(jsonObject(r.json).versions).map(value =>
+    ServedRuleSchema.parse(value),
   );
+  const selected = versions.find(v => v.effective.from === from);
+  assert.ok(selected, `rule ${id} has a version effective from ${from}`);
+  return asRecord(selected);
 }
 const GOV = {
   identity: 'fns-notice',
@@ -123,32 +139,37 @@ test('propose by policy staff, approve by the director: the rule changes, is has
     reason: 'FNS published the FY2027 threshold',
   });
   assert.equal(pr.status, 200);
-  assert.equal(pr.json.kind, 'revise');
+  assert.equal(field(pr.json, 'kind'), 'revise');
   assert.ok(
-    pr.json.changes.some(
-      (c: {field: string; from: unknown; to: unknown}) =>
-        c.field === 'value' && c.from === 50 && c.to === 55,
+    arrayField(pr.json, 'changes').some(change => {
+      const fields = jsonObject(change);
+      return (
+        fields.field === 'value' && fields.from === 50 && fields.to === 55
+      );
+    }),
+  );
+  assert.ok(
+    arrayField(pr.json, 'changes').some(
+      change => jsonObject(change).field === 'source.tier',
     ),
   );
-  assert.ok(
-    pr.json.changes.some((c: {field: string}) => c.field === 'source.tier'),
-  );
 
+  const proposalId = stringField(pr.json, 'id');
   assert.equal(
     (
-      await e.call(pol, 'POST', `/api/rule-changes/${pr.json.id}/decide`, {
+      await e.call(pol, 'POST', `/api/rule-changes/${proposalId}/decide`, {
         approve: true,
       })
     ).status,
     403,
     'policy staff cannot decide',
   );
-  const open = await e.call(dir, 'GET', `/api/rule-changes/${pr.json.id}`);
-  assert.equal(open.json.status, 'proposed');
-  assert.equal(open.json.canDecide, true);
-  assert.deepEqual(open.json.problems, []);
-  assert.equal(open.json.stale, false);
-  const proposalPath = `/api/rule-changes/${(pr.json as {id: string}).id}`;
+  const open = await e.call(dir, 'GET', `/api/rule-changes/${proposalId}`);
+  assert.equal(field(open.json, 'status'), 'proposed');
+  assert.equal(field(open.json, 'canDecide'), true);
+  assert.deepEqual(field(open.json, 'problems'), []);
+  assert.equal(field(open.json, 'stale'), false);
+  const proposalPath = `/api/rule-changes/${proposalId}`;
   const testPath = `${proposalPath}/test`;
   const sample = {rulesInForceOn: FY27, facts: {}};
   assert.equal(
@@ -168,7 +189,7 @@ test('propose by policy staff, approve by the director: the rule changes, is has
     ...sample,
     rulesInForceOn: '2016-12-21',
   });
-  assert.equal((outside.json as {error: string}).error, 'not_in_force');
+  assert.equal(field(outside.json, 'error'), 'not_in_force');
   const trial = await e.call(dir, 'POST', testPath, sample);
   assert.equal(trial.status, 200);
   const evaluation = trial.json as Evaluation;
@@ -176,14 +197,14 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   assert.equal(evaluation.trace[0].citation, rec.source.citation);
   assert.equal(live(e), 50, 'the live rule is unaffected by a test');
   const pending = await e.call(dir, 'GET', proposalPath);
-  assert.equal((pending.json as {status: string}).status, 'proposed');
+  assert.equal(field(pending.json, 'status'), 'proposed');
   assert.equal(
     (
       await e.call(pol, 'POST', '/api/rule-changes', {
         record: rec,
         reason: 'again',
       })
-    ).json.error,
+    ).json,
     'open_proposal',
     'one open proposal per rule version',
   );
@@ -191,15 +212,18 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   const ok = await e.call(
     dir,
     'POST',
-    `/api/rule-changes/${pr.json.id}/decide`,
+    `/api/rule-changes/${proposalId}/decide`,
     {approve: true, note: 'Checked against the notice'},
   );
   assert.equal(ok.status, 200);
-  assert.equal(ok.json.status, 'approved');
+  assert.equal(field(ok.json, 'status'), 'approved');
   const decided = await e.call(dir, 'POST', testPath, sample);
-  assert.equal((decided.json as {error: string}).error, 'wrong_state');
+  assert.equal(field(decided.json, 'error'), 'wrong_state');
   const after = await e.call(dir, 'GET', `/api/rules/${TOL}`);
-  const v = after.json.versions.find((x: Served) => x.effective.from === FY27);
+  const v = jsonArray(jsonObject(after.json).versions)
+    .map(value => ServedRuleSchema.parse(value))
+    .find(value => value.effective.from === FY27);
+  assert.ok(v, 'the approved version is returned');
   assert.equal(v.value, 55);
   assert.equal(v.source.tier, 0);
   assert.equal(v.hash, 'ok');
@@ -207,15 +231,18 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   assert.equal(v.reason, 'FNS published the FY2027 threshold');
   assert.equal(live(e), 55, 'running app picked the change up');
   assert.equal(
-    (await e.call(dir, 'GET', `/api/rule-changes/${pr.json.id}`)).json.status,
+    field(
+      (await e.call(dir, 'GET', `/api/rule-changes/${proposalId}`)).json,
+      'status',
+    ),
     'approved',
   );
   assert.equal(
     (
-      await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, {
+      await e.call(dir, 'POST', `/api/rule-changes/${proposalId}/decide`, {
         approve: true,
       })
-    ).json.error,
+    ).json,
     'wrong_state',
   );
 
@@ -531,7 +558,7 @@ test('a tier 0 or 1 rule must name complete governing sources, and a tampered pr
 });
 
 // The record the rules screen sends (portal/pages/rules/change_form.tsx): the shown version minus the fields the server owns, with `source` rebuilt from the form fields.
-const fromForm = (base: RuleRecord, from: string, checkedAt: string) => {
+const fromForm = (base: Ver, from: string, checkedAt: string) => {
   const {changedBy: _a, changedAt: _b, reason: _c, ...clean} = base;
   const s = base.source;
   return {

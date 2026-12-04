@@ -494,7 +494,7 @@ export function PolicyDocumentsTab() {
                   Record decision
                 </Button>
                 <Button type="button" variant="outline" onClick={closeReview}>
-                  Cancel
+                  Close without saving
                 </Button>
               </Actions>
             </Form>

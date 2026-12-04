@@ -68,14 +68,16 @@ interface CaseListContext {
   view: CaseView;
 }
 const CASE_LIST_CONTEXT_KEY = 'qcpCaseList';
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Read non-text list context from the current browser-history entry. */
 function caseListContext(): CaseListContext | null {
-  const state = history.state;
-  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
-  const value = (state as Record<string, unknown>)[CASE_LIST_CONTEXT_KEY];
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const saved = value as Record<string, unknown>;
+  const state: unknown = history.state;
+  if (!isRecord(state)) return null;
+  const value = state[CASE_LIST_CONTEXT_KEY];
+  if (!isRecord(value)) return null;
+  const saved = value;
   const filters = saved.filters;
   if (!filters || typeof filters !== 'object' || Array.isArray(filters))
     return null;
@@ -92,12 +94,8 @@ function caseListContext(): CaseListContext | null {
 
 /** Save only non-text filters on this history entry; search text remains in memory. */
 function saveCaseListContext(filters: CaseFilters, view: CaseView): void {
-  const state =
-    history.state &&
-    typeof history.state === 'object' &&
-    !Array.isArray(history.state)
-      ? (history.state as Record<string, unknown>)
-      : {};
+  const currentState: unknown = history.state;
+  const state = isRecord(currentState) ? currentState : {};
   history.replaceState(
     {
       ...state,

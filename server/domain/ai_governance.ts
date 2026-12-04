@@ -21,7 +21,6 @@ import type {ModelMonitoringService} from './model_monitoring.js';
 import {todayYmd} from './deadlines.js';
 
 const text = (max: number) => z.string().trim().max(max);
-const requiredText = (max: number) => text(max).min(2);
 const ymd = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in YYYY-MM-DD format')
@@ -309,7 +308,7 @@ export const AiGovernanceEventUpdateSchema = z
 type UseCaseInput = z.infer<typeof AiGovernanceUseCaseSchema>;
 type AssessmentInput = z.infer<typeof AiGovernanceAssessmentSchema>;
 type EvidenceLink = z.infer<typeof EvidenceLinkSchema>;
-type CurrentVersion = {
+interface CurrentVersion {
   id: string;
   use_case_id: string;
   version: number;
@@ -329,7 +328,7 @@ type CurrentVersion = {
   next_review_on: string | null;
   created_by: string;
   created_at: Date | string;
-};
+}
 
 const requiredAssessmentPaths: [string, string][] = [
   ['intendedBenefits.description', 'Intended benefit'],
@@ -1331,25 +1330,51 @@ export class AiGovernanceService {
   }
 
   private async evidence(p: Principal, links: EvidenceLink[]) {
-    const sources = await q(
+    const sources = await q<{
+      id: string;
+      name: string;
+      basis: string;
+      license_id: string | null;
+      terms_url: string | null;
+      evidence_sha256: string | null;
+      recorded_at: Date | string;
+    }>(
       this.db,
       `SELECT id,name,basis,license_id,terms_url,evidence_sha256,recorded_at
        FROM model_sources WHERE agency_id=$1 ORDER BY recorded_at DESC`,
       [this.cfg.agencyId],
     );
-    const secondLookEvidence = await q(
+    const secondLookEvidence = await q<{
+      id: string;
+      list_file: string;
+      roles: string[];
+      rules_sha256: string;
+      prepared_at: Date | string;
+    }>(
       this.db,
       `SELECT id,list_file,roles,rules_sha256,prepared_at
        FROM second_look_evidence WHERE agency_id=$1 ORDER BY prepared_at DESC`,
       [this.cfg.agencyId],
     );
-    const secondLookTraining = await q(
+    const secondLookTraining = await q<{
+      id: string;
+      status: string;
+      candidate_file: string | null;
+      created_at: Date | string;
+    }>(
       this.db,
       `SELECT id,status,candidate_file,created_at
        FROM second_look_training_runs WHERE agency_id=$1 ORDER BY created_at DESC`,
       [this.cfg.agencyId],
     );
-    const secondLookSettings = await q(
+    const secondLookSettings = await q<{
+      id: string;
+      version: number;
+      element_code: string;
+      list_file: string;
+      status: string;
+      proposed_at: Date | string;
+    }>(
       this.db,
       `SELECT id,version,element_code,list_file,status,proposed_at
        FROM second_look_settings WHERE agency_id=$1 ORDER BY proposed_at DESC`,

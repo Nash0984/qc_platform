@@ -15,6 +15,7 @@ import {
   type JWTPayload,
 } from 'jose';
 import * as client from 'openid-client';
+import {z} from 'zod';
 import {one, q} from '../db/client.js';
 import {checkOutbound, guardFetch} from '../outbound.js';
 import {sha256} from './crypto.js';
@@ -26,10 +27,33 @@ import {
   RoundTrip,
   safeReturnTo,
   sameBrowser,
+  stringValues,
   type FederationResources,
 } from './federation_context.js';
 import {purgeExpired, redirectUri} from './federation_trips.js';
 import {AuthError} from './service.js';
+
+const OidcChallengeSchema = z
+  .object({
+    id: z.string().min(1),
+    verifier: z.string().min(1),
+    nonce: z.string().min(1),
+    returnTo: z.string().optional(),
+    sessionHash: z.string().optional(),
+    stepUp: z.boolean(),
+    browser: z.string().optional(),
+  })
+  .strict();
+
+function readOidcChallenge(value: string): z.infer<typeof OidcChallengeSchema> | null {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    const challenge = OidcChallengeSchema.safeParse(parsed);
+    return challenge.success ? challenge.data : null;
+  } catch {
+    return null;
+  }
+}
 
 function oidcProvider(resources: FederationResources, id: string) {
   const p = resources.cfg.auth.oidc.providers.find(x => x.id === id);
@@ -149,8 +173,9 @@ export async function oidcCallback(
       'Sign-in expired or was tampered with',
       400,
     );
-  const v = JSON.parse(ch.value);
-  if (v.id !== id) throw new AuthError('bad_state', 'Provider mismatch', 400);
+  const v = readOidcChallenge(ch.value);
+  if (v?.id !== id)
+    throw new AuthError('bad_state', 'Provider mismatch', 400);
   if (!sameBrowser(v.browser, browser))
     throw new AuthError(
       'bad_state',
@@ -184,9 +209,10 @@ export async function oidcCallback(
       sub: String(claims.sub),
       email: typeof claims.email === 'string' ? claims.email : undefined,
       emailVerified: claims.email_verified === true,
-      name: claims.name as string | undefined,
-      groups: claimAt(claims, resources.cfg.auth.idpRoleMapping.claim) as
-        string[] | undefined,
+      name: typeof claims.name === 'string' ? claims.name : undefined,
+      groups: stringValues(
+        claimAt(claims, resources.cfg.auth.idpRoleMapping.claim),
+      ),
       staffRef: staffRefOf(resources, claims),
       mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa'),
       acr: typeof claims.acr === 'string' ? claims.acr : undefined,

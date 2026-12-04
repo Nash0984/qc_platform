@@ -102,7 +102,7 @@ export async function hasMfa(resources: AuthResources, userId: string) {
     'SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1',
     [userId],
   );
-  return !!(t || w);
+  return !!(t ?? w);
 }
 
 // ---------- TOTP ----------
@@ -341,7 +341,7 @@ export async function resetSignIn(
     userId,
     resources.cfg.agencyId,
   ]);
-  if (!target || target.kind !== 'human')
+  if (target?.kind !== 'human')
     throw new AuthError('not_found', 'No staff account has that id.', 404);
   const {done, notify} = await resources.db.transaction(async tx => {
     const keys = await tx.query(

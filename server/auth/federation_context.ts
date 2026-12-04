@@ -64,7 +64,8 @@ export interface RoundTrip {
 
 /** A display name from the usual SAML attributes (displayName, or given name plus surname), if the provider sends one. */
 export function samlName(a: Record<string, unknown>): string | undefined {
-  const one = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+  const one = (v: unknown): unknown =>
+    Array.isArray(v) ? (v as unknown[])[0] : v;
   const str = (v: unknown) =>
     typeof one(v) === 'string' && String(one(v)).trim()
       ? String(one(v)).trim()
@@ -87,6 +88,16 @@ export function sameBrowser(
   const a = Buffer.from(stored),
     b = Buffer.from(sha256(presented));
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Return group claims only when the provider supplied strings. */
+export function stringValues(value: unknown): string[] | undefined {
+  if (typeof value === 'string') return [value];
+  if (!Array.isArray(value)) return undefined;
+  const values: unknown[] = value;
+  if (!values.every((item): item is string => typeof item === 'string'))
+    return undefined;
+  return values;
 }
 
 export const CHALLENGE_MS = 10 * 60_000;

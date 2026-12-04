@@ -17,6 +17,9 @@ import {
   BASE_URL,
   enrollPasskey,
   usePasskey,
+  jsonArray,
+  jsonObject,
+  jsonString,
   type SoftPasskey,
 } from './support.js';
 import {loadStateConfig, roleName} from '../server/config.js';
@@ -98,9 +101,9 @@ async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
     });
     const sc = r.headers['set-cookie'];
     if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(';')[0];
-    let json = null;
+    let json: unknown = null;
     try {
-      json = r.json();
+      json = r.json<unknown>();
     } catch {
       /* not json */
     }
@@ -116,8 +119,9 @@ async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
       password,
     });
     assert.equal(l.status, 200);
-    jar.csrf = l.json.csrf;
-    if (l.json.stage === 'enroll')
+    const login = jsonObject(l.json);
+    jar.csrf = jsonString(login.csrf);
+    if (login.stage === 'enroll')
       keys[role] = await enrollPasskey(call, jar, origin);
     return jar;
   };
@@ -145,12 +149,13 @@ test('session stages: password alone cannot reach data; MFA enrolment unlocks it
     password: e.scenario.password,
   });
   assert.equal(l.status, 200);
-  assert.equal(l.json.stage, 'enroll');
-  jar.csrf = l.json.csrf;
+  const login = jsonObject(l.json);
+  assert.equal(login.stage, 'enroll');
+  jar.csrf = jsonString(login.csrf);
   assert.match(String(l.headers['set-cookie']), /HttpOnly/i);
   assert.match(String(l.headers['set-cookie']), /SameSite=Strict/i);
   assert.equal(
-    (await e.call(jar, 'GET', '/api/cases')).json.error,
+    jsonObject((await e.call(jar, 'GET', '/api/cases')).json).error,
     'mfa_required',
   );
   assert.equal((await e.call({}, 'GET', '/api/cases')).status, 401);
@@ -160,15 +165,16 @@ test('session stages: password alone cannot reach data; MFA enrolment unlocks it
     '/api/auth/mfa/totp/enroll/start',
   );
   assert.equal(noCsrf.status, 403);
-  assert.equal(noCsrf.json.error, 'csrf');
+  assert.equal(jsonObject(noCsrf.json).error, 'csrf');
   // App codes are refused by default (NIST SP 800-63B-4 sec. 2.2.2); a passkey unlocks the data.
   const s = await e.call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
   assert.equal(s.status, 403);
-  assert.equal(s.json.error, 'phishing_resistant_required');
+  assert.equal(jsonObject(s.json).error, 'phishing_resistant_required');
   await enrollPasskey(e.call, jar, e.origin);
   const me = await e.call(jar, 'GET', '/api/auth/me');
-  assert.equal(me.json.aal, 2);
-  assert.equal(me.json.stage, 'full');
+  const meBody = jsonObject(me.json);
+  assert.equal(meBody.aal, 2);
+  assert.equal(meBody.stage, 'full');
   assert.equal((await e.call(jar, 'GET', '/api/cases')).status, 200);
   assert.ok(e.cfg.auth.session.cookie);
   assert.equal(me.headers['x-frame-options'], 'DENY');
@@ -255,11 +261,13 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
     409,
   );
   assert.equal(
-    (
-      await e.call({}, 'GET', '/api/cases', undefined, {
-        authorization: `Bearer ${key}`,
-      })
-    ).json.length,
+    jsonArray(
+      (
+        await e.call({}, 'GET', '/api/cases', undefined, {
+          authorization: `Bearer ${key}`,
+        })
+      ).json,
+    ).length,
     0,
   );
   assert.equal(
@@ -284,28 +292,33 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
   );
 
   const rev = await e.signin('reviewerOne');
-  const mine = (await e.call(rev, 'GET', '/api/cases')).json;
+  const mine = jsonArray((await e.call(rev, 'GET', '/api/cases')).json);
   assert.ok(
     mine.length > 0 &&
       mine.every(
-        (x: {reviewerId: string}) =>
-          x.reviewerId === e.scenario.ids.reviewerOne,
+        x => jsonObject(x).reviewerId === e.scenario.ids.reviewerOne,
       ),
   );
-  const theirs = (
-    await e.call(await e.signin('reviewerTwo'), 'GET', '/api/cases')
-  ).json[0];
+  const theirs = jsonObject(
+    jsonArray(
+      (await e.call(await e.signin('reviewerTwo'), 'GET', '/api/cases')).json,
+    )[0],
+  );
+  const theirCaseId = jsonString(theirs.id);
   assert.equal(
-    (await e.call(rev, 'GET', `/api/cases/${theirs.id}`)).status,
+    (await e.call(rev, 'GET', `/api/cases/${theirCaseId}`)).status,
     403,
   );
   assert.equal((await e.call(rev, 'GET', '/api/admin/users')).status, 403);
   assert.equal((await e.call(rev, 'GET', '/api/audit')).status, 403);
 
   const adm = await e.signin('admin');
-  assert.equal((await e.call(adm, 'GET', '/api/cases')).json.length, 0);
   assert.equal(
-    (await e.call(adm, 'GET', '/api/admin/users')).json.length,
+    jsonArray((await e.call(adm, 'GET', '/api/cases')).json).length,
+    0,
+  );
+  assert.equal(
+    jsonArray((await e.call(adm, 'GET', '/api/admin/users')).json).length,
     7,
     'only the seven identities explicitly created for this test exist',
   );
@@ -315,42 +328,51 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
     'admins cannot read the audit log',
   );
   const aud = await e.signin('auditor');
-  assert.equal((await e.call(aud, 'GET', '/api/audit/verify')).json.ok, true);
+  assert.equal(
+    jsonObject((await e.call(aud, 'GET', '/api/audit/verify')).json).ok,
+    true,
+  );
   assert.ok(
-    (await e.call(aud, 'GET', '/api/audit')).json.rows.some(
-      (r: {actor_name?: string}) => r.actor_name,
-    ),
+    jsonArray(
+      jsonObject((await e.call(aud, 'GET', '/api/audit')).json).rows,
+    ).some(row => jsonObject(row).actor_name),
     'audit rows carry the name of the person who acted',
   );
-  assert.equal((await e.call(aud, 'GET', '/api/cases')).json.length, 0);
+  assert.equal(
+    jsonArray((await e.call(aud, 'GET', '/api/cases')).json).length,
+    0,
+  );
 });
 
 test('step-up: supervisor must re-confirm with a passkey before clearing', async () => {
   const e = await env();
   const rev = await e.signin('reviewerOne');
   const sup = await e.signin('supervisor');
-  const me = (await e.call(sup, 'GET', '/api/auth/me')).json;
+  const me = jsonObject((await e.call(sup, 'GET', '/api/auth/me')).json);
   assert.equal(me.stepUpValid, true);
   // age the session's MFA time beyond the window
   await e.db.query("UPDATE sessions SET mfa_at = now() - interval '1 hour'");
-  const stale = (await e.call(sup, 'GET', '/api/auth/me')).json;
+  const stale = jsonObject((await e.call(sup, 'GET', '/api/auth/me')).json);
   assert.equal(stale.stepUpValid, false);
-  const cases = (await e.call(rev, 'GET', '/api/cases')).json;
+  const cases = jsonArray((await e.call(rev, 'GET', '/api/cases')).json).map(
+    jsonObject,
+  );
   // Work the case to supervisory review: clearing checks every earlier step again.
   await workCase(
     e.svc,
     await e.auth.principalOf(e.scenario.ids.reviewerOne, 2, new Date()),
-    (cases as {id: string}[])[0].id,
+    jsonString(cases[0].id),
   );
-  const r = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
+  const caseId = jsonString(cases[0].id);
+  const r = await e.call(sup, 'POST', `/api/cases/${caseId}/clearance`, {
     decision: 'cleared',
   });
   assert.equal(r.status, 401);
-  assert.equal(r.json.error, 'step_up_required');
+  assert.equal(jsonObject(r.json).error, 'step_up_required');
   const supervisorPasskey = e.keys.supervisor;
   assert.ok(supervisorPasskey);
   assert.equal(await usePasskey(e.call, sup, supervisorPasskey, 'stepup'), 200);
-  const ok = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
+  const ok = await e.call(sup, 'POST', `/api/cases/${caseId}/clearance`, {
     decision: 'cleared',
   });
   assert.equal(ok.status, 200);
@@ -506,13 +528,13 @@ test('OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by gr
     const done = await e.call(jar, 'GET', cb.pathname + cb.search);
     assert.equal(done.status, 302, done.body);
     assert.equal(done.headers.location, '/');
-    const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
+    const me = jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json);
     assert.equal(
       me.stage,
       'enroll',
       'federated login still needs a local second factor unless the IdP is trusted for MFA',
     );
-    assert.deepEqual(me.user.roles, ['qc_supervisor']);
+    assert.deepEqual(jsonArray(jsonObject(me.user).roles), ['qc_supervisor']);
     // tampered state is rejected
     const bad = await e.call({}, 'GET', cb.pathname + '?code=abc&state=nope');
     assert.equal(bad.status, 302);
@@ -561,8 +583,8 @@ test('OIDC: the role claim can be a path inside an object claim', async () => {
     const cb = new URL(String(authz.headers.get('location')));
     const done = await e.call(jar, 'GET', cb.pathname + cb.search);
     assert.equal(done.status, 302, done.body);
-    const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
-    assert.deepEqual(me.user.roles, ['qc_supervisor']);
+    const me = jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json);
+    assert.deepEqual(jsonArray(jsonObject(me.user).roles), ['qc_supervisor']);
   } finally {
     await idp.stop();
   }
@@ -616,7 +638,7 @@ async function trustedOidc(
     const cb = new URL(String(authz.headers.get('location')));
     const done = await e.call(jar, 'GET', cb.pathname + cb.search);
     assert.equal(done.status, 302, done.body);
-    const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
+    const me = jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json);
     await afterSignIn?.(e, idp, jar);
     return {e, me, asked};
   } finally {
@@ -661,7 +683,8 @@ test('trusted OIDC step-up reauthenticates the same account, refreshes only that
       [e.cfg.agencyId, 'trusted@state.example'],
     );
     assert.equal(
-      (await e.call(jar, 'GET', '/api/auth/me')).json.stepUpValid,
+      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json)
+        .stepUpValid,
       false,
     );
 
@@ -686,13 +709,17 @@ test('trusted OIDC step-up reauthenticates the same account, refreshes only that
     );
     assert.equal(completed.status, 302);
     assert.equal(
-      (await e.call(jar, 'GET', '/api/auth/me')).json.stepUpValid,
+      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json)
+        .stepUpValid,
       true,
     );
     assert.notEqual(jar.cookie, originalSession);
     assert.equal(
-      (await e.call({cookie: originalSession}, 'GET', '/api/auth/me')).json
-        .authenticated,
+      jsonObject(
+        (
+          await e.call({cookie: originalSession}, 'GET', '/api/auth/me')
+        ).json,
+      ).authenticated,
       false,
       'the session token used before reauthentication no longer works',
     );
@@ -735,8 +762,9 @@ test('trusted OIDC step-up refuses weak assurance and a different identity witho
         'GET',
         '/api/auth/me',
       );
-      assert.equal(original.json.authenticated, true);
-      assert.equal(original.json.stepUpValid, false);
+      const originalBody = jsonObject(original.json);
+      assert.equal(originalBody.authenticated, true);
+      assert.equal(originalBody.stepUpValid, false);
       jar.cookie = originalSession;
     }
     assert.equal(
@@ -777,7 +805,8 @@ test('trusted OIDC rejects an ID token with an invalid signature', async () => {
     );
     assert.equal(result.headers.location, '/?signin=idp_refused');
     assert.equal(
-      (await e.call(jar, 'GET', '/api/auth/me')).json.authenticated,
+      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json)
+        .authenticated,
       false,
     );
   });
@@ -831,7 +860,7 @@ test('agency sign-in: a provider not trusted for MFA is not asked for acr and ac
     const cb = new URL(String(authz.headers.get('location')));
     await e.call(jar, 'GET', cb.pathname + cb.search);
     assert.equal(
-      (await e.call(jar, 'GET', '/api/auth/me')).json.stage,
+      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json).stage,
       'enroll',
     );
   } finally {

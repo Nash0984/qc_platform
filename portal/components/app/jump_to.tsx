@@ -8,7 +8,7 @@
  * Data handled: Review numbers, household head names and offices from the case list the user may already read. Nothing is stored in the browser.
  * Access: Pages come from navBlocks(), which hides entries the user lacks permission for. Cases come from /api/cases and are restricted to the user's authorized read scope.
  */
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {
   Command,
   CommandEmpty,
@@ -85,23 +85,34 @@ export function JumpTo({
   onOpenChange: (o: boolean) => void;
 }) {
   const [cases, setCases] = useState<Case[] | null>(null);
-  const [casesLoading, setCasesLoading] = useState(false);
   const [casesError, setCasesError] = useState('');
   const [casePickerTab, setCasePickerTab] = useState<string | null>(null);
   const [manualSections, setManualSections] = useState<
     {id: string; section: string; title: string}[]
   >([]);
   const [manualBookId, setManualBookId] = useState('');
-  const [manualLoading, setManualLoading] = useState(false);
+  const [manualLoaded, setManualLoaded] = useState(false);
   const [manualError, setManualError] = useState('');
   const [qaHasErrors, setQaHasErrors] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!open) setCasePickerTab(null);
-  }, [open]);
+  const changeOpen = useCallback(
+    (nextOpen: boolean) => {
+      if (!nextOpen) {
+        setCasePickerTab(null);
+        setCases(null);
+        setCasesError('');
+        setManualSections([]);
+        setManualBookId('');
+        setManualLoaded(false);
+        setManualError('');
+        setQaHasErrors(null);
+      }
+      onOpenChange(nextOpen);
+    },
+    [onOpenChange],
+  );
   useEffect(() => {
     if (!open || !has('sample:manage')) return;
     let on = true;
-    setQaHasErrors(null);
     api<unknown[]>('GET', '/api/qa/errors').then(
       rows => on && setQaHasErrors(rows.length > 0),
       () => on && setQaHasErrors(true),
@@ -114,17 +125,15 @@ export function JumpTo({
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        onOpenChange(!open);
+        changeOpen(!open);
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [open, onOpenChange]);
+  }, [open, changeOpen]);
   useEffect(() => {
     if (!open || !canCases()) return;
     let on = true;
-    setCasesLoading(true);
-    setCasesError('');
     api<Case[]>('GET', '/api/cases')
       .then(c => on && setCases(c))
       .catch((e: unknown) => {
@@ -136,8 +145,7 @@ export function JumpTo({
               : 'Authorized cases could not be searched.',
           );
         }
-      })
-      .finally(() => on && setCasesLoading(false));
+      });
     return () => {
       on = false;
     };
@@ -145,8 +153,6 @@ export function JumpTo({
   useEffect(() => {
     if (!open || !canOpen('manual')) return;
     let on = true;
-    setManualLoading(true);
-    setManualError('');
     api<{id: string; status: string}[]>('GET', '/api/manual/books')
       .then(books => {
         const selected =
@@ -155,6 +161,7 @@ export function JumpTo({
           if (on) {
             setManualSections([]);
             setManualBookId('');
+            setManualLoaded(true);
           }
           return null;
         }
@@ -165,6 +172,7 @@ export function JumpTo({
             if (on) {
               setManualSections(book.pages);
               setManualBookId(selected.id);
+              setManualLoaded(true);
             }
             return null;
           },
@@ -180,17 +188,18 @@ export function JumpTo({
               : 'Policy manual sections could not be searched.',
           );
         }
-      })
-      .finally(() => on && setManualLoading(false));
+      });
     return () => {
       on = false;
     };
   }, [open]);
   const pick = (to: string) => {
-    setCasePickerTab(null);
-    onOpenChange(false);
+    changeOpen(false);
     go(to);
   };
+  const casesLoading = open && canCases() && cases === null && !casesError;
+  const manualLoading =
+    open && canOpen('manual') && !manualLoaded && !manualError;
   const nested = nestedDestinations().filter(
     destination =>
       !['qa-error-rates', 'qa-corrections-due'].includes(destination.key) ||
@@ -209,7 +218,7 @@ export function JumpTo({
     return `/manual?${params}`;
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="overflow-hidden p-0">
         <DialogTitle className="sr-only">
           Find a page, section or case
@@ -329,7 +338,7 @@ export function JumpTo({
                   <CommandItem
                     value="public benefits glossary plain language terms"
                     onSelect={() => {
-                      onOpenChange(false);
+                      changeOpen(false);
                       window.location.assign(PUBLIC_POLICY_GLOSSARY_PATH);
                     }}
                   >
