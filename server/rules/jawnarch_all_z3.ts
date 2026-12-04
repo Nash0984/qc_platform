@@ -15,6 +15,7 @@ import {
   type JawnarchCapturedRule,
 } from './jawnarch_capture.js';
 import {jawnarchWorkbookZ3Axioms} from './jawnarch_workbook_capture.js';
+import {applyTaxRuleCorrections} from './tax_rule_corrections.js';
 import type {
   RuleRecord,
   RuleSourceCopy,
@@ -153,13 +154,15 @@ function load(): CombinedCapture {
     group.push(rule);
     grouped.set(rule.versionSha256, group);
   }
-  const rules = [...grouped.values()]
-    .map(mergeVersion)
-    .sort((a, b) =>
-      `${a.canonicalProgram ?? a.program ?? ''}|${a.canonicalJurisdiction ?? a.jurisdiction ?? ''}|${a.ruleId ?? ''}|${a.versionSha256}`.localeCompare(
-        `${b.canonicalProgram ?? b.program ?? ''}|${b.canonicalJurisdiction ?? b.jurisdiction ?? ''}|${b.ruleId ?? ''}|${b.versionSha256}`,
+  const rules = applyTaxRuleCorrections(
+    [...grouped.values()]
+      .map(mergeVersion)
+      .sort((a, b) =>
+        `${a.canonicalProgram ?? a.program ?? ''}|${a.canonicalJurisdiction ?? a.jurisdiction ?? ''}|${a.ruleId ?? ''}|${a.versionSha256}`.localeCompare(
+          `${b.canonicalProgram ?? b.program ?? ''}|${b.canonicalJurisdiction ?? b.jurisdiction ?? ''}|${b.ruleId ?? ''}|${b.versionSha256}`,
+        ),
       ),
-    );
+  );
   const linkedVersionGroups = [...grouped.values()].filter(
     group =>
       group.some(rule => rule.sourceFamily === 'registry_z3') &&
