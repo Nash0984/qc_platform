@@ -6952,6 +6952,133 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
+    "/api/second-look/impact/studies": {
+      "get": {
+        "tags": ["screening"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      },
+      "post": {
+        "tags": ["screening"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/second-look/impact/studies/{id}/submit": {
+      "post": {
+        "tags": ["screening"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/second-look/impact/studies/{id}/decision": {
+      "post": {
+        "tags": ["screening"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/second-look/impact/studies/{id}/attest": {
+      "post": {
+        "tags": ["screening"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/second-look/impact/studies/{id}/attest-allocation": {
+      "post": {
+        "tags": ["screening"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/second-look/impact/studies/{id}/analyze": {
+      "post": {
+        "tags": ["screening"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
     "/api/second-look/evidence": {
       "get": {
         "tags": ["screening"],
@@ -11622,7 +11749,7 @@
     },
     {
       "name": "screening",
-      "description": "The extra check list, pre-approval checks and flag lists."
+      "description": "SNAP QC review prioritization, pre-approval checks and flag lists."
     },
     {
       "name": "rules",

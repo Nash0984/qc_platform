@@ -1,0 +1,338 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Verifies protocol authorization, three-person separation, blinded QC-only attestation, matching analysis input, agency scoping, and aggregate-only persistence through the signed-in API.
+ * @module advisory_impact_routes.test
+ * @remarks Data handled: fabricated study records with opaque keys in an isolated test database; no agency data.
+ * Access: drives the API with separate administrator, QC director, attester, and analyst test principals.
+ */
+import {createHash} from 'node:crypto';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+
+const hash = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
+
+const protocol = {
+  title: 'Advisory workflow impact trial',
+  workflow: 'Compare advisory availability with normal policy checking.',
+  eligiblePopulation: 'Closed eligible SNAP cases in the approved trial months.',
+  originalInputSnapshotReference: 'SNAP-INPUT-2026-01',
+  comparison: 'advisory_available_vs_usual_practice',
+  analysisMethod: 'fisher_exact_complete_case_randomization',
+  assignmentUnit: 'case',
+  randomizationMethod: 'randomized',
+  spilloverPlan: 'Monitor staff overlap and record any sharing across assignments.',
+  primaryOutcome: 'independent_counted_qc_error',
+  outcomeDefinition: 'Any independent counted error found in closed random QC.',
+  blindedQcAssessment: true,
+  baseline: {start: '2026-01', end: '2026-02'},
+  followup: {start: '2026-03', end: '2026-04'},
+  power: {
+    baselineErrorRate: 0.1,
+    minimumDetectableReduction: 0.02,
+    alpha: 0.05,
+    targetPower: 0.8,
+    plannedOutcomeCountPerArm: 2,
+    minimumClustersPerArm: 2,
+    method: 'Pre-registered two-proportion calculation',
+  },
+  reviewCapacity: {
+    plannedCasesPerWeek: 40,
+    plannedReviewerHoursPerWeek: 8,
+  },
+  measures: {
+    burdenDefinition: 'Additional staff review time per eligible case.',
+    burdenUnit: 'minutes per case',
+    processingDelayDefinition: 'Calendar days from intake to final disposition.',
+    reviewTimeDefinition: 'Minutes of additional advisory review.',
+    missingOutcomePlan: 'Keep all assigned cases in the denominator and report bounds.',
+  },
+  subgroupPlans: [],
+  preserveFederalQcSample: true,
+  preserveRequiredAssistance: true,
+};
+
+test('the signed-in workflow separates authorization, blinded labels, and analysis; only aggregates persist', async () => {
+  const e = await apiEnv();
+  const actor = async (name: string, roles: string[]) =>
+    createTestActor(e, {name, roles});
+  const preparer = await actor('Impact preparer', ['system_admin']);
+  const director = await actor('Impact approver', ['qc_director']);
+  const allocationVerifier = await actor('Assignment verifier', ['system_admin']);
+  const attester = await actor('QC label attester', ['system_admin']);
+  const analyst = await actor('Impact analyst', ['system_admin']);
+  const [
+    preparerSession,
+    directorSession,
+    allocationSession,
+    attesterSession,
+    analystSession,
+  ] =
+    await Promise.all([
+      preparer.signIn(),
+      director.signIn(),
+      allocationVerifier.signIn(),
+      attester.signIn(),
+      analyst.signIn(),
+    ]);
+
+  const create = await e.call(
+    preparerSession,
+    'POST',
+    '/api/second-look/impact/studies',
+    protocol,
+  );
+  assert.equal(create.status, 200, JSON.stringify(create.json));
+  assert.match(create.json.protocolSha256, /^[0-9a-f]{64}$/);
+  const id = create.json.id as string;
+
+  assert.equal(
+    (await e.call(preparerSession, 'POST', `/api/second-look/impact/studies/${id}/submit`, {}))
+      .status,
+    200,
+  );
+  assert.equal(
+    (
+      await e.call(
+        preparerSession,
+        'POST',
+        `/api/second-look/impact/studies/${id}/decision`,
+        {
+          approve: true,
+          authorizationReference: 'DATA-USE-APPROVAL-1',
+          note: 'Agency authorization recorded by a separate approver.',
+        },
+      )
+    ).status,
+    403,
+    'the preparer cannot authorize their own study',
+  );
+  assert.equal(
+    (
+      await e.call(
+        directorSession,
+        'POST',
+        `/api/second-look/impact/studies/${id}/decision`,
+        {
+          approve: true,
+          authorizationReference: 'DATA-USE-APPROVAL-1',
+          note: 'Agency authorization recorded by a separate approver.',
+        },
+      )
+    ).status,
+    200,
+  );
+
+  const records = ['t1', 't2', 't3', 'c1', 'c2', 'c3'].map((value, index) => ({
+    caseKey: hash(value),
+    assignmentUnitKey: hash(value),
+    arm: index < 3 ? 'advisory_available' : 'usual_practice',
+    period: 'followup',
+    caseMonth: '2026-03',
+    qcError: index >= 3,
+    advisoryFlag: index % 2 ? 'flagged' : 'not_flagged',
+    reviewMinutes: 5 + index,
+    processingDelayDays: index,
+    burdenValue: index / 2,
+    requiredAssistanceAvailable: true,
+    subgroupValues: {},
+  }));
+  const blindedLabels = records.map(({caseKey, caseMonth, qcError}) => ({
+    caseKey,
+    caseMonth,
+    qcError,
+  }));
+  const assignments = records.map(
+    ({caseKey, assignmentUnitKey, arm}) => ({
+      caseKey,
+      assignmentUnitKey,
+      arm,
+    }),
+  );
+
+  const allocation = await e.call(
+    allocationSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/attest-allocation`,
+    {
+      sourceReference: 'RANDOMIZATION-LOG-1',
+      randomizationVerified: true,
+      records: assignments,
+    },
+  );
+  assert.equal(allocation.status, 200, JSON.stringify(allocation.json));
+  assert.equal(allocation.json.recordCount, 6);
+
+  const badAttestation = await e.call(
+    attesterSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/attest`,
+    {
+      sourceReference: 'QC-EXPORT-1',
+      blindedClosedQc: true,
+      records,
+    },
+  );
+  assert.equal(
+    badAttestation.status,
+    400,
+    'the blinded QC file cannot contain assignments or operational details',
+  );
+  assert.equal(
+    (
+      await e.call(
+        allocationSession,
+        'POST',
+        `/api/second-look/impact/studies/${id}/attest`,
+        {
+          sourceReference: 'QC-EXPORT-1',
+          blindedClosedQc: true,
+          records: blindedLabels,
+        },
+      )
+    ).status,
+    403,
+    'the assignment reviewer cannot attest QC outcomes',
+  );
+
+  const attested = await e.call(
+    attesterSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/attest`,
+    {
+      sourceReference: 'QC-EXPORT-1',
+      blindedClosedQc: true,
+      records: blindedLabels,
+    },
+  );
+  assert.equal(attested.status, 200, JSON.stringify(attested.json));
+  assert.equal(attested.json.recordCount, 6);
+
+  const sameAttester = await e.call(
+    attesterSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/analyze`,
+    {
+      attestationId: attested.json.id,
+      allocationAttestationId: allocation.json.id,
+      records,
+    },
+  );
+  assert.equal(sameAttester.status, 403);
+
+  const reassigned = records.map((row, i) =>
+    i === 0 ? {...row, arm: 'usual_practice'} : row,
+  );
+  const allocationMismatch = await e.call(
+    analystSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/analyze`,
+    {
+      attestationId: attested.json.id,
+      allocationAttestationId: allocation.json.id,
+      records: reassigned,
+    },
+  );
+  assert.equal(allocationMismatch.status, 409);
+
+  const altered = records.map((row, i) =>
+    i === 0 ? {...row, qcError: true} : row,
+  );
+  const mismatched = await e.call(
+    analystSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/analyze`,
+    {
+      attestationId: attested.json.id,
+      allocationAttestationId: allocation.json.id,
+      records: altered,
+    },
+  );
+  assert.equal(mismatched.status, 409);
+
+  const analyzed = await e.call(
+    analystSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/analyze`,
+    {
+      attestationId: attested.json.id,
+      allocationAttestationId: allocation.json.id,
+      records,
+    },
+  );
+  assert.equal(analyzed.status, 200, JSON.stringify(analyzed.json));
+  assert.equal(analyzed.json.result.status, 'inconclusive');
+  assert.ok(Math.abs(analyzed.json.result.comparison.exactRandomizationPValue - 0.1) < 1e-10);
+  assert.equal(analyzed.json.result.allocationAttested, true);
+  assert.equal(analyzed.json.result.comparison.riskDifference, -1);
+
+  const report = await e.call(
+    analystSession,
+    'GET',
+    '/api/second-look/impact/studies',
+  );
+  assert.equal(report.status, 200);
+  assert.equal(report.json[0].status, 'authorized');
+  assert.equal(report.json[0].latestRun.id, analyzed.json.id);
+
+  const saved = await e.db.query<{
+    aggregate_result: string | object;
+    allocation_attestation_id: string;
+  }>(
+    'SELECT aggregate_result,allocation_attestation_id FROM advisory_impact_runs WHERE study_id=$1',
+    [id],
+  );
+  assert.equal(saved.rows.length, 1);
+  assert.equal(saved.rows[0].allocation_attestation_id, allocation.json.id);
+  const storedAggregate =
+    typeof saved.rows[0].aggregate_result === 'string'
+      ? saved.rows[0].aggregate_result
+      : JSON.stringify(saved.rows[0].aggregate_result);
+  assert.equal(storedAggregate.includes(hash('t1')), false);
+  await assert.rejects(
+    () =>
+      e.db.query(
+        'UPDATE advisory_impact_assignment_attestations SET source_reference=source_reference WHERE id=$1',
+        [allocation.json.id],
+      ),
+    /append-only/,
+  );
+  const rls = await e.db.query<{relrowsecurity: boolean}>(
+    "SELECT relrowsecurity FROM pg_class WHERE relname='advisory_impact_assignment_attestations'",
+  );
+  assert.equal(rls.rows[0].relrowsecurity, true);
+
+  const reviewer = await actor('Impact unauthorized reader', ['qc_reviewer']);
+  const denied = await e.call(
+    await reviewer.signIn(),
+    'GET',
+    '/api/second-look/impact/studies',
+  );
+  assert.equal(denied.status, 403);
+});
+
+test('expired approval verification returns the step-up contract without authorizing the study', async () => {
+  const e = await apiEnv(c => { c.auth.mfa.stepUpMinutes = 0; });
+  const preparer = await createTestActor(e, {name: 'Study preparer', roles: ['system_admin']});
+  const director = await createTestActor(e, {name: 'Study approver', roles: ['qc_director']});
+  const prepSession = await preparer.signIn();
+  const directorSession = await director.signIn();
+  const created = await e.call(prepSession, 'POST', '/api/second-look/impact/studies', protocol);
+  assert.equal(created.status, 200);
+  const id = created.json.id;
+  assert.equal((await e.call(prepSession, 'POST', `/api/second-look/impact/studies/${id}/submit`, {})).status, 200);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const decision = await e.call(directorSession, 'POST', `/api/second-look/impact/studies/${id}/decision`, {
+    approve: true,
+    authorizationReference: 'DATA-USE-APPROVAL-MFA',
+    note: 'Separate agency approval requires fresh verification.',
+  });
+  assert.equal(decision.status, 401);
+  assert.equal(decision.json.error, 'step_up_required');
+  const stored = await e.db.query<{status: string}>('SELECT status FROM advisory_impact_studies WHERE id=$1', [id]);
+  assert.equal(stored.rows[0].status, 'submitted');
+});

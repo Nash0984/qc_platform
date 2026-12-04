@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the extra check list: runs and their reports, the supervisor's work list (decide, assign), the governed settings (propose, approve, reject, withdraw), and the evidence a rule list needs (prepare from labelled cases, list), and the month-by-month accuracy check (view, run).
+ * @file HTTP routes for the extra check list: sampled-case runs, supervisor decisions, governed settings and evidence, monthly model monitoring, and authorized advisory-impact studies.
  * @module routes/second_look
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
- * Data handled: case numbers and decisions on the work list; counts and rates, list names, user ids and free-text reasons elsewhere. Labelled cases are uploaded for scoring and are not stored; only aggregates are kept.
- * Access: enforced in `SecondLookService`, `SecondLookSettingsService` and `SecondLookEvidenceService` (second_look:run, second_look:work, second_look:read, second_look:configure, gate HG-10). Deciding a settings change needs a fresh second factor, checked by the service.
+ * Data handled: case numbers and decisions on the work list; impact-study designs, opaque keys, QC labels, assignment records, operational measures, hashes, and aggregate results. Impact rows are used for one request and are not stored.
+ * Access: enforced by each domain service with `second_look:run`, `second_look:work`, `second_look:read`, `second_look:configure`, and gate HG-10. Impact studies require separate authorization, assignment verification, blinded QC attestation, and analysis roles.
  */
 import type {ModelMonitoringService} from '../domain/model_monitoring.js';
+import type {AdvisoryImpactService} from '../domain/advisory_impact.js';
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
@@ -23,6 +24,8 @@ import {
 
 /** Largest evidence upload: labelled cases carry 19 features each. */
 const EVIDENCE_BODY_LIMIT = 64 * 1024 * 1024;
+/** A single local-only impact dataset is validated in memory; case rows are never stored. */
+const IMPACT_BODY_LIMIT = 64 * 1024 * 1024;
 const trainingRequestSchema = z
   .object({
     fromMonth: z.string().optional(),
@@ -48,6 +51,13 @@ const proposalSchema = z
 const decisionSchema = z
   .object({approve: z.boolean(), note: z.string().trim().min(10).max(4000)})
   .strict();
+const impactDecisionSchema = z
+  .object({
+    approve: z.boolean(),
+    authorizationReference: z.string().trim().min(3).max(160).optional(),
+    note: z.string().trim().min(10).max(4000),
+  })
+  .strict();
 import {isElementCode} from '../domain/second_look_elements.js';
 import {elementCodeOf} from '../domain/second_look_settings.js';
 
@@ -59,6 +69,7 @@ export function registerSecondLookRoutes(
     settings: SecondLookSettingsService;
     training: SecondLookTrainingService;
     monitoring: ModelMonitoringService;
+    impact: AdvisoryImpactService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
     listDir?: string;
   },
@@ -160,6 +171,68 @@ export function registerSecondLookRoutes(
   );
   app.post('/api/second-look/monitoring/check', async req =>
     d.monitoring.check(await d.principalOf(req)),
+  );
+
+  app.get('/api/second-look/impact/studies', async req =>
+    d.impact.list(await d.principalOf(req)),
+  );
+  app.post('/api/second-look/impact/studies', async req =>
+    d.impact.create(await d.principalOf(req), body(req)),
+  );
+  app.post('/api/second-look/impact/studies/:id/submit', async req =>
+    d.impact.submit(await d.principalOf(req), p(req)),
+  );
+  app.post('/api/second-look/impact/studies/:id/decision', async req =>
+    d.impact.decide(
+      await d.principalOf(req),
+      p(req),
+      impactDecisionSchema.parse(body(req)),
+    ),
+  );
+  app.post(
+    '/api/second-look/impact/studies/:id/attest',
+    {bodyLimit: IMPACT_BODY_LIMIT},
+    async req => {
+      const b = z
+        .object({
+          sourceReference: z.string().trim().min(3).max(160),
+          blindedClosedQc: z.literal(true),
+          records: z.array(z.unknown()).min(1).max(100_000),
+        })
+        .strict()
+        .parse(body(req));
+      return d.impact.attest(await d.principalOf(req), p(req), b);
+    },
+  );
+  app.post(
+    '/api/second-look/impact/studies/:id/attest-allocation',
+    {bodyLimit: IMPACT_BODY_LIMIT},
+    async req => {
+      const b = z
+        .object({
+          sourceReference: z.string().trim().min(3).max(160),
+          randomizationVerified: z.literal(true),
+          records: z.array(z.unknown()).min(1).max(100_000),
+        })
+        .strict()
+        .parse(body(req));
+      return d.impact.attestAllocation(await d.principalOf(req), p(req), b);
+    },
+  );
+  app.post(
+    '/api/second-look/impact/studies/:id/analyze',
+    {bodyLimit: IMPACT_BODY_LIMIT},
+    async req => {
+      const b = z
+        .object({
+          attestationId: z.string().uuid(),
+          allocationAttestationId: z.string().uuid(),
+          records: z.array(z.unknown()).min(1).max(100_000),
+        })
+        .strict()
+        .parse(body(req));
+      return d.impact.analyze(await d.principalOf(req), p(req), b);
+    },
   );
 
   app.get('/api/second-look/evidence', async req =>

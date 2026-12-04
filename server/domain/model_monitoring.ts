@@ -6,8 +6,8 @@
  * @module domain/model_monitoring
  * @see X-16.2; docs/SECOND_LOOK_DESIGN.md; HG-10
  * @remarks
- * Data handled: aggregate QC model-monitoring counts, rates, and evidence references only; no case content, names, or amounts.
- * Access: `second_look:read` or `second_look:configure` to view; `second_look:configure` to run the check; ai_governance:read, ai_governance:manage, ai_governance:review, ai_governance:decide, and ai_governance:feedback may view aggregate evidence. Human actions raise alerts and are audited.
+ * Data handled: model-monitoring aggregates and, during separate impact analysis, opaque study keys, QC labels, and operational measures in memory; only aggregate outcomes are stored.
+ * Access: `second_look:read` or `second_look:configure` to view; `second_look:configure` to run monitoring or an authorized impact analysis; ai_governance:read, ai_governance:manage, ai_governance:review, ai_governance:decide, and ai_governance:feedback may view aggregate evidence. Human actions raise alerts and are audited.
  */
 import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
@@ -20,7 +20,13 @@ import type {AlertService} from './alerts.js';
 import {flaggedQcErrors} from './second_look_evidence.js';
 import {type BacktestResult} from './second_look_backtest.js';
 import {agencySecondLookDir} from './second_look_rules.js';
-import {evaluateClosedQcVersion} from './closed_qc_model_evaluation.js';
+import {
+  evaluateAdvisoryImpact,
+  evaluateClosedQcVersion,
+  type AdvisoryImpactResult,
+  type ImpactOutcomeRow,
+  type ImpactProtocolForAnalysis,
+} from './closed_qc_model_evaluation.js';
 
 export interface VersionMonitoring {
   version: number;
@@ -112,6 +118,19 @@ export class ModelMonitoringService {
     private dir = agencySecondLookDir(cfg.agencyId),
   ) {
     this.policy = new Policy(cfg);
+  }
+
+  /** Runs the separate, pre-registered impact comparison over attested QC and assignment records. */
+  evaluateImpact(
+    protocol: ImpactProtocolForAnalysis,
+    rows: readonly ImpactOutcomeRow[],
+    options: {
+      blindedQcAttested: boolean;
+      allocationAttested: boolean;
+      digestSeed: string;
+    },
+  ): AdvisoryImpactResult {
+    return evaluateAdvisoryImpact(protocol, rows, options);
   }
 
   private async deny(
