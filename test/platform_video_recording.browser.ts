@@ -25,8 +25,12 @@ import {MailroomService} from '../server/domain/mailroom/service.js';
 import {mailManifest} from './mailroom_fixture.js';
 
 const out = 'generated-artifacts/platform-videos';
-type Chapter = {at: number; title: string; detail: string};
-type Clip = {
+interface Chapter {
+  at: number;
+  title: string;
+  detail: string;
+}
+interface Clip {
   id: string;
   title: string;
   role: string;
@@ -34,7 +38,7 @@ type Clip = {
   chapters: Chapter[];
   errors: string[];
   duration: number;
-};
+}
 
 test(
   'record current platform overview and workspace walkthroughs',
@@ -120,11 +124,14 @@ test(
     const ownerJar = await e.signin(ownerEmail, scenario.password);
     const ownerSession = await e.call(ownerJar, 'GET', '/api/auth/me');
     assert.equal(ownerSession.status, 200);
-    const availablePages = new Set<string>(
-      ownerSession.json.pages.map((page: {key: string}) => page.key),
-    );
+    const session = ownerSession.json as {pages: {key: string}[]};
+    const availablePages = new Set<string>(session.pages.map(page => page.key));
     const clips: Clip[] = selected
-      ? JSON.parse(readFileSync(join(out, 'recordings.json'), 'utf8')).clips
+      ? (
+          JSON.parse(readFileSync(join(out, 'recordings.json'), 'utf8')) as {
+            clips: Clip[];
+          }
+        ).clips
       : [];
     const save = () =>
       writeFileSync(
@@ -278,6 +285,7 @@ test(
         return [
           root?.scrollTop ?? 0,
           ...Array.from(document.querySelectorAll('*'))
+            .filter(element => element instanceof HTMLElement)
             .filter(
               element =>
                 element.clientHeight > 0 &&
@@ -301,7 +309,7 @@ test(
       );
     };
     const visit = async (page: Page, route: string) => {
-      let nav = page.getByRole('navigation', {name: 'Main', exact: true});
+      const nav = page.getByRole('navigation', {name: 'Main', exact: true});
       if (!(await nav.count())) {
         await page.goto(BASE_URL);
         await nav.waitFor();
@@ -331,23 +339,19 @@ test(
         destination,
         `A registered page supplies the menu entry for "${key}".`,
       );
-      const link = nav
-        .locator('a.workspace-nav-link, a.workspace-nav-utility')
-        .filter({hasText: destination.label})
-        .first();
+      // A collapsed group's links exist but are absent from the accessibility tree.
+      // The route also stays stable when an unread/work-count badge changes its name.
+      const link = nav.locator(`a[href="#/${key}"]`).first();
       if (!(await link.isVisible())) {
-        const group = await link.evaluate(
-          element =>
-            element
-              .closest('section')
-              ?.querySelector('h2 button')
-              ?.textContent?.trim() ?? null,
-        );
-        assert.ok(
-          group,
+        const disclosure = link
+          .locator('xpath=ancestor::section[1]')
+          .getByRole('button')
+          .first();
+        assert.equal(
+          await disclosure.count(),
+          1,
           `The hidden ${destination.label} link belongs to a menu group.`,
         );
-        const disclosure = nav.getByRole('button', {name: group, exact: true});
         if ((await disclosure.getAttribute('aria-expanded')) !== 'true')
           await humanClick(page, disclosure);
       }

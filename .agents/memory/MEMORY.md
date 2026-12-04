@@ -37,4 +37,6 @@
 - [Safe date validation](date-validation.md) — Guard date conversion before ISO formatting so malformed input produces validation errors, not server failures.
 - [GitHub write ordering](github-connector-write-order.md) — Serialize cross-repository writes; inspect actual remote state before retrying partial failures.
 - [Cloudflare build-log completeness](cloudflare-pages-build-logs.md) — A 1,000-line response can stop before the failure despite reporting the same total; verify the log reaches the end.
+- [Browser measurement isolation](browser-measurement-isolation.md) — Run paired timing samples without competing checks; theme application alone does not prove the app is ready.
+- [Sass module emission](sass-module-emission.md) — Load one forwarded component graph into a cascade layer; repeated load-css calls can duplicate shared dependencies.
 - [Safe date validation](date-validation.md) — Guard date conversion before ISO formatting so malformed input produces validation errors, not server failures.

@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {join, resolve} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 import {test} from 'node:test';
 import {uswdsClassesUsed} from '../scripts/check_portal_ui.js';
 import {contrastRatio} from '../shared/contrast.js';
@@ -34,11 +34,8 @@ const bridgeCss = readFileSync(BRIDGE_FILE, 'utf8');
 const themeCss = (id: string) =>
   readFileSync(`portal/design-systems/${id}.css`, 'utf8');
 
-/** The USWDS style sheet the portal imports, found the way the build finds it: the specifier in portal/index.css, resolved from the portal folder. */
-const uswdsSpecifier = /@import\s+'(@uswds\/uswds\/[^']+\.css)'/.exec(
-  indexCss,
-)?.[1];
-assert.ok(uswdsSpecifier, 'portal/index.css imports the USWDS style sheet');
+/** Full upstream CSS remains the independent reference for the selective build and theme bridge. */
+const uswdsSpecifier = '@uswds/uswds/css/uswds.min.css';
 const uswdsFile = createRequire(resolve('portal/package.json')).resolve(
   uswdsSpecifier,
 );
@@ -55,6 +52,75 @@ const uswdsRules = readRules(stripComments(readFileSync(uswdsFile, 'utf8')))
 const bridgeRules = readRules(stripComments(bridgeCss)).filter(
   rule => !rule.prelude.startsWith('@'),
 );
+
+test('selective USWDS compilation retains every used class and upstream state selector', () => {
+  const portalRequire = createRequire(resolve('portal/package.json'));
+  const sass = portalRequire('sass') as {
+    compile: (path: string, options: {loadPaths: string[]}) => {css: string};
+  };
+  const compiled = stripComments(
+    sass.compile('portal/uswds.scss', {
+      loadPaths: [join(dirname(dirname(uswdsFile)), '..', 'packages')],
+    }).css,
+  );
+  const rules = readRules(compiled).filter(r => !r.prelude.startsWith('@'));
+  const classes = new Set(
+    rules.flatMap(r =>
+      [...r.prelude.matchAll(/\.([\w-]+)/g)].map(match => match[1]),
+    ),
+  );
+  const used = classesInUse().classes;
+  assert.deepEqual(
+    [...used].filter(n => uswdsClassNames.has(n) && !classes.has(n)),
+    [],
+    'Every styled class used by the portal is compiled, including dynamic alert variants',
+  );
+  const normalize = (s: string) =>
+    s.replace(/\s+/g, '').replace(/\*(?=:)/g, '');
+  const selectors = new Set(
+    rules.flatMap(r => splitSelectors(r.prelude).map(normalize)),
+  );
+  // Include print/forced-color rules, not only the ordinary paint rules above.
+  const missing = readRules(stripComments(readFileSync(uswdsFile, 'utf8')))
+    .filter(r => !r.prelude.startsWith('@'))
+    .flatMap(r => splitSelectors(r.prelude))
+    .filter(s => {
+      const names = everyClass(s);
+      return (
+        names.length > 0 &&
+        names.every(n => used.has(n)) &&
+        // Vendor-only selectors are supplied by Vite's target-aware CSS build.
+        !/::?-(?:webkit|moz|ms)-/.test(s) &&
+        !selectors.has(normalize(s))
+      );
+    });
+  assert.deepEqual(
+    missing,
+    [],
+    'Used controls retain all upstream state selectors',
+  );
+  assert.match(compiled, /@layer theme, base, components, utilities;/);
+  assert.equal(
+    (compiled.match(/@font-face/g) ?? []).length,
+    (readFileSync(uswdsFile, 'utf8').match(/@font-face/g) ?? []).length,
+    'Shared package dependencies must not duplicate font declarations',
+  );
+  for (const name of [
+    'margin-top-0',
+    'margin-top-05',
+    'margin-bottom-3',
+    'margin-y-0',
+    'margin-0',
+    'text-base-dark',
+    'text-normal',
+    'maxw-tablet',
+  ])
+    assert.ok(
+      classes.has(name),
+      `Shared form/prose utility ${name} is retained`,
+    );
+  assert.doesNotMatch(compiled, /\.usa-banner\b|\.padding-top-1\b/);
+});
 
 const CLASS = /\.(usa-[\w-]+)/g;
 /** The classes a selector names, not counting those inside :not(), :is(), :where() and :has(). */
@@ -309,10 +375,12 @@ test('portal/index.css loads the bridge into the components layer, above USWDS a
     css,
     /html\s+body\s+:is\([^)]*\):focus\s*\{\s*outline-color:\s*var\(--color-focus\)/,
   );
-  assert.match(
-    css,
-    /@import '@uswds\/uswds\/css\/uswds\.min\.css' layer\(base\);/,
+  const main = readFileSync('portal/main.tsx', 'utf8');
+  assert.ok(
+    main.indexOf("import './uswds.scss'") <
+      main.indexOf("import './index.css'"),
   );
+  assert.match(readFileSync('portal/uswds.scss', 'utf8'), /@layer base\s*\{/);
 });
 
 /** A color value of the bridge as #rrggbb in one theme: var() of a theme token, of a --bridge- property, or color-mix(in srgb, a p%, b). Returns null for transparent and anything else. */

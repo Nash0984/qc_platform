@@ -3,14 +3,14 @@
 
 /**
  * @file Lists the tests and screens whose `@see` lines name a manual or regulation section, as a JSON file a person with the right permission can send to the manual link import. Run it from the project folder.
- * @module tools/list_manual_links
+ * @module tools/dev/list_manual_links
  * @see X-19.1
  * @remarks
  * Data handled: header text of test and page files; no personal data.
  * Access: none - reads the project files and writes docs/manual-link-candidates.json.
  */
 import {readdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {citedSections, seeText} from '../server/manual/citations.js';
+import {citedSections, seeText} from '../../server/manual/citations.js';
 
 const out: {
   kind: 'test' | 'screen';

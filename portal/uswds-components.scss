@@ -1,0 +1,25 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * @file Selects complete upstream USWDS packages for the portal's shared stylesheet.
+ * @module uswds-components
+ * @remarks Data handled: none. Access: build-time styles only.
+ */
+@forward 'uswds-global';
+@forward 'uswds-helpers';
+@forward 'uswds-typography';
+@forward 'usa-alert';
+@forward 'usa-button-group';
+@forward 'usa-button';
+@forward 'usa-collection';
+@forward 'usa-pagination';
+@forward 'usa-process-list';
+@forward 'usa-search';
+@forward 'usa-step-indicator';
+@forward 'usa-summary-box';
+@forward 'usa-table';
+@forward 'usa-tag';
+// Keep every form control and its dependencies, including less common states.
+@forward 'uswds-form-controls';
+@forward 'uswds-utilities';
