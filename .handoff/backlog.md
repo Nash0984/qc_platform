@@ -418,3 +418,7 @@ Reviewer, manager, director and policy staff start pages are merged (#175, #178,
 - [P3] `portal/lib/policy_start.ts:142` (`lapsedRules`): lapsed is counted for each rule id and jurisdiction. A State rule that lapsed may still resolve to the Federal rule above it (`RuleSet.resolve`, `server/rules/ruleset.ts:80`), so the page can list a rule the engine still answers. A server count by resolved rule (`/api/rules`, `server/routes/rules.ts:65` `summarize`) would remove the gap.
 - [P3] `server/routes/rules.ts:65` (`summarize`): the rule list has no field for a later version of the same rule. The start page works it out from the list (`endingSoon`, `lapsedRules`). Move that into `summarize` so the Rules page can show it too.
 - [P3] `portal/pages/rules/rule_display.ts:12` (`span` at `:172`, `place` at `:169`): the file imports `@/lib/api`, so `portal/lib` code cannot reuse them in node tests. Move them to a DOM-free file.
+
+## Found while checking the 2026-12-04 audit (2026-12-04)
+
+- [P4] `server/db/017_document_scan_lifecycle.sql:35-38`: `UPDATE mailroom_originals SET malware_scan_status='clean', malware_scan_provider='clamav'` has no WHERE clause, so a database with rows from before 017 would get a clean scan result with no scan behind it. No action now: `qc-platform-sandbox` holds 0 rows in `mailroom_originals` and `qc-platform` has no such table (checked 2026-12-04). If a database that holds mailroom rows must be migrated, add a numbered migration that sets those rows to `quarantined` and queues real scans. Never edit the applied file.
