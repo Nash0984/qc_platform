@@ -305,6 +305,13 @@ test(
       steps.push(
         'Signed-out case and account deep links exposed no protected navigation.',
       );
+      await anonymousPage.getByLabel('Email', {exact: true}).waitFor();
+      await anonymousPage
+        .getByText(
+          "Don't have an account? Contact your agency administrator to request access.",
+          {exact: true},
+        )
+        .waitFor();
       await anonymousPage
         .getByLabel('Email', {exact: true})
         .fill('ies-extract@demo.example');

@@ -297,6 +297,10 @@ export function Auth({onDone}: {onDone: () => void}) {
         {providerButtons}
         {mode === 'demo' && passwordForm}
         {noProvider}
+        <p className="mt-6 text-sm text-muted-foreground">
+          Don't have an account? Contact your agency administrator to request
+          access.
+        </p>
         {mode !== 'demo' &&
           (mode === 'break_glass_only' || S.pub?.ownerLocalSignIn) && (
             <details
