@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "id": "snap-public-reference-evaluation-v1",
+  "purpose": "Generate SNAP-only hypotheses for separate agency-local candidate evaluation, not operational decisions or official error-rate estimation.",
+  "source_manifest": "public_qc_sources.json",
+  "unit": "One participating SNAP unit in one sample month; these are repeated cross-sections, not household longitudinal records.",
+  "target": {
+    "id": "usda-status-any-reported-variance",
+    "positive": ["2", "3"],
+    "negative": ["1"],
+    "source_column": "STATUS",
+    "amount_column": "AMTERR",
+    "tolerance_applied": false,
+    "ineligible_units_present": false,
+    "limitations": "Includes below-tolerance variances. Not interchangeable with the agency-local FNS-tolerance label, ineligible-case detection, official payment-error rates, fraud or operational eligibility adjudication."
+  },
+  "split": {
+    "training_fiscal_years": [2022],
+    "validation_fiscal_years": [2023],
+    "untouched_evaluation_fiscal_years": [2024],
+    "selection": "Learn vocabulary from training only; screen and rank candidates on training/validation; freeze the candidate list before the FY2024 evaluation.",
+    "repeated_analysis": "This is a retrospective benchmark. Repeated revisions after viewing FY2024 results invalidate a claim that those results are an untouched final test."
+  },
+  "features": {
+    "HH_size_n": {
+      "column": "CERTHHSZ",
+      "meaning": "Reported participating unit size before public-file editing, as documented in USDA FAQ 10.",
+      "limitations": "A reported QC-form field is not independent proof of an uncorrected pre-review agency snapshot."
+    },
+    "months_since_cert_n": {
+      "column": "LASTCERT",
+      "meaning": "USDA-constructed months since last SNAP certification, marked C rather than reported R in each source-year codebook.",
+      "limitations": "The codebooks define this constructed field but do not establish an original pre-review operational timestamp. It must be independently available on original agency records for local use; public performance is not operational validation."
+    }
+  },
+  "unavailable_features": "The other operational features remain unavailable in this reference analysis. No missing original financial inputs are reconstructed using ELEMENT, NATURE, AMTERR, FSBEN or other review outcomes. This is deliberately narrower than upstream BGL reconstruction; local agency training still uses its actual certified inputs.",
+  "leakage_controls": [
+    "Outcome columns are labels only and cannot be candidate predicate features.",
+    "No outcome-conditioned reconstruction, zero imputation, random split or cross-agency case pooling.",
+    "Each reference row is keyed by release and source ordinal; duplicate source editions are refused.",
+    "Public QC reports do not establish original operational feature timing. Agency candidates require independent local evaluation using original certified records and later closed random-QC outcomes."
+  ],
+  "baseline": "Uniform random review at exactly the same flagged case count, in the same held-out source population and period.",
+  "workload": {
+    "review_capacity_shares": [0.05, 0.1],
+    "selection": "Ranked whole-rule unions; count overlapping records once; do not split a rule or select cases using held-out labels.",
+    "tradeoffs": [
+      "Flagged cases",
+      "True and false flags",
+      "Missed errors",
+      "Unavailable inputs",
+      "Precision",
+      "Recall",
+      "Capacity left unused",
+      "Observed error dollars per review"
+    ]
+  },
+  "uncertainty": "Wilson intervals are unweighted sample diagnostics under binomial assumptions. They are not survey-design confidence intervals, national population estimates, future prediction intervals or intervention effects. Survey estimates require the official replicate weights and design.",
+  "calibration": "Predicate unions do not emit household risk probabilities. Report observed precision and denominators, not a calibrated-risk claim. Any future probability score needs independent reliability/calibration assessment and an appropriate proper scoring rule.",
+  "discrimination": "Report confusion counts and precision/recall at the actual selected workload; do not present probability-model AUROC or calibration for a predicate union.",
+  "subgroups": "Describe supported household-size and geographic groups, with their denominators and uncertainty. Small or missing groups remain explicitly unavailable. Public demographic coding and lawful agency evaluation requirements must be reviewed before protected-group claims.",
+  "impact": {
+    "measured": false,
+    "required_design": "An agency-approved, pre-registered comparison of advisory availability with normal policy checking, ideally randomized outside federal QC sample selection, with independent blinded outcome assessment. Preserve normal assistance and deadlines in both groups. Specify the primary outcome, review capacity, baseline period, power, clustering, subgroup checks, operational delay and intention-to-treat analysis before rollout.",
+    "prohibited_claims": "Public benchmarks, simulations, worker responses, test fixtures and unadjusted before/after trends do not prove real-world error reduction."
+  },
+  "evidence_basis": [
+    {
+      "url": "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-275/subpart-C",
+      "kind": "binding_program_requirements",
+      "adopted_control": "Preserve federally governed QC reviews, sampling and independent outcome definitions; the predictor cannot change required reviews."
+    },
+    {
+      "url": "https://snapqcdata.net/sites/default/files/SNAP-QC-FAQs.pdf",
+      "kind": "official_data_documentation",
+      "adopted_control": "Expose editing, exclusions, reported versus constructed fields, year-specific definitions and the limits of public data for payment-error measurement."
+    },
+    {
+      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
+      "kind": "voluntary_risk_framework",
+      "adopted_control": "Record intended use, provenance, human responsibility, evaluation limitations and ongoing monitoring; not a binding benefit rule or proof of effectiveness."
+    },
+    {
+      "url": "https://www.gao.gov/products/gao-21-519sp",
+      "kind": "accountability_framework",
+      "adopted_control": "Make governance, data, performance and monitoring evidence reviewable; not a measured deployment result."
+    },
+    {
+      "url": "https://arxiv.org/abs/2611.03213v1",
+      "kind": "simulation_preprint",
+      "adopted_control": "Do not substitute assumed review time, correction rates or LLM accuracy for measured operational effects."
+    }
+  ]
+}

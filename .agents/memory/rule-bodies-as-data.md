@@ -5,6 +5,12 @@ description: Owner-directed architecture for maintaining eligibility and QC rule
 
 Policy and parameter bodies must be data loaded and maintained through the application UI, not program-specific constants embedded in server or runtime code. Generic engine code may parse, validate, trace, and execute versioned rule records. UI imports create inactive proposals that follow the existing owner review workflow.
 
+The owner clarified that “the rules engine governs everything.” Treat this as the established product architecture, including predictive workflows, not a new architecture choice needing approval.
+
+**Why:** The owner corrected a proposal to separately reconsider QC rules while integrating predictive analytics.
+
+**How to apply:** Verify and repair connections to the shared engine within the requested workflow. Distinguish that implementation check from questions about missing historical case facts; a predictive model must not become a competing policy authority.
+
 **Why:** The owner explicitly requires uploadable, maintainable rule parameters and a shared rule-driven system across programs and jurisdictions.
 
 **How to apply:** Store rule content as versioned data records with source and effective-period evidence. Keep official eligibility outcomes subject to staff confirmation; solver agreement and source capture alone do not establish legal authority or a complete decision.

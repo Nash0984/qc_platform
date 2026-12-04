@@ -80,6 +80,10 @@ export function publishLearned(
 ): PublishedLearned {
   if (!NAME.test(file))
     throw new Error('learned list file names look like learned_name.csv');
+  if (r.card.provenance === 'public_reference')
+    throw new Error(
+      'Public-reference hypotheses cannot be published as agency candidates. Evaluate them on the agency’s own closed random QC reviews through the local training workflow.',
+    );
   if (!r.list.rules.length)
     throw new Error('nothing to publish: the learner kept no rules');
   if (

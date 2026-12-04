@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "usda-snap-qc-public-fy2022-fy2024-2026-12-04",
+  "kind": "verified_usda_public_reference",
+  "program": "SNAP",
+  "input_manifest_sha256": "f878e2df40434c59649d30e7136643676fcb4454377ca47efaae36865f546514",
+  "build_manifest_sha256": "cbfe1849cab12a1736adab5ec6328fcc7e572d2c411c6de633660770f87e387c",
+  "dataset_sha256": "1fcf338fb8eb0163cae0e5e0c3bb4b02c7292e68b52369e595274206cc4cabec",
+  "rows": 130058,
+  "jurisdictions": 53,
+  "source_years": [
+    {"year": 2022, "rows": 41391},
+    {"year": 2023, "rows": 43776},
+    {"year": 2024, "rows": 44891}
+  ],
+  "authority_url": "https://www.fna.usda.gov/snap/qc/database",
+  "technical_documentation": "Current source URLs, versions, checksums and exclusions are pinned in public_qc_sources.json; full build evidence is reproducible with build_public_qc.py.",
+  "evidence_limit": "Verified ingestion and source coverage only. No agency validation, national payment-error estimate, model activation or real-world error-reduction outcome."
+}

@@ -27,6 +27,7 @@ const trainingRequestSchema = z
   .object({
     fromMonth: z.string().optional(),
     toMonth: z.string().optional(),
+    includePublicReference: z.boolean().optional(),
   })
   .strict();
 const elementScope = z
@@ -166,6 +167,9 @@ export function registerSecondLookRoutes(
   );
   app.get('/api/second-look/training', async req =>
     d.training.list(await d.principalOf(req)),
+  );
+  app.get('/api/second-look/training/reference', async req =>
+    d.training.publicReference(await d.principalOf(req)),
   );
   app.post('/api/second-look/training', async req =>
     d.training.request(

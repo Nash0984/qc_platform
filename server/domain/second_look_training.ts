@@ -30,6 +30,7 @@ import {
 } from './second_look_backtest.js';
 import {fairnessReport} from './second_look_fairness.js';
 import {learnRules, TRAIN_LIMITS, type ModelCard} from './second_look_train.js';
+import {capacityAnalysis} from './second_look_capacity.js';
 import {publishLearned} from './second_look_publish.js';
 import {
   indexRules,
@@ -40,6 +41,7 @@ import {
 } from './second_look_rules.js';
 import type {SecondLookSettingsService} from './second_look_settings.js';
 import {DomainError} from './errors.js';
+import {loadPublicHypotheses} from './public_qc_hypotheses.js';
 import {
   ELEMENT_CODES,
   elementLabel,
@@ -54,8 +56,14 @@ export const TRAINING_PIPELINE_FILES = [
   'server/domain/labelled_cases.ts',
   'server/domain/second_look_features.ts',
   'server/domain/second_look_train.ts',
+  'server/domain/public_qc_hypotheses.ts',
+  'server/domain/bgl_candidate_mining.ts',
+  'server/domain/bgl_rule_normalization.ts',
+  'ml_pipeline/bgl_candidate_mining.py',
+  'uv.lock',
   'server/domain/second_look_elements.ts',
   'server/domain/second_look_backtest.ts',
+  'server/domain/second_look_capacity.ts',
   'server/domain/second_look_fairness.ts',
   'server/domain/second_look_publish.ts',
   'server/domain/second_look_rules.ts',
@@ -85,6 +93,7 @@ function stableJson(value: unknown): string {
 export function trainingInputSha256(
   cases: readonly LabelledCase[],
   errorLabel: ErrorLabelRule,
+  referencePoolSha256?: string,
 ): string {
   const rows = cases
     .map(c =>
@@ -101,7 +110,14 @@ export function trainingInputSha256(
     )
     .sort();
   return createHash('sha256')
-    .update(stableJson({schemaVersion: 1, errorLabel, rows}))
+    .update(
+      stableJson({
+        schemaVersion: 1,
+        errorLabel,
+        rows,
+        ...(referencePoolSha256 ? {referencePoolSha256} : {}),
+      }),
+    )
     .digest('hex');
 }
 
@@ -168,6 +184,7 @@ export interface TrainingRun {
       metrics: TrainingMetrics;
     } | null;
     fairness: ReturnType<typeof fairnessReport> | null;
+    capacity?: ReturnType<typeof capacityAnalysis>;
   };
   skipped: LabelledSet['skipped'];
   noResultReason: string | null;
@@ -317,6 +334,19 @@ export class SecondLookTrainingService {
     this.policy = new Policy(cfg);
   }
 
+  async publicReference(p: Principal) {
+    if (
+      p.kind !== 'human' ||
+      !this.policy.hasAny(p, ['second_look:train', 'second_look:configure'])
+    )
+      return this.deny(
+        p,
+        'second_look.training.reference',
+        'no permission to inspect training references',
+      );
+    return loadPublicHypotheses().source;
+  }
+
   private async deny(
     p: Principal,
     action: string,
@@ -377,7 +407,11 @@ export class SecondLookTrainingService {
 
   async request(
     p: Principal,
-    input: {fromMonth?: string; toMonth?: string} = {},
+    input: {
+      fromMonth?: string;
+      toMonth?: string;
+      includePublicReference?: boolean;
+    } = {},
   ): Promise<TrainingRun> {
     if (
       p.kind !== 'human' ||
@@ -398,6 +432,9 @@ export class SecondLookTrainingService {
         'Training dates must be valid YYYY-MM sample months, with the start no later than the end.',
         400,
       );
+    const reference = input.includePublicReference
+      ? loadPublicHypotheses()
+      : undefined;
     const id = randomUUID();
     const errorLabel = this.cfg.qcSafeguards?.errorLabel ?? 'fns';
     const labelled = await this.load(this.db, this.cfg.agencyId, this.qc, {
@@ -405,11 +442,15 @@ export class SecondLookTrainingService {
       toMonth: input.toMonth,
       errorLabel,
     });
-    const inputSha256 = trainingInputSha256(labelled.cases, errorLabel);
+    const inputSha256 = trainingInputSha256(
+      labelled.cases,
+      errorLabel,
+      reference?.source.sha256,
+    );
     const trainingCodeSha256 = trainingPipelineSha256();
     const scoringCodeSha256 = runningCodeSha256();
     const split = splitTrainingYears(labelled.cases);
-    const elements = await this.trainElements(p, id, split);
+    const elements = await this.trainElements(p, id, split, reference);
     if (split.reason || !split.train.length || !split.validation.length) {
       const reason =
         split.reason ??
@@ -427,10 +468,20 @@ export class SecondLookTrainingService {
       );
     }
 
-    const trained = learnRules({
+    const trained = await learnRules({
       train: split.train,
       validation: split.validation,
       provenance: 'real',
+      z: this.cfg.qcSafeguards?.ruleZ,
+      additionalCandidates: reference?.templates,
+      referencePool: reference?.source,
+      targetDefinition: {
+        id: errorLabel,
+        definition:
+          errorLabel === 'fns'
+            ? 'Independent closed random SNAP QC outcome under the configured FNS tolerance; unresolved or disputed outcomes and targeted extra-check cases are excluded.'
+            : 'Any independently recorded variance on eligible closed random SNAP QC reviews; not an official payment-error rate.',
+      },
     });
     if (!trained.list.rules.length) {
       const reason =
@@ -526,6 +577,7 @@ export class SecondLookTrainingService {
       candidate: metrics(evalBacktest),
       approvedBaseline,
       fairness: evaluationFairness,
+      capacity: capacityAnalysis(split.evaluation, list),
     };
     await this.db.query(
       'INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, model_card, evidence_failure, elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)',
@@ -730,11 +782,15 @@ export class SecondLookTrainingService {
     p: Principal,
     id: string,
     split: ReturnType<typeof splitTrainingYears>,
+    reference?: ReturnType<typeof loadPublicHypotheses>,
   ): Promise<ElementTrainingResult[]> {
-    const model = learnElementRules({
+    const model = await learnElementRules({
       train: split.train,
       validation: split.validation,
       provenance: 'real',
+      minimumZ: this.cfg.qcSafeguards?.ruleZ,
+      additionalCandidates: reference?.templates,
+      referencePool: reference?.source,
     });
     const results: ElementTrainingResult[] = [];
     for (const {code, name} of ELEMENT_CODES) {

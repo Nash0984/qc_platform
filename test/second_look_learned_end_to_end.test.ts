@@ -99,9 +99,9 @@ const M23 = ['2023-01', '2023-02', '2023-03', '2023-04', '2023-05', '2023-06'];
 const M24 = ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05', '2024-06'];
 const M25 = ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06'];
 
-test('a learned list is published, loads like a delivered list, and a tampered copy is refused', () => {
+test('a learned list is published, loads like a delivered list, and a tampered copy is refused', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'learned-'));
-  const res = learnRules({
+  const res = await learnRules({
     train: cases(M23, 300, 1),
     validation: cases(M24, 300, 2),
     provenance: 'seeded',
@@ -127,8 +127,8 @@ test('a learned list is published, loads like a delivered list, and a tampered c
   );
 });
 
-test('seeded labels cannot be published into the live delivery folder, and bad names are refused', () => {
-  const res = learnRules({
+test('seeded labels cannot be published into the live delivery folder, and bad names are refused', async () => {
+  const res = await learnRules({
     train: cases(M23, 300, 1),
     validation: cases(M24, 300, 2),
     provenance: 'seeded',
@@ -145,7 +145,7 @@ test('seeded labels cannot be published into the live delivery folder, and bad n
 
 test('the evidence service scores a learned list and names every gate; a seeded run still needs a second person', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'learned-'));
-  const res = learnRules({
+  const res = await learnRules({
     train: cases(M23, 300, 1),
     validation: cases(M24, 300, 2),
     provenance: 'seeded',
@@ -194,9 +194,9 @@ interface Manifest {
 }
 
 /** Publishes a seeded learned list into a new temporary folder and returns the folder, the card path and what was trained. */
-function published() {
+async function published() {
   const dir = mkdtempSync(join(tmpdir(), 'learned-'));
-  const res = learnRules({
+  const res = await learnRules({
     train: cases(M23, 300, 1),
     validation: cases(M24, 300, 2),
     provenance: 'seeded',
@@ -206,7 +206,7 @@ function published() {
 }
 
 test('concurrent processes preserve every immutable candidate and retry a busy publication explicitly', async () => {
-  const {dir, res} = published();
+  const {dir, res} = await published();
   try {
     const original = readFileSync(join(dir, 'MANIFEST.json'), 'utf8');
     const input = join(dir, 'publication-input.json');
@@ -293,8 +293,8 @@ function setCodeSha256(dir: string, sha: string | undefined) {
   writeFileSync(mp, JSON.stringify(m));
 }
 
-test('publish records the scoring code digest in the sha256sum form, and a list from the running code loads', () => {
-  const {dir} = published();
+test('publish records the scoring code digest in the sha256sum form, and a list from the running code loads', async () => {
+  const {dir} = await published();
   const m = JSON.parse(
     readFileSync(join(dir, 'MANIFEST.json'), 'utf8'),
   ) as Manifest;
@@ -310,8 +310,8 @@ test('publish records the scoring code digest in the sha256sum form, and a list 
   assert.ok(loadDeliveredList(dir, 'learned_test.csv').rules.length >= 1);
 });
 
-test('a list published by changed scoring code, or with no code digest, is refused at load', () => {
-  const a = published();
+test('a list published by changed scoring code, or with no code digest, is refused at load', async () => {
+  const a = await published();
   setCodeSha256(a.dir, changedCodeSha256());
   assert.throws(
     () => loadDeliveredList(a.dir, 'learned_test.csv'),
@@ -324,7 +324,7 @@ test('a list published by changed scoring code, or with no code digest, is refus
         'Publish "learned_test.csv" again with the code running now, prepare new evidence for it, then approve it again',
       ),
   );
-  const b = published();
+  const b = await published();
   setCodeSha256(b.dir, undefined);
   assert.throws(
     () => loadDeliveredList(b.dir, 'learned_test.csv'),
@@ -332,8 +332,8 @@ test('a list published by changed scoring code, or with no code digest, is refus
   );
 });
 
-test('a model card edited after publishing is refused at load, also after a load was cached', () => {
-  const {dir, card} = published();
+test('a model card edited after publishing is refused at load, also after a load was cached', async () => {
+  const {dir, card} = await published();
   assert.ok(loadDeliveredList(dir, 'learned_test.csv').rules.length >= 1);
   const c = JSON.parse(readFileSync(card, 'utf8')) as Record<string, unknown>;
   writeFileSync(card, JSON.stringify({...c, claimAllowed: true}));
@@ -348,8 +348,8 @@ test('a model card edited after publishing is refused at load, also after a load
   );
 });
 
-test('a learned list whose manifest entry has no card digest, or whose card is gone, is refused', () => {
-  const a = published();
+test('a learned list whose manifest entry has no card digest, or whose card is gone, is refused', async () => {
+  const a = await published();
   const mp = join(a.dir, 'MANIFEST.json');
   const m = JSON.parse(readFileSync(mp, 'utf8')) as Manifest;
   delete m.learned['learned_test.csv'].cardSha256;
@@ -358,7 +358,7 @@ test('a learned list whose manifest entry has no card digest, or whose card is g
     () => loadDeliveredList(a.dir, 'learned_test.csv'),
     /names no model card digest/,
   );
-  const b = published();
+  const b = await published();
   rmSync(b.card);
   assert.throws(
     () => loadDeliveredList(b.dir, 'learned_test.csv'),
@@ -390,7 +390,7 @@ test('approval checks the list, its card and its scoring code again and says wha
   const admin = await mk('adm-8', 'system_admin'),
     director = await mk('dir-8', 'qc_director');
   for (const edit of ['card', 'list', 'code'] as const) {
-    const {dir, card} = published();
+    const {dir, card} = await published();
     const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit, dir);
     const {id} = await settings.propose(admin, {
       enabled: false,
@@ -498,7 +498,7 @@ test('a list published again with new bytes after its evidence was prepared is r
     err.message.endsWith(end);
 
   // Published again between evidence and approval: refused at approval, and nothing goes live.
-  const a = published();
+  const a = await published();
   const sa = new SecondLookSettingsService(e.db, e.cfg, e.audit, a.dir);
   const evA = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {
     dir: a.dir,
@@ -516,7 +516,7 @@ test('a list published again with new bytes after its evidence was prepared is r
   assert.equal(await sa.current(), null);
 
   // Published again between evidence and proposal: refused at proposal.
-  const b = published();
+  const b = await published();
   const sb = new SecondLookSettingsService(e.db, e.cfg, e.audit, b.dir);
   const evB = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {
     dir: b.dir,
@@ -530,7 +530,7 @@ test('a list published again with new bytes after its evidence was prepared is r
   );
 
   // Unchanged list: proposed, approved and run. Published again after approval: the next run is refused.
-  const c = published();
+  const c = await published();
   const sc = new SecondLookSettingsService(e.db, e.cfg, e.audit, c.dir);
   const evC = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {
     dir: c.dir,
@@ -747,7 +747,7 @@ test('a delivered list whose recorded scoring code differs from the running code
 });
 
 test('evidence prepared by the service records the digest of the list it scored and of the scoring code running now', async () => {
-  const {dir} = published();
+  const {dir} = await published();
   const e = await apiEnv();
   const agency = e.cfg.agencyId;
   await e.db.query(

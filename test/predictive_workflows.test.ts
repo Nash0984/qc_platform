@@ -28,6 +28,7 @@ import {ELEMENT_CODES} from '../server/domain/second_look_elements.js';
 import {PreApprovalService} from '../server/domain/pre_approval.js';
 import {emptyCase, has, lack} from '../server/iee/canonical.js';
 import {caseKeyOf} from '../server/iee/mapping.js';
+import {loadPublicHypotheses} from '../server/domain/public_qc_hypotheses.js';
 
 type SettingsReply = Awaited<ReturnType<SecondLookSettingsService['list']>>;
 const manifestSchema = z.object({
@@ -50,8 +51,36 @@ test('stored random QC reviews train independent element candidates, require app
     });
     await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, owner.email);
     const jar = await owner.signIn();
+    const trends = await e.call(
+      jar,
+      'GET',
+      '/api/training/error-trends?endMonth=2025-12&months=12',
+    );
+    assert.equal(trends.status, 200, JSON.stringify(trends.json));
+    const trend = trends.json as {
+      window: {current: string[]; previous: string[]};
+      population: {
+        reviews: {current: number; previous: number};
+        unit: string;
+        limitation: string;
+      };
+    };
+    assert.deepEqual(trend.window, {
+      current: ['2025-01', '2025-12'],
+      previous: ['2024-01', '2024-12'],
+    });
+    assert.deepEqual(trend.population.reviews, {
+      current: 1200,
+      previous: 1200,
+    });
+    assert.match(trend.population.unit, /findings, not unique cases/);
+    assert.match(trend.population.limitation, /do not measure model accuracy/);
     const url = '/api/second-look';
     assert.equal((await e.call({}, 'POST', `${url}/training`, {})).status, 401);
+    assert.equal(
+      (await e.call({}, 'GET', `${url}/training/reference`)).status,
+      401,
+    );
     const reader = await createTestActor(e, {
       name: 'Test ordinary reviewer',
       roles: ['qc_reviewer'],
@@ -72,10 +101,35 @@ test('stored random QC reviews train independent element candidates, require app
       labelled.cases.filter(c => c.elements?.includes('311')).length,
       1260,
     );
-    const response = await e.call(jar, 'POST', `${url}/training`, {});
+    assert.equal(
+      (await e.call(await reader.signIn(), 'GET', `${url}/training/reference`))
+        .status,
+      403,
+    );
+    const reference = loadPublicHypotheses().source;
+    const referenceReply = await e.call(
+      jar,
+      'GET',
+      `${url}/training/reference`,
+    );
+    assert.equal(referenceReply.status, 200);
+    assert.deepEqual(referenceReply.json, reference);
+    const response = await e.call(jar, 'POST', `${url}/training`, {
+      includePublicReference: true,
+    });
     assert.equal(response.status, 200, JSON.stringify(response.json));
     const run = response.json as TrainingRun;
     assert.equal(run.status, 'candidate', JSON.stringify(run));
+    assert.equal(run.modelCard?.referencePool?.sha256, reference.sha256);
+    assert.equal(run.modelCard?.trainedOn.n, 1200);
+    assert.equal(run.modelCard?.validatedOn.n, 1200);
+    assert.equal(run.modelCard?.targetDefinition?.id, 'fns');
+    assert.equal(run.evaluation.capacity?.denominator, 1200);
+    assert.equal(run.evaluation.capacity?.impact.measured, false);
+    assert.deepEqual(
+      run.evaluation.capacity?.sweeps.map(sweep => sweep.capacity),
+      [60, 120],
+    );
     assert.equal(run.evaluation.candidate?.confusion.truePositive, 420);
     assert.equal(run.evaluation.candidate?.confusion.falsePositive, 180);
     assert.equal(run.elements.length, ELEMENT_CODES.length);
@@ -268,14 +322,22 @@ test('stored random QC reviews train independent element candidates, require app
       e.call(jar, 'POST', `${url}/training`, {}),
       e.call(jar, 'POST', `${url}/training`, {}),
     ]);
-    assert.equal(rerunResponse.status, 200, JSON.stringify(rerunResponse.json));
-    assert.equal(
-      concurrentResponse.status,
-      200,
-      JSON.stringify(concurrentResponse.json),
+    assert.deepEqual(
+      [rerunResponse.status, concurrentResponse.status].sort(),
+      [200, 409],
+      'memory-heavy ensemble analyses are not queued concurrently',
     );
-    const rerun = rerunResponse.json as TrainingRun;
-    const concurrent = concurrentResponse.json as TrainingRun;
+    const accepted = [rerunResponse, concurrentResponse].find(
+      reply => reply.status === 200,
+    )!;
+    const busy = [rerunResponse, concurrentResponse].find(
+      reply => reply.status === 409,
+    )!;
+    assert.equal((busy.json as {error: string}).error, 'training_busy');
+    const retry = await e.call(jar, 'POST', `${url}/training`, {});
+    assert.equal(retry.status, 200, JSON.stringify(retry.json));
+    const rerun = accepted.json as TrainingRun;
+    const concurrent = retry.json as TrainingRun;
     assert.notEqual(concurrent.candidateFile, rerun.candidateFile);
     assert.notEqual(rerun.candidateFile, run.candidateFile);
     assert.deepEqual(

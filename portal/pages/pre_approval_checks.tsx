@@ -48,8 +48,17 @@ interface Response {
   reason: string | null;
   at: string;
 }
+interface Model {
+  id: string;
+  version: string;
+  listFile: string;
+  sha256: string;
+  program: 'SNAP';
+  scope: 'element';
+}
 interface Flag {
   id: string;
+  model: Model;
   element: {code: string; name: string};
   why: string[];
   response: Response | null;
@@ -183,6 +192,29 @@ function FlagRow({
             <li key={w}>{w}</li>
           ))}
         </ul>
+        <div className="mt-3 border-t border-border pt-3">
+          <p className="text-sm font-bold">Approved model identity</p>
+          <dl className="mt-1 grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+            <dt className="text-muted-foreground">Program</dt>
+            <dd>{flag.model.program}</dd>
+            <dt className="text-muted-foreground">Scope</dt>
+            <dd>{flag.model.scope}</dd>
+            <dt className="text-muted-foreground">Model ID</dt>
+            <dd className="min-w-0 break-all select-text">{flag.model.id}</dd>
+            <dt className="text-muted-foreground">Version</dt>
+            <dd className="min-w-0 break-all select-text">
+              {flag.model.version}
+            </dd>
+            <dt className="text-muted-foreground">List file</dt>
+            <dd className="min-w-0 break-all select-text">
+              {flag.model.listFile}
+            </dd>
+            <dt className="text-muted-foreground">SHA-256</dt>
+            <dd className="min-w-0 break-all select-text">
+              {flag.model.sha256}
+            </dd>
+          </dl>
+        </div>
         <p className="mt-2 text-sm text-muted-foreground">
           This is a pattern in past cases. It does not mean this case has an
           error.
@@ -274,10 +306,10 @@ function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
           error={missing ? 'Enter the case number' : undefined}
         >
           {a => (
-            <div className="usa-search">
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
               <input
                 {...a}
-                className={`usa-input${missing ? ' usa-input--error' : ''}`}
+                className={`usa-input min-w-0 flex-1${missing ? ' usa-input--error' : ''}`}
                 type="search"
                 name="case-number"
                 autoComplete="off"
@@ -288,11 +320,13 @@ function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
                   setFound(null);
                 }}
               />
-              <button className="usa-button" type="submit" disabled={busy}>
-                <span className="usa-search__submit-text">
-                  Look up the case
-                </span>
-              </button>
+              <Button
+                className="w-full sm:w-auto sm:shrink-0"
+                type="submit"
+                disabled={busy}
+              >
+                Look up the case
+              </Button>
             </div>
           )}
         </Field>

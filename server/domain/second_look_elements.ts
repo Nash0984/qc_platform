@@ -20,6 +20,10 @@ import {
   type Provenance,
   type TrainResult,
 } from './second_look_train.js';
+import type {
+  PublicHypothesisSource,
+  PublicHypothesisTemplate,
+} from './public_qc_hypotheses.js';
 
 export interface ElementInfo {
   code: string;
@@ -94,11 +98,14 @@ export const elementLabel = (c: LabelledCase, code: string): LabelledCase => ({
  * Learns one rule list per element code. A code is tested as "this case has an error in this element" against all other cases.
  * Every code in the dictionary gets a result row. A code with too few cases, or with no rule that holds on later cases, is listed as "no rule yet" with the count and the reason.
  */
-export function learnElementRules(o: {
+export async function learnElementRules(o: {
   train: readonly LabelledCase[];
   validation: readonly LabelledCase[];
   provenance: Provenance;
-}): ElementModel {
+  minimumZ?: number;
+  additionalCandidates?: readonly PublicHypothesisTemplate[];
+  referencePool?: PublicHypothesisSource;
+}): Promise<ElementModel> {
   const train = o.train.filter(elementOutcomeKnown);
   const validation = o.validation.filter(elementOutcomeKnown);
   const missing = FEATURE_NAMES.filter(n =>
@@ -129,11 +136,17 @@ export function learnElementRules(o: {
       });
       continue;
     }
-    const r = learnRules({
+    const r = await learnRules({
       train: train.map(c => elementLabel(c, e.code)),
       validation: validation.map(c => elementLabel(c, e.code)),
       provenance: o.provenance,
-      z: ELEMENT_LIMITS.z,
+      z: Math.max(ELEMENT_LIMITS.z, o.minimumZ ?? ELEMENT_LIMITS.z),
+      additionalCandidates: o.additionalCandidates,
+      referencePool: o.referencePool,
+      targetDefinition: {
+        id: `fns-380-1-element-${e.code}`,
+        definition: `Independent, counted closed-QC error element ${e.code}; not a worker response or public-reference label.`,
+      },
     });
     if (!r.list.rules.length) {
       results.push({
@@ -156,7 +169,7 @@ export function learnElementRules(o: {
   }
   return {
     provenance: o.provenance,
-    claimAllowed: o.provenance === 'real',
+    claimAllowed: false,
     coverage: {
       codes: results.length,
       withRule: results.filter(x => x.status === 'rule').length,

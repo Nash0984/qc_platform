@@ -4,12 +4,14 @@
 - [Authentication boundary](authentication-boundary.md) — Agency-owned, provider-neutral sign-in; preserve QC authorization, explicit ownership, recovery, and identity isolation.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
 - [Source reuse authorization](bgl-reuse-authorization.md) — Portfolio reuse is authorized; MAIVE methods and contextual examples are adaptable, not Maryland-only. Preserve provenance and verify application.
+- [BGL Python adaptation](bgl-python-adaptation.md) — The owner chose Python engines over upstream R; identify implementation differences and validate independently.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
 - [Document-intelligence OCR](document-intelligence-ocr.md) — Upload OCR must feed the shared rules engine; offline inventory extraction does not fulfill the runtime requirement.
 - [Benefits access](benefits-access.md) — Preserve a usable human path; do not turn missing evidence or automation uncertainty into adverse outcomes.
 - [Living policy manual](manual-experience.md) — Manual/chat policy facts and citations must come from the shared neurosymbolic engine; this is the core competitive advantage.
 - [Public glossary boundary](public-glossary-boundary.md) — Share approved vocabulary, not staff inventory entries, even when the underlying policy is public.
 - [GitHub main authority](current-code-source-of-truth.md) — GitHub main is the source of truth for qc_platform; verify local code, deployments, and documentation against it.
+- [Task merge discipline](task-merge-discipline.md) — Use managed task merging; file contents and cleared merge metadata do not establish integrated ancestry.
 - [Capture and delivery budgets](connector-capture-budget.md) — Persist connector pages promptly; deliver archives exceeding the Library's 100 MiB file limit as verified byte parts.
 - [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings when a second saved account cannot coexist.
 - [Source review evidence](source-review-evidence.md) — Verify model citations, counts and one-to-one coverage mechanically; read actual behavior before accepting classifications.

@@ -14,5 +14,8 @@ unset DATABASE_URL DATABASE_URL_DIRECT TEST_DATABASE_URL
 source scripts/replit_env.sh
 npm ci
 pnpm --dir portal install --frozen-lockfile
+# Restore the tracked Python lock through Replit's existing package manager.
+# Explicit language selection avoids choosing the root Node application.
+upm -l python3-uv install
 npm run build
 npm run typecheck

@@ -27,7 +27,6 @@ import {withStateParameters} from '../iee/parameters.js';
 import {secondLookFeatures} from './second_look_features.js';
 import {
   indexRules,
-  loadDeliveredList,
   secondLookIndexed,
   SECOND_LOOK_DIR,
 } from './second_look_rules.js';
@@ -35,6 +34,7 @@ import {
   loadElementLists,
   type DeliveredElementList,
 } from './second_look_elements.js';
+import {loadSecondLookModel} from './second_look_service.js';
 import {SecondLookSettingsService} from './second_look_settings.js';
 import {plainRule} from './second_look_plain.js';
 import {todayYmd} from './deadlines.js';
@@ -67,6 +67,14 @@ type Scope =
 export interface FlagView {
   id: string;
   element: {code: string; name: string};
+  model: {
+    id: string;
+    version: string;
+    listFile: string;
+    sha256: string;
+    program: 'SNAP';
+    scope: 'element';
+  };
   /** The rules that fired, in plain words. */
   why: string[];
   response: {
@@ -104,6 +112,7 @@ interface FlagRow {
   element_code: string;
   element_name: string;
   list_file: string;
+  list_sha256: string;
   fired_ranks: string;
   outcome: Outcome | null;
   reason: string | null;
@@ -114,21 +123,20 @@ const asView = (
   dir: string,
   withWorker: boolean,
 ): CaseItem[] => {
-  const textOf = new Map<string, Map<number, string>>();
-  const rulesFor = (file: string, ranks: number[]): string[] => {
+  const models = new Map<string, ReturnType<typeof loadSecondLookModel>>();
+  const modelFor = (file: string, digest: string) => {
     try {
-      if (!textOf.has(file))
-        textOf.set(
-          file,
-          new Map(
-            loadDeliveredList(dir, file).rules.map(r => [r.rank, plainRule(r)]),
-          ),
-        );
-      return ranks
-        .map(r => textOf.get(file)!.get(r))
-        .filter((t): t is string => !!t);
+      if (!models.has(file))
+        models.set(file, loadSecondLookModel(file, dir, ['core', 'buffer']));
+      const model = models.get(file)!;
+      if (model.list.fileSha256 !== digest) throw new Error('digest mismatch');
+      return model;
     } catch {
-      return [];
+      throw new DomainError(
+        'preapproval_model_unavailable',
+        'The saved suggestions do not match an available approved model. Ask an administrator to verify the model and run the checks again.',
+        409,
+      );
     }
   };
   const byCase = new Map<string, CaseItem>();
@@ -138,10 +146,29 @@ const asView = (
       ...(withWorker && r.worker_ref ? {workerRef: r.worker_ref} : {}),
       flags: [],
     };
+    const model = modelFor(r.list_file, r.list_sha256);
+    const fired = JSON.parse(r.fired_ranks) as number[];
+    const rules = new Map(
+      model.list.rules.map(rule => [rule.rank, plainRule(rule)]),
+    );
+    if (fired.some(rank => !rules.has(rank)))
+      throw new DomainError(
+        'preapproval_model_unavailable',
+        'A saved suggestion cannot be explained by its recorded model. Ask an administrator to run the checks again.',
+        409,
+      );
     item.flags.push({
       id: r.id,
       element: {code: r.element_code, name: r.element_name},
-      why: rulesFor(r.list_file, JSON.parse(r.fired_ranks) as number[]),
+      model: {
+        id: model.id,
+        version: model.version,
+        listFile: model.listFile,
+        sha256: r.list_sha256,
+        program: 'SNAP',
+        scope: 'element',
+      },
+      why: fired.map(rank => rules.get(rank)!),
       response: r.outcome
         ? {
             outcome: r.outcome,
@@ -200,26 +227,9 @@ export class PreApprovalService {
       [this.cfg.agencyId, pa.sourceLabel],
     );
     if (!ex) return null;
-    if (!(await this.screenOn())) return null;
-    const active = await new SecondLookSettingsService(
-      this.db,
-      this.cfg,
-      this.audit,
-      this.dir,
-    ).elements();
-    const selectedFiles = new Set(
-      Object.values(active)
-        .filter(s => s.enabled)
-        .map(s => s.listFile),
-    );
-    const lists = await this.withEvidence(
-      loadElementLists(this.dir, selectedFiles),
-      now,
-    );
-    if (!lists.length) return null;
-    const digest = sha(
-      lists.map(l => `${l.code}:${l.list.fileSha256}`).join('\n'),
-    );
+    const approved = await this.approvedModels(now);
+    if (!approved) return null;
+    const {lists, digest} = approved;
     const had = await one<{id: string; n_flags: number; n_unchecked: number}>(
       this.db,
       'SELECT id, n_flags, n_unchecked FROM preapproval_runs WHERE extract_id=$1 AND lists_sha256=$2',
@@ -452,15 +462,49 @@ export class PreApprovalService {
     return {sql: `f.office = $${at}`, args: [s.office]};
   }
 
-  /** Whether the extra check list settings in force were approved and are on. An emergency off, or no approval, makes this false. */
-  private async screenOn(): Promise<boolean> {
-    const cur = await new SecondLookSettingsService(
+  /** Approval editions form part of a run's identity, even when the file bytes have not changed. */
+  private async approvedModels(now: Date) {
+    const settings = new SecondLookSettingsService(
       this.db,
       this.cfg,
       this.audit,
       this.dir,
-    ).current();
-    return cur?.enabled === true;
+    );
+    const main = await settings.current();
+    if (!main?.enabled) return null;
+    const active = await settings.elements();
+    const files = new Set(
+      Object.values(active)
+        .filter(s => s.enabled)
+        .map(s => s.listFile),
+    );
+    let delivered: DeliveredElementList[];
+    try {
+      delivered = loadElementLists(this.dir, files);
+    } catch {
+      throw new DomainError(
+        'preapproval_model_unavailable',
+        'An approved model is missing or its digest has changed. Ask an administrator to verify the model before running or using these checks.',
+        409,
+      );
+    }
+    const lists = await this.withEvidence(delivered, now);
+    if (!lists.length) return null;
+    const digest = sha(
+      JSON.stringify({
+        schema: 2,
+        mainVersion: main.version,
+        models: lists.map(l => ({
+          element: l.code,
+          file: l.file,
+          sha256: l.list.fileSha256,
+          version: active[l.code].version,
+          evidenceId: active[l.code].evidenceId,
+          roles: active[l.code].rolesText,
+        })),
+      }),
+    );
+    return {lists, digest};
   }
 
   /**
@@ -498,20 +542,29 @@ export class PreApprovalService {
   }
 
   private async latestRun() {
-    if (!(await this.screenOn())) return null;
-    return one<{
+    const approved = await this.approvedModels(new Date());
+    if (!approved) return null;
+    const run = await one<{
       id: string;
       created_at: Date;
       provenance: 'seeded' | 'real';
       n_unchecked: number;
+      lists_sha256: string;
     }>(
       this.db,
-      'SELECT id, created_at, provenance, n_unchecked FROM preapproval_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1',
+      'SELECT id, created_at, provenance, n_unchecked, lists_sha256 FROM preapproval_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1',
       [this.cfg.agencyId],
     );
+    if (run && run.lists_sha256 !== approved.digest)
+      throw new DomainError(
+        'preapproval_approval_changed',
+        'The approved models have changed since these checks ran. Run the checks again before using or answering earlier suggestions.',
+        409,
+      );
+    return run;
   }
 
-  private static SELECT = `SELECT f.id, f.case_key, f.worker_ref, f.element_code, f.element_name, f.list_file, f.fired_ranks,
+  private static SELECT = `SELECT f.id, f.case_key, f.worker_ref, f.element_code, f.element_name, f.list_file, f.list_sha256, f.fired_ranks,
       (SELECT x.outcome FROM preapproval_responses x WHERE x.agency_id=f.agency_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS outcome,
       (SELECT x.reason FROM preapproval_responses x WHERE x.agency_id=f.agency_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS reason,
       (SELECT x.responded_at FROM preapproval_responses x WHERE x.agency_id=f.agency_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS responded_at
