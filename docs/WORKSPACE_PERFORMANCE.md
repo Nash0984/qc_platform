@@ -6,7 +6,7 @@ device measurements, government certification, field INP, or Lighthouse TTI.
 
 ## Method
 
-The owner approved these profiles:
+The original route-loading comparison used these owner-approved profiles:
 
 | Profile            | Viewport   | Download/upload | Latency | CPU slowdown |
 | ------------------ | ---------- | --------------- | ------- | ------------ |
@@ -123,7 +123,8 @@ checks. Local raw timing/resource reports are generated under
 from version control. This document retains the measured comparison.
 `WORKSPACE_PERF_REPORT` selects another report file.
 `WORKSPACE_PERF_PROFILES` accepts comma-separated profile names for a partial
-rerun; omit it for all three profiles. The local HTTP test uses port 3999.
+rerun; omit it for all configured profiles, including the tablet profile added
+for the stylesheet comparison below. The local HTTP test uses port 3999.
 
 ## Primary guidance
 
@@ -139,3 +140,166 @@ rerun; omit it for all three profiles. The local HTTP test uses port 3999.
   documents dynamic-import chunking and parallel dependency loading.
 
 These sources do not prescribe a universal agency laptop or connection speed.
+
+## Shared stylesheet reduction
+
+This is a separate comparison against the unchanged application at
+`1b29c014`, retaining the route-loading results above as historical evidence.
+The owner approved selective USWDS compilation rather than shipping its full
+precompiled bundle. The original shared CSS was **631,436 bytes**; the final
+production CSS is **314,133 bytes**, a **317,303-byte (50.3%) reduction** before
+compression. Production and browser-fixture builds produced byte-identical
+shared CSS.
+
+### Supported compilation and preserved behavior
+
+- `portal/uswds-components.scss` forwards complete upstream component packages,
+  including all form controls, foundations, helpers, and typography. It excludes
+  unused components such as the government banner; no selector-purging tool is
+  used.
+- USWDS's `$output-these-utilities` setting retains the margin, vertical-margin,
+  color, font-weight, and maximum-width families used by actual portal source.
+  Tailwind continues to supply the other application utilities.
+- `portal/uswds.scss` loads that single forwarded module graph inside the
+  existing `base` layer. Loading overlapping packages separately would repeat
+  shared font declarations with the installed Sass compiler. The test compares
+  the declaration count with upstream USWDS to prevent that duplication.
+- Vite compiles USWDS Sass separately from Tailwind's CSS entry point. The
+  existing layer order, theme bridge, browser targets, Tailwind optimization
+  setting, and warning thresholds are unchanged. Vite resolves the font and
+  image assets using explicit USWDS settings.
+- Both installed agency themes remain independently loadable; their built CSS
+  files retain the same hashes. No theme, needed control, access rule, or
+  application feature was removed.
+- The added development dependency is Dart Sass 1.108.2 (MIT). Its optional
+  watcher installation is explicitly permitted in `portal/pnpm-workspace.yaml`.
+  The full portal dependency audit reported no advisories.
+- USWDS compilation notices remain visible. The separately loaded 632.54 KB PDF
+  viewer still produces Vite's existing 500 KB chunk warning. This change does
+  not claim a PDF-loading improvement.
+
+### Correctness checks
+
+The final build passed:
+
+- 23 theme/component checks, including every styled USWDS class referenced by
+  portal source and every upstream state selector for the used classes,
+  including print and forced-color selectors.
+- Four browser checks for high-contrast radio dots, disabled controls, button
+  borders, links, alerts, focus rings, print radio marks, and invalid-field
+  borders in both themes.
+- Real password sign-in and browser passkey enrollment through the application's
+  normal endpoints, followed by full server-session verification. Authentication
+  responses were not mocked or intercepted.
+- Six signed-in screens in each installed theme at 390, 768, and 1365 pixels:
+  Home, Cases, My account, case field investigation, living policy manual/chat,
+  and jurisdiction configuration. Supervisor case access used an explicitly
+  unassigned fixture case; configuration and manual checks used a separate
+  administrator account. The test exercised the finder by keyboard, checked
+  visible focus, searched cases, switched case tabs, and saved the other agency
+  theme through its real configuration form.
+- No document-level horizontal overflow in those 36 screen/width/theme
+  combinations, and no unexpected browser or HTTP errors. Captured screenshots
+  were inspected; capture disables animations so a closing dialog or loading
+  transition is not mistaken for a settled screen. This does not change the
+  timed readiness definition.
+- Type checks, the production build, focused formatting/lint checks, all 41
+  navigation/permission/rule/training checks, and the screen-map check. The
+  screen registry still contains 48 screens. The existing generated screen maps
+  were refreshed to include the already tracked hosted-demonstration
+  configuration that their previous version omitted.
+
+The owner also approved repairing the separate platform-recording helper after
+the completion check found browser-only code containing TypeScript syntax.
+That syntax was removed, and menu navigation now finds collapsed links by their
+registered route before opening their disclosure, rather than relying on a
+hidden accessible name or a label changed by a count badge. The repaired
+11-chapter overview completed in 118 seconds, including asserted wheel
+scrolling in both directions, without browser errors. Its formatting, lint,
+and type checks passed. Other recording clips were not rerun for this repair.
+
+### Measurement conditions and reproduction
+
+The same desktop, constrained-laptop, and phone conditions above were retained.
+The tablet profile is 768 × 1024 pixels, 1.6 Mbps, 150 ms latency, and 4× CPU
+slowdown. Each profile uses three cold-cache runs per build. CPU-heavy build and
+correctness checks were kept outside the accepted timing samples. Earlier
+development runs affected by competing work were discarded.
+
+The browser verifies that stylesheet encoded and decoded response-body sizes
+are equal: these are actual uncompressed local-HTTP measurements, not assumed
+deployment-proxy compression. The gzip size Vite prints is only a build estimate
+and is not used as the observed transfer size. The final build's estimated gzip
+shared-CSS size is 38.93 KB.
+
+### Measured results
+
+All entries below are medians of three accepted runs per build. Timings are
+rounded to milliseconds, with before → after shown explicitly.
+
+| Profile            | Sign-in ready (ms) | Authenticated Home ready (ms) | Total startup transfer (bytes) |
+| ------------------ | -----------------: | ----------------------------: | -----------------------------: |
+| Desktop            |      1,666 → 1,400 |                 1,836 → 1,569 |          1,442,694 → 1,125,391 |
+| Constrained laptop |      7,812 → 6,135 |                 9,258 → 7,611 |          1,442,403 → 1,125,100 |
+| Phone              |      7,750 → 6,120 |                 8,988 → 7,167 |          1,442,390 → 1,125,087 |
+| Tablet             |      8,080 → 6,112 |                 8,811 → 7,205 |          1,442,391 → 1,125,088 |
+
+Total startup CSS transfer, including the shared stylesheet, agency theme,
+workspace styles, and response overhead, fell from **639,352 to 322,049 bytes**.
+Startup JavaScript transfer stayed **526,429 bytes**. The roughly 317 KB saved
+therefore did not move into JavaScript or another startup request. Total startup
+transfer decreased by about **22%**; authenticated Home became usable about
+**1.6–1.8 seconds earlier** on the three slowed profiles.
+
+| Profile            | First Cases (ms) | First My account (ms) | Return Home (ms) | Repeat Cases (ms) |
+| ------------------ | ---------------: | --------------------: | ---------------: | ----------------: |
+| Desktop            |        870 → 881 |             847 → 833 |        190 → 197 |         318 → 471 |
+| Constrained laptop |    1,092 → 1,068 |             458 → 445 |        384 → 349 |         456 → 336 |
+| Phone              |    1,100 → 1,052 |         1,573 → 1,561 |    1,546 → 1,562 |         328 → 306 |
+| Tablet             |    1,048 → 1,035 |         1,846 → 1,535 |    1,512 → 1,992 |         304 → 411 |
+
+**Later navigation was not uniformly faster.** In particular, tablet return
+Home took 480 ms longer and desktop repeat Cases took 153 ms longer in these
+medians. The three-run samples include appreciable timing variation; this is
+not evidence of a universal interaction-speed gain or a statistical
+non-regression guarantee. Repeat routes remained functional and did not
+download their already evaluated workspace modules again. The reliably
+demonstrated benefit is a smaller first-load download, with improved cold
+readiness in each measured profile.
+
+Individual timing samples, transfer totals, profile conditions, and SHA-256
+hashes for both shared stylesheets are retained in
+[`WORKSPACE_STYLES_MEASUREMENTS.json`](WORKSPACE_STYLES_MEASUREMENTS.json).
+Full request logs and screenshots are local supporting evidence, not required
+to recover these results.
+
+Use `npm run test:workspace-performance` to build and repeat the measurement,
+signed-in responsive-theme checks, and navigation checks. To compare a retained
+build without rebuilding it, use the following after sourcing
+`scripts/replit_env.sh`, with external database variables removed:
+
+```sh
+QCP_BROWSER_BUILD_DIR=generated-artifacts/workspace-performance/baseline-build \
+WORKSPACE_PERF_REPORT=generated-artifacts/workspace-performance/styles-before.json \
+node --import tsx --test --test-name-pattern='measure startup' \
+  test/workspace_performance.browser.ts
+```
+
+The retained build must be created from the unchanged source before editing;
+the normal build command deliberately replaces its output. Do not run browser
+suites concurrently on the shared local test port. Optional
+`WORKSPACE_PERF_SCREENSHOTS` selects a local screenshot directory. Raw reports,
+build copies, and screenshots stay under ignored `generated-artifacts/`;
+the conclusions and per-run measurement dataset above are tracked with the
+source.
+
+Primary implementation references:
+
+- [USWDS source compilation](https://designsystem.digital.gov/documentation/getting-started/developers/phase-two-compile/)
+- [USWDS settings](https://designsystem.digital.gov/documentation/settings/)
+- [Vite CSS preprocessor options](https://vite.dev/config/shared-options#css-preprocessoroptions)
+- [Sass module loading](https://sass-lang.com/documentation/modules/meta/#load-css)
+- [Tailwind compatibility](https://tailwindcss.com/docs/compatibility#sass-less-and-stylus)
+
+These checks do not establish full WCAG conformance, performance on physical
+agency hardware, or equivalent behavior in Firefox and WebKit.

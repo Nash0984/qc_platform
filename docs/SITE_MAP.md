@@ -3464,6 +3464,1103 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
 
+## Configuration: hosted-demonstration
+
+Agency: `training-state`. Environment: `training`. 18 configured roles.
+
+### Software owner (`software_owner`)
+
+Principal kind: **human**. 48 screen entries and 73 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- My tasks: `/#/my-tasks`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Cases: `/#/cases`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Quality control**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Independent assurance: `/#/assurance`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Performance and improvement**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Policy and guidance**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- AI governance: `/#/ai-governance`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Staff source inventory: `/#/rules?tab=coverage&section=sources`
+- Policy documents: `/#/rules?tab=documents`
+- Try a rule calculation: `/#/rules?tab=try`
+- Proposed rule changes: `/#/rules?tab=changes`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My alerts: `/#/alerts?tab=inbox`
+- Alert delivery preferences: `/#/alerts?tab=prefs`
+- Alert rules: `/#/alerts?tab=rules`
+- Measure document checks: `/#/document-checks?tab=measure`
+- Income verification settings: `/#/document-checks?tab=income`
+- IRS and Social Security income checks: `/#/document-checks?tab=restricted`
+- Wage data: `/#/document-checks?tab=wage`
+- Hearings: `/#/hearings?tab=hearings`
+- Hearing notices: `/#/hearings?tab=notices`
+- Hearing deadlines: `/#/hearings?tab=settings`
+- Languages and required wording: `/#/language-access?tab=languages`
+- Plain-language review: `/#/language-access?tab=reading`
+- Interpreter requests: `/#/language-access?tab=interpreters`
+- Language access report: `/#/language-access?tab=report`
+- Prepare letters: `/#/letters?tab=send`
+- Mailed letters: `/#/letters?tab=mailed`
+- Letter templates: `/#/letters?tab=templates`
+- Contact permission: `/#/letters?tab=consent`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
+- Set up policy manual editions: `/#/manual (or /#/manual/:caseId)?tab=setup`
+- System status: `/#/ops?tab=status`
+- System health targets: `/#/ops?tab=targets`
+- System incidents: `/#/ops?tab=incidents`
+- Record a system check: `/#/ops?tab=evidence`
+- System releases: `/#/ops?tab=releases`
+- Check stored records for identifiers: `/#/ops?tab=scan`
+- Agency payment error results: `/#/payment-error-rate?tab=results`
+- Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
+- Post-QA audits: `/#/qa-audits?tab=audits`
+- How many cases to audit: `/#/qa-audits?tab=shares`
+- QA reviewer feedback: `/#/qa-audits?tab=feedback`
+- QA errors and corrections: `/#/qa-follow-up?tab=errors`
+- QA error causes: `/#/qa-follow-up?tab=causes`
+- QA error rates: `/#/qa-follow-up?tab=rates`
+- QA corrections due: `/#/qa-follow-up?tab=who`
+- Reviewer activity report: `/#/reports?tab=activity`
+- Monthly review report: `/#/reports?tab=monthly`
+- Error types for coaching: `/#/reports?tab=errors`
+- Staff workload and grades: `/#/staff?tab=work`
+- Who has system access: `/#/staff?tab=access`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- My team training progress: `/#/training?tab=team`
+- Training and error trends: `/#/training?tab=trends`
+- Error patterns and training: `/#/training?tab=patterns`
+- Add or verify training lessons: `/#/training?tab=create`
+- Extra check work list: `/#/second-look?tab=work`
+- Extra check settings and evidence: `/#/second-look?tab=settings`
+- Extra check model training: `/#/second-look?tab=training`
+- Extra check model monitoring: `/#/second-look?tab=monitoring`
+- Assurance configuration: `/#/assurance?tab=configuration`
+- Assurance rule editions: `/#/assurance?tab=rules`
+- Assurance tests and scans: `/#/assurance?tab=tests`
+- Assurance change history: `/#/assurance?tab=changes`
+- Medicaid and separate CHIP renewal review: `/#/eligibility-system?section=renewal-review`
+- Case overview: `/#/case/:caseId?tab=overview`
+- Case field investigation: `/#/case/:caseId?tab=field`
+- Case benefit computation: `/#/case/:caseId?tab=comp`
+- Case findings and household schedule: `/#/case/:caseId?tab=findings`
+- Case narrative: `/#/case/:caseId?tab=narr`
+- Case documents and income: `/#/case/:caseId?tab=docs`
+- Case record preview: `/#/case/:caseId?tab=record`
+
+### QC reviewer (`qc_reviewer`)
+
+Principal kind: **human**. 21 screen entries and 31 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- My tasks: `/#/my-tasks`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+
+**Quality control**
+
+- Post-QA audits: `/#/qa-audits`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+
+**Policy and guidance**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My alerts: `/#/alerts?tab=inbox`
+- Alert delivery preferences: `/#/alerts?tab=prefs`
+- Languages and required wording: `/#/language-access?tab=languages`
+- Plain-language review: `/#/language-access?tab=reading`
+- Interpreter requests: `/#/language-access?tab=interpreters`
+- Language access report: `/#/language-access?tab=report`
+- Prepare letters: `/#/letters?tab=send`
+- Mailed letters: `/#/letters?tab=mailed`
+- Letter templates: `/#/letters?tab=templates`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
+- Post-QA audits: `/#/qa-audits?tab=audits`
+- How many cases to audit: `/#/qa-audits?tab=shares`
+- QA reviewer feedback: `/#/qa-audits?tab=feedback`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- Extra check work list: `/#/second-look?tab=work`
+- Case overview: `/#/case/:caseId?tab=overview`
+- Case field investigation: `/#/case/:caseId?tab=field`
+- Case benefit computation: `/#/case/:caseId?tab=comp`
+- Case findings and household schedule: `/#/case/:caseId?tab=findings`
+- Case narrative: `/#/case/:caseId?tab=narr`
+- Case documents and income: `/#/case/:caseId?tab=docs`
+- Case record preview: `/#/case/:caseId?tab=record`
+
+### QC supervisor (`qc_supervisor`)
+
+Principal kind: **human**. 30 screen entries and 43 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
+- Disputes and arbitration: `/#/disputes`
+
+**Quality control**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Error results: `/#/results`
+
+**Performance and improvement**
+
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My alerts: `/#/alerts?tab=inbox`
+- Alert delivery preferences: `/#/alerts?tab=prefs`
+- Hearings: `/#/hearings?tab=hearings`
+- Hearing notices: `/#/hearings?tab=notices`
+- Hearing deadlines: `/#/hearings?tab=settings`
+- Languages and required wording: `/#/language-access?tab=languages`
+- Plain-language review: `/#/language-access?tab=reading`
+- Interpreter requests: `/#/language-access?tab=interpreters`
+- Language access report: `/#/language-access?tab=report`
+- Prepare letters: `/#/letters?tab=send`
+- Mailed letters: `/#/letters?tab=mailed`
+- Letter templates: `/#/letters?tab=templates`
+- Post-QA audits: `/#/qa-audits?tab=audits`
+- How many cases to audit: `/#/qa-audits?tab=shares`
+- QA reviewer feedback: `/#/qa-audits?tab=feedback`
+- QA errors and corrections: `/#/qa-follow-up?tab=errors`
+- QA error causes: `/#/qa-follow-up?tab=causes`
+- QA error rates: `/#/qa-follow-up?tab=rates`
+- QA corrections due: `/#/qa-follow-up?tab=who`
+- Reviewer activity report: `/#/reports?tab=activity`
+- Monthly review report: `/#/reports?tab=monthly`
+- Error types for coaching: `/#/reports?tab=errors`
+- Staff workload and grades: `/#/staff?tab=work`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- My team training progress: `/#/training?tab=team`
+- Training and error trends: `/#/training?tab=trends`
+- Add or verify training lessons: `/#/training?tab=create`
+- Extra check work list: `/#/second-look?tab=work`
+- Case overview: `/#/case/:caseId?tab=overview`
+- Case field investigation: `/#/case/:caseId?tab=field`
+- Case benefit computation: `/#/case/:caseId?tab=comp`
+- Case findings and household schedule: `/#/case/:caseId?tab=findings`
+- Case narrative: `/#/case/:caseId?tab=narr`
+- Case documents and income: `/#/case/:caseId?tab=docs`
+- Case record preview: `/#/case/:caseId?tab=record`
+
+### State QC director (`qc_director`)
+
+Principal kind: **human**. 36 screen entries and 61 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Quality control**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Performance and improvement**
+
+- Corrective actions: `/#/corrective-actions`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Policy and guidance**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- AI governance: `/#/ai-governance`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Staff source inventory: `/#/rules?tab=coverage&section=sources`
+- Policy documents: `/#/rules?tab=documents`
+- Try a rule calculation: `/#/rules?tab=try`
+- Proposed rule changes: `/#/rules?tab=changes`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My alerts: `/#/alerts?tab=inbox`
+- Alert delivery preferences: `/#/alerts?tab=prefs`
+- Measure document checks: `/#/document-checks?tab=measure`
+- Income verification settings: `/#/document-checks?tab=income`
+- IRS and Social Security income checks: `/#/document-checks?tab=restricted`
+- Wage data: `/#/document-checks?tab=wage`
+- Hearings: `/#/hearings?tab=hearings`
+- Hearing notices: `/#/hearings?tab=notices`
+- Hearing deadlines: `/#/hearings?tab=settings`
+- Languages and required wording: `/#/language-access?tab=languages`
+- Plain-language review: `/#/language-access?tab=reading`
+- Interpreter requests: `/#/language-access?tab=interpreters`
+- Language access report: `/#/language-access?tab=report`
+- Prepare letters: `/#/letters?tab=send`
+- Letter templates: `/#/letters?tab=templates`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
+- Set up policy manual editions: `/#/manual (or /#/manual/:caseId)?tab=setup`
+- System status: `/#/ops?tab=status`
+- System health targets: `/#/ops?tab=targets`
+- System incidents: `/#/ops?tab=incidents`
+- System releases: `/#/ops?tab=releases`
+- Agency payment error results: `/#/payment-error-rate?tab=results`
+- Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
+- Post-QA audits: `/#/qa-audits?tab=audits`
+- How many cases to audit: `/#/qa-audits?tab=shares`
+- QA reviewer feedback: `/#/qa-audits?tab=feedback`
+- QA errors and corrections: `/#/qa-follow-up?tab=errors`
+- QA error causes: `/#/qa-follow-up?tab=causes`
+- QA error rates: `/#/qa-follow-up?tab=rates`
+- QA corrections due: `/#/qa-follow-up?tab=who`
+- Reviewer activity report: `/#/reports?tab=activity`
+- Monthly review report: `/#/reports?tab=monthly`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- My team training progress: `/#/training?tab=team`
+- Training and error trends: `/#/training?tab=trends`
+- Error patterns and training: `/#/training?tab=patterns`
+- Add or verify training lessons: `/#/training?tab=create`
+- Extra check work list: `/#/second-look?tab=work`
+- Extra check settings and evidence: `/#/second-look?tab=settings`
+- Extra check model training: `/#/second-look?tab=training`
+- Extra check model monitoring: `/#/second-look?tab=monitoring`
+- Medicaid and separate CHIP renewal review: `/#/eligibility-system?section=renewal-review`
+- Case overview: `/#/case/:caseId?tab=overview`
+- Case field investigation: `/#/case/:caseId?tab=field`
+- Case benefit computation: `/#/case/:caseId?tab=comp`
+- Case findings and household schedule: `/#/case/:caseId?tab=findings`
+- Case narrative: `/#/case/:caseId?tab=narr`
+- Case documents and income: `/#/case/:caseId?tab=docs`
+- Case record preview: `/#/case/:caseId?tab=record`
+
+### Policy staff (`policy_staff`)
+
+Principal kind: **human**. 17 screen entries and 29 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+
+**Quality control**
+
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Performance and improvement**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Policy and guidance**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- AI governance: `/#/ai-governance`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Staff source inventory: `/#/rules?tab=coverage&section=sources`
+- Policy documents: `/#/rules?tab=documents`
+- Try a rule calculation: `/#/rules?tab=try`
+- Proposed rule changes: `/#/rules?tab=changes`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- Languages and required wording: `/#/language-access?tab=languages`
+- Plain-language review: `/#/language-access?tab=reading`
+- Interpreter requests: `/#/language-access?tab=interpreters`
+- Language access report: `/#/language-access?tab=report`
+- Prepare letters: `/#/letters?tab=send`
+- Letter templates: `/#/letters?tab=templates`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
+- Set up policy manual editions: `/#/manual (or /#/manual/:caseId)?tab=setup`
+- Agency payment error results: `/#/payment-error-rate?tab=results`
+- Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- Error patterns and training: `/#/training?tab=patterns`
+- Add or verify training lessons: `/#/training?tab=create`
+- Extra check work list: `/#/second-look?tab=work`
+- Extra check settings and evidence: `/#/second-look?tab=settings`
+- Extra check model monitoring: `/#/second-look?tab=monitoring`
+- Medicaid and separate CHIP renewal review: `/#/eligibility-system?section=renewal-review`
+
+### Trainer (`trainer`)
+
+Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- My team training progress: `/#/training?tab=team`
+- Training and error trends: `/#/training?tab=trends`
+- Add or verify training lessons: `/#/training?tab=create`
+
+### Eligibility supervisor (`iee_supervisor`)
+
+Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Performance and improvement**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- Agency payment error results: `/#/payment-error-rate?tab=results`
+- Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
+- QA errors and corrections: `/#/qa-follow-up?tab=errors`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- My team training progress: `/#/training?tab=team`
+- Error patterns and training: `/#/training?tab=patterns`
+
+### Eligibility worker (`iee_worker`)
+
+Principal kind: **human**. 14 screen entries and 13 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Performance and improvement**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- Agency payment error results: `/#/payment-error-rate?tab=results`
+- Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
+- QA errors and corrections: `/#/qa-follow-up?tab=errors`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- Error patterns and training: `/#/training?tab=patterns`
+
+### Local office lead (`county_staff`)
+
+Principal kind: **human**. 11 screen entries and 10 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
+
+- Error results: `/#/results`
+
+**Performance and improvement**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- Error patterns and training: `/#/training?tab=patterns`
+
+### Call center staff (`call_center_staff`)
+
+Principal kind: **human**. 9 screen entries and 9 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+
+### FNA reviewer (`fna_reviewer`)
+
+Principal kind: **human**. 17 screen entries and 22 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Cases: `/#/cases`
+- Case board: `/#/board`
+
+**Quality control**
+
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- Agency payment error results: `/#/payment-error-rate?tab=results`
+- Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- Extra check work list: `/#/second-look?tab=work`
+- Extra check settings and evidence: `/#/second-look?tab=settings`
+- Extra check model monitoring: `/#/second-look?tab=monitoring`
+- Medicaid and separate CHIP renewal review: `/#/eligibility-system?section=renewal-review`
+- Case overview: `/#/case/:caseId?tab=overview`
+- Case field investigation: `/#/case/:caseId?tab=field`
+- Case benefit computation: `/#/case/:caseId?tab=comp`
+- Case findings and household schedule: `/#/case/:caseId?tab=findings`
+- Case narrative: `/#/case/:caseId?tab=narr`
+- Case documents and income: `/#/case/:caseId?tab=docs`
+- Case record preview: `/#/case/:caseId?tab=record`
+
+### Agency administrator (`system_admin`)
+
+Principal kind: **human**. 19 screen entries and 28 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Casework**
+
+- Benefits mailroom: `/#/mailroom`
+
+**Policy and guidance**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- AI governance: `/#/ai-governance`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Staff source inventory: `/#/rules?tab=coverage&section=sources`
+- Policy documents: `/#/rules?tab=documents`
+- Try a rule calculation: `/#/rules?tab=try`
+- Proposed rule changes: `/#/rules?tab=changes`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My alerts: `/#/alerts?tab=inbox`
+- Alert delivery preferences: `/#/alerts?tab=prefs`
+- Alert rules: `/#/alerts?tab=rules`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
+- System status: `/#/ops?tab=status`
+- System health targets: `/#/ops?tab=targets`
+- System incidents: `/#/ops?tab=incidents`
+- Record a system check: `/#/ops?tab=evidence`
+- System releases: `/#/ops?tab=releases`
+- Check stored records for identifiers: `/#/ops?tab=scan`
+- Staff workload and grades: `/#/staff?tab=work`
+- Who has system access: `/#/staff?tab=access`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- Extra check settings and evidence: `/#/second-look?tab=settings`
+- Extra check model training: `/#/second-look?tab=training`
+- Extra check model monitoring: `/#/second-look?tab=monitoring`
+
+### Security auditor (`security_auditor`)
+
+Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- System status: `/#/ops?tab=status`
+- System health targets: `/#/ops?tab=targets`
+- System incidents: `/#/ops?tab=incidents`
+- System releases: `/#/ops?tab=releases`
+- Who has system access: `/#/staff?tab=access`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+
+### Scan center transfer (`scan_center_transfer`)
+
+Principal kind: **service**. 0 screen entries and 0 searchable nested destinations.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
+
+### Service adapter (`service_adapter`)
+
+Principal kind: **service**. 0 screen entries and 0 searchable nested destinations.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
+
+### Security manager (`security_manager`)
+
+Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- System status: `/#/ops?tab=status`
+- System health targets: `/#/ops?tab=targets`
+- System incidents: `/#/ops?tab=incidents`
+- System releases: `/#/ops?tab=releases`
+- Who has system access: `/#/staff?tab=access`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+
+### QA contractor (`qa_contractor`)
+
+Principal kind: **human**. 9 screen entries and 13 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Quality control**
+
+- Independent assurance: `/#/assurance`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+- Assurance configuration: `/#/assurance?tab=configuration`
+- Assurance rule editions: `/#/assurance?tab=rules`
+- Assurance tests and scans: `/#/assurance?tab=tests`
+- Assurance change history: `/#/assurance?tab=changes`
+
+### QA vendor (`qa_vendor`)
+
+Principal kind: **human**. 9 screen entries and 12 searchable nested destinations.
+
+**My queue**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Quality control**
+
+- Post-QA audits: `/#/qa-audits`
+
+**Policy and guidance**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat` — requires policyChat
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+**Searchable workspace sections**
+
+- Current rules: `/#/rules?tab=rules`
+- Coverage and gaps: `/#/rules?tab=coverage`
+- Try a rule calculation: `/#/rules?tab=try`
+- Error elements: `/#/rules?tab=el`
+- Nature of error codes: `/#/rules?tab=na`
+- Cause of error codes: `/#/rules?tab=ca`
+- Post-QA audits: `/#/qa-audits?tab=audits`
+- How many cases to audit: `/#/qa-audits?tab=shares`
+- QA reviewer feedback: `/#/qa-audits?tab=feedback`
+- My training: `/#/training?tab=mine`
+- Training lesson library: `/#/training?tab=library`
+- My training badges: `/#/training?tab=badges`
+
 ## Configuration: training
 
 Agency: `training-state`. Environment: `training`. 18 configured roles.

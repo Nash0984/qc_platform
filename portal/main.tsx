@@ -13,6 +13,7 @@ import {lazy, StrictMode, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import {PUBLIC_POLICY_GLOSSARY_PATH} from '../shared/public_policy_glossary.js';
 import {ErrorBoundary} from './components/app/error_boundary';
+import './uswds.scss';
 import './index.css';
 import {loadDesignSystem} from './design-systems/apply';
 

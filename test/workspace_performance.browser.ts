@@ -21,6 +21,7 @@ import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {createTestActor} from './actor_fixture.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {DESIGN_SYSTEMS} from '../shared/design_systems.js';
 
 // Approved comparison conditions, not a claim about a particular agency's hardware.
 const profiles = [
@@ -34,6 +35,7 @@ const profiles = [
     cpu: 4,
   },
   {name: 'phone', width: 390, height: 844, mbps: 1.6, latency: 150, cpu: 4},
+  {name: 'tablet', width: 768, height: 1024, mbps: 1.6, latency: 150, cpu: 4},
 ];
 
 async function configure(cdp: CDPSession, profile: (typeof profiles)[number]) {
@@ -106,6 +108,22 @@ async function resources(page: Page) {
       };
     }),
   );
+}
+
+async function screenEvidence(page: Page, name: string) {
+  assert.ok(
+    await page.evaluate<boolean>(
+      'document.documentElement.scrollWidth <= innerWidth',
+    ),
+    `${name} fits the viewport`,
+  );
+  if (process.env.WORKSPACE_PERF_SCREENSHOTS) {
+    mkdirSync(process.env.WORKSPACE_PERF_SCREENSHOTS, {recursive: true});
+    await page.screenshot({
+      path: `${process.env.WORKSPACE_PERF_SCREENSHOTS}/${name}.png`,
+      animations: 'disabled',
+    });
+  }
 }
 
 test(
@@ -201,6 +219,8 @@ test(
           await painted(publicPage);
           const signinReadyMs = performance.now() - publicStart;
           const signinResources = await resources(publicPage);
+          if (run === 1)
+            await screenEvidence(publicPage, `${profile.name}-signin`);
           await publicContext.close();
 
           const page = await context.newPage();
@@ -225,6 +245,17 @@ test(
           await painted(page);
           const startupReadyMs = performance.now() - start;
           const startupResources = await resources(page);
+          const startupStyles = startupResources.filter(r =>
+            r.path.endsWith('.css'),
+          );
+          assert.ok(startupStyles.length > 0);
+          for (const sheet of startupStyles)
+            assert.equal(
+              sheet.encodedBytes,
+              sheet.decodedBytes,
+              'Local HTTP measurements must not assume proxy compression',
+            );
+          if (run === 1) await screenEvidence(page, `${profile.name}-home`);
           assert.ok(
             !startupResources.some(r =>
               /\/(cases|case_page|accounts|audit_log|access_explanation|my_account|rules|pdf_viewer|pdf\.worker)[-.]/.test(
@@ -259,6 +290,8 @@ test(
             await painted(page);
             const readyMs = performance.now() - switchStart;
             const assets = await resources(page);
+            if (run === 1)
+              await screenEvidence(page, `${profile.name}-${action}`);
             if (action === 'cases-repeat')
               assert.ok(
                 !assets.some(r => /\.(js|mjs)$/.test(r.path)),
@@ -284,6 +317,164 @@ test(
       assert.deepEqual(errors, []);
     } finally {
       save();
+      await browser.close();
+      await env.app.close();
+      await env.db.close();
+    }
+  },
+);
+
+test(
+  'selective styles preserve signed-in controls and agency themes at phone, tablet and desktop widths',
+  {timeout: 240_000},
+  async () => {
+    for (const key of [
+      'DATABASE_URL',
+      'DATABASE_URL_DIRECT',
+      'TEST_DATABASE_URL',
+      'TEST_DATABASE_URL_DIRECT',
+    ])
+      assert.equal(process.env[key], undefined, 'Requires isolated storage');
+    const env = await apiEnv(cfg => {
+      cfg.auth.localSignIn = 'demo';
+    });
+    const scenario = await createCaseEligibilityScenario(env);
+    cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+      recursive: true,
+    });
+    const browser = await chromium.launch(pdfBrowserOptions());
+    try {
+      await env.app.listen({
+        port: Number(new URL(BASE_URL).port),
+        host: '127.0.0.1',
+      });
+      const actor = await createTestActor(env, {
+        name: 'Styles Test Supervisor',
+        roles: ['qc_supervisor'],
+        mustChange: false,
+      });
+      const admin = await createTestActor(env, {
+        name: 'Styles Test Administrator',
+        roles: ['system_admin'],
+        mustChange: false,
+      });
+      // The supervisor can read the unassigned pool through normal permissions.
+      await env.db.query('UPDATE cases SET reviewer_id=NULL WHERE id=$1', [
+        scenario.caseIds[0],
+      ]);
+      const page = await (await browser.newContext()).newPage();
+      const adminPage = await (await browser.newContext()).newPage();
+      const errors: string[] = [];
+      for (const screen of [page, adminPage]) {
+        screen.on('pageerror', error => errors.push(error.message));
+        screen.on('response', response => {
+          if (response.status() >= 400)
+            errors.push(
+              `${response.status()} ${new URL(response.url()).pathname}`,
+            );
+        });
+      }
+      await signIn(page, actor.email, actor.password!);
+      await signIn(adminPage, admin.email, admin.password!);
+      for (const {id} of DESIGN_SYSTEMS) {
+        await adminPage.setViewportSize({width: 1365, height: 900});
+        await adminPage.goto(`${BASE_URL}/#/configuration`);
+        const design = adminPage.getByLabel('Agency design system');
+        await design.waitFor();
+        if ((await design.inputValue()) !== id) {
+          await design.selectOption(id);
+          await adminPage
+            .getByRole('button', {name: 'Save for this agency'})
+            .click();
+          await adminPage.getByText('Design saved for this agency.').waitFor();
+        }
+        for (const width of [390, 768, 1365]) {
+          await page.setViewportSize({width, height: 900});
+          await page.goto(`${BASE_URL}/#/`);
+          await page.reload();
+          // Theme application precedes React mounting; wait for the live shell.
+          await page
+            .getByRole('heading', {name: 'Home', exact: true})
+            .waitFor();
+          await page.locator(`html[data-design-system="${id}"]`).waitFor();
+          for (const [path, heading] of [
+            ['/', 'Home'],
+            ['/cases', 'Cases'],
+            ['/account', 'My account'],
+            [`/case/${scenario.caseIds[0]}?tab=comp`, null],
+          ] as const) {
+            await page.goto(`${BASE_URL}/#${path}`);
+            if (heading)
+              await page
+                .getByRole('heading', {name: heading, exact: true})
+                .waitFor({timeout: 10_000})
+                .catch(async error => {
+                  console.error('Screen failure', {
+                    path,
+                    width,
+                    theme: id,
+                    errors,
+                    body: await page.locator('body').innerText(),
+                  });
+                  throw error;
+                });
+            if (path === '/') {
+              const finder = page.getByRole('button', {
+                name: 'Find a page, section or case',
+              });
+              await finder.focus();
+              assert.ok(
+                await page.evaluate<boolean>(`(() => {
+                  const s = getComputedStyle(document.activeElement);
+                  return s.outlineStyle !== 'none' || s.boxShadow !== 'none';
+                })()`),
+                'Keyboard focus remains visible',
+              );
+              await page.keyboard.press('Enter');
+              await page
+                .getByRole('combobox', {
+                  name: 'Find a page, section or case',
+                })
+                .fill('Cases');
+              await page.keyboard.press('Escape');
+            } else if (path === '/cases') {
+              const search = page.getByRole('textbox', {name: 'Find a case'});
+              await search.fill('styles');
+              assert.equal(await search.inputValue(), 'styles');
+              await search.clear();
+            } else if (path.startsWith('/case/')) {
+              await page
+                .getByRole('tab', {name: 'Computation', exact: true})
+                .waitFor();
+              await page
+                .getByRole('tab', {name: 'Field investigation', exact: true})
+                .click();
+              await page.waitForURL(url => url.hash.endsWith('?tab=field'));
+            }
+            await painted(page);
+            await screenEvidence(
+              page,
+              `${id}-${width}-${path.split('/')[1] || 'home'}`,
+            );
+          }
+          await adminPage.setViewportSize({width, height: 900});
+          await adminPage.goto(`${BASE_URL}/#/manual`);
+          await adminPage
+            .getByRole('heading', {name: 'Living policy manual', exact: true})
+            .waitFor();
+          await adminPage.locator('.pc-chat').waitFor();
+          await screenEvidence(adminPage, `${id}-${width}-manual`);
+          await adminPage.goto(`${BASE_URL}/#/configuration`);
+          await adminPage.getByLabel('Agency design system').waitFor();
+          assert.equal(
+            await adminPage.getByLabel('Agency design system').inputValue(),
+            id,
+          );
+          await screenEvidence(adminPage, `${id}-${width}-configuration`);
+        }
+      }
+      assert.deepEqual(errors, []);
+    } finally {
       await browser.close();
       await env.app.close();
       await env.db.close();

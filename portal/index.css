@@ -2,18 +2,17 @@
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
  * SPDX-License-Identifier: LicenseRef-Proprietary
  *
- * @file The web app's global styles: the USWDS stylesheet and Tailwind in one cascade order, Tailwind's color, size and motion names, and the color tokens every screen uses: raw USWDS values, their meanings, and fixed workspace chrome colors, here as the QC Standard first-paint values (docs/DESIGN_TOKENS.md, docs/CONVENTIONS.md). Tailwind's default color palette is off.
+ * @file The web app's Tailwind styles and shared theme tokens, layered with separately compiled USWDS: color, size and motion names, raw USWDS values, their meanings, and workspace chrome colors, with QC Standard first-paint values (docs/DESIGN_TOKENS.md, docs/CONVENTIONS.md). Tailwind's default color palette is off.
  * @module index
  * @remarks
  * Data handled: none.
  * Access: none - styles only.
  */
-/* Tailwind's own parts, imported one by one so USWDS can share the base layer with Tailwind's reset. Inside one
-   layer the more specific rule wins, so .usa-alert keeps its border over the reset's "* { border: 0 }", as it did
-   when main.tsx loaded uswds.min.css before this file. Utility classes sit in a later layer and win over both. */
+/* USWDS is compiled separately by uswds.scss; Tailwind never preprocesses Sass. Inside the base
+   layer the more specific rule wins, so .usa-alert keeps its border over the reset's "* { border: 0 }".
+   Utility classes sit in a later layer and win over both. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
-@import '@uswds/uswds/css/uswds.min.css' layer(base);
 @import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import './uswds_bridge.css' layer(components);

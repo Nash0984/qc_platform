@@ -103,7 +103,7 @@
     "rules:workbooks": "python3 -I tools/dev/extract_inventory_workbooks.py",
     "rules:workbooks:check": "python3 -I tools/dev/extract_inventory_workbooks.py --check",
     "release:manifest": "tsx scripts/release_manifest.ts",
-    "manual:links": "tsx tools/list_manual_links.ts",
+    "manual:links": "tsx tools/dev/list_manual_links.ts",
     "design:login-plate": "python3 -I design/make.py --font node_modules/@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff --out portal/public/login-plate.png",
     "ml:build-public": "python3 -I ml_pipeline/build_public_qc.py",
     "ml:test": "python3 -I -m pytest -p no:cacheprovider ml_pipeline/test_guard.py",

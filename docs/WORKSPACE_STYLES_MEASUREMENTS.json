@@ -1,0 +1,330 @@
+{
+  "measuredAt": "2026-12-03",
+  "browser": "Chromium 155.0.8059.79",
+  "baselineCommit": "1b29c014",
+  "transport": "Real local HTTP; production builds; no response interception; CSS encoded bytes equal decoded bytes",
+  "readiness": "Working control and two animation frames, not Lighthouse TTI or field INP",
+  "cache": "HTTP cache disabled; repeat switches reuse evaluated JavaScript modules",
+  "unexpectedErrors": [],
+  "profiles": {
+    "desktop": {
+      "width": 1365,
+      "height": 900,
+      "mbps": 10,
+      "latencyMs": 40,
+      "cpuSlowdown": 1
+    },
+    "constrained-laptop": {
+      "width": 1365,
+      "height": 900,
+      "mbps": 1.6,
+      "latencyMs": 150,
+      "cpuSlowdown": 4
+    },
+    "phone": {
+      "width": 390,
+      "height": 844,
+      "mbps": 1.6,
+      "latencyMs": 150,
+      "cpuSlowdown": 4
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024,
+      "mbps": 1.6,
+      "latencyMs": 150,
+      "cpuSlowdown": 4
+    }
+  },
+  "sampleColumns": [
+    "profile",
+    "run",
+    "signinReadyMs",
+    "homeReadyMs",
+    "casesFirstReadyMs",
+    "accountFirstReadyMs",
+    "homeReturnReadyMs",
+    "casesRepeatReadyMs",
+    "totalStartupTransferBytes"
+  ],
+  "before": {
+    "sharedCssBodyBytes": 631436,
+    "sharedCssSha256": "a82970fddb0360bec4eec3eba7f8bda3d2b45d28d55af866fbb504b7b12b1515",
+    "startupCssTransferBytes": 639352,
+    "startupJsTransferBytes": 526429,
+    "samples": [
+      [
+        "desktop",
+        1,
+        1711.043,
+        1835.556,
+        870.154,
+        827.95,
+        215.983,
+        175.117,
+        1442694
+      ],
+      [
+        "desktop",
+        2,
+        1653.587,
+        1881.502,
+        881.598,
+        846.718,
+        189.522,
+        318.13,
+        1442694
+      ],
+      [
+        "desktop",
+        3,
+        1666.432,
+        1809.115,
+        860.832,
+        846.937,
+        186.016,
+        411.244,
+        1442694
+      ],
+      [
+        "constrained-laptop",
+        1,
+        7723.172,
+        9258.4,
+        1092.148,
+        455.611,
+        383.666,
+        264.33,
+        1442403
+      ],
+      [
+        "constrained-laptop",
+        2,
+        7811.617,
+        13784.353,
+        1727.249,
+        745.539,
+        629.584,
+        1234.812,
+        1442403
+      ],
+      [
+        "constrained-laptop",
+        3,
+        7936.112,
+        8967.098,
+        1091.806,
+        458.042,
+        360.284,
+        456.413,
+        1442403
+      ],
+      [
+        "phone",
+        1,
+        7724.398,
+        8987.639,
+        1100.382,
+        1627.339,
+        1553.595,
+        296.825,
+        1442390
+      ],
+      [
+        "phone",
+        2,
+        8221.404,
+        8790.548,
+        1079.612,
+        1573.385,
+        1545.586,
+        328.067,
+        1442390
+      ],
+      [
+        "phone",
+        3,
+        7750.394,
+        9553.49,
+        1213.389,
+        1545.303,
+        1511.713,
+        345.819,
+        1442390
+      ],
+      [
+        "tablet",
+        1,
+        8155.821,
+        8811.197,
+        1047.633,
+        1511.046,
+        1510.036,
+        304.051,
+        1442391
+      ],
+      [
+        "tablet",
+        2,
+        8079.579,
+        8919.598,
+        1058.841,
+        2049.91,
+        1511.69,
+        279.319,
+        1442391
+      ],
+      [
+        "tablet",
+        3,
+        7812.384,
+        8747.685,
+        1039.367,
+        1845.537,
+        1545.956,
+        365.269,
+        1442391
+      ]
+    ]
+  },
+  "after": {
+    "sharedCssBodyBytes": 314133,
+    "sharedCssSha256": "2ecbc2b38085857e20627375b8bf686a24bec3b0990808da5d06a42a46ddc76f",
+    "startupCssTransferBytes": 322049,
+    "startupJsTransferBytes": 526429,
+    "samples": [
+      [
+        "desktop",
+        1,
+        1393.676,
+        1574.268,
+        880.979,
+        832.532,
+        174.563,
+        213.183,
+        1125391
+      ],
+      [
+        "desktop",
+        2,
+        1399.959,
+        1568.766,
+        926.557,
+        829.799,
+        210.913,
+        474.515,
+        1125391
+      ],
+      [
+        "desktop",
+        3,
+        1416.282,
+        1565.152,
+        868.739,
+        846.321,
+        197.058,
+        470.711,
+        1125089
+      ],
+      [
+        "constrained-laptop",
+        1,
+        6106.294,
+        7170.219,
+        1038.744,
+        440.65,
+        335.52,
+        336.453,
+        1125100
+      ],
+      [
+        "constrained-laptop",
+        2,
+        6409.481,
+        7611.053,
+        1115.111,
+        454.892,
+        348.511,
+        245.254,
+        1125100
+      ],
+      [
+        "constrained-laptop",
+        3,
+        6134.663,
+        7810.688,
+        1068.346,
+        445.038,
+        373.116,
+        434.949,
+        1125100
+      ],
+      [
+        "phone",
+        1,
+        6118.727,
+        7233.033,
+        1089.161,
+        1860.964,
+        1547.647,
+        306.041,
+        1125087
+      ],
+      [
+        "phone",
+        2,
+        6120.467,
+        7166.736,
+        1010.317,
+        1561.3,
+        1695.321,
+        385.216,
+        1125087
+      ],
+      [
+        "phone",
+        3,
+        6209.738,
+        7137.892,
+        1052.463,
+        1527.737,
+        1561.909,
+        295.104,
+        1125087
+      ],
+      [
+        "tablet",
+        1,
+        6100.935,
+        7204.816,
+        1035.273,
+        1534.809,
+        1991.575,
+        452.782,
+        1125088
+      ],
+      [
+        "tablet",
+        2,
+        6123.396,
+        7638.886,
+        1110.958,
+        1564.825,
+        2008.723,
+        411.08,
+        1125088
+      ],
+      [
+        "tablet",
+        3,
+        6111.742,
+        7128.4,
+        1034.532,
+        1528.088,
+        1712.776,
+        261.145,
+        1125088
+      ]
+    ]
+  }
+}

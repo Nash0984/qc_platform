@@ -1,0 +1,32 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * @file Compiles the portal's USWDS foundations and complete component packages into the base layer.
+ * @module uswds
+ * @see https://designsystem.digital.gov/documentation/getting-started/developers/phase-two-compile/
+ * @remarks Data handled: none. Access: build-time styles only.
+ */
+@use 'sass:meta';
+@use 'uswds-core' with (
+  $theme-font-path: './node_modules/@uswds/uswds/dist/fonts',
+  $theme-image-path: './node_modules/@uswds/uswds/dist/img',
+  // These utility families are used by shared forms, tables and prose screens.
+  $output-these-utilities: (
+      'margin',
+      'margin-vertical',
+      'color',
+      'font-weight',
+      'max-width',
+    )
+);
+
+// Match index.css before registering the first layer, regardless of import order.
+@layer theme, base, components, utilities;
+@layer base {
+  // A single module graph emits shared dependencies only once.
+  @include meta.load-css('uswds-components');
+}
+
+// Tailwind supplies other layout utilities. Do not purge selectors: complete
+// packages retain responsive, print and forced-color rules.
