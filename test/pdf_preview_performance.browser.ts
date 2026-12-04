@@ -17,7 +17,10 @@ import {createTestActor} from './actor_fixture.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {LetterService} from '../server/domain/letters.js';
-import {closePdfBrowser, pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {
+  closePdfBrowser,
+  pdfBrowserOptions,
+} from '../server/domain/letters_pdf.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 
 const profiles = [
@@ -91,8 +94,30 @@ async function twoFrames(page: Page) {
   );
 }
 
+function pdfWorkerUrls(page: Page) {
+  return page
+    .workers()
+    .map(worker => worker.url())
+    .filter(url => /pdf\.worker.*\.mjs(?:[?#]|$)/i.test(url));
+}
+
+async function waitForPdfWorkerCount(page: Page, count: number) {
+  const deadline = Date.now() + 10_000;
+  let urls = pdfWorkerUrls(page);
+  while (urls.length !== count && Date.now() < deadline) {
+    await page.waitForTimeout(25);
+    urls = pdfWorkerUrls(page);
+  }
+  assert.equal(
+    urls.length,
+    count,
+    `Expected ${count} active PDF workers; found ${urls.length}: ${urls.join(', ')}`,
+  );
+  return urls;
+}
+
 test(
-  'measure authenticated first PDF preview on approved browser profiles',
+  'measure authenticated PDF readiness and repeat-preview asset reuse',
   {timeout: 900_000},
   async () => {
     for (const key of [
@@ -110,7 +135,7 @@ test(
     const env = await apiEnv(cfg => {
       cfg.auth.localSignIn = 'demo';
     });
-    const scenario = await createCaseEligibilityScenario(env, {caseCount: 1});
+    const scenario = await createCaseEligibilityScenario(env, {caseCount: 2});
     const actor = await createTestActor(env, {
       email: 'pdf-preview-performance@example.test',
       name: 'PDF Preview Performance Reviewer',
@@ -124,12 +149,13 @@ test(
       2,
       new Date(),
     );
-    await env.svc.assign(
-      supervisor,
-      scenario.caseIds[0],
-      actor.id,
-      'Assign the isolated PDF preview fixture.',
-    );
+    for (const caseId of scenario.caseIds)
+      await env.svc.assign(
+        supervisor,
+        caseId,
+        actor.id,
+        'Assign the isolated PDF preview fixture.',
+      );
 
     const language = new LanguageAccessService(env.db, env.cfg, env.audit);
     const letters = new LetterService(
@@ -165,11 +191,12 @@ test(
     });
     await letters.approveTemplate(supervisor, template.id);
     const prepared = await letters.generate(actor.principal, {
-      items: [
-        {caseId: scenario.caseIds[0], kind: 'verification_request'},
-      ],
+      items: scenario.caseIds.map(caseId => ({
+        caseId,
+        kind: 'verification_request' as const,
+      })),
     });
-    assert.equal(prepared.letterIds.length, 1);
+    assert.equal(prepared.letterIds.length, 2);
     await letters.createBatch(actor.principal, prepared.letterIds);
 
     cpSync(process.env.QCP_BROWSER_BUILD_DIR, WEB_ROOT, {recursive: true});
@@ -179,7 +206,9 @@ test(
       'generated-artifacts/pdf-preview-performance/current.json';
     const selectedProfiles =
       process.env.PDF_PREVIEW_PERF_PROFILES?.split(',') ??
-      profiles.filter(profile => profile.mbps < 10).map(profile => profile.name);
+      profiles
+        .filter(profile => profile.mbps < 10)
+        .map(profile => profile.name);
     assert.ok(
       selectedProfiles.length &&
         selectedProfiles.every(name => profiles.some(p => p.name === name)),
@@ -196,7 +225,8 @@ test(
             browser: browser.version(),
             build: process.env.QCP_BROWSER_BUILD_DIR,
             transport: 'Real local HTTP, no response interception',
-            cache: 'HTTP cache disabled for every preview run',
+            cache:
+              'Disabled for first-open profiles; enabled for sequential-preview verification',
             readiness:
               'Visible PDF canvas and readable text layer, followed by two animation frames',
             profiles,
@@ -236,7 +266,9 @@ test(
           });
           await configure(await context.newCDPSession(page), profile);
           await page.goto(`${BASE_URL}/#/letters`);
-          await page.getByRole('heading', {name: 'Letters', exact: true}).waitFor();
+          await page
+            .getByRole('heading', {name: 'Letters', exact: true})
+            .waitFor();
           await page.getByRole('tab', {name: 'Mailed letters'}).click();
           const preview = page.getByRole('button', {
             name: /View the request for documents for case 990001 \(PDF\)/i,
@@ -308,7 +340,9 @@ test(
               /\.(js|mjs)$/.test(resource.path) &&
               resource.encodedBytes > 100_000,
           );
-          assert.ok(viewerResources.some(resource => resource.path.endsWith('.js')));
+          assert.ok(
+            viewerResources.some(resource => resource.path.endsWith('.js')),
+          );
           assert.ok(
             viewerResources.some(resource => resource.path.endsWith('.mjs')),
           );
@@ -330,6 +364,196 @@ test(
           console.log(`Measured ${profile.name} PDF preview run ${run}`);
         }
       }
+
+      const repeatPage = await context.newPage();
+      const repeatErrors: string[] = [];
+      const networkResponses: {
+        phase: 'first' | 'second' | 'idle';
+        path: string;
+        status: number;
+        encodedBytes: number;
+        fromDiskCache: boolean;
+        fromServiceWorker: boolean;
+      }[] = [];
+      let previewPhase: 'first' | 'second' | 'idle' = 'idle';
+      const repeatCdp = await context.newCDPSession(repeatPage);
+      await repeatCdp.send('Network.enable');
+      repeatCdp.on('Network.responseReceived', event => {
+        const response = event.response;
+        const path = new URL(response.url).pathname;
+        if (!/\.(js|mjs)$/.test(path) || response.encodedDataLength < 100_000)
+          return;
+        networkResponses.push({
+          phase: previewPhase,
+          path,
+          status: response.status,
+          encodedBytes: response.encodedDataLength,
+          fromDiskCache: response.fromDiskCache ?? false,
+          fromServiceWorker: response.fromServiceWorker ?? false,
+        });
+      });
+      repeatPage.on('pageerror', error => repeatErrors.push(error.message));
+      repeatPage.on('console', message => {
+        if (message.type() === 'error') repeatErrors.push(message.text());
+      });
+      repeatPage.on('response', response => {
+        if (response.status() >= 400)
+          repeatErrors.push(
+            `${response.status()} ${new URL(response.url()).pathname}`,
+          );
+      });
+      await repeatPage.goto(`${BASE_URL}/#/letters`);
+      await repeatPage
+        .getByRole('heading', {name: 'Letters', exact: true})
+        .waitFor();
+      await repeatPage.getByRole('tab', {name: 'Mailed letters'}).click();
+      const firstLetter = repeatPage.getByRole('button', {
+        name: /^View the request for documents for case 990001 \(PDF\)$/i,
+      });
+      const secondLetter = repeatPage.getByRole('button', {
+        name: /^View the request for documents for case 990002 \(PDF\)$/i,
+      });
+      await firstLetter.waitFor();
+      await secondLetter.waitFor();
+
+      const openAndVerify = async (
+        button: typeof firstLetter,
+        reviewNo: string,
+        household: string,
+      ) => {
+        await button.click();
+        await repeatPage
+          .getByRole('heading', {
+            name: `Request for documents for case ${reviewNo}`,
+            exact: true,
+          })
+          .waitFor();
+        await repeatPage.locator('.react-pdf__Page__canvas').waitFor({
+          state: 'visible',
+        });
+        const textLayer = repeatPage.locator('.react-pdf__Page__textContent');
+        await textLayer.waitFor({state: 'visible'});
+        assert.match(await textLayer.innerText(), new RegExp(household));
+        const toolbar = repeatPage.getByRole('toolbar');
+        for (const name of [
+          'Go to the previous page',
+          'Go to the next page',
+          'Make it smaller',
+          'Make it larger',
+          'Download the PDF',
+          'Print the PDF',
+        ])
+          await toolbar.getByRole('button', {name}).waitFor();
+        for (const name of ['Download the PDF', 'Print the PDF'])
+          assert.equal(
+            await toolbar.getByRole('button', {name}).isEnabled(),
+            true,
+          );
+        await repeatPage.getByText('Page 1 of 1', {exact: true}).waitFor();
+        await twoFrames(repeatPage);
+        await repeatPage.waitForLoadState('networkidle');
+        return repeatPage.evaluate(() =>
+          performance
+            .getEntriesByType('resource')
+            .map(entry => {
+              const resource = entry as PerformanceResourceTiming;
+              return {
+                path: new URL(resource.name).pathname,
+                transferBytes: resource.transferSize,
+                encodedBytes: resource.encodedBodySize,
+                decodedBytes: resource.decodedBodySize,
+              };
+            })
+            .filter(
+              resource =>
+                /\.(js|mjs)$/.test(resource.path) &&
+                resource.encodedBytes > 100_000,
+            ),
+        );
+      };
+
+      await repeatPage.evaluate(() => performance.clearResourceTimings());
+      previewPhase = 'first';
+      const firstAssets = await openAndVerify(
+        firstLetter,
+        '990001',
+        'Test household 1',
+      );
+      assert.ok(firstAssets.some(resource => resource.path.endsWith('.js')));
+      assert.ok(firstAssets.some(resource => resource.path.endsWith('.mjs')));
+      const firstWorkerUrls = await waitForPdfWorkerCount(repeatPage, 1);
+
+      await repeatPage.keyboard.press('Escape');
+      await repeatPage
+        .getByRole('heading', {
+          name: 'Request for documents for case 990001',
+          exact: true,
+        })
+        .waitFor({state: 'hidden'});
+      await waitForPdfWorkerCount(repeatPage, 0);
+
+      await repeatPage.evaluate(() => performance.clearResourceTimings());
+      previewPhase = 'second';
+      const secondAssets = await openAndVerify(
+        secondLetter,
+        '990002',
+        'Test household 2',
+      );
+      const secondWorkerUrls = await waitForPdfWorkerCount(repeatPage, 1);
+      const assetReuse = firstAssets.map(asset => {
+        const repeat = secondAssets.find(item => item.path === asset.path);
+        const repeatResponse = networkResponses.find(
+          response =>
+            response.phase === 'second' && response.path === asset.path,
+        );
+        return {
+          path: asset.path,
+          firstTransferBytes: asset.transferBytes,
+          secondTransferBytes: repeat?.transferBytes ?? 0,
+          secondResourceTiming: repeat ? 'observed' : 'not observed',
+          secondNetworkResponse: repeatResponse ?? null,
+        };
+      });
+      for (const asset of assetReuse)
+        assert.equal(
+          asset.secondTransferBytes,
+          0,
+          `${asset.path} transferred again on the second preview`,
+        );
+
+      await repeatPage.keyboard.press('Escape');
+      await repeatPage
+        .getByRole('heading', {
+          name: 'Request for documents for case 990002',
+          exact: true,
+        })
+        .waitFor({state: 'hidden'});
+      await waitForPdfWorkerCount(repeatPage, 0);
+      assert.deepEqual(repeatErrors, []);
+      samples.push({
+        repeatPreview: {
+          profile: 'desktop-cache-enabled',
+          authenticatedSession: true,
+          firstPreview: {
+            reviewNo: '990001',
+            viewerAssets: firstAssets,
+            activePdfWorkers: firstWorkerUrls,
+          },
+          secondPreview: {
+            reviewNo: '990002',
+            viewerAssets: secondAssets,
+            activePdfWorkers: secondWorkerUrls,
+          },
+          assetReuse,
+          networkResponses,
+          activePdfWorkersAfterEachClose: 0,
+          errors: repeatErrors,
+        },
+      });
+      save();
+      await repeatCdp.detach();
+      await repeatPage.close();
+
       await context.close();
       assert.deepEqual(errors, []);
     } finally {
