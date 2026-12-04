@@ -342,7 +342,7 @@ test(
       );
       // A collapsed group's links exist but are absent from the accessibility tree.
       // The route also stays stable when an unread/work-count badge changes its name.
-      const link = nav.locator(`a[href="#/${key}"]`).first();
+      const link = nav.locator(`a[href="#/${destination.key}"]`).first();
       if (!(await link.isVisible())) {
         const disclosure = link
           .locator('xpath=ancestor::section[1]')

@@ -23,6 +23,11 @@ import {createTestActor} from './actor_fixture.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {DESIGN_SYSTEMS} from '../shared/design_systems.js';
 
+import {
+  evaluateWorkspacePerformance,
+  type WorkspaceSample,
+} from './workspace_performance_budget.js';
+
 // Approved comparison conditions, not a claim about a particular agency's hardware.
 const profiles = [
   {name: 'desktop', width: 1365, height: 900, mbps: 10, latency: 40, cpu: 1},
@@ -150,8 +155,11 @@ test(
     const output =
       process.env.WORKSPACE_PERF_REPORT ??
       'generated-artifacts/workspace-performance/current.json';
-    const samples: object[] = [];
+    const samples: WorkspaceSample[] = [];
     const errors: string[] = [];
+    let status = 'running';
+    let budgetResults:
+      ReturnType<typeof evaluateWorkspacePerformance> | undefined;
     const selectedProfiles =
       process.env.WORKSPACE_PERF_PROFILES?.split(',') ??
       profiles.map(profile => profile.name);
@@ -176,8 +184,11 @@ test(
             metric:
               'Custom task readiness through a working control and two animation frames; not Lighthouse TTI or field INP',
             profiles,
+            selectedProfiles,
+            status,
             samples,
             errors,
+            budgetResults,
           },
           null,
           2,
@@ -205,6 +216,10 @@ test(
           const publicContext = await browser.newContext({viewport: profile});
           const publicPage = await publicContext.newPage();
           publicPage.on('pageerror', e => errors.push(e.message));
+          publicPage.on('response', r => {
+            if (r.status() >= 400)
+              errors.push(`${r.status()} ${new URL(r.url()).pathname}`);
+          });
           await configure(
             await publicContext.newCDPSession(publicPage),
             profile,
@@ -256,21 +271,13 @@ test(
               'Local HTTP measurements must not assume proxy compression',
             );
           if (run === 1) await screenEvidence(page, `${profile.name}-home`);
-          assert.ok(
-            !startupResources.some(r =>
-              /\/(cases|case_page|accounts|audit_log|access_explanation|my_account|rules|pdf_viewer|pdf\.worker)[-.]/.test(
-                r.path,
-              ),
-            ),
-            'startup must not fetch unopened workspaces or the PDF viewer',
-          );
-          const switches: object[] = [];
+          const switches: WorkspaceSample['switches'] = [];
           for (const [path, heading, action] of [
             ['/cases', 'Cases', 'cases-first'],
             ['/account', 'My account', 'account-first'],
             ['/', 'Home', 'home-return'],
             ['/cases', 'Cases', 'cases-repeat'],
-          ]) {
+          ] as const) {
             await page.evaluate(() => performance.clearResourceTimings());
             const switchStart = performance.now();
             if (!(await page.locator(`a[href="#${path}"]:visible`).count()))
@@ -292,11 +299,6 @@ test(
             const assets = await resources(page);
             if (run === 1)
               await screenEvidence(page, `${profile.name}-${action}`);
-            if (action === 'cases-repeat')
-              assert.ok(
-                !assets.some(r => /\.(js|mjs)$/.test(r.path)),
-                'repeat switches reuse the loaded workspace code',
-              );
             switches.push({action, readyMs, resources: assets});
           }
           samples.push({
@@ -314,7 +316,20 @@ test(
         }
         await context.close();
       }
+      budgetResults = evaluateWorkspacePerformance(samples, selectedProfiles);
+      for (const warning of budgetResults.warnings)
+        console.warn(`READINESS WARNING: ${warning}`);
+      assert.deepEqual(
+        budgetResults.failures,
+        [],
+        'Workspace download budgets',
+      );
       assert.deepEqual(errors, []);
+      status = 'passed';
+    } catch (error) {
+      status = 'failed';
+      errors.push(error instanceof Error ? error.message : String(error));
+      throw error;
     } finally {
       save();
       await browser.close();
