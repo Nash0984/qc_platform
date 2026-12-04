@@ -16,7 +16,6 @@ import {DomainError} from './errors.js';
 import {
   type AdvisoryImpactResult,
   type ImpactOutcomeRow,
-  type ImpactProtocolForAnalysis,
 } from './advisory_impact_evaluation.js';
 import type {ModelMonitoringService} from './model_monitoring.js';
 import {Policy, type Principal} from '../policy/permissions.js';
@@ -74,7 +73,10 @@ const studyProtocolSchema = z
         z
           .object({
             dimension: z.enum(['household_size', 'geography']),
-            allowedValues: z.array(z.string().trim().min(1).max(80)).min(2).max(20),
+            allowedValues: z
+              .array(z.string().trim().min(1).max(80))
+              .min(2)
+              .max(20),
             minimumCases: z.number().int().min(1).max(1_000_000),
             lawfulBasisReference: referenceCode,
           })
@@ -108,7 +110,8 @@ const studyProtocolSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['power', 'minimumDetectableReduction'],
-        message: 'Minimum detectable reduction must be below the baseline error rate',
+        message:
+          'Minimum detectable reduction must be below the baseline error rate',
       });
     for (const [index, plan] of v.subgroupPlans.entries()) {
       if (new Set(plan.allowedValues).size !== plan.allowedValues.length)
@@ -133,7 +136,10 @@ const impactRowSchema = z
     processingDelayDays: z.number().min(0).max(100_000).nullable(),
     burdenValue: z.number().min(0).max(1_000_000).nullable(),
     requiredAssistanceAvailable: z.boolean(),
-    subgroupValues: z.record(z.string().min(1).max(80), z.string().min(1).max(80)),
+    subgroupValues: z.record(
+      z.string().min(1).max(80),
+      z.string().min(1).max(80),
+    ),
   })
   .strict();
 const rowsSchema = z.array(impactRowSchema).min(1).max(100_000);
@@ -155,7 +161,7 @@ const allocationSchema = z
 const allocationsSchema = z.array(allocationSchema).min(1).max(100_000);
 
 type StudyProtocol = z.infer<typeof studyProtocolSchema>;
-type StudyRow = {
+interface StudyRow {
   id: string;
   agency_id: string;
   protocol: StudyProtocol | string;
@@ -168,8 +174,8 @@ type StudyRow = {
   created_at: Date | string;
   submitted_at: Date | string | null;
   decided_at: Date | string | null;
-};
-type AttestationRow = {
+}
+interface AttestationRow {
   id: string;
   study_id: string;
   agency_id: string;
@@ -179,8 +185,8 @@ type AttestationRow = {
   blinded_closed_qc: boolean;
   attested_by: string;
   attested_at: Date | string;
-};
-type AssignmentAttestationRow = {
+}
+interface AssignmentAttestationRow {
   id: string;
   study_id: string;
   agency_id: string;
@@ -190,7 +196,7 @@ type AssignmentAttestationRow = {
   randomization_verified: boolean;
   attested_by: string;
   attested_at: Date | string;
-};
+}
 
 const parsedJson = <T>(value: T | string): T =>
   typeof value === 'string' ? (JSON.parse(value) as T) : value;
@@ -212,7 +218,9 @@ function canonicalRows(rows: readonly ImpactOutcomeRow[]): string {
         burdenValue: r.burdenValue,
         requiredAssistanceAvailable: r.requiredAssistanceAvailable,
         subgroupValues: Object.fromEntries(
-          Object.entries(r.subgroupValues).sort(([a], [b]) => a.localeCompare(b)),
+          Object.entries(r.subgroupValues).sort(([a], [b]) =>
+            a.localeCompare(b),
+          ),
         ),
       })),
   );
@@ -227,7 +235,11 @@ function impactOutcomeDigest(
 ): string {
   const normalized = [...rows]
     .sort((a, b) => a.caseKey.localeCompare(b.caseKey))
-    .map(r => ({caseKey: r.caseKey, caseMonth: r.caseMonth, qcError: r.qcError}));
+    .map(r => ({
+      caseKey: r.caseKey,
+      caseMonth: r.caseMonth,
+      qcError: r.qcError,
+    }));
   return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
 }
 
@@ -308,14 +320,15 @@ export class AdvisoryImpactService {
       outcome: 'deny',
       detail: {reason: why},
     });
-    throw new DomainError(step ? 'step_up_required' : 'forbidden', why, step ? 401 : 403);
+    throw new DomainError(
+      step ? 'step_up_required' : 'forbidden',
+      why,
+      step ? 401 : 403,
+    );
   }
 
   private async mustConfigure(p: Principal, action: string): Promise<void> {
-    if (
-      p.kind !== 'human' ||
-      !this.policy.has(p, 'second_look:configure')
-    )
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure'))
       await this.deny(
         p,
         action,
@@ -526,7 +539,11 @@ export class AdvisoryImpactService {
       [id, this.cfg.agencyId, status, p.id, reference, note, 'submitted'],
     );
     if (!updated.affectedRows)
-      throw new DomainError('wrong_state', 'This protocol was already decided', 409);
+      throw new DomainError(
+        'wrong_state',
+        'This protocol was already decided',
+        409,
+      );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
@@ -601,7 +618,7 @@ export class AdvisoryImpactService {
           'SELECT * FROM advisory_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE',
           [id, this.cfg.agencyId],
         );
-        if (!current || current.status !== 'authorized')
+        if (current?.status !== 'authorized')
           throw new DomainError(
             'study_not_authorized',
             'The study must be authorized before outcome data can be submitted',
@@ -640,12 +657,7 @@ export class AdvisoryImpactService {
       });
     } catch (e) {
       if (e instanceof DomainError && e.status === 403)
-        return this.deny(
-          p,
-          'second_look.impact.attest',
-          id,
-          e.message,
-        );
+        return this.deny(p, 'second_look.impact.attest', id, e.message);
       if ((e as {code?: string}).code === '23505')
         throw new DomainError(
           'attestation_exists',
@@ -728,7 +740,7 @@ export class AdvisoryImpactService {
           'SELECT * FROM advisory_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE',
           [id, this.cfg.agencyId],
         );
-        if (!current || current.status !== 'authorized')
+        if (current?.status !== 'authorized')
           throw new DomainError(
             'study_not_authorized',
             'The study must be authorized before assignment records can be submitted',
@@ -851,7 +863,7 @@ export class AdvisoryImpactService {
       .map(r => ({
         caseKey: r.caseKey,
         caseMonth: r.caseMonth,
-        qcError: r.qcError as boolean,
+        qcError: r.qcError!,
       }));
     const outcomeSha256 = impactOutcomeDigest(outcomeRecords);
     if (
@@ -882,7 +894,7 @@ export class AdvisoryImpactService {
       );
     const sourceSha256 = impactRowsDigest(records);
     const result = this.monitoring.evaluateImpact(
-      parsedJson(study.protocol) as ImpactProtocolForAnalysis,
+      parsedJson(study.protocol),
       records,
       {
         blindedQcAttested: attestation.blinded_closed_qc,
@@ -917,7 +929,8 @@ export class AdvisoryImpactService {
         runId,
         measured: result.measured,
         status: result.status,
-        assigned: result.comparison.advisoryAvailable.assigned +
+        assigned:
+          result.comparison.advisoryAvailable.assigned +
           result.comparison.usualPractice.assigned,
       },
     });
@@ -974,11 +987,9 @@ export class AdvisoryImpactService {
           'Case-level assignment must use the same opaque case and unit key',
           400,
         );
-      const period = r.period === 'baseline' ? protocol.baseline : protocol.followup;
-      if (
-        r.caseMonth < period.start ||
-        r.caseMonth > period.end
-      )
+      const period =
+        r.period === 'baseline' ? protocol.baseline : protocol.followup;
+      if (r.caseMonth < period.start || r.caseMonth > period.end)
         throw new DomainError(
           'period_outside_protocol',
           'A record falls outside its pre-registered period',

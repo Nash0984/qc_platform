@@ -22,7 +22,8 @@
     "openssl",
     "nix",
     "tesseract",
-    "pg_config"
+    "pg_config",
+    "flock"
   ],
   "ignoreIssues": {
     "portal/components/ui/**": ["exports"]

@@ -8,9 +8,7 @@
  * Data handled: public tax-rule source captures and correction citations.
  * Access: pure projection; installation remains behind rule-change proposal and approval routes.
  */
-import correctionData from '../../research/rules-mining/tax-rule-corrections.json' with {
-  type: 'json',
-};
+import correctionData from '../../research/rules-mining/tax-rule-corrections.json' with {type: 'json'};
 import type {Expr, RuleRecord} from './types.js';
 import type {JawnarchCapturedRule} from './jawnarch_capture.js';
 
@@ -92,11 +90,13 @@ function recordFromUnavailableCapture(
 export function applyTaxRuleCorrections(
   captures: readonly JawnarchCapturedRule[],
 ): JawnarchCapturedRule[] {
-  const availableById = new Map(captures.map(capture => [capture.captureId, capture]));
+  const availableById = new Map(
+    captures.map(capture => [capture.captureId, capture]),
+  );
   const correctedById = new Map<string, JawnarchCapturedRule>();
   for (const correction of definitions) {
     const capture = availableById.get(correction.captureId);
-    if (!capture || capture.ruleId !== correction.ruleId)
+    if (capture?.ruleId !== correction.ruleId)
       throw new Error(
         `The captured source for ${correction.ruleId} changed; refresh the correction evidence before importing.`,
       );
@@ -124,7 +124,7 @@ export function applyTaxRuleCorrections(
         snippet: correction.source.snippet,
       },
       origin: {
-        ...sourceRecord.origin!,
+        ...sourceRecord.origin,
         sourceTaxYear: correction.taxYear,
         effectiveDateBasis: 'source_tax_year',
       },

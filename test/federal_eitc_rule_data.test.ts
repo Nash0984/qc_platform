@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Checks that the compiled federal EITC rules keep each tax year's source version, cent units, income cutoffs and investment cap.
+ * @module federal_eitc_rule_data.test
+ * @remarks
+ * Data handled: synthetic income figures only; no personal data.
+ * Access: none - pure computation over checked-in rule files.
+ */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {evaluate} from '../server/rules/evaluate.js';
@@ -62,23 +69,19 @@ test('2025 EITC values are not mixed with the 2026 income or investment limits',
       scope,
       ['federal.eitc.income_and_investment_screen'],
     ).values['federal.eitc.income_and_investment_screen'];
-  assert.equal(
-    evaluateScreen(6_155_499, 1_195_000, false),
-    true,
-  );
+  assert.equal(evaluateScreen(6_155_499, 1_195_000, false), true);
   assert.equal(
     evaluateScreen(6_297_400, 1_195_000, false),
     false,
     'the 2026 nonjoint limit must not apply to tax year 2025',
   );
-  assert.equal(
-    evaluateScreen(6_867_499, 1_195_000, true),
-    true,
-  );
-  assert.deepEqual(
-    parameterValue('federal.eitc.maximum_credit', scope),
-    {'0': 64_900, '1': 432_800, '2': 715_200, '3': 804_600},
-  );
+  assert.equal(evaluateScreen(6_867_499, 1_195_000, true), true);
+  assert.deepEqual(parameterValue('federal.eitc.maximum_credit', scope), {
+    '0': 64_900,
+    '1': 432_800,
+    '2': 715_200,
+    '3': 804_600,
+  });
   assert.equal(
     parameterValue('federal.eitc.investment_income_limit', scope),
     1_195_000,
@@ -103,10 +106,12 @@ test('the 2026 EITC screen uses the 2026 joint limit and investment cap', () => 
       ['federal.eitc.income_and_investment_screen'],
     ).values['federal.eitc.income_and_investment_screen'];
   assert.equal(evaluateScreen(7_024_399, 1_220_000), true);
-  assert.deepEqual(
-    parameterValue('federal.eitc.maximum_credit', scope),
-    {'0': 66_400, '1': 442_700, '2': 731_600, '3': 823_100},
-  );
+  assert.deepEqual(parameterValue('federal.eitc.maximum_credit', scope), {
+    '0': 66_400,
+    '1': 442_700,
+    '2': 731_600,
+    '3': 823_100,
+  });
   assert.equal(
     parameterValue('federal.eitc.investment_income_limit', scope),
     1_220_000,
@@ -139,10 +144,7 @@ test('the 2026 EITC screen uses the 2026 joint limit and investment cap', () => 
     ).values['federal.eitc.income_and_investment_screen'],
     false,
   );
-  assert.equal(
-    evaluateScreen(7_024_401, 1_220_000),
-    false,
-  );
+  assert.equal(evaluateScreen(7_024_401, 1_220_000), false);
 });
 
 test('every annual EITC branch excludes its AGI cutoff but includes the investment cap', () => {
@@ -160,13 +162,17 @@ test('every annual EITC branch excludes its AGI cutoff but includes the investme
       for (const children of [0, 1, 2, 3, 4]) {
         const cutoff = limits[String(Math.min(children, 3))];
         const check = (income: number, investment: number) =>
-          evaluate(ruleSet, {
-            adjustedGrossIncomeCents: income,
-            investmentIncomeCents: investment,
-            qualifyingChildrenCount: children,
-            marriedFilingJointly: joint,
-          }, scope, ['federal.eitc.income_and_investment_screen'])
-            .values['federal.eitc.income_and_investment_screen'];
+          evaluate(
+            ruleSet,
+            {
+              adjustedGrossIncomeCents: income,
+              investmentIncomeCents: investment,
+              qualifyingChildrenCount: children,
+              marriedFilingJointly: joint,
+            },
+            scope,
+            ['federal.eitc.income_and_investment_screen'],
+          ).values['federal.eitc.income_and_investment_screen'];
         const label = `${year}, joint=${joint}, children=${children}`;
         assert.equal(check(cutoff - 1, cap), true, `${label}: below cutoff`);
         assert.equal(check(cutoff, cap), false, `${label}: at cutoff`);

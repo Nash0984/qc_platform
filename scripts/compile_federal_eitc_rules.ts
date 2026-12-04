@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Compiles the federal EITC tax tables in reference_data into versioned rule records in settings/rules/federal-eitc.json.
+ * @module scripts/compile_federal_eitc_rules
+ * @remarks
+ * Data handled: published tax-table values and cited source excerpts; no personal data.
+ * Access: explicit rules-data generation run by a developer; never writes to an application database.
+ */
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -40,7 +47,8 @@ const {source: citation} = source;
 
 if (
   !citation.years.length ||
-  new Set(citation.years.map(year => year.taxYear)).size !== citation.years.length
+  new Set(citation.years.map(year => year.taxYear)).size !==
+    citation.years.length
 )
   throw new Error('EITC source years must be present and unique.');
 
