@@ -616,12 +616,7 @@ function registerFeatureRoutes(
     ),
     listDir: secondLookDir,
     monitoring: secondLookMonitoring,
-    impact: new AdvisoryImpactService(
-      d.db,
-      d.cfg,
-      audit,
-      secondLookMonitoring,
-    ),
+    impact: new AdvisoryImpactService(d.db, d.cfg, audit, secondLookMonitoring),
     principalOf,
   });
   registerPreApprovalRoutes(app, {svc: c.preApproval, principalOf});

@@ -96,7 +96,6 @@ const rowSchema = z
   .strict();
 
 export type PublicReferenceHeader = z.infer<typeof headerSchema>;
-export type PublicReferenceRow = z.infer<typeof rowSchema>;
 export interface PublicReferenceData {
   header: PublicReferenceHeader;
   years: Map<number, LabelledCase[]>;

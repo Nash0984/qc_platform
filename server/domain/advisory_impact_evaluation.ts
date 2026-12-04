@@ -139,7 +139,10 @@ function summarize(rows: readonly ImpactOutcomeRow[]): ImpactArmSummary {
     flagged,
     falseFlags,
     missedErrors,
-    meanReviewMinutes: MEANINGFUL(reviews.length, reviews.reduce((a, b) => a + b, 0)),
+    meanReviewMinutes: MEANINGFUL(
+      reviews.length,
+      reviews.reduce((a, b) => a + b, 0),
+    ),
     meanProcessingDelayDays: MEANINGFUL(
       delays.length,
       delays.reduce((a, b) => a + b, 0),
@@ -166,7 +169,8 @@ function exactCasePValue(t: ImpactArmSummary, c: ImpactArmSummary): number {
   const choose = (a: number, b: number) =>
     logFactorial[a] - logFactorial[b] - logFactorial[a - b];
   const logProbability = (x: number) =>
-    choose(errors, x) + choose(n - errors, t.assigned - x) -
+    choose(errors, x) +
+    choose(n - errors, t.assigned - x) -
     choose(n, t.assigned);
   const observed = logProbability(t.errors);
   let total = 0;
@@ -239,7 +243,8 @@ export function evaluateAdvisoryImpact(
     return {
       measured: false,
       status: 'not_measured',
-      interpretation: 'No eligible records were supplied; no effect is measured.',
+      interpretation:
+        'No eligible records were supplied; no effect is measured.',
       outcomeSource: 'independently_attested_closed_random_qc',
       blindedQcAttested: true,
       allocationAttested: true,
@@ -292,10 +297,13 @@ export function evaluateAdvisoryImpact(
   const caseInferenceSupported =
     protocol.assignmentUnit === 'case' &&
     followup.every(r => r.assignmentUnitKey === r.caseKey) &&
-    t.clusters === t.assigned && c.clusters === c.assigned &&
+    t.clusters === t.assigned &&
+    c.clusters === c.assigned &&
     new Set(followup.map(r => r.assignmentUnitKey)).size === followup.length &&
-    t.assigned > 0 && c.assigned > 0 &&
-    t.missingQcOutcomes === 0 && c.missingQcOutcomes === 0;
+    t.assigned > 0 &&
+    c.assigned > 0 &&
+    t.missingQcOutcomes === 0 &&
+    c.missingQcOutcomes === 0;
   const exactPValue = caseInferenceSupported ? exactCasePValue(t, c) : null;
   const missingBounds =
     t.assigned === 0 || c.assigned === 0
@@ -346,15 +354,21 @@ export function evaluateAdvisoryImpact(
     'Randomization inference does not repair non-random assignment, spillover, or a changed federal QC sample.',
   ];
   if (!countTargetMet)
-    caveats.push('The planned number of closed QC outcomes per arm was not reached.');
+    caveats.push(
+      'The planned number of closed QC outcomes per arm was not reached.',
+    );
   if (!clusterTargetMet)
-    caveats.push('The planned minimum number of assignment units per arm was not reached.');
+    caveats.push(
+      'The planned minimum number of assignment units per arm was not reached.',
+    );
   if (t.missingQcOutcomes || c.missingQcOutcomes)
     caveats.push(
       'Missing outcomes are not imputed; conservative bounds show their possible effect on the risk difference.',
     );
   if (assistanceFailures)
-    caveats.push('Required assistance availability failed the protocol safeguard.');
+    caveats.push(
+      'Required assistance availability failed the protocol safeguard.',
+    );
 
   return {
     measured: t.qcOutcomes + c.qcOutcomes > 0,

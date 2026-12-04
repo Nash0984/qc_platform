@@ -169,15 +169,14 @@ test('the Rules workspace previews a JSON rule bundle and stores proposals as in
       'upload alone does not activate rules',
     );
 
-    await page.getByRole('button', {name: 'Load reviewed tax corrections'}).click();
+    await page
+      .getByRole('button', {name: 'Load reviewed tax corrections'})
+      .click();
     await page
       .getByText('Reviewed IRS and California FTB tax corrections: 6 rules')
       .waitFor();
     await page.getByRole('button', {name: 'Create 6 proposals'}).click();
-    await page
-      .getByRole('status')
-      .filter({hasText: 'proposal'})
-      .waitFor();
+    await page.getByRole('status').filter({hasText: 'proposal'}).waitFor();
     await page.getByText('Submitting…', {exact: true}).waitFor({
       state: 'hidden',
     });
@@ -194,13 +193,15 @@ test('the Rules workspace previews a JSON rule bundle and stores proposals as in
     const taxProposals = await e.db.query<{count: string}>(
       `SELECT count(*)::text AS count FROM rule_changes
        WHERE proposed->>'id' = ANY($1::text[])`,
-      [[
-        'fr_tax_eitc_max_credit_3plus_children',
-        'fr_tax_eitc_agi_ceiling',
-        'fr_fed_aotc_income_phaseout',
-        'fr_state_ca_tax_ctc_yctc_agi_ceiling',
-        'fr_state_ca_tax_eitc_agi_ceiling',
-      ]],
+      [
+        [
+          'fr_tax_eitc_max_credit_3plus_children',
+          'fr_tax_eitc_agi_ceiling',
+          'fr_fed_aotc_income_phaseout',
+          'fr_state_ca_tax_ctc_yctc_agi_ceiling',
+          'fr_state_ca_tax_eitc_agi_ceiling',
+        ],
+      ],
     );
     assert.equal(Number(taxProposals.rows[0].count), 6);
     await context.close();

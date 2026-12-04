@@ -287,9 +287,9 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       effectiveFrom: rule.effective.from,
       effectiveTo: rule.effective.to ?? null,
       logic: canonicalJson(rule.kind === 'parameter' ? rule.value : rule.expr),
-      versionSha256: rule.origin?.versionSha256 ?? createHash('sha256')
-        .update(canonicalJson(rule))
-        .digest('hex'),
+      versionSha256:
+        rule.origin?.versionSha256 ??
+        createHash('sha256').update(canonicalJson(rule)).digest('hex'),
     }));
   const rows = [
     ...registryRows,

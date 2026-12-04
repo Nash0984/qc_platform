@@ -13,19 +13,35 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 
-const hash = (text: string) =>
-  createHash('sha256').update(text).digest('hex');
+interface ImpactBody {
+  id: string;
+  recordCount: number;
+  protocolSha256: string;
+  error: string;
+  result: {
+    status: string;
+    allocationAttested: boolean;
+    comparison: {exactRandomizationPValue: number; riskDifference: number};
+  };
+}
+const body = (response: {json: unknown}) => response.json as ImpactBody;
+const reports = (response: {json: unknown}) =>
+  response.json as {status: string; latestRun: {id: string}}[];
+
+const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 
 const protocol = {
   title: 'Advisory workflow impact trial',
   workflow: 'Compare advisory availability with normal policy checking.',
-  eligiblePopulation: 'Closed eligible SNAP cases in the approved trial months.',
+  eligiblePopulation:
+    'Closed eligible SNAP cases in the approved trial months.',
   originalInputSnapshotReference: 'SNAP-INPUT-2026-01',
   comparison: 'advisory_available_vs_usual_practice',
   analysisMethod: 'fisher_exact_complete_case_randomization',
   assignmentUnit: 'case',
   randomizationMethod: 'randomized',
-  spilloverPlan: 'Monitor staff overlap and record any sharing across assignments.',
+  spilloverPlan:
+    'Monitor staff overlap and record any sharing across assignments.',
   primaryOutcome: 'independent_counted_qc_error',
   outcomeDefinition: 'Any independent counted error found in closed random QC.',
   blindedQcAssessment: true,
@@ -47,9 +63,11 @@ const protocol = {
   measures: {
     burdenDefinition: 'Additional staff review time per eligible case.',
     burdenUnit: 'minutes per case',
-    processingDelayDefinition: 'Calendar days from intake to final disposition.',
+    processingDelayDefinition:
+      'Calendar days from intake to final disposition.',
     reviewTimeDefinition: 'Minutes of additional advisory review.',
-    missingOutcomePlan: 'Keep all assigned cases in the denominator and report bounds.',
+    missingOutcomePlan:
+      'Keep all assigned cases in the denominator and report bounds.',
   },
   subgroupPlans: [],
   preserveFederalQcSample: true,
@@ -62,7 +80,9 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     createTestActor(e, {name, roles});
   const preparer = await actor('Impact preparer', ['system_admin']);
   const director = await actor('Impact approver', ['qc_director']);
-  const allocationVerifier = await actor('Assignment verifier', ['system_admin']);
+  const allocationVerifier = await actor('Assignment verifier', [
+    'system_admin',
+  ]);
   const attester = await actor('QC label attester', ['system_admin']);
   const analyst = await actor('Impact analyst', ['system_admin']);
   const [
@@ -71,14 +91,13 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     allocationSession,
     attesterSession,
     analystSession,
-  ] =
-    await Promise.all([
-      preparer.signIn(),
-      director.signIn(),
-      allocationVerifier.signIn(),
-      attester.signIn(),
-      analyst.signIn(),
-    ]);
+  ] = await Promise.all([
+    preparer.signIn(),
+    director.signIn(),
+    allocationVerifier.signIn(),
+    attester.signIn(),
+    analyst.signIn(),
+  ]);
 
   const create = await e.call(
     preparerSession,
@@ -87,12 +106,18 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     protocol,
   );
   assert.equal(create.status, 200, JSON.stringify(create.json));
-  assert.match(create.json.protocolSha256, /^[0-9a-f]{64}$/);
-  const id = create.json.id as string;
+  assert.match(body(create).protocolSha256, /^[0-9a-f]{64}$/);
+  const id = body(create).id;
 
   assert.equal(
-    (await e.call(preparerSession, 'POST', `/api/second-look/impact/studies/${id}/submit`, {}))
-      .status,
+    (
+      await e.call(
+        preparerSession,
+        'POST',
+        `/api/second-look/impact/studies/${id}/submit`,
+        {},
+      )
+    ).status,
     200,
   );
   assert.equal(
@@ -146,13 +171,11 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     caseMonth,
     qcError,
   }));
-  const assignments = records.map(
-    ({caseKey, assignmentUnitKey, arm}) => ({
-      caseKey,
-      assignmentUnitKey,
-      arm,
-    }),
-  );
+  const assignments = records.map(({caseKey, assignmentUnitKey, arm}) => ({
+    caseKey,
+    assignmentUnitKey,
+    arm,
+  }));
 
   const allocation = await e.call(
     allocationSession,
@@ -165,7 +188,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     },
   );
   assert.equal(allocation.status, 200, JSON.stringify(allocation.json));
-  assert.equal(allocation.json.recordCount, 6);
+  assert.equal(body(allocation).recordCount, 6);
 
   const badAttestation = await e.call(
     attesterSession,
@@ -210,15 +233,15 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     },
   );
   assert.equal(attested.status, 200, JSON.stringify(attested.json));
-  assert.equal(attested.json.recordCount, 6);
+  assert.equal(body(attested).recordCount, 6);
 
   const sameAttester = await e.call(
     attesterSession,
     'POST',
     `/api/second-look/impact/studies/${id}/analyze`,
     {
-      attestationId: attested.json.id,
-      allocationAttestationId: allocation.json.id,
+      attestationId: body(attested).id,
+      allocationAttestationId: body(allocation).id,
       records,
     },
   );
@@ -232,8 +255,8 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     'POST',
     `/api/second-look/impact/studies/${id}/analyze`,
     {
-      attestationId: attested.json.id,
-      allocationAttestationId: allocation.json.id,
+      attestationId: body(attested).id,
+      allocationAttestationId: body(allocation).id,
       records: reassigned,
     },
   );
@@ -247,8 +270,8 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     'POST',
     `/api/second-look/impact/studies/${id}/analyze`,
     {
-      attestationId: attested.json.id,
-      allocationAttestationId: allocation.json.id,
+      attestationId: body(attested).id,
+      allocationAttestationId: body(allocation).id,
       records: altered,
     },
   );
@@ -259,16 +282,19 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     'POST',
     `/api/second-look/impact/studies/${id}/analyze`,
     {
-      attestationId: attested.json.id,
-      allocationAttestationId: allocation.json.id,
+      attestationId: body(attested).id,
+      allocationAttestationId: body(allocation).id,
       records,
     },
   );
   assert.equal(analyzed.status, 200, JSON.stringify(analyzed.json));
-  assert.equal(analyzed.json.result.status, 'inconclusive');
-  assert.ok(Math.abs(analyzed.json.result.comparison.exactRandomizationPValue - 0.1) < 1e-10);
-  assert.equal(analyzed.json.result.allocationAttested, true);
-  assert.equal(analyzed.json.result.comparison.riskDifference, -1);
+  assert.equal(body(analyzed).result.status, 'inconclusive');
+  assert.ok(
+    Math.abs(body(analyzed).result.comparison.exactRandomizationPValue - 0.1) <
+      1e-10,
+  );
+  assert.equal(body(analyzed).result.allocationAttested, true);
+  assert.equal(body(analyzed).result.comparison.riskDifference, -1);
 
   const report = await e.call(
     analystSession,
@@ -276,8 +302,8 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     '/api/second-look/impact/studies',
   );
   assert.equal(report.status, 200);
-  assert.equal(report.json[0].status, 'authorized');
-  assert.equal(report.json[0].latestRun.id, analyzed.json.id);
+  assert.equal(reports(report)[0].status, 'authorized');
+  assert.equal(reports(report)[0].latestRun.id, body(analyzed).id);
 
   const saved = await e.db.query<{
     aggregate_result: string | object;
@@ -287,7 +313,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     [id],
   );
   assert.equal(saved.rows.length, 1);
-  assert.equal(saved.rows[0].allocation_attestation_id, allocation.json.id);
+  assert.equal(saved.rows[0].allocation_attestation_id, body(allocation).id);
   const storedAggregate =
     typeof saved.rows[0].aggregate_result === 'string'
       ? saved.rows[0].aggregate_result
@@ -297,7 +323,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     () =>
       e.db.query(
         'UPDATE advisory_impact_assignment_attestations SET source_reference=source_reference WHERE id=$1',
-        [allocation.json.id],
+        [body(allocation).id],
       ),
     /append-only/,
   );
@@ -316,23 +342,54 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
 });
 
 test('expired approval verification returns the step-up contract without authorizing the study', async () => {
-  const e = await apiEnv(c => { c.auth.mfa.stepUpMinutes = 0; });
-  const preparer = await createTestActor(e, {name: 'Study preparer', roles: ['system_admin']});
-  const director = await createTestActor(e, {name: 'Study approver', roles: ['qc_director']});
+  const e = await apiEnv(c => {
+    c.auth.mfa.stepUpMinutes = 0;
+  });
+  const preparer = await createTestActor(e, {
+    name: 'Study preparer',
+    roles: ['system_admin'],
+  });
+  const director = await createTestActor(e, {
+    name: 'Study approver',
+    roles: ['qc_director'],
+  });
   const prepSession = await preparer.signIn();
   const directorSession = await director.signIn();
-  const created = await e.call(prepSession, 'POST', '/api/second-look/impact/studies', protocol);
+  const created = await e.call(
+    prepSession,
+    'POST',
+    '/api/second-look/impact/studies',
+    protocol,
+  );
   assert.equal(created.status, 200);
-  const id = created.json.id;
-  assert.equal((await e.call(prepSession, 'POST', `/api/second-look/impact/studies/${id}/submit`, {})).status, 200);
+  const id = body(created).id;
+  assert.equal(
+    (
+      await e.call(
+        prepSession,
+        'POST',
+        `/api/second-look/impact/studies/${id}/submit`,
+        {},
+      )
+    ).status,
+    200,
+  );
   await new Promise(resolve => setTimeout(resolve, 20));
-  const decision = await e.call(directorSession, 'POST', `/api/second-look/impact/studies/${id}/decision`, {
-    approve: true,
-    authorizationReference: 'DATA-USE-APPROVAL-MFA',
-    note: 'Separate agency approval requires fresh verification.',
-  });
+  const decision = await e.call(
+    directorSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/decision`,
+    {
+      approve: true,
+      authorizationReference: 'DATA-USE-APPROVAL-MFA',
+      note: 'Separate agency approval requires fresh verification.',
+    },
+  );
   assert.equal(decision.status, 401);
-  assert.equal(decision.json.error, 'step_up_required');
-  const stored = await e.db.query<{status: string}>('SELECT status FROM advisory_impact_studies WHERE id=$1', [id]);
+  assert.equal(body(decision).error, 'step_up_required');
+  const stored = await e.db.query<{status: string}>(
+    'SELECT status FROM advisory_impact_studies WHERE id=$1',
+    [id],
+  );
   assert.equal(stored.rows[0].status, 'submitted');
 });

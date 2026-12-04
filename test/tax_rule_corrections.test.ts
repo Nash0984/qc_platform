@@ -30,9 +30,7 @@ after(stopSolver);
 const corrections = taxRuleCorrectionBundle(jawnarchAllZ3Axioms().rules);
 const record = (id: string, year: number) =>
   corrections.find(
-    item =>
-      item.id === id &&
-      item.origin?.sourceTaxYear === year,
+    item => item.id === id && item.origin?.sourceTaxYear === year,
   )!;
 
 function check(
@@ -80,9 +78,12 @@ test('tax correction predicates keep their year, scope, and exact one-cent bound
   const maximum = record('fr_tax_eitc_max_credit_3plus_children', 2025);
   assert.equal(check(maximum, {computedEitcCents: 804600}), true);
   assert.equal(check(maximum, {computedEitcCents: 804601}), false);
-  assert.equal(maximum.origin?.versionSha256, maximum.origin?.sourceTaxYear
-    ? '1e963d9d68c11ff55d098f8e6fcd70eb91d9c037b2f95160590194f82a31e3bc'
-    : null);
+  assert.equal(
+    maximum.origin?.versionSha256,
+    maximum.origin?.sourceTaxYear
+      ? '1e963d9d68c11ff55d098f8e6fcd70eb91d9c037b2f95160590194f82a31e3bc'
+      : null,
+  );
   assert.ok(maximum.origin?.sourceRecordJson);
   assert.match(maximum.notes ?? '', /Original captured rule hash retained/);
 
@@ -175,10 +176,7 @@ test('tax correction predicates keep their year, scope, and exact one-cent bound
   );
 
   const yctc = record('fr_state_ca_tax_ctc_yctc_agi_ceiling', 2025);
-  assert.equal(
-    check(yctc, {adjustedGrossIncome: 3290000}, '2025-12-31'),
-    true,
-  );
+  assert.equal(check(yctc, {adjustedGrossIncome: 3290000}, '2025-12-31'), true);
   assert.equal(
     check(yctc, {adjustedGrossIncome: 3290001}, '2025-12-31'),
     false,
@@ -338,8 +336,14 @@ test('the correction import proposes, approves, persists, repeats safely, and re
         item.origin?.versionSha256 === corrected.origin?.versionSha256,
     );
     assert.ok(installed, `${corrected.id} was saved in the rule table`);
-    assert.equal(installed?.expr && JSON.stringify(installed.expr), JSON.stringify(corrected.expr));
-    assert.equal(installed?.origin?.sourceRecordJson, corrected.origin?.sourceRecordJson);
+    assert.equal(
+      installed?.expr && JSON.stringify(installed.expr),
+      JSON.stringify(corrected.expr),
+    );
+    assert.equal(
+      installed?.origin?.sourceRecordJson,
+      corrected.origin?.sourceRecordJson,
+    );
     assert.equal(
       installed?.origin?.versionSha256,
       corrected.origin?.versionSha256,
@@ -358,15 +362,10 @@ test('the correction import proposes, approves, persists, repeats safely, and re
       assert.deepEqual(history.rows[0]?.base, null);
     }
   }
-  const duplicate = await e.call(
-    owner,
-    'POST',
-    '/api/rule-changes',
-    {
-      record: selected[0],
-      reason: 'Repeat an already approved IRS correction',
-    },
-  );
+  const duplicate = await e.call(owner, 'POST', '/api/rule-changes', {
+    record: selected[0],
+    reason: 'Repeat an already approved IRS correction',
+  });
   assert.equal(duplicate.status, 400);
   assert.equal((duplicate.json as {error: string}).error, 'no_change');
 
@@ -433,8 +432,7 @@ test('the correction import proposes, approves, persists, repeats safely, and re
     replayed.advice.calculation.rules.some(
       item =>
         item.origin?.versionSha256 === selected[0].origin?.versionSha256 &&
-        item.origin?.sourceRecordJson ===
-          selected[0].origin?.sourceRecordJson,
+        item.origin?.sourceRecordJson === selected[0].origin?.sourceRecordJson,
     ),
     'the saved calculation carries the captured source body and hash',
   );
