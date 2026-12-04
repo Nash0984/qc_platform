@@ -1,68 +1,64 @@
-%% qc_platform domain dependencies at 515d9ac (2026-11-06). Edges from topology.json import and dispatch edges, with the 34 false d.svc edges into server/domain/cases removed. Dotted: shared tables. Imports of config.ts, db/client.ts and domain/errors.ts by every domain are left out.
 graph TD
-  subgraph Staff
+  subgraph Client
     PORTAL[Staff web app]
   end
   subgraph Platform
-    SHELL[Shell, settings, scripts]
+    SHELL[Shell and config]
     IAM[Identity, access, audit]
-    DB[(Data store, 143 tables)]
+    DB[(Data store)]
   end
   subgraph Knowledge
-    RULES[Rules engine and policy knowledge]
+    RULES[Rules engine and settings]
   end
   subgraph QC_work[QC work]
     CASE[QC case review]
-    SAMPLE[Sampling and federal reporting]
+    SAMP[Sampling and federal reporting]
     QA[State QA and pre-approval]
-    EVID[Evidence and verification]
+    EVID[Evidence, documents, mailroom]
   end
   subgraph Inputs
     IEE[Eligibility-system extract]
   end
   subgraph Outreach
-    COMM[Notices, hearings, alerts]
+    COMM[Notices and outreach]
   end
-  subgraph Optional
-    XCL[Extra check list]
+  subgraph Optional[Optional subsystems]
+    OPT[Extra check list, AI governance, policy chat, training, ml_pipeline]
   end
-  PORTAL -->|HTTP /api via gate.ts| SHELL
-  SHELL --> IAM
-  SHELL --> RULES
-  SHELL --> CASE
-  SHELL --> COMM
-  SHELL --> QA
-  SHELL --> EVID
-  SHELL --> XCL
-  SHELL --> IEE
-  SHELL --> SAMPLE
+  PORTAL -->|HTTP /api via gate| SHELL
+  SHELL -->|builds and routes| IAM
+  SHELL -->|builds and routes| RULES
+  SHELL -->|builds and routes| CASE
+  SHELL -->|builds and routes| SAMP
+  SHELL -->|builds and routes| QA
+  SHELL -->|builds and routes| EVID
+  SHELL -->|builds and routes| IEE
+  SHELL -->|builds and routes| COMM
+  SHELL -->|builds and routes| OPT
+  IAM -.-> DB
+  RULES -.-> DB
+  CASE -.-> DB
+  SAMP -.-> DB
+  QA -.-> DB
+  EVID -.-> DB
+  IEE -.-> DB
+  COMM -.-> DB
+  OPT -.-> DB
   CASE -->|solve, qc_rules| RULES
   CASE --> IAM
-  CASE --> DB
-  RULES --> IAM
-  RULES --> DB
-  RULES -->|policy chat, calc| CASE
-  IAM --> DB
-  IAM -->|account_watch, stages| CASE
-  IAM --> RULES
-  SAMPLE --> IAM
-  SAMPLE --> RULES
-  SAMPLE -->|cases, clearances| CASE
-  SAMPLE --> DB
-  QA -->|calls and reads iee_* tables| IEE
-  QA --> IAM
+  CASE -->|fiscal year, FNS-245/380| SAMP
+  IAM -->|stage marks| CASE
+  EVID --> RULES
+  EVID -->|extract mapping| IEE
+  EVID --> IAM
+  QA -->|iee_* tables| IEE
+  QA -->|element rules| OPT
   QA --> CASE
-  QA -->|second_look features| XCL
-  QA --> DB
-  EVID --> DB
-  IEE --> IAM
+  QA --> SAMP
   IEE -->|recompute| RULES
-  IEE --> DB
-  XCL --> DB
-  XCL --> IAM
-  XCL -->|calc and reads cases| CASE
-  XCL --> IEE
-  COMM --> DB
+  IEE --> IAM
   COMM --> IAM
-  COMM -.->|writes corrective_actions, contacts| CASE
-  SAMPLE -.->|sample_wall digests| QA
+  SAMP --> RULES
+  OPT --> RULES
+  OPT -->|closed cases| CASE
+  OPT -->|iee_* data| IEE
