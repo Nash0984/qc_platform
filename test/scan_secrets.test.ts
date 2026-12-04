@@ -59,3 +59,35 @@ test('secret scan includes untracked source and excludes ignored environment fil
     rmSync(root, {recursive: true, force: true});
   }
 });
+
+test('secret scan skips the captured fixture folder and still flags the same text elsewhere', () => {
+  const root = mkdtempSync(join(tmpdir(), 'qc-secret-scan-'));
+  try {
+    execFileSync('git', ['-C', root, 'init', '--quiet']);
+    const folder = 'research/rules-mining/jawnarch-axioms/source-bodies';
+    mkdirSync(join(root, folder), {recursive: true});
+    mkdirSync(join(root, 'src'));
+    const line = `const url = "${['postgres', '://', 'user', ':', 'hunter2hunter2', '@', 'db.internal'].join('')}";\n`;
+    writeFileSync(join(root, folder, 'captured.txt'), line);
+    const runScan = () =>
+      spawnSync(process.execPath, ['--import', 'tsx', script, root], {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+      });
+    execFileSync('git', ['-C', root, 'add', '-A']);
+    const skipped = runScan();
+    assert.equal(skipped.status, 0, skipped.stderr);
+
+    writeFileSync(join(root, 'src/other.ts'), line);
+    execFileSync('git', ['-C', root, 'add', '-A']);
+    const flagged = runScan();
+    assert.equal(flagged.status, 1, flagged.stderr);
+    assert.match(
+      flagged.stderr,
+      /src\/other\.ts:1\s+connection string with password/,
+    );
+    assert.doesNotMatch(flagged.stderr, /captured\.txt/);
+  } finally {
+    rmSync(root, {recursive: true, force: true});
+  }
+});

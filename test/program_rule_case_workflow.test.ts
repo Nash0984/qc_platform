@@ -252,7 +252,7 @@ test('an IRS EITC batch reaches a signed-in case replay with the correct tax-yea
       ruleChecks: {
         ruleId: string;
         status: string;
-      missingFacts?: string[];
+        missingFacts?: string[];
         result?: boolean;
         source?: {versionSha256: string};
       }[];
@@ -268,7 +268,10 @@ test('an IRS EITC batch reaches a signed-in case replay with the correct tax-yea
         rule.origin?.sourceTaxYear === 2025,
     )?.rule;
     assert.ok(sourceRule);
-    assert.equal(check?.source?.versionSha256, sourceRule.origin?.versionSha256);
+    assert.equal(
+      check?.source?.versionSha256,
+      sourceRule.origin?.versionSha256,
+    );
   } finally {
     await e.app.close();
   }
@@ -324,32 +327,32 @@ test('an approved Minnesota income group reaches a signed-in Medicaid case repla
       `${root}/eligibility-verification`,
       {
         version: (saved.json as {version: number}).version,
-        evidenceReference: 'Reviewed Minnesota MAGI group and countable percentage',
+        evidenceReference:
+          'Reviewed Minnesota MAGI group and countable percentage',
       },
     );
     assert.equal(verified.status, 200, JSON.stringify(verified.json));
     const replay = await e.call(reviewer, 'GET', `${root}/eligibility-replay`);
     assert.equal(replay.status, 200, JSON.stringify(replay.json));
-    const checks = (replay.json as {
-      ruleChecks: {ruleId: string; status: string; result?: boolean}[];
-    }).ruleChecks;
+    const checks = (
+      replay.json as {
+        ruleChecks: {ruleId: string; status: string; result?: boolean}[];
+      }
+    ).ruleChecks;
     assert.deepEqual(
       checks.find(
-        check =>
-          check.ruleId === 'medicaid.mn.income_screen.infants_under_2',
+        check => check.ruleId === 'medicaid.mn.income_screen.infants_under_2',
       ),
       {
         ...checks.find(
-          check =>
-            check.ruleId === 'medicaid.mn.income_screen.infants_under_2',
+          check => check.ruleId === 'medicaid.mn.income_screen.infants_under_2',
         ),
         status: 'verified',
         result: true,
       },
     );
     const sourceRule = readRuleFiles().find(
-      ({rule}) =>
-        rule.id === 'medicaid.mn.income_screen.infants_under_2',
+      ({rule}) => rule.id === 'medicaid.mn.income_screen.infants_under_2',
     )?.rule;
     assert.equal(sourceRule?.origin?.repository, 'qc_platform');
     assert.equal(sourceRule?.origin?.sourcePayloadSha256?.length, 64);

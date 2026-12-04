@@ -46,6 +46,8 @@
     "admin:create": "tsx scripts/create_admin.ts",
     "agency:configure": "tsx scripts/configure_agency.ts",
     "rules:generate:medicaid-chip": "tsx scripts/compile_medicaid_chip_rule_source.ts",
+    "rules:generate:federal-eitc": "tsx scripts/compile_federal_eitc_rules.ts",
+    "rules:generate:state-income": "tsx scripts/compile_state_income_policy.ts",
     "owner:claim": "tsx scripts/claim_software_owner.ts",
     "owner:setup": "bash scripts/replit_owner.sh",
     "test:bridge-ui": "bash scripts/browser_tests.sh test/uswds_bridge.browser.ts",

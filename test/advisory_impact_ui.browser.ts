@@ -81,7 +81,9 @@ test('impact screen is accessible through a signed-in session and fits common sc
     await page.keyboard.press('Enter');
     await page.getByRole('heading', {name: 'Advisory impact'}).waitFor();
     assert.equal(
-      await page.getByRole('button', {name: 'Save preregistered protocol'}).isDisabled(),
+      await page
+        .getByRole('button', {name: 'Save preregistered protocol'})
+        .isDisabled(),
       true,
       'incomplete study plans cannot be saved',
     );

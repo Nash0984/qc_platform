@@ -16,8 +16,7 @@ import {
   type ImpactProtocolForAnalysis,
 } from '../server/domain/advisory_impact_evaluation.js';
 
-const key = (value: string) =>
-  createHash('sha256').update(value).digest('hex');
+const key = (value: string) => createHash('sha256').update(value).digest('hex');
 
 const protocol: ImpactProtocolForAnalysis = {
   assignmentUnit: 'case',
@@ -105,12 +104,16 @@ test('reports a directional reduction only when outcomes and assignment support 
     true,
   );
   assert.equal('cases' in result.subgroups[0], false);
-  assert.ok(result.caveats.some(c => c.includes('does not inspect the source QC file')));
+  assert.ok(
+    result.caveats.some(c => c.includes('does not inspect the source QC file')),
+  );
 });
 
 test('keeps missing outcomes in the assigned denominator and reports conservative bounds', () => {
   const rows = records();
-  rows.find(r => r.period === 'followup' && r.arm === 'advisory_available')!.qcError = null;
+  rows.find(
+    r => r.period === 'followup' && r.arm === 'advisory_available',
+  )!.qcError = null;
   const result = evaluateAdvisoryImpact(protocol, rows, {
     blindedQcAttested: true,
     allocationAttested: true,
@@ -129,8 +132,9 @@ test('keeps missing outcomes in the assigned denominator and reports conservativ
 
 test('does not support an effect when required assistance was unavailable', () => {
   const rows = records();
-  rows.find(r => r.period === 'followup' && r.arm === 'advisory_available')!
-    .requiredAssistanceAvailable = false;
+  rows.find(
+    r => r.period === 'followup' && r.arm === 'advisory_available',
+  )!.requiredAssistanceAvailable = false;
   const result = evaluateAdvisoryImpact(protocol, rows, {
     blindedQcAttested: true,
     allocationAttested: true,
@@ -172,37 +176,60 @@ test('six uniformly separated cases remain inconclusive at five percent', () => 
     ...rows.filter(r => r.arm === 'advisory_available').slice(0, 3),
     ...rows.filter(r => r.arm === 'usual_practice').slice(0, 3),
   ];
-  const result = evaluateAdvisoryImpact({
-    ...protocol,
-    power: {...protocol.power, plannedOutcomeCountPerArm: 3},
-  }, small, {blindedQcAttested: true, allocationAttested: true, digestSeed: key('six')});
+  const result = evaluateAdvisoryImpact(
+    {
+      ...protocol,
+      power: {...protocol.power, plannedOutcomeCountPerArm: 3},
+    },
+    small,
+    {blindedQcAttested: true, allocationAttested: true, digestSeed: key('six')},
+  );
   // Exactly two of the twenty ways to assign three of six cases are this extreme.
-  assert.ok(Math.abs(result.comparison.exactRandomizationPValue! - 2 / 20) < 1e-10);
+  assert.ok(
+    Math.abs(result.comparison.exactRandomizationPValue! - 2 / 20) < 1e-10,
+  );
   assert.equal(result.status, 'inconclusive');
   assert.equal(result.comparison.riskDifferenceInterval, null);
 });
 
 for (const units of [2, 3]) {
   test(`${units} uniform clusters per arm never gain false certainty from many cases`, () => {
-    const rows = records().filter(r => r.period === 'followup').map((r, i) => ({
-      ...r, assignmentUnitKey: key(`${r.arm}-cluster-${i % units}`),
-    }));
-    const result = evaluateAdvisoryImpact({
-      ...protocol,
-      assignmentUnit: 'worker_team',
-      power: {...protocol.power, minimumClustersPerArm: units},
-    }, rows, {blindedQcAttested: true, allocationAttested: true, digestSeed: key('cluster')});
+    const rows = records()
+      .filter(r => r.period === 'followup')
+      .map((r, i) => ({
+        ...r,
+        assignmentUnitKey: key(`${r.arm}-cluster-${i % units}`),
+      }));
+    const result = evaluateAdvisoryImpact(
+      {
+        ...protocol,
+        assignmentUnit: 'worker_team',
+        power: {...protocol.power, minimumClustersPerArm: units},
+      },
+      rows,
+      {
+        blindedQcAttested: true,
+        allocationAttested: true,
+        digestSeed: key('cluster'),
+      },
+    );
     assert.equal(result.status, 'not_measured');
     assert.equal(result.comparison.exactRandomizationPValue, null);
     assert.equal(result.comparison.riskDifferenceInterval, null);
-    assert.equal(result.measured, true, 'descriptive outcomes remain available');
+    assert.equal(
+      result.measured,
+      true,
+      'descriptive outcomes remain available',
+    );
   });
 }
 
 test('uniform equal case outcomes do not imply a difference', () => {
   const rows = records().map(r => ({...r, qcError: false}));
   const result = evaluateAdvisoryImpact(protocol, rows, {
-    blindedQcAttested: true, allocationAttested: true, digestSeed: key('equal'),
+    blindedQcAttested: true,
+    allocationAttested: true,
+    digestSeed: key('equal'),
   });
   assert.equal(result.status, 'inconclusive');
   assert.equal(result.comparison.exactRandomizationPValue, 1);

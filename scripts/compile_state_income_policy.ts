@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Compiles the state Medicaid and CHIP income-limit batch in reference_data into versioned rule records in settings/rules/state-income-policy.json.
+ * @module scripts/compile_state_income_policy
+ * @remarks
+ * Data handled: published income-limit percentages and cited source excerpts; no personal data.
+ * Access: explicit rules-data generation run by a developer; never writes to an application database.
+ */
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -49,15 +56,20 @@ const template = readJson(
 ) as unknown as Omit<Record<string, unknown>, 'expr' | 'inputs'> & {
   expr: unknown;
   inputs: string[];
+  notes: string;
 };
 
 if (
   !Array.isArray(batch.sources) ||
-  new Set(batch.sources.map(source => source.path)).size !== batch.sources.length
+  new Set(batch.sources.map(source => source.path)).size !==
+    batch.sources.length
 )
   throw new Error('State income sources must be present and unique.');
 
-function replaceTemplate(value: unknown, substitutions: Record<string, string>): unknown {
+function replaceTemplate(
+  value: unknown,
+  substitutions: Record<string, string>,
+): unknown {
   if (typeof value === 'string')
     return value.replace(/\{\{([A-Z_]+)\}\}/g, (match, key: string) => {
       const replacement = substitutions[key];
@@ -171,8 +183,27 @@ const rules = batch.sources.flatMap(batchSource => {
   });
 });
 
-if (new Set(rules.map(rule => `${rule.id}|${rule.jurisdiction}|${rule.effective.from}`)).size !== rules.length)
-  throw new Error('State income source batch contains duplicate rule identities.');
+if (
+  new Set(
+    rules.map(rule => `${rule.id}|${rule.jurisdiction}|${rule.effective.from}`),
+  ).size !== rules.length
+)
+  throw new Error(
+    'State income source batch contains duplicate rule identities.',
+  );
+
+// Checked rules (tier 0 and 1) carry the hash of their quoted passage, so a later edit to the quote shows up (server/rules/integrity.ts).
+for (const rule of rules) {
+  const source = rule.source as unknown as {
+    tier: number;
+    snippet?: string;
+    snippetHash?: string;
+  };
+  if (source.tier <= 1 && source.snippet && !source.snippetHash)
+    source.snippetHash = createHash('sha256')
+      .update(source.snippet, 'utf8')
+      .digest('hex');
+}
 
 const outputPath = resolve(root, 'settings/rules/state-income-policy.json');
 writeFileSync(outputPath, `${JSON.stringify({rules}, null, 2)}\n`);

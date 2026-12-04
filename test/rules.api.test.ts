@@ -603,9 +603,18 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
   assert.equal(coverage.asOf, '2026-10-01');
   assert.deepEqual(
     coverage.programs.map(program => program.program),
-    ['CHIP', 'Medicaid', 'SNAP', 'SNAP-QC', 'aotc', 'education_credit', 'llc'],
+    [
+      'CHIP',
+      'EITC',
+      'Medicaid',
+      'SNAP',
+      'SNAP-QC',
+      'aotc',
+      'education_credit',
+      'llc',
+    ],
   );
-  assert.equal(coverage.programCount, 7);
+  assert.equal(coverage.programCount, 8);
   assert.equal(coverage.jurisdictionCount, currentJurisdictions().all().length);
   assert.equal(coverage.limitations.completenessCertified, false);
   assert.equal(coverage.islandAreas.baselineCount, 5);

@@ -19,6 +19,7 @@ import {
 } from '../server/domain/case_eligibility.js';
 import {executeCapturedAxioms} from '../server/rules/captured_axioms.js';
 import {RuleSet} from '../server/rules/ruleset.js';
+import type {RuleRecord} from '../server/rules/types.js';
 import {stopSolver} from '../server/rules/solve.js';
 import {ProposedRuleSchema} from '../server/domain/rule_changes.js';
 import {ruleKey} from '../server/rules/store.js';
@@ -108,7 +109,11 @@ test('six corrected executable records preserve all twelve source versions witho
     );
     assert.doesNotThrow(() => ProposedRuleSchema.parse(rule));
     assert.ok(rule.origin?.sourceRecordJson);
-    const original = JSON.parse(rule.origin.sourceRecordJson);
+    const original = JSON.parse(rule.origin.sourceRecordJson) as {
+      effectiveDate: unknown;
+      sourcePayload: {full_source_snippet: string};
+      statutoryCitation?: unknown;
+    };
     assert.equal(
       original.effectiveDate,
       null,
@@ -424,7 +429,7 @@ test('benefit-cost matching applies the statutory delays without rounding away t
 });
 
 test('a serialized historical rule snapshot reproduces the exact evaluator trace and solver evidence', async () => {
-  const snapshot = JSON.parse(JSON.stringify(corrected));
+  const snapshot = JSON.parse(JSON.stringify(corrected)) as RuleRecord[];
   const replay = new RuleSet(snapshot);
   const first = evaluate(set, medicaidFacts, scope, [workId]);
   const second = evaluate(replay, medicaidFacts, scope, [workId]);

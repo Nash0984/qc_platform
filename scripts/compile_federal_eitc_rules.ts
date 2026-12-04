@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Compiles the federal EITC tax tables in reference_data into versioned rule records in settings/rules/federal-eitc.json.
+ * @module scripts/compile_federal_eitc_rules
+ * @remarks
+ * Data handled: published tax-table values and cited source excerpts; no personal data.
+ * Access: explicit rules-data generation run by a developer; never writes to an application database.
+ */
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -40,7 +47,8 @@ const {source: citation} = source;
 
 if (
   !citation.years.length ||
-  new Set(citation.years.map(year => year.taxYear)).size !== citation.years.length
+  new Set(citation.years.map(year => year.taxYear)).size !==
+    citation.years.length
 )
   throw new Error('EITC source years must be present and unique.');
 
@@ -191,6 +199,19 @@ const rules = citation.years.flatMap(year => {
     },
   ];
 });
+
+// Checked rules (tier 0 and 1) carry the hash of their quoted passage, so a later edit to the quote shows up (server/rules/integrity.ts).
+for (const rule of rules) {
+  const source = rule.source as unknown as {
+    tier: number;
+    snippet?: string;
+    snippetHash?: string;
+  };
+  if (source.tier <= 1 && source.snippet && !source.snippetHash)
+    source.snippetHash = createHash('sha256')
+      .update(source.snippet, 'utf8')
+      .digest('hex');
+}
 
 writeFileSync(outputPath, `${JSON.stringify({rules}, null, 2)}\n`);
 console.log(`Wrote ${rules.length} versioned EITC rules to ${outputPath}`);
