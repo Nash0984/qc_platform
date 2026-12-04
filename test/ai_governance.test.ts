@@ -66,9 +66,7 @@ test('the agency inventory starts empty and read-only staff cannot create or dec
   const e = await apiEnv();
   const a = await actors(e);
   assert.deepEqual(
-    jsonArray(
-      (await e.call(a.staffSession, 'GET', '/api/ai-governance')).json,
-    ),
+    jsonArray((await e.call(a.staffSession, 'GET', '/api/ai-governance')).json),
     [],
   );
   assert.equal(
@@ -127,9 +125,8 @@ test('the agency inventory starts empty and read-only staff cannot create or dec
     200,
   );
   assert.equal(
-    jsonArray(
-      (await e.call(a.staffSession, 'GET', '/api/ai-governance')).json,
-    ).length,
+    jsonArray((await e.call(a.staffSession, 'GET', '/api/ai-governance')).json)
+      .length,
     1,
   );
 });
@@ -446,8 +443,7 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
     false,
   );
   assert.equal(
-    jsonArray((await e.call(a.adminSession, 'GET', '/api/alerts')).json)
-      .length,
+    jsonArray((await e.call(a.adminSession, 'GET', '/api/alerts')).json).length,
     3,
   );
   assert.equal(
@@ -489,9 +485,7 @@ test('evidence links, feedback, schedules, reminders, and event updates stay age
   const queueItems = jsonArray(queue.json);
   assert.equal(queueItems.length, 3);
   assert.ok(
-    queueItems.some(
-      event => jsonObject(event).eventType === 'staff_feedback',
-    ),
+    queueItems.some(event => jsonObject(event).eventType === 'staff_feedback'),
   );
   assert.ok(
     queueItems.some(event => jsonObject(event).eventType === 'review_due'),

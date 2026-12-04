@@ -499,8 +499,7 @@ async function recheckUnderLock(
   userId: string,
   next: string[],
 ) {
-  if (await isBreakGlass(resources, userId, tx))
-    throw breakGlassGrantError();
+  if (await isBreakGlass(resources, userId, tx)) throw breakGlassGrantError();
   const target = await accountOf(resources, userId, tx);
   if (!target) throw new AuthError('not_found', NO_USER, 404);
   refuseHandRoles(resources, next, target.provisioned_by);
@@ -539,8 +538,7 @@ async function checkGrant(
   const target = await accountOf(resources, userId);
   if (!target) throw new AuthError('not_found', NO_USER, 404);
   // The break-glass account is turned on and given roles only through its own two-approver flow (CWE-863).
-  if (await isBreakGlass(resources, userId))
-    throw breakGlassGrantError();
+  if (await isBreakGlass(resources, userId)) throw breakGlassGrantError();
   await mustBeOn(resources, userId, resources.db, true);
   // The request holds the full role set the account gets on approval.
   const next = roles;

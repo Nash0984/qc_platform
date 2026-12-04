@@ -12,13 +12,21 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cpSync} from 'node:fs';
 import {chromium} from 'playwright-core';
-import {apiEnv, BASE_URL, WEB_ROOT, type Jar} from './support.js';
+import {
+  apiEnv,
+  BASE_URL,
+  WEB_ROOT,
+  jsonArray,
+  jsonObject,
+  jsonString,
+  type Jar,
+} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {createTestActor} from './actor_fixture.js';
 import {installRuleFixture} from './rule_fixture.js';
 import {readRuleFiles} from '../server/rules/store.js';
-import type {RuleRecord} from '../server/rules/types.js';
+import {ProposedRuleSchema} from '../server/domain/rule_changes.js';
 
 const TEST_RULE = 'test.param.policy_document_link';
 const EFFECTIVE_FROM = '2016-12-22';
@@ -150,9 +158,11 @@ test(
       const staff = await signIn(policyStaff);
       const staffPage = staff.page;
       const staffCookies = await staff.context.cookies(BASE_URL);
-      const csrf = (await staffPage.evaluate(
-        'fetch("/api/auth/me").then(response => response.json()).then(me => me.csrf)',
-      )) as string;
+      const csrf = jsonString(
+        await staffPage.evaluate<unknown>(
+          'fetch("/api/auth/me").then(response => response.json()).then(me => me.csrf)',
+        ),
+      );
       assert.ok(csrf, 'the signed-in browser session has a CSRF token');
       const policyJar: Jar = {
         cookie: staffCookies
@@ -162,20 +172,19 @@ test(
       };
       const served = await e.call(policyJar, 'GET', `/api/rules/${TEST_RULE}`);
       assert.equal(served.status, 200);
-      const raw = (
-        served.json.versions as (RuleRecord & {
-          inForce?: boolean;
-          hash?: string;
-          problems?: unknown;
-        })[]
-      ).find(rule => rule.effective.from === EFFECTIVE_FROM);
+      const raw = jsonArray(jsonObject(served.json).versions)
+        .map(value => {
+          const {
+            inForce: _inForce,
+            hash: _hash,
+            problems: _problems,
+            ...record
+          } = jsonObject(value);
+          return ProposedRuleSchema.parse(record);
+        })
+        .find(rule => rule.effective.from === EFFECTIVE_FROM);
       assert.ok(raw, 'the fixture rule must be served to its proposer');
-      const {
-        inForce: _inForce,
-        hash: _hash,
-        problems: _problems,
-        ...current
-      } = raw;
+      const current = raw;
       const proposal = await e.call(policyJar, 'POST', '/api/rule-changes', {
         record: {
           ...current,
@@ -193,7 +202,7 @@ test(
         reason: 'FNS published a revised test threshold',
       });
       assert.equal(proposal.status, 200);
-      const ruleChangeId = (proposal.json as {id: string}).id;
+      const ruleChangeId = jsonString(jsonObject(proposal.json).id);
       const invalidDate = await e.call(
         policyJar,
         'POST',
@@ -249,7 +258,7 @@ test(
         200,
         `${await registered.text()}\n${requestErrors.join('\n')}`,
       );
-      const documentId = (await registered.json()).id as string;
+      const documentId = jsonString(jsonObject(await registered.json()).id);
       await staffPage.getByText(title, {exact: true}).waitFor();
       assert.equal(
         await staffPage

@@ -83,6 +83,7 @@ test('AI governance is usable and truthful across screen sizes', async () => {
     );
     if (
       authBody.recheck !== undefined &&
+      authBody.recheck !== null &&
       jsonObject(authBody.recheck).due === true
     ) {
       assert.equal(await e.stepUp(director.email, jar), 200);
@@ -244,9 +245,7 @@ test('AI governance is usable and truthful across screen sizes', async () => {
       assert.equal(
         jsonArray(
           jsonObject(jsonObject(withoutEvidence.json).useCase).evidenceLinks,
-        ).some(
-          link => jsonObject(link).kind === 'second_look_monitoring',
-        ),
+        ).some(link => jsonObject(link).kind === 'second_look_monitoring'),
         false,
         'clearing an evidence selection persists',
       );

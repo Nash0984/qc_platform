@@ -295,9 +295,7 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
   const mine = jsonArray((await e.call(rev, 'GET', '/api/cases')).json);
   assert.ok(
     mine.length > 0 &&
-      mine.every(
-        x => jsonObject(x).reviewerId === e.scenario.ids.reviewerOne,
-      ),
+      mine.every(x => jsonObject(x).reviewerId === e.scenario.ids.reviewerOne),
   );
   const theirs = jsonObject(
     jsonArray(
@@ -683,8 +681,7 @@ test('trusted OIDC step-up reauthenticates the same account, refreshes only that
       [e.cfg.agencyId, 'trusted@state.example'],
     );
     assert.equal(
-      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json)
-        .stepUpValid,
+      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json).stepUpValid,
       false,
     );
 
@@ -709,16 +706,13 @@ test('trusted OIDC step-up reauthenticates the same account, refreshes only that
     );
     assert.equal(completed.status, 302);
     assert.equal(
-      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json)
-        .stepUpValid,
+      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json).stepUpValid,
       true,
     );
     assert.notEqual(jar.cookie, originalSession);
     assert.equal(
       jsonObject(
-        (
-          await e.call({cookie: originalSession}, 'GET', '/api/auth/me')
-        ).json,
+        (await e.call({cookie: originalSession}, 'GET', '/api/auth/me')).json,
       ).authenticated,
       false,
       'the session token used before reauthentication no longer works',
@@ -805,8 +799,7 @@ test('trusted OIDC rejects an ID token with an invalid signature', async () => {
     );
     assert.equal(result.headers.location, '/?signin=idp_refused');
     assert.equal(
-      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json)
-        .authenticated,
+      jsonObject((await e.call(jar, 'GET', '/api/auth/me')).json).authenticated,
       false,
     );
   });
