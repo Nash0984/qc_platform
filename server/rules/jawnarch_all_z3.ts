@@ -23,6 +23,8 @@ import type {
 } from './types.js';
 import {currentJurisdictions} from './jurisdictions.js';
 
+import {resolveCapturedRules} from './captured_rule_resolutions.js';
+
 interface CombinedCapture {
   registryRuleVersions: number;
   workbookRuleVersions: number;
@@ -155,13 +157,11 @@ function load(): CombinedCapture {
     grouped.set(rule.versionSha256, group);
   }
   const rules = applyTaxRuleCorrections(
-    [...grouped.values()]
-      .map(mergeVersion)
-      .sort((a, b) =>
-        `${a.canonicalProgram ?? a.program ?? ''}|${a.canonicalJurisdiction ?? a.jurisdiction ?? ''}|${a.ruleId ?? ''}|${a.versionSha256}`.localeCompare(
-          `${b.canonicalProgram ?? b.program ?? ''}|${b.canonicalJurisdiction ?? b.jurisdiction ?? ''}|${b.ruleId ?? ''}|${b.versionSha256}`,
-        ),
-      ),
+    resolveCapturedRules([...grouped.values()].map(mergeVersion)),
+  ).sort((a, b) =>
+    `${a.canonicalProgram ?? a.program ?? ''}|${a.canonicalJurisdiction ?? a.jurisdiction ?? ''}|${a.ruleId ?? ''}|${a.versionSha256}`.localeCompare(
+      `${b.canonicalProgram ?? b.program ?? ''}|${b.canonicalJurisdiction ?? b.jurisdiction ?? ''}|${b.ruleId ?? ''}|${b.versionSha256}`,
+    ),
   );
   const linkedVersionGroups = [...grouped.values()].filter(
     group =>

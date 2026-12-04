@@ -1,0 +1,200 @@
+{
+  "sourceReview": {
+    "checkedAt": "2026-12-04",
+    "checkedBy": "Replit Agent automated source comparison; not human approval"
+  },
+  "resolutions": [
+    {
+      "sourceVersionSha256": "0297d5d076e9730c1454476dfc82eca5404622205ac58788e2f0a7652a8edcd5",
+      "relatedSourceVersions": [
+        "e9720509cede2cb17ecdc44d1efa59d25edcc46e2252a307c98f10acd775dff0"
+      ],
+      "kind": "test",
+      "documentType": "statute",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "federal.minimum_wage",
+          "documentType": "agency guidance",
+          "citation": "29 U.S.C. §206(a)(1)(C); U.S. Department of Labor, Minimum Wage",
+          "url": "https://www.dol.gov/agencies/whd/minimum-wage",
+          "role": "implements_requirement",
+          "roleExplanation": "Confirms the current $7.25 federal hourly rate used in the statutory 80-hour monthly earnings alternative: $580, expressed as 58000 cents. A future statutory wage change requires a new dated rule version."
+        }
+      ],
+      "reason": "Corrects the captured statutory citation, links exclusions as a rule dependency, and recognizes all statutory compliance alternatives. The original identifier is retained only for source lineage; section 4001 is not the authority.",
+      "payload": {
+        "id": "fr_fed_medicaid_work_req_4001",
+        "jurisdictionCode": "US",
+        "programCode": "MEDICAID",
+        "ruleName": "Medicaid community engagement: monthly statutory compliance alternatives",
+        "description": "Monthly statutory baseline, not a final eligibility decision. State applicability and covered enrollment must be confirmed for the review period. Exclusions are resolved by the companion rule. Also recognize mandatory deemed compliance under paragraph (3)(A) and any applicable state-elected hardship under paragraph (3)(B). Education at least half-time satisfies compliance; it is not a categorical exclusion. Combined qualifying hours include work, community service and work-program participation without double counting. Income alternatives use the federal minimum wage of $7.25 per hour. Seasonal income means the preceding six-month average, not current earnings. The state chooses the application lookback and renewal months; this predicate checks one selected month only. Notices, the 30-day response period, continuing coverage, other eligibility bases and hearing rights remain required under paragraph (6).",
+        "ruleType": "eligibility_condition",
+        "effectiveDate": "2027-01-01",
+        "expirationDate": null,
+        "statutoryCitation": "P.L. 119-21 §71119(a); 42 U.S.C. §1396a(xx)(1)-(3), (6), (9), (11); 29 U.S.C. §206(a)(1)(C)",
+        "z3Logic": "(assert (=> (and medicaidStateRequirementInForce medicaidCoveredEnrollmentGroup (not medicaidExcludedIndividual) (not medicaidMandatoryDeemedCompliance) (not medicaidStateHardshipDeemedCompliance)) (or (>= medicaidQualifyingCombinedHours 80) medicaidEducationAtLeastHalfTime (>= medicaidMonthlyEarningsCents 58000) (and medicaidSeasonalWorker (>= medicaidPriorSixMonthAverageEarningsCents 58000)))))"
+      },
+      "references": {
+        "medicaidExcludedIndividual": "fr_fed_medicaid_work_req_exemption_4001"
+      },
+      "source": {
+        "citation": "P.L. 119-21 §71119(a); 42 U.S.C. §1396a(xx)(1)-(3), (6), (9), (11); 29 U.S.C. §206(a)(1)(C)",
+        "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+        "snippet": "The individual is enrolled in an educational program at least half-time.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "e10b48ce0228de5e3a6f0180cc5d45f82707987d3ea5bf3928e9f59dc525f267",
+      "relatedSourceVersions": [
+        "02d57e1d80e947dcebb515fdf81523770285ee4315f9bd2a3dcc86fa72dc358c"
+      ],
+      "kind": "computation",
+      "documentType": "statute",
+      "governingRole": "authorizes_exception",
+      "reason": "Replaces the unsupported five-exemption list with the nine statutory exclusion categories. The result is computed from confirmed facts and consumed by the community-engagement check, not supplied as an independent exemption conclusion.",
+      "payload": {
+        "id": "fr_fed_medicaid_work_req_exemption_4001",
+        "jurisdictionCode": "US",
+        "programCode": "MEDICAID",
+        "ruleName": "Medicaid community engagement: specified excluded individual",
+        "description": "Computes the specified-excluded-individual condition in 42 U.S.C. 1396a(xx)(9)(A)(ii). Confirm each category for the review month: former foster-care coverage under (a)(10)(A)(i)(IX); qualifying Indian status; parent, guardian, caretaker relative or family caregiver of a child age 13 or younger or a disabled individual; veteran rated totally disabled; medically frail or special medical needs; TANF work compliance or SNAP household receiving benefits and not exempt from a SNAP work requirement; drug or alcohol treatment/rehabilitation; inmate of a public institution; pregnancy or entitlement to postpartum medical assistance. Medically frail includes the conditions specified in subclause (V), not only a generic disability certificate. A full-time student is not an exclusion: at least half-time education is a compliance alternative in paragraph (2)(D). No unspecified fact defaults to false. Part-month mandatory deeming and recent incarceration are separately checked under paragraph (3)(A).",
+        "ruleType": "exclusion_computation",
+        "effectiveDate": "2027-01-01",
+        "expirationDate": null,
+        "statutoryCitation": "P.L. 119-21 §71119(a); 42 U.S.C. §1396a(xx)(9)(A)(ii)(I)-(IX)",
+        "z3Logic": "(assert (or medicaidFormerFosterCareCovered medicaidQualifyingIndianStatus medicaidCaregiverChildUnder14OrDisabled medicaidVeteranTotalDisability medicaidMedicallyFrailOrSpecialNeeds medicaidTanfWorkCompliant medicaidSnapHouseholdNotWorkExempt medicaidDrugAlcoholTreatment medicaidInmate medicaidPregnantOrPostpartumEligible))"
+      },
+      "source": {
+        "citation": "P.L. 119-21 §71119(a); 42 U.S.C. §1396a(xx)(9)(A)(ii)(I)-(IX)",
+        "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+        "snippet": "of a dependent child 13 years of age and under or a disabled individual;",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "31cb88f9c6f4a27d94135326457b5c1fff1c2e429f762d67ccc35881f96228d8",
+      "relatedSourceVersions": [
+        "c4ee07995bc8be394aea6f231d4f65f2119db18a6e9e4bbb2cdfdffd11bc756a"
+      ],
+      "kind": "test",
+      "documentType": "memo",
+      "governingRole": "implements_requirement",
+      "supportingSources": [
+        {
+          "id": "snap.abawd.base_time_limit",
+          "documentType": "regulation",
+          "citation": "7 CFR §273.24(b), (d), (e), (g), (k)",
+          "url": "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/section-273.24",
+          "role": "establishes_requirement",
+          "roleExplanation": "Confirms the base countable-month limit, regained eligibility, additional consecutive months, discretionary exemptions and required screening. The 2026 current regulation is read with amended statutory exceptions; it does not substitute older exception categories for the 2025 Act."
+        }
+      ],
+      "reason": "Recovers the explicit source date and gates the three-month check on confirmed applicability after screening, exceptions, waivers, work compliance and regained eligibility; it does not impose a time limit on every SNAP recipient.",
+      "payload": {
+        "id": "fr_fed_abawd_3month_limit",
+        "jurisdictionCode": "US",
+        "programCode": "SNAP",
+        "ruleName": "SNAP ABAWD: three countable months when the time limit applies",
+        "description": "Review only the base three-countable-month limit in the agency's applicable 36-month period. The count includes the month under review and excludes prorated and other noncountable months. Set abawdTimeLimitApplies only after screening, and only if no exception, waiver, work compliance, good cause, discretionary exemption, regained eligibility, or additional consecutive eligibility period applies. The allowed additional three consecutive months under 7 CFR 273.24(e) are not subject to this base ceiling. Missing applicability or count facts are uncertainty, not a failed check. This does not determine those facts or make a final eligibility decision.",
+        "ruleType": "time_limit",
+        "effectiveDate": "2025-07-04",
+        "expirationDate": null,
+        "statutoryCitation": "7 U.S.C. §2015(o)(2)-(7); P.L. 119-21 §10102; 7 CFR 273.24(k); FNS September 4, 2025 implementation memorandum",
+        "z3Logic": "(assert (=> abawdTimeLimitApplies (and (>= abawdCountableMonths 0) (<= abawdCountableMonths 3))))"
+      },
+      "source": {
+        "citation": "7 U.S.C. §2015(o)(2)-(7); P.L. 119-21 §10102; 7 CFR 273.24(k); FNS September 4, 2025 implementation memorandum",
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-implementation.pdf",
+        "snippet": "State agencies must apply updated exceptions to new and ongoing participants after they are screened, in accordance with 7 CFR 273.24(k).",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "e92e49b20252686e6016c6cc168b3749eebec3ea2a956ec1bb3966b93cde404c",
+      "relatedSourceVersions": [
+        "d3cce36a00fa7ba1e38d074cadc7cb8d018d673b624e25e3dbd96ee5d8ccf3cf"
+      ],
+      "kind": "validation",
+      "documentType": "statute",
+      "governingRole": "establishes_requirement",
+      "reason": "Corrects section 10103 to 10106 and the inequality direction: reduced federal participation requires at least a 75% state share of the ordinary covered administrative costs, not a 75% state-share ceiling. This is agency fiscal compliance, never household eligibility.",
+      "payload": {
+        "id": "fr_fed_snap_state_cost_sharing_hr1",
+        "jurisdictionCode": "US",
+        "programCode": "SNAP",
+        "ruleName": "SNAP ordinary administrative costs: minimum state share",
+        "description": "Agency fiscal validation only. Beginning FY2027 (October 1, 2026), section 16(a)'s ordinary federal administrative participation is 25% rather than 50%. The corresponding non-federal share is at least 75%, expressed as 7500 basis points. Apply only to allowable administrative expenditures subject to that ordinary rate, not expenditures with separately authorized treatment. This does not constrain a household's work hours, eligibility or benefits and must not run as a household eligibility test.",
+        "ruleType": "administrative_cost_sharing",
+        "effectiveDate": "2026-10-01",
+        "expirationDate": null,
+        "statutoryCitation": "P.L. 119-21 §10106; 7 U.S.C. §2025(a)",
+        "z3Logic": "(assert (and (>= stateAdminCostShareBps 7500) (<= stateAdminCostShareBps 10000)))"
+      },
+      "source": {
+        "citation": "P.L. 119-21 §10106; 7 U.S.C. §2025(a)",
+        "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+        "snippet": "for fiscal year 2027 and each fiscal year thereafter, 25 percent,",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "3c5ab417f9f1936820b8d1859f9ff1ed87423c5b4f5a7aa0675ffdaffa33c741",
+      "relatedSourceVersions": [
+        "413daf3b86b124ceb5e6b3981d82c16c6f13b5c29829719bad8bb05173876e8c"
+      ],
+      "kind": "test",
+      "documentType": "memo",
+      "governingRole": "implements_requirement",
+      "reason": "Recovers the explicit enactment date and retains the source's internet-cost exclusion, independently confirmed by section 10104 and FNS guidance expressly including standard utility allowances.",
+      "payload": {
+        "id": "fr_fed_snap_sua_internet_exclusion_10104",
+        "jurisdictionCode": "US",
+        "programCode": "SNAP",
+        "ruleName": "SNAP shelter deduction: exclude internet costs from the SUA",
+        "description": "Check whether internet service fees were included in the standard utility allowance used for the case's excess shelter deduction. Section 10104 prohibits internet connection fees from that deduction. FNS expressly includes SUA calculations and identifies enactment as the effective date. The boolean must describe the allowance actually used for the reviewed case, not merely whether the household pays an internet bill. This is a deduction-quality check, not a standalone denial criterion.",
+        "ruleType": "statutory_exclusion",
+        "effectiveDate": "2025-07-04",
+        "expirationDate": null,
+        "statutoryCitation": "P.L. 119-21 §10104; 7 U.S.C. §2014(e)(6)(E); FNS September 4, 2025 implementation memorandum",
+        "z3Logic": "(assert (= suaInternetFeeIncluded false))"
+      },
+      "source": {
+        "citation": "P.L. 119-21 §10104; 7 U.S.C. §2014(e)(6)(E); FNS September 4, 2025 implementation memorandum",
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-implementation.pdf",
+        "snippet": "This includes a restriction on including internet costs in calculating standard utility allowances (SUAs).",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "0f37ad3eddef521e77411249532ff6942c7f1717ff783037f3245c93f9d8be5e",
+      "relatedSourceVersions": [
+        "85861d529af6c6cecfc1e4c1e3466e4e539c6db895eab9a2b6b90fc93ce45bb1"
+      ],
+      "replacesRuleId": "fr_fed_snap_work_verification_hr1",
+      "kind": "validation",
+      "documentType": "statute",
+      "governingRole": "establishes_requirement",
+      "reason": "Replaces the unsupported enhanced-work-verification claim with the state benefit-allotment matching requirement actually enacted in section 10105. The 6% threshold selects a fiscal share; it is not a household work test. The owner explicitly chose this replacement. Preserves the original source identity and bytes without presenting its claim as valid policy.",
+      "payload": {
+        "id": "snap.validation.state_benefit_cost_share",
+        "jurisdictionCode": "US",
+        "programCode": "SNAP",
+        "ruleName": "SNAP benefit allotments: state matching share and statutory delays",
+        "description": "Agency fiscal validation, not household eligibility or work verification. Confirm the allocation fiscal year, the authorized error-rate year, the corresponding officially determined payment error rate, and FY2025/FY2026 rates. FY2028 may use the elected FY2025 or FY2026 rate; later years use the third preceding fiscal year. The ordinary implementation year is FY2028; a FY2025 rate times 1.5 at least 20% delays it to FY2029; a qualifying FY2026 rate delays it to FY2030. Before implementation the state share is zero. Once applicable, rates below 6%, from 6% to below 8%, from 8% to below 10%, and at least 10% require state shares of 0%, 5%, 10%, and 15%. Error-rate facts use integer parts per million: 6% is 60000 ppm; an official 13.34% is exactly 133400 ppm. This preserves published precision without rounding a rate to a whole percent. The state share uses basis points (5% is 500 bps). The allocation fiscal year must correspond to the reviewed expenditure period. Missing official rates or the FY2028 election are missing facts, never an assumed fiscal liability.",
+        "ruleType": "benefit_cost_sharing",
+        "effectiveDate": "2027-10-01",
+        "expirationDate": null,
+        "statutoryCitation": "P.L. 119-21 §10105; 7 U.S.C. §2013(a)(2)(B)(i)-(iii)",
+        "z3Logic": "(assert (and (>= snapBenefitFiscalYear 2028) (>= snapPaymentErrorRatePpm 0) (<= snapPaymentErrorRatePpm 1000000) (>= snapPaymentErrorRateFy2025Ppm 0) (<= snapPaymentErrorRateFy2025Ppm 1000000) (>= snapPaymentErrorRateFy2026Ppm 0) (<= snapPaymentErrorRateFy2026Ppm 1000000) (ite (= snapBenefitFiscalYear 2028) (or (= snapPaymentErrorRateFiscalYear 2025) (= snapPaymentErrorRateFiscalYear 2026)) (= snapPaymentErrorRateFiscalYear (- snapBenefitFiscalYear 3))) (=> (= snapPaymentErrorRateFiscalYear 2025) (= snapPaymentErrorRatePpm snapPaymentErrorRateFy2025Ppm)) (=> (= snapPaymentErrorRateFiscalYear 2026) (= snapPaymentErrorRatePpm snapPaymentErrorRateFy2026Ppm)) (= snapStateBenefitCostShareBps (ite (< snapBenefitFiscalYear (ite (>= (* 3 snapPaymentErrorRateFy2026Ppm) 400000) 2030 (ite (>= (* 3 snapPaymentErrorRateFy2025Ppm) 400000) 2029 2028))) 0 (ite (< snapPaymentErrorRatePpm 60000) 0 (ite (< snapPaymentErrorRatePpm 80000) 500 (ite (< snapPaymentErrorRatePpm 100000) 1000 1500)))))))"
+      },
+      "source": {
+        "citation": "P.L. 119-21 §10105; 7 U.S.C. §2013(a)(2)(B)(i)-(iii)",
+        "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+        "snippet": "equal to or greater than 6 percent but less than 8 percent",
+        "tier": 0
+      }
+    }
+  ]
+}

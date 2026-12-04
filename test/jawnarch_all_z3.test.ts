@@ -23,11 +23,11 @@ test('registry and workbook source versions share the governed proposal path', (
   assert.equal(capture.rules.length, 1042);
   assert.equal(
     capture.rules.filter(rule => rule.proposal.available).length,
-    430,
+    438,
   );
   assert.equal(
     capture.rules.filter(rule => !rule.proposal.available).length,
-    612,
+    604,
   );
   assert.equal(capture.branchCount, 47);
   assert.equal(capture.revisionCount, 46);

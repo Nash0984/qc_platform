@@ -153,7 +153,7 @@ export function RuleBundleImport({
     let ignore = false;
     void api<CapturedAxiomPage>(
       'GET',
-      '/api/rules/inventory/jawnarch/axioms?limit=1',
+      '/api/rules/captured-sources/axioms?limit=1',
     ).then(
       result => {
         if (ignore) return;
@@ -278,7 +278,7 @@ export function RuleBundleImport({
       if (captureJurisdiction) query.set('jurisdiction', captureJurisdiction);
       const page = await api<CapturedAxiomPage>(
         'GET',
-        `/api/rules/inventory/jawnarch/axioms?${query.toString()}`,
+        `/api/rules/captured-sources/axioms?${query.toString()}`,
       );
       const ready = page.entries
         .filter(
@@ -427,7 +427,7 @@ export function RuleBundleImport({
       while (offset !== null) {
         const page: CapturedAxiomPage = await api(
           'GET',
-          `/api/rules/inventory/jawnarch/axioms?offset=${offset}&limit=${MAX_RULES}`,
+          `/api/rules/captured-sources/axioms?offset=${offset}&limit=${MAX_RULES}`,
         );
         for (let index = 0; index < page.entries.length; index++) {
           const entry = page.entries[index];
@@ -545,12 +545,12 @@ export function RuleBundleImport({
           </div>
 
           <section
-            aria-labelledby="jawnarch-capture-heading"
+            aria-labelledby="captured-policy-heading"
             className="space-y-3 rounded-md border p-3"
           >
             <div>
-              <h3 id="jawnarch-capture-heading" className="font-semibold">
-                Captured policy axioms
+              <h3 id="captured-policy-heading" className="font-semibold">
+                Captured policy rules
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 {captureOptions
@@ -618,7 +618,7 @@ export function RuleBundleImport({
               <div className="grid gap-3 sm:grid-cols-2">
                 <PickField
                   label="Program"
-                  id="jawnarch-program"
+                  id="captured-program"
                   value={captureProgram}
                   onChange={setCaptureProgram}
                   disabled={busy || captureLoading}
@@ -630,7 +630,7 @@ export function RuleBundleImport({
                 />
                 <PickField
                   label="Jurisdiction"
-                  id="jawnarch-jurisdiction"
+                  id="captured-jurisdiction"
                   value={captureJurisdiction}
                   onChange={setCaptureJurisdiction}
                   disabled={busy || captureLoading}

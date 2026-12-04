@@ -3758,7 +3758,7 @@
         "security": [{"session": []}, {"serviceKey": []}]
       }
     },
-    "/api/rules/inventory/jawnarch/axioms": {
+    "/api/rules/captured-sources/axioms": {
       "get": {
         "tags": ["rules"],
         "responses": {
@@ -3770,7 +3770,7 @@
         "security": [{"session": []}, {"serviceKey": []}]
       }
     },
-    "/api/rules/inventory/jawnarch/coverage": {
+    "/api/rules/source-coverage": {
       "get": {
         "tags": ["rules"],
         "responses": {

@@ -120,7 +120,8 @@ export async function executeCapturedAxioms(input: {
     .filter(
       rule =>
         rule.status === 'active' &&
-        rule.kind === 'test' &&
+        (rule.kind === 'test' ||
+          (input.includeNativeRules && rule.kind === 'validation')) &&
         rule.unit === 'bool' &&
         ((input.includeNativeRules ?? false) ||
           rule.origin?.repository === SOURCE_REPOSITORY) &&
@@ -175,12 +176,13 @@ export async function executeCapturedAxioms(input: {
         [rule, ...rules.filter(other => other.id !== rule.id)],
         tree,
       );
+      // The solver compiler inventories missing facts in dependencies too.
+      const symbolic = await solve(isolated, binding.facts, scope, [rule.id], {
+        timeoutMs,
+      });
       const evaluated = evaluate(isolated, binding.facts, scope, [rule.id], {
         minTier: 0,
         enforceTier: false,
-      });
-      const symbolic = await solve(isolated, binding.facts, scope, [rule.id], {
-        timeoutMs,
       });
       const evaluatorResult = evaluated.values[rule.id];
       const solverResult = symbolic.values[rule.id];

@@ -16,13 +16,9 @@ import {z} from 'zod';
 import {canonicalJson, canonicalProgramOf} from './inventory.js';
 import {currentJurisdictions, type JurisdictionTree} from './jurisdictions.js';
 import {jawnarchCapturedAxioms} from './jawnarch_capture.js';
-import {jawnarchWorkbookZ3Axioms} from './jawnarch_workbook_capture.js';
 import {jawnarchAllZ3Axioms} from './jawnarch_all_z3.js';
 import {readRuleFiles} from './store.js';
-import {
-  capturedPayloadHash,
-  capturedRuleVersionHash,
-} from './jawnarch_capture.js';
+import {capturedRuleVersionHash} from './jawnarch_capture.js';
 import type {RuleRecord} from './types.js';
 
 const sourceRowSchema = z
@@ -166,7 +162,6 @@ function signature(row: CapturedSourceRow): string {
 function loadSourceCoverage(): NonNullable<typeof cached> {
   if (cached) return cached;
   const registry = jawnarchCapturedAxioms();
-  const workbookZ3Candidates = jawnarchWorkbookZ3Axioms();
   const registrySource = readSourceSet(
     '../../research/rules-mining/jawnarch-axioms/registry-rules.json',
   );
@@ -188,22 +183,15 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       'utf8',
     ),
   ) as Record<string, unknown>;
-  const registryReadiness = new Map(
-    registry.rules.map(rule => [
-      `${rule.sourceKey}|${rule.sourcePayloadSha256}`,
-      rule.proposal.available,
-    ]),
-  );
-  const workbookReadiness = new Map(
-    workbookZ3Candidates.map(rule => [
-      `${rule.sourceKey}|${rule.sourcePayloadSha256}`,
+  const readiness = new Map(
+    jawnarchAllZ3Axioms().rules.map(rule => [
+      rule.versionSha256,
       rule.proposal.available,
     ]),
   );
   const registryRows: CapturedSourceRow[] = registrySource.rules.map(row => {
     const payload = row.payload;
     const sourceKey = row.sourceKey;
-    const contentSha256 = capturedPayloadHash(payload);
     const code = text(payload.programCode);
     const jurisdiction = text(payload.jurisdictionCode)?.toUpperCase() ?? null;
     return {
@@ -218,7 +206,7 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       effectiveTo: date(payload.expirationDate),
       logic: text(payload.z3Logic),
       versionSha256: capturedRuleVersionHash(payload),
-      ready: registryReadiness.get(`${sourceKey}|${contentSha256}`) ?? false,
+      ready: readiness.get(capturedRuleVersionHash(payload)) ?? false,
     };
   });
   const z3Rows: CapturedSourceRow[] = workbookZ3.rules.map(rule => ({
@@ -235,10 +223,7 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
     effectiveTo: date(rule.payload.expirationDate),
     logic: text(rule.payload.z3Logic),
     versionSha256: capturedRuleVersionHash(rule.payload),
-    ready:
-      workbookReadiness.get(
-        `${rule.sourceKey}|${capturedPayloadHash(rule.payload)}`,
-      ) ?? false,
+    ready: readiness.get(capturedRuleVersionHash(rule.payload)) ?? false,
   }));
   const ontologyRows: CapturedSourceRow[] = ontology.rules.map(rule => ({
     family: 'ontology',
@@ -469,14 +454,19 @@ export function buildJawnarchCoverage(
       );
       const referencedByProgramTests = new Set(
         active
-          .filter(rule => rule.kind === 'test' && rule.unit === 'bool')
+          .filter(
+            rule =>
+              (rule.kind === 'test' || rule.kind === 'validation') &&
+              rule.unit === 'bool',
+          )
           .flatMap(rule =>
             (rule.inputs ?? []).filter(input => !input.startsWith('fact:')),
           ),
       );
       const programReview = activeRows.filter(
         rule =>
-          (rule.kind === 'test' && rule.unit === 'bool') ||
+          ((rule.kind === 'test' || rule.kind === 'validation') &&
+            rule.unit === 'bool') ||
           referencedByProgramTests.has(rule.id),
       );
       const externalReviewRefs = new Set(
@@ -572,9 +562,8 @@ export function buildJawnarchCoverage(
         row => row.jurisdiction?.toUpperCase() === id,
       ).length,
     })),
-    activeJawnarchRuleVersions: active.length,
-    installedJawnarchRuleVersions: installed.length,
-    draftJawnarchRuleVersions: installed.filter(rule => rule.status === 'draft')
-      .length,
+    activeRuleVersions: active.length,
+    installedRuleVersions: installed.length,
+    draftRuleVersions: installed.filter(rule => rule.status === 'draft').length,
   };
 }

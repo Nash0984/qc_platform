@@ -332,7 +332,7 @@ export function registerRuleRoutes(
     },
   );
 
-  app.get('/api/rules/inventory/jawnarch/axioms', async (req, reply) => {
+  app.get('/api/rules/captured-sources/axioms', async (req, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     d.need(req);
     await d.needInventory(req);
@@ -448,7 +448,7 @@ export function registerRuleRoutes(
     };
   });
 
-  app.get('/api/rules/inventory/jawnarch/coverage', async (req, reply) => {
+  app.get('/api/rules/source-coverage', async (req, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     d.need(req);
     await d.needInventory(req);
