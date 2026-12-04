@@ -3770,6 +3770,18 @@
         "security": [{"session": []}, {"serviceKey": []}]
       }
     },
+    "/api/rules/inventory/tax-corrections": {
+      "get": {
+        "tags": ["rules"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
     "/api/rules/source-coverage": {
       "get": {
         "tags": ["rules"],

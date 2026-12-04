@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Scans tracked and non-ignored text files for private keys, API tokens, password-bearing connection strings and hard-coded secret assignments. Prints file, line and kind of each hit and exits 1 if any are found; plainly marked examples are allowed.
+ * @file Scans tracked and non-ignored text files for private keys, API tokens, password-bearing connection strings and hard-coded secret assignments. Prints file, line and kind of each hit and exits 1 if any are found; plainly marked examples and the captured fixture folder named in CAPTURED_FIXTURES are allowed.
  * @module scripts/scan_secrets
  * @see DE-10.6 (cited in the original script comment)
  * @remarks
@@ -36,6 +36,11 @@ const PATTERNS: [string, RegExp][] = [
 // Test fixtures and example values are allowed when they are plainly marked.
 const ALLOW =
   /(example|placeholder|changeme|demo|dummy|test[-_ ]only|<[^>]+>)/i;
+// Captured third-party source text, kept byte for byte as evidence. Every hit there was read and is a test fixture
+// (password words such as "secret" or "unused", placeholder hosts, "must-never-be-..." API keys), so the scanner skips the folder.
+const CAPTURED_FIXTURES = [
+  'research/rules-mining/jawnarch-axioms/source-bodies/',
+];
 const TEXT = /\.(ts|tsx|js|mjs|cjs|json|sql|sh|env|ya?ml|toml|md|txt|html)$/i;
 
 const hits: string[] = [];
@@ -64,6 +69,7 @@ try {
 }
 for (const name of files) {
   if (!TEXT.test(name) && !name.startsWith('.env')) continue;
+  if (CAPTURED_FIXTURES.some(prefix => name.startsWith(prefix))) continue;
   const p = join(root, name);
   let st;
   try {

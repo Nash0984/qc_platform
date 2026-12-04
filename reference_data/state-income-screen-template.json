@@ -7,10 +7,7 @@
     "args": [
       {
         "op": "ne",
-        "args": [
-          {"fact": "verifiedCoverageGroupCode"},
-          "{{GROUP_CODE}}"
-        ]
+        "args": [{"fact": "verifiedCoverageGroupCode"}, "{{GROUP_CODE}}"]
       },
       {
         "op": "le",

@@ -37,7 +37,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "2ada8c05f8aa100ac768557d3ed42d3c51d846ce5998f86a2d22801cca004bfd"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -87,7 +88,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "2ada8c05f8aa100ac768557d3ed42d3c51d846ce5998f86a2d22801cca004bfd"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -132,7 +134,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "2ada8c05f8aa100ac768557d3ed42d3c51d846ce5998f86a2d22801cca004bfd"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -182,7 +185,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "2ada8c05f8aa100ac768557d3ed42d3c51d846ce5998f86a2d22801cca004bfd"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -293,7 +297,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "53f25ead517b9c3dd474632f47d6597fe41c78c5dd052e883fe18497f9d4630b"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -342,7 +347,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cbfaeefc35d1d4cf178d4020925754fd066178018ab3f1a06c2b846da7ffc36f"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -392,7 +398,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cbfaeefc35d1d4cf178d4020925754fd066178018ab3f1a06c2b846da7ffc36f"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -437,7 +444,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cbfaeefc35d1d4cf178d4020925754fd066178018ab3f1a06c2b846da7ffc36f"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -487,7 +495,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cbfaeefc35d1d4cf178d4020925754fd066178018ab3f1a06c2b846da7ffc36f"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -598,7 +607,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "56fdc3126ac0c8ed91e730bbfcb1ce88b1ffe7d540f75f7d2876dfc5ed9421f6"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -647,7 +657,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cd9cacda6cd9328e9a1944115246e65640768a6ef04b8423987f06712ad192e0"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -697,7 +708,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cd9cacda6cd9328e9a1944115246e65640768a6ef04b8423987f06712ad192e0"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -742,7 +754,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cd9cacda6cd9328e9a1944115246e65640768a6ef04b8423987f06712ad192e0"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -792,7 +805,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cd9cacda6cd9328e9a1944115246e65640768a6ef04b8423987f06712ad192e0"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -903,7 +917,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "6343b17b8d7b203373ab7676511e337c628d265ae03127664dbd0e9f6bb0765e"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -952,7 +967,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cd33155098d1f5c9ed6368fe5b55c72daadbc1602284faff6ef9b52f66015d13"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -1002,7 +1018,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cd33155098d1f5c9ed6368fe5b55c72daadbc1602284faff6ef9b52f66015d13"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -1047,7 +1064,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cd33155098d1f5c9ed6368fe5b55c72daadbc1602284faff6ef9b52f66015d13"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -1097,7 +1115,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "cd33155098d1f5c9ed6368fe5b55c72daadbc1602284faff6ef9b52f66015d13"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -1208,7 +1227,8 @@
             "role": "establishes_requirement",
             "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
           }
-        ]
+        ],
+        "snippetHash": "87854a6c08ef2d77fc88bf0c52a250c5c86ee1a39a930a6827de48ad777d7bd6"
       },
       "origin": {
         "repository": "Internal Revenue Service",

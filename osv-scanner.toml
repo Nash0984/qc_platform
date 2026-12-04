@@ -71,16 +71,3 @@ version = "3.14.0"
 ecosystem = "npm"
 license.override = ["CC0-1.0", "Apache-2.0", "OFL-1.1"]
 reason = "LICENSE.md in the npm package lists CC0-1.0, Apache-2.0 and OFL-1.1"
-
-# Both advisories were published 2026-10-30. The fixes are in new majors (glob 14, minimatch 11) that no parent package
-# allows yet: @fastify/static 10.1.8, test-exclude 8.0.0, eslint 10.14.0 and unified-engine 11.2.2 are each the newest release.
-# This app passes neither library a pattern or a signal from a user. Remove each entry when the parents allow the fix.
-[[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2026-11-30
-reason = "minimatch denial of service needs an attacker-chosen pattern; every pattern here comes from config files"
-
-[[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-ignoreUntil = 2026-11-30
-reason = "glob AbortSignal bypass; no caller here passes an AbortSignal to glob"
