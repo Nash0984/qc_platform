@@ -95,12 +95,11 @@ function due(
  * A hearing decision is due 60 days from the request (7 CFR 273.15(c)(1)); an order to carry out is due by its compliance date;
  * an arbitration request is due by the dispute's last day (FNS Handbook 310 section 1400). Home shows the same notes.
  */
+/** Hearing and arbitration deadlines. A failed load rejects, so a screen can say it did not load instead of showing nothing due. */
 export async function deadlineNotes(): Promise<Note[]> {
   const out: (Note | null)[] = [];
   if (hasAny('hearing:manage', 'hearing:decide')) {
-    const hs = await api<HearingDue[]>('GET', '/api/hearings').catch(
-      () => [] as HearingDue[],
-    );
+    const hs = await api<HearingDue[]>('GET', '/api/hearings');
     for (const h of hs) {
       if (!['decided', 'withdrawn'].includes(h.status))
         out.push(
@@ -125,9 +124,7 @@ export async function deadlineNotes(): Promise<Note[]> {
     }
   }
   if (hasAny('dispute:decide', 'dispute:respond')) {
-    const ds = await api<DisputeDue[]>('GET', '/api/disputes').catch(
-      () => [] as DisputeDue[],
-    );
+    const ds = await api<DisputeDue[]>('GET', '/api/disputes');
     for (const d of ds)
       if (d.status === 'Informal resolution' && d.windowOpen)
         out.push(
@@ -164,9 +161,7 @@ export async function loadNotes(): Promise<Note[]> {
   if (!hasAny('case:read:assigned', 'case:read:unit', 'case:read:all'))
     return sortNotes(out);
   const cases = await api<Case[]>('GET', '/api/cases');
-  const tasks: HitlTask[] = await api<HitlTask[]>('GET', '/api/hitl').catch(
-    () => [],
-  );
+  const tasks: HitlTask[] = await api<HitlTask[]>('GET', '/api/hitl');
   for (const c of cases.filter(isOpen)) {
     const d = daysLeft(c.due);
     if (d < 0)
