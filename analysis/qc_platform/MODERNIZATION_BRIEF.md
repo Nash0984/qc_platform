@@ -131,7 +131,7 @@ flowchart LR
 
 ### Phase 2: SNAP QC complete (`/modernize-transform`)
 
-- Scope: the 28 `[P2]` items in `.handoff/backlog.md`, and the SNAP P0 rules below High confidence in `BUSINESS_RULES.md`: sampling plan rules (SAM-12 to 16), variance exclusions and negative cases with the FNS-245 schedule (REV-05 to 29), reporting (REP-07, 10, 11, 16, 17), liability and cost share under 7 CFR 275.23 (LIA-06 to 50), federal re-review (ARB-10 to 14). Also the verified SNAP-QCS layout and a test upload, the duplicate tier 0 and tier 2 records reduced to one, `qc.liability.amount_cents` rounding, the bare catches in `server/rules/ruleset.ts:126,146,159`, the `CaseService` split along the units that touch it, and the 3 old case-access SQL copies moved onto `CASE_REF_SQL`.
+- Scope: the 50 `[P2]` items in `.handoff/backlog.md`, and the SNAP P0 rules below High confidence in `BUSINESS_RULES.md`: sampling plan rules (SAM-12 to 16), variance exclusions and negative cases with the FNS-245 schedule (REV-05 to 29), reporting (REP-07, 10, 11, 16, 17), liability and cost share under 7 CFR 275.23 (LIA-06 to 50), federal re-review (ARB-10 to 14). Also the verified SNAP-QCS layout and a test upload, the duplicate tier 0 and tier 2 records reduced to one, `qc.liability.amount_cents` rounding, the bare catches in `server/rules/ruleset.ts:126,146,159`, the `CaseService` split along the units that touch it, and the 3 old case-access SQL copies moved onto `CASE_REF_SQL`.
 - Done so far:
   - Unit 1, the per-case FNS-380-1 disposition (PR #88, `feb0320`).
   - The FNS-245 instructions stored as a primary source with digests (PR #104, `1036526`). This unblocks the negative case dispositions (Item N codes 1 to 4).
@@ -144,7 +144,7 @@ flowchart LR
 
 ### Phase 3: Extra check list on harvested models (`/modernize-transform`)
 
-- Scope: the 25 `[P3]` items in `.handoff/backlog.md`; the 7 legal controls decided 2026-10-31; the `jawn-quality-control` models for prediction, drift and fairness (`computeSmtDemographicProxyParity`, CCN 90, needs equivalence tests); Second look, pre-approval and labelled cases moved onto Z3; `ml_pipeline` wired with a caller or removed.
+- Scope: the 61 `[P3]` items in `.handoff/backlog.md`; the 7 legal controls decided 2026-10-31; the `jawn-quality-control` models for prediction, drift and fairness (`computeSmtDemographicProxyParity`, CCN 90, needs equivalence tests); Second look, pre-approval and labelled cases moved onto Z3; `ml_pipeline` wired with a caller or removed.
 - Back-test, 2026-11-07, on the platform's own `learnRules`, `backtest` and `fairnessReport` with public USDA QC data (train October 2021 to June 2022, validate July to September 2022, test FY2023, 43,776 cases, base error rate 11.4%):
 
   | Inputs                                   | Share flagged | Precision | Recall | Lift | Error dollars caught |
@@ -162,7 +162,7 @@ flowchart LR
 
 ### Phase 4: production controls (`/modernize-transform`, one control per unit)
 
-- Scope: the 66 `[P4]` items in `.handoff/backlog.md` and the 9 controls in `docs/PRODUCTION_CONTROLS_DESIGN.md`, built in its order: C1 role grants, C2 logging, C3 SIEM cursor, C4 redirects and C10 small items (SEC-006, 007, 009, 010, N-2 to N-5), C5 rate limits, C8 database TLS, C7 envelope encryption with the agency KMS, C6 agency SSO first, C9 SAST and SBOM. Also a deployment description for the agency's FedRAMP host.
+- Scope: the 103 `[P4]` items in `.handoff/backlog.md` and the 9 controls in `docs/PRODUCTION_CONTROLS_DESIGN.md`, built in its order: C1 role grants, C2 logging, C3 SIEM cursor, C4 redirects and C10 small items (SEC-006, 007, 009, 010, N-2 to N-5), C5 rate limits, C8 database TLS, C7 envelope encryption with the agency KMS, C6 agency SSO first, C9 SAST and SBOM. Also a deployment description for the agency's FedRAMP host.
 - Done so far:
   - C1 (pilot unit), SEC-101(c), CWE-269: privileged roles given by hand wait in `role_grant_requests` for a second administrator with fresh step-up (PR #102, `2bd2769`). The browser role sweep passed 16 roles and 250 page visits with 0 failed requests.
   - C2 in part: `server/server.ts:96` turns the server logger on (PR #100). Redaction paths, the logged error handler and job failure counts remain.
@@ -180,7 +180,7 @@ flowchart LR
 
 ### Phase 6: staff screens and design system (`/modernize-transform`, UI units)
 
-- Scope: the 35 `[P6]` items in `.handoff/backlog.md`; the 25 QC screens from `jawn-benefits-portal`, copied once with no runtime tie; the design tokens; the USWDS layer (D3); screenshot checks (D11); a review page for waiting role grants.
+- Scope: the 57 `[P6]` items in `.handoff/backlog.md`; the 25 QC screens from `jawn-benefits-portal`, copied once with no runtime tie; the design tokens; the USWDS layer (D3); screenshot checks (D11); a review page for waiting role grants.
 - Done so far: screen labels read the QC director's name from settings and say "jurisdiction" and "agency" (PR #95).
 - Entry: Phase 0 exit (done); a design system choice from the token sources; the browser floor per agency (D13) answered; the browser role sweep running with a virtual passkey.
 - Exit: each screen passes axe-core with 0 WCAG 2.1 AA violations and a signed-in walk; Copy standard grade 8 or lower.
@@ -188,7 +188,7 @@ flowchart LR
 
 ### Phase 7: path to a first agency (owner work with engineering support)
 
-- Scope: the 8 `[P7]` items in `.handoff/backlog.md`, plus:
+- Scope: the 13 `[P7]` items in `.handoff/backlog.md`, plus:
   - One pilot agency and its sponsor, picked by Graham. Each of the 43 jurisdictions at or above 6% in FY2025 faces the cost share from FY2028, or FY2029 for AK, DE, DC, GA, IL, NM and OR (7 USC 2013(a)(2)(B)(iii)).
   - The agency's security approval: an Authority to Operate on the agency's FedRAMP host, and GovRAMP where the agency uses it. Phase 4 supplies the controls and `docs/NIST_800_53_MAP.md`; the agency signs the approval.
   - Federal funding: an Advance Planning Document when the agency's project reaches $6 million or more (7 CFR 277.18).
@@ -267,8 +267,9 @@ Approval covers: Full plan
 
 Earlier approvals, kept as a record. They covered the brief as it read on those dates:
 
-| Version or amendment | Approved by    | Date       | Covered                                                    |
-| -------------------- | -------------- | ---------- | ---------------------------------------------------------- |
-| First brief          | Graham O'Neill | 2026-11-01 | Phases 0 and 1                                             |
-| Amendment 1          | Graham O'Neill | 2026-11-01 | Phases 2 to 7                                              |
-| Amendment 2          | Graham O'Neill | 2026-11-06 | The 2026-11-06 added scope in Phases 2 and 4, every-PR row |
+| Version or amendment | Approved by    | Date       | Covered                                                                       |
+| -------------------- | -------------- | ---------- | ----------------------------------------------------------------------------- |
+| First brief          | Graham O'Neill | 2026-11-01 | Phases 0 and 1                                                                |
+| Amendment 1          | Graham O'Neill | 2026-11-01 | Phases 2 to 7                                                                 |
+| Amendment 2          | Graham O'Neill | 2026-11-06 | The 2026-11-06 added scope in Phases 2 and 4, every-PR row                    |
+| Amendment 3          | Graham O'Neill | 2026-12-05 | Phase item counts set to the open backlog: P2 50, P3 61, P4 103, P6 57, P7 13 |

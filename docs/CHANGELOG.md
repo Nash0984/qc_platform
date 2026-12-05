@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-05 Audit log can be keyed with HMAC-SHA-256
+
+- `server/audit/chain.ts`: with `QCP_AUDIT_KEY` (64 hex characters) set, each new audit row is hashed with HMAC-SHA-256 (Node `crypto.createHmac`). `server/db/039_audit_hash_algorithm.sql` adds `audit_log.hash_alg` (`sha256` or `hmac-sha256`; every existing row is `sha256`). A log can start using the key at any point: the first keyed row commits to the last plain row, so the old rows are covered from then on. Once a keyed row exists, an instance with no key refuses to write, and `GET /api/audit/verify` fails on an unkeyed row after a keyed one, on a missing key and on a wrong key.
+- `server/config.ts`: new setting `audit.requireKey` (default off). When on, the server refuses to start without `QCP_AUDIT_KEY`.
+- Tests: `test/audit.chain.test.ts` (keyed write and verify, wrong and missing key, plain log that starts using a key, no downgrade, key format).
+
 ## 2026-12-01 The training server saves household messages and sends none
 
 - `npm run training:start` sets `NOTIFY_ALLOW_CONSOLE=1`. Since it also sets `QCP_SCHEDULER=1`, the household notice timer runs, and the shared settings name the `console` provider, which records messages only. Without the switch, the timer logged an error every minute that the `console` provider is not registered.

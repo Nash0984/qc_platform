@@ -74,3 +74,22 @@ test('no saved State rule breaks a federal limit above it', () => {
     );
   }
 });
+
+test('federal resource limits are minimums and the homeless shelter standard is a maximum; Delaware uses the federal figures', () => {
+  const all = records();
+  const byId = (id: string) => all.filter(r => r.id === id);
+  for (const id of [
+    'snap.param.resource_limit',
+    'snap.param.resource_limit_ed',
+  ])
+    for (const r of byId(id)) assert.equal(r.limit, 'min', id);
+  for (const r of byId('snap.param.homeless_ded'))
+    assert.equal(r.limit, 'max', r.id);
+  // Delaware's printed manual figures sit below the federal ones; the owner chose the higher federal figure on 2026-12-05, so they are kept as evidence only.
+  for (const id of [
+    'snap.state.de.resource_limit_general',
+    'snap.state.de.resource_limit_elderly_disabled',
+    'snap.state.de.homeless_shelter_deduction',
+  ])
+    assert.equal(byId(id)[0]?.status, 'retired', id);
+});
