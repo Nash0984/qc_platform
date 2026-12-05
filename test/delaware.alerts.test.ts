@@ -133,6 +133,33 @@ test('alerts: email carries the case reference but no client name, number or amo
   assert.equal(summary.length, 1);
   assert.equal(summary[0].subject, 'Your daily alert summary');
   assert.match(summary[0].body, /Open alerts \(\d+\)/);
+  // A restart or a second server asks again the same day: nothing is sent twice.
+  assert.equal((await w.alerts.sendSummaries()).sent, 0);
+  assert.equal(
+    mail.sent.filter(m => m.to === 'reviewer.one@example.test').length,
+    1,
+  );
+});
+
+test('alerts: a summary that the mail provider refuses is not counted as sent and is tried again', async () => {
+  const w = await world();
+  const admin = await w.P('admin'),
+    r1 = await w.P('reviewerOne');
+  await w.alerts.setPreference(r1, {mode: 'summary', emailEnabled: true});
+  await w.alerts.createRule(admin, rule({recipients: ['reviewer']}));
+  await w.alerts.evaluate(days(200));
+  const send = mail.send.bind(mail);
+  mail.send = () => Promise.reject(new Error('provider down'));
+  try {
+    assert.equal((await w.alerts.sendSummaries()).sent, 0);
+  } finally {
+    mail.send = send;
+  }
+  const failed = await w.db.query(
+    "SELECT 1 FROM alert_emails WHERE kind='summary' AND status='failed'",
+  );
+  assert.ok(failed.rows.length >= 1, 'the failure is recorded');
+  assert.ok((await w.alerts.sendSummaries()).sent >= 1, 'the next try sends');
 });
 
 test('alerts: acknowledge, snooze (and wake) and escalate are each logged; an unanswered alert escalates to the manager after the set time', async () => {

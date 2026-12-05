@@ -123,6 +123,21 @@ test('missing or unmapped facts are unavailable with a reason, never zero or a d
   assert.deepEqual(compareAllotment(c, recompute).status, 'unavailable');
 });
 
+test('an initial month is unavailable because the extract has no application day to prorate from', () => {
+  const g = generate('initial', 3);
+  const c = load(g).cases.find(x => toInputs(x).ok);
+  assert.ok(c, 'a household with every fact the recompute needs');
+  const initialMonth: typeof c.initialMonth = {ok: true, value: true};
+  const initial = {...c, initialMonth};
+  const i = toInputs(initial);
+  assert.ok(!i.ok);
+  assert.deepEqual(i.needs, ['applicationDay']);
+  assert.equal(compareAllotment(initial, recompute).status, 'unavailable');
+  // Not an initial month: the same household recomputes.
+  const ongoing = {...c, initialMonth: {ok: true, value: false} as const};
+  assert.ok(toInputs(ongoing).ok);
+});
+
 test('money needs a declared unit and decimal dollars never pass through floating point', () => {
   assert.equal(dollarsToCents('19.99'), 1999);
   assert.equal(dollarsToCents('0.1'), 10);
