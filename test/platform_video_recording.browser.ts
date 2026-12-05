@@ -103,8 +103,7 @@ const PAGE_DETAILS: Record<string, string> = {
     'Plans that come from final results. They cannot change a finding.',
   qc: 'Quality control (QC) progress, near deadlines and where errors occur.',
   timeliness: 'Each case is due 115 days after its sample month ends.',
-  'payment-error-rate':
-    'The jurisdiction’s own error rate from its QC sample.',
+  'payment-error-rate': 'The jurisdiction’s own error rate from its QC sample.',
   results: 'Results appear here after the first review is cleared.',
   'my-findings': 'QC findings across this agency.',
   reports: 'Reviewer work for the dates you choose.',
