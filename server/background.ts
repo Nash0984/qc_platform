@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Starts the background work, where each timer skips a tick while its last run is still going: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.
+ * @file Starts the background work, where each timer skips a tick while its last run is still going or another server holds the job: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.
  * @module background
  * @remarks
- * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own.
+ * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own beyond job lease rows.
  * Access: none - runs as the system.
  */
 import type {FastifyInstance} from 'fastify';
@@ -20,12 +20,15 @@ import type {TrainingService} from './domain/training.js';
 import type {PreApprovalService} from './domain/pre_approval.js';
 import type {AccountWatch} from './domain/account_watch.js';
 import type {AiGovernanceService} from './domain/ai_governance.js';
+import type {Queryable} from './db/client.js';
+import {leasedTicks} from './jobs/lease.js';
 import {startSecurityExport} from './audit/siem.js';
 import {todayYmd} from './domain/deadlines.js';
 
 export function startBackground(
   app: FastifyInstance,
   s: {
+    db: Queryable;
     cfg: AgencyConfig;
     audit: Audit;
     watch?: AccountWatch;
@@ -41,6 +44,7 @@ export function startBackground(
   },
 ): void {
   const {
+    db,
     cfg,
     audit,
     watch,
@@ -66,41 +70,38 @@ export function startBackground(
     });
   }
   if (process.env.QCP_SCHEDULER !== '1') return; // never in tests unless asked
-  // Each timer skips its tick while its last run is still going, so a run longer than the interval never overlaps itself.
-  const safe = (label: string, f: () => Promise<unknown>) => {
-    let running = false;
-    return () => {
-      if (running) return;
-      running = true;
-      f()
-        .catch(e => app.log.error({err: e}, `${label} failed`))
-        .finally(() => {
-          running = false;
-        });
-    };
+  // Each timer skips its tick while its last run is still going, and while another server holds the job (a short lease in the database), so a job never overlaps itself on one server or on several.
+  const {intervalSeconds: every, leaseSeconds} = cfg.background;
+  const lease = leasedTicks(db, cfg.agencyId, leaseSeconds, (message, err) =>
+    app.log.error({err}, message),
+  );
+  const safe = (job: string, run: () => Promise<unknown>) => {
+    const tick = lease(job, run);
+    return () => void tick();
   };
+  const ms = (seconds: number) => seconds * 1000;
   // Security work runs whether or not the State has set up notifications: break-glass expiry (AC-2(2)), access changes,
   // and the account watch (AC-2(3), AC-2(h), AC-2(j), AC-2(12)). Each is safe to run on several servers at once.
   const security = [
     setInterval(
       safe('break-glass expiry', () => bg.sweep()),
-      60_000,
+      ms(every.breakGlassExpiry),
     ),
     setInterval(
       safe('access changes', () => access.sweep()),
-      60_000,
+      ms(every.accessChanges),
     ),
     setInterval(
       safe('document scan recovery', async () => {
         await documentScans?.();
       }),
-      30_000,
+      ms(every.documentScanRecovery),
     ),
     setInterval(
       safe('account watch', async () => {
         await watch?.run();
       }),
-      5 * 60_000,
+      ms(every.accountWatch),
     ),
   ];
   app.addHook('onClose', async () => {
@@ -110,13 +111,13 @@ export function startBackground(
   const staff = [
     setInterval(
       safe('alerts', () => alertSvc.evaluate()),
-      15 * 60_000,
+      ms(every.alerts),
     ),
     setInterval(
       safe('flagged-case list', () =>
         qaFlags.generate(todayYmd(cfg.accountManagement.workHours.timeZone)),
       ),
-      60 * 60_000,
+      ms(every.flaggedCases),
     ),
     setInterval(
       safe('AI governance due reviews', async () => {
@@ -124,19 +125,19 @@ export function startBackground(
           todayYmd(cfg.accountManagement.workHours.timeZone),
         );
       }),
-      60 * 60_000,
+      ms(every.aiGovernanceReviews),
     ),
     setInterval(
       safe('extra checks before approval', async () => {
         await preApproval?.generate('system');
       }),
-      60 * 60_000,
+      ms(every.extraChecks),
     ),
     setInterval(
       safe('training refreshers', async () => {
         await trainingSvc?.refresherSweep();
       }),
-      60 * 60_000,
+      ms(every.trainingRefreshers),
     ),
     setInterval(
       safe('daily alert summary', () =>
@@ -153,11 +154,11 @@ export function startBackground(
     const household = [
       setInterval(
         safe('household notifications', () => notifySvc.dispatchDue()),
-        60_000,
+        ms(every.householdNotifications),
       ),
       setInterval(
         safe('household reminders', () => notifySvc.scheduleReminders()),
-        60 * 60_000,
+        ms(every.householdReminders),
       ),
     ];
     app.addHook('onClose', async () => {

@@ -324,6 +324,65 @@ export const AgencyConfigSchema = z.object({
       proxyHops: z.number().int().min(0).max(5).default(0),
     })
     .default({proxyHops: 0}),
+  /** How often each background job checks for work, and how long one server holds a job. These are operating settings, not federal rules: the defaults match the values the service used before they were settings. The break-glass expiry and access change sweeps stay at 5 minutes or less so an expired emergency account is closed promptly (NIST SP 800-53 AC-2(2)). */
+  background: z
+    .object({
+      intervalSeconds: z
+        .object({
+          breakGlassExpiry: z.number().int().min(10).max(300).default(60),
+          accessChanges: z.number().int().min(10).max(300).default(60),
+          accountWatch: z.number().int().min(10).max(3600).default(300),
+          documentScanRecovery: z.number().int().min(10).max(3600).default(30),
+          alerts: z.number().int().min(10).max(86400).default(900),
+          flaggedCases: z.number().int().min(60).max(86400).default(3600),
+          aiGovernanceReviews: z
+            .number()
+            .int()
+            .min(60)
+            .max(86400)
+            .default(3600),
+          extraChecks: z.number().int().min(60).max(86400).default(3600),
+          trainingRefreshers: z.number().int().min(60).max(86400).default(3600),
+          householdNotifications: z
+            .number()
+            .int()
+            .min(10)
+            .max(3600)
+            .default(60),
+          householdReminders: z.number().int().min(60).max(86400).default(3600),
+        })
+        .default({
+          breakGlassExpiry: 60,
+          accessChanges: 60,
+          accountWatch: 300,
+          documentScanRecovery: 30,
+          alerts: 900,
+          flaggedCases: 3600,
+          aiGovernanceReviews: 3600,
+          extraChecks: 3600,
+          trainingRefreshers: 3600,
+          householdNotifications: 60,
+          householdReminders: 3600,
+        }),
+      /** When a server stops mid-run, no other server takes the job until this many seconds pass. A job that runs longer than this can start a second time on another server, so keep it above the longest run. */
+      leaseSeconds: z.number().int().min(60).max(7200).default(900),
+    })
+    .default({
+      intervalSeconds: {
+        breakGlassExpiry: 60,
+        accessChanges: 60,
+        accountWatch: 300,
+        documentScanRecovery: 30,
+        alerts: 900,
+        flaggedCases: 3600,
+        aiGovernanceReviews: 3600,
+        extraChecks: 3600,
+        trainingRefreshers: 3600,
+        householdNotifications: 60,
+        householdReminders: 3600,
+      },
+      leaseSeconds: 900,
+    }),
   auth: z.object({
     /** Explicit opt-in for this service only. Agency deployments stay closed by default. */
     practiceRegistration: z.boolean().default(false),
