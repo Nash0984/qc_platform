@@ -216,7 +216,7 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
   );
   assert.ok(
     replay.advice.calculation.evaluations.some((r: {targets: string[]}) =>
-      r.targets.includes('snap.param.initial_month_min'),
+      r.targets.includes('snap.proration.allotment'),
     ),
   );
   assert.ok(

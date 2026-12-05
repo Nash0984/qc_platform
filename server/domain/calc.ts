@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Computes the FNS-380 worksheet (lines 1-34), prorates an initial month from the application day, and computes the QC variance between the reviewer's and the State's figures, evaluated from rule records. `decide` has the Z3 solver decide every question the worksheet asks; the evaluator's steps are kept for display and must match Z3's answers. No policy number or formula lives here; all money is whole cents.
+ * @file Computes the FNS-380 worksheet (lines 1-34), reads the initial-month proration from the snap.proration.* rule records, and computes the QC variance between the reviewer's and the State's figures, evaluated from rule records. `decide` has the Z3 solver decide every question the worksheet asks; the evaluator's steps are kept for display and must match Z3's answers. No policy number or formula lives here; all money is whole cents.
  * @module domain/calc
  * @see settings/rules/snap.json; FNS-380-1; Handbook 310 ss.130, 621.3, 622, 1231; 7 CFR 273.10(a)(1)(ii), 273.10(e)(2)(ii)(B)-(C)
  * @remarks
@@ -247,26 +247,6 @@ export function daysInSampleMonth(rulesInForceOn: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-/**
- * Initial-month proration (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130): the allotment times the days from the application day to the
- * end of the month, over the days in the month. A result that ends in cents is rounded down to the whole dollar (7 CFR 273.10(a)(1)(iii)(C)). The rules compute the full month;
- * the minimum for an initial month (snap.param.initial_month_min) is then applied to the prorated amount.
- */
-export function prorateInitialMonth(
-  fullCents: number,
-  applicationDay: number,
-  daysInMonth: number,
-  minCents: number,
-): number {
-  if (applicationDay < 1 || applicationDay > daysInMonth)
-    throw new RangeError(
-      `applicationDay ${applicationDay} is outside the ${daysInMonth} days of the sample month`,
-    );
-  const days = daysInMonth - applicationDay + 1;
-  const prorated = Math.floor((fullCents * days) / (daysInMonth * 100)) * 100;
-  return prorated < minCents ? 0 : prorated;
-}
-
 export function calc(i: Inputs, ctx: RuleContext): CalcResult {
   const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
   const facts = {
@@ -317,21 +297,24 @@ export function calc(i: Inputs, ctx: RuleContext): CalcResult {
     : ev.trace;
   let allot = elig ? (v['snap.allotment'] as number) : 0;
   if (i.initial && elig && allot > 0 && i.applicationDay !== undefined) {
-    const minimum = evaluate(
+    const dim = daysInSampleMonth(ctx.scope.rulesInForceOn);
+    if (i.applicationDay < 1 || i.applicationDay > dim)
+      throw new RangeError(
+        `applicationDay ${i.applicationDay} is outside the ${dim} days of the sample month`,
+      );
+    const proration = evaluate(
       ctx.rules,
-      {},
+      {
+        days_in_month: dim,
+        application_day: i.applicationDay,
+        full_allotment_cents: allot,
+      },
       ctx.scope,
-      ['snap.param.initial_month_min'],
+      ['snap.proration.allotment'],
       opts(ctx),
     );
-    trace.push(...minimum.trace.filter(t => !trace.some(x => x.id === t.id)));
-    const minCents = minimum.values['snap.param.initial_month_min'] as number;
-    allot = prorateInitialMonth(
-      allot,
-      i.applicationDay,
-      daysInSampleMonth(ctx.scope.rulesInForceOn),
-      minCents,
-    );
+    trace.push(...proration.trace.filter(t => !trace.some(x => x.id === t.id)));
+    allot = proration.values['snap.proration.allotment'] as number;
     L[34] = allot;
   }
   return {
