@@ -10,7 +10,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD, todayYmd} from '@/lib/api';
+import {api, dollarsToCents, has, fmtD, money, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -96,7 +96,7 @@ interface Hearing {
   finalActionDue: string;
   overdue?: boolean;
   aidPending: string;
-  frozenBenefit?: number | string | null;
+  frozenBenefitCents?: number | null;
   scheduledFor?: string | null;
   officer?: string | null;
   continuances?: number;
@@ -243,7 +243,7 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
           <Chip tone={h.aidPending === 'active' ? 'warn' : 'neutral'}>
             {AID[h.aidPending]}
             {h.aidPending === 'active'
-              ? ` at $${Number(h.frozenBenefit).toFixed(0)}`
+              ? ` at ${money(h.frozenBenefitCents ?? 0)}`
               : ''}
           </Chip>
         )}
@@ -606,8 +606,8 @@ function Notices() {
     ],
     [
       'prior',
-      !adverse || f.priorBenefit !== '',
-      'Enter the monthly benefit before the change',
+      !adverse || dollarsToCents(f.priorBenefit) !== null,
+      'Enter the monthly benefit in dollars, such as 298 or 298.50',
     ],
   ]);
   if (loading) return <Loading />;
@@ -619,7 +619,9 @@ function Notices() {
         kind: f.kind.trim(),
         noticeDate: f.noticeDate,
         ...(f.effectiveDate ? {effectiveDate: f.effectiveDate} : {}),
-        ...(f.priorBenefit ? {priorBenefit: Number(f.priorBenefit)} : {}),
+        ...(f.priorBenefit
+          ? {priorBenefitCents: dollarsToCents(f.priorBenefit)}
+          : {}),
       });
       toast.success('Notice recorded');
       void reload();
@@ -734,6 +736,7 @@ function Notices() {
               label="Monthly benefit before the change"
               type="number"
               min={0}
+              step="0.01"
               value={f.priorBenefit}
               onChange={e => setF({...f, priorBenefit: e.target.value})}
             />
@@ -847,6 +850,7 @@ function Settings() {
             hint={hint || undefined}
             type="number"
             min={0}
+            step="0.01"
             disabled={!canEdit}
             value={val(k)}
             onChange={e => setV({...v, [k]: e.target.value})}

@@ -74,7 +74,7 @@ export function registerLetterRoutes(
               language: z.string().max(10).optional(),
               languageReason: z.string().max(300).optional(),
               effectiveDate: z.string().optional(),
-              priorBenefit: z.number().optional(),
+              priorBenefitCents: z.number().int().min(0).optional(),
             }),
           ),
           sentOn: z.string().optional(),

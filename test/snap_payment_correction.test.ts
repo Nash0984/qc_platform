@@ -143,9 +143,9 @@ test('the frozen SNAP underpayment is reconciled and confirmed without changing 
     kind: 'adverse_action',
     noticeDate: agencyDay(-30),
     effectiveDate: agencyDay(-18),
-    priorBenefit: 298,
+    priorBenefitCents: 29850,
   });
-  const hearing = await okay<Id & {aidPending: string; frozenBenefit: number}>(
+  const hearing = await okay<Id & {aidPending: string; frozenBenefitCents: number}>(
     sup,
     'POST',
     '/api/hearings',
@@ -155,7 +155,7 @@ test('the frozen SNAP underpayment is reconciled and confirmed without changing 
     },
   );
   assert.equal(hearing.aidPending, 'active');
-  assert.equal(Number(hearing.frozenBenefit), 298);
+  assert.equal(Number(hearing.frozenBenefitCents), 29850);
   const hearingPath = `/api/hearings/${hearing.id}`;
   await okay(sup, 'POST', `${hearingPath}/schedule`, {
     date: agencyDay(-10),

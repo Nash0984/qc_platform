@@ -11,7 +11,15 @@
  */
 import {lazy, Suspense, useState} from 'react';
 import {toast} from 'sonner';
-import {api, fmtD, has, type Case, type Languages, todayYmd} from '@/lib/api';
+import {
+  api,
+  dollarsToCents,
+  fmtD,
+  has,
+  type Case,
+  type Languages,
+  todayYmd,
+} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {permissionLabel} from '@/lib/permission_labels';
 import {Button} from '@/components/ui/button';
@@ -194,8 +202,8 @@ function Send({go}: {go?: (to: string) => void}) {
     ],
     [
       'prior',
-      kind !== 'adverse_action' || prior !== '',
-      'Enter the monthly benefit before the change',
+      kind !== 'adverse_action' || dollarsToCents(prior) !== null,
+      'Enter the monthly benefit in dollars, such as 298 or 298.50',
     ],
     [
       'why',
@@ -232,7 +240,7 @@ function Send({go}: {go?: (to: string) => void}) {
     ...(adverse
       ? {
           effectiveDate: eff,
-          priorBenefit: Number(prior),
+          priorBenefitCents: dollarsToCents(prior) ?? 0,
         }
       : {}),
   }));
@@ -390,6 +398,7 @@ function Send({go}: {go?: (to: string) => void}) {
                 label="Monthly benefit before the change"
                 type="number"
                 min={0}
+                step="0.01"
                 value={prior}
                 onChange={e => setPrior(e.target.value)}
                 hint="Used to hold the benefit if the household asks for a hearing in time."

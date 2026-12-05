@@ -46,7 +46,7 @@ interface Reply {
   error?: string;
   message: string;
   aidPending: string;
-  frozenBenefit: number | null;
+  frozenBenefitCents: number | null;
   finalActionDue: string;
   complianceDue: string | null;
   blocked: boolean;
@@ -75,14 +75,14 @@ const NOTICE_SETTINGS = {
   maxContinuances: DEFAULT_CONTINUANCES,
 };
 /** The monthly benefit before the change, so the request freezes aid paid pending. */
-const PRIOR_BENEFIT = 300;
+const PRIOR_BENEFIT_CENTS = 29850;
 
 /** Files a notice and a hearing request on the first demo case, then returns the hearing. A notice without an earlier benefit amount continues nothing. */
 async function request(
   env: Env,
   sup: Jar,
   kind: string,
-  priorBenefit?: number,
+  priorBenefitCents?: number,
 ) {
   const {rows} = await env.db.query<{id: string}>(
     'SELECT id FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
@@ -92,7 +92,7 @@ async function request(
     caseId: rows[0].id,
     kind,
     noticeDate: '2026-10-01',
-    ...(priorBenefit === undefined ? {} : {priorBenefit}),
+    ...(priorBenefitCents === undefined ? {} : {priorBenefitCents}),
   });
   assert.equal(notice.status, OK, JSON.stringify(notice.json));
   const hearing = await call(env, sup, 'POST', '/api/hearings', {
@@ -103,7 +103,7 @@ async function request(
   return hearing.json as {
     id: string;
     aidPending: string;
-    frozenBenefit: number | null;
+    frozenBenefitCents: number | null;
   };
 }
 
@@ -146,7 +146,12 @@ async function decide(
   outcome: 'upheld' | 'reversed' | 'remanded',
   decidedOn: string,
 ) {
-  const {id} = await request(env, sup, `reduction-${outcome}`, PRIOR_BENEFIT);
+  const {id} = await request(
+    env,
+    sup,
+    `reduction-${outcome}`,
+    PRIOR_BENEFIT_CENTS,
+  );
   await writeDecision(env, sup, id, outcome);
   const approved = await call(
     env,
@@ -248,7 +253,7 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
     caseId,
     kind: 'reduction-guard',
     noticeDate: '2026-10-01',
-    priorBenefit: PRIOR_BENEFIT,
+    priorBenefitCents: PRIOR_BENEFIT_CENTS,
   });
   assert.equal(notice.status, OK, JSON.stringify(notice.json));
   const hearing = await call(env, sup, 'POST', '/api/hearings', {
@@ -259,18 +264,18 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
   const seen = await call(env, sup, 'GET', `/api/hearings/guard/${caseId}`);
   assert.equal(seen.status, OK, JSON.stringify(seen.json));
   assert.equal(seen.json.blocked, true);
-  assert.equal(seen.json.frozenBenefit, PRIOR_BENEFIT);
+  assert.equal(seen.json.frozenBenefitCents, PRIOR_BENEFIT_CENTS);
   // A benefit held at the earlier amount always has that amount (7 CFR 273.15(k)(1)).
   await assert.rejects(
     env.db.query(
-      "UPDATE hearings SET frozen_benefit = NULL WHERE case_id=$1 AND aid_pending='active'",
+      "UPDATE hearings SET frozen_benefit_cents = NULL WHERE case_id=$1 AND aid_pending='active'",
       [caseId],
     ),
     /hearings_frozen_benefit_when_held/,
   );
   const refused = await call(env, rev, 'GET', `/api/hearings/guard/${caseId}`);
   assert.equal(refused.status, 403, JSON.stringify(refused.json));
-  assert.equal(refused.json.frozenBenefit, undefined);
+  assert.equal(refused.json.frozenBenefitCents, undefined);
   const logged = await env.db.query<{n: number}>(
     "SELECT count(*)::int AS n FROM audit_log WHERE action='hearing.guard' AND outcome='deny' AND resource_id=$1",
     [caseId],
@@ -288,7 +293,12 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
 test('hearings: the person who wrote a decision cannot approve it, and the refusal says who can', async () => {
   const {env, p} = await hearingWorld();
   const sup = p.sup;
-  const {id} = await request(env, sup, 'reduction-own-decision', PRIOR_BENEFIT);
+  const {id} = await request(
+    env,
+    sup,
+    'reduction-own-decision',
+    PRIOR_BENEFIT_CENTS,
+  );
   await writeDecision(env, sup, id, 'upheld');
   const own = await call(
     env,
@@ -313,7 +323,7 @@ test('hearings: the person who scheduled a hearing cannot decide its continuance
     env,
     sup,
     'reduction-own-continuance',
-    PRIOR_BENEFIT,
+    PRIOR_BENEFIT_CENTS,
   );
   const scheduled = await call(
     env,
@@ -359,7 +369,7 @@ test('hearings: a request with no earlier benefit amount continues nothing, and 
   const sup = p.sup;
   const h = await request(env, sup, 'reduction-no-prior-amount');
   assert.equal(h.aidPending, 'none');
-  assert.equal(h.frozenBenefit, null);
+  assert.equal(h.frozenBenefitCents, null);
   const caseRow = await env.db.query<{case_id: string; anchor_id: string}>(
     'SELECT case_id, anchor_id FROM hearings WHERE id=$1',
     [h.id],
@@ -368,13 +378,13 @@ test('hearings: a request with no earlier benefit amount continues nothing, and 
   // 7 CFR 273.15(k)(1): benefits continued pending the hearing stay at the amount authorized before the adverse-action
   // notice, so a row with aid_pending 'active' must carry that amount.
   // The rows are withdrawn, so the one-open-hearing index skips them and only the amount check can refuse the first.
-  const insert = (frozenBenefit: number | null) =>
+  const insert = (frozenBenefitCents: number | null) =>
     env.db.query(
-      "INSERT INTO hearings (id,agency_id,case_id,anchor_id,requested_on,final_action_due,status,aid_pending,frozen_benefit,created_by) VALUES (gen_random_uuid(),$1,$2,$3,'2026-10-05','2026-12-19','withdrawn','active',$4,'test')",
-      [env.cfg.agencyId, case_id, anchor_id, frozenBenefit],
+      "INSERT INTO hearings (id,agency_id,case_id,anchor_id,requested_on,final_action_due,status,aid_pending,frozen_benefit_cents,created_by) VALUES (gen_random_uuid(),$1,$2,$3,'2026-10-05','2026-12-19','withdrawn','active',$4,'test')",
+      [env.cfg.agencyId, case_id, anchor_id, frozenBenefitCents],
     );
   await assert.rejects(insert(null), /hearings_frozen_benefit_when_held/);
-  await insert(PRIOR_BENEFIT);
+  await insert(PRIOR_BENEFIT_CENTS);
 });
 
 /** Today in the agency's time zone, as the server reads it. */
@@ -392,7 +402,7 @@ async function firstCase(env: Env) {
 test('hearings: a hearing set for a later day cannot be marked held before that day, and the message says when it can', async () => {
   const {env, p} = await hearingWorld();
   const sup = p.sup;
-  const {id} = await request(env, sup, 'held-too-early', PRIOR_BENEFIT);
+  const {id} = await request(env, sup, 'held-too-early', PRIOR_BENEFIT_CENTS);
   const later = addDays(today(env), 20);
   const s = await call(env, sup, 'POST', `/api/hearings/${id}/schedule`, {
     date: later,
@@ -413,7 +423,7 @@ test('hearings: a hearing set for a later day cannot be marked held before that 
 
 test('hearings: a decision or a carried-out order cannot be dated after today or before the step it follows', async () => {
   const {env, p} = await hearingWorld();
-  const {id} = await request(env, p.sup, 'dates-in-order', PRIOR_BENEFIT);
+  const {id} = await request(env, p.sup, 'dates-in-order', PRIOR_BENEFIT_CENTS);
   await writeDecision(env, p.sup, id, 'reversed');
   const url = `/api/hearings/${id}/decision/approve`;
   const ahead = await call(env, p.dir, 'POST', url, {
@@ -520,7 +530,7 @@ test('hearings: a request before the change takes effect holds the benefit even 
     kind: 'adverse_action',
     noticeDate: '2026-10-01',
     effectiveDate: '2026-10-25',
-    priorBenefit: PRIOR_BENEFIT,
+    priorBenefitCents: PRIOR_BENEFIT_CENTS,
   });
   assert.equal(notice.status, OK, JSON.stringify(notice.json));
   const r = await call(env, sup, 'POST', '/api/hearings', {
@@ -529,12 +539,17 @@ test('hearings: a request before the change takes effect holds the benefit even 
   });
   assert.equal(r.status, OK, JSON.stringify(r.json));
   assert.equal(r.json.aidPending, 'active');
-  assert.equal(r.json.frozenBenefit, PRIOR_BENEFIT);
+  assert.equal(r.json.frozenBenefitCents, PRIOR_BENEFIT_CENTS);
 });
 
 test('hearings: a postponement longer than the rule record (30 days, 7 CFR 273.15(c)(4)) is refused, and an agency cannot set 0 postponements', async () => {
   const {env, p} = await hearingWorld();
-  const {id} = await request(env, p.sup, 'long-postponement', PRIOR_BENEFIT);
+  const {id} = await request(
+    env,
+    p.sup,
+    'long-postponement',
+    PRIOR_BENEFIT_CENTS,
+  );
   const s = await call(env, p.sup, 'POST', `/api/hearings/${id}/schedule`, {
     date: '2026-10-20',
     officer: 'Test Officer',
@@ -603,7 +618,12 @@ async function moveHearing(
   p: Awaited<ReturnType<typeof people>>,
   askedBy: string,
 ) {
-  const h = await request(env, p.sup, `moved-by-${askedBy}`, PRIOR_BENEFIT);
+  const h = await request(
+    env,
+    p.sup,
+    `moved-by-${askedBy}`,
+    PRIOR_BENEFIT_CENTS,
+  );
   const before = await listedDates(env, p.sup, h.id);
   const s = await call(env, p.sup, 'POST', `/api/hearings/${h.id}/schedule`, {
     date: '2026-10-20',
@@ -648,7 +668,7 @@ test('hearings: an agency delay moves the hearing date but not the final-action 
 
 test('hearings: an agency delay that would carry the hearing past its final-action date is refused (7 CFR 273.15(c)(4))', async () => {
   const {env, p} = await hearingWorld();
-  const h = await request(env, p.sup, 'agency-past-final', PRIOR_BENEFIT);
+  const h = await request(env, p.sup, 'agency-past-final', PRIOR_BENEFIT_CENTS);
   const s = await call(env, p.sup, 'POST', `/api/hearings/${h.id}/schedule`, {
     date: '2026-10-20',
     officer: 'Test Officer',
@@ -686,7 +706,7 @@ test('hearings: an agency delay that would carry the hearing past its final-acti
 
 test('hearings: a continuance request must say who asked, household or agency', async () => {
   const {env, p} = await hearingWorld();
-  const h = await request(env, p.sup, 'asker-required', PRIOR_BENEFIT);
+  const h = await request(env, p.sup, 'asker-required', PRIOR_BENEFIT_CENTS);
   const s = await call(env, p.sup, 'POST', `/api/hearings/${h.id}/schedule`, {
     date: '2026-10-20',
     officer: 'Test Officer',
@@ -709,4 +729,50 @@ test('hearings: a continuance request must say who asked, household or agency', 
     {reason},
   );
   assert.equal(missing.status, 400, JSON.stringify(missing.json));
+});
+
+test('hearings: a notice takes the earlier benefit in whole cents, and a dollar amount or a part of a cent is refused', async () => {
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
+  const {rows} = await env.db.query<{id: string}>(
+    'SELECT id FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
+    [env.cfg.agencyId],
+  );
+  const notice = (body: object) =>
+    call(env, sup, 'POST', '/api/notices', {
+      caseId: rows[0].id,
+      kind: 'cents-check',
+      noticeDate: '2026-10-01',
+      ...body,
+    });
+  // 298.50 as a dollar number is the old field. Its name is no longer read, so the notice says the amount is missing.
+  const oldName = await notice({
+    kind: 'adverse_action',
+    effectiveDate: '2026-10-20',
+    priorBenefit: 298.5,
+  });
+  assert.equal(oldName.status, 400, JSON.stringify(oldName.json));
+  assert.match(
+    JSON.stringify(oldName.json),
+    /monthly benefit before the change/,
+  );
+  const part = await notice({priorBenefitCents: 29850.5});
+  assert.equal(part.status, 400, JSON.stringify(part.json));
+  const negative = await notice({priorBenefitCents: -1});
+  assert.equal(negative.status, 400, JSON.stringify(negative.json));
+  const ok = await notice({priorBenefitCents: 29850});
+  assert.equal(ok.status, OK, JSON.stringify(ok.json));
+  const stored = await env.db.query<{prior_benefit_cents: number}>(
+    'SELECT prior_benefit_cents FROM notice_anchors WHERE id=$1',
+    [ok.json.id],
+  );
+  assert.equal(stored.rows[0].prior_benefit_cents, 29850);
+  const list = await call(env, sup, 'GET', '/api/notices');
+  assert.equal(list.status, OK, JSON.stringify(list.json));
+  assert.equal(
+    (list.json as unknown as {id: string; priorBenefitCents: number}[]).find(
+      n => n.id === ok.json.id,
+    )?.priorBenefitCents,
+    29850,
+  );
 });
