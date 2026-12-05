@@ -12,6 +12,10 @@ import {join} from 'node:path';
 import {z} from 'zod';
 import type {LabelledCase} from './second_look_backtest.js';
 import {FEATURE_NAMES} from './second_look_features.js';
+import {PROTECTED_INPUTS} from './second_look_rules.js';
+
+/** The features sent for mining: every feature except the protected inputs, so a mined rule can never read one. */
+const MINED_FEATURES = FEATURE_NAMES.filter(f => !PROTECTED_INPUTS.includes(f));
 import {packageRoot} from './second_look_rules.js';
 import {DomainError} from './errors.js';
 
@@ -82,7 +86,7 @@ export async function mineBglCandidates(
         {
           stratum: hh.value === 1 ? '1' : hh.value <= 3 ? '2-3' : '4+',
           error: Number(c.error),
-          values: FEATURE_NAMES.map(f => {
+          values: MINED_FEATURES.map(f => {
             const value = c.features[f];
             if (!value?.ok) return null;
             if (!Number.isFinite(value.value))
@@ -131,7 +135,7 @@ export async function mineBglCandidates(
       child.stdin?.on('error', () => {});
       child.stdin?.end(
         JSON.stringify({
-          features: FEATURE_NAMES,
+          features: MINED_FEATURES,
           rows,
           maxDepth: limits.maxDepth,
           minSupport: limits.minSupport,

@@ -57,6 +57,8 @@ export interface SecondLookRule {
 export interface RuleList {
   fileSha256: string;
   rules: SecondLookRule[];
+  /** Rules in the delivered file that were left out because they read a protected input (PROTECTED_INPUTS). Absent on a list built in memory. */
+  withheld?: number;
 }
 
 /** Limits: a delivered list is about 40 KB; anything far larger is refused before it is read or parsed. */
@@ -69,6 +71,13 @@ export const LIMITS = {
 } as const;
 
 const FEATURES: ReadonlySet<string> = new Set(FEATURE_NAMES);
+/**
+ * Inputs no screen may read: disability and age are protected under 7 CFR 272.6(a), which bars discrimination in any aspect of program administration.
+ * This is a federal floor, not a jurisdiction setting, so no deployment can turn it off. A delivered rule that reads one is left out when the list loads,
+ * and the number left out is kept in `RuleList.withheld`. The file and its digest stay as delivered.
+ */
+export const PROTECTED_INPUTS: readonly FeatureName[] = ['elderly_disabled_i'];
+const PROTECTED: ReadonlySet<string> = new Set(PROTECTED_INPUTS);
 const COND =
   /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)\s*$/;
 const PLAIN = /^-?\d+(?:\.\d+)?$/;
@@ -218,7 +227,7 @@ function parseRuleListText(
     if (!col.has(r))
       throw new RuleListError(`rule list is missing column ${q(r)}`);
   const seen = new Set<number>();
-  const rules = body
+  const delivered = body
     .map((r, n) => {
       if (r.length !== head.length)
         throw new RuleListError(
@@ -271,13 +280,16 @@ function parseRuleListText(
       } satisfies SecondLookRule;
     })
     .sort((a, b) => a.rank - b.rank);
+  const rules = delivered.filter(
+    r => !r.conditions.some(c => PROTECTED.has(c.feature)),
+  );
   if (requireEveryBand)
     for (const st of STRATA)
       if (!rules.some(r => r.stratum === st && r.role === 'core'))
         throw new RuleListError(
           `rule list has no core rule for household stratum ${st}`,
         );
-  return {fileSha256, rules};
+  return {fileSha256, rules, withheld: delivered.length - rules.length};
 }
 
 /** Reads a list file once, refuses it if it is too large or not a regular file, then refuses it unless its SHA-256 equals the trusted digest. The digest must come from a separate, trusted source. */
