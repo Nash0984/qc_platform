@@ -18,7 +18,7 @@ Open question for Graham: the `base.json` note says each default follows the Fed
 
 ## The watch must run
 
-The account watch runs every 5 minutes. It runs only on a server that starts with the environment variable `QCP_SCHEDULER=1`. Without it, nothing turns off inactive accounts, sends security notices or opens reviews. Break-glass expiry stops too.
+The account watch runs every 5 minutes by default (`background.intervalSeconds.accountWatch` in `deployment.json`, 10 to 3600 seconds). Each background job takes a short database lease (`background.leaseSeconds`, default 900), so with more than one server only one runs a job at a time. A job that runs longer than the lease can start a second time on another server. It runs only on a server that starts with the environment variable `QCP_SCHEDULER=1`. Without it, nothing turns off inactive accounts, sends security notices or opens reviews. Break-glass expiry stops too.
 
 - A production server without `QCP_SCHEDULER=1` logs a warning at start (`server/server.ts`).
 - The System health page shows whether any server runs the watch. A watch that has not run for more than 15 minutes shows as stopped.
