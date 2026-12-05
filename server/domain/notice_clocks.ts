@@ -57,7 +57,7 @@ export const AnchorInput = z
     kind: z.string().trim().min(2).max(40),
     noticeDate: Ymd,
     effectiveDate: Ymd.optional(),
-    priorBenefit: z.number().min(0).optional(),
+    priorBenefitCents: z.number().int().min(0).optional(),
     source: z.enum(['state_system', 'letter', 'worker_entered']),
     letterId: z.string().uuid().optional(),
   })
@@ -219,7 +219,7 @@ export class NoticeClockService {
     const id = randomUUID();
     const r = await one<{id: string}>(
       this.db,
-      `INSERT INTO notice_anchors (id,agency_id,case_id,kind,notice_date,effective_date,prior_benefit,source,letter_id,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      `INSERT INTO notice_anchors (id,agency_id,case_id,kind,notice_date,effective_date,prior_benefit_cents,source,letter_id,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
       ON CONFLICT (agency_id,case_id,kind,notice_date) DO NOTHING RETURNING id`,
       [
         id,
@@ -228,7 +228,7 @@ export class NoticeClockService {
         b.kind,
         b.noticeDate,
         b.effectiveDate ?? null,
-        b.priorBenefit ?? null,
+        b.priorBenefitCents ?? null,
         b.source,
         b.letterId ?? null,
         actor.id,

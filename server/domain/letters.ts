@@ -645,7 +645,7 @@ export class LetterService {
         language?: string;
         languageReason?: string;
         effectiveDate?: string;
-        priorBenefit?: number;
+        priorBenefitCents?: number;
       }[];
       sentOn?: string;
     },
@@ -721,7 +721,7 @@ export class LetterService {
         // The notice must say when the change takes effect (273.13(a)(2)), and the earlier amount is what a timely hearing request keeps paying (273.15(k)(1)).
         if (
           it.kind === 'adverse_action' &&
-          (!it.effectiveDate || it.priorBenefit === undefined)
+          (!it.effectiveDate || it.priorBenefitCents === undefined)
         )
           throw new DomainError(
             'missing_fields',
@@ -793,7 +793,7 @@ export class LetterService {
             kind: 'adverse_action',
             noticeDate: sentOn,
             effectiveDate: it.effectiveDate,
-            priorBenefit: it.priorBenefit,
+            priorBenefitCents: it.priorBenefitCents,
             source: 'letter',
             letterId: id,
           });
