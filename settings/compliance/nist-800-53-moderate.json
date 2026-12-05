@@ -828,7 +828,7 @@
       "family": "SC",
       "title": "Protection of information at rest",
       "status": "partial",
-      "how": "Sensitive case fields are encrypted by the application; storage encryption is the host's and is recorded as evidence.",
+      "how": "Sensitive case fields are encrypted by the application. Uploaded document files, mailroom originals and letter PDFs are stored as received and rely on the host's storage encryption, which is recorded as evidence. The application does not yet encrypt them.",
       "evidence": [
         {
           "type": "code",
