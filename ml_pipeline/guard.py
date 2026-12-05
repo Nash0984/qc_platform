@@ -24,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import roc_auc_score
 
 STATE_FILE = ".guard_state.json"
 STRATIFY_MAX_CLASSES = 20
@@ -325,6 +326,8 @@ IMBALANCE_MINORITY = 0.10
 HIGH_CARD_LEVELS = 50
 LEAK_CORR = 0.95
 LEAK_PURITY = 0.98
+LEAK_AUC = 0.98
+LEAK_LIFT = 0.5
 SAMPLE_ROWS = 200_000
 _ID_NAME = re.compile(r"(^|_)id$", re.I)
 _LEAK_NAME = re.compile(
@@ -435,6 +438,26 @@ def _target_info(y: pd.Series) -> dict:
     }
 
 
+def _purity_suspect(df: pd.DataFrame, col, y: pd.Series) -> dict | None:
+    """A column whose values name the label for more than LEAK_PURITY of rows, or None.
+
+    Purity must also beat always guessing the majority class by LEAK_LIFT of the error that guess
+    leaves, so a rare outcome does not make every column look like a leak.
+    """
+    table = pd.crosstab(df[col].astype(str), y.astype(str))
+    total = table.to_numpy().sum()
+    purity = float(table.max(axis=1).sum() / total)
+    base = float(table.sum(axis=0).max() / total)
+    if base >= 1 or purity <= LEAK_PURITY:
+        return None
+    if (purity - base) / (1 - base) <= LEAK_LIFT:
+        return None
+    return {
+        "column": col,
+        "reason": f"predicts target with {purity:.0%} purity",
+    }
+
+
 def _leakage_suspects(
     df: pd.DataFrame, target: str, time_col, kinds: dict, task: str
 ) -> list[dict]:
@@ -459,20 +482,34 @@ def _leakage_suspects(
                             "reason": f"|corr| with target = {corr:.2f}",
                         }
                     )
+                    continue
+            # A coded column such as STATUS (1, 2, 3) can decide a label without a linear fit,
+            # so a few distinct values are tested like a category, and a binary label gets a
+            # one-feature AUC.
+            if task != "regression" and df[col].nunique() <= HIGH_CARD_LEVELS:
+                suspect = _purity_suspect(df, col, y)
+                if suspect:
+                    suspects.append(suspect)
+                    continue
+            if task == "binary" and x.notna().sum() > 2 and x.nunique() > 1:
+                labels = pd.factorize(y)[0]
+                auc = roc_auc_score(labels, x.fillna(x.median()))
+                auc = max(auc, 1 - auc)
+                if auc > LEAK_AUC:
+                    suspects.append(
+                        {
+                            "column": col,
+                            "reason": f"one-feature AUC with target = {auc:.2f}",
+                        }
+                    )
         elif (
             kind in ("categorical", "bool")
             and task != "regression"
             and df[col].nunique() <= HIGH_CARD_LEVELS
         ):
-            table = pd.crosstab(df[col].astype(str), y.astype(str))
-            purity = float(table.max(axis=1).sum() / table.to_numpy().sum())
-            if purity > LEAK_PURITY:
-                suspects.append(
-                    {
-                        "column": col,
-                        "reason": f"predicts target with {purity:.0%} purity",
-                    }
-                )
+            suspect = _purity_suspect(df, col, y)
+            if suspect:
+                suspects.append(suspect)
         elif kind == "datetime" and time_col and col != time_col:
             later = float((df[col] > df[time_col]).mean())
             if later > 0.5:
