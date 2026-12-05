@@ -2,17 +2,29 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records platform walkthroughs through the application using isolated example data.
+ * @file Records platform walkthroughs through the application using isolated example data. Each walkthrough starts on the sign-in screen and signs in with a password and a passkey held by a Chrome DevTools Protocol virtual authenticator.
  * @module platform_video_recording.browser
+ * @see https://chromedevtools.github.io/devtools-protocol/tot/WebAuthn/
  * @remarks
- * Data handled: local account and case fixtures and recorded walkthroughs; no hosted data.
+ * Data handled: local account and case fixtures, test passkeys held in the browser only, and recorded walkthroughs; no hosted data.
  * Access: developer-invoked browser recording through the application's actual sign-in and role checks.
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import {join} from 'node:path';
-import {chromium, type Page} from 'playwright-core';
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
@@ -39,7 +51,87 @@ interface Clip {
   chapters: Chapter[];
   errors: string[];
   duration: number;
+  /** Seconds of video before the sign-in screen first shows; the export cuts them. */
+  lead: number;
 }
+/** One passkey as the Chrome DevTools Protocol WebAuthn domain reads and writes it. */
+interface Credential {
+  credentialId: string;
+  isResidentCredential: boolean;
+  rpId?: string;
+  privateKey: string;
+  userHandle?: string;
+  signCount: number;
+}
+/** How long each screen stays still after its step, in milliseconds. */
+const HOLD = 4000;
+/** Wait for the screen to settle after a click before the caption's screen is held. */
+const SETTLE = 600;
+/** Plain-language caption for each workspace page the tours open, by page key. */
+const PAGE_DETAILS: Record<string, string> = {
+  cases: 'Find a review, check its due date and open the case.',
+  board: 'Every open case by stage. Move a case when its work is done.',
+  'pre-approval':
+    'Cases where one part, such as wages or shelter costs, may need a check before approval.',
+  letters:
+    'Letters to households in the sample. A supervisor approves each template.',
+  hearings:
+    'A household can ask for a hearing when it disagrees with a change.',
+  'language-access':
+    'Required wording for each language, and help with interpreters.',
+  calls: 'Calls from households, logged with each case.',
+  mailroom: 'Receive scans, sort them by urgency and pass case evidence on.',
+  disputes:
+    'Disagreements with the Regional Office about a quality control finding.',
+  manual: 'Read policy, ask questions and see the rules quality control uses.',
+  rules:
+    'Every rule the review uses, its source and how far it has been checked.',
+  training: 'Lessons on reviewing cases correctly.',
+  'how-it-works': 'Who decides what, and the public rule behind each duty.',
+  'qa-reviews':
+    'Quality assurance (QA) checks of cases outside the quality control sample.',
+  'qa-follow-up':
+    'Errors that quality assurance found, who must fix them and how often.',
+  'document-checks':
+    'Measure document checks and set income verification rules.',
+  'qa-audits':
+    'A second check of finished quality control reviews, with a score.',
+  assurance: 'Rule sources and recorded evidence, without case records.',
+  'qa-flagged':
+    'Cases likely to have an error, listed before quality control reviews them.',
+  'corrective-actions':
+    'Plans that come from final results. They cannot change a finding.',
+  qc: 'Quality control (QC) progress, near deadlines and where errors occur.',
+  timeliness: 'Each case is due 115 days after its sample month ends.',
+  'payment-error-rate':
+    'The jurisdiction’s own error rate from its QC sample.',
+  results: 'Results appear here after the first review is cleared.',
+  'my-findings': 'QC findings across this agency.',
+  reports: 'Reviewer work for the dates you choose.',
+  'unit-workload':
+    'Workload only, so no one is rewarded for finding fewer errors.',
+  transmittal:
+    'Builds the file of cleared cases sent to the federal QC system.',
+  configuration: 'The choices an agency makes before go-live.',
+  accounts:
+    'Administrators manage accounts and roles, with no access to cases.',
+  staff: 'Reviewer grades, workload and who can use the system.',
+  audit: 'Staff can add entries but never change or delete them.',
+  access: 'What each role may do, and who signed off each change.',
+  'security-notices': 'Account changes and unusual use of admin accounts.',
+  'access-reviews': 'Check that each account still needs its access.',
+  emergency: 'For when normal sign-in fails. The log records every use.',
+  ops: 'Checks measured against the agency’s own targets.',
+  account: 'Owner access, roles and security keys for this account.',
+  'eligibility-system':
+    'How QC Platform reads each jurisdiction’s eligibility data.',
+  'second-look':
+    'Rules flag sampled cases for a person to look at again, beside a random comparison group.',
+  'ai-governance':
+    'A working record of each AI use, its evidence, open questions and human decisions.',
+  alerts: 'Reminders from the alert rules the agency sets up.',
+  notifications: 'Deadlines and decisions on your own cases.',
+};
 
 test(
   'record current platform overview and workspace walkthroughs',
@@ -55,6 +147,8 @@ test(
     mkdirSync(out, {recursive: true});
     const e = await apiEnv(cfg => {
       cfg.auth.localSignIn = 'demo';
+      // The public demonstration offers practice accounts; the sign-in screen shows that link.
+      cfg.auth.practiceRegistration = true;
       cfg.softwareOwnership.localSignIn = true;
       cfg.softwareOwnership.soloApproval = true;
     });
@@ -120,51 +214,35 @@ test(
       profileId: profile.id,
       text: '100 Review the case record\nExample procedure only, not policy authority. Review the case record and its source documents before making a determination.\n110 Record the evidence\nDocument what was examined. Keep observed evidence distinct from a reviewer conclusion.\n120 Supervisory review\nSend completed work to a different authorized supervisor. Record the reason when returning work for clarification.\n',
     });
-    const browser = await chromium.launch(pdfBrowserOptions());
-    const selected = process.env.QCP_RECORDING_CLIPS?.split(',');
-    const ownerJar = await e.signin(ownerEmail, scenario.password);
-    const ownerSession = await e.call(ownerJar, 'GET', '/api/auth/me');
-    assert.equal(ownerSession.status, 200);
-    const session = ownerSession.json as {pages: {key: string}[]};
-    const availablePages = new Set<string>(session.pages.map(page => page.key));
-    const clips: Clip[] = selected
-      ? (
-          JSON.parse(readFileSync(join(out, 'recordings.json'), 'utf8')) as {
-            clips: Clip[];
-          }
-        ).clips
-      : [];
-    const save = () =>
-      writeFileSync(
-        join(out, 'recordings.json'),
-        JSON.stringify(
-          {
-            scope:
-              'Actual built portal and real Fastify authorization in disposable storage. Workspace tours are not proof that every action was completed. Case handoff actions have explicit persisted-state checks.',
-            transport:
-              'In-process Fastify request transport; no production data, TLS or external integration claims.',
-            clips,
-          },
-          null,
-          2,
-        ),
-      );
-    let clientIndex = 1;
-    async function record(
-      id: string,
-      title: string,
-      role: string,
-      journey: (
-        page: Page,
-        chapter: (
-          title: string,
-          detail: string,
-          hold?: number,
-        ) => Promise<void>,
-      ) => Promise<void>,
-    ) {
-      if (selected && !selected.includes(id)) return;
-      const email =
+    // Everything that opens a browser, the app or the database is inside try, so a failure closes them and the test ends.
+    let browser: Browser | undefined;
+    try {
+      const launched = (browser = await chromium.launch(pdfBrowserOptions()));
+      const selected = process.env.QCP_RECORDING_CLIPS?.split(',');
+      const manifest = join(out, 'recordings.json');
+      // Re-recording some clips keeps the others already in the manifest; with no manifest yet, it starts one.
+      const clips: Clip[] =
+        selected && existsSync(manifest)
+          ? (JSON.parse(readFileSync(manifest, 'utf8')) as {clips: Clip[]})
+              .clips
+          : [];
+      const save = () =>
+        writeFileSync(
+          manifest,
+          JSON.stringify(
+            {
+              scope:
+                'Actual built portal and real Fastify authorization in disposable storage. Every clip starts at the sign-in screen and signs in with a password and a passkey. Workspace tours are not proof that every action was completed. Case handoff actions have explicit persisted-state checks.',
+              transport:
+                'In-process Fastify request transport; no production data, TLS or external integration claims.',
+              clips,
+            },
+            null,
+            2,
+          ),
+        );
+      let clientIndex = 1;
+      const emailFor = (role: string) =>
         role === 'software_owner'
           ? ownerEmail
           : role === 'qc_reviewer'
@@ -172,13 +250,97 @@ test(
             : role === 'qc_supervisor'
               ? scenario.emails.supervisor
               : scenario.emails.director;
-      const jar = await e.signin(email, scenario.password);
-      const context = await browser.newContext({
-        viewport: {width: 1440, height: 900},
-        recordVideo: {dir: join(out, 'raw'), size: {width: 1440, height: 900}},
-        reducedMotion: 'reduce',
-      });
-      await context.addInitScript(`(() => {
+      /** Gives the page a virtual passkey authenticator, the way existing UI tests sign in. */
+      const authenticator = async (context: BrowserContext, page: Page) => {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('WebAuthn.enable');
+        const {authenticatorId} = await cdp.send(
+          'WebAuthn.addVirtualAuthenticator',
+          {
+            options: {
+              protocol: 'ctap2',
+              transport: 'internal',
+              hasResidentKey: true,
+              hasUserVerification: true,
+              isUserVerified: true,
+              automaticPresenceSimulation: true,
+            },
+          },
+        );
+        return {cdp, authenticatorId};
+      };
+      /** Each person's passkey, registered once off camera and carried into every recording of that person. */
+      const passkeys = new Map<string, Credential[]>();
+      const keyButton = (page: Page) =>
+        page.getByRole('button', {
+          name: /^Use a (passkey or security key|security key or passkey)$/,
+        });
+      const registerPasskey = async (email: string) => {
+        const context = await launched.newContext({
+          viewport: {width: 1440, height: 900},
+        });
+        await attachApplication(context, e.app, `192.0.2.${clientIndex++}`);
+        const page = await context.newPage();
+        const {cdp, authenticatorId} = await authenticator(context, page);
+        await page.goto(BASE_URL);
+        await page.getByLabel('Email', {exact: true}).fill(email);
+        await page
+          .getByLabel('Password', {exact: true})
+          .fill(scenario.password);
+        await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+        await page
+          .getByRole('button', {
+            name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
+          })
+          .click();
+        await page.waitForFunction(async () => {
+          const response = await fetch('/api/auth/me');
+          const session = (await response.json()) as {stage?: string};
+          return response.ok && session.stage === 'full';
+        });
+        const session = await page.evaluate(async () => {
+          const response = await fetch('/api/auth/me');
+          return (await response.json()) as {pages: {key: string}[]};
+        });
+        const {credentials} = await cdp.send('WebAuthn.getCredentials', {
+          authenticatorId,
+        });
+        assert.ok(
+          credentials.length > 0,
+          `A passkey was registered for ${email}`,
+        );
+        passkeys.set(email, credentials);
+        await context.close();
+        return new Set<string>(session.pages.map(entry => entry.key));
+      };
+      const availablePages = await registerPasskey(ownerEmail);
+      await registerPasskey(scenario.emails.reviewerOne);
+      await registerPasskey(scenario.emails.supervisor);
+      async function record(
+        id: string,
+        title: string,
+        role: string,
+        opening: {title: string; detail: string; hold?: number},
+        journey: (
+          page: Page,
+          chapter: (
+            title: string,
+            detail: string,
+            hold?: number,
+          ) => Promise<void>,
+        ) => Promise<void>,
+      ) {
+        if (selected && !selected.includes(id)) return;
+        const email = emailFor(role);
+        const context = await launched.newContext({
+          viewport: {width: 1440, height: 900},
+          recordVideo: {
+            dir: join(out, 'raw'),
+            size: {width: 1440, height: 900},
+          },
+          reducedMotion: 'reduce',
+        });
+        await context.addInitScript(`(() => {
         const mountCursor = () => {
           if (document.getElementById('qcp-recording-cursor')) return;
           const style = document.createElement('style');
@@ -219,69 +381,100 @@ test(
             once: true,
           });
       })();`);
-      await attachApplication(context, e.app, `192.0.2.${clientIndex++}`);
-      const cut = jar.cookie!.indexOf('=');
-      await context.addCookies([
-        {
-          name: jar.cookie!.slice(0, cut),
-          value: jar.cookie!.slice(cut + 1),
-          url: BASE_URL,
-        },
-      ]);
-      const page = await context.newPage();
-      const started = Date.now();
-      const clip: Clip = {
-        id,
-        title,
-        role,
-        source: await page.video()!.path(),
-        chapters: [],
-        errors: [],
-        duration: 0,
-      };
-      const previousIndex = clips.findIndex(prior => prior.id === id);
-      if (previousIndex >= 0) clips.splice(previousIndex, 1, clip);
-      else clips.push(clip);
-      page.on('pageerror', error => clip.errors.push(error.message));
-      const chapter = async (heading: string, detail: string, hold = 6500) => {
-        await page.waitForTimeout(800);
-        clip.chapters.push({
-          at: (Date.now() - started) / 1000,
-          title: heading,
-          detail,
-        });
-        await page.screenshot({
-          path: join(out, `${id}-${clip.chapters.length}.jpg`),
-          type: 'jpeg',
-          quality: 80,
-        });
-        await page.waitForTimeout(hold);
-      };
-      try {
-        await journey(page, chapter);
-      } finally {
-        clip.duration = (Date.now() - started) / 1000;
-        await context.close();
-        save();
+        await attachApplication(context, e.app, `192.0.2.${clientIndex++}`);
+        const page = await context.newPage();
+        const opened = Date.now();
+        const {cdp, authenticatorId} = await authenticator(context, page);
+        for (const credential of passkeys.get(email) ?? [])
+          await cdp.send('WebAuthn.addCredential', {
+            authenticatorId,
+            credential,
+          });
+        await page.goto(BASE_URL);
+        const emailBox = page.getByLabel('Email', {exact: true});
+        await emailBox.waitFor();
+        // Let the sign-in screen paint before the clip starts, so the video has no blank first frame.
+        await page.waitForTimeout(300);
+        const started = Date.now();
+        const clip: Clip = {
+          id,
+          title,
+          role,
+          source: await page.video()!.path(),
+          chapters: [],
+          errors: [],
+          duration: 0,
+          lead: (started - opened) / 1000,
+        };
+        const previousIndex = clips.findIndex(prior => prior.id === id);
+        if (previousIndex >= 0) clips.splice(previousIndex, 1, clip);
+        else clips.push(clip);
+        page.on('pageerror', error => clip.errors.push(error.message));
+        // Each caption starts when its step starts: when the previous screen's hold ends.
+        let stepStart = 0;
+        const chapter = async (
+          heading: string,
+          detail: string,
+          hold = HOLD,
+        ) => {
+          await page.waitForTimeout(SETTLE);
+          clip.chapters.push({at: stepStart, title: heading, detail});
+          await page.screenshot({
+            path: join(out, `${id}-${clip.chapters.length}.jpg`),
+            type: 'jpeg',
+            quality: 80,
+          });
+          await page.waitForTimeout(hold);
+          stepStart = (Date.now() - started) / 1000;
+        };
+        try {
+          await humanClick(page, emailBox);
+          await page.keyboard.type(email, {delay: 35});
+          await humanClick(page, page.getByLabel('Password', {exact: true}));
+          await page.keyboard.type(scenario.password, {delay: 35});
+          await humanClick(
+            page,
+            page.getByRole('button', {name: 'Sign in', exact: true}),
+          );
+          await keyButton(page).waitFor();
+          await page.waitForTimeout(1200);
+          await humanClick(page, keyButton(page));
+          await page
+            .getByRole('navigation', {name: 'Main', exact: true})
+            .waitFor();
+          await chapter(opening.title, opening.detail, opening.hold);
+          await journey(page, chapter);
+          // The passkey's signature count rises with each use; carry the new count into the next recording.
+          const {credentials} = await cdp.send('WebAuthn.getCredentials', {
+            authenticatorId,
+          });
+          passkeys.set(email, credentials);
+        } finally {
+          clip.duration = (Date.now() - started) / 1000;
+          await context.close();
+          save();
+        }
+        assert.deepEqual(clip.errors, [], `${title}: browser errors`);
+        console.log(`Recorded ${id}: ${Math.round(clip.duration)} seconds`);
       }
-      assert.deepEqual(clip.errors, [], `${title}: browser errors`);
-      console.log(`Recorded ${id}: ${Math.round(clip.duration)} seconds`);
-    }
-    async function humanClick(page: Page, target: ReturnType<Page['locator']>) {
-      await target.scrollIntoViewIfNeeded();
-      const box = await target.boundingBox();
-      assert.ok(box, 'The recording cursor target is visible.');
-      const x = box.x + box.width * 0.46;
-      const y = box.y + box.height * 0.56;
-      await page.mouse.move(x, y, {steps: 24});
-      await page.waitForTimeout(180);
-      await page.mouse.down();
-      await page.waitForTimeout(90);
-      await page.mouse.up();
-      await page.waitForTimeout(650);
-    }
-    const scrollMetrics = (page: Page) =>
-      page.evaluate<number[]>(`(() => {
+      async function humanClick(
+        page: Page,
+        target: ReturnType<Page['locator']>,
+      ) {
+        await target.scrollIntoViewIfNeeded();
+        const box = await target.boundingBox();
+        assert.ok(box, 'The recording cursor target is visible.');
+        const x = box.x + box.width * 0.46;
+        const y = box.y + box.height * 0.56;
+        await page.mouse.move(x, y, {steps: 24});
+        await page.waitForTimeout(180);
+        await page.mouse.down();
+        await page.waitForTimeout(90);
+        await page.mouse.up();
+        await page.waitForTimeout(650);
+      }
+      const scrollMetrics = (page: Page) =>
+        page.evaluate<number[]>(`(() => {
         const root = document.scrollingElement;
         return [
           root?.scrollTop ?? 0,
@@ -295,176 +488,185 @@ test(
             .map(element => element.scrollTop),
         ];
       })()`);
-    const scrollPage = async (page: Page, distance: number) => {
-      await page.mouse.move(1080, 760, {steps: 20});
-      await page.waitForTimeout(180);
-      const before = await scrollMetrics(page);
-      await page.mouse.wheel(0, distance);
-      await page.waitForTimeout(700);
-      const after = await scrollMetrics(page);
-      assert.ok(
-        after.some(
-          (value, index) => Math.abs(value - (before[index] ?? 0)) > 10,
-        ),
-        'A real mouse-wheel gesture scrolls the application content.',
-      );
-    };
-    const visit = async (page: Page, route: string) => {
-      const nav = page.getByRole('navigation', {name: 'Main', exact: true});
-      if (!(await nav.count())) {
-        await page.goto(BASE_URL);
-        await nav.waitFor();
-      }
-      const match = /^case\/([^?]+)(?:\?tab=(.+))?$/.exec(route);
-      if (match) {
-        await visit(page, 'cases');
-        const caseLink = page.locator(`a[href="#/case/${match[1]}"]`).first();
-        await humanClick(page, caseLink);
-        await page.getByRole('tab', {name: 'Overview', exact: true}).waitFor();
-        const tab = match[2];
-        if (tab === 'comp')
-          await humanClick(
-            page,
-            page.getByRole('tab', {name: 'Computation', exact: true}),
-          );
-        else if (tab === 'field')
-          await humanClick(
-            page,
-            page.getByRole('tab', {name: 'Field investigation', exact: true}),
-          );
-        return;
-      }
-      const key = route.replace(/^\/+|\/+$/g, '');
-      const destination = PAGES.find(candidate => candidate.key === key);
-      assert.ok(
-        destination,
-        `A registered page supplies the menu entry for "${key}".`,
-      );
-      // A collapsed group's links exist but are absent from the accessibility tree.
-      // The route also stays stable when an unread/work-count badge changes its name.
-      const link = nav.locator(`a[href="#/${destination.key}"]`).first();
-      if (!(await link.isVisible())) {
-        const disclosure = link
-          .locator('xpath=ancestor::section[1]')
-          .getByRole('button')
-          .first();
-        assert.equal(
-          await disclosure.count(),
-          1,
-          `The hidden ${destination.label} link belongs to a menu group.`,
+      const scrollPage = async (page: Page, distance: number) => {
+        await page.mouse.move(1080, 760, {steps: 20});
+        await page.waitForTimeout(180);
+        const before = await scrollMetrics(page);
+        await page.mouse.wheel(0, distance);
+        await page.waitForTimeout(700);
+        const after = await scrollMetrics(page);
+        assert.ok(
+          after.some(
+            (value, index) => Math.abs(value - (before[index] ?? 0)) > 10,
+          ),
+          'A real mouse-wheel gesture scrolls the application content.',
         );
-        if ((await disclosure.getAttribute('aria-expanded')) !== 'true')
-          await humanClick(page, disclosure);
-      }
-      await humanClick(page, link);
-      await page.waitForTimeout(350);
-    };
-    try {
+      };
+      const visit = async (page: Page, route: string) => {
+        const nav = page.getByRole('navigation', {name: 'Main', exact: true});
+        if (!(await nav.count())) {
+          await page.goto(BASE_URL);
+          await nav.waitFor();
+        }
+        const match = /^case\/([^?]+)(?:\?tab=(.+))?$/.exec(route);
+        if (match) {
+          await visit(page, 'cases');
+          const caseLink = page.locator(`a[href="#/case/${match[1]}"]`).first();
+          await humanClick(page, caseLink);
+          await page
+            .getByRole('tab', {name: 'Overview', exact: true})
+            .waitFor();
+          const tab = match[2];
+          if (tab === 'comp')
+            await humanClick(
+              page,
+              page.getByRole('tab', {name: 'Computation', exact: true}),
+            );
+          else if (tab === 'field')
+            await humanClick(
+              page,
+              page.getByRole('tab', {name: 'Field investigation', exact: true}),
+            );
+          return;
+        }
+        const key = route.replace(/^\/+|\/+$/g, '');
+        const destination = PAGES.find(candidate => candidate.key === key);
+        assert.ok(
+          destination,
+          `A registered page supplies the menu entry for "${key}".`,
+        );
+        // A collapsed group's links exist but are absent from the accessibility tree.
+        // The route also stays stable when an unread/work-count badge changes its name.
+        const link = nav.locator(`a[href="#/${destination.key}"]`).first();
+        if (!(await link.isVisible())) {
+          const disclosure = link
+            .locator('xpath=ancestor::section[1]')
+            .getByRole('button')
+            .first();
+          assert.equal(
+            await disclosure.count(),
+            1,
+            `The hidden ${destination.label} link belongs to a menu group.`,
+          );
+          if ((await disclosure.getAttribute('aria-expanded')) !== 'true')
+            await humanClick(page, disclosure);
+        }
+        await humanClick(page, link);
+        await page.waitForTimeout(350);
+      };
       await record(
         '01-overview',
-        'QC Platform — overview',
+        'QC Platform overview',
         'software_owner',
+        {
+          title: 'Sign in',
+          detail:
+            'A password, then a passkey. Visitors can make a practice account instead.',
+          hold: 1500,
+        },
         async (page, chapter) => {
-          await visit(page, '');
           await chapter(
-            'One connected staff workspace',
-            'Demonstration records; the software-owner view is shown.',
-            8500,
+            'One workspace for SNAP quality control',
+            'Fictional cases in a test copy, seen as the software owner.',
           );
           await visit(page, 'cases');
-          await chapter(
-            'Open casework from the side menu',
-            'The pointer follows the menu selection into the real case list.',
-          );
+          await chapter('Open the case list', 'Casework is in the side menu.');
           await scrollPage(page, 540);
           await chapter(
-            'Scroll through the case list',
-            'A visible mouse-wheel movement reviews the remaining example cases.',
-            4800,
+            'Scroll through the cases',
+            'Each case shows its stage, its reviewer and the days left.',
           );
           await scrollPage(page, -540);
           await visit(page, `case/${caseId}?tab=comp`);
           await chapter(
-            'Open a case and its calculation tab',
-            'The case is selected from the list; the calculation tab is opened on screen.',
-            8500,
+            'Open a case',
+            'Each case shows its review steps and its eligibility calculation.',
           );
           await humanClick(
             page,
             page.getByRole('tab', {name: 'Narrative', exact: true}),
           );
           await chapter(
-            'Explain the determination',
-            'The reviewer records the reasoning before supervisory review.',
+            'Read the case narrative',
+            'Only the assigned reviewer can change it.',
           );
           await visit(page, 'manual');
           await chapter(
-            'Keep policy and sources close to the work',
-            'The displayed procedure is an example, not an authoritative policy statement.',
-            8500,
+            'Keep policy close to the work',
+            'Answers cite policy. A person makes every eligibility decision.',
           );
           await visit(page, 'review');
           await chapter(
-            'Separate review from clearance',
-            'Supervisors receive submitted cases; an empty queue means no case is awaiting clearance yet.',
+            'Clear cases in a separate step',
+            'A supervisor clears each case. None is waiting yet.',
           );
           await visit(page, 'qc');
           await chapter(
             'See quality and performance together',
-            'These are isolated example records, not agency performance statistics.',
+            'Review progress, near deadlines and where errors occur.',
           );
           await visit(page, 'ai-governance');
           await chapter(
-            'Govern AI-assisted work',
-            'Governance is distinct from a human eligibility decision.',
+            'Govern the use of AI',
+            'A working record of each AI use, its evidence and the human decisions.',
           );
           await visit(page, 'configuration');
           await chapter(
-            'Configure the deployment for the agency',
-            'The actual application is recorded; no alternate mockup is used.',
+            'Set up the platform for an agency',
+            'The choices an agency makes before go-live.',
           );
           await visit(page, 'audit');
           await chapter(
             'Keep the activity record',
-            'Recorded fixture activity demonstrates the audit view.',
-            8500,
+            'Each entry links to the one before it, so any change would show.',
+            5000,
           );
         },
       );
       await record(
         '02-reviewer-submission',
-        'Reviewer — document and submit a case',
+        'Reviewer: document and submit a case',
         'qc_reviewer',
+        {
+          title: 'Sign in as a reviewer',
+          detail: 'A quality control reviewer sees only their own cases.',
+        },
         async (page, chapter) => {
           await visit(page, `case/${caseId}?tab=comp`);
           await chapter(
-            'Review the prepared case',
-            'Example field investigation and calculations were prepared before recording.',
+            'Open an assigned case',
+            'The case opens from the case list, on its calculation tab.',
           );
           await humanClick(
             page,
             page.getByRole('tab', {name: 'Narrative', exact: true}),
           );
           await chapter(
-            'Document the review',
-            'Record a clear explanation of the evidence and determination.',
+            'Open the narrative',
+            'The reviewer explains the evidence and the result.',
           );
           const narrative =
-            'Demonstration review: the household record and source evidence were examined independently. Verified circumstances and the budget calculation were reconciled before this example case was submitted for supervisory review.';
-          await page
-            .getByRole('textbox', {name: 'Case narrative', exact: true})
-            .fill(narrative);
-          await page
-            .getByRole('textbox', {name: 'Worksheet narrative', exact: true})
-            .focus();
+            'The household record and its source documents were checked. Verified income and the budget calculation match, so the case goes to supervisory review.';
+          await humanClick(
+            page,
+            page.getByRole('textbox', {name: 'Case narrative', exact: true}),
+          );
+          await page.keyboard.type(narrative, {delay: 12});
+          await humanClick(
+            page,
+            page.getByRole('textbox', {
+              name: 'Worksheet narrative',
+              exact: true,
+            }),
+          );
           await page.waitForTimeout(1200);
           assert.equal(
             (await e.svc.get(reviewer, caseId)).data.narrE,
             narrative,
           );
           await chapter(
-            'Save the reasoning with the case',
-            'The browser edit has persisted in the case record.',
+            'Write the narrative',
+            'It saves when the reviewer leaves the box.',
           );
           const response = page.waitForResponse(
             r =>
@@ -478,21 +680,26 @@ test(
             'Supervisory review',
           );
           await chapter(
-            'Send the case for supervisory review',
-            'The saved stage is now Supervisory review; clearance has not yet occurred.',
-            8500,
+            'Send the case to a supervisor',
+            'No one can change the case until a supervisor clears or returns it.',
+            5000,
           );
         },
       );
       await record(
         '03-supervisory-clearance',
-        'Supervisor — inspect and clear the review',
+        'Supervisor: inspect and clear the review',
         'qc_supervisor',
+        {
+          title: 'Sign in as a supervisor',
+          detail:
+            'A quality control supervisor clears the cases reviewers send.',
+        },
         async (page, chapter) => {
           await visit(page, 'review');
           await chapter(
-            'Open the supervisory queue',
-            'This case was submitted by a different reviewer.',
+            'Open the supervisory review queue',
+            'A reviewer’s case waits here.',
           );
           await humanClick(
             page,
@@ -501,8 +708,8 @@ test(
               .first(),
           );
           await chapter(
-            'Inspect the submitted work',
-            'The supervisor can return the case with a reason or clear it.',
+            'Open the case',
+            'The supervisor can clear it or return it with a reason.',
           );
           const response = page.waitForResponse(
             r =>
@@ -522,9 +729,9 @@ test(
           ).rows;
           assert.equal(frozen[0]?.frozen_by, supervisor.id);
           await chapter(
-            'Freeze the cleared result',
-            'The cleared result is saved under this supervisor, not the reviewer.',
-            8500,
+            'Clear the case',
+            'The case is now ready for the Federal upload file.',
+            5000,
           );
         },
       );
@@ -609,38 +816,45 @@ test(
           group.id,
           group.title,
           'software_owner',
+          {
+            title: group.title,
+            detail:
+              'Sign in with a password and a passkey. Fictional cases in a test copy, seen as the software owner.',
+          },
           async (page, chapter) => {
             for (const key of group.keys) {
               if (!availablePages.has(key)) continue;
               await visit(page, key);
               const label = PAGES.find(p => p.key === key)?.label;
               assert.ok(label, `Registered page ${key}`);
-              await chapter(
-                label,
-                'Workspace tour • software-owner access • example data only',
-                7000,
-              );
+              const detail = PAGE_DETAILS[key];
+              assert.ok(detail, `A plain caption describes page ${key}`);
+              await chapter(label, detail);
             }
           },
         );
       }
       await record(
         '10-reviewer-work-queue',
-        'Reviewer — work queue and case evidence',
+        'Reviewer: work queue and case evidence',
         'qc_reviewer',
+        {
+          title: 'Sign in as a reviewer',
+          detail: 'A quality control reviewer sees only their own cases.',
+        },
         async (page, chapter) => {
           await visit(page, 'my-tasks');
           await chapter(
             'Start with assigned work',
-            'This is a QC reviewer session, not the owner account.',
+            'A quality control (QC) reviewer’s tasks, each with its next step and due date.',
           );
           await visit(page, `case/${scenario.caseIds[2]}?tab=field`);
           await page
             .getByRole('tab', {name: 'Field investigation', exact: true})
             .scrollIntoViewIfNeeded();
           await chapter(
-            'Inspect the investigation record',
-            'The example case is assigned to this reviewer.',
+            'Open the field investigation',
+            'Review tasks and the contact log for the case.',
           );
           await humanClick(
             page,
@@ -651,38 +865,42 @@ test(
             .scrollIntoViewIfNeeded();
           await page.mouse.wheel(0, 350);
           await chapter(
-            'Compare the budget figures',
-            'The agency budget and independent QC figures are shown separately.',
-            8500,
+            'Compare the agency and QC figures',
+            'The agency’s figures sit beside the reviewer’s own.',
           );
           await humanClick(
             page,
             page.getByRole('tab', {name: 'Documents and income', exact: true}),
           );
           await chapter(
-            'Keep evidence with the case',
-            'Requested evidence is not represented as a document already received.',
+            'Add evidence to the case',
+            'Upload a document and link it to a checklist item.',
+            5000,
           );
         },
       );
       await record(
         '11-policy-reader',
-        'Policy manual — open and read a source',
+        'Policy manual: open and read a source',
         'software_owner',
+        {
+          title: 'Sign in',
+          detail: 'Fictional cases in a test copy, seen as the software owner.',
+        },
         async (page, chapter) => {
           await visit(page, 'manual');
           await chapter(
-            'Open the policy workspace',
-            'The manual and assistant share the same workspace.',
+            'Open the policy manual',
+            'Ask about policy or open the policy reader.',
           );
           await humanClick(
             page,
             page.getByRole('button', {name: 'Open policy reader', exact: true}),
           );
           await chapter(
-            'Read a source alongside the work',
-            'The loaded review procedure is clearly marked as an example, not program policy.',
-            8500,
+            'Read a source',
+            'Each rule stays linked to the manual section it came from.',
+            5000,
           );
         },
       );
@@ -728,8 +946,7 @@ test(
         ),
       );
     } finally {
-      save();
-      await browser.close();
+      await browser?.close();
       await e.app.close();
       await e.db.close();
     }
