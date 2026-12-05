@@ -26,7 +26,7 @@ import {
   withContractReplies,
 } from './api/openapi.js';
 import {registerApiDocsRoutes} from './routes/api_docs.js';
-import {Audit} from './audit/chain.js';
+import {Audit, auditKeyFromEnv} from './audit/chain.js';
 import {AuthService} from './auth/service.js';
 import {DomainError} from './domain/errors.js';
 import {Federation} from './auth/federation.js';
@@ -270,6 +270,10 @@ async function createCoreServices(d: Deps) {
   );
   // The PDF browser for letters starts on first use; closing the app closes it, so no Chromium process is left running.
   app.addHook('onClose', closePdfBrowser);
+  if (d.cfg.audit.requireKey && !auditKeyFromEnv())
+    throw new Error(
+      'This agency requires a keyed audit log. Set QCP_AUDIT_KEY (64 hex characters) from your secret store, or turn off audit.requireKey in your settings.',
+    );
   const audit = new Audit(
     d.db,
     d.cfg.agencyId,

@@ -324,6 +324,10 @@ export const AgencyConfigSchema = z.object({
       proxyHops: z.number().int().min(0).max(5).default(0),
     })
     .default({proxyHops: 0}),
+  /** Audit log keying. With `requireKey` on, the server refuses to start unless QCP_AUDIT_KEY (64 hex characters) is set, so every audit row is HMAC-SHA-256 keyed (NIST SP 800-53 AU-9, AU-10). Off by default so an existing deployment starts until it has a key; turn it on once the key is in the secret store. */
+  audit: z
+    .object({requireKey: z.boolean().default(false)})
+    .default({requireKey: false}),
   /** How often each background job checks for work, and how long one server holds a job. These are operating settings, not federal rules: the defaults match the values the service used before they were settings. The break-glass expiry and access change sweeps stay at 5 minutes or less so an expired emergency account is closed promptly (NIST SP 800-53 AC-2(2)). */
   background: z
     .object({
