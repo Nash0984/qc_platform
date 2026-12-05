@@ -285,7 +285,7 @@
       "family": "AU",
       "title": "Protection of audit information",
       "status": "implemented",
-      "how": "The log is append-only and hash chained; a trigger refuses change or delete; verification is an audited action.",
+      "how": "The log is append-only and hash chained; a trigger refuses change or delete; verification is an audited action. With QCP_AUDIT_KEY set, each row is keyed with HMAC-SHA-256, so a person who can write the database but lacks the key cannot rebuild a valid chain; an agency can require the key with audit.requireKey. The security event export also sends the chain head to the collector every hour.",
       "evidence": [
         {
           "type": "code",
