@@ -8,12 +8,33 @@
       "kind": "parameter",
       "title": "Education credit single-status phaseout start",
       "description": "Annual modified adjusted gross income in cents at the start of the federal education-credit phaseout.",
-      "effective": {"from": "2024-01-01", "to": "2024-12-31"},
+      "effective": {
+        "from": "2024-01-01",
+        "to": "2024-12-31"
+      },
       "unit": "cents",
       "value": 8000000,
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2024), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2024",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2024)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -31,12 +52,33 @@
       "kind": "parameter",
       "title": "Education credit single-status phaseout limit",
       "description": "Annual modified adjusted gross income in cents at which the federal education credit is fully phased out.",
-      "effective": {"from": "2024-01-01", "to": "2024-12-31"},
+      "effective": {
+        "from": "2024-01-01",
+        "to": "2024-12-31"
+      },
       "unit": "cents",
       "value": 9000000,
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2024), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2024",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2024)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -54,12 +96,33 @@
       "kind": "parameter",
       "title": "Education credit joint-status phaseout start",
       "description": "Annual modified adjusted gross income in cents at the start of the federal education-credit phaseout for married filing jointly.",
-      "effective": {"from": "2024-01-01", "to": "2024-12-31"},
+      "effective": {
+        "from": "2024-01-01",
+        "to": "2024-12-31"
+      },
       "unit": "cents",
       "value": 16000000,
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2024), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2024",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2024)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -77,12 +140,33 @@
       "kind": "parameter",
       "title": "Education credit joint-status phaseout limit",
       "description": "Annual modified adjusted gross income in cents at which the federal education credit is fully phased out for married filing jointly.",
-      "effective": {"from": "2024-01-01", "to": "2024-12-31"},
+      "effective": {
+        "from": "2024-01-01",
+        "to": "2024-12-31"
+      },
       "unit": "cents",
       "value": 18000000,
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2024), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2024",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2024)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -100,12 +184,33 @@
       "kind": "parameter",
       "title": "Education credit single-status phaseout start",
       "description": "Annual modified adjusted gross income in cents at the start of the federal education-credit phaseout.",
-      "effective": {"from": "2025-01-01", "to": "2025-12-31"},
+      "effective": {
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
       "unit": "cents",
       "value": 8000000,
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2025), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2025",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2025)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -123,12 +228,33 @@
       "kind": "parameter",
       "title": "Education credit single-status phaseout limit",
       "description": "Annual modified adjusted gross income in cents at which the federal education credit is fully phased out.",
-      "effective": {"from": "2025-01-01", "to": "2025-12-31"},
+      "effective": {
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
       "unit": "cents",
       "value": 9000000,
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2025), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2025",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2025)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -146,12 +272,33 @@
       "kind": "parameter",
       "title": "Education credit joint-status phaseout start",
       "description": "Annual modified adjusted gross income in cents at the start of the federal education-credit phaseout for married filing jointly.",
-      "effective": {"from": "2025-01-01", "to": "2025-12-31"},
+      "effective": {
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
       "unit": "cents",
       "value": 16000000,
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2025), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2025",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2025)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -169,12 +316,33 @@
       "kind": "parameter",
       "title": "Education credit joint-status phaseout limit",
       "description": "Annual modified adjusted gross income in cents at which the federal education credit is fully phased out for married filing jointly.",
-      "effective": {"from": "2025-01-01", "to": "2025-12-31"},
+      "effective": {
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
       "unit": "cents",
       "value": 18000000,
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2025), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2025",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2025)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -192,7 +360,10 @@
       "kind": "test",
       "title": "AOTC filing status and income limit",
       "description": "Checks permitted filing status and the tax-year-specific upper income boundary; does not decide full AOTC eligibility or calculate credit amount.",
-      "effective": {"from": "2024-01-01", "to": "2024-12-31"},
+      "effective": {
+        "from": "2024-01-01",
+        "to": "2024-12-31"
+      },
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -200,34 +371,68 @@
           {
             "op": "or",
             "args": [
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "single"]},
               {
                 "op": "eq",
-                "args": [{"fact": "filingStatus"}, "head_of_household"]
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "single"
+                ]
               },
               {
                 "op": "eq",
                 "args": [
-                  {"fact": "filingStatus"},
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "head_of_household"
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
                   "qualifying_surviving_spouse"
                 ]
               },
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "married_joint"]}
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "married_joint"
+                ]
+              }
             ]
           },
           {
             "op": "lt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_end"},
-                  {"ref": "education_credit.income_phaseout.single_end"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_end"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_end"
+                  }
                 ]
               }
             ]
@@ -241,9 +446,26 @@
         "education_credit.income_phaseout.single_end"
       ],
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); IRS Form 8863 Instructions (2024), Part I",
+        "citation": "IRS Instructions for Form 8863 (2024), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
         "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
-        "tier": 3
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2024",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2024)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -261,7 +483,10 @@
       "kind": "test",
       "title": "AOTC income is within phaseout range",
       "description": "Identifies income above the phaseout start and below the applicable upper limit.",
-      "effective": {"from": "2024-01-01", "to": "2024-12-31"},
+      "effective": {
+        "from": "2024-01-01",
+        "to": "2024-12-31"
+      },
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -269,34 +494,68 @@
           {
             "op": "or",
             "args": [
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "single"]},
               {
                 "op": "eq",
-                "args": [{"fact": "filingStatus"}, "head_of_household"]
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "single"
+                ]
               },
               {
                 "op": "eq",
                 "args": [
-                  {"fact": "filingStatus"},
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "head_of_household"
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
                   "qualifying_surviving_spouse"
                 ]
               },
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "married_joint"]}
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "married_joint"
+                ]
+              }
             ]
           },
           {
             "op": "gt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_start"},
-                  {"ref": "education_credit.income_phaseout.single_start"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_start"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_start"
+                  }
                 ]
               }
             ]
@@ -304,16 +563,27 @@
           {
             "op": "lt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_end"},
-                  {"ref": "education_credit.income_phaseout.single_end"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_end"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_end"
+                  }
                 ]
               }
             ]
@@ -329,9 +599,26 @@
         "education_credit.income_phaseout.single_end"
       ],
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); IRS Form 8863 Instructions (2024), Part I",
+        "citation": "IRS Instructions for Form 8863 (2024), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
         "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
-        "tier": 3
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2024",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2024)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -349,7 +636,10 @@
       "kind": "test",
       "title": "AOTC filing status and income limit",
       "description": "Checks permitted filing status and the tax-year-specific upper income boundary; does not decide full AOTC eligibility or calculate credit amount.",
-      "effective": {"from": "2025-01-01", "to": "2025-12-31"},
+      "effective": {
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -357,34 +647,68 @@
           {
             "op": "or",
             "args": [
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "single"]},
               {
                 "op": "eq",
-                "args": [{"fact": "filingStatus"}, "head_of_household"]
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "single"
+                ]
               },
               {
                 "op": "eq",
                 "args": [
-                  {"fact": "filingStatus"},
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "head_of_household"
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
                   "qualifying_surviving_spouse"
                 ]
               },
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "married_joint"]}
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "married_joint"
+                ]
+              }
             ]
           },
           {
             "op": "lt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_end"},
-                  {"ref": "education_credit.income_phaseout.single_end"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_end"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_end"
+                  }
                 ]
               }
             ]
@@ -398,8 +722,26 @@
         "education_credit.income_phaseout.single_end"
       ],
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2025), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2025",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2025)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -417,7 +759,10 @@
       "kind": "test",
       "title": "AOTC income is within phaseout range",
       "description": "Identifies income above the phaseout start and below the applicable upper limit.",
-      "effective": {"from": "2025-01-01", "to": "2025-12-31"},
+      "effective": {
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -425,34 +770,68 @@
           {
             "op": "or",
             "args": [
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "single"]},
               {
                 "op": "eq",
-                "args": [{"fact": "filingStatus"}, "head_of_household"]
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "single"
+                ]
               },
               {
                 "op": "eq",
                 "args": [
-                  {"fact": "filingStatus"},
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "head_of_household"
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
                   "qualifying_surviving_spouse"
                 ]
               },
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "married_joint"]}
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "married_joint"
+                ]
+              }
             ]
           },
           {
             "op": "gt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_start"},
-                  {"ref": "education_credit.income_phaseout.single_start"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_start"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_start"
+                  }
                 ]
               }
             ]
@@ -460,16 +839,27 @@
           {
             "op": "lt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_end"},
-                  {"ref": "education_credit.income_phaseout.single_end"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_end"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_end"
+                  }
                 ]
               }
             ]
@@ -485,8 +875,26 @@
         "education_credit.income_phaseout.single_end"
       ],
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2025), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2025",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2025)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -504,7 +912,10 @@
       "kind": "test",
       "title": "Lifetime Learning Credit filing status and income limit",
       "description": "Checks permitted filing status and the tax-year-specific upper income boundary; does not decide full credit eligibility or calculate credit amount.",
-      "effective": {"from": "2024-01-01", "to": "2024-12-31"},
+      "effective": {
+        "from": "2024-01-01",
+        "to": "2024-12-31"
+      },
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -512,34 +923,68 @@
           {
             "op": "or",
             "args": [
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "single"]},
               {
                 "op": "eq",
-                "args": [{"fact": "filingStatus"}, "head_of_household"]
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "single"
+                ]
               },
               {
                 "op": "eq",
                 "args": [
-                  {"fact": "filingStatus"},
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "head_of_household"
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
                   "qualifying_surviving_spouse"
                 ]
               },
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "married_joint"]}
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "married_joint"
+                ]
+              }
             ]
           },
           {
             "op": "lt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_end"},
-                  {"ref": "education_credit.income_phaseout.single_end"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_end"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_end"
+                  }
                 ]
               }
             ]
@@ -553,8 +998,26 @@
         "education_credit.income_phaseout.single_end"
       ],
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2024), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2024",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2024)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -572,7 +1035,10 @@
       "kind": "test",
       "title": "Lifetime Learning Credit income is within phaseout range",
       "description": "Identifies income above the phaseout start and below the applicable upper limit.",
-      "effective": {"from": "2024-01-01", "to": "2024-12-31"},
+      "effective": {
+        "from": "2024-01-01",
+        "to": "2024-12-31"
+      },
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -580,34 +1046,68 @@
           {
             "op": "or",
             "args": [
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "single"]},
               {
                 "op": "eq",
-                "args": [{"fact": "filingStatus"}, "head_of_household"]
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "single"
+                ]
               },
               {
                 "op": "eq",
                 "args": [
-                  {"fact": "filingStatus"},
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "head_of_household"
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
                   "qualifying_surviving_spouse"
                 ]
               },
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "married_joint"]}
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "married_joint"
+                ]
+              }
             ]
           },
           {
             "op": "gt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_start"},
-                  {"ref": "education_credit.income_phaseout.single_start"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_start"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_start"
+                  }
                 ]
               }
             ]
@@ -615,16 +1115,27 @@
           {
             "op": "lt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_end"},
-                  {"ref": "education_credit.income_phaseout.single_end"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_end"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_end"
+                  }
                 ]
               }
             ]
@@ -640,8 +1151,26 @@
         "education_credit.income_phaseout.single_end"
       ],
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2024), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2024",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2024)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -659,7 +1188,10 @@
       "kind": "test",
       "title": "Lifetime Learning Credit filing status and income limit",
       "description": "Checks permitted filing status and the tax-year-specific upper income boundary; does not decide full credit eligibility or calculate credit amount.",
-      "effective": {"from": "2025-01-01", "to": "2025-12-31"},
+      "effective": {
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -667,34 +1199,68 @@
           {
             "op": "or",
             "args": [
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "single"]},
               {
                 "op": "eq",
-                "args": [{"fact": "filingStatus"}, "head_of_household"]
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "single"
+                ]
               },
               {
                 "op": "eq",
                 "args": [
-                  {"fact": "filingStatus"},
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "head_of_household"
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
                   "qualifying_surviving_spouse"
                 ]
               },
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "married_joint"]}
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "married_joint"
+                ]
+              }
             ]
           },
           {
             "op": "lt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_end"},
-                  {"ref": "education_credit.income_phaseout.single_end"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_end"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_end"
+                  }
                 ]
               }
             ]
@@ -708,8 +1274,26 @@
         "education_credit.income_phaseout.single_end"
       ],
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2025), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2025",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2025)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
@@ -727,7 +1311,10 @@
       "kind": "test",
       "title": "Lifetime Learning Credit income is within phaseout range",
       "description": "Identifies income above the phaseout start and below the applicable upper limit.",
-      "effective": {"from": "2025-01-01", "to": "2025-12-31"},
+      "effective": {
+        "from": "2025-01-01",
+        "to": "2025-12-31"
+      },
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -735,34 +1322,68 @@
           {
             "op": "or",
             "args": [
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "single"]},
               {
                 "op": "eq",
-                "args": [{"fact": "filingStatus"}, "head_of_household"]
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "single"
+                ]
               },
               {
                 "op": "eq",
                 "args": [
-                  {"fact": "filingStatus"},
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "head_of_household"
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
                   "qualifying_surviving_spouse"
                 ]
               },
-              {"op": "eq", "args": [{"fact": "filingStatus"}, "married_joint"]}
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "fact": "filingStatus"
+                  },
+                  "married_joint"
+                ]
+              }
             ]
           },
           {
             "op": "gt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_start"},
-                  {"ref": "education_credit.income_phaseout.single_start"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_start"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_start"
+                  }
                 ]
               }
             ]
@@ -770,16 +1391,27 @@
           {
             "op": "lt",
             "args": [
-              {"fact": "annualMAGI"},
+              {
+                "fact": "annualMAGI"
+              },
               {
                 "op": "if",
                 "args": [
                   {
                     "op": "eq",
-                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                    "args": [
+                      {
+                        "fact": "filingStatus"
+                      },
+                      "married_joint"
+                    ]
                   },
-                  {"ref": "education_credit.income_phaseout.joint_end"},
-                  {"ref": "education_credit.income_phaseout.single_end"}
+                  {
+                    "ref": "education_credit.income_phaseout.joint_end"
+                  },
+                  {
+                    "ref": "education_credit.income_phaseout.single_end"
+                  }
                 ]
               }
             ]
@@ -795,8 +1427,26 @@
         "education_credit.income_phaseout.single_end"
       ],
       "source": {
-        "citation": "26 U.S.C. § 25A(d)(2); captured education-credit configuration",
-        "tier": 3
+        "citation": "IRS Instructions for Form 8863 (2025), Who Can Take the Credit and Phaseout of MAGI; 26 U.S.C. § 25A(d)(2)",
+        "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+        "verifiedAt": "2026-12-05",
+        "snippet": "The amount of your credit is gradually reduced (phased out) if your MAGI is between $80,000 and $90,000 ($160,000 and $180,000 if you file a joint return). You cannot claim a credit if your MAGI is $90,000 or more ($180,000 or more if you file a joint return).",
+        "governing": [
+          {
+            "identity": "irs-i8863-2025",
+            "citation": "Internal Revenue Service, Instructions for Form 8863 (2025)",
+            "documentType": "guidance",
+            "url": "https://www.irs.gov/pub/irs-prior/i8863--2025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session); text read from irs.gov 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS form instructions state the modified adjusted gross income range over which the education credits phase out."
+          }
+        ],
+        "snippetHash": "430c3e0638384bd365e13918c9291334a2cdced3c7fb788c57d04a67275140bd"
       },
       "origin": {
         "repository": "Nash0984/jawnarch",
