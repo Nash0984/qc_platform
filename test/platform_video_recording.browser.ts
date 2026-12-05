@@ -42,6 +42,8 @@ interface Chapter {
   at: number;
   title: string;
   detail: string;
+  /** Second the caption leaves the screen; without it, the caption stays until the next one starts. */
+  until?: number;
 }
 interface Clip {
   id: string;
@@ -63,7 +65,9 @@ interface Credential {
   userHandle?: string;
   signCount: number;
 }
-/** How long each screen stays still after its step, in milliseconds. */
+/** Milliseconds in a second, to turn a hold into the seconds a caption lasts. */
+const MS_PER_SECOND = 1000;
+/** How long each caption stays on screen, in milliseconds. */
 const HOLD = 4000;
 /** Wait for the screen to settle after a click before the caption's screen is held. */
 const SETTLE = 600;
@@ -319,7 +323,7 @@ test(
         id: string,
         title: string,
         role: string,
-        opening: {title: string; detail: string; hold?: number},
+        opening: {title: string; detail: string},
         journey: (
           page: Page,
           chapter: (
@@ -409,22 +413,28 @@ test(
         if (previousIndex >= 0) clips.splice(previousIndex, 1, clip);
         else clips.push(clip);
         page.on('pageerror', error => clip.errors.push(error.message));
-        // Each caption starts when its step starts: when the previous screen's hold ends.
-        let stepStart = 0;
+        const poster = () =>
+          page.screenshot({
+            path: join(out, `${id}-${clip.chapters.length}.jpg`),
+            type: 'jpeg',
+            quality: 80,
+          });
+        // A caption shows when its screen has settled and stays for exactly `hold`; no caption covers the click before it.
         const chapter = async (
           heading: string,
           detail: string,
           hold = HOLD,
         ) => {
           await page.waitForTimeout(SETTLE);
-          clip.chapters.push({at: stepStart, title: heading, detail});
-          await page.screenshot({
-            path: join(out, `${id}-${clip.chapters.length}.jpg`),
-            type: 'jpeg',
-            quality: 80,
+          const at = (Date.now() - started) / 1000;
+          clip.chapters.push({
+            at,
+            until: at + hold / MS_PER_SECOND,
+            title: heading,
+            detail,
           });
+          await poster();
           await page.waitForTimeout(hold);
-          stepStart = (Date.now() - started) / 1000;
         };
         try {
           await humanClick(page, emailBox);
@@ -441,8 +451,14 @@ test(
           await page
             .getByRole('navigation', {name: 'Main', exact: true})
             .waitFor();
-          // The sign-in caption ends when the signed-in screen appears, so it never sits over the home page.
-          await chapter(opening.title, opening.detail, opening.hold ?? 0);
+          // The sign-in caption runs from the first frame until the signed-in screen appears, so it never sits over the home page.
+          clip.chapters.push({
+            at: 0,
+            until: (Date.now() - started) / MS_PER_SECOND,
+            title: opening.title,
+            detail: opening.detail,
+          });
+          await poster();
           await journey(page, chapter);
           // The passkey's signature count rises with each use; carry the new count into the next recording.
           const {credentials} = await cdp.send('WebAuthn.getCredentials', {

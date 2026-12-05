@@ -11,7 +11,12 @@
 
 import unittest
 
-from scripts.render_platform_videos import ass_time, safe_text, vtt_time
+from scripts.render_platform_videos import (
+    ass_time,
+    caption_end,
+    safe_text,
+    vtt_time,
+)
 
 
 class CaptionExportTest(unittest.TestCase):
@@ -28,6 +33,12 @@ class CaptionExportTest(unittest.TestCase):
         """Treat backslashes and braces as text rather than ASS markup."""
         self.assertEqual(safe_text(r"{\pos(0,0)}"), "( pos(0,0))")
         self.assertEqual(safe_text("Read the source"), "Read the source")
+
+    def test_caption_ends_at_its_own_time_never_after_the_next_step(self):
+        """End a caption at `until`, not at the next step, and never past the next step."""
+        self.assertEqual(caption_end({"at": 5.0, "until": 9.0}, 12.0), 9.0)
+        self.assertEqual(caption_end({"at": 5.0, "until": 9.0}, 8.0), 8.0)
+        self.assertEqual(caption_end({"at": 5.0}, 12.0), 12.0)
 
 
 if __name__ == "__main__":
