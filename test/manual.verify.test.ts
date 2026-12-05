@@ -346,6 +346,23 @@ test('a heading after a no-break space or on a CRLF line splits the same as a pl
   assert.ok(performance.now() - started < 1000, 'the search ends');
 });
 
+test('an ordered profile reads 273.10 as coming after 273.9, not before it', () => {
+  const ordered = {
+    mode: 'heading',
+    pattern: '^(?<section>\\d+(?:\\.\\d+)*) (?<title>.+)$',
+    ordered: true,
+  } as const;
+  const pages = splitDocument(
+    'doc',
+    '273.8 Eight\nbody\n273.9 Nine\nbody\n273.10 Ten\nbody\n273.11 Eleven\nbody',
+    ordered,
+  );
+  assert.deepEqual(
+    pages.map(p => p.section),
+    ['273.8', '273.9', '273.10', '273.11'],
+  );
+});
+
 test('an XML profile names its title element the same way as its page element: a name with expression characters is refused', () => {
   const xml = {mode: 'xml', element: 'DIV8', sectionAttr: 'N'} as const;
   assert.deepEqual(profileProblems({...xml, titleElement: 'HEAD'}), []);

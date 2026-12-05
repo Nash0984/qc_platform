@@ -130,6 +130,29 @@ test('resuming a finished run adds nothing', async () => {
   );
 });
 
+test('two resumes of one run at the same time save each case once and neither fails', async () => {
+  const {e, dir, rc, load} = await world();
+  const g = generate('rc2b', 12);
+  const x = await load('rc2b', g.cases, g.members);
+  const done = await rc.start(dir, x.id, 'DE', '2026-10');
+  // A second run over the same extract that nothing has resumed yet, so both calls below read the same cases.
+  const fresh = 'resume-race-run';
+  await e.db.query(
+    'INSERT INTO iee_recompute_runs (id, agency_id, extract_id, state_code, sample_month, n_cases, run_by) SELECT $1, agency_id, extract_id, state_code, sample_month, n_cases, run_by FROM iee_recompute_runs WHERE id=$2',
+    [fresh, done.id],
+  );
+  await Promise.all([rc.resume(dir, fresh), rc.resume(dir, fresh)]);
+  assert.equal(
+    (
+      await e.db.query<{n: number}>(
+        'SELECT count(*)::int n FROM iee_recompute_results WHERE run_id=$1',
+        [fresh],
+      )
+    ).rows[0].n,
+    12,
+  );
+});
+
 test('the agency figure is only compared: changing it changes the difference, never the recompute', async () => {
   const {e, dir, rc, load} = await world();
   const g = generate('rc3', 15);
