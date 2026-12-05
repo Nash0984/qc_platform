@@ -700,8 +700,9 @@
       "pbkdf2Iterations": 210000
     },
     "lockout": {
-      "maxFailures": 5,
-      "lockMinutes": 15
+      "maxFailures": 3,
+      "lockMinutes": 15,
+      "windowMinutes": 120
     },
     "session": {
       "idleMinutes": 15,

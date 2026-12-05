@@ -66,6 +66,27 @@ test('a State holiday that is not a calendar date is refused when the settings l
   assert.match(JSON.stringify(bad.error.issues), /Use a date like 2026-07-04/);
 });
 
+test('the sign-in lock counts 3 wrong attempts in 120 minutes (IRS Publication 1075 AC-7), and the proxy count defaults to none', () => {
+  const base = loadStateConfig('demo');
+  assert.deepEqual(base.auth.lockout, {
+    maxFailures: 3,
+    lockMinutes: 15,
+    windowMinutes: 120,
+  });
+  assert.equal(base.network.proxyHops, 0);
+  assert.equal(loadStateConfig('hosted-demonstration').network.proxyHops, 1);
+  const withHops = (proxyHops: number) =>
+    AgencyConfigSchema.safeParse({...base, network: {proxyHops}});
+  assert.ok(withHops(2).success);
+  for (const bad of [-1, 6, 1.5]) assert.ok(!withHops(bad).success);
+  assert.ok(
+    !AgencyConfigSchema.safeParse({
+      ...base,
+      auth: {...base.auth, lockout: {...base.auth.lockout, windowMinutes: 0}},
+    }).success,
+  );
+});
+
 test('merging: objects change one value, arrays are replaced whole; a loop, a missing folder or both brand modes are refused', () => {
   assert.deepEqual(
     mergeConfig({a: {x: 1, y: 2}, l: [1, 2]}, {a: {y: 3}, l: [9]}),

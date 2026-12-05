@@ -37,7 +37,7 @@ The break-glass administrator has a password and must also use a passkey or secu
 - The password rules are in `auth.password`: a minimum length, a ban on common words, and the hashing cost.
 - The platform stores a password as PBKDF2-HMAC-SHA-512 with a random 16-byte salt. The default is 210,000 iterations. This is a Federal Information Processing Standards (FIPS) approved method from NIST SP 800-132.
 - An older scrypt hash still works. The platform replaces it at the next successful sign-in.
-- `auth.lockout` sets how many wrong attempts lock an account (1 to 100) and for how many minutes (at least 1). The defaults are 5 attempts and a 15-minute lock.
+- `auth.lockout` sets how many wrong attempts lock an account (1 to 100), for how many minutes (at least 1), and the window in minutes in which wrong attempts count (at least 1). The defaults are 3 attempts in 120 minutes and a 15-minute lock, the figures in IRS Publication 1075 AC-7. A wrong attempt older than the window no longer counts. A lock ends by itself. The break-glass account locks the same way, and its lock raises a `locked_out` alert.
 - The count of wrong attempts has no time window. It resets only after a right password and, for people with an authenticator app, a right code.
 - Wrong authenticator app codes add to the same count.
 - While an account is locked, the platform refuses every code check, even a right code.

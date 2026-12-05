@@ -33,7 +33,7 @@ Times are in milliseconds (ms). The 95th percentile (95th) is the time that 95 o
 ## What this test does not cover
 
 - Email (60 a day) and letter mailings (400 to 600 a month) are low and come in batches. The test does not simulate them. The letter batch calls need approved templates first.
-- Each virtual user has its own network address. Sign-in allows 20 tries a minute per address. If 80 staff share one gateway address, the busy start of the day would be refused. Set `TRUSTED_PROXIES` so the proxy passes each person's address.
+- Each virtual user has its own network address. Sign-in allows 20 tries a minute per address. If 80 staff share one gateway address, the busy start of the day would be refused. Set `network.proxyHops` in `deployment.json` to the number of proxies in front of the server (1 for a host such as Render), or set `TRUSTED_PROXIES`, so the server counts each person's address.
 - A hosted Postgres database (Neon or another) behaves differently from the embedded test database, which answers one query at a time. Run the test against a deployed copy before you promise response times.
 
 ## Current status
