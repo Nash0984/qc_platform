@@ -39,6 +39,8 @@ interface SourceBatch {
   };
 }
 
+/** Sign-off text for the IRS table records: the owner approved them on this date (audit finding M2). */
+const APPROVAL = "Graham O'Neill, approved 2026-12-05";
 const root = resolve(import.meta.dirname, '..');
 const sourcePath = resolve(root, 'reference_data/federal-eitc-tables.json');
 const outputPath = resolve(root, 'settings/rules/federal-eitc.json');
@@ -86,7 +88,7 @@ const rules = citation.years.flatMap(year => {
     citation: `${citation.citation}, tax year ${taxYear}`,
     url: citation.url,
     tier: 0,
-    verifiedBy: 'Replit Agent',
+    verifiedBy: APPROVAL,
     verifiedAt: citation.retrievedAt,
     snippet: `Tax year ${taxYear} EITC table: maximum AGI—${agiExcerpt}; maximum investment income—$${year.investmentIncomeLimitDollars.toLocaleString('en-US')}; maximum credit by child count—${creditExcerpt}.`,
     governing: [
@@ -97,7 +99,7 @@ const rules = citation.years.flatMap(year => {
         url: citation.url,
         readOnline: true,
         retrievedAt: citation.retrievedAt,
-        reviewedBy: 'Replit Agent',
+        reviewedBy: APPROVAL,
         role: 'establishes_requirement' as const,
         roleExplanation:
           'The IRS table publishes the annual federal EITC income and investment limits.',
