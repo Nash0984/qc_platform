@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Append-only audit log in which every row commits to the previous one by SHA-256, with a verifier that recomputes the chain. A failed audit write reaches the caller as a rejection; a failed export listener never stops the write, but is counted and reported through an optional callback.
+ * @file Append-only audit log in which every row commits to the previous one by SHA-256, or by HMAC-SHA-256 when a key from the environment (QCP_AUDIT_KEY) is set, with a verifier that recomputes the chain. A failed audit write reaches the caller as a rejection; a failed export listener never stops the write, but is counted and reported through an optional callback.
  * @module audit/chain
  * @see DE-6.2 (docs/TEST_MAP.md)
  * @remarks
- * Data handled: Who did what, when and with what outcome, plus a detail field that can hold case content. Protection: tamper-evident by hash chain; a database trigger blocks update and delete.
+ * Data handled: Who did what, when and with what outcome, plus a detail field that can hold case content. Protection: tamper-evident by hash chain; with QCP_AUDIT_KEY set, a person who can write the database but lacks the key cannot recompute a valid chain; a database trigger blocks update and delete.
  * Access: none for appending; reading and verifying are enforced by the caller (audit:read, audit:verify).
  */
-import {createHash} from 'node:crypto';
+import {createHash, createHmac} from 'node:crypto';
 import type {Db, Queryable} from '../db/client.js';
 import {q, one} from '../db/client.js';
 
@@ -44,6 +44,22 @@ function canonical(v: unknown): string {
   );
 }
 
+/**
+ * The audit key from QCP_AUDIT_KEY: 64 hex characters (32 bytes), or undefined when none is set, which keeps plain SHA-256 hashing.
+ * The key lives outside the database, so a person with only database write access cannot recompute a valid keyed chain (NIST SP 800-53 AU-9, AU-10).
+ */
+export function auditKeyFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): Buffer | undefined {
+  const raw = env.QCP_AUDIT_KEY;
+  if (raw === undefined || raw === '') return undefined;
+  if (!/^[0-9a-fA-F]{64}$/.test(raw))
+    throw new Error('QCP_AUDIT_KEY must be 64 hex characters');
+  return Buffer.from(raw, 'hex');
+}
+
+export type HashAlg = 'sha256' | 'hmac-sha256';
+
 export function hashRecord(
   prev: string,
   r: {
@@ -57,9 +73,11 @@ export function hashRecord(
     outcome: string;
     detail: string;
   },
+  key?: Buffer,
 ): string {
-  return createHash('sha256')
-    .update(prev + '|' + canonical(r))
+  const text = prev + '|' + canonical(r);
+  return (key ? createHmac('sha256', key) : createHash('sha256'))
+    .update(text)
     .digest('hex');
 }
 
@@ -87,6 +105,8 @@ export class Audit {
       err: unknown,
       entry: {action: string; outcome: string},
     ) => void,
+    /** Keys the chain with HMAC-SHA-256. Defaults to QCP_AUDIT_KEY; with no key the chain uses plain SHA-256. Once the log holds a keyed row, an instance with no key refuses to write. */
+    private key: Buffer | undefined = auditKeyFromEnv(),
   ) {}
   /** How many times an export listener has thrown since this instance started. A non-zero value means a SIEM or alert feed missed an entry that the log itself holds. */
   get listenerFailures(): number {
@@ -127,11 +147,16 @@ export class Audit {
     await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
       `audit:${this.agencyId}`,
     ]);
-    const last = await one<{hash: string}>(
+    const last = await one<{hash: string; hash_alg: HashAlg}>(
       tx,
-      'SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
+      'SELECT hash, hash_alg FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
       [this.agencyId],
     );
+    // A log that has started to use the key never goes back: an unkeyed row after a keyed one would let a database writer extend the chain without the key.
+    if (last?.hash_alg === 'hmac-sha256' && !this.key)
+      throw new Error(
+        'The audit log is keyed, so QCP_AUDIT_KEY is required to add to it. Set the same key every server for this database uses.',
+      );
     const prev = last?.hash ?? GENESIS;
     const rec = {
       agency: this.agencyId,
@@ -147,9 +172,9 @@ export class Audit {
         ...(owner ? {softwareOwnership: {soloApprovalEnabled: true}} : {}),
       }),
     };
-    const hash = hashRecord(prev, rec);
+    const hash = hashRecord(prev, rec, this.key);
     await tx.query(
-      'INSERT INTO audit_log (agency_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+      'INSERT INTO audit_log (agency_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash, hash_alg) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
       [
         rec.agency,
         rec.ts,
@@ -162,6 +187,7 @@ export class Audit {
         rec.detail,
         prev,
         hash,
+        this.key ? 'hmac-sha256' : 'sha256',
       ],
     );
     return {
@@ -223,10 +249,12 @@ export class Audit {
       detail: string;
       prev_hash: string;
       hash: string;
+      hash_alg: HashAlg;
     }>(this.db, 'SELECT * FROM audit_log WHERE agency_id=$1 ORDER BY seq ASC', [
       this.agencyId,
     ]);
     let prev = GENESIS;
+    let keyedFrom: number | undefined;
     for (const r of rows) {
       if (r.prev_hash !== prev)
         return {
@@ -235,18 +263,37 @@ export class Audit {
           brokenAtSeq: Number(r.seq),
           reason: 'prev_hash does not match previous row',
         };
+      if (r.hash_alg === 'hmac-sha256') keyedFrom ??= Number(r.seq);
+      else if (keyedFrom !== undefined)
+        return {
+          ok: false,
+          checked: rows.indexOf(r),
+          brokenAtSeq: Number(r.seq),
+          reason: 'an unkeyed row follows keyed rows',
+        };
+      if (r.hash_alg === 'hmac-sha256' && !this.key)
+        return {
+          ok: false,
+          checked: rows.indexOf(r),
+          brokenAtSeq: Number(r.seq),
+          reason: 'the log is keyed and QCP_AUDIT_KEY is not set',
+        };
       const ts = r.ts instanceof Date ? r.ts.toISOString() : String(r.ts);
-      const h = hashRecord(prev, {
-        agency: r.agency_id,
-        ts,
-        actor: r.actor_id ?? '',
-        roles: r.actor_roles ?? '',
-        action: r.action,
-        rtype: r.resource_type ?? '',
-        rid: r.resource_id ?? '',
-        outcome: r.outcome,
-        detail: r.detail,
-      });
+      const h = hashRecord(
+        prev,
+        {
+          agency: r.agency_id,
+          ts,
+          actor: r.actor_id ?? '',
+          roles: r.actor_roles ?? '',
+          action: r.action,
+          rtype: r.resource_type ?? '',
+          rid: r.resource_id ?? '',
+          outcome: r.outcome,
+          detail: r.detail,
+        },
+        r.hash_alg === 'hmac-sha256' ? this.key : undefined,
+      );
       if (h !== r.hash)
         return {
           ok: false,

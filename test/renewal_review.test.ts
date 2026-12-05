@@ -460,6 +460,9 @@ test('signed-in review uses source-linked Medicaid and CHIP rules without keepin
   );
   assert.deepEqual(
     ledger.rows.map(r => r.detail),
-    [{memberCount: 2}, {memberCount: 2}],
+    [
+      {memberCount: 2, solverChecks: 7},
+      {memberCount: 2, solverChecks: 7},
+    ],
   );
 });
