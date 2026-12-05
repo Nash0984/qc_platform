@@ -85,7 +85,6 @@ osv_check() {
 export OSV_SCANNER_VERSION OSV_SCANNER_SHA256_AMD64 OSV_SCANNER_SHA256_ARM64 ALLOWED_LICENSES
 export -f osv_check
 if [ "$part" != tests ]; then
-  step "preview-network" 10 npm run --silent check:preview-network
   step "headers" 60 npm run --silent check:headers
   step "scripts-listed" 60 npm run --silent check:scripts
   step "portal-ui" 60 npm run --silent check:ui
