@@ -165,6 +165,7 @@ function TodayHome({go}: {go: (t: string) => void}) {
       {isOwner && (
         <OwnerWorkspace
           soloApproval={S.me?.softwareOwner?.soloApproval === true}
+          environment={S.pub?.environment}
           status={ownerStatus}
           pendingRoleRequests={grants.data?.length}
           pendingAccessChanges={
