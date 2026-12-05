@@ -95,8 +95,16 @@ async function assertReviewAudit(
      ORDER BY resource_id`,
     [reviewIds],
   );
+  // The count of Z3 answers depends on how many checks the review reached, so it is read, not pinned.
+  const detail = audit.rows.map(r => r.detail as {solverChecks: number});
+  assert.ok(
+    detail.every(d => Number.isInteger(d.solverChecks) && d.solverChecks >= 0),
+  );
   assert.deepEqual(
-    audit.rows,
+    audit.rows.map(({resource_id, detail}) => ({
+      resource_id,
+      detail: {memberCount: (detail as {memberCount: number}).memberCount},
+    })),
     [...reviewIds].sort().map(resource_id => ({
       resource_id,
       detail: {memberCount},
