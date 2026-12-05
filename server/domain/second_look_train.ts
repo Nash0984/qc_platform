@@ -29,6 +29,8 @@ import type {
 export const TRAIN_LIMITS = {
   maxDepth: 4,
   minSupport: 30,
+  /** Most rows of one household stratum that missing inputs may remove before candidate mining stops. */
+  maxExcludedShare: 0.5,
   minValidation: 20,
   fdrQ: 0.1,
 } as const;

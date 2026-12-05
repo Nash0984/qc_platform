@@ -6,6 +6,9 @@ portal/node_modules
 /.config/
 /.upm/
 /.ruff_cache/
+# Run state that ml_pipeline/guard.py writes: the frozen test set's fingerprint and the data profile.
+/ml_pipeline/.guard_state.json
+/ml_pipeline/data_profile.json
 # Platform task state is local; durable project plans live in docs/task-history.
 /.local/
 # local database and its key: never committed

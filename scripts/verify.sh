@@ -7,7 +7,7 @@
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
 # Access: run by a developer or CI from the repository root; Semaphore CI calls it from `.semaphore/semaphore.yml`. Needs local Node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, tests connect to that disposable Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
-set -u
+set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # The pinned Python tools live in .venv (npm run tools:python).
 if [ -d .venv/bin ]; then PATH="$PWD/.venv/bin:$PATH"; fi
@@ -155,7 +155,10 @@ if [ "$part" = all ]; then
     echo "FAIL  coverage-check: diff-cover is not installed (npm run tools:python)"
     exit 1
   }
-  git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null || true
+  git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main || {
+    echo "FAIL  coverage-check: could not fetch origin/main, so changed lines would be compared with an old base"
+    exit 1
+  }
   step "coverage-check" 120 diff-cover coverage/lcov.info --compare-branch=origin/main --fail-under=90
 fi
 echo "verify: all steps passed"
