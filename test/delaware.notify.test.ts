@@ -457,6 +457,7 @@ test('reminders: the send timer skips its tick while the last send run is still 
     {
       cfg: w.cfg,
       audit: w.audit,
+      db: w.db,
       bg: {sweep: idle},
       access: {sweep: idle},
       notifySvc: slow,
@@ -468,13 +469,23 @@ test('reminders: the send timer skips its tick while the last send run is still 
     w.cfg.notifications,
     'the test agency has household notifications set up',
   );
+  // A tick first takes the job lease in the database, so a run starts after that query, not inside the tick.
+  const settle = () => new Promise(r => setImmediate(r));
+  const until = async (done: () => boolean) => {
+    for (let i = 0; i < 200 && !done(); i++) await settle();
+  };
+  t.mock.timers.tick(60_000);
+  await until(() => calls === 1);
   t.mock.timers.tick(60_000);
   t.mock.timers.tick(60_000);
-  t.mock.timers.tick(60_000);
+  for (let i = 0; i < 20; i++) await settle();
   assert.equal(calls, 1, 'no second run while the first is still sending');
   finish();
-  await new Promise(r => setImmediate(r));
-  t.mock.timers.tick(60_000);
+  for (let i = 0; i < 200 && calls < 2; i++) {
+    await settle();
+    t.mock.timers.tick(60_000);
+  }
+  await until(() => calls === 2);
   assert.equal(calls, 2, 'the next tick after the run ends starts a new run');
   for (const h of hooks) await h();
 });
