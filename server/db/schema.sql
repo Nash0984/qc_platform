@@ -1171,8 +1171,6 @@ CREATE TABLE IF NOT EXISTS break_glass_requests (
   expires_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
--- One open request per agency: two requests sent at the same moment cannot both be saved.
-CREATE UNIQUE INDEX IF NOT EXISTS break_glass_requests_one_open ON break_glass_requests (agency_id) WHERE status IN ('pending','enabled');
 
 -- ===== SEC-101(c): a privileged role an administrator gives by hand waits here until the role of gate HG-14 (security manager), not the requester and not the person, approves or refuses it (NIST 800-53 AC-2, AC-5). A request sent while the account is turned off also turns it back on when approved.
 CREATE TABLE IF NOT EXISTS role_grant_requests (

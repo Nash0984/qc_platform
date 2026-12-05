@@ -1,0 +1,14 @@
+# Keeps local data, secrets, installed packages and the captured JAWN source copies out of any container build.
+# The server reads files under research/ at run time (rules store, inventory), so only the unread capture folder is listed.
+.git
+.venv
+node_modules
+portal/node_modules
+research/rules-mining/jawnarch-axioms/source-bodies
+generated-artifacts
+coverage
+data
+qcp-secrets.env
+.env
+.env.*
+!.env.example
