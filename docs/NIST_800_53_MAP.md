@@ -145,7 +145,7 @@ In the evidence column, "code" is a source file, "test" is an automated test, "p
 | SC-8 | Transmission confidentiality and integrity | Partial | Production refuses a non-HTTPS base URL; the TLS scan result is recorded as evidence. | code: `server/server.ts`<br>operations record: `tls_scan` |
 | SC-12 | Cryptographic key establishment and management | Partial | A data key is read from the environment; no rotation tool or key management service yet. | code: `server/auth/crypto.ts` |
 | SC-13 | Cryptographic protection | Partial | Node crypto (OpenSSL) for AES-256-GCM, SHA-256 and PBKDF2-HMAC-SHA-512, all in the OpenSSL FIPS provider. No FIPS 140 validated module is claimed: the host must run Node against a validated OpenSSL in FIPS mode. | code: `server/auth/crypto.ts` |
-| SC-28 | Protection of information at rest | Partial | Sensitive case fields are encrypted by the application; storage encryption is the host's and is recorded as evidence. | code: `server/auth/crypto.ts`<br>operations record: `encryption_check` |
+| SC-28 | Protection of information at rest | Partial | Sensitive case fields are encrypted by the application. Uploaded document files, mailroom originals and letter PDFs are stored as received and rely on the host's storage encryption, which is recorded as evidence. The application does not yet encrypt them. | code: `server/auth/crypto.ts`<br>operations record: `encryption_check` |
 
 ## SI: System and information integrity
 

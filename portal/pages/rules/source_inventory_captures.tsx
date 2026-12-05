@@ -9,6 +9,7 @@
  * Access: inherits the Rules page and inventory API permissions.
  */
 import {Stat} from '@/components/app/bits';
+import {revisionUrl} from './source_links';
 import type {Inventory} from './source_inventory_types';
 
 /** Counts are source occurrences, never installed or legally validated policy. */
@@ -85,7 +86,7 @@ export function SourceInventoryCaptures({data}: {data: Inventory}) {
           {capture.repositories.map(row => (
             <li key={`${row.repository}:${row.revision}`} className="min-w-0">
               <a
-                href={`https://github.com/${row.repository}/tree/${row.revision}`}
+                href={revisionUrl(row.repository, row.revision) ?? undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="break-all underline"
