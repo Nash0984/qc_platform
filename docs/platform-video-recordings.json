@@ -1,0 +1,49 @@
+{
+  "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
+  "clips": {
+    "01-overview": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "02-reviewer-submission": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "03-supervisory-clearance": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "04-casework": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "05-policy": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "06-quality": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "07-performance": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "08-administration": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "09-integrations-ai": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "10-reviewer-work-queue": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    },
+    "11-policy-reader": {
+      "recordedFrom": "92d57b21cc34bff1276c061c9b11b7e06de3a0b6",
+      "recordedOn": "2026-12-05"
+    }
+  }
+}

@@ -11,10 +11,12 @@
 #
 
 import json
+from datetime import date
 import subprocess
 from pathlib import Path
 
 OUTPUT = Path("generated-artifacts/platform-videos")
+RECORDINGS = Path("docs/platform-video-recordings.json")
 
 
 def run(*args: str) -> str:
@@ -206,7 +208,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "duration": duration,
         "bytes": target.stat().st_size,
         "chapters": chapters,
+        "recordedFrom": clip.get("recordedFrom"),
     }
+
+
+def write_recordings(exports: list[dict]) -> None:
+    """Commit-able record of which commit each clip was recorded from, read by the freshness check."""
+    record = json.loads(RECORDINGS.read_text())
+    for export in exports:
+        if export.get("recordedFrom"):
+            record["clips"][export["id"]] = {
+                "recordedFrom": export["recordedFrom"],
+                "recordedOn": date.today().isoformat(),
+            }
+    RECORDINGS.write_text(json.dumps(record, indent=2) + "\n")
 
 
 def main() -> None:
@@ -222,6 +237,7 @@ def main() -> None:
         (OUTPUT / "videos.json").write_text(
             json.dumps(exports, indent=2) + "\n"
         )
+    write_recordings(exports)
 
 
 if __name__ == "__main__":
