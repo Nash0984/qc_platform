@@ -144,9 +144,44 @@ export async function endSession(
   return r?.user_id;
 }
 
+/**
+ * A fully signed-in session used from another network address or browser than it last saw (NIST SP 800-53 AC-2(12), session binding is not required by IRS Publication 1075).
+ * One statement swaps the stored values and returns the old ones, so two parallel requests write one entry. The entry names the old and new values; the SIEM export leaves detail out.
+ */
+async function noteContextChange(
+  resources: AuthResources,
+  s: {id_hash: string; user_id: string},
+  seen: {ip?: string | null; ua?: string | null},
+): Promise<void> {
+  const ip = seen.ip ?? null;
+  const ua = (seen.ua ?? '').slice(0, 200);
+  const changed = await one<{old_ip: string | null; old_ua: string | null}>(
+    resources.db,
+    `WITH old AS (SELECT id_hash, ip, ua FROM sessions WHERE id_hash=$1 FOR UPDATE)
+     UPDATE sessions SET ip=$2, ua=$3 FROM old
+     WHERE sessions.id_hash=old.id_hash AND (old.ip IS DISTINCT FROM $2 OR old.ua IS DISTINCT FROM $3)
+     RETURNING old.ip AS old_ip, old.ua AS old_ua`,
+    [s.id_hash, ip, ua],
+  );
+  if (!changed) return;
+  await resources.audit.append({
+    actorId: s.user_id,
+    action: 'session.context_changed',
+    outcome: 'success',
+    detail: {
+      networkChanged: changed.old_ip !== ip,
+      browserChanged: (changed.old_ua ?? '') !== ua,
+      from: {ip: changed.old_ip, ua: changed.old_ua},
+      to: {ip, ua},
+    },
+  });
+}
+
 export async function getSession(
   resources: AuthResources,
   tok: string | undefined,
+  /** The network address and browser of this request. When either differs from what the session last saw, one `session.context_changed` entry is written and the session records the new values. Nobody is signed out. */
+  seen?: {ip?: string | null; ua?: string | null},
 ): Promise<
   | (SessionInfo & {
       principal: Principal;
@@ -214,6 +249,7 @@ export async function getSession(
     });
     return null;
   }
+  if (s.stage === 'full' && seen) await noteContextChange(resources, s, seen);
   // A session waiting for its provider is not in use, so a refused request does not reset the idle clock.
   if (!recheckDue) {
     await resources.db.query(

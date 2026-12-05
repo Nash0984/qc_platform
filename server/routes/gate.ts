@@ -178,7 +178,10 @@ export async function installGate(
   const keyed = new WeakMap<object, Principal>();
   // session + CSRF + stage enforcement
   app.addHook('preValidation', async (req, reply) => {
-    req.sess = await auth.getSession(req.cookies[cookieName]);
+    req.sess = await auth.getSession(req.cookies[cookieName], {
+      ip: req.ip,
+      ua: req.headers['user-agent'],
+    });
     // Decide on the route the router matched, never on the raw address: the router decodes %-escapes, so "/%61pi/cases" reaches "/api/cases".
     // An address that matched no route is decoded the same way; one that cannot be decoded is refused.
     let url = req.routeOptions?.url;
