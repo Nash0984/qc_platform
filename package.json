@@ -124,6 +124,7 @@
     "analysis:topology": "python3 -I analysis/qc_platform/extract_topology.py .",
     "api:spec": "tsx scripts/api_spec.ts",
     "videos:render-platform": "python3 -I scripts/render_platform_videos.py",
+    "videos:check-fresh": "python3 -I scripts/check_platform_video_freshness.py",
     "chunks:ingest": "tsx scripts/policy_chunks_ingest.ts",
     "check:api": "tsx scripts/api_spec.ts --check",
     "lint:api": "redocly lint openapi.json",
