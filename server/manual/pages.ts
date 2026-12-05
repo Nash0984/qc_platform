@@ -14,6 +14,18 @@ import {RE2JS} from 're2js';
 import type {RuleRecord} from '../rules/types.js';
 
 /** How one kind of document is cut into pages. A State or a person with permission edits these; nothing here names a manual. */
+/** The whole numbers of a heading number such as "273.10" (273, 10), read left to right. */
+function leadParts(found: string): number[] {
+  const m = /^\s*(\d+(?:\.\d+)*)/.exec(found);
+  return m ? m[1].split('.').map(Number) : [];
+}
+/** True when the number `a` comes strictly before `b`, comparing part by part. An empty `b` (nothing seen yet) is never after `a`. */
+function before(a: number[], b: number[]): boolean {
+  for (let k = 0; k < Math.min(a.length, b.length); k++)
+    if (a[k] !== b[k]) return a[k] < b[k];
+  return false;
+}
+
 export type SplitProfile =
   | {
       mode: 'heading';
@@ -225,6 +237,7 @@ export function splitDocument(
   }
   const heads: {section: string; title: string; from: number}[] = [];
   let last = -1;
+  let lastParts: number[] = [];
   for (let i = start; i < lines.length; i++) {
     const m = re.matcher(lines[i]);
     if (!m.find()) continue;
@@ -232,15 +245,18 @@ export function splitDocument(
     if (!found) continue;
     const title = hasTitle ? m.group('title') : null;
     const lead = parseFloat(found);
+    const parts = leadParts(found);
     const section = found.trim();
     if (heads.some(h => h.section === section)) continue;
     if (profile.ordered && Number.isFinite(lead)) {
+      // Compare the dotted parts as whole numbers: 273.10 comes after 273.9, which parseFloat reads the other way round.
       if (
-        lead < last ||
+        before(parts, lastParts) ||
         (last >= 0 && lead > last + (profile.maxJump ?? 100000))
       )
         continue;
       last = lead;
+      lastParts = parts;
     }
     heads.push({section, title: title ?? section, from: i});
   }

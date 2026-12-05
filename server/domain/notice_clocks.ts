@@ -22,11 +22,29 @@ import {addDays, diffDays} from './deadlines.js';
 const Ymd = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-10-14');
+/** 7 CFR 273.15(g): a household is allowed to ask for a hearing on any action in the prior 90 days. */
+const FEDERAL_APPEAL_WINDOW_DAYS = 90;
+/** 7 CFR 273.13(a)(1): a notice of adverse action gives at least 10 days from the mailing date to the effective date. */
+const FEDERAL_ADVANCE_NOTICE_DAYS = 10;
 const SettingsInput = z
   .object({
-    appealWindowDays: z.number().int().min(1).max(365),
+    appealWindowDays: z
+      .number()
+      .int()
+      .min(
+        FEDERAL_APPEAL_WINDOW_DAYS,
+        `Federal rules give a household at least ${FEDERAL_APPEAL_WINDOW_DAYS} days to ask for a hearing. Enter ${FEDERAL_APPEAL_WINDOW_DAYS} or more.`,
+      )
+      .max(365),
     aidPendingDays: z.number().int().min(0).max(90),
-    advanceNoticeDays: z.number().int().min(0).max(90),
+    advanceNoticeDays: z
+      .number()
+      .int()
+      .min(
+        FEDERAL_ADVANCE_NOTICE_DAYS,
+        `Federal rules require at least ${FEDERAL_ADVANCE_NOTICE_DAYS} days of notice before a change. Enter ${FEDERAL_ADVANCE_NOTICE_DAYS} or more.`,
+      )
+      .max(90),
     finalActionDays: z.number().int().min(1).max(365),
     complianceDays: z.number().int().min(1).max(365),
     // 7 CFR 273.15(c)(4): a household is entitled to at least one postponement, so a State cannot set 0.

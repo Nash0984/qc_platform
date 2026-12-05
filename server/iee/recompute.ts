@@ -261,7 +261,7 @@ export class IeeRecompute {
             detail = e instanceof Error ? e.message.slice(0, 300) : 'unknown';
           }
           await tx.query(
-            'INSERT INTO iee_recompute_results (id, run_id, case_key, status, recomputed_cents, agency_cents, difference_cents, detail) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+            'INSERT INTO iee_recompute_results (id, run_id, case_key, status, recomputed_cents, agency_cents, difference_cents, detail) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (run_id, case_key) DO NOTHING',
             [randomUUID(), runId, t.case_key, status, rec, ag, diff, detail],
           );
         }

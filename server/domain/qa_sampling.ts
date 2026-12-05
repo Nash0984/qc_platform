@@ -49,9 +49,14 @@ function rng(seed: string): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-/** Take `n` items at random without repeats. The input is sorted first, so the result depends only on the seed. */
-export function pick<T>(items: T[], n: number, seed: string): T[] {
-  const a = [...items];
+/** Take `n` items at random without repeats. The input is sorted by `keyOf` first, so the result depends only on the seed and the items, never on the order they arrived in. */
+export function pick<T>(
+  items: T[],
+  n: number,
+  seed: string,
+  keyOf: (item: T) => string,
+): T[] {
+  const a = [...items].sort((x, y) => keyOf(x).localeCompare(keyOf(y)));
   const r = rng(seed);
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));
@@ -320,7 +325,7 @@ export class QaSamplingService {
       for (const [worker, cases] of [...byWorker.entries()].sort(([a], [c]) =>
         a.localeCompare(c),
       )) {
-        for (const c of pick(cases, count, `${seed}:${worker}`)) {
+        for (const c of pick(cases, count, `${seed}:${worker}`, x => x.ref)) {
           await tx.query(
             'INSERT INTO qa_reviews (id,agency_id,draw_id,period,case_ref,worker_ref,office) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING',
             [
