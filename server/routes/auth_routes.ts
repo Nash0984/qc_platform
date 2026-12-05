@@ -117,7 +117,8 @@ export function registerAuthRoutes(h: Hub): void {
     async (req, reply) => {
       const b = z
         .object({
-          email: z.string().email(),
+          // 254 characters is the longest address SMTP allows (RFC 5321, section 4.5.3.1.3); the cap keeps the audit record small.
+          email: z.string().email().max(254),
           password: z.string().min(1).max(256),
         })
         .parse(req.body);

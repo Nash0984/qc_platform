@@ -166,6 +166,14 @@ test('session stages: password alone cannot reach data; MFA enrolment unlocks it
   );
   assert.equal(noCsrf.status, 403);
   assert.equal(jsonObject(noCsrf.json).error, 'csrf');
+  // Only the login route itself is exempt. A longer address that starts with the same text still needs the token.
+  const lookalike = await e.call(
+    {cookie: jar.cookie},
+    'POST',
+    '/api/auth/login-lookalike',
+  );
+  assert.equal(lookalike.status, 403);
+  assert.equal(jsonObject(lookalike.json).error, 'csrf');
   // App codes are refused by default (NIST SP 800-63B-4 sec. 2.2.2); a passkey unlocks the data.
   const s = await e.call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
   assert.equal(s.status, 403);

@@ -795,11 +795,6 @@
       "count": 1
     }
   },
-  "server/routes/policy_chat.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    }
-  },
   "server/routes/pre_approval.ts": {
     "@typescript-eslint/no-base-to-string": {
       "count": 1
