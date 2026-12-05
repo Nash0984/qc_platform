@@ -127,7 +127,8 @@
           "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
           "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
           "retrievedAt": "2026-12-05",
-          "sourceId": "irs.revproc.2026-35"
+          "sourceId": "irs.revproc.2026-35",
+          "approvedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session; values compared with the Revenue Procedure text)"
         }
       }
     ]
