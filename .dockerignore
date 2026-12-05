@@ -1,9 +1,10 @@
-# Keeps the research captures (132 MB), local data, secrets and installed packages out of any container build.
+# Keeps local data, secrets, installed packages and the captured JAWN source copies out of any container build.
+# The server reads files under research/ at run time (rules store, inventory), so only the unread capture folder is listed.
 .git
 .venv
 node_modules
 portal/node_modules
-research
+research/rules-mining/jawnarch-axioms/source-bodies
 generated-artifacts
 coverage
 data

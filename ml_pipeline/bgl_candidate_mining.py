@@ -59,10 +59,11 @@ def _add(candidates, band, path, engine):
         candidates[key]["engines"].append(engine)
 
 
-# Upstream snap_qc@2.7.0 model settings. The fits and the reported "parameters" block both read these, so the two cannot drift apart.
+# Upstream snap_qc 2.7.0 model settings. The fits and the reported "parameters" block both read these, so the two cannot drift apart.
 SEED = 117
 TREES_PER_ENGINE = 1000
 RF_MAX_FEATURES_CAP = 2
+THREADS = 1
 XGB_ETA = 0.02
 XGB_SUBSAMPLE = 0.20
 BANDS = ("1", "2-3", "4+")
@@ -153,7 +154,7 @@ def mine(request):
             max_depth=depth,
             max_features=min(RF_MAX_FEATURES_CAP, len(features)),
             min_samples_leaf=support,
-            n_jobs=1,
+            n_jobs=THREADS,
             random_state=SEED,
         ).fit(values, y)
         for estimator in rf.estimators_:
@@ -168,7 +169,7 @@ def mine(request):
                 "eta": XGB_ETA,
                 "subsample": XGB_SUBSAMPLE,
                 "seed": SEED,
-                "nthread": 1,
+                "nthread": THREADS,
                 "device": "cpu",
                 "tree_method": "hist",
             },
@@ -195,7 +196,7 @@ def mine(request):
             "rfMaxFeaturesCap": RF_MAX_FEATURES_CAP,
             "xgbEta": XGB_ETA,
             "xgbSubsample": XGB_SUBSAMPLE,
-            "threads": 1,
+            "threads": THREADS,
         },
         "groups": groups,
         "candidates": list(candidates.values()),
