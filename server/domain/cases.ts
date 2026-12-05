@@ -45,7 +45,7 @@ import {
   type EligibilityVerification,
   type ProgramRuleFacts,
 } from './case_eligibility.js';
-import {QcRules} from './qc_rules.js';
+import {QcRules, unsignedWeakRules} from './qc_rules.js';
 import {lineLabels, usd} from './lines.js';
 import {daysLate, disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf, monthsOfFiscalYear} from './sampling.js';
@@ -3666,7 +3666,15 @@ export class CaseService {
     const exclusionTrace = exclusions
       .flatMap(x => x.trace ?? [])
       .filter(t => !seen.has(t.id) && !!seen.add(t.id));
-    const trace = [...V.trace, ...exclusionTrace].map(t => ({
+    const used = [...V.trace, ...exclusionTrace];
+    const weak = unsignedWeakRules(used);
+    if (weak.length)
+      throw new DomainError(
+        'weak_evidence_rules',
+        `This case cannot be cleared yet. It uses rules no one has checked against their source: ${weak.join(', ')}. Ask the rules owner to check them, then clear the case again`,
+        409,
+      );
+    const trace = used.map(t => ({
       id: t.id,
       title: t.title,
       jurisdiction: t.jurisdiction,
