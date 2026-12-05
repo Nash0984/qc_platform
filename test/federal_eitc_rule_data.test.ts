@@ -45,15 +45,12 @@ test('federal EITC tables preserve tax-year-specific source versions and cent un
         to: `${year}-12-31`,
       });
       assert.equal(record.origin?.effectiveDateBasis, 'source_tax_year');
-      if (year === 2027) {
-        // Rev. Proc. 2026-35 values wait for a person's sign-off, so they are not tier 0 and name no verifier.
-        assert.equal(record.source.tier, 2);
-        assert.equal(record.source.verifiedBy, undefined);
+      // Every year, 2027 included, is tier 0 and names the person who signed it. The 2027 figures come from Rev. Proc. 2026-35.
+      assert.equal(record.source.tier, 0);
+      assert.ok(record.source.verifiedBy);
+      assert.ok(record.source.governing?.some(source => source.readOnline));
+      if (year === 2027)
         assert.match(record.source.url ?? '', /rp-26-35\.pdf$/);
-      } else {
-        assert.equal(record.source.tier, 0);
-        assert.ok(record.source.governing?.some(source => source.readOnline));
-      }
     }
   }
 });

@@ -1261,10 +1261,24 @@
       "source": {
         "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
         "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
-        "tier": 2,
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05",
         "verifiedAt": "2026-12-05",
         "snippet": "Tax year 2027 EITC table values. All dollar thresholds are converted to whole cents; child-count tables use 0, 1, 2, and 3+ qualifying children.",
-        "governing": []
+        "governing": [
+          {
+            "identity": "irs-eitc-table-ty2027",
+            "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
+            "documentType": "table",
+            "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
+          }
+        ],
+        "snippetHash": "80f623f7da4c818c4603cac359e1d621c5b86563a309a34f0ccd548e4e628190"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -1298,10 +1312,24 @@
       "source": {
         "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
         "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
-        "tier": 2,
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05",
         "verifiedAt": "2026-12-05",
         "snippet": "Tax year 2027 EITC table values. All dollar thresholds are converted to whole cents; child-count tables use 0, 1, 2, and 3+ qualifying children.",
-        "governing": []
+        "governing": [
+          {
+            "identity": "irs-eitc-table-ty2027",
+            "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
+            "documentType": "table",
+            "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
+          }
+        ],
+        "snippetHash": "80f623f7da4c818c4603cac359e1d621c5b86563a309a34f0ccd548e4e628190"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -1330,10 +1358,24 @@
       "source": {
         "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
         "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
-        "tier": 2,
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05",
         "verifiedAt": "2026-12-05",
         "snippet": "Tax year 2027 EITC table values. All dollar thresholds are converted to whole cents; child-count tables use 0, 1, 2, and 3+ qualifying children.",
-        "governing": []
+        "governing": [
+          {
+            "identity": "irs-eitc-table-ty2027",
+            "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
+            "documentType": "table",
+            "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
+          }
+        ],
+        "snippetHash": "80f623f7da4c818c4603cac359e1d621c5b86563a309a34f0ccd548e4e628190"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -1367,10 +1409,24 @@
       "source": {
         "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
         "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
-        "tier": 2,
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05",
         "verifiedAt": "2026-12-05",
         "snippet": "Tax year 2027 EITC table values. All dollar thresholds are converted to whole cents; child-count tables use 0, 1, 2, and 3+ qualifying children.",
-        "governing": []
+        "governing": [
+          {
+            "identity": "irs-eitc-table-ty2027",
+            "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
+            "documentType": "table",
+            "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
+          }
+        ],
+        "snippetHash": "80f623f7da4c818c4603cac359e1d621c5b86563a309a34f0ccd548e4e628190"
       },
       "origin": {
         "repository": "Internal Revenue Service",
@@ -1465,10 +1521,24 @@
       "source": {
         "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
         "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
-        "tier": 2,
+        "tier": 0,
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05",
         "verifiedAt": "2026-12-05",
         "snippet": "Tax year 2027 EITC table values. This check covers only adjusted gross income and investment income limits.",
-        "governing": []
+        "governing": [
+          {
+            "identity": "irs-eitc-table-ty2027",
+            "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
+            "documentType": "table",
+            "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-12-05",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05",
+            "role": "establishes_requirement",
+            "roleExplanation": "The IRS table publishes the annual federal EITC income and investment limits."
+          }
+        ],
+        "snippetHash": "b082b5add10799409d74ec38dfa367b0e5703c8814c401f661c6c472ba99445f"
       },
       "origin": {
         "repository": "Internal Revenue Service",
