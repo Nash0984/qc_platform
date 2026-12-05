@@ -2758,9 +2758,24 @@
         "citation": "7 CFR 273.10(a)(1)(ii) and (iii) (eCFR, https://www.ecfr.gov/current/title-7/part-273)",
         "snippet": "The State agency shall prorate benefits over the exact length of a particular calendar or fiscal month.",
         "snippetHash": "705fe0343659416273c715bc7582186c93848e9d938691bfa0d02cc9bde36f23",
-        "tier": 2
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-273",
+            "citation": "7 CFR Part 273",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-7/part-273",
+            "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+            "role": "establishes_requirement",
+            "roleExplanation": "7 CFR 273.10(a)(1)(ii) and (iii) state the initial-month proration and its rounding and minimum recorded in this rule"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+        "verifiedAt": "2026-12-05"
       },
-      "notes": "Tier 2: the quoted passage is in the stored copy of 7 CFR Part 273, but no person has signed this rule off. Uses the exact number of days in the month (option (B)); the 30-day month option in (A) is not modelled."
+      "notes": "Uses the exact number of days in the month (option (B)); the 30-day month option in (A) is not modelled."
     },
     {
       "jurisdiction": "US",
@@ -2814,9 +2829,24 @@
         "citation": "7 CFR 273.10(a)(1)(ii) and (iii) (eCFR, https://www.ecfr.gov/current/title-7/part-273)",
         "snippet": "If after using the appropriate formula the result ends in 1 through 99 cents, the State agency shall round the product down to the nearest lower whole dollar.",
         "snippetHash": "7a102334c5c9ef661df362adc738fb7b477748f0c1bed7c00abe0d48c80e46a2",
-        "tier": 2
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-273",
+            "citation": "7 CFR Part 273",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-7/part-273",
+            "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+            "role": "establishes_requirement",
+            "roleExplanation": "7 CFR 273.10(a)(1)(ii) and (iii) state the initial-month proration and its rounding and minimum recorded in this rule"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+        "verifiedAt": "2026-12-05"
       },
-      "notes": "Tier 2: quoted passage is in the stored copy of 7 CFR Part 273; no person has signed this rule off. The formula itself is an image in the eCFR text, so only the rounding sentence is quoted."
+      "notes": "The formula itself is an image in the eCFR text, so only the rounding sentence is quoted."
     },
     {
       "jurisdiction": "US",
@@ -2855,9 +2885,24 @@
         "citation": "7 CFR 273.10(a)(1)(iii)(C) (eCFR, https://www.ecfr.gov/current/title-7/part-273)",
         "snippet": "If the computation results in an allotment of less than $10, then no issuance shall be made for the initial month.",
         "snippetHash": "a7b0ca842eb1a0168d96cd4f337d55738427b2cb65c2fb5c2cdd6c8c52d3be26",
-        "tier": 2
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-273",
+            "citation": "7 CFR Part 273",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-7/part-273",
+            "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+            "role": "establishes_requirement",
+            "roleExplanation": "7 CFR 273.10(a)(1)(ii) and (iii) state the initial-month proration and its rounding and minimum recorded in this rule"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+        "verifiedAt": "2026-12-05"
       },
-      "notes": "Tier 2: quoted passage is in the stored copy of 7 CFR Part 273; no person has signed this rule off. The minimum is applied to the prorated amount."
+      "notes": "The minimum is applied to the prorated amount."
     },
     {
       "jurisdiction": "US",
@@ -6678,13 +6723,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
-            "role": "implements_requirement",
-            "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+            "role": "establishes_requirement",
+            "roleExplanation": "7 CFR 273.10(a)(1)(ii) and (iii) state the initial-month proration and its rounding and minimum recorded in this rule"
           }
         ],
-        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+        "verifiedAt": "2026-12-05"
       },
       "notes": "Option B prorates over the exact length of the calendar or fiscal month. Which option applies is a State choice; the engine has no division operator yet, so proration is not computed."
     },
@@ -6713,13 +6758,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
-            "role": "implements_requirement",
-            "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+            "role": "establishes_requirement",
+            "roleExplanation": "7 CFR 273.10(a)(1)(ii) and (iii) state the initial-month proration and its rounding and minimum recorded in this rule"
           }
         ],
-        "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on the primary-text read",
-        "verifiedAt": "2026-10-12"
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05 (owner's instruction in session)",
+        "verifiedAt": "2026-12-05"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
