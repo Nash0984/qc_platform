@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# @file Tests candidate-rule extraction from isolated training-only model fixtures.
+# @file Tests candidate-rule extraction from isolated training-only model fixtures, including the refusal of unknown strata and of strata that lose too many rows to missing inputs.
 # @module ml_pipeline/test_bgl_candidate_mining
 # @remarks
 # Data handled: in-memory feature names, numeric thresholds and invented labels only.
@@ -50,6 +50,7 @@ def test_ensembles_mine_training_only_and_return_no_rows_or_fitted_models():
         ],
         "maxDepth": 4,
         "minSupport": 30,
+        "maxExcludedShare": 0.5,
     }
     result = mine(request)
     assert result["parameters"]["treesPerEngine"] == 1000
@@ -77,3 +78,51 @@ def test_unrecognized_input_is_refused():
     """Unrecognized metadata is rejected rather than used as an input feature."""
     with pytest.raises(ValueError, match="unexpected"):
         mine({"caseKeys": ["must-not-be-sent"]})
+
+
+def _request(rows, share=0.5):
+    """A mining request over three features with the usual limits."""
+    return {
+        "features": ["HH_size_n", "earned_by_hh_size", "unearned_by_hh_size"],
+        "rows": rows,
+        "maxDepth": 2,
+        "minSupport": 5,
+        "maxExcludedShare": share,
+    }
+
+
+def test_unknown_stratum_is_refused_instead_of_dropped():
+    """A row in a band the miner does not know stops the run."""
+    rows = [
+        {"stratum": "2-3", "values": [2, i, i], "error": i % 2}
+        for i in range(20)
+    ] + [{"stratum": "5", "values": [5, 1, 1], "error": 0}]
+    with pytest.raises(ValueError, match="unknown stratum"):
+        mine(_request(rows))
+
+
+def test_stratum_that_loses_too_many_rows_to_missing_values_is_refused():
+    """With 12 of 20 rows missing an input, a 50 percent limit stops the run."""
+    rows = [
+        {
+            "stratum": "2-3",
+            "values": [2, i, i if i < 8 else None],
+            "error": i % 2,
+        }
+        for i in range(20)
+    ]
+    with pytest.raises(ValueError, match="excluded 12 of 20"):
+        mine(_request(rows))
+    result = mine(_request(rows, share=0.7))
+    assert result["groups"][0]["excluded"] == 12
+
+
+def test_stratum_with_no_usable_input_is_reported_not_refused():
+    """A stratum whose inputs are all absent has zero eligible rows and mines nothing."""
+    rows = [
+        {"stratum": "1", "values": [1, None, None], "error": i % 2}
+        for i in range(20)
+    ]
+    result = mine(_request(rows))
+    assert result["groups"] == [{"stratum": "1", "eligible": 0, "excluded": 20}]
+    assert result["candidates"] == []

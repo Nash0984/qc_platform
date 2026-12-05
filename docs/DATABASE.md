@@ -25,7 +25,7 @@ The old page named the Neon project `qc-platform` in AWS us-east-1, with the dat
 
 `.env.example` lists every setting the server reads. Nothing loads that file. Set the names in the shell or in your host's secret store.
 
-Keep these values in a secret store or in `qcp-secrets.env`. `scripts/first_admin.sh` makes that file, and git ignores it. A connection string carries a password.
+Keep `QCP_DATA_KEY` in a secret store and export it before you run `scripts/first_admin.sh`. The script saves only the connection string to `qcp-secrets.env`, and git ignores that file. A connection string carries a password.
 
 ## How agencies stay apart
 
