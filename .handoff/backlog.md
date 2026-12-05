@@ -404,7 +404,6 @@ Reviewer, manager, director and policy staff start pages are merged (#175, #178,
 
 ## Found while fixing the 2026-12-04 audit (server correctness batch, 2026-12-05)
 
-
 ## Found while fixing the 2026-12-04 audit (portal batch, 2026-12-05)
 
 - [P4] `portal/components/app/advisory_impact.tsx` (audit P1) and the screens in audit P8 (`source_inventory.tsx`, `training.tsx`, `letters.tsx`, `qa_reviews.tsx`, `form.tsx`): terms such as "digest", "blinded", "lawful-basis reference" and "preregister", and "Error:" prefixes, break `docs/COPY_STANDARD.md`. Replacing them changes names the owner approves, so each term needs a plain name first. The raw select and formatting parts of P1 are already fixed on main.
