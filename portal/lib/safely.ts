@@ -17,13 +17,18 @@ export const failureText = (e: unknown): string =>
   e instanceof Error && e.message ? e.message : FALLBACK;
 
 /**
- * Wraps an async handler for an attribute that expects no return value (onClick, onSubmit, onChange).
- * A handler that already catches its own failure is unaffected: the wrapper only sees what it lets through.
+ * Wraps a handler that may return a promise, for an attribute that expects no return value (onClick, onSubmit, onChange).
+ * The handler runs at once, so it can still read the event. A failure, thrown or rejected, shows as a message. A handler that already catches its own failure is unaffected.
  */
 export const safely =
-  <A extends unknown[]>(fn: (...args: A) => Promise<unknown>) =>
+  <A extends unknown[]>(fn: (...args: A) => unknown) =>
   (...args: A): void => {
-    fn(...args).catch((e: unknown) => {
+    const show = (e: unknown) => {
       toast.error(failureText(e));
-    });
+    };
+    try {
+      Promise.resolve(fn(...args)).catch(show);
+    } catch (e) {
+      show(e);
+    }
   };
