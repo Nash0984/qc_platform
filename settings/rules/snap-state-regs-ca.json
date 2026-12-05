@@ -641,7 +641,7 @@
       "source": {
         "citation": "CDSS ACL 26-04 (2026-01-15), Standard Medical Deduction Demonstration Project Extension Approval",
         "snippet": "Households with medical expenses above $185.00 per month may verify and claim actual expenses over $35.",
-        "tier": 1,
+        "tier": 0,
         "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
         "governing": [
           {
@@ -657,7 +657,7 @@
           }
         ],
         "snippetHash": "c390af74550a1427dc419ec3edc60614165d95222fd1416b7c850f4d4f7f2aad",
-        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30; tier 0 by owner decision 2026-12-05: the issuing agency's own notice is the primary source",
         "verifiedAt": "2026-11-30"
       },
       "notes": "CDSS ACL 26-04: FNS extended the SMD project from October 1, 2025 through September 30, 2029. Households verifying $35.01 to $185.00 a month get the $150 SMD; above $185.00 they may verify and claim actual expenses over $35. Tier 1: not yet signed off through the rule-change flow."
@@ -715,7 +715,7 @@
       "source": {
         "citation": "CDSS ACL 26-04 (2026-01-15), Standard Medical Deduction Demonstration Project Extension Approval",
         "snippet": "The CDSS will continue to reduce the standard utility allowance (SUA) by $4 per month for all CalFresh households.",
-        "tier": 1,
+        "tier": 0,
         "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
         "governing": [
           {
@@ -731,7 +731,7 @@
           }
         ],
         "snippetHash": "4b380fd5f247c3d3fe72110c81a1141defd165b329dbc899dc9bbaa2dff3dbf0",
-        "verifiedBy": "Graham O'Neill, approved 2026-11-30",
+        "verifiedBy": "Graham O'Neill, approved 2026-11-30; tier 0 by owner decision 2026-12-05: the issuing agency's own notice is the primary source",
         "verifiedAt": "2026-11-30"
       },
       "notes": "CDSS ACL 26-04: the State keeps reducing the SUA by $4 a month for the project period October 1, 2025 to September 30, 2029; the annual SUA amount is sent with the COLA notice. The FNS approval letter attached to ACL 26-04 names the heating and cooling SUA (HCSUA). Whether the published SUA is before or after the offset is not stated. Tier 1: not yet signed off through the rule-change flow."
