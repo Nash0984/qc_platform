@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
 #
-# @file Exports recorded platform walkthroughs as captioned videos with chapters and posters.
+# @file Exports recorded platform walkthroughs as captioned videos with chapters and posters, starting each at the first painted screen.
 # @module scripts/render_platform_videos
 # @remarks
 # Data handled: local recordings made with disposable example accounts and cases; no live household records.
@@ -67,7 +67,13 @@ def render(clip: dict) -> dict:
             str(source),
         )
     )
-    duration = float(probe["format"]["duration"])
+    # Seconds before the sign-in screen first showed; the export starts there, so the video has no blank first frame.
+    lead = float(clip.get("lead", 0))
+    duration = float(probe["format"]["duration"]) - lead
+    if duration <= 0:
+        raise ValueError(
+            f"Nothing recorded after the first screen in {clip['id']}"
+        )
     video_stream = next(
         s for s in probe["streams"] if s["codec_type"] == "video"
     )
@@ -121,6 +127,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "-y",
         "-v",
         "error",
+        "-ss",
+        f"{lead:.3f}",
         "-i",
         str(source),
         "-vf",
