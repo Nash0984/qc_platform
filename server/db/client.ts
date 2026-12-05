@@ -69,6 +69,7 @@ const MIGRATIONS = [
   '032_visitor_practice.sql',
   '033_advisory_impact_studies.sql',
   '034_advisory_impact_assignment_attestations.sql',
+  '035_break_glass_one_open_request.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
