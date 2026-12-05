@@ -52,5 +52,10 @@ export default defineConfig({
     emptyOutDir: true,
     target: ['chrome111', 'edge111', 'firefox128', 'safari16.4'],
   },
-  server: {proxy: {'/api': 'http://localhost:3000'}},
+  // Where `pnpm dev` sends /api calls. The `dev` script in portal/package.json sets it; with none set, the dev server has no API to call.
+  server: {
+    proxy: process.env.QCP_API_ORIGIN
+      ? {'/api': process.env.QCP_API_ORIGIN}
+      : undefined,
+  },
 });

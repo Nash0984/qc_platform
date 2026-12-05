@@ -8,6 +8,7 @@
  * Data handled: Caller name (shown as initial and surname), language and review number. The page notes that call numbers are stored only as a one-way code.
  * Access: call:handle, and the call center must be enabled in the public config. Enforced by App and the server.
  */
+import {safely} from '@/lib/safely';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 import {api, canOpen, fmtD} from '@/lib/api';
@@ -163,7 +164,7 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
                         key={k}
                         variant="outline"
                         size="sm"
-                        onClick={() => answer(c.callId, k)}
+                        onClick={safely(() => answer(c.callId, k))}
                       >
                         Answered. Recording: {l}
                       </Button>
@@ -173,7 +174,7 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
                 <Button
                   className="mt-3"
                   size="sm"
-                  onClick={() => done(c.callId)}
+                  onClick={safely(() => done(c.callId))}
                 >
                   Call finished
                 </Button>
@@ -201,7 +202,7 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => claim(r.id)}
+                    onClick={safely(() => claim(r.id))}
                   >
                     I will call
                   </Button>

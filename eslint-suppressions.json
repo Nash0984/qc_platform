@@ -1,46 +1,17 @@
 {
   "portal/app.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 3
     }
   },
-  "portal/components/app/account_notices.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "portal/components/app/auth.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 5
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
   },
   "portal/components/app/case_chat_facts.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
-    }
-  },
-  "portal/components/app/case_documents.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 4
-    }
-  },
-  "portal/components/app/documents/document_checklist.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  },
-  "portal/components/app/documents/document_files.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 8
     }
   },
   "portal/components/app/documents/document_upload.tsx": {
@@ -63,41 +34,13 @@
       "count": 2
     }
   },
-  "portal/components/app/iee_schedules.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    }
-  },
-  "portal/components/app/income/employer_verification.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  },
-  "portal/components/app/interpreter_lists.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    }
-  },
   "portal/components/app/manual_setup.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 4
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     }
   },
   "portal/components/app/month_field.tsx": {
     "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/components/app/qa_record_errors.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "portal/components/app/shell.tsx": {
-    "@typescript-eslint/no-misused-promises": {
       "count": 1
     }
   },
@@ -120,26 +63,8 @@
     }
   },
   "portal/lib/hooks.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
-    }
-  },
-  "portal/pages/access_reviews.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    }
-  },
-  "portal/pages/access_settings.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 4
-    }
-  },
-  "portal/pages/alerts.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 7
     }
   },
   "portal/pages/board.tsx": {
@@ -147,15 +72,7 @@
       "count": 1
     }
   },
-  "portal/pages/break_glass.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "portal/pages/call_center.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
@@ -171,17 +88,12 @@
   },
   "portal/pages/case_page.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 13
+      "count": 9
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
-    }
-  },
-  "portal/pages/cases.tsx": {
-    "@typescript-eslint/no-misused-promises": {
       "count": 1
     }
   },
@@ -198,43 +110,19 @@
       "count": 1
     }
   },
-  "portal/pages/disputes.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 6
-    }
-  },
   "portal/pages/document_checks.tsx": {
     "@typescript-eslint/no-base-to-string": {
       "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
     }
   },
   "portal/pages/eligibility_system.tsx": {
     "@typescript-eslint/no-base-to-string": {
       "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 7
     }
   },
   "portal/pages/hearings.tsx": {
     "@typescript-eslint/no-base-to-string": {
       "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 7
-    }
-  },
-  "portal/pages/language_access.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 8
-    }
-  },
-  "portal/pages/letters.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 4
     }
   },
   "portal/pages/manage.tsx": {
@@ -243,9 +131,6 @@
     }
   },
   "portal/pages/manual.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 7
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -258,39 +143,9 @@
       "count": 1
     }
   },
-  "portal/pages/ops.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    }
-  },
-  "portal/pages/people.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    }
-  },
   "portal/pages/policy_chat.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 4
-    }
-  },
-  "portal/pages/pre_approval_checks.tsx": {
-    "@typescript-eslint/no-misused-promises": {
       "count": 2
-    }
-  },
-  "portal/pages/qa_audits.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    }
-  },
-  "portal/pages/qa_flagged.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  },
-  "portal/pages/qa_follow_up.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
     }
   },
   "portal/pages/rules/change_form.tsx": {
@@ -302,26 +157,8 @@
     "@typescript-eslint/no-base-to-string": {
       "count": 1
     },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
-    }
-  },
-  "portal/pages/security_notices.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "portal/pages/staff.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "portal/pages/training_hub.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 6
     }
   },
   "scripts/backfill_snippet_hashes.ts": {

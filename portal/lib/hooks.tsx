@@ -9,6 +9,7 @@
  * Data handled: Collects a 6-digit authenticator code (only from a person the agency allows app codes; others see the passkey button alone), held in component state only and sent to the server, never stored. The open tab name is written to the address (`?tab=`); it holds no personal data.
  * Access: none - the server decides when step-up is required; the dialog appears when it answers step_up_required.
  */
+import {safely} from '@/lib/safely';
 import {
   useCallback,
   useEffect,
@@ -227,7 +228,7 @@ export function StepUpProvider({children}: {children: ReactNode}) {
               maxLength={6}
               value={code}
               onChange={e => setCode(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && go()}
+              onKeyDown={safely(e => e.key === 'Enter' && go())}
               aria-label="6-digit code"
               className="mono text-center text-lg tracking-[0.4em]"
             />
@@ -247,8 +248,11 @@ export function StepUpProvider({children}: {children: ReactNode}) {
             </Button>
           )}
           <div className="flex gap-2">
-            {!keyOnly && <Button onClick={go}>Confirm</Button>}
-            <Button variant={keyOnly ? 'default' : 'outline'} onClick={pk}>
+            {!keyOnly && <Button onClick={safely(go)}>Confirm</Button>}
+            <Button
+              variant={keyOnly ? 'default' : 'outline'}
+              onClick={safely(pk)}
+            >
               Use passkey or security key
             </Button>
             <Button variant="ghost" onClick={cancel}>

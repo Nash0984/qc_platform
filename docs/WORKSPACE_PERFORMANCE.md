@@ -116,7 +116,6 @@ agency devices were not tested by this comparison.
 ## Repeat
 
 ```sh
-source scripts/replit_env.sh
 npm run test:workspace-performance
 ```
 
@@ -179,7 +178,6 @@ check, not a cross-browser navigation claim.
 Run the exact CI command locally with:
 
 ```sh
-source scripts/replit_env.sh
 npm run test:workspace-performance:ci
 ```
 
@@ -357,8 +355,7 @@ to recover these results.
 
 Use `npm run test:workspace-performance` to build and repeat the measurement,
 signed-in responsive-theme checks, and navigation checks. To compare a retained
-build without rebuilding it, use the following after sourcing
-`scripts/replit_env.sh`, with external database variables removed:
+build without rebuilding it, use the following with external database variables removed:
 
 ```sh
 QCP_BROWSER_BUILD_DIR=generated-artifacts/workspace-performance/baseline-build \
@@ -426,7 +423,6 @@ measurements, not field-device or cross-browser certification.
 Run the authenticated comparison with:
 
 ```sh
-source scripts/replit_env.sh
 npm run test:pdf-preview-performance
 ```
 

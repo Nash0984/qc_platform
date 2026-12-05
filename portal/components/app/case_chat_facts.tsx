@@ -11,6 +11,7 @@
 /**
  * Facts from the case chat. The reviewer who works the case writes down what they learned, and each fact waits here until they confirm it. A confirmed fact is saved to the case; a rejected one changes nothing.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, money} from '@/lib/api';
@@ -137,7 +138,7 @@ export default function CaseChatFacts({
       hint="A fact is added to the case only after you confirm it. The chat never changes the case by itself."
     >
       {canWork && (
-        <Form onSubmit={propose} className="mb-4">
+        <Form onSubmit={safely(propose)} className="mb-4">
           <PickField
             label="What kind of fact?"
             value={kind}
@@ -238,13 +239,13 @@ export default function CaseChatFacts({
               </p>
               {f.status === 'proposed' && canWork && (
                 <Actions>
-                  <Button size="sm" onClick={() => decide(f.id, true)}>
+                  <Button size="sm" onClick={safely(() => decide(f.id, true))}>
                     Confirm and add to the case
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => decide(f.id, false)}
+                    onClick={safely(() => decide(f.id, false))}
                   >
                     Reject
                   </Button>

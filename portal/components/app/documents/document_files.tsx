@@ -9,6 +9,7 @@
  * Data handled: titles, dates, hold reasons and disposal reasons; a download hands the file to the browser for that click only and nothing is kept.
  * Access: anyone who can open the case sees the list; retention needs doc:retention:manage, holds need doc:hold, approving a disposal needs doc:dispose:approve and a different person from the proposer. The server enforces all of it.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, errText, fmtD, type CaseDocument} from '@/lib/api';
@@ -103,15 +104,15 @@ function Lifecycle({d, reload}: {d: CaseDocument; reload: () => void}) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() =>
+            onClick={safely(() =>
               /^\d{4}-\d{2}-\d{2}$/.test(until) && cat.trim().length >= 2
                 ? act(
                     'retention',
                     {category: cat.trim(), until},
                     'Retention date saved',
                   )
-                : setTryR(true)
-            }
+                : setTryR(true),
+            )}
           >
             Save the retention date
           </Button>
@@ -128,9 +129,9 @@ function Lifecycle({d, reload}: {d: CaseDocument; reload: () => void}) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() =>
-              r5 ? act('hold', {reason}, 'Hold placed') : setTryH(true)
-            }
+            onClick={safely(() =>
+              r5 ? act('hold', {reason}, 'Hold placed') : setTryH(true),
+            )}
           >
             Place a hold
           </Button>
@@ -139,11 +140,11 @@ function Lifecycle({d, reload}: {d: CaseDocument; reload: () => void}) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() =>
+            onClick={safely(() =>
               r5
                 ? act('hold/release', {reason}, 'Hold released')
-                : setTryH(true)
-            }
+                : setTryH(true),
+            )}
           >
             Release the hold
           </Button>
@@ -151,15 +152,15 @@ function Lifecycle({d, reload}: {d: CaseDocument; reload: () => void}) {
         {manage && d.scheduledForDisposal && !d.hold && (
           <Button
             size="sm"
-            onClick={() =>
+            onClick={safely(() =>
               r5
                 ? act(
                     'dispose',
                     {reason},
                     'Disposal proposed. A second person must approve it.',
                   )
-                : setTryH(true)
-            }
+                : setTryH(true),
+            )}
           >
             Propose disposal
           </Button>
@@ -202,13 +203,13 @@ function Disposals({reload}: {reload: () => void}) {
             Proposed {fmtD(x.proposedAt)}: {x.reason}{' '}
             {approve && (
               <span className="ml-2">
-                <Button size="sm" onClick={() => decide(x.id, true)}>
+                <Button size="sm" onClick={safely(() => decide(x.id, true))}>
                   Approve the disposal
                 </Button>{' '}
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => decide(x.id, false)}
+                  onClick={safely(() => decide(x.id, false))}
                 >
                   Reject it
                 </Button>
@@ -317,7 +318,9 @@ export function DocumentFiles({
                           variant="link"
                           size="sm"
                           aria-label={`Download version ${v.version} of ${d.title}`}
-                          onClick={() => downloadCaseDocument(d.id, v.version)}
+                          onClick={safely(() =>
+                            downloadCaseDocument(d.id, v.version),
+                          )}
                         >
                           Download
                         </Button>
@@ -332,7 +335,7 @@ export function DocumentFiles({
       </div>
       {has('doc:retention:manage') && (
         <Actions>
-          <Button variant="outline" size="sm" onClick={sweep}>
+          <Button variant="outline" size="sm" onClick={safely(sweep)}>
             Find documents past their retention date
           </Button>
         </Actions>

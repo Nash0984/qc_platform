@@ -27,7 +27,7 @@ test('coverage reconciles every captured source family and its copies', () => {
   assert.equal(family('ontology')?.records, 463);
   assert.equal(family('workbook_ontology')?.records, 456);
   assert.equal(family('education_credit_rules')?.records, 16);
-  assert.equal(family('federal_eitc_rules')?.records, 20);
+  assert.equal(family('federal_eitc_rules')?.records, 25);
   assert.deepEqual(coverage.relations, {
     workbookZ3NormalizedApplicabilityMatches: 131,
     workbookZ3SameIdAndLogic: 531,
@@ -75,10 +75,10 @@ test('the matrix includes every QC jurisdiction for every discovered program', (
       row.jurisdiction.id === 'US',
   );
   assert.ok(eitcFromFiles);
-  assert.equal(eitcFromFiles.sourceRecords, 33);
-  assert.equal(eitcFromFiles.activeExternalRuleVersions, 20);
-  assert.equal(eitcFromFiles.externalRulesBoundToProgramReview, 16);
-  assert.equal(eitcFromFiles.externalRulesNotBound, 4);
+  assert.equal(eitcFromFiles.sourceRecords, 38);
+  assert.equal(eitcFromFiles.activeExternalRuleVersions, 25);
+  assert.equal(eitcFromFiles.externalRulesBoundToProgramReview, 20);
+  assert.equal(eitcFromFiles.externalRulesNotBound, 5);
 });
 
 test('installed versions distinguish drafts and expose non-SNAP program review availability', () => {
@@ -129,7 +129,7 @@ test('installed versions distinguish drafts and expose non-SNAP program review a
       item.jurisdiction.id === 'US',
   );
   assert.ok(eitc);
-  assert.equal(eitc.sourceRecords, 33);
+  assert.equal(eitc.sourceRecords, 38);
   assert.equal(eitc.activeExternalRuleVersions, 0);
   assert.equal(eitc.externalRulesNotBound, 0);
   assert.equal(

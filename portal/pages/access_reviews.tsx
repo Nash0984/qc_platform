@@ -9,6 +9,7 @@
  * Data handled: staff names, email addresses, roles, offices and the date each account was last used; the reviewer's optional note. No case data.
  * Access: open with access:notices (security manager, security auditor). Keep and Remove need access:review. Nobody decides on their own account. The warning that scheduled checks are off reads System health and shows only with ops:read or ops:manage.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, hasAny, roleName, fmtD, S} from '@/lib/api';
@@ -162,7 +163,7 @@ export default function AccessReviews() {
         <ReviewAccounts
           id={current}
           closed={!!data?.find(r => r.id === current)?.completedAt}
-          onChange={reload}
+          onChange={safely(reload)}
         />
       )}
     </>
@@ -262,7 +263,7 @@ function ReviewAccounts({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => decide(a.userId, 'keep')}
+                        onClick={safely(() => decide(a.userId, 'keep'))}
                         aria-label={`Keep ${a.name}'s access`}
                       >
                         Keep
@@ -307,9 +308,9 @@ function ReviewAccounts({
               Keep access
             </Button>
             <Button
-              onClick={() =>
-                decide(removing!.userId, 'remove', note.trim() || undefined)
-              }
+              onClick={safely(() =>
+                decide(removing!.userId, 'remove', note.trim() || undefined),
+              )}
             >
               Remove access
             </Button>

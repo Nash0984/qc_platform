@@ -137,6 +137,7 @@ Code: `AuthService.decideRoleGrant` in `server/auth/service.ts`. Tests: `test/de
 - The session token is a random value. The database stores only its hash.
 - The cookie is HttpOnly and SameSite=Strict. Over https it is also Secure and takes the `__Host-` name prefix.
 - A session ends after `auth.session.idleMinutes` without use (15 by default, at most 60) or after `auth.session.absoluteHours` (8 by default, at most 24).
+- A full session used from another network address or browser than it last saw writes one `session.context_changed` audit entry (old and new address and browser) and records the new values. Nobody is signed out. The entry reaches the security event export without its detail.
 - A role change, a turn-off, or an inactivity turn-off ends every session of that person at once.
 - Every request that changes data must carry the header `x-csrf-token` with the session's token. One route is exempt: the SAML return. Its signed answer, request ID and round-trip cookie prove it is genuine.
 - A request that changes data and that the browser marks `Sec-Fetch-Site: cross-site` is refused (403, `cross_site`), even with a good CSRF token. This is Fetch Metadata resource isolation from the OWASP CSRF Prevention Cheat Sheet. A request with no such header, or marked `same-origin`, `same-site` or `none`, goes on to the CSRF check. The SAML return is exempt, because the provider posts it from its own site.

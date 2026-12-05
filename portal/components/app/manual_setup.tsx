@@ -9,6 +9,7 @@
  * Data handled: public policy text and profile settings; nothing personal. Nothing is kept in the browser.
  * Access: param:propose to change profiles, load an edition and send changes for review. Enforced by the server; the tab is hidden without it.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api} from '@/lib/api';
@@ -125,7 +126,7 @@ function Profiles() {
           ))}
         </ul>
       )}
-      <Form onSubmit={save}>
+      <Form onSubmit={safely(save)}>
         <TextField
           className="max-w-sm"
           label="Profile name"
@@ -202,7 +203,7 @@ function Load() {
       title="Load an edition"
       hint="Give the name of a stored source, or paste the text. A new edition of a manual replaces the current one for reading; the older edition stays for comparison."
     >
-      <Form onSubmit={go}>
+      <Form onSubmit={safely(go)}>
         <TextField
           className="max-w-sm"
           label="Manual name"
@@ -321,11 +322,14 @@ function Compare() {
         />
       </div>
       <Actions>
-        <Button disabled={!a || !b || a === b} onClick={() => run(false)}>
+        <Button
+          disabled={!a || !b || a === b}
+          onClick={safely(() => run(false))}
+        >
           Compare
         </Button>
         {r && r.impact.length > 0 && (
-          <Button variant="outline" onClick={() => run(true)}>
+          <Button variant="outline" onClick={safely(() => run(true))}>
             Send {r.impact.length} rule(s) for review
           </Button>
         )}

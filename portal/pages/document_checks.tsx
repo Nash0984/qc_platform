@@ -9,6 +9,7 @@
  * Data handled: sample files are read in the browser and sent once for measuring; only file names, hashes and results are kept. Income settings hold no personal data.
  * Access: doc:requirements:approve. The server enforces it.
  */
+import {safely} from '@/lib/safely';
 import {useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, errText} from '@/lib/api';
@@ -376,7 +377,7 @@ function IncomeSettings() {
     });
   };
   return (
-    <Form onSubmit={save}>
+    <Form onSubmit={safely(save)}>
       <CheckRow
         label="A household statement counts as verification"
         checked={v.self}
@@ -612,7 +613,7 @@ function WageLoad() {
       <FileField
         label="Wage data file"
         accept=".csv,text/csv,text/plain"
-        onFile={run}
+        onFile={safely(run)}
       />
       {res && (
         <div className="mt-3" role="status">

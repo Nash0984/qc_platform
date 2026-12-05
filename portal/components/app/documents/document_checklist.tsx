@@ -9,6 +9,7 @@
  * Data handled: checklist item titles and status, document ids, and a verifier's note; nothing is kept in the browser.
  * Access: anyone who can open the case sees the list; recording a decision needs doc:verify, and the server stops the uploader from verifying their own file.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, errText, type Checklist, type ChecklistItem} from '@/lib/api';
@@ -127,7 +128,7 @@ export function DocumentChecklist({
                             <Button
                               size="sm"
                               aria-label={`Verify the document for ${i.title}`}
-                              onClick={() => decide(i, 'verified')}
+                              onClick={safely(() => decide(i, 'verified'))}
                             >
                               Verify the document
                             </Button>
@@ -135,11 +136,11 @@ export function DocumentChecklist({
                               size="sm"
                               variant="outline"
                               aria-label={`Mark ${i.title} not acceptable`}
-                              onClick={() =>
+                              onClick={safely(() =>
                                 (note[i.code] ?? '').trim()
                                   ? decide(i, 'not_acceptable')
-                                  : setMiss({...miss, [i.code]: true})
-                              }
+                                  : setMiss({...miss, [i.code]: true}),
+                              )}
                             >
                               Mark not acceptable
                             </Button>

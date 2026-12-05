@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "scripts": {
-    "dev": "vite",
+    "dev": "QCP_API_ORIGIN=http://localhost:3000 vite",
     "build": "tsc -b && vite build",
     "build:browser-fixture": "vite build --outDir ../generated-artifacts/browser-build --emptyOutDir",
     "lint": "oxlint",

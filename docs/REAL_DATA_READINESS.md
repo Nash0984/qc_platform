@@ -60,20 +60,7 @@ and no later plan or its FNS approval was found.
 
 ## Upload scanner
 
-The owner preview is a synthetic-only development copy. The Replit **Start
-application** workflow runs
-`nix shell github:NixOS/nixpkgs/nixos-26.05#clamav github:NixOS/nixpkgs/nixos-26.05#openssl --command bash scripts/replit_owner.sh start`.
-That starts the Nix-provided ClamAV 1.4.6 engine, refreshes signatures, and
-exposes the local daemon only through a loopback TLS proxy. Before the app
-starts, startup verifies the engine version and trusted TLS, then runs a
-service-level integration check with a throwaway embedded database and
-synthetic records. It stores a clean synthetic PDF through `DocumentService`,
-downloads it to verify the stored bytes, then confirms that EICAR is rejected
-and neither its document record nor file version is stored. The check clears
-external database URLs so it cannot write to the preview's application
-database. If the local scanner tools are unavailable, the preview may still
-start without a scanner; document uploads remain fail-closed. Do not put
-household records, medical records, or other personal data in the preview.
+Use synthetic records only in a development copy. Do not put household records, medical records, or other personal data in it. Without a scanner, document uploads stay fail-closed.
 
 Production requires a configured `tls://` scanner and an allowed outbound host;
 it refuses to start without them. The TLS client validates certificates using
@@ -81,23 +68,7 @@ Node's trust configuration. Before real-data use, production must use an
 agency-managed scanner endpoint and approved certificate authority. Do not
 disable certificate validation or send documents to a public scanning API.
 
-A local ClamAV 1.4.6 TLS smoke check runs at preview startup: it sends clean
-test bytes directly to the scanner and detects `Eicar-Test-Signature`. It does
-not start the application or write test records. This local scanner does not
-count as agency approval. An agency-managed scanner remains mandatory before
-production or real-data use.
-
-Verification command, while the local preview TLS scanner is running:
-
-```sh
-npm run preview:clamav:verify
-```
-
-The broader `test/virus_scan.test.ts` suite is separate from startup. It
-currently depends on the removed demo-data builder and does not typecheck or
-run; the smoke check above is the only scanner check performed automatically.
-Rerun equivalent service-level checks against the agency endpoint before
-production use.
+The `test/virus_scan.test.ts` suite depends on the removed demo-data builder and does not typecheck or run, so no scanner check runs automatically. Run service-level checks against the agency endpoint before production use.
 
 ## Required before real-data use
 

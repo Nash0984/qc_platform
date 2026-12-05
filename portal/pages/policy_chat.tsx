@@ -8,6 +8,7 @@
  * Data handled: Free-text questions and the answers to them; the page warns not to enter a Social Security number and says it is removed before the question is stored. When a case is chosen, only dollar amounts and codes for that case are shown.
  * Access: Any signed-in user; case questions need access to the case; the administrator can turn the feature off.
  */
+import {safely} from '@/lib/safely';
 import {useEffect, useRef, useState} from 'react';
 import {api, errText, fmtD, type Case} from '@/lib/api';
 import {askPolicyStream as askStream} from '@/lib/policy_stream';
@@ -849,8 +850,8 @@ export default function PolicyChat({
                   t={t}
                   caseId={caseId || undefined}
                   open={setSrc}
-                  decide={decide}
-                  onCopy={copy}
+                  decide={safely(decide)}
+                  onCopy={safely(copy)}
                 />
               ))
             )}

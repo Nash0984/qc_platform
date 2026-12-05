@@ -8,6 +8,7 @@
  * Data handled: No personal data in normal use; the check for real personal data shows counts of cases and accounts that may hold real data.
  * Access: ops:read or ops:manage to open the page; recording checks, incidents and the scan need ops:manage; recording a release needs ops:release.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD} from '@/lib/api';
@@ -863,7 +864,7 @@ function Scan() {
       title="Check for real personal data"
       hint="Looks for anything that is not made up for testing, such as real-looking Social Security numbers or email addresses. Run it before a system is used for training or testing."
     >
-      <Button onClick={() => !busy && run()} aria-busy={busy}>
+      <Button onClick={safely(() => !busy && run())} aria-busy={busy}>
         {busy ? 'Checking' : 'Run check'}
       </Button>
       {scan && (
@@ -968,7 +969,7 @@ function Incidents({manage}: {manage: boolean}) {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => update(i.id, 'state_notified')}
+                        onClick={safely(() => update(i.id, 'state_notified'))}
                       >
                         The agency was told now
                         <span className="sr-only"> for this incident</span>
@@ -977,7 +978,7 @@ function Incidents({manage}: {manage: boolean}) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => update(i.id, 'closed')}
+                      onClick={safely(() => update(i.id, 'closed'))}
                     >
                       Close incident
                       <span className="sr-only"> {i.summary.slice(0, 40)}</span>

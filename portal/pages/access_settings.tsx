@@ -9,6 +9,7 @@
  * Data handled: Role and permission names, user ids and free-text reasons. No case or personal data.
  * Access: Open the page with access:read. Proposing and rolling back need access:propose; approving needs access:approve with step-up; agreeing (concurring) needs policy:concur with step-up. The server checks the same permissions and the legal floor; this page only mirrors the floor to save a round trip.
  */
+import {safely} from '@/lib/safely';
 import {useMemo, useState} from 'react';
 import {toast} from 'sonner';
 import {ApiError, api, has, fmtD, S, roleName} from '@/lib/api';
@@ -553,12 +554,18 @@ export default function AccessSettings() {
                   has('access:approve') &&
                   (c.proposed_by !== mine ||
                     S.me?.softwareOwner?.soloApproval) && (
-                    <Button size="sm" onClick={() => decide(c.id, 'approve')}>
+                    <Button
+                      size="sm"
+                      onClick={safely(() => decide(c.id, 'approve'))}
+                    >
                       Approve
                     </Button>
                   )}
                 {c.status === 'approved' && has('policy:concur') && (
-                  <Button size="sm" onClick={() => decide(c.id, 'concur')}>
+                  <Button
+                    size="sm"
+                    onClick={safely(() => decide(c.id, 'concur'))}
+                  >
                     Agree
                   </Button>
                 )}
@@ -566,7 +573,7 @@ export default function AccessSettings() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => decide(c.id, 'reject')}
+                    onClick={safely(() => decide(c.id, 'reject'))}
                   >
                     Reject
                   </Button>
@@ -576,7 +583,7 @@ export default function AccessSettings() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => simple(c.id, 'withdraw')}
+                      onClick={safely(() => simple(c.id, 'withdraw'))}
                     >
                       Withdraw
                     </Button>

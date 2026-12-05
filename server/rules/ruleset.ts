@@ -201,6 +201,8 @@ export class RuleSet {
           sv !== undefined && fv !== undefined
             ? JSON.stringify(sv) !== JSON.stringify(fv)
             : null,
+        floorLimit: floor?.limit ?? null,
+        breach: breaches(floor?.limit, sv, fv),
         citation: own.source.citation,
         tier: own.source.tier,
       });
@@ -209,6 +211,17 @@ export class RuleSet {
       .filter(c => c.floorId !== null)
       .sort((a, b) => a.id.localeCompare(b.id));
   }
+}
+
+/** Whether `own` breaks the limit: below a `min`, above a `max`. Null when there is no limit or either value is not a number. */
+function breaches(
+  limit: 'min' | 'max' | undefined,
+  own: unknown,
+  above: unknown,
+): boolean | null {
+  if (!limit || typeof own !== 'number' || typeof above !== 'number')
+    return null;
+  return limit === 'min' ? own < above : own > above;
 }
 
 export interface FloorComparison {
@@ -224,6 +237,10 @@ export interface FloorComparison {
   floorValue: unknown;
   floorCitation: string | null;
   differs: boolean | null;
+  /** `min` or `max` when the rule above is a federal limit on this one (see `RuleRecord.limit`); null when it sets a default only. */
+  floorLimit: 'min' | 'max' | null;
+  /** True when this rule's value is on the wrong side of a limit above it; false when inside it; null when there is no limit or a value is not a number. A breach is a data error to resolve before the rule is used. */
+  breach: boolean | null;
   citation: string;
   tier: number;
 }

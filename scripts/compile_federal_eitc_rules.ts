@@ -17,6 +17,14 @@ interface SourceYear {
   investmentIncomeLimitDollars: number;
   agiLimitDollars: {nonjoint: number[]; joint: number[]};
   maximumCreditDollars: number[];
+  /** Where this year's values come from when it is not the tables page named in the batch source (a year published first in a Revenue Procedure). A year with its own source and no `approvedBy` is written as tier 2 with no sign-off, until a person checks it and adds `approvedBy`. */
+  source?: {
+    citation: string;
+    url: string;
+    retrievedAt: string;
+    sourceId: string;
+    approvedBy?: string;
+  };
 }
 
 interface SourceBatch {
@@ -84,27 +92,38 @@ const rules = citation.years.flatMap(year => {
   const creditExcerpt = year.maximumCreditDollars
     .map(value => `$${value.toLocaleString('en-US')}`)
     .join(', ');
+  const own = year.source;
+  const unsigned = !!own && !own.approvedBy;
+  const signer = own?.approvedBy ?? APPROVAL;
+  const yearCitation = own
+    ? own.citation
+    : `${citation.citation}, tax year ${taxYear}`;
+  const yearUrl = own?.url ?? citation.url;
+  const yearRetrieved = own?.retrievedAt ?? citation.retrievedAt;
+  const sourceId = own?.sourceId ?? citation.sourceId;
   const sourceCheck = {
-    citation: `${citation.citation}, tax year ${taxYear}`,
-    url: citation.url,
-    tier: 0,
-    verifiedBy: APPROVAL,
-    verifiedAt: citation.retrievedAt,
+    citation: yearCitation,
+    url: yearUrl,
+    tier: unsigned ? (2 as const) : (0 as const),
+    ...(unsigned ? {} : {verifiedBy: signer}),
+    verifiedAt: yearRetrieved,
     snippet: `Tax year ${taxYear} EITC table: maximum AGI—${agiExcerpt}; maximum investment income—$${year.investmentIncomeLimitDollars.toLocaleString('en-US')}; maximum credit by child count—${creditExcerpt}.`,
-    governing: [
-      {
-        identity: `irs-eitc-table-ty${taxYear}`,
-        citation: `${citation.citation}, tax year ${taxYear}`,
-        documentType: 'table',
-        url: citation.url,
-        readOnline: true,
-        retrievedAt: citation.retrievedAt,
-        reviewedBy: APPROVAL,
-        role: 'establishes_requirement' as const,
-        roleExplanation:
-          'The IRS table publishes the annual federal EITC income and investment limits.',
-      },
-    ],
+    governing: unsigned
+      ? []
+      : [
+          {
+            identity: `irs-eitc-table-ty${taxYear}`,
+            citation: yearCitation,
+            documentType: 'table',
+            url: yearUrl,
+            readOnline: true,
+            retrievedAt: yearRetrieved,
+            reviewedBy: signer,
+            role: 'establishes_requirement' as const,
+            roleExplanation:
+              'The IRS table publishes the annual federal EITC income and investment limits.',
+          },
+        ],
   };
   const effective = {
     from: `${taxYear}-01-01`,
@@ -113,7 +132,7 @@ const rules = citation.years.flatMap(year => {
   const version = createHash('sha256')
     .update(
       JSON.stringify({
-        citation: citation.sourceId,
+        citation: sourceId,
         taxYear,
         investmentIncomeLimitDollars: year.investmentIncomeLimitDollars,
         agiLimitDollars: year.agiLimitDollars,
@@ -123,8 +142,8 @@ const rules = citation.years.flatMap(year => {
     .digest('hex');
   const origin = {
     repository: citation.repository,
-    sourceId: citation.sourceId,
-    locator: citation.url,
+    sourceId,
+    locator: yearUrl,
     versionSha256: version,
     sourceTaxYear: taxYear,
     effectiveDateBasis: 'source_tax_year' as const,
