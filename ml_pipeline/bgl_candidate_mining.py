@@ -59,6 +59,12 @@ def _add(candidates, band, path, engine):
         candidates[key]["engines"].append(engine)
 
 
+# Upstream snap_qc@2.7.0 model settings. The fits and the reported "parameters" block both read these, so the two cannot drift apart.
+SEED = 117
+TREES_PER_ENGINE = 1000
+RF_MAX_FEATURES_CAP = 2
+XGB_ETA = 0.02
+XGB_SUBSAMPLE = 0.20
 BANDS = ("1", "2-3", "4+")
 
 
@@ -143,12 +149,12 @@ def mine(request):
         features = [names[i] for i in active]
 
         rf = RandomForestClassifier(
-            n_estimators=1000,
+            n_estimators=TREES_PER_ENGINE,
             max_depth=depth,
-            max_features=min(2, len(features)),
+            max_features=min(RF_MAX_FEATURES_CAP, len(features)),
             min_samples_leaf=support,
             n_jobs=1,
-            random_state=117,
+            random_state=SEED,
         ).fit(values, y)
         for estimator in rf.estimators_:
             # Shared normalization rounds thresholds; every exported predicate
@@ -159,15 +165,15 @@ def mine(request):
             {
                 "objective": "binary:logistic",
                 "max_depth": depth,
-                "eta": 0.02,
-                "subsample": 0.20,
-                "seed": 117,
+                "eta": XGB_ETA,
+                "subsample": XGB_SUBSAMPLE,
+                "seed": SEED,
                 "nthread": 1,
                 "device": "cpu",
                 "tree_method": "hist",
             },
             xgb.DMatrix(values, label=y, feature_names=features),
-            num_boost_round=1000,
+            num_boost_round=TREES_PER_ENGINE,
         )
         for tree_text in booster.get_dump(dump_format="json"):
             for path in _xgb_paths(json.loads(tree_text)):
@@ -182,13 +188,13 @@ def mine(request):
             "xgboost-cpu": xgb.__version__,
         },
         "parameters": {
-            "seed": 117,
-            "treesPerEngine": 1000,
+            "seed": SEED,
+            "treesPerEngine": TREES_PER_ENGINE,
             "maxDepth": depth,
             "rfMinLeaf": support,
-            "rfMaxFeaturesCap": 2,
-            "xgbEta": 0.02,
-            "xgbSubsample": 0.20,
+            "rfMaxFeaturesCap": RF_MAX_FEATURES_CAP,
+            "xgbEta": XGB_ETA,
+            "xgbSubsample": XGB_SUBSAMPLE,
             "threads": 1,
         },
         "groups": groups,
