@@ -212,13 +212,24 @@ export class BreakGlassService {
         409,
       );
     const id = randomUUID();
-    await this.commit(p, 'breakglass.request', async tx => {
-      await tx.query(
-        'INSERT INTO break_glass_requests (id,agency_id,requested_by,reason) VALUES ($1,$2,$3,$4)',
-        [id, this.cfg.agencyId, p.id, why],
-      );
-      return {id, detail: {reason: why}};
-    });
+    try {
+      await this.commit(p, 'breakglass.request', async tx => {
+        await tx.query(
+          'INSERT INTO break_glass_requests (id,agency_id,requested_by,reason) VALUES ($1,$2,$3,$4)',
+          [id, this.cfg.agencyId, p.id, why],
+        );
+        return {id, detail: {reason: why}};
+      });
+    } catch (e) {
+      // Two requests sent at the same moment: the unique index lets one through.
+      if ((e as {code?: string}).code === '23505')
+        throw new DomainError(
+          'already_open',
+          'A break-glass request is already open',
+          409,
+        );
+      throw e;
+    }
     return {id};
   }
   /**
@@ -442,12 +453,12 @@ export class BreakGlassService {
     }
   }
   /** Every sign-in by the account is recorded as a use of break-glass access. */
-  async recordUse(email: string, ip?: string): Promise<void> {
+  async recordUse(email: string, ip: string): Promise<void> {
     if (
       this.cfg.breakGlass &&
       email.trim().toLowerCase() === this.cfg.breakGlass.email.toLowerCase()
     )
-      await this.log(null, 'breakglass.use', undefined, {ip: ip ?? null});
+      await this.log(null, 'breakglass.use', undefined, {ip});
   }
   /** Whether the agency has set up emergency access and created the account, and how long it may stay on. Same readers as the request list. */
   async state(p: Principal) {

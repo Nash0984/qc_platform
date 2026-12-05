@@ -14,6 +14,7 @@ import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
 import type {PolicyChatService} from '../domain/policy_chat/service.js';
 import type {ChatRecordKeepingService} from '../domain/policy_chat/retention.js';
+import {DomainError} from '../domain/errors.js';
 
 /** The unified manual conversation uses rule-engine facts; its LLM switch is shared across LLM-backed services. */
 export function registerPolicyChatRoutes(
@@ -60,11 +61,15 @@ export function registerPolicyChatRoutes(
         await send(e.type, data);
       });
     } catch (e) {
-      const err = e as {message?: unknown; status?: number} | undefined;
+      // A DomainError carries a message written for the reader. Any other error shows a fixed sentence and its cause goes to the server log.
+      const known = e instanceof DomainError;
+      if (!known) req.log.error({err: e}, 'policy chat stream failed');
       if (!raw.destroyed && !raw.writableEnded)
         await send('problem', {
-          message: String(err?.message ?? 'The question could not be answered'),
-          status: err?.status ?? 500,
+          message: known
+            ? e.message
+            : 'The question could not be answered. Try again.',
+          status: known ? e.status : 500,
         }).catch(() => undefined);
     }
     if (!raw.destroyed && !raw.writableEnded) raw.end();

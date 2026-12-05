@@ -2279,3 +2279,40 @@ test('a fully signed-in session adds a sign-in method only with a fresh second s
   assert.equal(told.length, 1);
   assert.match(told[0].message, /passkey or security key/);
 });
+
+test('break-glass: the database refuses a second open request for one agency', async () => {
+  const w = await twoAdmins(withBG);
+  const e = w.e;
+  const admin = await w.actors.admin.signIn();
+  await provisionBreakGlass(e, admin);
+  const first = await e.call(admin, 'POST', '/api/break-glass/requests', {
+    reason: REQUEST_REASON,
+  });
+  assert.equal(first.status, 200);
+  // Two requests sent at the same moment both pass the read check; only the index stops the second insert.
+  await assert.rejects(
+    e.db.query(
+      'INSERT INTO break_glass_requests (id,agency_id,requested_by,reason) SELECT $1, agency_id, requested_by, reason FROM break_glass_requests WHERE id=$2',
+      ['second-open-request', (first.json as {id: string}).id],
+    ),
+    (error: {code?: string}) => error.code === '23505',
+  );
+});
+
+test('sign-in refuses an email longer than 254 characters before it reaches the audit record', async () => {
+  const w = await twoAdmins();
+  const e = w.e;
+  const tooLong = `${'a'.repeat(250)}@demo.example`;
+  const r = await e.call({}, 'POST', '/api/auth/login', {
+    email: tooLong,
+    password: 'anything',
+  });
+  assert.equal(r.status, 400);
+  const rows = (
+    await e.db.query<{n: string}>(
+      "SELECT count(*) AS n FROM audit_log WHERE action='auth.login' AND detail::text LIKE $1",
+      [`%${'a'.repeat(250)}%`],
+    )
+  ).rows;
+  assert.equal(Number(rows[0].n), 0);
+});
