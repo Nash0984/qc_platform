@@ -436,3 +436,12 @@ Reviewer, manager, director and policy staff start pages are merged (#175, #178,
 - [P4] `server/domain/notice_clocks.ts` `priorBenefit` (audit C3): the amount is in dollars while money elsewhere is in cents. Changing the unit touches `notice_anchors.prior_benefit`, `server/domain/hearings.ts` and the hearings screen, so it needs its own change with a data migration.
 - [P4] `server/domain/cases.ts:4350-4373` (audit C12): the evaluator `recompute()` runs for every released case on each request or alert tick, with no cache, and can drift from the frozen `case_results` row. Reading the frozen row changes what staff see, so it needs a decision on which figure is the record.
 - [P4] `server/background.ts:84-165` (audit C15): the timer intervals are fixed numbers and the overlap guard works inside one process. Moving them to `server/config.ts` and adding a database lock per job needs setting names and a docs entry.
+
+## Found while fixing the 2026-12-04 audit (portal batch, 2026-12-05)
+
+- [P4] `portal/components/app/advisory_impact.tsx` (audit P1) and the screens in audit P8 (`source_inventory.tsx`, `training.tsx`, `letters.tsx`, `qa_reviews.tsx`, `form.tsx`): terms such as "digest", "blinded", "lawful-basis reference" and "preregister", and "Error:" prefixes, break `docs/COPY_STANDARD.md`. Replacing them changes names the owner approves, so each term needs a plain name first. The raw select and formatting parts of P1 are already fixed on main.
+- [P4] 142 `no-misused-promises` suppressions in `portal/` (audit P4): async handlers on `onClick` and `onSubmit` can leave a rejection unhandled. A shared `run(fn)` wrapper that shows the error in a toast would replace them, one screen at a time.
+- [P4] `portal/vite.config.ts:55` (audit P5, with audit M11): the dev proxy port is a literal. It and the ports in four other files should read one setting.
+- [P4] `portal/pages/rules/source_inventory_captures.tsx:88`, `source_inventory_assets.tsx:42` (audit P7): the link host `github.com` is typed in the page. The inventory record should carry the host.
+- [P4] Audit P10: 28 list renders use `key={index}`. Each needs a check that the list never reorders before the key changes.
+- [P4] `portal/components/app/error_boundary.tsx:37` (audit P9): the error text contrast of 3.68:1 was not re-measured. The manual search input already has a focus ring on its wrapper, so that half of P9 was stale.

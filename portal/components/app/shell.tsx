@@ -273,21 +273,24 @@ export function Shell({
     let live = true;
     void (async () => {
       if (!canCases()) return;
-      const unread = unreadCount(await loadNotes().catch(() => []));
-      const cases: Case[] = await api<Case[]>('GET', '/api/cases').catch(
-        () => [],
-      );
-      const tasks: HitlTask[] = has('case:clear')
-        ? await api<HitlTask[]>('GET', '/api/hitl').catch(() => [])
-        : [];
-      const open = cases.filter(isOpen);
-      if (live)
-        setCounts({
-          unread,
-          open: open.length,
-          review: supervisoryReviewQueue(tasks, cases).length,
-          late: open.filter(isLate).length,
-        });
+      // A failed load keeps the last counts. Showing 0 would tell the person that nothing is open or late.
+      try {
+        const unread = unreadCount(await loadNotes());
+        const cases: Case[] = await api<Case[]>('GET', '/api/cases');
+        const tasks: HitlTask[] = has('case:clear')
+          ? await api<HitlTask[]>('GET', '/api/hitl')
+          : [];
+        const open = cases.filter(isOpen);
+        if (live)
+          setCounts({
+            unread,
+            open: open.length,
+            review: supervisoryReviewQueue(tasks, cases).length,
+            late: open.filter(isLate).length,
+          });
+      } catch {
+        // The badges stay as they were; the next page change or refresh tries again.
+      }
     })();
     return () => {
       live = false;
