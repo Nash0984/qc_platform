@@ -90,7 +90,7 @@ test('only an authorized, matching posted SNAP recovery closes the plan without 
     kind: 'adverse_action',
     noticeDate: agencyDay(-30),
     effectiveDate: agencyDay(-18),
-    priorBenefit: 398,
+    priorBenefitCents: 39850,
   });
   const hearing = await okay<{id: string}>(sup, 'POST', '/api/hearings', {
     anchorId: notice.id,

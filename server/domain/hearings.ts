@@ -113,7 +113,7 @@ export class HearingService {
       hearing_officer: string | null;
       final_action_due: Date;
       aid_pending: 'none' | 'active' | 'resolved' | 'opted_out';
-      frozen_benefit: string | null;
+      frozen_benefit_cents: number | null;
       opt_out_note: string | null;
       interpreter_request_id: string | null;
       record_ref: string | null;
@@ -130,10 +130,10 @@ export class HearingService {
       created_at: Date;
       notice_date: Date;
       effective_date: Date | null;
-      prior_benefit: string | null;
+      prior_benefit_cents: number | null;
     }>(
       this.db,
-      'SELECT h.*, a.notice_date, a.effective_date, a.prior_benefit FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id WHERE h.id=$1 AND h.agency_id=$2',
+      'SELECT h.*, a.notice_date, a.effective_date, a.prior_benefit_cents FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id WHERE h.id=$1 AND h.agency_id=$2',
       [id, this.cfg.agencyId],
     );
     if (!h) throw new DomainError('not_found', 'Hearing not found', 404);
@@ -153,7 +153,7 @@ export class HearingService {
         caseId: z.string().trim().min(1, 'Enter the review number').max(100),
         kind: z.string().optional(),
         effectiveDate: z.string().optional(),
-        priorBenefit: z.number().optional(),
+        priorBenefitCents: z.number().int().min(0).optional(),
         source: z
           .enum(['state_system', 'worker_entered'])
           .default('worker_entered'),
@@ -164,7 +164,7 @@ export class HearingService {
     // so the advance-notice check (7 CFR 273.13(a)(1)) and benefits paid while the hearing is pending (273.15(k)(1)) can work.
     if (
       b.kind === 'adverse_action' &&
-      (!b.effectiveDate || b.priorBenefit === undefined)
+      (!b.effectiveDate || b.priorBenefitCents === undefined)
     )
       throw new DomainError(
         'missing_fields',
@@ -205,7 +205,7 @@ export class HearingService {
       kind: string;
       notice_date: Date;
       effective_date: Date | null;
-      prior_benefit: string | null;
+      prior_benefit_cents: number | null;
       source: 'state_system' | 'letter' | 'worker_entered';
       letter_id: string | null;
       recorded_by: string;
@@ -270,10 +270,10 @@ export class HearingService {
     const inNoticePeriod =
       (a.effective_date !== null && b.requestedOn <= ymd(a.effective_date)) ||
       diffDays(b.requestedOn, noticeDate) <= c.aidPendingDays;
-    const freeze = inNoticePeriod && a.prior_benefit !== null;
+    const freeze = inNoticePeriod && a.prior_benefit_cents !== null;
     const id = randomUUID();
     await this.db.query(
-      'INSERT INTO hearings (id,agency_id,case_id,anchor_id,requested_on,final_action_due,aid_pending,frozen_benefit,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      'INSERT INTO hearings (id,agency_id,case_id,anchor_id,requested_on,final_action_due,aid_pending,frozen_benefit_cents,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [
         id,
         this.cfg.agencyId,
@@ -282,7 +282,7 @@ export class HearingService {
         b.requestedOn,
         addDays(b.requestedOn, c.finalActionDays),
         freeze ? 'active' : 'none',
-        freeze ? a.prior_benefit : null,
+        freeze ? a.prior_benefit_cents : null,
         p.id,
       ],
     );
@@ -294,7 +294,7 @@ export class HearingService {
       id,
       finalActionDue: addDays(b.requestedOn, c.finalActionDays),
       aidPending: freeze ? 'active' : 'none',
-      frozenBenefit: freeze ? Number(a.prior_benefit) : null,
+      frozenBenefitCents: freeze ? Number(a.prior_benefit_cents) : null,
     };
   }
 
@@ -332,7 +332,7 @@ export class HearingService {
     caseId: string,
   ): Promise<{
     blocked: boolean;
-    frozenBenefit: number | null;
+    frozenBenefitCents: number | null;
     hearingId: string | null;
   }> {
     if (!(this.can(p, 'hearing:manage') || this.can(p, 'hearing:decide')))
@@ -349,18 +349,18 @@ export class HearingService {
       [this.cfg.agencyId, caseId],
     );
     if (!known) throw new DomainError('not_found', 'Case not found', 404);
-    const h = await one<{id: string; frozen_benefit: string | null}>(
+    const h = await one<{id: string; frozen_benefit_cents: number | null}>(
       this.db,
-      "SELECT id, frozen_benefit FROM hearings WHERE agency_id=$1 AND case_id=$2 AND aid_pending='active' LIMIT 1",
+      "SELECT id, frozen_benefit_cents FROM hearings WHERE agency_id=$1 AND case_id=$2 AND aid_pending='active' LIMIT 1",
       [this.cfg.agencyId, caseId],
     );
     return h
       ? {
           blocked: true,
-          frozenBenefit: Number(h.frozen_benefit),
+          frozenBenefitCents: Number(h.frozen_benefit_cents),
           hearingId: h.id,
         }
-      : {blocked: false, frozenBenefit: null, hearingId: null};
+      : {blocked: false, frozenBenefitCents: null, hearingId: null};
   }
 
   async schedule(p: Principal, id: string, input: unknown) {
@@ -755,7 +755,7 @@ export class HearingService {
       officer: string | null;
       finalActionDue: Date;
       aidPending: 'none' | 'active' | 'resolved' | 'opted_out';
-      frozenBenefit: string | null;
+      frozenBenefitCents: number | null;
       outcome: 'upheld' | 'reversed' | 'remanded' | 'dismissed' | null;
       complianceDue: Date | null;
       compliedOn: Date | null;
@@ -766,7 +766,7 @@ export class HearingService {
       openContinuances: unknown;
     }>(
       this.db,
-      `SELECT h.id, h.case_id AS "caseId", c.review_no AS "reviewNo", h.status, h.requested_on AS "requestedOn", h.scheduled_for AS "scheduledFor", h.hearing_officer AS "officer", h.final_action_due AS "finalActionDue", h.aid_pending AS "aidPending", h.frozen_benefit AS "frozenBenefit", h.outcome, h.compliance_due AS "complianceDue", h.complied_on AS "compliedOn", h.interpreter_request_id AS "interpreterRequestId", a.notice_date AS "noticeDate", a.kind AS "noticeKind",
+      `SELECT h.id, h.case_id AS "caseId", c.review_no AS "reviewNo", h.status, h.requested_on AS "requestedOn", h.scheduled_for AS "scheduledFor", h.hearing_officer AS "officer", h.final_action_due AS "finalActionDue", h.aid_pending AS "aidPending", h.frozen_benefit_cents AS "frozenBenefitCents", h.outcome, h.compliance_due AS "complianceDue", h.complied_on AS "compliedOn", h.interpreter_request_id AS "interpreterRequestId", a.notice_date AS "noticeDate", a.kind AS "noticeKind",
       (SELECT count(*)::int FROM hearing_continuances k WHERE k.hearing_id=h.id AND k.status='granted') AS continuances,
       (SELECT json_agg(json_build_object('id',k.id,'reason',k.reason)) FROM hearing_continuances k WHERE k.hearing_id=h.id AND k.status='requested') AS "openContinuances"
       FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id JOIN cases c ON c.id=h.case_id WHERE h.agency_id=$1 ORDER BY h.final_action_due`,
@@ -795,12 +795,12 @@ export class HearingService {
       kind: string;
       noticeDate: Date;
       effectiveDate: Date | null;
-      priorBenefit: string | null;
+      priorBenefitCents: number | null;
       source: 'state_system' | 'letter' | 'worker_entered';
       hasHearing: boolean;
     }>(
       this.db,
-      `SELECT a.id, a.case_id AS "caseId", c.review_no AS "reviewNo", a.kind, a.notice_date AS "noticeDate", a.effective_date AS "effectiveDate", a.prior_benefit AS "priorBenefit", a.source,
+      `SELECT a.id, a.case_id AS "caseId", c.review_no AS "reviewNo", a.kind, a.notice_date AS "noticeDate", a.effective_date AS "effectiveDate", a.prior_benefit_cents AS "priorBenefitCents", a.source,
       EXISTS (SELECT 1 FROM hearings h WHERE h.anchor_id=a.id AND h.status <> 'withdrawn') AS "hasHearing" FROM notice_anchors a JOIN cases c ON c.id=a.case_id WHERE a.agency_id=$1 ORDER BY a.notice_date DESC LIMIT 200`,
       [this.cfg.agencyId],
     );
