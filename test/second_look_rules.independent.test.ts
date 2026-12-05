@@ -25,6 +25,7 @@ import {
   ruleResult,
   strataOf,
   RuleListError,
+  PROTECTED_INPUTS,
 } from '../server/domain/second_look_rules.js';
 import {
   FEATURE_NAMES,
@@ -50,19 +51,35 @@ import {
 } from './second_look_independent.js';
 
 // ---------------------------------------------------------------------------------------------
+/** Upstream rows per file that read a protected input (7 CFR 272.6(a)); the loader leaves them out. Fixed expected results. */
+const WITHHELD: Record<string, number> = {
+  'blended_delivery_Delaware_2022_2024_budget05.csv': 7,
+  'blended_delivery_Delaware_2022_2024_budget10.csv': 16,
+  'national_delivery_Delaware_2022_2024_budget05.csv': 10,
+  'national_delivery_Delaware_2022_2024_budget10.csv': 14,
+};
+const PROTECTED_SET = new Set<string>(PROTECTED_INPUTS);
+/** The raw upstream rows the loader keeps, read without the loader. */
+const keptRows = (f: string) =>
+  rawRows(f).filter(
+    r => !rawTerms(r.rule).some(t => PROTECTED_SET.has(t.feature)),
+  );
+
 describe('upstream lists: every row of the four CSVs loads', () => {
   for (const f of FILE_NAMES) {
     const expected = FILES[f];
     it(`${f}: loads with manifest digest and has ${expected} rules`, () => {
       const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
-      assert.equal(list.rules.length, expected);
+      assert.equal(list.withheld, WITHHELD[f]);
+      assert.equal(list.rules.length + list.withheld, expected);
       assert.equal(list.fileSha256, MANIFEST.sha256[f]);
     });
 
     it(`${f}: each rule's text and conditions round-trip against the raw CSV row`, () => {
       const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
-      const raw = rawRows(f);
-      assert.equal(raw.length, expected);
+      assert.equal(rawRows(f).length, expected);
+      const raw = keptRows(f);
+      assert.equal(raw.length, list.rules.length);
       raw.forEach((r, i) => {
         const got = list.rules[i];
         const want = rawTerms(r.rule);
@@ -95,10 +112,15 @@ describe('upstream lists: every row of the four CSVs loads', () => {
       });
     });
 
-    it(`${f}: ranks are unique and run 1..N in file order, cores before buffers`, () => {
+    it(`${f}: ranks are unique and rise in file order, cores before buffers`, () => {
       const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
-      assert.equal(new Set(list.rules.map(r => r.rank)).size, expected);
-      list.rules.forEach((r, i) => assert.equal(r.rank, i + 1));
+      assert.equal(
+        new Set(list.rules.map(r => r.rank)).size,
+        list.rules.length,
+      );
+      list.rules.forEach((r, i) =>
+        assert.ok(i === 0 || r.rank > list.rules[i - 1].rank),
+      );
       const lastCore = Math.max(
         ...list.rules.filter(r => r.role === 'core').map(r => r.rank),
       );
@@ -507,7 +529,7 @@ describe('secondLookCase: differential check of the real lists against an indepe
     for (const roles of [['core'], ['core', 'buffer']] as const) {
       it(`${f} roles=${roles.join('+')}: 400 boundary-heavy cases agree on status, fired ranks and needs`, () => {
         const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
-        const raw = rawRows(f);
+        const raw = keptRows(f);
         const thresholds = new Map<string, number[]>();
         for (const r of raw)
           for (const t of rawTerms(r.rule))
@@ -619,7 +641,7 @@ describe('loadRuleList: digest check against MANIFEST.json', () => {
       assert.equal(sha256(readFileSync(join(LISTS, n))), MANIFEST.sha256[n]);
   });
   it('loads an untouched copy under a different name with the right digest', () => {
-    assert.equal(loadRuleList(copy('same.csv'), good).rules.length, 65);
+    assert.equal(loadRuleList(copy('same.csv'), good).rules.length, 58);
   });
   it('refuses when the expected digest is wrong by one hex digit', () => {
     const bad = (good.startsWith('0') ? '1' : '0') + good.slice(1);
