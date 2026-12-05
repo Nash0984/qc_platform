@@ -25,6 +25,7 @@
     "test:predictive": "bash scripts/test_predictive_workflows.sh",
     "test:reviewer-ui": "bash scripts/browser_tests.sh test/second_look_ui.browser.ts test/reviewer_tasks_ui.browser.ts test/start_reviewer_ui.browser.ts",
     "test:manager-ui": "bash scripts/browser_tests.sh test/start_manager_ui.browser.ts",
+    "test:notifications-ui": "bash scripts/browser_tests.sh test/notifications_load_failure_ui.browser.ts",
     "test:director-ui": "bash scripts/browser_tests.sh test/start_director_ui.browser.ts",
     "test:policy-ui": "bash scripts/browser_tests.sh test/start_policy_ui.browser.ts test/policy_documents_ui.browser.ts",
     "test:manual-ui": "bash scripts/browser_tests.sh test/manual_ui.browser.ts",

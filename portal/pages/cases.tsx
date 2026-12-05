@@ -171,7 +171,11 @@ export default function Cases({go}: {go: (t: string) => void}) {
     if (has('case:assign'))
       api<{id: string; name: string}[]>('GET', '/api/coaching')
         .then(u => setPeople(Object.fromEntries(u.map(x => [x.id, x.name]))))
-        .catch(() => {});
+        .catch(() =>
+          toast.error(
+            'Staff names did not load, so the assign list is empty. Reload the page to try again.',
+          ),
+        );
   }, []);
   const list = useMemo(
     () =>

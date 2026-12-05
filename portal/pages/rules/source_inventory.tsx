@@ -20,7 +20,7 @@ import {
 } from '@/components/app/bits';
 import {Field} from '@/components/app/form';
 import {Input} from '@/components/ui/input';
-import {errText, saveFile, saveText} from '@/lib/api';
+import {agencyZone, errText, saveFile, saveText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {SourceInventoryAssets} from './source_inventory_assets';
 import {SourceInventoryCaptures} from './source_inventory_captures';
@@ -45,7 +45,10 @@ const number = (value: number | null | undefined) =>
   value === null || value === undefined ? 'Unknown' : value.toLocaleString();
 const dateTime = (value: string) => {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  // The agency's own calendar and clock, the same as the rest of the app, wherever the viewer sits.
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString('en-US', {timeZone: agencyZone()});
 };
 const effectivePeriod = (record: Inventory['captured']['records'][number]) =>
   `${record.effective.from ?? 'unknown'}..${record.effective.to ?? 'open'}`;
