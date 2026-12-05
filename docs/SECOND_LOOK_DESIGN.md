@@ -56,6 +56,17 @@ rules calculations using original certified figures. QC-verified financial
 outcomes are not permitted as feature inputs. Missing/nonfinite values
 remain unavailable, never zero-filled or labelled low risk.
 
+`PROTECTED_INPUTS` in `second_look_rules.ts` names the inputs no screen may
+read. It holds `elderly_disabled_i`, because 7 CFR 272.6(a) bars
+discrimination on age and disability in any aspect of program
+administration. The feature is still computed for display. A delivered rule
+that reads it is left out when the list loads, and `RuleList.withheld` holds
+the count (7, 16, 10 and 14 rules in the four shipped lists). The list file
+and its digest stay as delivered. Rule mining never receives the feature.
+The setting cannot be turned off, since it is a federal floor. `children_i`,
+`married` and `percent_abawd` stay as inputs and are watched through the
+fairness report. Counsel has not yet reviewed this reading.
+
 Household-size strata are one, two–three and four-plus members. A stratum
 without an applicable rule is unavailable. A definitely firing rule can
 still flag when other inputs are unavailable; otherwise incomplete

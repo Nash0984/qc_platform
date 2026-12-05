@@ -34,6 +34,7 @@ import {
   ruleResult,
   runningCodeSha256,
   SECOND_LOOK_DIR,
+  PROTECTED_INPUTS,
   type Condition,
   type Op,
 } from '../server/domain/second_look_rules.js';
@@ -74,15 +75,18 @@ const feats = (
   ) as FeatureSet;
 const v = (value: number) => ({ok: true as const, value});
 
-test('the four delivered lists load through the manifest with the upstream counts', () => {
-  const want: Record<string, number> = {
-    'blended_delivery_Delaware_2022_2024_budget05.csv': 65,
-    'blended_delivery_Delaware_2022_2024_budget10.csv': 153,
-    'national_delivery_Delaware_2022_2024_budget05.csv': 107,
-    'national_delivery_Delaware_2022_2024_budget10.csv': 214,
+test('the four delivered lists load through the manifest with the upstream counts less the rules that read a protected input (7 CFR 272.6(a))', () => {
+  const want: Record<string, [kept: number, withheld: number]> = {
+    'blended_delivery_Delaware_2022_2024_budget05.csv': [58, 7],
+    'blended_delivery_Delaware_2022_2024_budget10.csv': [137, 16],
+    'national_delivery_Delaware_2022_2024_budget05.csv': [97, 10],
+    'national_delivery_Delaware_2022_2024_budget10.csv': [200, 14],
   };
-  for (const [name, n] of Object.entries(want))
-    assert.equal(loadDeliveredList(DIR, name).rules.length, n, name);
+  for (const [name, [kept, withheld]] of Object.entries(want)) {
+    const list = loadDeliveredList(DIR, name);
+    assert.equal(list.rules.length, kept, name);
+    assert.equal(list.withheld, withheld, name);
+  }
 });
 
 /** A copy of the delivery folder whose manifest `codeSha256` is set to `code` (removed when undefined). */
@@ -112,7 +116,7 @@ test('the delivered manifest records the digest of the scoring code running now 
 
 test('a delivered list checked against other scoring code, or with no code digest, is refused at load, also after a cached load (GRD-08, GRD-09)', () => {
   const ok = deliveredCopy(runningCodeSha256());
-  assert.equal(loadDeliveredList(ok, BUDGET05).rules.length, 65);
+  assert.equal(loadDeliveredList(ok, BUDGET05).rules.length, 58);
   const mp = join(ok, 'MANIFEST.json');
   const m = JSON.parse(readFileSync(mp, 'utf8')) as Record<string, unknown>;
   writeFileSync(mp, JSON.stringify({...m, codeSha256: sha('other code')}));
@@ -133,6 +137,29 @@ test('a delivered list checked against other scoring code, or with no code diges
       /^RuleListError: the manifest of the delivered lists names no scoring code digest\. Check the delivered lists/,
       String(code),
     );
+});
+
+test('a rule that reads a protected input is left out when the list loads, so it never flags a case (7 CFR 272.6(a))', () => {
+  const text =
+    [
+      HEAD,
+      row(1, '1'),
+      row(2, '2-3'),
+      row(3, '4+'),
+      row(4, '2-3', `${PROTECTED_INPUTS[0]} >= 1 & children_i >= 1`),
+    ].join('\n') + '\n';
+  const list = load(text);
+  assert.equal(list.withheld, 1);
+  assert.deepEqual(
+    list.rules.map(r => r.rank),
+    [1, 2, 3],
+  );
+  const household = feats({
+    HH_size_n: v(2),
+    children_i: v(0),
+    [PROTECTED_INPUTS[0]]: v(1),
+  });
+  assert.deepEqual(secondLookCase(list, household), {status: 'not_flagged'});
 });
 
 test('a file not in the manifest, or named with a path, is refused', () => {

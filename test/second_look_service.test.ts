@@ -68,7 +68,7 @@ test('the real Delaware list preserves missing facts as missing when known figur
   const model = loadSecondLookModel(
     'blended_delivery_Delaware_2022_2024_budget05.csv',
   );
-  assert.equal(model.list.rules.length, 65);
+  assert.equal(model.list.rules.length, 58);
   assert.equal(model.budget, '05');
   assert.equal(model.version, 'giannella-v2.7.0');
   for (const c of cases) {
