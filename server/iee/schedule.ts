@@ -420,14 +420,17 @@ export class IeeScheduleService {
     let ran = 0,
       failed = 0;
     for (const s of rows) {
-      const sameDay =
-        s.last_attempt_on && toYmd(new Date(s.last_attempt_on)) === today;
-      if (sameDay && s.last_status !== 'failed') continue;
-      if (sameDay && s.attempts_today >= MAX_ATTEMPTS_PER_DAY) continue;
-      await this.db.query(
-        'UPDATE iee_schedules SET last_attempt_on=$2, attempts_today=$3 WHERE id=$1',
-        [s.id, today, sameDay ? s.attempts_today + 1 : 1],
+      // One statement decides and claims the attempt, so two servers or two timer ticks cannot both start the same load.
+      const claimed = await one<{id: string}>(
+        this.db,
+        `UPDATE iee_schedules SET last_attempt_on=$2,
+           attempts_today = CASE WHEN last_attempt_on = $2 THEN attempts_today + 1 ELSE 1 END
+         WHERE id=$1 AND (last_attempt_on IS DISTINCT FROM $2
+           OR (last_status = 'failed' AND attempts_today < $3))
+         RETURNING id`,
+        [s.id, today, MAX_ATTEMPTS_PER_DAY],
       );
+      if (!claimed) continue;
       const r = await this.execute(s, s.enabled_by, {
         id: `schedule:${s.label}`,
         roles: ['service'],

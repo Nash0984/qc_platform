@@ -16,7 +16,7 @@ import {workCase} from './case_work_fixture.js';
 import {startQaReview} from './qa_review_fixture.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {installEligibilityExample} from './case_eligibility_fixture.js';
-import {QaSamplingService} from '../server/domain/qa_sampling.js';
+import {QaSamplingService, pick} from '../server/domain/qa_sampling.js';
 import {QaReviewService} from '../server/domain/qa_reviews.js';
 import {q} from '../server/db/client.js';
 import type {Principal} from '../server/policy/permissions.js';
@@ -252,5 +252,15 @@ test('X-2.1: a case put in the QC sample after the upload, or sampled in another
   await assert.rejects(
     () => w.qa.loadPool(sup, {period: '2026-09', rows: rows('W1', 'QA8002')}),
     (e: {code?: string}) => e.code === 'in_qc_sample',
+  );
+});
+
+test('a draw gives the same cases for one seed whatever order the list arrives in', () => {
+  const cases = Array.from({length: 20}, (_, i) => ({ref: `case-${i}`}));
+  const reversed = [...cases].reverse();
+  const key = (c: {ref: string}) => c.ref;
+  assert.deepEqual(
+    pick(reversed, 5, 'seed-1', key),
+    pick(cases, 5, 'seed-1', key),
   );
 });

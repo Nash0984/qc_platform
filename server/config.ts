@@ -394,7 +394,11 @@ export const AgencyConfigSchema = z.object({
     returnedReopensAt: z
       .enum(['assignment', 'field_work', 'determination', 'file_assembly'])
       .optional(),
-    stateHolidays: z.array(z.string()).default([]),
+    stateHolidays: z
+      .array(
+        z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-07-04'),
+      )
+      .default([]),
     /** How many days before a case's due date screens start calling it due soon. */
     dueSoonDays: z.number().int().min(1).max(60).default(14),
     supervisoryReview: z.object({
