@@ -59,24 +59,52 @@ def _add(candidates, band, path, engine):
         candidates[key]["engines"].append(engine)
 
 
+BANDS = ("1", "2-3", "4+")
+
+
+def _check_excluded_share(group, limit):
+    """Fail when a stratum lost more than ``limit`` of its rows to partly missing inputs.
+
+    A stratum with no usable input at all is reported with zero eligible rows and mines nothing,
+    so it is not checked here.
+    """
+    total = group["eligible"] + group["excluded"]
+    if total and group["excluded"] / total > limit:
+        raise ValueError(
+            f"stratum {group['stratum']} excluded {group['excluded']} of {total} rows "
+            f"(limit {limit:.0%}); fill the missing inputs or shorten the feature list"
+        )
+
+
 def mine(request):
     """Return root-to-node predicates and aggregate training provenance only."""
-    if set(request) != {"features", "rows", "maxDepth", "minSupport"}:
+    if set(request) != {
+        "features",
+        "rows",
+        "maxDepth",
+        "minSupport",
+        "maxExcludedShare",
+    }:
         raise ValueError("unexpected candidate-mining input")
     names = request["features"]
     rows = request["rows"]
     depth, support = request["maxDepth"], request["minSupport"]
+    max_excluded = request["maxExcludedShare"]
     if (
         not names
         or len(set(names)) != len(names)
         or len(names) > 19
         or depth not in range(1, 5)
         or support < 2
+        or not 0 <= max_excluded <= 1
     ):
         raise ValueError("invalid candidate-mining configuration")
+    unknown = {r["stratum"] for r in rows} - set(BANDS)
+    if unknown:
+        raise ValueError(f"unknown stratum in training rows: {sorted(unknown)}")
     candidates = {}
     groups = []
-    for band in ("1", "2-3", "4+"):
+    for band in BANDS:
         selected = [r for r in rows if r["stratum"] == band]
         if not selected:
             continue
@@ -109,6 +137,7 @@ def mine(request):
                 "features": [names[i] for i in active],
             }
         )
+        _check_excluded_share(groups[-1], max_excluded)
         if len(y) < support * 2 or len(np.unique(y)) != 2:
             continue
         features = [names[i] for i in active]

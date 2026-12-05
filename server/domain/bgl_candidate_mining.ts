@@ -61,7 +61,7 @@ export type MiningResult = z.infer<typeof resultSchema>;
 let mining = false;
 export async function mineBglCandidates(
   cases: readonly LabelledCase[],
-  limits: {maxDepth: number; minSupport: number},
+  limits: {maxDepth: number; minSupport: number; maxExcludedShare: number},
 ): Promise<MiningResult> {
   if (mining)
     throw new DomainError(
@@ -71,9 +71,13 @@ export async function mineBglCandidates(
     );
   mining = true;
   try {
+    let unstratified = 0;
     const rows = cases.flatMap(c => {
       const hh = c.features.HH_size_n;
-      if (!hh.ok || !Number.isInteger(hh.value) || hh.value < 1) return [];
+      if (!hh.ok || !Number.isInteger(hh.value) || hh.value < 1) {
+        unstratified += 1;
+        return [];
+      }
       return [
         {
           stratum: hh.value === 1 ? '1' : hh.value <= 3 ? '2-3' : '4+',
@@ -92,6 +96,13 @@ export async function mineBglCandidates(
         },
       ];
     });
+    // Cases with no usable household size fit no stratum. A few are set aside; many stop the run.
+    if (cases.length && unstratified / cases.length > limits.maxExcludedShare)
+      throw new DomainError(
+        'too_many_cases_excluded',
+        `${unstratified} of ${cases.length} training cases have no usable household size, which is more than the ${Math.round(limits.maxExcludedShare * 100)} percent allowed. Fix the household size on those cases and run the analysis again.`,
+        400,
+      );
     const output = await new Promise<string>((resolve, reject) => {
       const child = execFile(
         'python3',
@@ -124,6 +135,7 @@ export async function mineBglCandidates(
           rows,
           maxDepth: limits.maxDepth,
           minSupport: limits.minSupport,
+          maxExcludedShare: limits.maxExcludedShare,
         }),
       );
     });
