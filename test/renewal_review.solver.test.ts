@@ -86,15 +86,17 @@ test('a check with no rule in force asks Z3 nothing and stays not verified', asy
 
 test('a check the rule steps answer without a fact Z3 needs is returned as not verified, and the other checks stay', async () => {
   const rules = new RuleSet(
-    JSON.parse(
-      readFileSync(
-        new URL(
-          '../portal/assets/federal-medicaid-chip-renewal-role-proposals.json',
-          import.meta.url,
+    (
+      JSON.parse(
+        readFileSync(
+          new URL(
+            '../portal/assets/federal-medicaid-chip-renewal-role-proposals.json',
+            import.meta.url,
+          ),
+          'utf8',
         ),
-        'utf8',
-      ),
-    ).rules as RuleRecord[],
+      ) as {rules: RuleRecord[]}
+    ).rules,
   );
   const member = {
     program: 'medicaid' as const,
