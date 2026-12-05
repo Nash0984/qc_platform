@@ -11,9 +11,19 @@
 #
 
 import json
-from datetime import date
 import subprocess
+import sys
+from datetime import date
 from pathlib import Path
+
+# Run with `python3 -I`, which leaves this folder off the import path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_platform_video_freshness import (  # noqa: E402
+    ROOT,
+    hash_files,
+    shown_files,
+    tracked_files,
+)
 
 OUTPUT = Path("generated-artifacts/platform-videos")
 RECORDINGS = Path("docs/platform-video-recordings.json")
@@ -213,13 +223,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def write_recordings(exports: list[dict]) -> None:
-    """Commit-able record of which commit each clip was recorded from, read by the freshness check."""
+    """Commit-able record of the commit, day and file hashes each clip was recorded from, read by the freshness check."""
     record = json.loads(RECORDINGS.read_text())
+    sources = json.loads(
+        (ROOT / "scripts" / "platform_video_sources.json").read_text()
+    )
+    tracked = tracked_files()
     for export in exports:
         if export.get("recordedFrom"):
             record["clips"][export["id"]] = {
                 "recordedFrom": export["recordedFrom"],
                 "recordedOn": date.today().isoformat(),
+                "files": hash_files(
+                    ROOT, shown_files(export["id"], tracked, sources)
+                ),
             }
     RECORDINGS.write_text(json.dumps(record, indent=2) + "\n")
 
