@@ -1,0 +1,13 @@
+# Keeps the research captures (132 MB), local data, secrets and installed packages out of any container build.
+.git
+.venv
+node_modules
+portal/node_modules
+research
+generated-artifacts
+coverage
+data
+qcp-secrets.env
+.env
+.env.*
+!.env.example

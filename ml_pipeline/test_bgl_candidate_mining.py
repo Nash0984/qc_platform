@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import bgl_candidate_mining
 from bgl_candidate_mining import _rf_paths, _xgb_paths, mine
 
 
@@ -55,6 +56,15 @@ def test_ensembles_mine_training_only_and_return_no_rows_or_fitted_models():
     result = mine(request)
     assert result["parameters"]["treesPerEngine"] == 1000
     assert result["parameters"]["seed"] == 117
+    # The report reads the same constants the fits use, so a changed setting cannot be fitted with one value and reported as another.
+    reported = result["parameters"]
+    assert reported["seed"] == bgl_candidate_mining.SEED
+    assert reported["treesPerEngine"] == bgl_candidate_mining.TREES_PER_ENGINE
+    assert reported["xgbEta"] == bgl_candidate_mining.XGB_ETA
+    assert reported["xgbSubsample"] == bgl_candidate_mining.XGB_SUBSAMPLE
+    assert (
+        reported["rfMaxFeaturesCap"] == bgl_candidate_mining.RF_MAX_FEATURES_CAP
+    )
     assert result["groups"][0]["eligible"] == 240
     assert result["groups"][0]["excluded"] == 0
     assert result["candidates"]
