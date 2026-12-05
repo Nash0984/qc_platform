@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Verifies secret scanning covers repository source without reading Git-ignored local state.
+ * @file Verifies secret scanning covers repository source (Python, CSV, nested dotfiles, GitHub, Google and web token shapes, files over the size limit) without reading Git-ignored local state.
  * @module scan_secrets.test
  * @remarks Uses disposable Git repositories and generated test-only token text.
  * Data handled: temporary test strings only; no real credentials or user data.
@@ -10,7 +10,13 @@
  */
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {mkdtempSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -87,6 +93,68 @@ test('secret scan skips the captured fixture folder and still flags the same tex
       /src\/other\.ts:1\s+connection string with password/,
     );
     assert.doesNotMatch(flagged.stderr, /captured\.txt/);
+  } finally {
+    rmSync(root, {recursive: true, force: true});
+  }
+});
+
+test('secret scan reads Python, CSV and nested dotfiles and knows GitHub, Google and web token shapes', () => {
+  const root = mkdtempSync(join(tmpdir(), 'qc-secret-scan-'));
+  try {
+    execFileSync('git', ['-C', root, 'init', '--quiet']);
+    mkdirSync(join(root, 'tools/deep'), {recursive: true});
+    const github = ['github', 'pat', 'Z'.repeat(24)].join('_');
+    const google = ['AIza', 'Z'.repeat(35)].join('');
+    const web = [
+      'eyJ' + 'a'.repeat(12),
+      'eyJ' + 'b'.repeat(12),
+      'c'.repeat(12),
+    ].join('.');
+    writeFileSync(join(root, 'tools/job.py'), `value = "${github}"\n`);
+    writeFileSync(join(root, 'tools/table.csv'), `id,value\n1,${google}\n`);
+    writeFileSync(join(root, 'tools/deep/.env.local'), `TOKEN=${web}\n`);
+    writeFileSync(
+      join(root, 'tools/deep/.npmrc'),
+      `//registry.npmjs.org/:_authToken="${['npm', 'Z'.repeat(36)].join('_')}"\n`,
+    );
+    execFileSync('git', ['-C', root, 'add', '-A']);
+    const result = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', script, root],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /tools\/job\.py:1\s+GitHub fine-grained token/);
+    assert.match(result.stderr, /tools\/table\.csv:2\s+Google API key/);
+    assert.match(result.stderr, /tools\/deep\/\.env\.local:1\s+JSON web token/);
+    assert.match(result.stderr, /tools\/deep\/\.npmrc:1\s+npm access token/);
+    for (const value of [github, google, web])
+      assert.equal(result.stderr.includes(value), false);
+  } finally {
+    rmSync(root, {recursive: true, force: true});
+  }
+});
+
+test('secret scan reports a text file that is too large to scan instead of skipping it', () => {
+  const root = mkdtempSync(join(tmpdir(), 'qc-secret-scan-'));
+  try {
+    execFileSync('git', ['-C', root, 'init', '--quiet']);
+    writeFileSync(join(root, 'big.json'), '');
+    truncateSync(join(root, 'big.json'), 64 * 1024 * 1024 + 1);
+    execFileSync('git', ['-C', root, 'add', '-A']);
+    const result = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', script, root],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /big\.json:0\s+file too large to scan/);
   } finally {
     rmSync(root, {recursive: true, force: true});
   }
