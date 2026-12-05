@@ -9,6 +9,7 @@
  * Data handled: public policy text, staff notes and, when a person comes from a case, that case's id. Questions go to policy chat, which removes Social Security numbers before storing. Nothing is kept in the browser.
  * Access: case:read:assigned, config:read or param:propose to read, ask and flag; param:propose to set up profiles and load editions; the HG-7 director step to decide a flag. Enforced by App and the server.
  */
+import {safely} from '@/lib/safely';
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, roleName, canOpen} from '@/lib/api';
@@ -760,10 +761,10 @@ function Book({
                 <Section
                   key={p.id}
                   p={p}
-                  reload={reload}
+                  reload={safely(reload)}
                   caseId={caseId}
                   onAsk={() => onAsk(p)}
-                  onCopyLink={() => copySectionLink(p.section)}
+                  onCopyLink={safely(() => copySectionLink(p.section))}
                   fontScale={fontScale}
                   wideText={wideText}
                 />
@@ -1044,7 +1045,11 @@ function Links({p, reload}: {p: ManualPage; reload: () => void}) {
                 )}{' '}
                 <Chip>{l.kind === 'screen' ? 'Screen' : 'Test'}</Chip>
                 {can && (
-                  <Button variant="link" size="sm" onClick={() => del(l.id)}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={safely(() => del(l.id))}
+                  >
                     Remove<span className="sr-only"> link {l.label}</span>
                   </Button>
                 )}
@@ -1064,7 +1069,7 @@ function Links({p, reload}: {p: ManualPage; reload: () => void}) {
             Link a test or screen
           </Button>
           {open && (
-            <Form className="mt-2" onSubmit={add}>
+            <Form className="mt-2" onSubmit={safely(add)}>
               <PickField
                 label="What are you linking?"
                 value={kind}
@@ -1125,7 +1130,7 @@ function FlagBox({
     }
   };
   return (
-    <Form className="mt-3" onSubmit={send}>
+    <Form className="mt-3" onSubmit={safely(send)}>
       <AreaField
         label="What is unclear or wrong?"
         hint={c ? 'This note will name the case you came from.' : undefined}
@@ -1194,7 +1199,7 @@ function Flags() {
               <Button
                 size="sm"
                 disabled={note.trim().length < 5}
-                onClick={() => decide(f.id, true)}
+                onClick={safely(() => decide(f.id, true))}
               >
                 Accept
               </Button>
@@ -1202,7 +1207,7 @@ function Flags() {
                 size="sm"
                 variant="outline"
                 disabled={note.trim().length < 5}
-                onClick={() => decide(f.id, false)}
+                onClick={safely(() => decide(f.id, false))}
               >
                 Dismiss
               </Button>

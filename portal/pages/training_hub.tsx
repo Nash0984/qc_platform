@@ -8,6 +8,7 @@
  * Data handled: The user's own assignments and quiz answers; the team view lists reviewer names with progress counts.
  * Access: Any signed-in user for their own training; My team and Errors and training need training:manage; Add or check lessons needs training:author or training:verify; Error patterns needs ca:read.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, todayYmd} from '@/lib/api';
@@ -460,12 +461,12 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
             </Banner>
           </div>
         ) : (
-          <Button disabled={busy || answered < total} onClick={submit}>
+          <Button disabled={busy || answered < total} onClick={safely(submit)}>
             Check my answers ({answered} of {total} answered)
           </Button>
         )
       ) : (
-        <Button onClick={read}>I have read this</Button>
+        <Button onClick={safely(read)}>I have read this</Button>
       )}
     </>
   );
@@ -769,7 +770,7 @@ function Author() {
         hint="Paste a lesson file in JSON format. It is saved as a draft. Nobody sees it until a second person checks every lesson and it is published."
         className="mb-4"
       >
-        <Form onSubmit={add}>
+        <Form onSubmit={safely(add)}>
           <AreaField
             label="Lesson file (JSON)"
             rows={8}
@@ -792,7 +793,7 @@ function Author() {
         ) : (
           <ul className="divide-y">
             {drafts.map(m => (
-              <Draft key={m.id} m={m} onDone={list.reload} />
+              <Draft key={m.id} m={m} onDone={safely(list.reload)} />
             ))}
           </ul>
         )}
@@ -845,7 +846,7 @@ function Draft({m, onDone}: {m: ModuleRow; onDone: () => void}) {
                 variant="outline"
                 size="sm"
                 disabled={note.trim().length < 3}
-                onClick={() => verify(l.id)}
+                onClick={safely(() => verify(l.id))}
               >
                 Mark as checked
               </Button>
@@ -856,7 +857,7 @@ function Draft({m, onDone}: {m: ModuleRow; onDone: () => void}) {
         </div>
       ))}
       {has('training:manage') && (
-        <Button className="mt-3" onClick={publish}>
+        <Button className="mt-3" onClick={safely(publish)}>
           Publish
         </Button>
       )}

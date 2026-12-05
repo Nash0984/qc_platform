@@ -8,6 +8,7 @@
  * Data handled: Free-text emergency and approval reasons and the emergency account password. The password is typed, sent to the server and never kept in the browser.
  * Access: Open the page with breakglass:request, breakglass:approve or audit:read. Request needs breakglass:request, approve needs breakglass:approve with a reason and step-up, setup needs user:admin with step-up.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, roleName, S} from '@/lib/api';
@@ -301,7 +302,7 @@ export default function BreakGlass() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => close(r.id)}
+                        onClick={safely(() => close(r.id))}
                       >
                         Switch off now
                       </Button>

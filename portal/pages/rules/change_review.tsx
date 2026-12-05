@@ -9,6 +9,7 @@
  * Data handled: Names of the proposer and decider and the rule text under review.
  * Access: Opening the list needs config:read or param:propose; the server decides whether this person may approve or reject, including the configured solo-owner exception and step-up.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, fmtD} from '@/lib/api';
@@ -382,7 +383,7 @@ export function ChangeReview({
                       <div className="flex flex-wrap gap-2">
                         <Button
                           disabled={busy || c.stale || c.problems.length > 0}
-                          onClick={() => decide(true)}
+                          onClick={safely(() => decide(true))}
                         >
                           Approve and apply
                         </Button>
@@ -414,12 +415,12 @@ export function ChangeReview({
                       variant="ghost"
                       size="sm"
                       disabled={busy}
-                      onClick={() =>
+                      onClick={safely(() =>
                         act(
                           () => api('POST', `/api/rule-changes/${id}/withdraw`),
                           'Withdrawn.',
-                        )
-                      }
+                        ),
+                      )}
                     >
                       Withdraw this proposal
                     </Button>

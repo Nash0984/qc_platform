@@ -9,6 +9,7 @@
  * Data handled: review numbers, offices, reviewer and auditor names, scores and result text; nothing is kept in the browser.
  * Access: sample:manage for the full page; audit:work:assigned for an auditor's own list. The server enforces both.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtM, errText, todayYmd} from '@/lib/api';
@@ -198,7 +199,9 @@ function Audits({lead}: {lead: boolean}) {
           value={period}
           onChange={v => v && setPeriod(v)}
         />
-        {lead && <Button onClick={draw}>Draw audits for {fmtM(period)}</Button>}
+        {lead && (
+          <Button onClick={safely(draw)}>Draw audits for {fmtM(period)}</Button>
+        )}
       </div>
       {!rows.data?.length ? (
         <Empty>
@@ -234,7 +237,7 @@ function Audits({lead}: {lead: boolean}) {
                         <PickField
                           label="Name an auditor"
                           value=""
-                          onChange={v => assign(a.id, v)}
+                          onChange={safely(v => assign(a.id, v))}
                           options={(auditors.data ?? []).map(u => ({
                             value: u.id,
                             label: u.name,
@@ -321,7 +324,7 @@ function Shares() {
             value={v[r.auditorType] ?? String(r.percent)}
             onChange={e => setV({...v, [r.auditorType]: e.target.value})}
           />
-          <Button onClick={() => save(r.auditorType)}>Save</Button>
+          <Button onClick={safely(() => save(r.auditorType))}>Save</Button>
         </div>
       ))}
     </div>

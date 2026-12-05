@@ -9,6 +9,7 @@
  * Data handled: the notice text and its date for the signed-in person only; nothing about other people.
  * Access: any signed-in person, for their own notices; the server only returns and only marks the person's own.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {api, S, fmtD} from '@/lib/api';
 import {Button} from '@/components/ui/button';
@@ -41,7 +42,11 @@ export function AccountNotices() {
                 ({fmtD(n.createdAt)})
               </span>
             </p>
-            <Button variant="outline" size="sm" onClick={() => done(n.id)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={safely(() => done(n.id))}
+            >
               Got it
             </Button>
           </div>

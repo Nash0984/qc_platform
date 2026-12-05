@@ -9,6 +9,7 @@
  * Data handled: income labels and amounts, verification method and date, document titles, flag reasons and decisions; nothing is kept in the browser.
  * Access: anyone who can open the case sees it; the buttons that record something need doc:verify. The server enforces both.
  */
+import {safely} from '@/lib/safely';
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {
@@ -417,7 +418,7 @@ function Income({id, docs}: {id: string; docs: CaseDocument[]}) {
               <Button type="submit" aria-disabled={addChk.busy}>
                 Add the income line
               </Button>
-              <Button type="button" variant="outline" onClick={imp}>
+              <Button type="button" variant="outline" onClick={safely(imp)}>
                 Read income from the extract
               </Button>
             </div>
@@ -479,7 +480,7 @@ function Flags({id, docs}: {id: string; docs: CaseDocument[]}) {
               key={d.id}
               size="sm"
               variant="outline"
-              onClick={() => run(d.id)}
+              onClick={safely(() => run(d.id))}
             >
               Check: {d.title}
             </Button>
@@ -531,7 +532,7 @@ function Flags({id, docs}: {id: string; docs: CaseDocument[]}) {
                           <Button
                             size="sm"
                             aria-label={`Confirm the flag on ${f.title}`}
-                            onClick={() => decide(f.id, 'confirmed')}
+                            onClick={safely(() => decide(f.id, 'confirmed'))}
                           >
                             Confirm the flag
                           </Button>
@@ -539,11 +540,11 @@ function Flags({id, docs}: {id: string; docs: CaseDocument[]}) {
                             size="sm"
                             variant="outline"
                             aria-label={`Dismiss the flag on ${f.title}`}
-                            onClick={() =>
+                            onClick={safely(() =>
                               (note[f.id] ?? '').trim()
                                 ? decide(f.id, 'dismissed')
-                                : setMiss({...miss, [f.id]: true})
-                            }
+                                : setMiss({...miss, [f.id]: true}),
+                            )}
                           >
                             Dismiss the flag
                           </Button>
