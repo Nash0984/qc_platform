@@ -13,6 +13,8 @@ import type {Audit} from './chain.js';
 import {checkOutbound} from '../outbound.js';
 
 /** Audit actions that are security events: sign-in, accounts, privileged role requests (role_grant.*), the break-glass account (breakglass.*), settings, the audit log, sessions, rules, consent and the call center. */
+/** The default time one send to the collector may take. */
+const SEND_TIMEOUT_MS = 10_000;
 const SECURITY =
   /^(auth\.|user\.|role_grant\.|breakglass\.|config\.|audit\.|session\.|rule\.|notify\.consent|call\.)/;
 
@@ -47,6 +49,8 @@ export function startSecurityExport(
     url: string;
     token?: string;
     intervalMs?: number;
+    /** How long one send may take before it is cancelled and kept for the next try. The default is 10 seconds. */
+    timeoutMs?: number;
     maxBuffer?: number;
     fetchFn?: typeof fetch;
     /** X-21.1: the deployment's outboundHosts; the collector must be on it. */
@@ -98,7 +102,10 @@ export function startSecurityExport(
     });
   });
   const f = opts.fetchFn ?? fetch;
+  // One send at a time, so a slow collector cannot stack requests and events keep their order.
+  let sending = false;
   const flush = async () => {
+    if (sending) return;
     if (counters.dropped > reportedDropped) {
       const n = counters.dropped - reportedDropped;
       reportedDropped = counters.dropped;
@@ -109,6 +116,7 @@ export function startSecurityExport(
     }
     if (!buf.length) return;
     const batch = buf.splice(0, 200);
+    sending = true;
     try {
       checkOutbound(opts.url, opts.outboundHosts);
       const res = await f(opts.url, {
@@ -118,6 +126,7 @@ export function startSecurityExport(
           ...(opts.token ? {authorization: `Bearer ${opts.token}`} : {}),
         },
         body: batch.map(e => JSON.stringify(e)).join('\n'),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? SEND_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`collector answered ${res.status}`);
     } catch (e) {
@@ -127,6 +136,8 @@ export function startSecurityExport(
       counters.lastError = message;
       counters.lastErrorAt = new Date().toISOString();
       report('flush_failed', message);
+    } finally {
+      sending = false;
     }
   };
   const t = setInterval(() => {

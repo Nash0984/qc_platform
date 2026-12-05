@@ -664,7 +664,12 @@ test('security events, including privileged role requests and break-glass use, g
   await new Promise(r => setTimeout(r, 120));
   assert.equal(seen.length, 0, 'collector down: nothing delivered yet');
   up = true;
-  await new Promise(r => setTimeout(r, 120));
+  // Wait for the retry to deliver all three events instead of sleeping a fixed time, which fails on a busy machine.
+  const deadline = Date.now() + 5000;
+  while (!seen.join('\n').includes('"breakglass.enable"')) {
+    assert.ok(Date.now() < deadline, 'the collector received the events');
+    await new Promise(r => setTimeout(r, 10));
+  }
   stop();
   const all = seen.join('\n');
   assert.match(all, /auth\.login/);

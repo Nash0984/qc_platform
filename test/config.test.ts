@@ -50,6 +50,22 @@ test('Delaware starts from its own files: its identity, the shared roles, and no
   );
   assert.notEqual(de.brand.agency, demo.brand.agency);
 });
+test('a State holiday that is not a calendar date is refused when the settings load, not when a deadline is counted', () => {
+  const base = loadStateConfig('demo');
+  assert.ok(
+    AgencyConfigSchema.safeParse({
+      ...base,
+      workflow: {...base.workflow, stateHolidays: ['2026-07-04']},
+    }).success,
+  );
+  const bad = AgencyConfigSchema.safeParse({
+    ...base,
+    workflow: {...base.workflow, stateHolidays: ['July 4']},
+  });
+  assert.ok(!bad.success);
+  assert.match(JSON.stringify(bad.error.issues), /Use a date like 2026-07-04/);
+});
+
 test('merging: objects change one value, arrays are replaced whole; a loop, a missing folder or both brand modes are refused', () => {
   assert.deepEqual(
     mergeConfig({a: {x: 1, y: 2}, l: [1, 2]}, {a: {y: 3}, l: [9]}),

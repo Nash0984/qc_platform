@@ -62,6 +62,10 @@ export function toInputs(c: CanonicalCase): Converted<Inputs> {
     homeless: g(c.homeless),
   };
   if (c.homelessActual.ok) inputs.homelessActual = c.homelessActual.value;
+  // An initial month is prorated from the day the household applied (7 CFR 273.10(a)(1)(ii)). The extract has no such day, so calc() would return the full month.
+  // Say the figure is unavailable instead of recomputing a wrong one.
+  if (c.initialMonth.ok && c.initialMonth.value)
+    return {ok: false, needs: ['applicationDay']};
   if (c.initialMonth.ok) inputs.initial = c.initialMonth.value;
   if (c.utilityFacts.ok) inputs.uf = c.utilityFacts.value;
   return {ok: true, value: inputs};

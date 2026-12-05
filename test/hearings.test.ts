@@ -177,6 +177,28 @@ test('hearings: a configured agency uses 10 days to carry out a decision and all
   assert.equal(r.json.maxContinuances, DEFAULT_CONTINUANCES);
 });
 
+test('hearings: notice settings below the federal floors are refused', async () => {
+  const env = await apiEnv();
+  const supervisor = await createTestActor(env, {
+    email: 'hearing.floor@example.test',
+    name: 'Test hearing floor supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const sup = await supervisor.signIn();
+  // 7 CFR 273.15(g): 90 days to ask for a hearing. 7 CFR 273.13(a)(1): 10 days of notice.
+  for (const below of [
+    {appealWindowDays: 89},
+    {advanceNoticeDays: 9},
+  ] as const) {
+    const refused = await env.call(sup, 'PUT', '/api/notice-settings', {
+      ...NOTICE_SETTINGS,
+      ...below,
+    });
+    assert.equal(refused.status, 400, JSON.stringify(below));
+    assert.match(JSON.stringify(refused.json), /Enter (90|10) or more/);
+  }
+});
+
 test('hearings: approving a reversed or remanded decision sets the due date 10 days later; an upheld decision sets none', async () => {
   const {env, p} = await hearingWorld();
   assert.equal(
