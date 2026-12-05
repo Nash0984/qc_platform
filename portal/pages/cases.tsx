@@ -8,6 +8,7 @@
  * Data handled: Household head name, review number and office. Search text stays in memory; stage, office and view are restored from the browser-history entry.
  * Access: case:read:assigned, case:read:unit or case:read:all to see cases; assigning a reviewer needs case:assign.
  */
+import {safely} from '@/lib/safely';
 import type React from 'react';
 import {ReassignDialog} from '@/pages/case_extras';
 import {useEffect, useMemo, useState} from 'react';
@@ -419,7 +420,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
           caseNo={re.c.reviewNo}
           toName={people[re.v] ?? 'reviewer'}
           onCancel={() => setRe(null)}
-          onSubmit={r => assignTo(re.c, re.v, r)}
+          onSubmit={safely(r => assignTo(re.c, re.v, r))}
         />
       )}
     </>

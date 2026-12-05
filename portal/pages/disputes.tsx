@@ -10,6 +10,7 @@
  * Data handled: Review numbers, office, dates and free-text findings and reasons; no household identifiers.
  * Access: dispute:respond or dispute:decide to open the page. Starting and recording the clock follows the server; requesting arbitration, closing and recording the decision need dispute:decide with step-up.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {api, has, fmtD, marks, cite, type Case} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
@@ -192,7 +193,7 @@ function Detail({
                 id={`pk-${i}`}
                 checked={!!d.packet[String(i)]}
                 disabled={d.status !== 'Informal resolution'}
-                onCheckedChange={v =>
+                onCheckedChange={safely(v =>
                   run(
                     () =>
                       api('PUT', `/api/disputes/${id}/packet`, {
@@ -200,8 +201,8 @@ function Detail({
                         [String(i)]: !!v,
                       }),
                     'Saved',
-                  )
-                }
+                  ),
+                )}
               />
               <Label htmlFor={`pk-${i}`} className="font-normal leading-snug">
                 {t}
@@ -233,7 +234,7 @@ function Detail({
             <Button
               className="mt-3"
               variant="outline"
-              onClick={() =>
+              onClick={safely(() =>
                 run(
                   () =>
                     api('POST', `/api/disputes/${id}/revised-letter`, {
@@ -241,8 +242,8 @@ function Detail({
                       finding: f.finding,
                     }),
                   'New period started',
-                )
-              }
+                ),
+              )}
             >
               Record revised letter
             </Button>
@@ -297,7 +298,7 @@ function Detail({
               />
               <Button
                 className="mt-3"
-                onClick={() =>
+                onClick={safely(() =>
                   run(
                     () =>
                       stepUp(() =>
@@ -309,8 +310,8 @@ function Detail({
                         }),
                       ),
                     'Arbitration request recorded',
-                  )
-                }
+                  ),
+                )}
               >
                 Record arbitration request
               </Button>
@@ -326,7 +327,7 @@ function Detail({
               <Button
                 className="mt-3"
                 variant="outline"
-                onClick={() =>
+                onClick={safely(() =>
                   run(
                     () =>
                       stepUp(() =>
@@ -335,8 +336,8 @@ function Detail({
                         }),
                       ),
                     'Closed',
-                  )
-                }
+                  ),
+                )}
               >
                 Close without arbitration
               </Button>
@@ -385,7 +386,7 @@ function Detail({
               />
               <Button
                 disabled={!f.decision || !f.decisionDate}
-                onClick={() =>
+                onClick={safely(() =>
                   run(
                     () =>
                       stepUp(() =>
@@ -396,8 +397,8 @@ function Detail({
                         }),
                       ),
                     'Decision recorded',
-                  )
-                }
+                  ),
+                )}
               >
                 Record decision
               </Button>
@@ -599,7 +600,11 @@ export default function Disputes() {
             </DialogDescription>
           </DialogHeader>
           {open && (
-            <Detail id={open} close={() => setOpen(null)} reload={reload} />
+            <Detail
+              id={open}
+              close={() => setOpen(null)}
+              reload={safely(reload)}
+            />
           )}
         </DialogContent>
       </Dialog>

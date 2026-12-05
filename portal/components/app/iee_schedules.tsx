@@ -9,6 +9,7 @@
  * Data handled: schedule names, jurisdiction, where the two files are (a file name in the deployment's folder or an https address), run time, and the last result; no extract content and no passwords.
  * Access: anyone with iee:read sees the list; setting one up needs iee:configure; turning one on and running one now need iee:load, and the person who set it up cannot turn it on. The server enforces all of it.
  */
+import {safely} from '@/lib/safely';
 import {toast} from 'sonner';
 import {useState} from 'react';
 import {api, has, fmtD, errText} from '@/lib/api';
@@ -150,7 +151,7 @@ export function IeeSchedules({states}: {states: string[]}) {
                   <Button
                     size="sm"
                     aria-label={`Turn on ${s.label}`}
-                    onClick={() => turn(s, true)}
+                    onClick={safely(() => turn(s, true))}
                   >
                     Turn on
                   </Button>
@@ -160,7 +161,7 @@ export function IeeSchedules({states}: {states: string[]}) {
                     size="sm"
                     variant="outline"
                     aria-label={`Turn off ${s.label}`}
-                    onClick={() => turn(s, false)}
+                    onClick={safely(() => turn(s, false))}
                   >
                     Turn off
                   </Button>
@@ -170,7 +171,7 @@ export function IeeSchedules({states}: {states: string[]}) {
                     size="sm"
                     variant="outline"
                     aria-label={`Run ${s.label} now`}
-                    onClick={() => run(s)}
+                    onClick={safely(() => run(s))}
                   >
                     Run now
                   </Button>

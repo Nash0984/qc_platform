@@ -329,6 +329,7 @@ export const AgencyConfigSchema = z.object({
     .object({
       intervalSeconds: z
         .object({
+          auditCheckpoint: z.number().int().min(60).max(86400).default(3600),
           breakGlassExpiry: z.number().int().min(10).max(300).default(60),
           accessChanges: z.number().int().min(10).max(300).default(60),
           accountWatch: z.number().int().min(10).max(3600).default(300),
@@ -352,6 +353,7 @@ export const AgencyConfigSchema = z.object({
           householdReminders: z.number().int().min(60).max(86400).default(3600),
         })
         .default({
+          auditCheckpoint: 3600,
           breakGlassExpiry: 60,
           accessChanges: 60,
           accountWatch: 300,
@@ -369,6 +371,7 @@ export const AgencyConfigSchema = z.object({
     })
     .default({
       intervalSeconds: {
+        auditCheckpoint: 3600,
         breakGlassExpiry: 60,
         accessChanges: 60,
         accountWatch: 300,

@@ -230,6 +230,7 @@ export const ProposedRuleSchema = z
       .string()
       .regex(/^[a-z][a-z0-9_.]{2,100}$/)
       .optional(),
+    limit: z.enum(['min', 'max']).optional(),
     /** Set by the server on approval. Accepted so a record copied from the rules screen can be sent back, then ignored. */
     changedBy: z.unknown().optional(),
     changedAt: z.unknown().optional(),

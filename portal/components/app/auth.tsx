@@ -9,6 +9,7 @@
  * Data handled: Collects email, password, a new password typed twice and a 6-digit code, and shows the authenticator QR code and secret once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
  * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
  */
+import {safely} from '@/lib/safely';
 import {useEffect, useEffectEvent, useState, type ReactNode} from 'react';
 import {
   api,
@@ -437,12 +438,12 @@ export function Auth({onDone}: {onDone: () => void}) {
       variant={keyOnly ? 'default' : 'outline'}
       className="mt-2 w-full"
       aria-disabled={busy}
-      onClick={() =>
+      onClick={safely(() =>
         wrap(async () => {
           await passkeyRegister('Passkey');
           onDone();
-        })
-      }
+        }),
+      )}
     >
       <KeyRound className="mr-2 h-4 w-4" />
       {keyOnly
@@ -530,12 +531,12 @@ export function Auth({onDone}: {onDone: () => void}) {
         <Button
           className="mt-2 w-full"
           aria-disabled={busy}
-          onClick={() =>
+          onClick={safely(() =>
             wrap(async () => {
               await passkeyAuth('login');
               onDone();
-            })
-          }
+            }),
+          )}
         >
           <KeyRound className="mr-2 h-4 w-4" />
           Use a passkey or security key
@@ -543,7 +544,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         <Button
           variant="link"
           className="mt-2"
-          onClick={() => signOut().finally(() => setStage('signin'))}
+          onClick={safely(() => signOut().finally(() => setStage('signin')))}
         >
           Sign out and go back
         </Button>
@@ -576,12 +577,12 @@ export function Auth({onDone}: {onDone: () => void}) {
         variant="outline"
         className="mt-2 w-full"
         aria-disabled={busy}
-        onClick={() =>
+        onClick={safely(() =>
           wrap(async () => {
             await passkeyAuth('login');
             onDone();
-          })
-        }
+          }),
+        )}
       >
         <KeyRound className="mr-2 h-4 w-4" />
         Use a security key or passkey
@@ -592,12 +593,12 @@ export function Auth({onDone}: {onDone: () => void}) {
       <div className="mt-2 flex flex-wrap gap-x-6">
         <Button
           variant="link"
-          onClick={() =>
+          onClick={safely(() =>
             signOut().finally(() => {
               setCode('');
               setStage('signin');
-            })
-          }
+            }),
+          )}
         >
           Back to sign in
         </Button>

@@ -185,3 +185,26 @@ test('a callback that throws does not stop the write or hide the count', async (
   assert.equal(a.listenerFailures, 1);
   assert.equal((await a.verify()).ok, true);
 });
+
+test('head returns the newest entry number and hash, and nothing for an empty log', async () => {
+  const db = await openTestDb();
+  const a = new Audit(db, 'head-test');
+  assert.equal(await a.head(), null);
+  await a.append({action: 'probe', outcome: 'success', detail: {n: 1}});
+  await a.append({action: 'probe', outcome: 'success', detail: {n: 2}});
+  const last = await q<{seq: string; hash: string}>(
+    db,
+    "SELECT seq, hash FROM audit_log WHERE agency_id='head-test' ORDER BY seq DESC LIMIT 1",
+  );
+  assert.deepEqual(await a.head(), {
+    seq: Number(last[0].seq),
+    hash: last[0].hash,
+  });
+  // Another State's entries never show as this chain's head.
+  await new Audit(db, 'other-head-test').append({
+    action: 'probe',
+    outcome: 'success',
+    detail: {},
+  });
+  assert.equal((await a.head())?.hash, last[0].hash);
+});

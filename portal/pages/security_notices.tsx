@@ -9,6 +9,7 @@
  * Data handled: staff names and what happened to their accounts, and the roles on privileged role requests with the reason typed for a decision; no case data.
  * Access: open with access:notices (security manager, security auditor). With ops:read the page also reads System health to say when the automatic account checks are off. "Mark as looked at" needs access:review. Nobody sees notices about their own account here. The role requests show for the required role of gate HG-14 and the software owner; owner decisions require enabled solo approval and are distinctly audited by the server.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {S, api, has, agencyZone, roleName, roleWords} from '@/lib/api';
@@ -380,7 +381,7 @@ export default function SecurityNotices() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => done(n.id)}
+                        onClick={safely(() => done(n.id))}
                         aria-label={`Mark as looked at: ${n.message}`}
                       >
                         Mark as looked at

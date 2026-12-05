@@ -8,6 +8,7 @@
  * Data handled: Case ids, review numbers, notice and hearing dates, officer names, decision text and the held benefit amount. All go to the server; nothing is kept in the browser.
  * Access: hearing:manage or hearing:decide to open the page; hearing:decide to write or approve decisions; hearing:configure to change day counts. Enforced by App and the server.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, dollarsToCents, has, fmtD, money, todayYmd} from '@/lib/api';
@@ -149,7 +150,7 @@ function List({toNotices}: {toNotices: () => void}) {
   ) : (
     <div className="space-y-4">
       {data.map(h => (
-        <Row key={h.id} h={h} reload={reload} />
+        <Row key={h.id} h={h} reload={safely(reload)} />
       ))}
     </div>
   );
@@ -272,9 +273,11 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
           <Button
             size="sm"
             variant="outline"
-            onClick={act(
-              () => api('POST', `/api/hearings/${h.id}/compliance`, {}),
-              'Marked as carried out',
+            onClick={safely(
+              act(
+                () => api('POST', `/api/hearings/${h.id}/compliance`, {}),
+                'Marked as carried out',
+              ),
             )}
           >
             Mark the order as carried out
@@ -435,13 +438,15 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
           <Form
             key={k.id}
             className="mt-2 rounded border p-2"
-            onSubmit={act(
-              () =>
-                api('POST', `/api/hearing-continuances/${k.id}/decide`, {
-                  grant: true,
-                  newDate: f.newDate,
-                }),
-              'Moved',
+            onSubmit={safely(
+              act(
+                () =>
+                  api('POST', `/api/hearing-continuances/${k.id}/decide`, {
+                    grant: true,
+                    newDate: f.newDate,
+                  }),
+                'Moved',
+              ),
             )}
           >
             <p>Later date asked for: {k.reason}</p>
@@ -459,12 +464,14 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={act(
-                  () =>
-                    api('POST', `/api/hearing-continuances/${k.id}/decide`, {
-                      grant: false,
-                    }),
-                  'Refused',
+                onClick={safely(
+                  act(
+                    () =>
+                      api('POST', `/api/hearing-continuances/${k.id}/decide`, {
+                        grant: false,
+                      }),
+                    'Refused',
+                  ),
                 )}
               >
                 Refuse
@@ -559,9 +566,11 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
       {decide && h.status === 'decision_review' && (
         <Actions>
           <Button
-            onClick={act(
-              () => api('POST', `/api/hearings/${h.id}/decision/approve`, {}),
-              'Decision approved',
+            onClick={safely(
+              act(
+                () => api('POST', `/api/hearings/${h.id}/decision/approve`, {}),
+                'Decision approved',
+              ),
             )}
           >
             Approve decision
@@ -573,9 +582,11 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
           <Button
             variant="outline"
             size="sm"
-            onClick={act(
-              () => api('POST', `/api/hearings/${h.id}/withdraw`, {}),
-              'Withdrawn',
+            onClick={safely(
+              act(
+                () => api('POST', `/api/hearings/${h.id}/withdraw`, {}),
+                'Withdrawn',
+              ),
             )}
           >
             Household withdrew the request
@@ -841,7 +852,7 @@ function Settings() {
       title="Deadlines"
       hint="These start as the federal numbers. Your agency changes them to match its own rules. Letters and hearings both use them."
     >
-      <Form onSubmit={save}>
+      <Form onSubmit={safely(save)}>
         {LABELS.map(([k, label, hint]) => (
           <TextField
             key={k}

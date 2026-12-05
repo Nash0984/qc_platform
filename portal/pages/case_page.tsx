@@ -14,6 +14,7 @@
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives; the household schedule (age, employment, income, resources and citizenship status by person number, with no name, SSN, date of birth or address). Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
  * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; reopening a cleared, unreleased case needs case:reopen with step-up and a reason; the regional panel needs regional:record; recording a second-party review needs case:second_party_review. The server enforces these.
  */
+import {safely} from '@/lib/safely';
 import {
   allowedNatures,
   chosenNature,
@@ -371,7 +372,9 @@ function UtilityCheck({
             <Checkbox
               disabled={!editable}
               checked={!!uf[k as keyof typeof uf]}
-              onCheckedChange={c => patch({sq: {...sq, uf: {...uf, [k]: !!c}}})}
+              onCheckedChange={safely(c =>
+                patch({sq: {...sq, uf: {...uf, [k]: !!c}}}),
+              )}
               aria-label={l}
               className="mt-0.5"
             />
@@ -1193,11 +1196,11 @@ export default function CasePage({
             <Button
               size="sm"
               variant="outline"
-              onClick={() =>
+              onClick={safely(() =>
                 saveFile(`/api/cases/${id}/file.pdf`, 'case-file.pdf').catch(
                   e => toast.error(e.message),
-                )
-              }
+                ),
+              )}
             >
               Print case file (PDF)
             </Button>
@@ -1805,7 +1808,7 @@ export default function CasePage({
             caseId={id}
             canWork={editable}
             members={(C.data.sq.elig?.members ?? []).map(m => m.id)}
-            onApplied={reload}
+            onApplied={safely(reload)}
           />
           <Dialog
             open={letter !== null}
@@ -1829,7 +1832,7 @@ export default function CasePage({
                 {letter}
               </pre>
               <Button
-                onClick={async () => {
+                onClick={safely(async () => {
                   try {
                     await api('POST', `/api/cases/${id}/contacts`, {
                       kind: 'Letter drafted',
@@ -1840,7 +1843,7 @@ export default function CasePage({
                   } catch (e) {
                     toast.error((e as ApiError).message);
                   }
-                }}
+                })}
               >
                 Record in contact log
               </Button>

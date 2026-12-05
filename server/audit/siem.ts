@@ -52,6 +52,8 @@ export function startSecurityExport(
     /** How long one send may take before it is cancelled and kept for the next try. The default is 10 seconds. */
     timeoutMs?: number;
     maxBuffer?: number;
+    /** When set, the export adds a `audit.chain_checkpoint` event this often, while the log has grown: the newest entry number and hash. The collector keeps a copy outside the database, so a rewrite of the log shows. */
+    checkpointMs?: number;
     fetchFn?: typeof fetch;
     /** X-21.1: the deployment's outboundHosts; the collector must be on it. */
     outboundHosts: readonly string[];
@@ -143,8 +145,39 @@ export function startSecurityExport(
   const t = setInterval(() => {
     void flush();
   }, opts.intervalMs ?? 10_000);
+  let lastCheckpoint = 0;
+  const checkpoint = async () => {
+    const head = await audit.head();
+    if (!head || head.seq === lastCheckpoint) return;
+    lastCheckpoint = head.seq;
+    if (buf.length >= cap) {
+      buf.shift();
+      counters.dropped++;
+    }
+    buf.push({
+      ts: new Date().toISOString(),
+      actor: 'system',
+      roles: '',
+      action: 'audit.chain_checkpoint',
+      resourceType: 'audit_log',
+      resourceId: String(head.seq),
+      outcome: 'success',
+      headHash: head.hash,
+    });
+  };
+  const c = opts.checkpointMs
+    ? setInterval(() => {
+        checkpoint().catch((e: unknown) =>
+          report(
+            'flush_failed',
+            `audit checkpoint failed: ${e instanceof Error ? e.message : String(e)}`,
+          ),
+        );
+      }, opts.checkpointMs)
+    : undefined;
   const stop = () => {
     clearInterval(t);
+    if (c) clearInterval(c);
   };
   return Object.assign(stop, {stats: () => ({...counters})});
 }

@@ -9,6 +9,7 @@
  * Data handled: Layout descriptions (a sample layout is offered for download), reasons, user ids, extract counts and reject reasons. An uploaded extract is sent to the server and only canonical facts keyed by a keyed digest are kept; the page never shows case numbers or names.
  * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the QC director (qc_director) with step-up; loading an extract or recomputing every case in one needs iee:load. The server checks the same permissions.
  */
+import {safely} from '@/lib/safely';
 import {useEffect, useState} from 'react';
 import {RenewalReview} from './eligibility/renewal_review';
 import {toast} from 'sonner';
@@ -421,9 +422,9 @@ export default function EligibilitySystem() {
                 </>
               }
               accept="application/json,.json"
-              onFile={async f => {
+              onFile={safely(async f => {
                 if (f) setLayout(await readText(f));
-              }}
+              })}
             />
             {layout && (
               <p className="text-base">
@@ -505,14 +506,14 @@ export default function EligibilitySystem() {
                         <>
                           <Button
                             size="sm"
-                            onClick={() => decide(c.id, 'approve')}
+                            onClick={safely(() => decide(c.id, 'approve'))}
                           >
                             Approve
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => decide(c.id, 'reject')}
+                            onClick={safely(() => decide(c.id, 'reject'))}
                           >
                             Reject
                           </Button>
@@ -522,7 +523,7 @@ export default function EligibilitySystem() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => withdraw(c.id)}
+                        onClick={safely(() => withdraw(c.id))}
                       >
                         Withdraw
                       </Button>
@@ -616,7 +617,7 @@ export default function EligibilitySystem() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => showRejects(x.id)}
+                        onClick={safely(() => showRejects(x.id))}
                       >
                         Why were rows rejected?
                       </Button>
@@ -639,7 +640,10 @@ export default function EligibilitySystem() {
                     </div>
                   )}
                   {rc?.id === x.id && (
-                    <Form onSubmit={runRecompute} className="mt-3 max-w-md">
+                    <Form
+                      onSubmit={safely(runRecompute)}
+                      className="mt-3 max-w-md"
+                    >
                       {refused && (
                         <Banner tone="bad">
                           <b>Not run.</b> {refused}
@@ -720,7 +724,7 @@ export default function EligibilitySystem() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => showResults(r.id)}
+                              onClick={safely(() => showResults(r.id))}
                             >
                               Show cases that need a look
                             </Button>

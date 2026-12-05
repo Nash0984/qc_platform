@@ -9,6 +9,7 @@
  * Data handled: keyed case digests, worker references and the reasons for each flag; flag rules name income and expense fields (earned income, other income) with dollar thresholds; nothing is kept in the browser.
  * Access: sample:manage, enforced by the server; the menu entry hides without it.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, fmtD, errText} from '@/lib/api';
@@ -168,7 +169,11 @@ function Rules() {
                   {r.enabled ? <Chip tone="ok">On</Chip> : <Chip>Off</Chip>}
                 </TableCell>
                 <TableCell>
-                  <Button variant="link" size="sm" onClick={() => flip(r)}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={safely(() => flip(r))}
+                  >
                     {r.enabled ? 'Turn off' : 'Turn on'}
                     <span className="sr-only"> {r.name}</span>
                   </Button>
@@ -294,7 +299,7 @@ export default function QaFlagged() {
       />
       <Panel className="overflow-x-auto">
         <Actions>
-          <Button onClick={make}>Make today's list now</Button>
+          <Button onClick={safely(make)}>Make today's list now</Button>
         </Actions>
         {!lists.data?.length ? (
           <Empty>
