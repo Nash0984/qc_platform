@@ -149,6 +149,20 @@ const BELOW_ANY_PERCENT = PERCENT_MIN - 1;
 const MIN_TIER = 1;
 
 /**
+ * The ids of rules a case result may not rest on: evidence tier 2 or 3 with no named person who checked them. Screens still compute with such rules and label the result provisional,
+ * but a cleared case is a finding, so clearing refuses it. A tier 2 rule a person has approved (an implementation helper no source states) is allowed; its record names that person.
+ */
+export function unsignedWeakRules(trace: TraceEntry[]): string[] {
+  return [
+    ...new Set(
+      trace
+        .filter(t => t.tier > MIN_TIER && !t.verifiedBy?.trim())
+        .map(t => t.id),
+    ),
+  ];
+}
+
+/**
  * Reads QC parameters from rule records, as of a sample month. This is the one place that turns a missing rule into a domain error,
  * so services never touch rule ids directly except through the methods here.
  */
