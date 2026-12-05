@@ -15,9 +15,12 @@ import {
   LockKeyhole,
   ShieldAlert,
 } from 'lucide-react';
+import {soloApprovalLabel} from '@/lib/solo_approval';
 
 export interface OwnerWorkspaceProps {
   soloApproval: boolean;
+  /** The environment the agency runs in (`production`, `training` or test); the training environment is the hosted demonstration. */
+  environment?: string;
   status: 'loading' | 'ready' | 'error';
   pendingRoleRequests?: number;
   pendingAccessChanges?: number;
@@ -26,11 +29,13 @@ export interface OwnerWorkspaceProps {
 
 export function OwnerWorkspace({
   soloApproval,
+  environment,
   status,
   pendingRoleRequests,
   pendingAccessChanges,
   onNavigate,
 }: OwnerWorkspaceProps) {
+  const approval = soloApprovalLabel(soloApproval, environment);
   const statusMessage =
     status === 'loading'
       ? 'Checking pending owner work…'
@@ -157,14 +162,10 @@ export function OwnerWorkspace({
             Approval mode
           </p>
           <h3 id="owner-approval-mode" className="text-lg font-bold">
-            {soloApproval
-              ? 'Explicitly authorized solo approval'
-              : 'Independent approval required'}
+            {approval.heading}
           </h3>
           <p className="mb-0 mt-2 text-sm leading-6 text-foreground">
-            {soloApproval
-              ? 'Owner actions may use explicitly authorized solo approval. Any such action is recorded as a single-owner exception, not an independent review.'
-              : 'Independent approval requirements remain in force. Owner actions do not replace the required independent approval.'}
+            {approval.body}
           </p>
         </aside>
       </div>

@@ -8,6 +8,7 @@
  * Data handled: Shows the signed-in user's name and roles. Counts come from the case list and the decision queue; no case details are shown here.
  * Access: The menu order comes from the role's `menu` in /api/auth/me and only orders pages the server already lists; it grants nothing. Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
  */
+import {soloApprovalLabel} from '@/lib/solo_approval';
 import {safely} from '@/lib/safely';
 import {toast} from 'sonner';
 import {useEffect, useState, type ReactNode} from 'react';
@@ -446,9 +447,12 @@ export function Shell({
       {S.me?.softwareOwner?.enabled && (
         <p className="workspace-nav-muted mt-1 text-xs leading-5">
           Software owner ·{' '}
-          {S.me.softwareOwner.soloApproval
-            ? 'explicitly authorized solo approval'
-            : 'independent approval required'}
+          {
+            soloApprovalLabel(
+              S.me.softwareOwner.soloApproval,
+              S.pub?.environment,
+            ).short
+          }
         </p>
       )}
       <div className="workspace-nav-muted max-h-14 overflow-y-auto">
