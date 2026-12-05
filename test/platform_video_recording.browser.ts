@@ -333,6 +333,7 @@ test(
             title: string,
             detail: string,
             hold?: number,
+            action?: () => Promise<void>,
           ) => Promise<void>,
         ) => Promise<void>,
       ) {
@@ -425,22 +426,34 @@ test(
             type: 'jpeg',
             quality: 80,
           });
-        // A caption shows when its screen has settled and stays for exactly `hold`; no caption covers the click before it.
+        // A caption shows when its screen has settled and stays for `hold`. An `action`, such as scrolling or typing,
+        // runs while the caption shows, and a caption longer than `hold` stays until the action ends. No caption covers a click.
         const chapter = async (
           heading: string,
           detail: string,
           hold = HOLD,
+          action?: () => Promise<void>,
         ) => {
           await page.waitForTimeout(SETTLE);
-          const at = (Date.now() - started) / 1000;
-          clip.chapters.push({
+          const at = (Date.now() - started) / MS_PER_SECOND;
+          const entry: Chapter = {
             at,
             until: at + hold / MS_PER_SECOND,
             title: heading,
             detail,
-          });
+          };
+          clip.chapters.push(entry);
           await poster();
-          await page.waitForTimeout(hold);
+          if (action) {
+            await action();
+            entry.until = Math.max(
+              entry.until ?? 0,
+              (Date.now() - started) / MS_PER_SECOND,
+            );
+          }
+          const remaining =
+            started + (entry.until ?? 0) * MS_PER_SECOND - Date.now();
+          if (remaining > 0) await page.waitForTimeout(remaining);
         };
         try {
           await humanClick(page, emailBox);
@@ -592,16 +605,22 @@ test(
           );
           await visit(page, 'cases');
           await chapter('Open the case list', 'Casework is in the side menu.');
-          await scrollPage(page, 540);
           await chapter(
             'Scroll through the cases',
             'Each case shows its stage, its reviewer and the days left.',
+            HOLD,
+            async () => {
+              await scrollPage(page, 540);
+              await scrollPage(page, -540);
+            },
           );
-          await scrollPage(page, -540);
-          await visit(page, `case/${caseId}?tab=comp`);
           await chapter(
             'Open a case',
             'Each case shows its review steps and its eligibility calculation.',
+            HOLD,
+            async () => {
+              await visit(page, `case/${caseId}?tab=comp`);
+            },
           );
           await humanClick(
             page,
@@ -653,10 +672,17 @@ test(
           detail: 'A quality control reviewer sees only their own cases.',
         },
         async (page, chapter) => {
-          await visit(page, `case/${caseId}?tab=comp`);
+          await chapter(
+            'Start from the home page',
+            'The next step and the open cases are listed here.',
+          );
           await chapter(
             'Open an assigned case',
             'The case opens from the case list, on its calculation tab.',
+            HOLD,
+            async () => {
+              await visit(page, `case/${caseId}?tab=comp`);
+            },
           );
           await humanClick(
             page,
@@ -668,28 +694,34 @@ test(
           );
           const narrative =
             'The household record and its source documents were checked. Verified income and the budget calculation match, so the case goes to supervisory review.';
-          await humanClick(
-            page,
-            page.getByRole('textbox', {name: 'Case narrative', exact: true}),
-          );
-          // The box can hold earlier text; select it so the typed narrative replaces it instead of landing inside it.
-          await page.keyboard.press('ControlOrMeta+A');
-          await page.keyboard.type(narrative, {delay: 12});
-          await humanClick(
-            page,
-            page.getByRole('textbox', {
-              name: 'Worksheet narrative',
-              exact: true,
-            }),
-          );
-          await page.waitForTimeout(1200);
-          assert.equal(
-            (await e.svc.get(reviewer, caseId)).data.narrE,
-            narrative,
-          );
           await chapter(
             'Write the narrative',
             'It saves when the reviewer leaves the box.',
+            HOLD,
+            async () => {
+              await humanClick(
+                page,
+                page.getByRole('textbox', {
+                  name: 'Case narrative',
+                  exact: true,
+                }),
+              );
+              // The box can hold earlier text; select it so the typed narrative replaces it instead of landing inside it.
+              await page.keyboard.press('ControlOrMeta+A');
+              await page.keyboard.type(narrative, {delay: 12});
+              await humanClick(
+                page,
+                page.getByRole('textbox', {
+                  name: 'Worksheet narrative',
+                  exact: true,
+                }),
+              );
+              await page.waitForTimeout(1200);
+              assert.equal(
+                (await e.svc.get(reviewer, caseId)).data.narrE,
+                narrative,
+              );
+            },
           );
           const response = page.waitForResponse(
             r =>
@@ -871,13 +903,16 @@ test(
             'Start with assigned work',
             'A quality control (QC) reviewer’s tasks, each with its next step and due date.',
           );
-          await visit(page, `case/${scenario.caseIds[2]}?tab=field`);
-          await page
-            .getByRole('tab', {name: 'Field investigation', exact: true})
-            .scrollIntoViewIfNeeded();
           await chapter(
             'Open the field investigation',
             'Review tasks and the contact log for the case.',
+            HOLD,
+            async () => {
+              await visit(page, `case/${scenario.caseIds[2]}?tab=field`);
+              await page
+                .getByRole('tab', {name: 'Field investigation', exact: true})
+                .scrollIntoViewIfNeeded();
+            },
           );
           await humanClick(
             page,
