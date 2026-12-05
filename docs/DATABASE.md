@@ -14,14 +14,15 @@ The old page named the Neon project `qc-platform` in AWS us-east-1, with the dat
 
 ## Connect to the database
 
-| Setting               | What it holds                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | The agency's app login, at Neon's pooled address (the host ends in `-pooler`). The running server uses it.                          |
-| `DATABASE_URL_DIRECT` | The migration login, at Neon's direct address (no `-pooler`). `npm run db:migrate` uses it; outside production the server does too. |
-| `DATABASE_POOL_MAX`   | The number of connections this server keeps open. The default is 10.                                                                |
-| `QCP_DATA_KEY`        | 64 hex characters. It encrypts one-time-code seeds and other secrets at rest. Every server for one database must use the same key.  |
-| `QCP_DB_DIR`          | The folder for the embedded database. The default is `data/pgdata`. The server uses it only when `DATABASE_URL` is empty.           |
-| `DB_LOGIN_PASSWORD`   | The password for `npm run db:login` when it makes an agency login.                                                                  |
+| Setting               | What it holds                                                                                                                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | The agency's app login, at Neon's pooled address (the host ends in `-pooler`). The running server uses it.                                                                                                  |
+| `DATABASE_URL_DIRECT` | The migration login, at Neon's direct address (no `-pooler`). `npm run db:migrate` uses it; outside production the server does too.                                                                         |
+| `DATABASE_POOL_MAX`   | The number of connections this server keeps open. The default is 10.                                                                                                                                        |
+| `QCP_DATA_KEY`        | 64 hex characters. It encrypts one-time-code seeds and other secrets at rest. Every server for one database must use the same key.                                                                          |
+| `QCP_AUDIT_KEY`       | 64 hex characters, optional. It keys the audit log with HMAC-SHA-256. Every server for one database must use the same key. Once the log holds a keyed row, a server without the key cannot write or verify. |
+| `QCP_DB_DIR`          | The folder for the embedded database. The default is `data/pgdata`. The server uses it only when `DATABASE_URL` is empty.                                                                                   |
+| `DB_LOGIN_PASSWORD`   | The password for `npm run db:login` when it makes an agency login.                                                                                                                                          |
 
 `.env.example` lists every setting the server reads. Nothing loads that file. Set the names in the shell or in your host's secret store.
 

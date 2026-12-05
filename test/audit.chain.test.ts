@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q, type Db} from '../server/db/client.js';
-import {Audit} from '../server/audit/chain.js';
+import {Audit, auditKeyFromEnv} from '../server/audit/chain.js';
 import {openTestDb} from './support.js';
 
 test('two writers appending at once make one intact chain with every entry kept', async () => {
@@ -207,4 +207,65 @@ test('head returns the newest entry number and hash, and nothing for an empty lo
     detail: {},
   });
   assert.equal((await a.head())?.hash, last[0].hash);
+});
+
+const KEY = Buffer.alloc(32, 7);
+const OTHER_KEY = Buffer.alloc(32, 9);
+
+test('a keyed log hashes with HMAC-SHA-256, verifies with its key and fails without it or with another', async () => {
+  const db = await openTestDb();
+  const a = new Audit(db, 'keyed', false, undefined, KEY);
+  await a.append({action: 'a.one', outcome: 'success'});
+  await a.append({action: 'a.two', outcome: 'success'});
+  const rows = await q<{hash_alg: string}>(
+    db,
+    "SELECT hash_alg FROM audit_log WHERE agency_id='keyed' ORDER BY seq",
+  );
+  assert.deepEqual(
+    rows.map(r => r.hash_alg),
+    ['hmac-sha256', 'hmac-sha256'],
+  );
+  assert.deepEqual(await a.verify(), {ok: true, checked: 2});
+  const noKey = new Audit(db, 'keyed', false, undefined, undefined);
+  assert.equal((await noKey.verify()).ok, false);
+  const wrong = new Audit(db, 'keyed', false, undefined, OTHER_KEY);
+  assert.equal(
+    (await wrong.verify()).reason,
+    'row content does not match its hash',
+  );
+});
+
+test('a log that has rows without a key can start using one, and its old rows stay covered', async () => {
+  const db = await openTestDb();
+  const plain = new Audit(db, 'moves', false, undefined, undefined);
+  await plain.append({action: 'old.one', outcome: 'success'});
+  await plain.append({action: 'old.two', outcome: 'success'});
+  const keyed = new Audit(db, 'moves', false, undefined, KEY);
+  await keyed.append({action: 'new.one', outcome: 'success'});
+  assert.deepEqual(await keyed.verify(), {ok: true, checked: 3});
+});
+
+test('once a log is keyed, an instance with no key refuses to write, so the chain cannot be extended without the key', async () => {
+  const db = await openTestDb();
+  await new Audit(db, 'no-downgrade', false, undefined, KEY).append({
+    action: 'k.one',
+    outcome: 'success',
+  });
+  await assert.rejects(
+    new Audit(db, 'no-downgrade', false, undefined, undefined).append({
+      action: 'k.two',
+      outcome: 'success',
+    }),
+    /QCP_AUDIT_KEY is required/,
+  );
+});
+
+test('QCP_AUDIT_KEY must be 64 hex characters, and none set means plain hashing', () => {
+  assert.equal(auditKeyFromEnv({}), undefined);
+  assert.equal(auditKeyFromEnv({QCP_AUDIT_KEY: ''}), undefined);
+  assert.equal(auditKeyFromEnv({QCP_AUDIT_KEY: 'ab'.repeat(32)})?.length, 32);
+  assert.throws(
+    () => auditKeyFromEnv({QCP_AUDIT_KEY: 'too short'}),
+    /64 hex characters/,
+  );
 });
