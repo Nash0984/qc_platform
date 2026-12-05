@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Tests the ml-pipeline guard: a split after the final test is refused, the time and group splits (no timestamp or group in two splits, missing times refused, missing groups kept whole) and the single-use test set (a line that says no override was agreed blocks a second final test).
+# @file Tests the ml-pipeline guard: the leakage check flags coded and outlier-hidden label columns without flagging a rare outcome, a split after the final test is refused, the time and group splits (no timestamp or group in two splits, missing times refused, missing groups kept whole) and the single-use test set (a line that says no override was agreed blocks a second final test).
 # @module ml_pipeline/test_guard
 # @remarks
 # Data handled: none - synthetic frames built in the test, written to a temporary folder.
@@ -208,3 +208,53 @@ def test_group_split_keeps_each_group_in_one_split(tmp_path):
     assert not (groups[0] & groups[1])
     assert not (groups[0] & groups[2])
     assert not (groups[1] & groups[2])
+
+
+def _suspect_columns(frame, target="y"):
+    """Column names that the leakage check flags in a frame, as the profile step would see them."""
+    kinds = {c: guard._column_kind(frame[c]) for c in frame.columns}
+    y = frame[target]
+    task = guard._target_info(y)["task"]
+    return {
+        s["column"]
+        for s in guard._leakage_suspects(frame, target, None, kinds, task)
+    }
+
+
+def test_coded_numeric_column_that_decides_the_label_is_flagged():
+    """A column of codes 1, 2, 3 where 2 and 3 mean error is the label in disguise, like STATUS."""
+    rng = np.random.default_rng(0)
+    status = rng.integers(1, 4, size=600)
+    frame = pd.DataFrame(
+        {
+            "status": status,
+            "noise": rng.normal(size=600),
+            "y": (status >= 2).astype(int),
+        }
+    )
+    assert _suspect_columns(frame) == {"status"}
+
+
+def test_numeric_column_with_outliers_is_flagged_by_one_feature_auc():
+    """Outliers hide a perfect separator from the correlation, and the AUC still catches it."""
+    rng = np.random.default_rng(1)
+    y = rng.integers(0, 2, size=1000)
+    x = np.where(y == 0, rng.uniform(0, 1, 1000), rng.uniform(1.5, 2, 1000))
+    x[np.flatnonzero(y == 0)[:10]] = 1e6
+    frame = pd.DataFrame({"x": x, "y": y})
+    assert abs(np.corrcoef(x, y)[0, 1]) < guard.LEAK_CORR
+    assert _suspect_columns(frame) == {"x"}
+
+
+def test_rare_outcome_does_not_make_every_coded_column_a_leak():
+    """With 99 percent of rows in one class, a column of random codes does not name the label."""
+    rng = np.random.default_rng(2)
+    y = (rng.random(2000) < 0.01).astype(int)
+    frame = pd.DataFrame(
+        {
+            "code": rng.integers(0, 5, size=2000),
+            "noise": rng.normal(size=2000),
+            "y": y,
+        }
+    )
+    assert _suspect_columns(frame) == set()
