@@ -27,6 +27,7 @@
     "federalOnly": true,
     "accent": "#2c608a"
   },
+  "network": {"proxyHops": 1},
   "environment": "training",
   "letters": {"pdfEnabled": false},
   "auth": {"localSignIn": "demo", "practiceRegistration": true},

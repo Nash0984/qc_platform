@@ -6,7 +6,7 @@
  * @module app
  * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md; X-21.1 (extract loads call out only to outboundHosts)
  * @remarks
- * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, replaces a database error's message with "database error <code>" in the message and the stack (keeping the code, constraint and table names), and removes the row values, hint, context, query, parameters and query options a node-postgres or PGlite error carries; it writes no line per request.
+ * Data handled: the client network address, read through the proxy setting (network.proxyHops or TRUSTED_PROXIES) so sign-in tries are counted per address; otherwise none directly, it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, replaces a database error's message with "database error <code>" in the message and the stack (keeping the code, constraint and table names), and removes the row values, hint, context, query, parameters and query options a node-postgres or PGlite error carries; it writes no line per request.
  * Access: the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every protected /api route, and each route module or service checks its own permissions. The portfolio source inventory additionally requires config:read.
  */
 import Fastify, {LogController, type FastifyInstance} from 'fastify';
@@ -240,6 +240,15 @@ const LOGGER = {
   },
 };
 
+/** What Fastify trusts in X-Forwarded-For: an address list wins; otherwise the first cfg.network.proxyHops steps from the socket, so the client is the address just beyond the last proxy; 0 trusts none. Fastify 5 types accept a function here but not the number form its documentation also allows. */
+function proxyTrust(
+  d: Deps,
+): string[] | ((address: string, hop: number) => boolean) | false {
+  if (d.trustedProxies?.length) return d.trustedProxies;
+  const hops = d.cfg.network.proxyHops;
+  return hops > 0 ? (_address, hop) => hop < hops : false;
+}
+
 /** Builds the Fastify instance, loads configured rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
 async function createCoreServices(d: Deps) {
   const app = Fastify({
@@ -249,7 +258,7 @@ async function createCoreServices(d: Deps) {
     // One line per request would put addresses such as /api/persons/:no in the log. Errors and the scheduled jobs log; requests do not.
     // Fastify 5.12 takes this through logController; the top-level disableRequestLogging option is deprecated (FSTDEP023).
     logController: new LogController({disableRequestLogging: true}),
-    trustProxy: d.trustedProxies?.length ? d.trustedProxies : false,
+    trustProxy: proxyTrust(d),
   });
   installPrimaryHostRedirect(app, d.baseUrl, d.redirectHosts ?? []);
   // Identity providers post HTML forms: the SAML response (SAML 2.0 HTTP-POST binding) and the OIDC back-channel logout token.
