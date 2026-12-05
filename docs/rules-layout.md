@@ -10,11 +10,12 @@ This page has two parts. Part 1 describes the layout in use today. Part 2 descri
 
 Delivered rule records sit in `settings/rules/`. Each file is one JSON object with a `rules` list. `server/rules/types.ts` defines the record format (`RuleRecord`). The server reads every `.json` file in the folder when it starts (`readRuleFiles` in `server/rules/store.ts`).
 
-| Group                                       | Files                                                                                                                                    |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Federal SNAP rules                          | `snap.json`, `snap-eligibility.json`, `snap-procedure.json`, `snap-qc-procedure.json`, `snap-qc-sampling.json`, `snap-qc-liability.json` |
-| Jurisdiction options and utility allowances | `snap-state-options.json`, `snap-state-bbce.json`, `snap-state-utility.json`                                                             |
-| One file per jurisdiction for its own rules | `snap-state-regs-<code>.json` for CA, DE, IL, MD, ME, NJ, NY, PA and VA. Kansas sampling rules are in `snap-state-sampling-ks.json`.     |
+| Group                                       | Files                                                                                                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Federal SNAP rules                          | `snap.json`, `snap-eligibility.json`, `snap-mail-intake.json`, `snap-procedure.json`, `snap-qc-procedure.json`, `snap-qc-sampling.json`, `snap-qc-liability.json`                                       |
+| Other programs                              | `medicaid-chip-renewal.json`, `education-credits.json`, `federal-eitc.json` (made by `npm run rules:generate:federal-eitc`), `state-income-policy.json` (made by `npm run rules:generate:state-income`) |
+| Jurisdiction options and utility allowances | `snap-state-options.json`, `snap-state-bbce.json`, `snap-state-utility.json`                                                                                                                            |
+| One file per jurisdiction for its own rules | `snap-state-regs-<code>.json` for CA, DE, IL, MD, ME, NJ, NY, PA and VA. Kansas sampling rules are in `snap-state-sampling-ks.json`.                                                                    |
 
 ### What a rule record holds
 
