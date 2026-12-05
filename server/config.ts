@@ -318,6 +318,12 @@ export const AgencyConfigSchema = z.object({
     }),
   ),
   humanGates: z.array(Gate),
+  network: z
+    .object({
+      /** Reverse proxies between the internet and the server (a host such as Render counts as 1). 0 means none: the server trusts no forwarded address, so a client cannot fake its address. With 1 or more, the server reads the client address that many steps from the right of X-Forwarded-For, so the 20 tries a minute per address on sign-in count each person instead of the proxy. Set it to the real number: a value above the truth lets a client fake its address. TRUSTED_PROXIES, when set, takes the place of this value. */
+      proxyHops: z.number().int().min(0).max(5).default(0),
+    })
+    .default({proxyHops: 0}),
   auth: z.object({
     /** Explicit opt-in for this service only. Agency deployments stay closed by default. */
     practiceRegistration: z.boolean().default(false),
@@ -334,8 +340,10 @@ export const AgencyConfigSchema = z.object({
     lockout: z.object({
       /** Wrong attempts before the lock. Whole number, 1 to 100: NIST SP 800-63B-4 sec. 3.2.2 caps consecutive failures at 100. */
       maxFailures: z.number().int().min(1).max(100),
-      /** Minutes the account stays locked. At least 1, so the lock cannot be set to zero by mistake. */
+      /** Minutes the account stays locked. At least 1, so the lock cannot be set to zero by mistake. IRS Publication 1075 AC-7 (federal tax information) says the lock lasts 15 minutes or until an administrator releases it. */
       lockMinutes: z.number().int().min(1),
+      /** Minutes a wrong attempt counts toward the lock. A wrong attempt older than this no longer counts, so one person cannot be locked out by guesses spread over days. IRS Publication 1075 AC-7 counts 3 consecutive failures in 120 minutes. */
+      windowMinutes: z.number().int().min(1).default(120),
     }),
     session: z.object({
       /** Minutes without use before a session ends. Whole minutes, 1 to 60: NIST SP 800-63B-4 sec. 2.2.3 says the AAL2 inactivity timeout SHOULD be no more than 1 hour. */

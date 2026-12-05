@@ -11,24 +11,30 @@
 import {one} from '../db/client.js';
 import {type AuthResources, AuthError} from './auth_context.js';
 
-/** Counts one failed attempt in a single statement, so parallel guesses cannot read the same count. Returns the lock end when this attempt reached the limit. */
+/** Counts one failed attempt in a single statement, so parallel guesses cannot read the same count. A wrong attempt older than `windowMinutes` no longer counts. Returns the lock end when this attempt reached the limit. */
 export async function recordFailedAttempt(
   resources: AuthResources,
   userId: string,
 ): Promise<Date | null> {
-  const {maxFailures, lockMinutes} = resources.cfg.auth.lockout;
-  const until = new Date(Date.now() + lockMinutes * 60000);
+  const {maxFailures, lockMinutes, windowMinutes} = resources.cfg.auth.lockout;
+  const now = Date.now();
+  const until = new Date(now + lockMinutes * 60000);
+  const windowStart = new Date(now - windowMinutes * 60000);
+  // The count in force is the stored one unless the last wrong attempt fell outside the window.
+  const live =
+    '(CASE WHEN last_failed_at IS NULL OR last_failed_at < $4 THEN 0 ELSE failed_attempts END)';
   const row = await one<{
     locked_until: string | null;
     reached: boolean;
   }>(
     resources.db,
     `UPDATE users SET
-         failed_attempts = CASE WHEN failed_attempts+1 >= $2 THEN 0 ELSE failed_attempts+1 END,
-         locked_until = CASE WHEN failed_attempts+1 >= $2 THEN $3 ELSE locked_until END
+         failed_attempts = CASE WHEN ${live}+1 >= $2 THEN 0 ELSE ${live}+1 END,
+         locked_until = CASE WHEN ${live}+1 >= $2 THEN $3 ELSE locked_until END,
+         last_failed_at = $5
        WHERE id=$1
        RETURNING locked_until, (failed_attempts = 0) AS reached`,
-    [userId, maxFailures, until],
+    [userId, maxFailures, until, windowStart, new Date(now)],
   );
   return row?.reached && row.locked_until ? new Date(row.locked_until) : null;
 }

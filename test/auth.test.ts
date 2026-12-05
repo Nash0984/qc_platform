@@ -114,14 +114,14 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
 });
 
 test('lockout after repeated failures; unknown user looks the same as bad password', async () => {
-  const {auth} = await setup();
+  const {auth, cfg} = await setup();
   await auth.createUser({
     email: 'l@x.gov',
     name: 'L',
     password: PW,
     roles: ['qc_reviewer'],
   });
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < cfg.auth.lockout.maxFailures; i++)
     await assert.rejects(
       () => auth.login('l@x.gov', 'nope nope nope nope nope', {}),
       (e: {code?: string}) => e.code === 'invalid_credentials',
@@ -139,7 +139,7 @@ test('lockout after repeated failures; unknown user looks the same as bad passwo
 });
 
 test('parallel wrong passwords still reach the lockout', async () => {
-  const {auth} = await setup();
+  const {auth, cfg} = await setup();
   await auth.createUser({
     email: 'p@x.gov',
     name: 'P',
@@ -147,7 +147,7 @@ test('parallel wrong passwords still reach the lockout', async () => {
     roles: ['qc_reviewer'],
   });
   await Promise.allSettled(
-    Array.from({length: 6}, () =>
+    Array.from({length: cfg.auth.lockout.maxFailures + 1}, () =>
       auth.login('p@x.gov', 'nope nope nope nope nope', {}),
     ),
   );
@@ -158,7 +158,7 @@ test('parallel wrong passwords still reach the lockout', async () => {
 });
 
 test('wrong authenticator codes lock the account, and a password sign-in does not reset the count', async () => {
-  const {auth} = await setup();
+  const {auth, cfg} = await setup();
   await auth.createUser({
     email: 't@x.gov',
     name: 'T',
@@ -169,8 +169,8 @@ test('wrong authenticator codes lock the account, and a password sign-in does no
   const sess = (await auth.getSession(s.token))!;
   const en = await auth.startTotpEnroll(sess, 't@x.gov');
   await auth.confirmTotpEnroll(sess, currentCode(en.secret), {});
-  // Three wrong codes, then a good password: the count must stay at three.
-  for (let i = 0; i < 3; i++) {
+  // All but two wrong codes, each after a good password sign-in: the count must keep growing, then two more reach the limit.
+  for (let i = 0; i < cfg.auth.lockout.maxFailures - 2; i++) {
     const p = (await auth.getSession(
       (await auth.login('t@x.gov', PW, {})).token,
     ))!;
@@ -212,11 +212,12 @@ async function enrolledReviewer(email: string) {
     const token = (await auth.login(email, PW, {})).token;
     return {...(await auth.getSession(token))!, token};
   };
-  const {maxFailures} = cfg.auth.lockout;
+  const {maxFailures, windowMinutes} = cfg.auth.lockout;
   return {
     auth,
     db,
     maxFailures,
+    windowMinutes,
     secret: en.secret,
     pendingSession,
   };
@@ -260,6 +261,33 @@ test('a session opened before the lock cannot keep guessing, and a right code do
     Date.now = realNow;
   }
   assert.equal((await auth.getSession(second.token))!.stage, 'pending');
+});
+
+test('a wrong attempt older than the window no longer counts toward the lock (IRS Publication 1075 AC-7)', async () => {
+  const {auth, db, maxFailures, windowMinutes, pendingSession} =
+    await enrolledReviewer('wn@x.gov');
+  const s = await pendingSession();
+  const wrong = () =>
+    assert.rejects(
+      () => auth.verifyTotp(s, '000000', 'login'),
+      (e: {code?: string}) => e.code === 'bad_code',
+    );
+  for (let i = 0; i < maxFailures - 1; i++) await wrong();
+  const later = Date.now() + (windowMinutes + 1) * 60_000;
+  const realNow = Date.now;
+  Date.now = () => later;
+  try {
+    await wrong();
+  } finally {
+    Date.now = realNow;
+  }
+  const row = (
+    await db.query<{failed_attempts: number; locked_until: string | null}>(
+      "SELECT failed_attempts, locked_until FROM users WHERE email='wn@x.gov'",
+    )
+  ).rows[0];
+  assert.equal(row.failed_attempts, 1);
+  assert.equal(row.locked_until, null);
 });
 
 test('a lock that starts after the early check still refuses a right code', async () => {
