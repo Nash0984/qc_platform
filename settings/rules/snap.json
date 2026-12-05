@@ -2728,6 +2728,141 @@
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "snap.proration.days_remaining",
+      "kind": "computation",
+      "title": "Initial month: days from the application day to the end of the month, counting both",
+      "unit": "days",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "op": "sub",
+            "args": [
+              {
+                "fact": "days_in_month"
+              },
+              {
+                "fact": "application_day"
+              }
+            ]
+          },
+          1
+        ]
+      },
+      "inputs": ["fact:application_day", "fact:days_in_month"],
+      "description": "Days of the initial month the household is certified for (application day through the last day)",
+      "source": {
+        "citation": "7 CFR 273.10(a)(1)(ii) and (iii) (eCFR, https://www.ecfr.gov/current/title-7/part-273)",
+        "snippet": "The State agency shall prorate benefits over the exact length of a particular calendar or fiscal month.",
+        "snippetHash": "705fe0343659416273c715bc7582186c93848e9d938691bfa0d02cc9bde36f23",
+        "tier": 2
+      },
+      "notes": "Tier 2: the quoted passage is in the stored copy of 7 CFR Part 273, but no person has signed this rule off. Uses the exact number of days in the month (option (B)); the 30-day month option in (A) is not modelled."
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "snap.proration.rounded",
+      "kind": "computation",
+      "title": "Initial month: prorated allotment, rounded down to the whole dollar",
+      "unit": "cents",
+      "expr": {
+        "op": "mul",
+        "args": [
+          {
+            "op": "div",
+            "args": [
+              {
+                "op": "mul",
+                "args": [
+                  {
+                    "fact": "full_allotment_cents"
+                  },
+                  {
+                    "ref": "snap.proration.days_remaining"
+                  }
+                ]
+              },
+              {
+                "op": "mul",
+                "args": [
+                  {
+                    "fact": "days_in_month"
+                  },
+                  100
+                ]
+              }
+            ]
+          },
+          100
+        ]
+      },
+      "inputs": [
+        "fact:days_in_month",
+        "fact:full_allotment_cents",
+        "snap.proration.days_remaining"
+      ],
+      "description": "Full-month allotment times the days remaining over the days in the month, rounded down to the whole dollar",
+      "source": {
+        "citation": "7 CFR 273.10(a)(1)(ii) and (iii) (eCFR, https://www.ecfr.gov/current/title-7/part-273)",
+        "snippet": "If after using the appropriate formula the result ends in 1 through 99 cents, the State agency shall round the product down to the nearest lower whole dollar.",
+        "snippetHash": "7a102334c5c9ef661df362adc738fb7b477748f0c1bed7c00abe0d48c80e46a2",
+        "tier": 2
+      },
+      "notes": "Tier 2: quoted passage is in the stored copy of 7 CFR Part 273; no person has signed this rule off. The formula itself is an image in the eCFR text, so only the rounding sentence is quoted."
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "snap.proration.allotment",
+      "kind": "computation",
+      "title": "Initial month: allotment issued after proration and the initial-month minimum",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "op": "lt",
+            "args": [
+              {
+                "ref": "snap.proration.rounded"
+              },
+              {
+                "ref": "snap.param.initial_month_min"
+              }
+            ]
+          },
+          0,
+          {
+            "ref": "snap.proration.rounded"
+          }
+        ]
+      },
+      "inputs": ["snap.param.initial_month_min", "snap.proration.rounded"],
+      "description": "Prorated allotment, or 0 when it is under the initial-month minimum",
+      "source": {
+        "citation": "7 CFR 273.10(a)(1)(iii)(C) (eCFR, https://www.ecfr.gov/current/title-7/part-273)",
+        "snippet": "If the computation results in an allotment of less than $10, then no issuance shall be made for the initial month.",
+        "snippetHash": "a7b0ca842eb1a0168d96cd4f337d55738427b2cb65c2fb5c2cdd6c8c52d3be26",
+        "tier": 2
+      },
+      "notes": "Tier 2: quoted passage is in the stored copy of 7 CFR Part 273; no person has signed this rule off. The minimum is applied to the prorated amount."
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
       "id": "snap.l34",
       "kind": "computation",
       "title": "Line 34: allotment",
