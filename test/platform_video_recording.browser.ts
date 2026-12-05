@@ -10,6 +10,7 @@
  * Access: developer-invoked browser recording through the application's actual sign-in and role checks.
  */
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
 import {
   cpSync,
@@ -55,6 +56,8 @@ interface Clip {
   duration: number;
   /** Seconds of video before the sign-in screen first shows; the export cuts them. */
   lead: number;
+  /** The commit the portal was recorded from, so the freshness check can tell when the clip is out of date. */
+  recordedFrom: string;
 }
 /** One passkey as the Chrome DevTools Protocol WebAuthn domain reads and writes it. */
 interface Credential {
@@ -408,6 +411,9 @@ test(
           errors: [],
           duration: 0,
           lead: (started - opened) / 1000,
+          recordedFrom: execFileSync('git', ['rev-parse', 'HEAD'])
+            .toString()
+            .trim(),
         };
         const previousIndex = clips.findIndex(prior => prior.id === id);
         if (previousIndex >= 0) clips.splice(previousIndex, 1, clip);
