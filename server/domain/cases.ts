@@ -2756,7 +2756,7 @@ export class CaseService {
       [this.cfg.agencyId, ids, this.marks.supervisory_review, DISP_COMPLETE],
     );
     for (const row of rows) {
-      const f = this.reviewFacts(this.shape(row));
+      const f = this.errorFacts(this.shape(row));
       out.set(row.id, f.rated ? f.over + f.under > 0 : null);
     }
     return out;
@@ -4346,28 +4346,47 @@ export class CaseService {
     );
   }
 
-  /** The dollar facts of one completed review, in cents: what was issued, and the error amount split into over- and underissuance.
+  /** The error facts of one completed review, in cents: the error amount split into over- and underissuance.
    *  Item 10 stores the actual amount; it counts as error only when item 8 is 4 (ineligible) or the amount exceeds the tolerance (7 CFR 275.12(f)).
    *  `rated` is false when FNA has not published the tolerance for the sample month, so the review cannot be classed as error or not. */
-  private reviewFacts(s: CaseShape): {
-    allot: number;
+  private errorFacts(s: CaseShape): {
     over: number;
     under: number;
     rated: boolean;
   } {
-    // Reports read the issued amount of reviews already decided at clearance, so the steps alone are enough here.
-    const V = this.recompute(s);
     const amt = Number(s.error_amount ?? 0);
     const tol = this.qc.toleranceCentsOrNull(s.sample_month);
     const err = Number(s.item8) === 4 || (tol !== null && amt > tol) ? amt : 0;
     // The split follows the stored item 8 (3 is underissuance), the result the case was sent on, not a recomputation.
     const under = Number(s.item8) === 3;
     return {
-      allot: V.aAllot,
       over: under ? 0 : err,
       under: under ? err : 0,
       rated: !(tol === null && Number(s.item8) !== 4),
     };
+  }
+  /** The allotment the State authorized for each review, in cents (what was issued).
+   *  A case that has a frozen result takes it from that row, the record of what the case was cleared with (7 CFR 272.1(f) keeps program records for audit), so a report cannot drift when rules or code change later.
+   *  A case without one (not yet released, or released before results were frozen) is worked out from the case as it stands. */
+  private async issuedCents(
+    shapes: CaseShape[],
+    db: Queryable = this.db,
+  ): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (!shapes.length) return out;
+    for (const f of await q<{case_id: string; allotment_cents: string}>(
+      db,
+      'SELECT DISTINCT ON (case_id) case_id, allotment_cents FROM case_results WHERE agency_id=$1 AND case_id = ANY($2::text[]) ORDER BY case_id, round DESC',
+      [this.cfg.agencyId, shapes.map(s => s.id)],
+    ))
+      out.set(f.case_id, Number(f.allotment_cents));
+    for (const s of shapes)
+      if (!out.has(s.id)) out.set(s.id, this.recompute(s).aAllot);
+    return out;
+  }
+  /** The dollar facts of one completed review, in cents: what was issued, and the error amount split into over- and underissuance. */
+  private reviewFacts(s: CaseShape, issued: Map<string, number>) {
+    return {allot: issued.get(s.id) ?? 0, ...this.errorFacts(s)};
   }
   /** Error rates by office over transmitted Active reviews: the same counting as `analytics` (cases with an error over cases reviewed, error dollars over dollars issued).
    *  Run by the system, so no one's access limit applies; it feeds the office error-rate alerts (X-18.3) and returns counts only. */
@@ -4391,8 +4410,10 @@ export class CaseService {
       string,
       {cases: number; errors: number; issued: number; err$: number}
     >();
-    for (const s of rows.map(r => this.shape(r))) {
-      const f = this.reviewFacts(s);
+    const shapes = rows.map(r => this.shape(r));
+    const issuedBy = await this.issuedCents(shapes);
+    for (const s of shapes) {
+      const f = this.reviewFacts(s, issuedBy);
       const b = by.get(s.office) ?? {cases: 0, errors: 0, issued: 0, err$: 0};
       b.cases++;
       b.issued += f.allot;
@@ -4428,15 +4449,16 @@ export class CaseService {
       `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2 AND c.disposition=$3`,
       [this.cfg.agencyId, this.marks.supervisory_review, DISP_COMPLETE],
     );
-    return rows
+    const shapes = rows
       .filter(r => !post || r.stage === this.marks.released)
-      .map(r => this.shape(r))
-      .map(s => ({
-        id: s.id,
-        sampleMonth: s.sample_month,
-        office: s.office,
-        ...this.reviewFacts(s),
-      }));
+      .map(r => this.shape(r));
+    const issuedBy = await this.issuedCents(shapes);
+    return shapes.map(s => ({
+      id: s.id,
+      sampleMonth: s.sample_month,
+      office: s.office,
+      ...this.reviewFacts(s, issuedBy),
+    }));
   }
 
   // ---------- results about an eligibility worker's own cases, or a team's (IEE staff, after transmission only) ----------
@@ -4593,8 +4615,9 @@ export class CaseService {
       issued = 0,
       over = 0,
       under = 0;
+    const issuedBy = await this.issuedCents(use);
     for (const s of use) {
-      const f = this.reviewFacts(s);
+      const f = this.reviewFacts(s, issuedBy);
       if (!f.rated)
         unrated[s.sample_month] = (unrated[s.sample_month] ?? 0) + 1;
       const err = f.over + f.under;
