@@ -123,6 +123,8 @@ export interface RuleRecord {
   authority?: Authority;
   /** Rules from a jurisdiction that has a parent only: the rule in a jurisdiction above that this one stands in for when the ids differ, so the two values can be shown side by side. A rule that reuses an id from above is already paired by id. */
   floorId?: string;
+  /** A parameter that is a federal limit on what a jurisdiction below it may set: `min` means no lower value is allowed (a resource limit a State may not tighten), `max` means no higher value is allowed (a certification period a State may not lengthen). Leave out when the rule above sets a default a State may move either way. `compare` reports a lower rule on the wrong side as a breach. */
+  limit?: 'min' | 'max';
   /** What a person needs to know to read the rule (rounding choice, scope, known limits). */
   notes?: string;
   changedBy?: string;
