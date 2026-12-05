@@ -36,6 +36,11 @@ def ass_time(seconds: float) -> str:
     return f"{hours}:{minutes:02}:{sec:02}.{fraction:02}"
 
 
+def caption_end(chapter: dict, following: float) -> float:
+    """A caption leaves the screen at its own end time, so none covers the click that follows it."""
+    return min(chapter.get("until", following), following)
+
+
 def vtt_time(seconds: float) -> str:
     """Format millisecond timestamps for WebVTT descriptions."""
     milliseconds = round(seconds * 1000)
@@ -99,9 +104,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     transcript = [clip["title"], ""]
     for index, chapter in enumerate(chapters):
         start = 0 if index == 0 else chapter["at"]
-        end = (
+        following = (
             chapters[index + 1]["at"] if index + 1 < len(chapters) else duration
         )
+        end = caption_end(chapter, following)
         if end <= start:
             raise ValueError(f"Non-increasing chapter timeline in {clip['id']}")
         text = (
