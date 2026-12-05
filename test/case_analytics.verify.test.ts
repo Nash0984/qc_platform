@@ -38,6 +38,28 @@ const byReviewNo = (db: Db) =>
     'SELECT id, review_no, data FROM cases ORDER BY review_no',
   );
 
+// ---------- C12 ----------
+test('C12: dollars issued come from the frozen result of a reviewed case, not from a recomputation', async () => {
+  const w = await world();
+  const sup = await w.P('supervisor');
+  const [first] = await byReviewNo(w.db);
+  await w.db.query(
+    'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=20000 WHERE id=$1',
+    [first.id],
+  );
+  const before = await w.svc.analytics(sup);
+  assert.equal(before.cases, 1);
+  const frozenCents = before.issuedDollars + 7777;
+  await w.db.query(
+    `INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by)
+       VALUES ($1, 1, $2, 2, $3, 20000, false, NULL, $4, '[]', $4, 'test')`,
+    [first.id, w.cfg.agencyId, frozenCents, 'a'.repeat(64)],
+  );
+  const after = await w.svc.analytics(sup);
+  assert.equal(after.issuedDollars, frozenCents);
+  assert.equal(after.dollarErrorRate, 20000 / frozenCents);
+});
+
 // ---------- DB-6 ----------
 test('DB-6.1: errors by element, cause, office and month add up to the case list', async () => {
   const w = await world();
