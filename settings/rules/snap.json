@@ -498,7 +498,7 @@
         "snippetHash": "3b8aeb028bb6b93662aaf3af34c4d395824835c6c0df8a874dfbe593910ce3a0",
         "tier": 0,
         "url": "https://www.fna.usda.gov/snap/allotment/cola",
-        "verifiedBy": "Replit Agent, checked against official FY 2027 FNA table",
+        "verifiedBy": "Graham O'Neill, approved 2026-12-05; checked against official FY 2027 FNA table",
         "verifiedAt": "2026-11-10",
         "governing": [
           {
@@ -508,7 +508,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude Sonnet 5.5 read the stored copy on 2026-10-25; Graham has not signed this record off",
+            "reviewedBy": "Graham O'Neill, approved 2026-12-05; Claude Sonnet 5.5 read the stored copy on 2026-10-25",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Maximum allotment for a household of 18 or more)"
           }
