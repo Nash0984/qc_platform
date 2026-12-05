@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD, money, S} from '@/lib/api';
+import {api, dollarsToCents, has, fmtD, money, S} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {
   TextField,
@@ -105,14 +105,6 @@ const EMPTY_PLAN = {
   description: '',
   trackSnapPayment: false,
 };
-
-/** Parse money as whole cents without rounding an input with too many places. */
-function dollarsToCents(input: string): number | null {
-  const parts = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.trim());
-  if (!parts) return null;
-  const cents = Number(parts[1] + (parts[2] ?? '').padEnd(2, '0'));
-  return Number.isSafeInteger(cents) ? cents : null;
-}
 
 /** Corrective action plans. */
 export default function CorrectiveActions() {

@@ -361,3 +361,93 @@ test('production start refuses a schema file that changed after it ran', async (
     );
     await db.close();
   }));
+
+test('storing benefits in cents converts each dollar amount, keeps empty amounts empty, and keeps the held-benefit rule', async () =>
+  withDir(async dir => {
+    const migration = '037_benefit_amounts_in_cents.sql';
+    const db = await openLocalDb(dir);
+    try {
+      // Put the two columns back to the dollar form the earlier schema had, with the rows a live database holds.
+      await db.exec('SET ROLE qcp_owner');
+      await db.exec(`
+        ALTER TABLE notice_anchors DROP CONSTRAINT notice_anchors_prior_benefit_cents_not_negative;
+        ALTER TABLE hearings DROP CONSTRAINT hearings_frozen_benefit_cents_not_negative;
+        ALTER TABLE notice_anchors ALTER COLUMN prior_benefit_cents TYPE numeric;
+        ALTER TABLE notice_anchors RENAME COLUMN prior_benefit_cents TO prior_benefit;
+        ALTER TABLE hearings ALTER COLUMN frozen_benefit_cents TYPE numeric;
+        ALTER TABLE hearings RENAME COLUMN frozen_benefit_cents TO frozen_benefit;
+      `);
+      await db.exec('RESET ROLE');
+      await db.query('DELETE FROM schema_migrations WHERE name=$1', [
+        migration,
+      ]);
+      await db.exec(`
+        INSERT INTO cases (id,agency_id,review_no,case_number,case_type,sample_month,office,due_date,data)
+        VALUES ('case-fixture','test-agency','R-1','N-1','Active','2026-09','Main','2026-12-01','{}');
+        INSERT INTO notice_anchors (id,agency_id,case_id,kind,notice_date,prior_benefit,source,recorded_by)
+        VALUES ('00000000-0000-4000-8000-000000000001','test-agency','case-fixture','a','2026-10-01',298.50,'worker_entered','t'),
+               ('00000000-0000-4000-8000-000000000002','test-agency','case-fixture','b','2026-10-01',0,'worker_entered','t'),
+               ('00000000-0000-4000-8000-000000000003','test-agency','case-fixture','c','2026-10-01',NULL,'worker_entered','t'),
+               ('00000000-0000-4000-8000-000000000004','test-agency','case-fixture','d','2026-10-01',1183,'worker_entered','t');
+        INSERT INTO hearings (id,agency_id,case_id,anchor_id,requested_on,final_action_due,aid_pending,frozen_benefit,created_by)
+        VALUES ('00000000-0000-4000-8000-0000000000a1','test-agency','case-fixture','00000000-0000-4000-8000-000000000001','2026-10-05','2026-12-19','active',298.50,'t'),
+               ('00000000-0000-4000-8000-0000000000a3','test-agency','case-fixture','00000000-0000-4000-8000-000000000003','2026-10-05','2026-12-19','none',NULL,'t');
+      `);
+    } finally {
+      await db.close();
+    }
+    const migrated = await openLocalDb(dir);
+    try {
+      assert.deepEqual(
+        (
+          await migrated.query(
+            'SELECT kind, prior_benefit_cents AS cents FROM notice_anchors ORDER BY kind',
+          )
+        ).rows,
+        [
+          {kind: 'a', cents: 29850},
+          {kind: 'b', cents: 0},
+          {kind: 'c', cents: null},
+          {kind: 'd', cents: 118300},
+        ],
+      );
+      assert.deepEqual(
+        (
+          await migrated.query(
+            'SELECT aid_pending AS aid, frozen_benefit_cents AS cents FROM hearings ORDER BY aid_pending',
+          )
+        ).rows,
+        [
+          {aid: 'active', cents: 29850},
+          {aid: 'none', cents: null},
+        ],
+      );
+      assert.deepEqual(
+        (
+          await migrated.query(
+            `SELECT table_name, data_type FROM information_schema.columns
+             WHERE column_name IN ('prior_benefit_cents','frozen_benefit_cents') ORDER BY table_name`,
+          )
+        ).rows,
+        [
+          {table_name: 'hearings', data_type: 'integer'},
+          {table_name: 'notice_anchors', data_type: 'integer'},
+        ],
+      );
+      // 7 CFR 273.15(k)(1): a held benefit always has its amount, and no amount is below zero.
+      await assert.rejects(
+        migrated.query(
+          "UPDATE hearings SET frozen_benefit_cents = NULL WHERE aid_pending='active'",
+        ),
+        /hearings_frozen_benefit_when_held/,
+      );
+      await assert.rejects(
+        migrated.query(
+          "UPDATE notice_anchors SET prior_benefit_cents = -1 WHERE kind='a'",
+        ),
+        /notice_anchors_prior_benefit_cents_not_negative/,
+      );
+    } finally {
+      await migrated.close();
+    }
+  }));

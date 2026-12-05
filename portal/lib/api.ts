@@ -369,6 +369,13 @@ export const money = (cents: number) =>
     minimumFractionDigits: (cents || 0) % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   });
+/** Parse typed dollars as whole cents, with at most two decimal places. Returns null for anything else, so a typo is refused and never rounded. */
+export function dollarsToCents(input: string): number | null {
+  const parts = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.trim());
+  if (!parts) return null;
+  const cents = Number(parts[1] + (parts[2] ?? '').padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
 /** The agency's time zone once the public settings have loaded; before then, this computer's own zone. */
 export const agencyZone = (): string | undefined => S.pub?.agencyTimeZone;
 /** A moment's date as YYYY-MM-DD in the agency's time zone, the same date the server uses, wherever the viewer sits. */
