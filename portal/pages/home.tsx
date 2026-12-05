@@ -91,12 +91,20 @@ function TodayHome({go}: {go: (t: string) => void}) {
     'dispute:respond',
   );
   const [deadlines, setDeadlines] = useState<Note[]>([]);
+  // A failed load must not read as "nothing is due", so the panel keeps the error and offers a retry.
+  const [deadlineError, setDeadlineError] = useState<Error | null>(null);
+  const [deadlineTry, setDeadlineTry] = useState(0);
   useEffect(() => {
     if (!seesDeadlines) return;
     deadlineNotes()
-      .then(setDeadlines)
-      .catch(() => setDeadlines([]));
-  }, [seesDeadlines]);
+      .then(rows => {
+        setDeadlines(rows);
+        setDeadlineError(null);
+      })
+      .catch((e: unknown) =>
+        setDeadlineError(e instanceof Error ? e : new Error(String(e))),
+      );
+  }, [seesDeadlines, deadlineTry]);
   // Privileged role requests wait for the required role of gate HG-14, read from the settings.
   const how = useApi<{
     roles: Record<
@@ -205,7 +213,13 @@ function TodayHome({go}: {go: (t: string) => void}) {
             title="Hearing and arbitration deadlines"
             hint={`Late ones and ones due within ${plural(dueSoonDays(), 'day')}.`}
           >
-            {deadlines.length === 0 ? (
+            {deadlineError ? (
+              <ErrorBox
+                e={deadlineError}
+                what="section"
+                retry={() => setDeadlineTry(n => n + 1)}
+              />
+            ) : deadlines.length === 0 ? (
               <Empty>
                 No hearing decision, hearing order or arbitration request is due
                 within {plural(dueSoonDays(), 'day')}.
