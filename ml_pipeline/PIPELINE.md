@@ -24,8 +24,7 @@ BGL-derived analytics are SNAP-only, advisory and separately approved.
 ## Reproduce the national reference
 
 1. Restore locked dependencies using the environment's package manager.
-   Replit's repository-owned post-merge script restores Python with
-   `upm -l python3-uv install`, alongside existing Node and portal restoration.
+   The Claude Code session start hook (`.claude/hooks/session-start.sh`) installs the Python check tools.
 2. Retrieve the exact official archives and documentation URLs listed in
    `public_qc_sources.json` into a dedicated ignored source directory.
    The builder verifies bytes against the manifest; it does not download
@@ -90,7 +89,7 @@ evaluation occurs, real-world error reduction is **unmeasured**.
 
 ## Verification
 
-`source scripts/replit_env.sh && npm run test:predictive` checks both TypeScript
+`npm run test:predictive` checks both TypeScript
 applications, isolated stored-review/API paths, Python ingestion/mining guards,
 and serial browser journeys. These use explicit disposable fabricated records,
 not startup-generated agency data.

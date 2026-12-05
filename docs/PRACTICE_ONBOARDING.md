@@ -57,7 +57,6 @@ actions are audited without recording email addresses, codes or review text.
 ## Verification
 
 ```sh
-source scripts/replit_env.sh
 npm run typecheck
 npm run build
 bash scripts/browser_tests.sh test/practice_registration_ui.browser.ts

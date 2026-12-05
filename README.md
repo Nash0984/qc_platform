@@ -31,8 +31,6 @@ The three retained plans under `docs/task-history/` are versioned historical pro
 
 See [corpus preservation and portability](research/rules-inventory/PRESERVATION.md) for the full asset categories and remaining restore requirements. `npm run rules:portability:audit` verifies the saved archive and audits excluded project artifacts; it is not a semantic rules review or an off-machine backup.
 
-For the configured Replit preview, isolated owner database and owner-account setup, follow [the Replit setup instructions](replit.md). The generic commands below also support other development environments; they do not replace that preview configuration.
-
 ## Run it
 
 Claude Code cloud sessions run these steps on their own through `.claude/hooks/session-start.sh`.
@@ -57,7 +55,7 @@ npm run typecheck
 
 Application startup creates no demo users, cases, or policy records. The agency metadata command above is an explicit setup step; a fresh local database also applies schema migrations when opened. Normal startup only checks configuration and does not write these metadata rows.
 
-Local data lives in an embedded Postgres (PGlite) under `./data`; hosted PostgreSQL is also supported through the documented database configuration. The configured Replit owner preview deliberately uses its isolated local database. See [database operations](docs/DATABASE.md); never point development or tests at another product's database.
+Local data lives in an embedded Postgres (PGlite) under `./data`; hosted PostgreSQL is also supported through the documented database configuration. See [database operations](docs/DATABASE.md); never point development or tests at another product's database.
 
 ## Docs
 

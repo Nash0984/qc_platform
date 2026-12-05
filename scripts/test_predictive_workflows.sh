@@ -8,8 +8,6 @@
 # Access: developer command; removes ambient database connections in child processes only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# shellcheck source=scripts/replit_env.sh
-source scripts/replit_env.sh
 npm run typecheck
 pnpm --dir portal exec tsc -b --pretty false
 env -u DATABASE_URL -u DATABASE_URL_DIRECT -u TEST_DATABASE_URL -u TEST_DATABASE_URL_DIRECT \
