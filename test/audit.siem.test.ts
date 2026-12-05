@@ -163,3 +163,44 @@ test('a collector that never answers is cut off after the timeout and never gets
   assert.equal(mostOpen, 1);
   assert.match(stop.stats().lastError ?? '', /did not answer/);
 });
+
+test('S6: a checkpoint of the newest entry goes to the collector once per new entry, so a rewritten log no longer matches the copy held outside the database', async () => {
+  const sent: string[] = [];
+  let head: {seq: number; hash: string} | null = null;
+  const audit = {
+    subscribe: () => undefined,
+    head: () => Promise.resolve(head),
+  } as unknown as Audit;
+  const stop = startSecurityExport(audit, {
+    url: URL_,
+    intervalMs: 20,
+    checkpointMs: 20,
+    outboundHosts: HOSTS,
+    fetchFn: ((_u: string, init?: RequestInit) => {
+      sent.push(init!.body as string);
+      return Promise.resolve({ok: true, status: 200});
+    }) as unknown as typeof fetch,
+  });
+  const checkpoints = () =>
+    sent
+      .join('\n')
+      .split('\n')
+      .filter(l => l.includes('audit.chain_checkpoint'))
+      .map(l => JSON.parse(l) as {resourceId: string; headHash: string});
+  await sleep(100);
+  assert.deepEqual(checkpoints(), [], 'an empty log sends nothing');
+  head = {seq: 7, hash: 'a'.repeat(64)};
+  await until(() => checkpoints().length === 1);
+  await sleep(100);
+  assert.equal(checkpoints().length, 1, 'no new entry, no new checkpoint');
+  head = {seq: 9, hash: 'b'.repeat(64)};
+  await until(() => checkpoints().length === 2);
+  stop();
+  assert.deepEqual(
+    checkpoints().map(c => [c.resourceId, c.headHash]),
+    [
+      ['7', 'a'.repeat(64)],
+      ['9', 'b'.repeat(64)],
+    ],
+  );
+});

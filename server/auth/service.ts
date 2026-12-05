@@ -273,7 +273,10 @@ export class AuthService {
     return endSession(this.resources, idHash);
   }
 
-  getSession(tok: string | undefined): Promise<
+  getSession(
+    tok: string | undefined,
+    seen?: {ip?: string | null; ua?: string | null},
+  ): Promise<
     | (SessionInfo & {
         principal: Principal;
         user: {
@@ -288,7 +291,7 @@ export class AuthService {
       })
     | null
   > {
-    return getSession(this.resources, tok);
+    return getSession(this.resources, tok, seen);
   }
 
   sessionStillValid(idHash: string): Promise<boolean> {

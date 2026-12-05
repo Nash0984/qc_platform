@@ -259,6 +259,16 @@ export class Audit {
     return {ok: true, checked: rows.length};
   }
 
+  /** The newest entry's number and hash, or null when the log is empty. A copy of this held outside the database shows a later rewrite of the log: a rewrite changes every hash after the first row it touches. */
+  async head(): Promise<{seq: number; hash: string} | null> {
+    const r = await one<{seq: string | number; hash: string}>(
+      this.db,
+      'SELECT seq, hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
+      [this.agencyId],
+    );
+    return r ? {seq: Number(r.seq), hash: r.hash} : null;
+  }
+
   async recent(limit = 200) {
     return q<{
       seq: number;

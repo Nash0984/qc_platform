@@ -63,6 +63,7 @@ export function startBackground(
       url: process.env.SIEM_URL,
       token: process.env.SIEM_TOKEN,
       outboundHosts: cfg.outboundHosts,
+      checkpointMs: cfg.background.intervalSeconds.auditCheckpoint * 1000,
       onProblem: p => app.log.error(p, 'security event export problem'),
     });
     app.addHook('onClose', async () => {
