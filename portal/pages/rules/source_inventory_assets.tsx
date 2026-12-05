@@ -13,7 +13,8 @@ import {Chip, Empty} from '@/components/app/bits';
 import {HistoricalDatabaseSchema} from './source_inventory_database_schema';
 import {InventoryTerm} from './source_inventory_glossary';
 import {SourceInventoryAssetDetail} from './source_inventory_asset_detail';
-import type {Inventory, SourceCapture} from './source_inventory_types';
+import {fileUrl} from './source_links';
+import type {Inventory} from './source_inventory_types';
 
 const readable = (value: string) =>
   value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -23,24 +24,6 @@ const dateOrUnknown = (value: string | null | undefined) =>
   value === null || value === undefined || value.trim() === ''
     ? 'Unknown'
     : value;
-
-function repositoryUrl(capture: SourceCapture): string | null {
-  const repositoryParts = capture.repository.split('/');
-  if (
-    repositoryParts.length !== 2 ||
-    repositoryParts.some(
-      part => !/^[a-zA-Z0-9_.-]+$/.test(part) || part === '.' || part === '..',
-    ) ||
-    !/^[a-f0-9]{40}$/.test(capture.revision) ||
-    !capture.path ||
-    capture.path.split('/').some(part => !part || part === '.' || part === '..')
-  )
-    return null;
-  const repo = repositoryParts.map(encodeURIComponent).join('/');
-  const revision = encodeURIComponent(capture.revision);
-  const path = capture.path.split('/').map(encodeURIComponent).join('/');
-  return `https://github.com/${repo}/blob/${revision}/${path}`;
-}
 
 function PageControls({
   label,
@@ -676,7 +659,11 @@ function SourceInventoryAssetsContent({
               );
               const hashBound =
                 !!source?.upstream && source.sha256 === capture.sha256;
-              const url = repositoryUrl(capture);
+              const url = fileUrl(
+                capture.repository,
+                capture.revision,
+                capture.path,
+              );
               return (
                 <li
                   key={`${capture.locator}|${capture.revision}|${index}`}
