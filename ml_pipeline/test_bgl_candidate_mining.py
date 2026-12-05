@@ -56,15 +56,6 @@ def test_ensembles_mine_training_only_and_return_no_rows_or_fitted_models():
     result = mine(request)
     assert result["parameters"]["treesPerEngine"] == 1000
     assert result["parameters"]["seed"] == 117
-    # The report reads the same constants the fits use, so a changed setting cannot be fitted with one value and reported as another.
-    reported = result["parameters"]
-    assert reported["seed"] == bgl_candidate_mining.SEED
-    assert reported["treesPerEngine"] == bgl_candidate_mining.TREES_PER_ENGINE
-    assert reported["xgbEta"] == bgl_candidate_mining.XGB_ETA
-    assert reported["xgbSubsample"] == bgl_candidate_mining.XGB_SUBSAMPLE
-    assert (
-        reported["rfMaxFeaturesCap"] == bgl_candidate_mining.RF_MAX_FEATURES_CAP
-    )
     assert result["groups"][0]["eligible"] == 240
     assert result["groups"][0]["excluded"] == 0
     assert result["candidates"]
@@ -136,3 +127,42 @@ def test_stratum_with_no_usable_input_is_reported_not_refused():
     result = mine(_request(rows))
     assert result["groups"] == [{"stratum": "1", "eligible": 0, "excluded": 20}]
     assert result["candidates"] == []
+
+
+def test_fits_and_report_read_the_same_settings(monkeypatch):
+    """A changed setting reaches both fits and the report, so they cannot disagree."""
+    seen = {}
+    real_forest = bgl_candidate_mining.RandomForestClassifier
+    real_train = bgl_candidate_mining.xgb.train
+
+    def forest(**kwargs):
+        seen["forest"] = kwargs
+        return real_forest(**kwargs)
+
+    def train(params, data, num_boost_round):
+        seen["xgb"] = (params, num_boost_round)
+        return real_train(params, data, num_boost_round=num_boost_round)
+
+    monkeypatch.setattr(bgl_candidate_mining, "RandomForestClassifier", forest)
+    monkeypatch.setattr(bgl_candidate_mining.xgb, "train", train)
+    monkeypatch.setattr(bgl_candidate_mining, "SEED", 5)
+    monkeypatch.setattr(bgl_candidate_mining, "TREES_PER_ENGINE", 3)
+    monkeypatch.setattr(bgl_candidate_mining, "THREADS", 2)
+    monkeypatch.setattr(bgl_candidate_mining, "XGB_ETA", 0.5)
+    monkeypatch.setattr(bgl_candidate_mining, "XGB_SUBSAMPLE", 0.6)
+    monkeypatch.setattr(bgl_candidate_mining, "RF_MAX_FEATURES_CAP", 1)
+    rows = [
+        {"stratum": "2-3", "values": [2, i, None], "error": int(i >= 120)}
+        for i in range(240)
+    ]
+    result = mine(_request(rows))
+    reported = result["parameters"]
+    assert seen["forest"]["random_state"] == reported["seed"] == 5
+    assert seen["forest"]["n_estimators"] == reported["treesPerEngine"] == 3
+    assert seen["forest"]["n_jobs"] == reported["threads"] == 2
+    assert seen["forest"]["max_features"] == reported["rfMaxFeaturesCap"] == 1
+    params, rounds = seen["xgb"]
+    assert params["seed"] == 5 and params["nthread"] == 2
+    assert params["eta"] == reported["xgbEta"] == 0.5
+    assert params["subsample"] == reported["xgbSubsample"] == 0.6
+    assert rounds == 3
