@@ -7,7 +7,7 @@
 # @remarks
 # Data handled: none; it runs the tests, which use synthetic data only.
 # Access: run by a developer or CI job; needs local node tooling and no credentials.
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 tier="${1:-all}"
 keep='access.matrix|routes.guard'
