@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Evaluates Medicaid and CHIP renewal facts against published rules without making a determination.
+ * @file Evaluates Medicaid and CHIP renewal facts against published rules without making a determination, and has the Z3 solver confirm every rule answer the review gives.
  * @module iee/renewal_review
  * @remarks
- * Data handled: member facts, income, renewal actions and dates, and policy evaluation results.
+ * Data handled: member facts, income, renewal actions and dates, and policy evaluation results; the facts go to Z3 as constants in a script held in memory only.
  * Access: none for evaluation; the staff route enforces human access and agency scope.
  */
 import type {
@@ -24,7 +24,16 @@ import {
   type RuleRecord,
   type RuleSet,
 } from '../rules/index.js';
+import {EngineMismatch} from '../domain/calc.js';
+import type {Recorded} from '../rules/evaluate.js';
+import {FactsNeeded, solve, type Solved} from '../rules/solve.js';
 import {hasIncomeAuthority} from './renewal_policy_coverage.js';
+
+/** What the Z3 pass needs from a review: every rule question asked, and a reason to refuse an answer Z3 could not confirm. */
+interface SolverHooks {
+  record?: Recorded[];
+  refuse?: (question: Recorded) => string | undefined;
+}
 
 const unavailable = (check: Check, message: string): CheckResult => ({
   check,
@@ -58,6 +67,7 @@ function runCheck(
   on: string,
   facts: Facts,
   observedIncome?: boolean,
+  solver?: SolverHooks,
 ): CheckResult {
   const target = `${program}.qc.renewal.${suffix}`;
   const scope = {jurisdiction: input.jurisdiction, rulesInForceOn: on};
@@ -82,10 +92,15 @@ function runCheck(
         'No approved income check from this jurisdiction or its applicable state or territorial authority.',
       );
     }
+    const asked: Recorded[] = [];
     const result = evaluate(rules, facts, scope, [target], {
       minTier: 0,
       enforceTier: false,
+      record: asked,
     });
+    solver?.record?.push(...asked);
+    const refusal = asked.map(q => solver?.refuse?.(q)).find(Boolean);
+    if (refusal) return unavailable(check, refusal);
     const value = result.values[target] === true;
     const evidence = result.trace.map(
       ({id, title, jurisdiction, citation, effectiveFrom, effectiveTo}) => ({
@@ -150,6 +165,7 @@ function runCheck(
 export function reviewRenewal(
   rules: RuleSet,
   input: RenewalReviewInput,
+  solver?: SolverHooks,
 ): RenewalReviewResult {
   if (!rules.tree.has(input.jurisdiction))
     throw new DomainError(
@@ -173,6 +189,7 @@ export function reviewRenewal(
         on,
         setFacts(values),
         m.agencyIncomeMet,
+        solver,
       );
     const income = check(
       'income',
@@ -431,5 +448,52 @@ export function reviewRenewal(
     jurisdiction: input.jurisdiction,
     renewalOn: input.renewalOn,
     members,
+  };
+}
+
+const questionKey = (q: Recorded): string =>
+  JSON.stringify([q.scope, q.targets, q.facts]);
+
+/**
+ * Runs the renewal review, then has the Z3 solver answer every rule question the review asked, under the same facts and the same date each check used.
+ * A different answer throws EngineMismatch and a solver failure throws a SolverFailed, so no result is returned that Z3 contradicted. When the rule steps reach an
+ * answer without a fact that Z3 needs, Z3 cannot confirm it; that one check is returned as not verified, and the other checks are kept. `proofs` lists what Z3 answered.
+ */
+export async function reviewRenewalSolved(
+  rules: RuleSet,
+  input: RenewalReviewInput,
+  solverTimeoutMs: number,
+): Promise<{
+  result: RenewalReviewResult;
+  proofs: Pick<Solved, 'ruleSetHash' | 'scriptSha256'>[];
+}> {
+  const asked: Recorded[] = [];
+  const first = reviewRenewal(rules, input, {record: asked});
+  const proofs: Pick<Solved, 'ruleSetHash' | 'scriptSha256'>[] = [];
+  const unconfirmed = new Set<string>();
+  for (const q of asked) {
+    try {
+      const z = await solve(rules, q.facts, q.scope!, q.targets, {
+        timeoutMs: solverTimeoutMs,
+      });
+      for (const t of q.targets)
+        if (z.values[t] !== q.values[t])
+          throw new EngineMismatch(t, z.values[t], q.values[t]);
+      proofs.push({ruleSetHash: z.ruleSetHash, scriptSha256: z.scriptSha256});
+    } catch (error) {
+      if (!(error instanceof FactsNeeded)) throw error;
+      unconfirmed.add(questionKey(q));
+    }
+  }
+  return {
+    result: unconfirmed.size
+      ? reviewRenewal(rules, input, {
+          refuse: q =>
+            unconfirmed.has(questionKey(q))
+              ? 'The record does not establish all the evidence this rule requires.'
+              : undefined,
+        })
+      : first,
+    proofs,
   };
 }
