@@ -234,7 +234,7 @@ export async function installGate(
       req.method !== 'GET' &&
       req.method !== 'HEAD' &&
       req.sess &&
-      !url.startsWith('/api/auth/login') &&
+      url !== '/api/auth/login' &&
       !samlReturn
     ) {
       if (!sameToken(req.headers['x-csrf-token'], req.sess.csrf))
