@@ -139,11 +139,21 @@ def _group_indices(df, group_col, n_test, n_val, rng):
 
 
 def _stratified_indices(df, target, test_size, val_size, rng):
+    """Split each class on its own.
+
+    A class of two rows or more puts at least one row in test, and in validation when it has a
+    third, so a small class is never missing from the test set.
+    """
     train, val, test = [], [], []
     for positions in df.groupby(target, sort=False).indices.values():
         perm = rng.permutation(positions)
-        k_test = int(round(len(perm) * test_size))
-        k_val = int(round(len(perm) * val_size))
+        n = len(perm)
+        k_test = min(max(int(round(n * test_size)), 1), n - 1) if n > 1 else 0
+        k_val = int(round(n * val_size))
+        if val_size > 0 and n - k_test > 1:
+            k_val = min(max(k_val, 1), n - k_test - 1)
+        else:
+            k_val = 0
         test.extend(perm[:k_test])
         val.extend(perm[k_test : k_test + k_val])
         train.extend(perm[k_test + k_val :])
@@ -152,6 +162,24 @@ def _stratified_indices(df, target, test_size, val_size, rng):
         np.array(val, dtype=int),
         np.array(test, dtype=int),
     )
+
+
+LABEL_CONFLICT_MAX = 0.05
+
+
+class LabelConflict(LeakageError):
+    """Rows with the same features carry different labels in more than LABEL_CONFLICT_MAX of the data."""
+
+
+def _label_conflict_rows(df: pd.DataFrame, target: str) -> int:
+    """Rows that share every feature value with another row but not its label."""
+    features = [c for c in df.columns if c != target]
+    if not features or not len(df):
+        return 0
+    spread = df.groupby(features, dropna=False, sort=False)[target].transform(
+        "nunique"
+    )
+    return int((spread > 1).sum())
 
 
 def split(
@@ -189,6 +217,12 @@ def split(
     before = len(df)
     df = df.drop_duplicates().reset_index(drop=True)
     dropped = before - len(df)
+    conflicts = _label_conflict_rows(df, target)
+    if len(df) and conflicts / len(df) > LABEL_CONFLICT_MAX:
+        raise LabelConflict(
+            f"{conflicts} of {len(df)} rows have the same features as another row but a different "
+            f"label (limit {LABEL_CONFLICT_MAX:.0%}); fix the labels or add the column that tells them apart"
+        )
     n = len(df)
     n_test, n_val = int(round(n * test_size)), int(round(n * val_size))
     n_train = n - n_val - n_test
@@ -237,6 +271,7 @@ def split(
                 "n_test": int(len(test)),
                 "test_touches": 0,
                 "duplicates_dropped": int(dropped),
+                "label_conflict_rows": conflicts,
                 "split": kind,
                 "created": date.today().isoformat(),
             },
@@ -257,16 +292,31 @@ class TestSetTampered(LeakageError):
 _NEGATED = re.compile(r"\b(?:no|none|not|never|pending|awaiting|todo)\b", re.I)
 
 
-def _override_allows(pipeline_md: Path, what: str) -> bool:
+def _override_count(pipeline_md: Path, what: str) -> int:
+    """Signed override lines for ``what``: ``- Override: <what> - <reason> by <name> on <YYYY-MM-DD>``.
+
+    A line counts when it names who agreed and a real date that is not in the future, and it has no
+    negation. Each line buys one more evaluation.
+    """
     if not pipeline_md.is_file():
-        return False
+        return 0
     line = re.compile(
-        r"^.*\boverrid(?:e|den)\b.*\b" + re.escape(what) + r"\b.*$", re.I | re.M
+        r"^\s*[-*]\s*overrid(?:e|den):\s*"
+        + re.escape(what)
+        + r"\s*-\s*.+\bby\s+(\S.*?)\s+on\s+(\d{4}-\d{2}-\d{2})\s*$",
+        re.I | re.M,
     )
-    return any(
-        not _NEGATED.search(m.group(0))
-        for m in line.finditer(pipeline_md.read_text())
-    )
+    count = 0
+    for m in line.finditer(pipeline_md.read_text()):
+        if _NEGATED.search(m.group(0)):
+            continue
+        try:
+            agreed = date.fromisoformat(m.group(2))
+        except ValueError:
+            continue
+        if agreed <= date.today():
+            count += 1
+    return count
 
 
 def final_test(
@@ -280,8 +330,9 @@ def final_test(
 ) -> float:
     """Step 14: score ``predict_fn`` on the frozen test set, once, and log the number.
 
-    A second call needs an ``- Override: final test - ...`` line in PIPELINE.md, which the skill
-    only writes after the user agreed a new test strategy.
+    Each call after the first needs its own signed ``- Override: final test - <reason> by <name> on
+    <YYYY-MM-DD>`` line in PIPELINE.md, which the skill only writes after the user agreed a new test
+    strategy.
     """
     state_path = Path(state_dir) / STATE_FILE
     pipeline_md = Path(pipeline_md)
@@ -292,12 +343,13 @@ def final_test(
     state = json.loads(state_path.read_text())
     if _fingerprint(test) != state["test_fingerprint"]:
         raise TestSetTampered("this is not the test set frozen at step 6")
-    if state["test_touches"] >= 1 and not _override_allows(
-        pipeline_md, "final test"
+    if state["test_touches"] >= 1 and (
+        _override_count(pipeline_md, "final test") < state["test_touches"]
     ):
         raise TestSetAlreadyUsed(
-            "the test set has already been evaluated once; agree a new test strategy with the user "
-            "and record `- Override: final test - ...` in PIPELINE.md before evaluating again"
+            "the test set has already been evaluated; each further evaluation needs its own line "
+            "`- Override: final test - <reason> by <name> on <YYYY-MM-DD>` in PIPELINE.md, "
+            "recorded after the user agreed a new test strategy"
         )
 
     features = test.drop(columns=[target])

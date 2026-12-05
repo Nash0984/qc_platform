@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Tests the ml-pipeline guard: the leakage check flags coded and outlier-hidden label columns without flagging a rare outcome, a split after the final test is refused, the time and group splits (no timestamp or group in two splits, missing times refused, missing groups kept whole) and the single-use test set (a line that says no override was agreed blocks a second final test).
+# @file Tests the ml-pipeline guard: small classes keep a test row, label conflicts stop a split, each extra final test needs its own signed override line, the leakage check flags coded and outlier-hidden label columns without flagging a rare outcome, a split after the final test is refused, the time and group splits (no timestamp or group in two splits, missing times refused, missing groups kept whole) and the single-use test set (a line that says no override was agreed blocks a second final test).
 # @module ml_pipeline/test_guard
 # @remarks
 # Data handled: none - synthetic frames built in the test, written to a temporary folder.
@@ -38,7 +38,7 @@ def test_override_line_saying_no_is_refused(tmp_path):
     """A line that says no override was agreed does not permit a second test."""
     notes = tmp_path / "PIPELINE.md"
     notes.write_text("- No override of final test agreed\n")
-    assert guard._override_allows(notes, "final test") is False
+    assert guard._override_count(notes, "final test") == 0
 
 
 def test_override_line_saying_none_or_never_is_refused(tmp_path):
@@ -47,16 +47,16 @@ def test_override_line_saying_none_or_never_is_refused(tmp_path):
     notes.write_text(
         "- None override final test\n- Never override the final test\n"
     )
-    assert guard._override_allows(notes, "final test") is False
+    assert guard._override_count(notes, "final test") == 0
 
 
 def test_agreed_override_line_is_accepted(tmp_path):
     """An override line without a negation permits the second test."""
     notes = tmp_path / "PIPELINE.md"
     notes.write_text(
-        "- Override: final test - agreed with the user on 2026-11-09\n"
+        "- Override: final test - new strategy agreed by Graham on 2026-11-09\n"
     )
-    assert guard._override_allows(notes, "final test") is True
+    assert guard._override_count(notes, "final test") == 1
 
 
 def test_second_final_test_is_blocked_by_no_override_line(tmp_path):
@@ -258,3 +258,84 @@ def test_rare_outcome_does_not_make_every_coded_column_a_leak():
         }
     )
     assert _suspect_columns(frame) == set()
+
+
+def test_small_classes_still_get_a_test_row(tmp_path):
+    """A class of 5 rows and a class of 2 rows each put a row in test, and a class of 1 stays in train."""
+    rng = np.random.default_rng(3)
+    y = np.array([0] * 100 + [1] * 5 + [2] * 2 + [3])
+    frame = pd.DataFrame({"x": rng.normal(size=len(y)), "y": y})
+    train, val, test = guard.split(frame, target="y", state_dir=tmp_path)
+    assert {1, 2} <= set(test["y"])
+    assert 3 not in set(test["y"]) | set(val["y"])
+    assert 3 in set(train["y"])
+    assert (train["y"] == 2).any()
+
+
+def test_split_refuses_many_rows_with_the_same_features_and_different_labels(
+    tmp_path,
+):
+    """Rows that match on every feature but not the label past the limit stop the split."""
+    frame = pd.DataFrame(
+        {
+            "x": [1, 1, 2, 2, 3, 3, 4, 5, 6, 7] * 5,
+            "y": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1] * 5,
+        }
+    ).drop_duplicates()
+    with pytest.raises(guard.LabelConflict):
+        guard.split(frame, target="y", state_dir=tmp_path)
+
+
+def test_split_records_a_few_label_conflicts_in_the_state_file(tmp_path):
+    """Two conflicting rows in 200 are under the limit and are counted in the state file."""
+    x = np.arange(200)
+    y = (x % 2).astype(int)
+    frame = pd.DataFrame({"x": x, "y": y})
+    frame = pd.concat(
+        [frame, pd.DataFrame({"x": [0], "y": [1]})], ignore_index=True
+    )
+    guard.split(frame, target="y", state_dir=tmp_path)
+    state = (tmp_path / ".guard_state.json").read_text()
+    assert '"label_conflict_rows": 2' in state
+
+
+def test_override_line_needs_a_name_and_a_real_past_date(tmp_path):
+    """A line without who agreed, with a future date, or with a made-up date does not count."""
+    notes = tmp_path / "PIPELINE.md"
+    notes.write_text(
+        "- Override: final test - agreed with the user\n"
+        "- Override: final test - new strategy by Graham on 2999-01-01\n"
+        "- Override: final test - new strategy by Graham on 2026-13-45\n"
+    )
+    assert guard._override_count(notes, "final test") == 0
+
+
+def test_each_extra_final_test_needs_its_own_override_line(tmp_path):
+    """One signed line allows the second evaluation, and the third needs a second line."""
+    frame = _monthly_frame([10, 10, 10, 10, 10])
+    notes = tmp_path / "PIPELINE.md"
+    notes.write_text("")
+    _, _, frozen = guard.split(
+        frame, target="y", time_col="date", state_dir=tmp_path
+    )
+
+    def run():
+        return guard.final_test(
+            lambda features: features["x"].to_numpy() % 2,
+            frozen,
+            target="y",
+            metric_fn=_accuracy,
+            state_dir=tmp_path,
+            pipeline_md=notes,
+        )
+
+    run()
+    with pytest.raises(guard.TestSetAlreadyUsed):
+        run()
+    line = "- Override: final test - new strategy by Graham on 2026-11-09\n"
+    notes.write_text(notes.read_text() + line)
+    run()
+    with pytest.raises(guard.TestSetAlreadyUsed):
+        run()
+    notes.write_text(notes.read_text() + line)
+    run()
