@@ -405,7 +405,6 @@ Reviewer, manager, director and policy staff start pages are merged (#175, #178,
 
 ## Found while fixing the 2026-12-04 audit (server correctness batch, 2026-12-05)
 
-- [P4] `server/background.ts:84-165` (audit C15): the timer intervals are fixed numbers and the overlap guard works inside one process. Moving them to `server/config.ts` and adding a database lock per job needs setting names and a docs entry.
 
 ## Found while fixing the 2026-12-04 audit (portal batch, 2026-12-05)
 
@@ -450,3 +449,4 @@ Each entry keeps its original wording and closing date.
 - [Closed 2026-11-30: the owner decided the program rules govern. `MEMBER_FIELDS` holds items 48, 50 and 51 with the form's codes (`settings/data/fns-380-1-sections-3-5-codes.json`, form lines 1353, 1369, 1377). The reviewer enters them, nothing fills or infers them, and `test/schedule_demographics_not_model_inputs.test.ts` fails if any model input path reads them] Items 48, 50 and 51 (relationship, sex, race) are not collected.
 - 2026-12-05 (audit C12, closed): reports (`officeRates`, `analytics`, the case list facts) read dollars issued from the frozen `case_results` row when one exists, and work it out from the case only for a review with none. Reports no longer run the evaluator for released cases. `foundInError` no longer runs it at all.
 - 2026-12-05 (audit C3, closed): the benefit before a notice of change and the benefit a hearing holds are whole cents (`priorBenefitCents`, `frozenBenefitCents`; columns `notice_anchors.prior_benefit_cents`, `hearings.frozen_benefit_cents`, migration 037 multiplies each dollar amount by 100 and rounds). The portal takes dollars and sends cents through `dollarsToCents` in `portal/lib/api.ts`. API clients that still send `priorBenefit` get the "needs the monthly benefit before the change" refusal.
+- 2026-12-05 (audit C15, closed): background timer intervals are `background.intervalSeconds.*` in `server/config.ts` (defaults equal the old fixed values), and each job takes a database lease (`background_job_leases`, migration 038, `server/jobs/lease.ts`) so one server runs a job at a time. Lease length is `background.leaseSeconds`.

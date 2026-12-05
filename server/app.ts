@@ -420,6 +420,7 @@ async function createCoreServices(d: Deps) {
   );
   registerAccountWatchRoutes(app, {watch, principalOf});
   startBackground(app, {
+    db: d.db,
     cfg: d.cfg,
     audit,
     watch,

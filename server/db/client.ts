@@ -72,6 +72,7 @@ const MIGRATIONS = [
   '035_break_glass_one_open_request.sql',
   '036_sign_in_failure_window.sql',
   '037_benefit_amounts_in_cents.sql',
+  '038_background_job_leases.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
