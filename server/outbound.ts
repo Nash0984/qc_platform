@@ -104,15 +104,17 @@ function targetOf(input: unknown): string {
   return String((input as {url?: unknown})?.url ?? '');
 }
 
-/** X-21.1: a fetch that checks the host before every call. Every outbound HTTP call in server goes through this, or through checkOutbound for a client that is not fetch (the SMTP mail server). Libraries that take their own fetch type (openid-client, jose) get the same wrapper. */
+/** X-21.1: a fetch that checks the host before every call. Every outbound HTTP call in server goes through this, or through checkOutbound for a client that is not fetch (the SMTP mail server). Libraries that take their own fetch type (openid-client, jose) get the same wrapper. A call that does not set `redirect` gets `redirect: 'error'`, because fetch would otherwise follow a redirect to a host that was never checked and send the request headers (API keys) along. The oauth libraries set `redirect: 'manual'` themselves and keep it. */
 export function guardFetch<
   F extends (...args: never[]) => Promise<unknown> = FetchFn,
 >(hosts: readonly string[], f: F = fetch as unknown as F): F {
   // async, so a refused host comes back as a rejected promise, the way fetch reports any failure.
   return (async (input: unknown, init?: unknown) => {
     checkOutbound(targetOf(input), hosts);
+    const options = {...(init as RequestInit | undefined)};
+    options.redirect ??= 'error';
     return (
       f as unknown as (input: unknown, init?: unknown) => Promise<unknown>
-    )(input, init);
+    )(input, options);
   }) as unknown as F;
 }
