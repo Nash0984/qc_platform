@@ -441,7 +441,8 @@ test(
           await page
             .getByRole('navigation', {name: 'Main', exact: true})
             .waitFor();
-          await chapter(opening.title, opening.detail, opening.hold);
+          // The sign-in caption ends when the signed-in screen appears, so it never sits over the home page.
+          await chapter(opening.title, opening.detail, opening.hold ?? 0);
           await journey(page, chapter);
           // The passkey's signature count rises with each use; carry the new count into the next recording.
           const {credentials} = await cdp.send('WebAuthn.getCredentials', {
@@ -561,7 +562,6 @@ test(
           title: 'Sign in',
           detail:
             'A password, then a passkey. Visitors can make a practice account instead.',
-          hold: 1500,
         },
         async (page, chapter) => {
           await chapter(
@@ -650,6 +650,8 @@ test(
             page,
             page.getByRole('textbox', {name: 'Case narrative', exact: true}),
           );
+          // The box can hold earlier text; select it so the typed narrative replaces it instead of landing inside it.
+          await page.keyboard.press('ControlOrMeta+A');
           await page.keyboard.type(narrative, {delay: 12});
           await humanClick(
             page,
