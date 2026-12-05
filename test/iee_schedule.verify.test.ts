@@ -130,5 +130,8 @@ test('X-4.4: an enabled schedule loads its files once a day after its time, logs
   assert.deepEqual(await svc.runDue(new Date('2026-10-18T06:31:00Z')), {
     ran: 1,
     failed: 0,
-  });
+  }); // Two timer ticks at the same moment start the load once.
+  const tick = new Date('2026-10-19T06:31:00Z');
+  const both = await Promise.all([svc.runDue(tick), svc.runDue(tick)]);
+  assert.equal(both[0].ran + both[1].ran, 1);
 });

@@ -136,3 +136,30 @@ test('DE-6.6: a report callback that throws does not stop the export', async () 
   await until(() => sent.length > 0);
   stop();
 });
+
+test('a collector that never answers is cut off after the timeout and never gets two sends at once', async () => {
+  const {audit, emit} = stubAudit();
+  let open = 0;
+  let mostOpen = 0;
+  const stop = startSecurityExport(audit, {
+    url: URL_,
+    intervalMs: 10,
+    timeoutMs: 40,
+    outboundHosts: HOSTS,
+    fetchFn: ((_u: string, init?: RequestInit) => {
+      open++;
+      mostOpen = Math.max(mostOpen, open);
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          open--;
+          reject(new Error('the collector did not answer in time'));
+        });
+      });
+    }) as unknown as typeof fetch,
+  });
+  emit(1);
+  await until(() => stop.stats().failedFlushes >= 2);
+  stop();
+  assert.equal(mostOpen, 1);
+  assert.match(stop.stats().lastError ?? '', /did not answer/);
+});

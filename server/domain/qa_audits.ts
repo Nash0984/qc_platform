@@ -154,6 +154,7 @@ export class QaAuditService {
           pool.filter(c => !taken.has(c.id)),
           need,
           seed,
+          x => x.id,
         )) {
           await this.db.query(
             'INSERT INTO qa_audits (id,agency_id,case_id,period,auditor_type,seed,drawn_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING',

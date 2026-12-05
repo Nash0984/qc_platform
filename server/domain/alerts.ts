@@ -529,13 +529,13 @@ export class AlertService {
     kind: AlertEmailMode,
     subject: string,
     body: string,
-  ): Promise<void> {
+  ): Promise<'sent' | 'failed' | 'skipped'> {
     const u = await one<{email: string}>(
       this.db,
       "SELECT email FROM users WHERE id=$1 AND agency_id=$2 AND status='active'",
       [userId, this.cfg.agencyId],
     );
-    if (!u) return;
+    if (!u) return 'skipped';
     let status: 'sent' | 'failed' = 'sent';
     try {
       await resolveProvider(this.cfg.messageProvider).send({
@@ -552,6 +552,7 @@ export class AlertService {
       'INSERT INTO alert_emails (id,agency_id,user_id,kind,body,status) VALUES ($1,$2,$3,$4,$5,$6)',
       [randomUUID(), this.cfg.agencyId, userId, kind, body, status],
     );
+    return status;
   }
 
   /** Run all time-based rules. Safe to run often: the unique live-alert index stops repeats. */
@@ -1727,11 +1728,19 @@ export class AlertService {
       localMinutes(now, this.cfg.accountManagement.workHours.timeZone) -
       toMin(this.cfg.alerts.dailySummaryTime);
     if (since < 0 || since >= windowMinutes) return {sent: 0};
-    return this.sendSummaries();
+    return this.sendSummaries(now);
   }
 
-  /** The "One summary a day" email: one per person who chose it, listing their open alerts (DE-3.4). */
-  async sendSummaries(): Promise<{sent: number}> {
+  /**
+   * The "One summary a day" email: one per person who chose it, listing their open alerts (DE-3.4).
+   * A person who already has a sent summary since the start of the agency's local day is skipped, so a restart or a second server does not send it twice and a failed send is tried again on the next check.
+   */
+  async sendSummaries(now = new Date()): Promise<{sent: number}> {
+    const startOfLocalDay = new Date(
+      Math.floor(now.getTime() / 60000) * 60000 -
+        localMinutes(now, this.cfg.accountManagement.workHours.timeZone) *
+          60000,
+    );
     const users = await q<{user_id: string}>(
       this.db,
       "SELECT p.user_id FROM alert_preferences p WHERE p.agency_id=$1 AND p.mode='summary' AND p.email_enabled",
@@ -1739,20 +1748,26 @@ export class AlertService {
     );
     let sent = 0;
     for (const u of users) {
+      const already = await one(
+        this.db,
+        "SELECT 1 FROM alert_emails WHERE agency_id=$1 AND user_id=$2 AND kind='summary' AND status='sent' AND sent_at >= $3",
+        [this.cfg.agencyId, u.user_id, startOfLocalDay],
+      );
+      if (already) continue;
       const open = await q<{message: string}>(
         this.db,
         "SELECT message FROM alerts WHERE agency_id=$1 AND recipient_id=$2 AND status IN ('open','escalated') AND resolved_at IS NULL ORDER BY created_at",
         [this.cfg.agencyId, u.user_id],
       );
       if (!open.length) continue;
-      await this.sendEmail(
+      const status = await this.sendEmail(
         u.user_id,
         'summary',
         'Your daily alert summary',
         `Open alerts (${open.length}):\n` +
           open.map(o => `- ${o.message}`).join('\n'),
       );
-      sent++;
+      if (status === 'sent') sent++;
     }
     return {sent};
   }
