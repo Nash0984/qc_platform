@@ -74,6 +74,10 @@ const MS_PER_SECOND = 1000;
 const HOLD = 4000;
 /** Wait for the screen to settle after a click before the caption's screen is held. */
 const SETTLE = 600;
+/** A model server that speaks the OpenAI chat API and the model to ask. With both set, the recording turns the policy chat on and adds the chat clip; with neither, the chat stays off and the clip is skipped. */
+const CHAT_BASE_URL = process.env.QCP_RECORDING_CHAT_BASE_URL;
+const CHAT_MODEL = process.env.QCP_RECORDING_CHAT_MODEL;
+const LIVE_CHAT = Boolean(CHAT_BASE_URL && CHAT_MODEL);
 /** Plain-language caption for each workspace page the tours open, by page key. */
 const PAGE_DETAILS: Record<string, string> = {
   cases: 'Find a review, check its due date and open the case.',
@@ -157,6 +161,16 @@ test(
       cfg.auth.practiceRegistration = true;
       cfg.softwareOwnership.localSignIn = true;
       cfg.softwareOwnership.soloApproval = true;
+      if (CHAT_BASE_URL && CHAT_MODEL) {
+        cfg.policyChat = {
+          enabled: true,
+          provider: 'openai-compatible',
+          baseUrl: CHAT_BASE_URL,
+          model: CHAT_MODEL,
+          maxPassages: cfg.policyChat?.maxPassages ?? 6,
+        };
+        cfg.outboundHosts = [...cfg.outboundHosts, new URL(CHAT_BASE_URL).host];
+      }
     });
     cpSync('generated-artifacts/browser-build', WEB_ROOT, {recursive: true});
     const scenario = await createCaseEligibilityScenario(e, {
@@ -962,6 +976,78 @@ test(
           );
         },
       );
+      let chatAnswer = '';
+      let chatDropped: string | null = null;
+      if (LIVE_CHAT)
+        await record(
+          '12-policy-chat',
+          'Policy manual: ask a question and read the answer',
+          'software_owner',
+          {
+            title: 'Sign in',
+            detail:
+              'Fictional cases in a test copy, seen as the software owner.',
+          },
+          async (page, chapter) => {
+            await visit(page, 'manual');
+            const question = page.getByLabel('Your question');
+            const conversation = page.locator('#manual-conversation');
+            await chapter(
+              'Ask about policy',
+              'Ask in plain words. A model drafts the answer from the policy text.',
+              HOLD,
+              async () => {
+                await humanClick(page, question);
+                await page.keyboard.type(
+                  'What does the procedure say about supervisory review?',
+                  {delay: 30},
+                );
+                await question.press('Enter');
+                await conversation
+                  .getByText(
+                    /^(Sources only|No answer|Drafted by the policy assistant\. Check the sources\.)$/i,
+                  )
+                  .waitFor({timeout: 90_000});
+                chatAnswer = await conversation
+                  .getByText(
+                    /^(Sources only|No answer|Drafted by the policy assistant\. Check the sources\.)$/i,
+                  )
+                  .first()
+                  .innerText();
+                // The chat keeps why it dropped a model answer; the recording notes it.
+                const exchange = await e.db.query<{
+                  model_rejected_reason: string | null;
+                }>(
+                  'SELECT model_rejected_reason FROM policy_chat_exchanges ORDER BY created_at DESC LIMIT 1',
+                );
+                chatDropped = exchange.rows[0]?.model_rejected_reason ?? null;
+                console.log(
+                  `Policy chat answered with ${CHAT_MODEL}: ${chatAnswer}${chatDropped ? `; dropped because ${chatDropped}` : ''}`,
+                );
+              },
+            );
+            await chapter(
+              /^drafted/i.test(chatAnswer)
+                ? 'Read the answer'
+                : 'Read the sources',
+              /^drafted/i.test(chatAnswer)
+                ? 'The answer cites the policy text. Advice only: a person decides.'
+                : 'No model answer passed the checks, so the sources show on their own.',
+              6000,
+            );
+            const source = conversation
+              .getByRole('button', {name: /^Source \d+:/})
+              .first();
+            if (await source.count()) {
+              await humanClick(page, source);
+              await chapter(
+                'Check the source',
+                'Each answer links to the passage it used.',
+                5000,
+              );
+            }
+          },
+        );
       const covered = new Set(groups.flatMap(g => g.keys));
       const integratedFeatures = availablePages.has('chat') ? ['chat'] : [];
       for (const key of integratedFeatures) covered.add(key);
@@ -990,7 +1076,7 @@ test(
             notClaimed: [
               'all role permissions verified',
               'all workflows completed',
-              'live LLM answer',
+              ...(/^drafted/i.test(chatAnswer) ? [] : ['live LLM answer']),
               'external filing transmission',
               'production deployment',
             ],

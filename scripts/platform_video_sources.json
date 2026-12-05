@@ -132,6 +132,11 @@
       "portal/pages/policy_chat.*",
       "portal/components/app/manual_setup.tsx",
       "portal/components/pdf_viewer.tsx"
+    ],
+    "12-policy-chat": [
+      "portal/pages/manual.*",
+      "portal/pages/policy_chat.*",
+      "portal/components/app/manual_setup.tsx"
     ]
   }
 }
