@@ -9,6 +9,7 @@
  * Data handled: labels the State chooses; no personal data. Nothing is kept in the browser.
  * Access: shown to anyone with language:manage; the server enforces it.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {
@@ -73,13 +74,13 @@ function Row({
             : 'Can be picked'
         }
         checked={o.enabled}
-        onChange={v => !o.locked && save(v)}
+        onChange={safely(v => !o.locked && save(v))}
       />
       <Button
         size="sm"
         variant="outline"
         disabled={label.trim().length < 2}
-        onClick={() => save(o.enabled)}
+        onClick={safely(() => save(o.enabled))}
       >
         Save the name and order
       </Button>
@@ -103,7 +104,7 @@ function Add({kind, reload}: {kind: string; reload: () => void}) {
     }
   };
   return (
-    <Form onSubmit={add}>
+    <Form onSubmit={safely(add)}>
       <div className="flex flex-wrap items-end gap-3">
         <TextField
           label="New code"

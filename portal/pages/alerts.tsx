@@ -8,6 +8,7 @@
  * Data handled: Alert messages with case references and dates; no household names. An email-delivery preference is saved, and email is offered only once the agency has an email service.
  * Access: alert:own or alert:admin to open the page; the Alert rules tab needs alert:admin. Enforced by App and the server.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD} from '@/lib/api';
@@ -222,14 +223,14 @@ function Inbox() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => act(a.id, 'acknowledge')}
+                  onClick={safely(() => act(a.id, 'acknowledge'))}
                 >
                   I have seen this
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => act(a.id, 'snooze', {hours: 24})}
+                  onClick={safely(() => act(a.id, 'snooze', {hours: 24}))}
                 >
                   Remind me tomorrow
                 </Button>
@@ -243,10 +244,10 @@ function Inbox() {
               </div>
               {esc?.id === a.id && (
                 <EscalateForm
-                  onSend={async note => {
+                  onSend={safely(async note => {
                     await act(a.id, 'escalate', {note});
                     setEsc(null);
-                  }}
+                  })}
                   onClose={() => setEsc(null)}
                 />
               )}
@@ -315,7 +316,7 @@ function Prefs() {
   };
   return (
     <Panel title="How I get alerts">
-      <Form onSubmit={save}>
+      <Form onSubmit={safely(save)}>
         <Group legend="How often">
           <RadioGroup
             value={mode}
@@ -468,13 +469,15 @@ function Rules() {
                           step={isPct(r.trigger) ? 0.1 : 1}
                           className="h-10 w-24"
                           defaultValue={toShown(r.trigger, r.threshold)}
-                          onBlur={e =>
-                            e.target.value !== '' &&
-                            toSent(r.trigger, e.target.value) !== r.threshold &&
-                            patch(r.id, {
-                              threshold: toSent(r.trigger, e.target.value),
-                            })
-                          }
+                          onBlur={safely(
+                            e =>
+                              e.target.value !== '' &&
+                              toSent(r.trigger, e.target.value) !==
+                                r.threshold &&
+                              patch(r.id, {
+                                threshold: toSent(r.trigger, e.target.value),
+                              }),
+                          )}
                         />
                         {isPct(r.trigger) ? '%' : 'days'}
                       </span>
@@ -487,7 +490,7 @@ function Rules() {
                       <CheckRow
                         label={`Also draft a plan for ${r.name}`}
                         checked={!!r.draftsPlan}
-                        onChange={v => patch(r.id, {draftsPlan: v})}
+                        onChange={safely(v => patch(r.id, {draftsPlan: v}))}
                       />
                     ) : (
                       ''
@@ -497,7 +500,7 @@ function Rules() {
                     <CheckRow
                       label={`Turn on ${r.name}`}
                       checked={!!r.enabled}
-                      onChange={v => patch(r.id, {enabled: v})}
+                      onChange={safely(v => patch(r.id, {enabled: v}))}
                     />
                   </TableCell>
                 </TableRow>

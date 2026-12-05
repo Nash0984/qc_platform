@@ -40,20 +40,18 @@ test('a State certification period at the limit is no breach, and one above it i
   assert.equal(inside?.floorLimit, 'max');
   assert.equal(inside?.breach, false);
   const longer = records().map(r =>
-    r.id === STATE_ID ? ({...r, value: 18} as RuleRecord) : r,
+    r.id === STATE_ID ? {...r, value: 18} : r,
   );
   assert.equal(certRow(longer)?.breach, true);
   const shorter = records().map(r =>
-    r.id === STATE_ID ? ({...r, value: 6} as RuleRecord) : r,
+    r.id === STATE_ID ? {...r, value: 6} : r,
   );
   assert.equal(certRow(shorter)?.breach, false);
 });
 
 test('a rule above with no limit never reports a breach', () => {
   const noLimit = records().map(r =>
-    r.id === 'snap.cert.max_months_standard'
-      ? ({...r, limit: undefined} as RuleRecord)
-      : r,
+    r.id === 'snap.cert.max_months_standard' ? {...r, limit: undefined} : r,
   );
   const row = certRow(noLimit);
   assert.equal(row?.floorLimit, null);

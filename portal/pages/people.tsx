@@ -8,6 +8,7 @@
  * Data handled: Member given and family names and person numbers. Date of birth and SSN last four are never shown, only the labels of which identifiers matched.
  * Access: Viewing follows case access; checking and undoing a match need person:review. Enforced by the server.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has} from '@/lib/api';
@@ -223,7 +224,7 @@ function CheckDialog({
           {!!data?.length && (
             <Button
               disabled={busy || !chosen || reason.trim().length < 3}
-              onClick={go}
+              onClick={safely(go)}
             >
               Match these people
             </Button>
@@ -281,7 +282,10 @@ function UndoDialog({
           onChange={e => setReason(e.target.value)}
         />
         <DialogFooter>
-          <Button disabled={busy || reason.trim().length < 3} onClick={go}>
+          <Button
+            disabled={busy || reason.trim().length < 3}
+            onClick={safely(go)}
+          >
             Undo match
           </Button>
           <Button variant="outline" onClick={onClose}>
@@ -319,7 +323,7 @@ export function PeoplePanel({id}: {id: string}) {
               key={m.id}
               m={m}
               canReview={has('person:review')}
-              onChanged={reload}
+              onChanged={safely(reload)}
             />
           ))}
         </ul>

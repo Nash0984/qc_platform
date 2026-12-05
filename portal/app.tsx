@@ -9,6 +9,7 @@
  * Data handled: Keeps the signed-in user's profile and permission list in memory only; nothing is written to browser storage.
  * Access: Each route is gated by canOpen(), which reads the pages the server's page registry lists for the signed-in user; a route the user may not open falls back to Home. The server enforces the same permissions.
  */
+import {safely} from '@/lib/safely';
 import {flushSync} from 'react-dom';
 import {
   lazy,
@@ -335,10 +336,10 @@ export default function App() {
   if (!authed)
     return (
       <Auth
-        onDone={async () => {
+        onDone={safely(async () => {
           await boot();
           if (!location.hash) go(homeFor());
-        }}
+        })}
       />
     );
 

@@ -9,6 +9,7 @@
  * Data handled: finding element and amount shown from the QA case; nothing is kept in the browser.
  * Access: sample:manage, enforced by the server.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, money, todayYmd} from '@/lib/api';
@@ -89,7 +90,7 @@ export default function QaRecordErrors({
                 Already recorded as an error.
               </p>
             ) : (
-              <Form onSubmit={() => record(f.index)}>
+              <Form onSubmit={safely(() => record(f.index))}>
                 <PickField
                   label="Cause"
                   value={get(f.index).cause}

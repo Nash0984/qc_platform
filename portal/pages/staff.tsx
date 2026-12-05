@@ -8,6 +8,7 @@
  * Data handled: Staff names, emails, roles, grades and last sign-in dates.
  * Access: case:assign, user:admin or audit:read to open the page; the Who has access tab needs audit:read or user:admin.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, roleName} from '@/lib/api';
@@ -165,9 +166,9 @@ function Workload() {
                   {gl.length ? (
                     <Select
                       value={r.grade ?? NOT_SET}
-                      onValueChange={v =>
-                        set(r.id, r.name, v === NOT_SET ? '' : v)
-                      }
+                      onValueChange={safely(v =>
+                        set(r.id, r.name, v === NOT_SET ? '' : v),
+                      )}
                     >
                       <SelectTrigger
                         aria-label={`Grade for ${r.name}`}

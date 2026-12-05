@@ -9,6 +9,7 @@
  * Data handled: staff references, finding elements and amounts, correction text; nothing is kept in the browser.
  * Access: sample:manage for the full page and its link to Post-QA audits; finding:read:own or finding:read:team for the worker's own list. The server enforces both.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, fmtM, errText, money, todayYmd} from '@/lib/api';
@@ -389,7 +390,7 @@ function Causes() {
               {x.name}
               {!x.active && ' (retired)'}
             </span>
-            <Button variant="link" size="sm" onClick={() => flip(x)}>
+            <Button variant="link" size="sm" onClick={safely(() => flip(x))}>
               {x.active ? 'Retire' : 'Use again'}
             </Button>
           </li>

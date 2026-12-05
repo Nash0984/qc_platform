@@ -9,6 +9,7 @@
  * Data handled: Agency-entered wording and word lists; interpreter requests show a case id, a language and a date. Everything goes to the server; nothing is kept in the browser.
  * Access: language:manage to change anything; letter:send, letter:edit, letter:approve or call:handle to open the page and view. Interpreter requests tied to a case show only when the person may read that case, so letter:edit alone sees only requests with no case. Enforced by App and the server.
  */
+import {safely} from '@/lib/safely';
 import {InterpreterLists} from '@/components/app/interpreter_lists';
 import {useState} from 'react';
 import {toast} from 'sonner';
@@ -194,7 +195,7 @@ function Languages() {
                 key={l.code}
                 l={l}
                 canEdit={canEdit}
-                onSaved={reload}
+                onSaved={safely(reload)}
               />
             ))}
           </div>
@@ -307,9 +308,13 @@ function LanguageRow({
           <Actions>
             <Button
               variant={l.enabled ? 'outline' : 'default'}
-              onClick={put(
-                !l.enabled,
-                l.enabled ? 'Turned off for letters' : 'Turned on for letters',
+              onClick={safely(
+                put(
+                  !l.enabled,
+                  l.enabled
+                    ? 'Turned off for letters'
+                    : 'Turned on for letters',
+                ),
               )}
             >
               {l.enabled ? 'Turn off for letters' : 'Turn on for letters'}
@@ -483,13 +488,17 @@ function Sections({
                     <Button
                       variant="link"
                       size="sm"
-                      onClick={() => move(i, -1)}
+                      onClick={safely(() => move(i, -1))}
                     >
                       Move up<span className="sr-only"> {s.title}</span>
                     </Button>
                   )}
                   {i < list.length - 1 && (
-                    <Button variant="link" size="sm" onClick={() => move(i, 1)}>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      onClick={safely(() => move(i, 1))}
+                    >
                       Move down<span className="sr-only"> {s.title}</span>
                     </Button>
                   )}
@@ -659,7 +668,7 @@ function Reading() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => saveTerm(r.term, r.plain, !r.enabled)}
+                  onClick={safely(() => saveTerm(r.term, r.plain, !r.enabled))}
                 >
                   {r.enabled ? 'Turn off' : 'Turn on'}
                 </Button>
@@ -829,7 +838,7 @@ function Interpreters() {
                       size="sm"
                       variant="outline"
                       aria-label={`Try to book the ${r.language} interpreter again`}
-                      onClick={() => rebook(r.id)}
+                      onClick={safely(() => rebook(r.id))}
                     >
                       Try to book again
                     </Button>
@@ -839,7 +848,9 @@ function Interpreters() {
                     className="w-44"
                     label="Change status"
                     value={r.status}
-                    onChange={v => v && v !== r.status && setStatus(r.id, v)}
+                    onChange={safely(
+                      v => v && v !== r.status && setStatus(r.id, v),
+                    )}
                     options={Object.entries(onlyOn(opts.data?.statuses)).map(
                       ([value, label]) => ({value, label}),
                     )}
@@ -909,7 +920,7 @@ function Interpreters() {
         </Panel>
       )}
       {has('language:manage') && (
-        <InterpreterLists data={opts.data} reload={opts.reload} />
+        <InterpreterLists data={opts.data} reload={safely(opts.reload)} />
       )}
     </>
   );

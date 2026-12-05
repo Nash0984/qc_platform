@@ -8,6 +8,7 @@
  * Data handled: Shows the signed-in user's name and roles. Counts come from the case list and the decision queue; no case details are shown here.
  * Access: The menu order comes from the role's `menu` in /api/auth/me and only orders pages the server already lists; it grants nothing. Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
  */
+import {safely} from '@/lib/safely';
 import {toast} from 'sonner';
 import {useEffect, useState, type ReactNode} from 'react';
 import {
@@ -468,13 +469,13 @@ export function Shell({
         <HelpButton className="workspace-nav-utility min-h-11 text-left underline-offset-4" />
         <button
           type="button"
-          onClick={async () => {
+          onClick={safely(async () => {
             try {
               await signOut();
             } catch (e) {
               toast.error((e as Error).message);
             }
-          }}
+          })}
           className="workspace-nav-utility min-h-11 underline-offset-4"
         >
           Sign out

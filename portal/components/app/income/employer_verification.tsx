@@ -9,6 +9,7 @@
  * Data handled: the consenting person's name, the kind, purpose and recipient of each consent, consent dates and wording, employer names, request wording and amounts; nothing is kept in the browser. Nothing is sent from here.
  * Access: anyone who can open the case sees it; the buttons that record something need doc:verify. The server enforces both.
  */
+import {safely} from '@/lib/safely';
 import {useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, errText, money, todayYmd} from '@/lib/api';
@@ -527,13 +528,13 @@ export function EmployerVerification({
                   type="button"
                   variant="outline"
                   disabled={!d.wordingSet}
-                  onClick={() =>
+                  onClick={safely(() =>
                     ready
                       ? draft()
                       : toast.error(
                           'Choose an income line and a consent, and write the employer, first.',
-                        )
-                  }
+                        ),
+                  )}
                 >
                   Draft the wording
                 </Button>
@@ -662,9 +663,9 @@ export function EmployerVerification({
               Close without saving
             </Button>
             <Button
-              onClick={() =>
-                wdNote.trim().length >= 5 ? withdraw() : setTryWd(true)
-              }
+              onClick={safely(() =>
+                wdNote.trim().length >= 5 ? withdraw() : setTryWd(true),
+              )}
             >
               Withdraw the consent
             </Button>

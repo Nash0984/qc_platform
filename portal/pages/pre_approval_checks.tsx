@@ -9,6 +9,7 @@
  * Data handled: keyed case digests (first 12 characters), worker references for supervisors, element names and the plain reasons for each check. A case number typed into the lookup is sent once and is not kept in the browser.
  * Access: preapproval:read to see, preapproval:record to record what was done; the server enforces both, the menu entry hides without the first.
  */
+import {safely} from '@/lib/safely';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {S, api, agencyZone, has, errText} from '@/lib/api';
@@ -394,7 +395,7 @@ export default function PreApprovalChecks() {
         </Banner>
       )}
 
-      <Lookup canRecord={canRecord} onDone={view.reload} />
+      <Lookup canRecord={canRecord} onDone={safely(view.reload)} />
 
       {v.summary && (
         <Panel
@@ -460,7 +461,7 @@ export default function PreApprovalChecks() {
               key={i.caseCode}
               item={i}
               canRecord={canRecord}
-              onDone={view.reload}
+              onDone={safely(view.reload)}
             />
           ))
         )}

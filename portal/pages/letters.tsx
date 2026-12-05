@@ -9,6 +9,7 @@
  * Data handled: Household head names and case numbers; mailing addresses shown when the mail check flags a move or a bad address; the PDF viewer fetches a letter's PDF (name, address, text) and holds it in memory only while open; the Mailed letters tab shows each mailed letter's review number and certified mail tracking number; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
  * Access: letter:send, letter:edit or letter:approve to open the page; the PDF buttons, the Mailed letters tab and its two actions need letter:send; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve; the Contact permission tab shows only with notify:manage. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
  */
+import {safely} from '@/lib/safely';
 import {lazy, Suspense, useState} from 'react';
 import {toast} from 'sonner';
 import {
@@ -555,7 +556,7 @@ function Send({go}: {go?: (to: string) => void}) {
                   variant="outline"
                   size="sm"
                   disabled={pending.length > 0}
-                  onClick={batch}
+                  onClick={safely(batch)}
                 >
                   Put in a print batch
                 </Button>
@@ -683,7 +684,7 @@ function AddressDecision({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => send('use_corrected')}
+                onClick={safely(() => send('use_corrected'))}
               >
                 Use the corrected address
               </Button>
@@ -1132,7 +1133,7 @@ function Templates() {
                             className="ml-2"
                             variant="outline"
                             size="sm"
-                            onClick={() => review(t.id)}
+                            onClick={safely(() => review(t.id))}
                           >
                             Mark translation reviewed
                           </Button>
@@ -1142,7 +1143,7 @@ function Templates() {
                           className="ml-2"
                           variant="outline"
                           size="sm"
-                          onClick={() => approve(t.id)}
+                          onClick={safely(() => approve(t.id))}
                         >
                           Approve
                         </Button>
