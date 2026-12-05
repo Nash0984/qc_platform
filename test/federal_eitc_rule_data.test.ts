@@ -33,8 +33,8 @@ function parameterValue(
 }
 
 test('federal EITC tables preserve tax-year-specific source versions and cent units', () => {
-  assert.equal(eitcRules.length, 20);
-  for (const year of [2023, 2024, 2025, 2026]) {
+  assert.equal(eitcRules.length, 25);
+  for (const year of [2023, 2024, 2025, 2026, 2027]) {
     const records = eitcRules.filter(
       rule => rule.origin?.sourceTaxYear === year,
     );
@@ -45,10 +45,37 @@ test('federal EITC tables preserve tax-year-specific source versions and cent un
         to: `${year}-12-31`,
       });
       assert.equal(record.origin?.effectiveDateBasis, 'source_tax_year');
-      assert.equal(record.source.tier, 0);
-      assert.ok(record.source.governing?.some(source => source.readOnline));
+      if (year === 2027) {
+        // Rev. Proc. 2026-35 values wait for a person's sign-off, so they are not tier 0 and name no verifier.
+        assert.equal(record.source.tier, 2);
+        assert.equal(record.source.verifiedBy, undefined);
+        assert.match(record.source.url ?? '', /rp-26-35\.pdf$/);
+      } else {
+        assert.equal(record.source.tier, 0);
+        assert.ok(record.source.governing?.some(source => source.readOnline));
+      }
     }
   }
+});
+
+test('2027 EITC values are the Revenue Procedure 2026-35 section 3.06 figures', () => {
+  const scope = {jurisdiction: 'US', rulesInForceOn: '2027-06-01'};
+  assert.equal(
+    parameterValue('federal.eitc.investment_income_limit', scope),
+    1_260_000,
+  );
+  assert.deepEqual(parameterValue('federal.eitc.agi_limit.nonjoint', scope), {
+    0: 2_016_400,
+    1: 5_327_700,
+    2: 6_051_900,
+    3: 6_500_200,
+  });
+  assert.deepEqual(parameterValue('federal.eitc.agi_limit.joint', scope), {
+    0: 2_768_400,
+    1: 6_078_700,
+    2: 6_802_900,
+    3: 7_251_200,
+  });
 });
 
 test('2025 EITC values are not mixed with the 2026 income or investment limits', () => {
@@ -148,7 +175,7 @@ test('the 2026 EITC screen uses the 2026 joint limit and investment cap', () => 
 });
 
 test('every annual EITC branch excludes its AGI cutoff but includes the investment cap', () => {
-  for (const year of [2023, 2024, 2025, 2026]) {
+  for (const year of [2023, 2024, 2025, 2026, 2027]) {
     const scope = {jurisdiction: 'US', rulesInForceOn: `${year}-06-01`};
     const cap = parameterValue(
       'federal.eitc.investment_income_limit',

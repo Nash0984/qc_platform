@@ -13,25 +13,41 @@
       "expr": {
         "op": "and",
         "args": [
-          {"op": "ge", "args": [{"fact": "qualifyingChildrenCount"}, 0]},
+          {
+            "op": "ge",
+            "args": [
+              {
+                "fact": "qualifyingChildrenCount"
+              },
+              0
+            ]
+          },
           {
             "op": "lt",
             "args": [
-              {"fact": "adjustedGrossIncomeCents"},
+              {
+                "fact": "adjustedGrossIncomeCents"
+              },
               {
                 "op": "if",
                 "args": [
-                  {"fact": "marriedFilingJointly"},
+                  {
+                    "fact": "marriedFilingJointly"
+                  },
                   {
                     "op": "lookup",
                     "table": "federal.eitc.agi_limit.joint",
-                    "key": {"fact": "qualifyingChildrenCount"},
+                    "key": {
+                      "fact": "qualifyingChildrenCount"
+                    },
                     "clamp": 3
                   },
                   {
                     "op": "lookup",
                     "table": "federal.eitc.agi_limit.nonjoint",
-                    "key": {"fact": "qualifyingChildrenCount"},
+                    "key": {
+                      "fact": "qualifyingChildrenCount"
+                    },
                     "clamp": 3
                   }
                 ]
@@ -41,8 +57,12 @@
           {
             "op": "le",
             "args": [
-              {"fact": "investmentIncomeCents"},
-              {"ref": "federal.eitc.investment_income_limit"}
+              {
+                "fact": "investmentIncomeCents"
+              },
+              {
+                "ref": "federal.eitc.investment_income_limit"
+              }
             ]
           }
         ]
@@ -94,6 +114,21 @@
           "joint": [26820, 58863, 65899, 70244]
         },
         "maximumCreditDollars": [664, 4427, 7316, 8231]
+      },
+      {
+        "taxYear": 2027,
+        "investmentIncomeLimitDollars": 12600,
+        "agiLimitDollars": {
+          "nonjoint": [20164, 53277, 60519, 65002],
+          "joint": [27684, 60787, 68029, 72512]
+        },
+        "maximumCreditDollars": [685, 4573, 7552, 8496],
+        "source": {
+          "citation": "Internal Revenue Service, Revenue Procedure 2026-35, section 3.06 (Earned Income Credit), tax year 2027",
+          "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+          "retrievedAt": "2026-12-05",
+          "sourceId": "irs.revproc.2026-35"
+        }
       }
     ]
   }
