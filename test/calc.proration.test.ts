@@ -12,13 +12,36 @@
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {calc, keepCents, testParams, type Inputs} from './support.js';
-import {daysInSampleMonth, prorateInitialMonth} from '../server/domain/calc.js';
+import {
+  calc as calcCents,
+  daysInSampleMonth,
+  decide,
+} from '../server/domain/calc.js';
+import {evaluate} from '../server/rules/index.js';
 
 /**
  * Oracle: 7 CFR 273.10(a)(1)(ii) prorates from the date of application. The benefit for the days from the application day to the
  * end of the month is the full month's allotment times those days over the days in the month. Every expected value below is worked by hand.
  */
 const MIN = 1000; // snap.param.initial_month_min, 7 CFR 273.10(e)(2)(ii)(B): $10 in cents
+const RULES = testParams('2026-09');
+/** The prorated allotment in cents, read from the snap.proration.* rule records. */
+const prorateInitialMonth = (
+  full: number,
+  applicationDay: number,
+  daysInMonth: number,
+  _minCents: number,
+): number =>
+  evaluate(
+    RULES.rules,
+    {
+      days_in_month: daysInMonth,
+      application_day: applicationDay,
+      full_allotment_cents: full,
+    },
+    RULES.scope,
+    ['snap.proration.allotment'],
+  ).values['snap.proration.allotment'] as number;
 
 describe('initial-month proration (7 CFR 273.10(a)(1)(ii))', () => {
   test('days in a sample month come from its first day: September 2026 has 30, October 2026 has 31, February 2028 has 29', () => {
@@ -50,9 +73,54 @@ describe('initial-month proration (7 CFR 273.10(a)(1)(ii))', () => {
     assert.equal(prorateInitialMonth(29999, 29, 30, 0), 1900);
   });
 
-  test('an application day after the last day of the month is refused', () => {
-    assert.throws(() => prorateInitialMonth(29100, 31, 30, MIN), RangeError);
-    assert.throws(() => prorateInitialMonth(29100, 0, 30, MIN), RangeError);
+  test('an application day outside the month is refused', () => {
+    const P = keepCents(testParams('2026-09'));
+    const B: Inputs = {
+      hh: 1,
+      ed: false,
+      cat: false,
+      earned: 0,
+      unearned: 0,
+      medical: 0,
+      depcare: 0,
+      child: 0,
+      rent: 0,
+      util: 0,
+      homeless: false,
+    };
+    assert.throws(
+      () => calc({...B, initial: true, applicationDay: 31}, P),
+      RangeError,
+    );
+    assert.throws(
+      () => calc({...B, initial: true, applicationDay: 0}, P),
+      RangeError,
+    );
+  });
+
+  test('Z3 decides the prorated amount and agrees with the rule steps; the proration rules are in the trace', async () => {
+    const P = {...keepCents(testParams('2026-09')), solverTimeoutMs: 20_000};
+    const B: Inputs = {
+      hh: 1,
+      ed: false,
+      cat: false,
+      earned: 0,
+      unearned: 0,
+      medical: 0,
+      depcare: 0,
+      child: 0,
+      rent: 0,
+      util: 0,
+      homeless: false,
+      initial: true,
+      applicationDay: 16,
+    };
+    const d = await decide(P, c => calcCents(B, c));
+    assert.equal(d.result.allot, 14900);
+    assert.ok(
+      d.proofs.some(p => p.targets.includes('snap.proration.allotment')),
+    );
+    assert.ok(d.result.trace.some(t => t.id === 'snap.proration.rounded'));
   });
 
   test('calc() prorates an initial month from the application day and sets line 34 to the same amount', () => {

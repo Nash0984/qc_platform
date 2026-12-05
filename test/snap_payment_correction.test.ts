@@ -49,9 +49,10 @@ test('the frozen SNAP underpayment is reconciled and confirmed without changing 
   const captured = readJson<{records: {record: RuleRecord}[]}>(
     'research/rules-mining/recovered-jawnarch/qc-platform/rules-001.json',
   ).records[0].record;
-  const seed = readJson<{rules: RuleRecord[]}>('settings/rules/snap.json')
-    .rules[62];
-  assert.equal(seed.id, 'qc.amount');
+  const seed = readJson<{rules: RuleRecord[]}>(
+    'settings/rules/snap.json',
+  ).rules.find(r => r.id === 'qc.amount')!;
+  assert.ok(seed, 'snap.json holds qc.amount');
   for (const key of [
     'id',
     'jurisdiction',
