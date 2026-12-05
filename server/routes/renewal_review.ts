@@ -18,7 +18,7 @@ import type {Audit} from '../audit/chain.js';
 import type {AgencyConfig} from '../config.js';
 import type {Db} from '../db/client.js';
 import {DomainError} from '../domain/errors.js';
-import {reviewRenewal} from '../iee/renewal_review.js';
+import {reviewRenewalSolved} from '../iee/renewal_review.js';
 import {renewalPolicyCoverage} from '../iee/renewal_policy_coverage.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {currentJurisdictions} from '../rules/jurisdictions.js';
@@ -98,7 +98,11 @@ export function registerRenewalReviewRoutes(
       }
       const reviewId = randomUUID();
       try {
-        const result = reviewRenewal(await loadRuleSet(deps.db), parsed.data);
+        const {result, proofs} = await reviewRenewalSolved(
+          await loadRuleSet(deps.db),
+          parsed.data,
+          deps.config.solverTimeoutMs,
+        );
         // The evidence values and results are not retained or sent to any other service.
         await deps.audit.append({
           actorId: p.id,
@@ -107,13 +111,19 @@ export function registerRenewalReviewRoutes(
           resourceType: 'renewal_review',
           resourceId: reviewId,
           outcome: 'success',
-          detail: {memberCount: result.members.length},
+          detail: {
+            memberCount: result.members.length,
+            solverChecks: proofs.length,
+          },
         });
         reply.header('Cache-Control', 'no-store');
         return {reviewId, ...result};
       } catch (error) {
         if (error instanceof DomainError) throw error;
-        req.log.error({reviewId}, 'Renewal review could not complete');
+        req.log.error(
+          {reviewId, err: error},
+          'Renewal review could not complete',
+        );
         throw new DomainError(
           'renewal_review_unavailable',
           'The renewal check could not run. No case was changed.',

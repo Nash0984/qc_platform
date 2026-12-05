@@ -213,7 +213,7 @@ export async function decide<T>(
   const answers = await Promise.all(
     record.map(async q => ({
       q,
-      z: await solve(ctx.rules, q.facts, ctx.scope, q.targets, {
+      z: await solve(ctx.rules, q.facts, q.scope ?? ctx.scope, q.targets, {
         timeoutMs,
         explain: q.targets.filter(t => EXPLAINED.includes(t)),
       }),
