@@ -29,7 +29,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
   - Web portal `portal/` + `api/` (active).
   - Mobile app `services/mobile/` (Expo, dormant).
   - QC sidecar `qc-sidecar/` (dormant, `qc-sidecar/server.ts`).
-- Other parts: `pe-sidecar/` (Python PolicyEngine sidecar for Cloud Run), `src/` (mockup sandbox and training video components), `charts/` (Helm), `infra/`, `deploy/`.
+- Other parts: `src/` (mockup sandbox and training video components), `charts/` (Helm), `infra/`, `deploy/`.
 - State, per the docs: "Technical preview", with a DC pilot target of 2027-04-01 (`docs/reference/PLATFORM_INVENTORY.md:73`). "JAWN has no real customers" (`docs/archive/strategy/state-profiles/MD-qc-director.md:59`, at a23e66de5).
 
 ### Programs covered (code paths)
@@ -180,7 +180,7 @@ Code:
 - QC sidecar usage metering, per-submission JSONL plus a `/api/qc/usage` endpoint: `qc-sidecar/src/metering/meter.ts`, `qc-sidecar/src/routes/qc.routes.ts:219`. Neither repo has it.
 - Durable job scheduler (node-cron enqueues `job_run` rows, a worker executes them) with 23 handlers, including QC outcome labeling, fairness auto-run, ML drift, SMI drift and SWICA MOU expiry: `api/jobs/`. jawnarch keeps the names in `artifacts/jawn-iee/source/api/INDEX.md` only.
 - History-only QC rule sets: MEQC M01 to M06, TANF, VITA quality review, and cross-program inconsistency flags (`jawn-qc-sidecar/src/engine/{medicaidQcRules,tanfQcRules,vitaQcRules,crossProgramQc}.service.ts` at 12f61811b^). Matching pages: MEQC, TANF and VITA QC dashboards, an OBBBA cost-share monitor, a work-requirements tracker, and an NSE proof explorer.
-- History-only integrations: Jira QC integration (`server/services/jiraQCIntegration.service.ts`, deleted d17df44cc 2026-02-24); PolicyEngine.org client and TAXSIM validation (`server/_dormant/`, deleted d9e859b17 2026-05-21); rules generator (`server/services/rulesGenerator/`, deleted 9a8264ccd 2026-02-26).
+- History-only integrations: Jira QC integration (`server/services/jiraQCIntegration.service.ts`, deleted d17df44cc 2026-02-24); an outside calculator client and TAXSIM validation (`server/_dormant/`, deleted d9e859b17 2026-05-21); rules generator (`server/services/rulesGenerator/`, deleted 9a8264ccd 2026-02-26).
 - Capabilities jawnarch has and qc_platform lacks (the CSV lists every one):
   - multi-program QC: PERM, MEQC, TANF TDP, LIHEAP LPIWG
   - CAPER and APT reporting, FNS-380-1 XML, QC computation sheet PDF

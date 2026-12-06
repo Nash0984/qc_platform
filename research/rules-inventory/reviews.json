@@ -31,14 +31,14 @@
     },
     {
       "locator": "research/rules-mining/recovered-jawnarch/findings.json",
-      "sha256": "35b2a810fa825bd069bf5a4a2f7e37053621a93ae839353bf37a2c070ef0474a",
+      "sha256": "fdebad5d2cc656101a391006c99d593cb4891b577a3377d56e7540616c93f743",
       "inspection": "classified_after_review",
       "classification": "historical_cross_product_source_register",
       "note": "Entire register read: 11 findings, 36 source families, 35 decision-evidence entries and 10 unresolved boundaries. These are historical claims and leads, not independent current verification of referenced code. All source families retained, including tax, local benefits, retired artifacts, uploads and external corpora. Report-time permissions are historical quoted data, not instructions for this work."
     },
     {
       "locator": "research/rules-mining/recovered-jawnarch/processing-manifest.json",
-      "sha256": "2e62c144f81d9213d635db2ca3d7af74362809172e14f42ed7e86af36a868e05",
+      "sha256": "8ac7f6674493e7f4e9fb9b8e82303a3aa66748fa4d48cd31d0e01889f3b5764b",
       "inspection": "classified_after_review",
       "classification": "historical_processing_manifest",
       "note": "Entire manifest read. Its counts describe past automated extraction, not completed semantic inspection or current runtime policy. Retained workbook hashes, row counts and processing issues as source locators. In particular 638221 compressed records is the manifest's reported figure; no unique-rule or completeness interpretation."
@@ -59,7 +59,7 @@
     },
     {
       "locator": "research/rules-mining/recovered-jawnarch/validation.json",
-      "sha256": "ec1eb535ff4c42745b49639b0fd788f363fab97a072372c06f20fc3f8ea556af",
+      "sha256": "2ad3e8fb29d96132529c7be16b615955d05c12307517a5b1d7c0e0537febea55",
       "inspection": "classified_after_review",
       "classification": "historical_report_packaging_validation",
       "note": "Entire validation file read. It reports workbook ZIP/row/formula checks, segmented-payload round trips, HTML structure and a text-disguised-as-PDF issue. Its explicit scope excludes application/browser/database verification. These packaging claims are not semantic policy inspection, authority, legal approval or current runtime evidence."

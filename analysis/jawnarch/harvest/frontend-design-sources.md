@@ -74,7 +74,7 @@ What 7 sampled images show:
 - `screenshots/jawn-portal-home.jpg` (HEAD): USWDS-style "official website" banner, navy header "US JAWN Benefits" with Home, Apply for Benefits, Check Eligibility, Check Status, Upload Documents, Help, theme toggle, language "English", Sign In; hero "Find benefits available in your area." with a jurisdiction picker and 3 buttons; floating accessibility and chat buttons.
 - `screenshots/jawn-portal-screener.jpg` (HEAD): "Omni-Program Eligibility Screener", 4-step indicator (Programs, Household, Income & Housing, Results), program cards with agency tags (USDA FNS, CMS).
 - `docs/audit/screenshots/qc/qc-dashboard.png` (gone, last 7922c181e): "An official website of the State of Maryland" banner, "Supervisor Portal" side menu, Quality Control dashboard with FNS 310 error codes E01 to E12 as cards, 6 count tiles, "Z3 Scan" and "Tour" buttons, version v7.0.10.
-- `reports/evidence/policy-home.jpg`: "Policy Parameter Reference", read-only PolicyEngine adapter page, "NOT CONFIGURED" status.
+- `reports/evidence/policy-home.jpg`: "Policy Parameter Reference", read-only adapter page for an outside calculator, "NOT CONFIGURED" status.
 - `reports/evidence/mobile-home.jpg`: mobile sign-in, "JAWN Benefits / Joint Access Welfare Network", navy button.
 - `reports/evidence/qc-home.jpg` and `vita-home.jpg`: blank white pages.
 

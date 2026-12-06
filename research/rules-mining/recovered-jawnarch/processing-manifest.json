@@ -43,7 +43,7 @@
       }
     },
     {
-      "path": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-candidate-corpus.xlsx",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/outside-library-candidate-corpus.xlsx",
       "bytes": 3274146,
       "sha256": "764c080253fb12e857300e5c59d8c1315ea65d1716fe184722fbf1d5142ee909",
       "sheetRows": {
@@ -54,7 +54,7 @@
       }
     },
     {
-      "path": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-policy-tests.xlsx",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/outside-library-policy-tests.xlsx",
       "bytes": 2336708,
       "sha256": "534c0cb4e75db8ed475d895bad3b8cfc50808ba5e6b865468eb35943ad35f12a",
       "sheetRows": {
@@ -64,8 +64,8 @@
     },
     {
       "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-rule-inventory.html",
-      "bytes": 42211,
-      "sha256": "9db124719d0fe15fbdc75ac05c47fb367050d9e69a6ac6be2705b80b9311c619"
+      "bytes": 42242,
+      "sha256": "c8ea939db09ae5bb9a766112016a1c541ce669acf68571a0ba92f8e436170b1c"
     }
   ],
   "processingFailures": [

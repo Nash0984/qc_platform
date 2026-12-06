@@ -58,7 +58,7 @@ There is no `overrides` field in the record. The jurisdiction tree is in `refere
 Open question for Graham: this part cites owner decision D-62 (2026-10-19). The decision text is not in this repository. Please confirm that the list below matches it.
 {% endhint %}
 
-Nothing replaces the QC rules engine. PolicyEngine and OpenFisca are models for the repository layout only. The target is:
+Nothing replaces the QC rules engine. OpenFisca and an outside tax and benefit calculator are models for the repository layout only. The target is:
 
 - Folders by jurisdiction, then program, then topic.
 - One file per cited section, named for the citation unit.

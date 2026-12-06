@@ -145,7 +145,7 @@ function load(): JawnarchCapturedRule[] {
   const raw: unknown = JSON.parse(
     readFileSync(
       new URL(
-        '../../research/rules-mining/jawnarch-axioms/workbook-z3-axioms-8f6fb8be0ba4.json',
+        '../../research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json',
         import.meta.url,
       ),
       'utf8',

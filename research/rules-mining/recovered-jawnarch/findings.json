@@ -103,11 +103,11 @@
     },
     {
       "id": "external-corpus-not-runtime-proof",
-      "claim": "An installed PolicyEngine rule corpus is present on disk and is a candidate source, not established JAWN runtime authority.",
-      "evidence": "policyengine_us version metadata identifies 1.824.7. Source enumeration found 5,984 variable Python files, 5,964 parameter YAML files and 276 reform Python files. The inspected policy-reference service imports its own publication-table reader, not policyengine_us.",
+      "claim": "An installed outside rule corpus is present on disk and is a candidate source, not established JAWN runtime authority.",
+      "evidence": "outside_rules_library version metadata identifies 1.824.7. Source enumeration found 5,984 variable Python files, 5,964 parameter YAML files and 276 reform Python files. The inspected policy-reference service imports its own publication-table reader, not outside_rules_library.",
       "paths": [
-        ".pythonlibs/lib/python3.13/site-packages/policyengine_us",
-        ".pythonlibs/lib/python3.13/site-packages/policyengine_us-1.824.7.dist-info",
+        ".pythonlibs/lib/python3.13/site-packages/outside_rules_library",
+        ".pythonlibs/lib/python3.13/site-packages/outside_rules_library-1.824.7.dist-info",
         "artifacts/jawn-policy-reference/service/main.py"
       ]
     }
@@ -148,7 +148,7 @@
     {"name":"Saved databases and uploads","path":"outputs","kind":"Workbook snapshots","content":"Saved table/column/row/source evidence, including transition rules, QC thresholds and publication records. Not current live data."},
     {"name":"Attached source/snapshot material","path":"attached_assets","kind":"Uploaded files","content":"Code/text and exact-byte duplicate workbook uploads, including an XLSX with a .zip filename."},
     {"name":"Root/library/scripts/tests","path":".","kind":"Cross-cutting sources","content":"Root files, library contracts, scripts/fixtures, hidden project metadata and tests. Test expectations are candidates, not independent proof of correctness."},
-    {"name":"Installed PolicyEngine US","path":".pythonlibs/lib/python3.13/site-packages/policyengine_us","kind":"External formula/parameter corpus","content":"Variables, dated parameters, reforms and policy tests, indexed separately and not presumed adopted or runtime-active."}
+    {"name":"Installed outside rules library","path":".pythonlibs/lib/python3.13/site-packages/outside_rules_library","kind":"External formula/parameter corpus","content":"Variables, dated parameters, reforms and policy tests, indexed separately and not presumed adopted or runtime-active."}
   ],
   "decisionEvidence": [
     {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"policySnapshots / policy_snapshots","stores":"Rules, Z3 expressions, thresholds, FPL tables, citations/text, rulesHash, integrityHash, policy/manual versions, effective/expiration dates and source metadata.","writer":"PolicySnapshotService.createSnapshot in source/engine/hybrid/neuroSymbolicEngine/policySnapshot.service.ts","reachability":"Executable writer inspected; deployed execution not tested.","limits":"Inspected creation is SNAP-backed; non-SNAP threshold lookup throws. Current-date selection is not a general historical-as-of replay proof."},

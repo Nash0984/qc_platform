@@ -89,7 +89,7 @@ The first asserts ages 19–64 and MAGI at or below 138% FPL; the second asserts
 a premium obligation for under-19s in a 200–317% band and is raw `medicaid`.
 These are reconstructed predicate fragments with no resolved effective date,
 not proven state-plan authority or the same rule. The candidate and test
-PolicyEngine workbooks are different record types: for example, test workbook
+workbooks from an outside rules library are different record types: for example, test workbook
 `/2/bodyDocuments/107` is a CHIP **federal cost-share** YAML fixture, not a
 JAWN child eligibility test. These files were read as evidence, not executed.
 
