@@ -413,8 +413,8 @@ Reviewer, manager, director and policy staff start pages are merged (#175, #178,
 
 ## Found while adding the Medicaid noncompliance checks (2026-12-06)
 
+- [P5] `portal/assets/medicaid-chip-renewal-rule-proposals.json` (6 `medicaid.qc.renewal.noncompliance.applies` rules: `US` true, `AS`, `GU`, `MP`, `PR`, `VI` false) and `settings/sources/manifest.json` (`42cfr435-550`): no `verifiedBy`. The 42 CFR 435.550 quote matches the stored copy, read from eCFR on 2026-12-06. Owner approval, then `verifiedBy` and `verifiedAt`, then `npm run rules:generate:medicaid-chip`.
 - [P5] `server/iee/renewal_review.ts` (noncompliance checks): 42 CFR 435.558 steps with no check yet: (a)(3) coverage continues until ineligible, (c)(1) notice content, (d)(2)(ii) disenrollment by the end of the month after the 30 days and advance notice, (d)(2)(iv) other insurance affordability programs, (e) no re-apply limits, (f) reconsideration; and 435.557(c)(3) prompt enrollment. The review covers renewals only, so denial at application is not checked.
-- [P5] `portal/assets/medicaid-chip-renewal-rule-proposals.json` (noncompliance rules, jurisdiction `US`): 42 CFR 435.550 limits these sections to the 50 States and DC. The `US` jurisdiction also covers the territories. Needs an owner call on a territory carve-out.
 - [P5] `server/iee/renewal_policy_coverage.ts:49,58,77,95`: coverage lists `chip.qc.renewal.role.statewide_reviewer`, `medicaid.qc.renewal.form.non_magi`, `chip.qc.renewal.notice.statewide` and `chip.qc.renewal.continuation.statewide`, and no rule record has those ids. Each shows as an empty area. Add the rules, or drop the areas.
 - [P5] `portal/assets/medicaid-chip-renewal-rule-proposals.json` (noncompliance rules): effective 2027-01-01, the date the statute requires the work requirement. The rule (91 FR 33348, corrected 91 FR 39028) took effect 2026-07-31, and a State may start earlier. Confirm the start date with the owner.
 

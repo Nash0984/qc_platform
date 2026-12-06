@@ -430,11 +430,26 @@ export function reviewRenewal(
     const ceEnded =
       m.action === 'coverage_ended' && m.endReason === 'community_engagement';
     const ceNoticeOn = m.noncomplianceNoticeSentOn;
-    const ceApplies = m.program === 'medicaid' && (ceEnded || !!ceNoticeOn);
+    const ceInScope = (on: string) => {
+      try {
+        const {rule} = rules.resolve(
+          'medicaid.qc.renewal.noncompliance.applies',
+          {jurisdiction: input.jurisdiction, rulesInForceOn: on},
+        );
+        return rule.value !== false;
+      } catch (err) {
+        if (err instanceof RuleError && err.code === 'no_rule') return true;
+        throw err;
+      }
+    };
+    const ceApplies =
+      m.program === 'medicaid' &&
+      (ceEnded || !!ceNoticeOn) &&
+      ceInScope(ceNoticeOn ?? input.renewalOn);
     const ceNone = (check: Check) =>
       notApplicable(
         check,
-        'No work requirement notice or action was supplied.',
+        'No work requirement notice or action applies here. The work requirement rules cover the 50 States and DC, not the territories.',
       );
     const ceNeedsDate = (check: Check) =>
       unavailable(
@@ -483,7 +498,7 @@ export function reviewRenewal(
                 },
                 ceNoticeOn,
               );
-    const noncomplianceOtherBases = !ceEnded
+    const noncomplianceOtherBases = !(ceEnded && ceApplies)
       ? ceNone('noncompliance_other_bases')
       : !ceNoticeOn
         ? ceNeedsDate('noncompliance_other_bases')
