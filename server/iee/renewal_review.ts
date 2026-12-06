@@ -427,6 +427,75 @@ export function reviewRenewal(
               m.reviewRequestedOn,
             )
         : undefined;
+    const ceEnded =
+      m.action === 'coverage_ended' && m.endReason === 'community_engagement';
+    const ceNoticeOn = m.noncomplianceNoticeSentOn;
+    const ceApplies = m.program === 'medicaid' && (ceEnded || !!ceNoticeOn);
+    const ceNone = (check: Check) =>
+      notApplicable(
+        check,
+        'No work requirement notice or action was supplied.',
+      );
+    const ceNeedsDate = (check: Check) =>
+      unavailable(
+        check,
+        'Record the date of the work requirement notice to select the rule in force.',
+      );
+    const noncomplianceDataCheck = !ceApplies
+      ? ceNone('noncompliance_data_check')
+      : !ceNoticeOn
+        ? ceNeedsDate('noncompliance_data_check')
+        : check(
+            'noncompliance_data_check',
+            'noncompliance.data_check',
+            {
+              noncompliance_notice_sent: true,
+              all_reliable_data_checked: m.allReliableDataChecked,
+            },
+            ceNoticeOn,
+          );
+    const noncomplianceResponsePeriod = !ceApplies
+      ? ceNone('noncompliance_response_period')
+      : !ceNoticeOn
+        ? ceNeedsDate('noncompliance_response_period')
+        : !m.noncomplianceResponseDueOn
+          ? unavailable(
+              'noncompliance_response_period',
+              'Record the deadline the work requirement notice gave.',
+            )
+          : m.action === 'coverage_ended' && !m.actionOn
+            ? unavailable(
+                'noncompliance_response_period',
+                'Record the effective date of the action.',
+              )
+            : check(
+                'noncompliance_response_period',
+                'noncompliance.response_period',
+                {
+                  days_from_notice_to_deadline: diffDays(
+                    m.noncomplianceResponseDueOn,
+                    ceNoticeOn,
+                  ),
+                  coverage_ended: m.action === 'coverage_ended',
+                  days_from_notice_to_action: m.actionOn
+                    ? diffDays(m.actionOn, ceNoticeOn)
+                    : 0,
+                },
+                ceNoticeOn,
+              );
+    const noncomplianceOtherBases = !ceEnded
+      ? ceNone('noncompliance_other_bases')
+      : !ceNoticeOn
+        ? ceNeedsDate('noncompliance_other_bases')
+        : check(
+            'noncompliance_other_bases',
+            'noncompliance.other_bases',
+            {
+              denied_for_noncompliance: true,
+              other_bases_considered: m.otherBasesConsidered,
+            },
+            ceNoticeOn,
+          );
     return {
       member: index + 1,
       program: m.program,
@@ -441,6 +510,9 @@ export function reviewRenewal(
         determinationAuthority,
         independence,
         appealReferral,
+        noncomplianceDataCheck,
+        noncomplianceResponsePeriod,
+        noncomplianceOtherBases,
       ],
     };
   });

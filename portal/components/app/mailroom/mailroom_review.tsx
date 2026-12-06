@@ -172,6 +172,7 @@ export function MailroomReview({
             >
               <option value="unknown">Unknown</option>
               <option>SNAP</option>
+              <option>Medicaid</option>
               <option value="other">Other program</option>
             </select>
           </label>
