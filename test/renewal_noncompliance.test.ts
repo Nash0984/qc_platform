@@ -190,3 +190,21 @@ test('Z3 confirms every noncompliance answer', async () => {
   );
   assert.ok(proofs.length >= 3);
 });
+
+test('the work requirement checks do not apply in a territory', () => {
+  for (const territory of ['PR', 'GU', 'AS', 'MP', 'VI'])
+    for (const check of [
+      'noncompliance_data_check',
+      'noncompliance_response_period',
+      'noncompliance_other_bases',
+    ])
+      assert.equal(
+        find(review({}, '2027-03-01', territory), check).status,
+        'not_applicable',
+        `${territory} ${check}`,
+      );
+  assert.equal(
+    find(review({}, '2027-03-01', 'MD'), 'noncompliance_data_check').status,
+    'consistent',
+  );
+});

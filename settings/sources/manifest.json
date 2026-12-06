@@ -1264,6 +1264,17 @@
       "file": "42cfr435-558.xml",
       "sha256": "sha256:b279c11d570f0fcd86aedffad1b523b9d087b402e615a6e19fb55fa3af7fc298",
       "note": "Official eCFR XML for the section as downloaded from the eCFR versioner API on 2026-12-06 (snapshot date 2026-12-01 in the address). Text is the XML with tags removed."
+    },
+    {
+      "id": "42cfr435-550",
+      "title": "42 CFR § 435.550",
+      "documentType": "regulation",
+      "citation": "42 CFR § 435.550",
+      "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+      "retrievedAt": "2026-12-06",
+      "file": "42cfr435-550.xml",
+      "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210",
+      "note": "Official eCFR XML for the section as downloaded from the eCFR versioner API on 2026-12-06 (snapshot date 2026-12-01 in the address). Text is the XML with tags removed."
     }
   ]
 }

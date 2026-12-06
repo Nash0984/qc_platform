@@ -1084,6 +1084,215 @@
       }
     },
     {
+      "id": "medicaid.qc.renewal.noncompliance.applies",
+      "jurisdiction": "US",
+      "program": "Medicaid",
+      "kind": "parameter",
+      "unit": "bool",
+      "status": "active",
+      "title": "Work requirement rules apply in this jurisdiction",
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "value": true,
+      "notes": "The work requirement sections apply to the 50 States and the District of Columbia. A territory has its own rule below this one.",
+      "source": {
+        "citation": "42 CFR § 435.550",
+        "snippet": "apply to the 50 States and the District of Columbia. These sections do not apply to the territories.",
+        "snippetHash": "d80b41a55288ab2309cc8013a016080f9bd3d7e653af9e6087e238c7fdbfee0f",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "42cfr435-550",
+            "citation": "42 CFR § 435.550",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+            "retrievedAt": "2026-12-06",
+            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "role": "establishes_requirement",
+            "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
+            "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
+          }
+        ]
+      }
+    },
+    {
+      "id": "medicaid.qc.renewal.noncompliance.applies",
+      "jurisdiction": "AS",
+      "program": "Medicaid",
+      "kind": "parameter",
+      "unit": "bool",
+      "status": "active",
+      "title": "Work requirement rules apply in this jurisdiction",
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "value": false,
+      "notes": "The work requirement sections do not apply to this territory, so the noncompliance checks are not applicable here.",
+      "source": {
+        "citation": "42 CFR § 435.550",
+        "snippet": "apply to the 50 States and the District of Columbia. These sections do not apply to the territories.",
+        "snippetHash": "d80b41a55288ab2309cc8013a016080f9bd3d7e653af9e6087e238c7fdbfee0f",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "42cfr435-550",
+            "citation": "42 CFR § 435.550",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+            "retrievedAt": "2026-12-06",
+            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "role": "establishes_requirement",
+            "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
+            "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
+          }
+        ]
+      },
+      "authority": "jurisdiction_only"
+    },
+    {
+      "id": "medicaid.qc.renewal.noncompliance.applies",
+      "jurisdiction": "GU",
+      "program": "Medicaid",
+      "kind": "parameter",
+      "unit": "bool",
+      "status": "active",
+      "title": "Work requirement rules apply in this jurisdiction",
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "value": false,
+      "notes": "The work requirement sections do not apply to this territory, so the noncompliance checks are not applicable here.",
+      "source": {
+        "citation": "42 CFR § 435.550",
+        "snippet": "apply to the 50 States and the District of Columbia. These sections do not apply to the territories.",
+        "snippetHash": "d80b41a55288ab2309cc8013a016080f9bd3d7e653af9e6087e238c7fdbfee0f",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "42cfr435-550",
+            "citation": "42 CFR § 435.550",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+            "retrievedAt": "2026-12-06",
+            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "role": "establishes_requirement",
+            "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
+            "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
+          }
+        ]
+      },
+      "authority": "jurisdiction_only"
+    },
+    {
+      "id": "medicaid.qc.renewal.noncompliance.applies",
+      "jurisdiction": "MP",
+      "program": "Medicaid",
+      "kind": "parameter",
+      "unit": "bool",
+      "status": "active",
+      "title": "Work requirement rules apply in this jurisdiction",
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "value": false,
+      "notes": "The work requirement sections do not apply to this territory, so the noncompliance checks are not applicable here.",
+      "source": {
+        "citation": "42 CFR § 435.550",
+        "snippet": "apply to the 50 States and the District of Columbia. These sections do not apply to the territories.",
+        "snippetHash": "d80b41a55288ab2309cc8013a016080f9bd3d7e653af9e6087e238c7fdbfee0f",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "42cfr435-550",
+            "citation": "42 CFR § 435.550",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+            "retrievedAt": "2026-12-06",
+            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "role": "establishes_requirement",
+            "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
+            "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
+          }
+        ]
+      },
+      "authority": "jurisdiction_only"
+    },
+    {
+      "id": "medicaid.qc.renewal.noncompliance.applies",
+      "jurisdiction": "PR",
+      "program": "Medicaid",
+      "kind": "parameter",
+      "unit": "bool",
+      "status": "active",
+      "title": "Work requirement rules apply in this jurisdiction",
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "value": false,
+      "notes": "The work requirement sections do not apply to this territory, so the noncompliance checks are not applicable here.",
+      "source": {
+        "citation": "42 CFR § 435.550",
+        "snippet": "apply to the 50 States and the District of Columbia. These sections do not apply to the territories.",
+        "snippetHash": "d80b41a55288ab2309cc8013a016080f9bd3d7e653af9e6087e238c7fdbfee0f",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "42cfr435-550",
+            "citation": "42 CFR § 435.550",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+            "retrievedAt": "2026-12-06",
+            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "role": "establishes_requirement",
+            "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
+            "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
+          }
+        ]
+      },
+      "authority": "jurisdiction_only"
+    },
+    {
+      "id": "medicaid.qc.renewal.noncompliance.applies",
+      "jurisdiction": "VI",
+      "program": "Medicaid",
+      "kind": "parameter",
+      "unit": "bool",
+      "status": "active",
+      "title": "Work requirement rules apply in this jurisdiction",
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "value": false,
+      "notes": "The work requirement sections do not apply to this territory, so the noncompliance checks are not applicable here.",
+      "source": {
+        "citation": "42 CFR § 435.550",
+        "snippet": "apply to the 50 States and the District of Columbia. These sections do not apply to the territories.",
+        "snippetHash": "d80b41a55288ab2309cc8013a016080f9bd3d7e653af9e6087e238c7fdbfee0f",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "42cfr435-550",
+            "citation": "42 CFR § 435.550",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.550",
+            "retrievedAt": "2026-12-06",
+            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "role": "establishes_requirement",
+            "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
+            "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
+          }
+        ]
+      },
+      "authority": "jurisdiction_only"
+    },
+    {
       "id": "medicaid.qc.renewal.role.eligibility_agency",
       "jurisdiction": "US",
       "program": "Medicaid",
