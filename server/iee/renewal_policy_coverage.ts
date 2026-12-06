@@ -58,6 +58,18 @@ const fixedChecks: [string, string][] = [
   ['medicaid.qc.renewal.form.non_magi', 'Medicaid non-MAGI renewal form'],
   ['medicaid.qc.renewal.notice', 'Medicaid adverse notice'],
   ['medicaid.qc.renewal.continuation', 'Medicaid fair hearing continuation'],
+  [
+    'medicaid.qc.renewal.noncompliance.data_check',
+    'Medicaid work requirement: data checked before notice',
+  ],
+  [
+    'medicaid.qc.renewal.noncompliance.response_period',
+    'Medicaid work requirement: 30 days to respond',
+  ],
+  [
+    'medicaid.qc.renewal.noncompliance.other_bases',
+    'Medicaid work requirement: other ways to qualify checked',
+  ],
   ['chip.qc.renewal.ex_parte', 'Separate CHIP renewal from available records'],
   ['chip.qc.renewal.form', 'Separate CHIP renewal form'],
   ['chip.qc.renewal.notice', 'Separate CHIP adverse notice'],
