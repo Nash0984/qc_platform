@@ -787,7 +787,7 @@
       "unit": "days",
       "title": "Work requirement notice response period",
       "value": 30,
-      "notes": "Calendar days an individual has to make a satisfactory showing after the notice is received. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approval by the owner is pending.",
+      "notes": "Calendar days an individual has to make a satisfactory showing after the notice is received. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approved by the owner's subject matter expert on 2026-12-06.",
       "source": {
         "citation": "42 CFR § 435.558(a)(2)",
         "snippet": "Provide such individual with a period of 30 calendar days beginning on the date on which such notice of noncompliance is received by the individual",
@@ -801,12 +801,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.558",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "defines_procedure",
             "roleExplanation": "Sets the noncompliance notice, the 30 calendar day response period and the duties after no satisfactory showing.",
             "sha256": "sha256:b279c11d570f0fcd86aedffad1b523b9d087b402e615a6e19fb55fa3af7fc298"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       }
     },
     {
@@ -821,7 +823,7 @@
       "unit": "days",
       "title": "Work requirement notice notice presumed received",
       "value": 5,
-      "notes": "The notice counts as received this many days after the date on the notice, unless the individual shows it came later. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approval by the owner is pending.",
+      "notes": "The notice counts as received this many days after the date on the notice, unless the individual shows it came later. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approved by the owner's subject matter expert on 2026-12-06.",
       "source": {
         "citation": "42 CFR § 435.558(c)(4)",
         "snippet": "Is considered to be received 5 days after the date on the notice, unless the applicant or beneficiary shows that he or she did not receive the notice within the 5-day period",
@@ -835,12 +837,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.558",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "defines_procedure",
             "roleExplanation": "Sets the noncompliance notice, the 30 calendar day response period and the duties after no satisfactory showing.",
             "sha256": "sha256:b279c11d570f0fcd86aedffad1b523b9d087b402e615a6e19fb55fa3af7fc298"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       }
     },
     {
@@ -874,7 +878,7 @@
         "fact:noncompliance_notice_sent",
         "fact:all_reliable_data_checked"
       ],
-      "notes": "Passes when no noncompliance notice was sent, or when the agency checked all reliable information for all relevant months first. Does not test whether the data check was complete, only that the agency recorded one. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approval by the owner is pending.",
+      "notes": "Passes when no noncompliance notice was sent, or when the agency checked all reliable information for all relevant months first. Does not test whether the data check was complete, only that the agency recorded one. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approved by the owner's subject matter expert on 2026-12-06.",
       "source": {
         "citation": "42 CFR § 435.557(c)(1)(i)(A)",
         "snippet": "Only after checking all reliable information available to the State without successfully verifying compliance, deemed compliance, or specified excluded individual status may the agency request additional information from the individual and initiate the noncompliance procedures under § 435.558, as appropriate.",
@@ -888,7 +892,7 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.557",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "establishes_requirement",
             "roleExplanation": "Requires the agency to check all reliable data before it asks the individual for more information or starts noncompliance steps.",
             "sha256": "sha256:fee3d3649353e426979cd6a4811236069d0a9214d926a80078748becc103aed2"
@@ -899,12 +903,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.558",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "defines_procedure",
             "roleExplanation": "Sets the noncompliance notice, the 30 calendar day response period and the duties after no satisfactory showing.",
             "sha256": "sha256:b279c11d570f0fcd86aedffad1b523b9d087b402e615a6e19fb55fa3af7fc298"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       }
     },
     {
@@ -987,7 +993,7 @@
         "medicaid.qc.renewal.noncompliance.receipt_days",
         "medicaid.qc.renewal.noncompliance.response_days"
       ],
-      "notes": "The 30 days begin on the day the notice is received, which is the notice date plus 5 days, so the deadline is at least notice date plus 34 days. Coverage may not end until after the 30th day (435.558(d)). When the individual shows the notice came later, the period runs from that date, so a short result needs a reviewer. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approval by the owner is pending.",
+      "notes": "The 30 days begin on the day the notice is received, which is the notice date plus 5 days, so the deadline is at least notice date plus 34 days. Coverage may not end until after the 30th day (435.558(d)). When the individual shows the notice came later, the period runs from that date, so a short result needs a reviewer. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approved by the owner's subject matter expert on 2026-12-06.",
       "source": {
         "citation": "42 CFR § 435.558(a)(2), (c)(4), (d)",
         "snippet": "Provide such individual with a period of 30 calendar days beginning on the date on which such notice of noncompliance is received by the individual",
@@ -1001,12 +1007,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.558",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "defines_procedure",
             "roleExplanation": "Sets the noncompliance notice, the 30 calendar day response period and the duties after no satisfactory showing.",
             "sha256": "sha256:b279c11d570f0fcd86aedffad1b523b9d087b402e615a6e19fb55fa3af7fc298"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       }
     },
     {
@@ -1040,7 +1048,7 @@
         "fact:denied_for_noncompliance",
         "fact:other_bases_considered"
       ],
-      "notes": "Passes when the application was not denied and coverage was not ended for noncompliance, or when the agency considered all other bases first. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approval by the owner is pending.",
+      "notes": "Passes when the application was not denied and coverage was not ended for noncompliance, or when the agency considered all other bases first. Applies to the 50 States and the District of Columbia, not the territories (42 CFR 435.550). The work requirement (community engagement) starts no later than January 1, 2027. Source copies read 2026-12-06 from eCFR (rule published June 3, 2026, 91 FR 33348, corrected 91 FR 39028). Source approved by the owner's subject matter expert on 2026-12-06.",
       "source": {
         "citation": "42 CFR § 435.558(d)(1)",
         "snippet": "Consider all other bases of eligibility for medical assistance under the State plan (or waiver of such plan) in accordance with §§ 435.911 and 435.916(f) prior to denying coverage at application or determining that an individual is ineligible",
@@ -1054,7 +1062,7 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.558",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "defines_procedure",
             "roleExplanation": "Sets the noncompliance notice, the 30 calendar day response period and the duties after no satisfactory showing.",
             "sha256": "sha256:b279c11d570f0fcd86aedffad1b523b9d087b402e615a6e19fb55fa3af7fc298"
@@ -1065,12 +1073,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.916",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "implements_requirement",
             "roleExplanation": "Named by 42 CFR 435.558(d)(1) as the section that governs the check of other bases of eligibility.",
             "sha256": "sha256:5653ce7d467b115b01a13f0868b01495b42e656afc1ec9a4148bf94127ada88c"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       }
     },
     {
