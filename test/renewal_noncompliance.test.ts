@@ -11,10 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {
-  RenewalReviewInput,
-  RenewalReviewMember,
-} from '../contracts/renewal_review.js';
+import type {RenewalReviewMember} from '../contracts/renewal_review.js';
 import {
   reviewRenewal,
   reviewRenewalSolved,
@@ -46,7 +43,7 @@ const review = (
     jurisdiction,
     renewalOn,
     members: [{...ended, ...m}],
-  } as RenewalReviewInput).members[0].checks;
+  }).members[0].checks;
 const find = (checks: ReturnType<typeof review>, check: string) =>
   checks.find(c => c.check === check)!;
 
