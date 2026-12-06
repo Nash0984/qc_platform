@@ -63,7 +63,9 @@ document ID, with the original PDF and envelope evidence still traceable.
   by later discovery can start the expedited delivery calculation at discovery,
   but keeps the filing date and the delay to the first completed prescreen.
   A carrier event, scan, or upload alone establishes neither filing nor late
-  discovery. Other programs or missing rule periods stay on manual review.
+  discovery. Mail can be marked SNAP, Medicaid or another program. Medicaid
+  and other programs get no SNAP filing date or expedited timeline; their
+  mail follows the queue rules and stays on manual review.
 - Agency administrators can rename operational destinations and set escalation
   targets. An overdue item appears under the escalation destination without
   changing the statutory timeline. The recorded staff route and queue settings

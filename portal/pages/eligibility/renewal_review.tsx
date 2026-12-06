@@ -58,6 +58,11 @@ const checkLabels: Record<Check['check'], string> = {
   determination_authority: 'Authority to determine Medicaid eligibility',
   review_independence: 'Independence of the hearing or review official',
   appeal_referral: 'Servicing agency forwarded the Medicaid appeal',
+  noncompliance_data_check: 'Data checked before the work requirement notice',
+  noncompliance_response_period:
+    'Time to respond to the work requirement notice',
+  noncompliance_other_bases:
+    'Other ways to qualify checked before coverage ended',
 };
 const statusLabels = {
   consistent: {label: 'Consistent', tone: 'ok'},
@@ -100,6 +105,8 @@ function MemberFields({
       | 'formSentOn'
       | 'formDueOn'
       | 'noticeSentOn'
+      | 'noncomplianceNoticeSentOn'
+      | 'noncomplianceResponseDueOn'
       | 'actionOn'
       | 'reviewRequestedOn'
       | 'reviewDecisionOn'
@@ -281,18 +288,47 @@ function MemberFields({
             value={member.endReason ?? ''}
             options={choices({
               missing_information: 'Missing renewal information',
+              community_engagement: 'Work requirement not shown',
               other: 'Another reason',
             })}
             placeholder="Not recorded"
             onChange={value =>
               set(
                 'endReason',
-                value === 'missing_information' || value === 'other'
+                value === 'missing_information' ||
+                  value === 'community_engagement' ||
+                  value === 'other'
                   ? value
                   : undefined,
               )
             }
           />
+        )}
+        {member.program === 'medicaid' && (
+          <>
+            {day(
+              'noncomplianceNoticeSentOn',
+              'Date the work requirement notice was sent, if one was sent',
+            )}
+            {member.noncomplianceNoticeSentOn && (
+              <>
+                {day(
+                  'noncomplianceResponseDueOn',
+                  'Deadline the work requirement notice gave',
+                )}
+                {pickBoolean(
+                  'allReliableDataChecked',
+                  'Agency checked all reliable data for every month before the notice',
+                )}
+              </>
+            )}
+            {ended &&
+              member.endReason === 'community_engagement' &&
+              pickBoolean(
+                'otherBasesConsidered',
+                'Agency checked every other way to qualify before coverage ended',
+              )}
+          </>
         )}
         {hasForm && (
           <>

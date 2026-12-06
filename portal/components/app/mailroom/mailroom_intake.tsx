@@ -380,6 +380,7 @@ export function MailroomIntake({
               <select name="program">
                 <option value="unknown">Unknown</option>
                 <option>SNAP</option>
+                <option>Medicaid</option>
                 <option value="other">Other</option>
               </select>
             </label>

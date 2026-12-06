@@ -26,12 +26,18 @@ const member = z
       'form_requested',
       'coverage_ended',
     ]),
-    endReason: z.enum(['missing_information', 'other']).optional(),
+    endReason: z
+      .enum(['missing_information', 'community_engagement', 'other'])
+      .optional(),
     householdSize: z.number().int().min(1).max(100).optional(),
     monthlyIncomeDollars: z.number().int().min(0).max(100_000_000).optional(),
     countableIncomeFplPercent: z.number().min(0).max(100_000).optional(),
     agencyIncomeMet: observed,
     reliableDataChecked: observed,
+    noncomplianceNoticeSentOn: date.optional(),
+    noncomplianceResponseDueOn: date.optional(),
+    allReliableDataChecked: observed,
+    otherBasesConsidered: observed,
     canRenewFromData: observed,
     formSentOn: date.optional(),
     formDueOn: date.optional(),
@@ -99,7 +105,10 @@ export type RenewalReviewCheck =
   | 'chip_review_request'
   | 'determination_authority'
   | 'review_independence'
-  | 'appeal_referral';
+  | 'appeal_referral'
+  | 'noncompliance_data_check'
+  | 'noncompliance_response_period'
+  | 'noncompliance_other_bases';
 
 export interface RenewalCheckResult {
   check: RenewalReviewCheck;
