@@ -166,13 +166,13 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
     '../../research/rules-mining/jawnarch-axioms/registry-rules.json',
   );
   const workbookZ3 = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/workbook-z3-axioms-8f6fb8be0ba4.json',
+    '../../research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json',
   );
   const ontology = readSourceSet(
     '../../research/rules-mining/jawnarch-axioms/ontology-rules.json',
   );
   const workbookOntology = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-8f6fb8be0ba4.json',
+    '../../research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-ae6da139aef0.json',
   );
   const captureFiles = JSON.parse(
     readFileSync(

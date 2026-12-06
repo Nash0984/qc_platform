@@ -159,6 +159,6 @@ These SHA-256 values identify assessed source and generated-report files. The ow
 | `scripts/replit_post_merge.sh` | `8964364afa2c7dd372e0a045030c53efbd11a27debf6621fa3fbf1dd158fed86` |
 | `research/qc-platform-competitive-analysis.md` | `bf75f200302f3416d9b9f84f1de909b936a3387e6de3c77707763cdd9a45b9bd` |
 | `generated-artifacts/reports/qc-platform-competitive-analysis.pdf` | `5c85ea094a4fb292c8f3e7fbe7184f73449f5c0ba1cb5aa503964c17c2ddf51d` |
-| `research/sources.json` | `9a55f45846ca1b5e904cf99a49b9385d7eb96861aca70541ea017200e7adeede` |
+| `research/sources.json` | `2057dfa9334a0f692c0f446e66b31cdb20acb81fd4a6d4da39dfd1d4607c4068` |
 | `portal/app.tsx` | `fa8e4bf7da9f47d1679b4c406d4fe961e3cc0c67504dd6e964c23096def7db33` |
 | `test/reviewer_tasks_ui.browser.ts` | `c7cc11e49fd5cb87cd0481b648b59c62bb511081244c17d2cc31fedb4bbd1298` |

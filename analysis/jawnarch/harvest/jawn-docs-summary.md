@@ -7,8 +7,8 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 Source: /home/user/jawnarch, all 15 remote branches, 2458 commits, main at b75fbe6cf 2026-10-25. Read 2026-11-04 with git log --all --raw, git ls-tree and git cat-file. No working-tree change.
 
-3247 distinct documents. 567 are on main today. 2680 exist only in history or on other branches.
-3441 committed paths collapse to these 3247 rows after removing the Replit 13-digit timestamp suffix and "(N)" copy markers.
+3235 distinct documents. 564 are on main today. 2671 exist only in history or on other branches.
+3428 committed paths collapse to these 3235 rows after removing the Replit 13-digit timestamp suffix and "(N)" copy markers.
 Full rows: jawn-docs.csv (same folder). Text was read from each blob. PDFs went through pdftotext (first 40 pages) and pdfinfo; DOCX/XLSX through their XML parts.
 
 ## Method and limits
@@ -28,11 +28,11 @@ Full rows: jawn-docs.csv (same folder). Text was read from each blob. PDFs went 
 | ------------------------------- | --------: | ------: |
 | agent report                    |      1120 |     238 |
 | product doc                     |       738 |      81 |
-| owner research                  |       445 |      39 |
+| owner research                  |       440 |      39 |
 | Replit agent skill (vendor)     |       259 |       0 |
 | governance/spec                 |       255 |      39 |
-| Replit agent prompt or task log |       196 |       2 |
-| nonprofit or vendor publication |        69 |      36 |
+| Replit agent prompt or task log |       194 |       2 |
+| nonprofit or vendor publication |        64 |      33 |
 | federal guidance                |        67 |      49 |
 | research paper                  |        38 |      27 |
 | international guidance          |        27 |      27 |
@@ -49,11 +49,11 @@ Full rows: jawn-docs.csv (same folder). Text was read from each blob. PDFs went 
 | database / data model              |       878 |     101 |
 | architecture / codebase            |       637 |     110 |
 | agent process / instructions       |       610 |     112 |
-| eligibility rules / rules as code  |       172 |      45 |
+| eligibility rules / rules as code  |       161 |      42 |
 | tax / VITA / e-file                |       138 |      56 |
 | quality control / payment accuracy |       130 |      15 |
 | security / privacy                 |       124 |      22 |
-| testing / verification of code     |       115 |      13 |
+| testing / verification of code     |       114 |      13 |
 | grants / strategy / market         |       113 |       6 |
 | deployment / operations            |       108 |      35 |
 | AI / ML governance                 |        54 |      27 |
@@ -70,10 +70,10 @@ Programs: a document counts once for each program it names 3 or more times. Rows
 
 | program    | documents | on main |
 | ---------- | --------: | ------: |
-| (none)     |      1953 |     378 |
-| tax        |       855 |     142 |
-| SNAP       |       726 |      54 |
-| Medicaid   |       487 |      43 |
+| (none)     |      1948 |     377 |
+| tax        |       851 |     140 |
+| SNAP       |       721 |      53 |
+| Medicaid   |       486 |      43 |
 | TANF       |       255 |      19 |
 | LIHEAP     |       168 |      10 |
 | SSI/SSA    |       152 |      10 |
@@ -84,7 +84,7 @@ Programs: a document counts once for each program it names 3 or more times. Rows
 | housing    |        41 |       3 |
 | Lifeline   |        32 |       3 |
 
-## Outside primary documents (234)
+## Outside primary documents (229)
 
 Documents written by someone other than the owner or the agents. Copies at different paths are separate rows. "date" is read from the document (revision number, PDF creation date, capture date, or first date in the text); blank means none found.
 
@@ -266,11 +266,6 @@ Documents written by someone other than the owner or the agents. Copies at diffe
 | nonprofit or vendor publication | OpenFisca project                                           | 2026-09-01 (captured)                  | The most widely adopted free and open-source engine to write rules as code       | research/sources/jawn-novelty/openfisca-primary.md                                                                                                                                  | yes     | f1f3e32c8 2026-09-01 |
 | nonprofit or vendor publication | OpenFisca project                                           | 2026-09-01 (captured)                  | The most widely adopted free and open-source engine to write rules as code       | research/sources/public-benefits-verification/05_openfisca_rules_as_code_primary.md                                                                                                 | yes     | f1f3e32c8 2026-09-01 |
 | nonprofit or vendor publication | OpenFisca project                                           | 2026-09-24 (captured)                  | Before you start [¶](https://openfisca.org/doc/index.html\#before-you-start "Lin | research/sources/rac-technical/03-openfisca-documentation.md                                                                                                                        | yes     | 2c16383f1 2026-09-24 |
-| nonprofit or vendor publication | PolicyEngine                                                |                                        | Household API Setup Guide Long                                                   | _legacy_backup/attached_assets/reference_docs/Household API Setup Guide Long_1760561189823.pdf                                                                                      | no      | cac8db6aa 2026-07-22 |
-| nonprofit or vendor publication | PolicyEngine                                                | 2026-09-01 (captured)                  | PolicyEngine US                                                                  | attached_assets/policyengine-us-primary-webfetch_1790246532633.md                                                                                                                   | no      | 56b9dc41b 2026-09-24 |
-| nonprofit or vendor publication | PolicyEngine                                                | 2026-09-01 (captured)                  | PolicyEngine US                                                                  | research/sources/formal-law/policyengine-us-primary-webfetch.md                                                                                                                     | yes     | f1f3e32c8 2026-09-01 |
-| nonprofit or vendor publication | PolicyEngine                                                | 2026-07-23 (captured)                  | PolicyEngine/policyengine-us — GitHub Repository Evidence                        | research/sources/policyengine-us.md                                                                                                                                                 | yes     | a9a8b60fc 2026-08-21 |
-| nonprofit or vendor publication | PolicyEngine                                                | 2026-09-24 (captured)                  | Source: https://policyengine.github.io/policyengine.py/ Title: policyengine – Po | research/sources/rac-technical/09-policyengine-documentation.md                                                                                                                     | yes     | 2c16383f1 2026-09-24 |
 | nonprofit or vendor publication | SNAP Screener blog                                          |                                        | Food Stamp Eligibility Calculator 2025                                           | _legacy_backup/attached_assets/content-1760041875165.md                                                                                                                             | no      | cac8db6aa 2026-07-22 |
 | nonprofit or vendor publication | Safety Net Response                                         | June 3, 2026 (first date in text)      | From: Snapshot-Content-Location: https://safetynetresponse.org/blog/promising-pr | attached_assets/Promising_Practices_in_SNAP_PER_Reduction__Data-Driven_Preauth_1780586551316.mht                                                                                    | no      | 0ba699c2b 2026-08-02 |
 | nonprofit or vendor publication | Salesforce                                                  | 2026-09-15 (captured)                  | a10681260716.cdn.optimizely.com is blocked                                       | research/sources/salesforce-government-case-management.md                                                                                                                           | yes     | aacf56692 2026-09-15 |
@@ -381,7 +376,7 @@ Documents written by someone other than the owner or the agents. Copies at diffe
 | product doc                     | SNAP Quality Control — Comprehensive SME Reference Guide                         | docs/reference/SNAP_QC_GUIDE.md                                                                                       | no      | SNAP                                           |
 | research paper                  | Template updated 4.4.2025 Arnold Ventures Grant Proposal Template Instructions t | _legacy_backup/attached_assets/Manoli_PER-AV_proposal_narrative_101425_(1)_1768566688651.pdf                          | no      | SNAP                                           |
 
-## Deleted from main (2680 documents)
+## Deleted from main (2671 documents)
 
 0 documents are absent from main without a deletion on main. Every document missing from main was once on main and was deleted there; no document lived only on a side branch.
 
@@ -389,11 +384,11 @@ By deletion commit (largest first):
 
 | commit    | date       | documents | top folders                                                                                                                  | kinds                                                                                           |
 | --------- | ---------- | --------: | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| 7922c181e | 2026-08-12 |       608 | docs/archive (165); docs/adr (108); docs/reference (68); docs/strategy (52)                                                  | owner research (270); governance/spec (161); product doc (137)                                  |
+| 7922c181e | 2026-08-12 |       604 | docs/archive (163); docs/adr (108); docs/reference (68); docs/strategy (50)                                                  | owner research (266); governance/spec (161); product doc (137)                                  |
 | c786c4296 | 2026-10-10 |       464 | docs/operations (464)                                                                                                        | agent report (445); product doc (19)                                                            |
 | fadab95fa | 2026-09-01 |       257 | .local/skills (175); .local/secondary_skills (81); .local/tasks (1)                                                          | Replit agent skill (vendor) (256); Replit agent prompt or task log (1)                          |
-| cac8db6aa | 2026-07-22 |       171 | _legacy_backup/attached_assets (75); _legacy_backup/docs (67); _legacy_backup (9); _legacy_backup/ai-context (6)             | product doc (88); owner research (48); nonprofit or vendor publication (12)                     |
-| 0ba699c2b | 2026-08-02 |       168 | attached_assets (168)                                                                                                        | Replit agent prompt or task log (121); owner research (34); nonprofit or vendor publication (6) |
+| cac8db6aa | 2026-07-22 |       170 | _legacy_backup/attached_assets (74); _legacy_backup/docs (67); _legacy_backup (9); _legacy_backup/ai-context (6)             | product doc (88); owner research (48); nonprofit or vendor publication (11)                     |
+| 0ba699c2b | 2026-08-02 |       166 | attached_assets (166)                                                                                                        | Replit agent prompt or task log (119); owner research (34); nonprofit or vendor publication (6) |
 | 93b0fbe2a | 2026-08-31 |       143 | reports/task-and-dependency-register.v1 (55); reports (41); docs/task-and-dependency-register.v1 (29); reports/evidence (13) | agent report (111); product doc (32)                                                            |
 | 1a87c469c | 2026-08-20 |       126 | .migration-backup/docs (42); .migration-backup/.agents (22); .migration-backup/portal (9); .migration-backup/programs (9)    | product doc (94); agent report (27); governance/spec (5)                                        |
 | 31885f762 | 2026-08-19 |       116 | docs/architecture-plans (27); .agents/memory (21); docs/architecture-reorg (10); reports/evidence (5)                        | product doc (88); agent report (26); governance/spec (1)                                        |
@@ -401,13 +396,13 @@ By deletion commit (largest first):
 | f6f6cd335 | 2026-09-03 |        45 | artifacts/api-server (29); artifacts/portal (10); artifacts/jawn-qc (3); artifacts/vita-efile (2)                            | product doc (45)                                                                                |
 | 3621e03d8 | 2026-09-17 |        34 | artifacts/jawn-benefits-api (29); governance/staged-launch (3); artifacts/jawn-vita-efile (2)                                | product doc (31); governance/spec (3)                                                           |
 | 880b5766f | 2026-08-12 |        34 | reports/reorganization (29); reports/repo-inventory (3); reports/mutation (2)                                                | agent report (34)                                                                               |
-| 39b3abcba | 2026-09-03 |        33 | attached_assets (30); reports (2); reports/git-topology-recurrence.v1 (1)                                                    | owner research (21); Replit agent prompt or task log (6); nonprofit or vendor publication (3)   |
+| 39b3abcba | 2026-09-03 |        32 | attached_assets (29); reports (2); reports/git-topology-recurrence.v1 (1)                                                    | owner research (20); Replit agent prompt or task log (6); nonprofit or vendor publication (3)   |
 | 49f92c029 | 2026-09-16 |        31 | artifacts/jawn-benefits-api (27); artifacts/jawn-benefits-portal (4)                                                         | product doc (31)                                                                                |
 | 18666b263 | 2026-09-20 |        29 | attached_assets (29)                                                                                                         | owner research (21); Replit agent prompt or task log (8)                                        |
 | 71faa2af9 | 2026-09-24 |        29 | source/programs (9); source/engine (6); source/api (4); source/compliance (2)                                                | product doc (29)                                                                                |
 | 854fa6732 | 2026-09-01 |        26 | .local/tasks (24); .local/mcp_skills (2)                                                                                     | Replit agent prompt or task log (23); Replit agent skill (vendor) (2); owner research (1)       |
 | 05f32a82d | 2026-08-30 |        26 | reports (26)                                                                                                                 | agent report (26)                                                                               |
-| 56b9dc41b | 2026-09-24 |        25 | attached_assets (25)                                                                                                         | nonprofit or vendor publication (10); research paper (8); owner research (3)                    |
+| 56b9dc41b | 2026-09-24 |        24 | attached_assets (24)                                                                                                         | nonprofit or vendor publication (9); research paper (8); owner research (3)                     |
 | bdcfcd324 | 2026-08-06 |        23 | docs/reconciliation-evidence-20260805T183541Z (22); docs (1)                                                                 | agent report (22); product doc (1)                                                              |
 | 7e9b033b1 | 2026-10-06 |        23 | governance/workbook (14); governance/staged-launch (3); governance/release-report (2); research/script-controls (2)          | governance/spec (20); agent report (3)                                                          |
 | ccb921a4e | 2026-09-03 |        15 | .agents/memory (8); attached_assets (2); research/agent-reports (2); research/repository-census (2)                          | agent report (13); Replit agent prompt or task log (2)                                          |
@@ -471,12 +466,12 @@ By month:
 | month   | documents deleted from main |
 | ------- | --------------------------: |
 | 2026-01 |                           2 |
-| 2026-07 |                         224 |
-| 2026-08 |                        1326 |
-| 2026-09 |                         635 |
+| 2026-07 |                         223 |
+| 2026-08 |                        1320 |
+| 2026-09 |                         633 |
 | 2026-10 |                         493 |
 
-Outside or QC documents deleted from main (100):
+Outside or QC documents deleted from main (98):
 
 | deleted              | kind                            | path                                                                                                                                                                                |
 | -------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -511,7 +506,6 @@ Outside or QC documents deleted from main (100):
 | cac8db6aa 2026-07-22 | nonprofit or vendor publication | _legacy_backup/attached_assets/reference_docs/Blueprinting SNAP Work Requirements — Code for America_1760839750091.pdf                                                              |
 | cac8db6aa 2026-07-22 | nonprofit or vendor publication | _legacy_backup/attached_assets/reference_docs/Copy of 2021-6-8 GetYourRefund Navigator Introduction Training_1760468898784.pdf                                                      |
 | cac8db6aa 2026-07-22 | owner research                  | _legacy_backup/attached_assets/reference_docs/FY2025 SNAP PTIG Application Draft (Final Polished..._1760839718712.pdf                                                               |
-| cac8db6aa 2026-07-22 | nonprofit or vendor publication | _legacy_backup/attached_assets/reference_docs/Household API Setup Guide Long_1760561189823.pdf                                                                                      |
 | cac8db6aa 2026-07-22 | State manual or letter          | _legacy_backup/attached_assets/reference_docs/Maryland_Brand_Guidelines_Sheet_1757879061959.pdf                                                                                     |
 | cac8db6aa 2026-07-22 | nonprofit or vendor publication | _legacy_backup/attached_assets/reference_docs/Medicaid-Work-Requirements-Service-Blueprint-–-Code-for-America-11x17-1_1760839741122.pdf                                             |
 | cac8db6aa 2026-07-22 | nonprofit or vendor publication | _legacy_backup/attached_assets/reference_docs/Pro-Online-Support-Guide_1760472213542.pdf                                                                                            |
@@ -575,7 +569,6 @@ Outside or QC documents deleted from main (100):
 | 56b9dc41b 2026-09-24 | federal guidance                | attached_assets/nist-ai-rmf-snippets_1790246531924.md                                                                                                                               |
 | 56b9dc41b 2026-09-24 | nonprofit or vendor publication | attached_assets/openfisca-official-webfetch_1790246533263.md                                                                                                                        |
 | 56b9dc41b 2026-09-24 | nonprofit or vendor publication | attached_assets/openfisca-primary_1790246532529.md                                                                                                                                  |
-| 56b9dc41b 2026-09-24 | nonprofit or vendor publication | attached_assets/policyengine-us-primary-webfetch_1790246532633.md                                                                                                                   |
 | 56b9dc41b 2026-09-24 | research paper                  | attached_assets/programming-z3-snippets_1790246529719.md                                                                                                                            |
 | 56b9dc41b 2026-09-24 | research paper                  | attached_assets/rules-as-code-rule-of-law-2024-search-evidence_1790246533097.md                                                                                                     |
 | 56b9dc41b 2026-09-24 | research paper                  | attached_assets/rules-computation-politics-search-evidence_1790246532863.md                                                                                                         |
