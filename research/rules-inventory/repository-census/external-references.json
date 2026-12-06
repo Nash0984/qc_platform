@@ -1,5 +1,5 @@
 {
-  "candidateCount": 15,
+  "candidateCount": 13,
   "repositories": [
     {
       "repo": "18F/eligibility-rules-service",
@@ -73,62 +73,6 @@
       ],
       "pinnedRefs": [
         "81b3e19712ee4490007812e6a7e53a562367be3a"
-      ]
-    },
-    {
-      "repo": "PolicyEngine/snap-error-rate-targets",
-      "exists": true,
-      "private": false,
-      "archived": false,
-      "defaultBranch": "main",
-      "currentHead": "968abc8f3f0095ac33fdc9e610881a99a29fe2c5",
-      "currentDate": "2026-11-07T21:36:49Z",
-      "currentTreeSha": "d1c6b151af382d68b46de29aa0c4eef4dfffb1e9",
-      "currentTreeTruncated": false,
-      "currentTreeEntries": 20,
-      "currentFiles": 15,
-      "currentDirectories": 5,
-      "sizeKb": 27,
-      "pushedAt": "2026-11-07T21:37:15Z",
-      "sourceFiles": [
-        "research/competitive_report_preview_data.json",
-        "research/qc-platform-competitive-analysis.md",
-        "research/sources.json",
-        "research/sources/github-solutions-2026-11-10.md"
-      ],
-      "sourceTitles": [
-        "PolicyEngine SNAP error-rate target calculator"
-      ],
-      "pinnedRefs": [
-        "968abc8f3f0095ac33fdc9e610881a99a29fe2c5"
-      ]
-    },
-    {
-      "repo": "PolicyEngine/snap-qc-sim",
-      "exists": true,
-      "private": false,
-      "archived": false,
-      "defaultBranch": "main",
-      "currentHead": "718fac92da2508ed6e04405fbd4d52d7172adeb1",
-      "currentDate": "2026-10-30T00:14:48Z",
-      "currentTreeSha": "e8023bb6aa85787198ad69c01b3ac41d88a74a4d",
-      "currentTreeTruncated": false,
-      "currentTreeEntries": 364,
-      "currentFiles": 318,
-      "currentDirectories": 46,
-      "sizeKb": 24919,
-      "pushedAt": "2026-11-13T15:05:09Z",
-      "sourceFiles": [
-        "research/competitive_report_preview_data.json",
-        "research/qc-platform-competitive-analysis.md",
-        "research/sources.json",
-        "research/sources/github-solutions-2026-11-10.md"
-      ],
-      "sourceTitles": [
-        "PolicyEngine SNAP QC sample-uncertainty simulator"
-      ],
-      "pinnedRefs": [
-        "718fac92da2508ed6e04405fbd4d52d7172adeb1"
       ]
     },
     {

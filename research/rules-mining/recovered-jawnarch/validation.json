@@ -9,7 +9,7 @@
       "credentialPatternHits": 0
     },
     {
-      "file": "policyengine-us-candidate-corpus.xlsx",
+      "file": "outside-library-candidate-corpus.xlsx",
       "zipIntegrity": "passed",
       "recordedSheetRowCounts": "passed",
       "formulaCells": 0,
@@ -17,7 +17,7 @@
       "credentialPatternHits": 0
     },
     {
-      "file": "policyengine-us-policy-tests.xlsx",
+      "file": "outside-library-policy-tests.xlsx",
       "zipIntegrity": "passed",
       "recordedSheetRowCounts": "passed",
       "formulaCells": 0,

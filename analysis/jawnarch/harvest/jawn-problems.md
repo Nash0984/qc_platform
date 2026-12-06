@@ -35,7 +35,7 @@ Status words:
 | 14  | Broken demo surfaces                                     | 3       | 2026-05-13, 2026-09-01 | Removed                        |
 | 15  | Dependency CVEs                                          | 6       | 2026-05-06, 2026-07-21 | Fixed per commit; recurring    |
 | 16  | Agent session breaks on large output or stalls           | 3       | 2026-05-28, 2026-09-18 | Mitigated (output rule)        |
-| 17  | External PolicyEngine API overuse                        | 2       | 2026-04-09, 2026-05-31 | Removed                        |
+| 17  | External calculator API overuse                          | 2       | 2026-04-09, 2026-05-31 | Removed                        |
 | 18  | Role login routing and "Viewing: Unknown"                | 3       | 2026-04-09, 2026-07-22 | Fixed                          |
 | 19  | Policy embeddings never written                          | 1       | 2026-05-12             | Fixed                          |
 | 20  | Secrets committed to the repo                            | 1       | 2026-08-03             | Fixed in tree                  |
@@ -224,12 +224,12 @@ Status: Fixed per commits; recurred each month the dependency tree grew.
 
 Status: Mitigated by the bounded-output rule.
 
-### 17. External PolicyEngine API overuse
+### 17. External calculator API overuse
 
 - 2026-04-09 P-138: over 3,000 token requests to the vendor; tokens last 30 days.
-- 2026-05-31 P-060: the PolicyEngine HTTP API was "permanently removed"; rename internal uses.
+- 2026-05-31 P-060: the outside calculator's HTTP API was "permanently removed"; rename internal uses.
 
-Status: Removed. 63 files at HEAD still say "policyengine"; most are the optional Policy Parameter Reference and research.
+Status: Removed. 63 files at HEAD still carry the outside calculator's name; most are the optional Policy Parameter Reference and research.
 
 ### 18. Role login routing and "Viewing: Unknown"
 

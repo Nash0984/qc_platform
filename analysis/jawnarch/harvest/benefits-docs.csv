@@ -52,7 +52,6 @@ D050,Helping States Respond to the New Medicaid Rules,Code for America,research,
 D051,Caseworker Empowerment Toolkit,Nava Labs,research,n/d,case management,jawnarch,3d8a71e56,2026-08-21,AA/Caseworker_Empowerment_Toolkit___Nava_Labs_1787344054296.mht,3,N,
 D052,Promising Practices in SNAP PER Reduction: Data-Driven Preauth,n/d,research,n/d (uploaded 2026-06-04),SNAP,jawnarch,762b442b6,2026-07-16,AA/Promising_Practices_in_SNAP_PER_Reduction__Data-Driven_Preauth_1780586551316.mht,1,N,
 D053,Propel SNAP Eval 25 Illustrative Eval Cases,Propel,vendor data,n/d,SNAP,jawnmono1,23ead2429,2026-02-10,AA/SNAP_Eval_-_25_Illustrative_Eval_Cases_(Propel)_-_Shared_Publ_1770759649244.xlsx,1,N,
-D054,PolicyEngine API Setup and Usage Guide,PolicyEngine,vendor guide,n/d (uploaded 2025-10-15),rules as code,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/Household API Setup Guide Long_1760561189823.pdf,2,N,first page read
 D055,E&E Data Field Summary or Guide,n/d (eligibility and enrollment data guide),State data guide,n/d (uploaded 2025-10-10),IEE,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/E&E Data Field Summary or Guide_1760056714283.pdf,10,N,
 D056,E&E Data Dictionary,n/d,State data dictionary,n/d,IEE,jawnmono1,53fc468e6,2026-01-21,LB/E&E_Data_Dictionary_1766641351364.docx,12,N,pdf at fa24f5709
 D057,FY2025 SNAP PTIG Clarification Questions - Maryland DHS,USDA FNS to Maryland DHS,State letter,FY2025,SNAP,jawnmono1,5af9525be,2026-01-30,AA/FY2025_SNAP_CALARIFICATION_QUESTIONS_-_MARYLAND_DHS.docx_1769786257839.pdf,1,N,first page read
@@ -135,7 +134,6 @@ D135,Medicaid No Wrong Door administrative claiming,CMS,federal guidance,current
 D136,Section 508 accessibility requirements,GSA Section508.gov,federal standard,current 2025,accessibility,jawnarch,a9a8b60fc,2026-08-21,RS/14_section508_accessibility_requirements.md,1,Y,
 D137,No Wrong Door multi-program coordination,ACL (HHS),federal guidance,current 2025,benefits,jawnarch,a9a8b60fc,2026-08-21,RS/15_acl_no_wrong_door_multi_program_coordination.md,1,Y,
 D138,Code for America safety net blueprint,Code for America (fn),research,n/d,benefits,jawnarch,a9a8b60fc,2026-08-21,RS/codeforamerica-safety-net-blueprint.md,1,Y,
-D139,PolicyEngine US,PolicyEngine (fn),open source reference,n/d,rules as code,jawnarch,a9a8b60fc,2026-08-21,RS/policyengine-us.md,1,Y,
 D140,Software ecosystem landscape,owner (connected drive),JAWN research,n/d,platform,jawnarch,f1f3e32c8,2026-09-01,RS/connected-drive/jawn-software-ecosystem-landscape.txt,1,Y,
 D141,JAWN theory verification,owner (connected drive),JAWN research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/connected-drive/jawn-theory-verification.pdf,1,Y,
 D142,Open source gap map,owner (connected drive),JAWN research,n/d,platform,jawnarch,f1f3e32c8,2026-09-01,RS/connected-drive/open-source-gap-map.txt,1,Y,
@@ -145,7 +143,6 @@ D145,Catala official,Catala project (fn),open source reference,n/d,rules as code
 D146,Catala POPL 2021,POPL 2021 (fn),peer-reviewed,2021,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/catala-popl-2021-search-evidence.md,1,Y,
 D147,LegalRuleML OASIS standard,OASIS (fn),standard,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/legalruleml-oasis-standard-search-evidence.md,1,Y,
 D148,OpenFisca official,OpenFisca (fn),open source reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/openfisca-official-webfetch.md,1,Y,
-D149,PolicyEngine US primary,PolicyEngine (fn),open source reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/policyengine-us-primary-webfetch.md,1,Y,
 D150,Formal law research brief,owner,JAWN research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/research-brief.md,1,Y,
 D151,Rules as code and the rule of law 2024,n/d (fn),research,2024,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/rules-as-code-rule-of-law-2024-search-evidence.md,1,Y,
 D152,Rules computation politics,n/d (fn),research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/rules-computation-politics-search-evidence.md,1,Y,
@@ -246,7 +243,6 @@ D246,Australia GovCMS rules as code,Australian Government,foreign government,n/d
 D247,OECD Cracking the Code (technical),OECD,intergovernmental,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/06-oecd-cracking-the-code.md,1,Y,
 D248,Catala official (technical),Catala,open source reference,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/07-catala-official.md,1,Y,
 D249,Blawx documentation,Blawx,open source reference,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/08-blawx-documentation.md,1,Y,
-D250,PolicyEngine documentation,PolicyEngine,open source reference,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/09-policyengine-documentation.md,1,Y,
 D251,Research sources index,owner,index,n/d,all,jawnarch,a9a8b60fc,2026-08-21,RS/INDEX.md,2,Y,README at c42cc35d1
 D252,Cited court case Goldberg v. Kelly 397 U.S. 254,U.S. Supreme Court,court case (cited only),1970 per citation,due process,jawnarch,n/a,n/a,IEE/integrations/federal/ievsCrossMatch.adapter.ts (38 citing lines in main),0,Y,no case document committed
 D253,Cited court case Atkins v. Parker 472 U.S. 115,U.S. Supreme Court,court case (cited only),1985 per citation,notices,jawnarch,n/a,n/a,1 citing line in main,0,Y,no case document committed

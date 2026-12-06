@@ -7,7 +7,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 Read 2026-11-05 from git only (git ls-tree, git show, git grep at each revision). No code was run. Paths are relative to each repository. Revisions: jawnarch main `b75fbe6cf`, jawnmono1 `aafd2a9a1`, qc_platform `f2b7260` (2026-11-04), ogqc1 `a34c03c`.
 
-Companion files in this folder: `backend-route-files.csv` (2,285 route-file rows, one per file and version) and `backend-integrations.csv` (1,704 outside-system rows).
+Companion files in this folder: `backend-route-files.csv` (2,281 route-file rows, one per file and version) and `backend-integrations.csv` (1,620 outside-system rows).
 
 ## 1. Servers and versions
 
@@ -126,10 +126,10 @@ No rate limiter, no CORS and no CSRF middleware: `git grep` finds none of `rateL
 | Server, version                                 | Files | Handlers | Top areas (handlers)                                                                                                                                                        |
 | ----------------------------------------------- | ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | jawnmono1 server/ 2026-01-21                    | 4     | 19       | other 13, auth 4                                                                                                                                                            |
-| jawnmono1 server/ 2026-01-31                    | 45    | 582      | compliance 140, other 132, admin 60, cases 57                                                                                                                               |
-| jawnmono1 server/ 2026-02                       | 102   | 888      | cases 129, compliance 119, policy/AI 106                                                                                                                                    |
-| jawnmono1 server/ 2026-03                       | 124   | 1,062    | cases 147, compliance 124, admin 110                                                                                                                                        |
-| jawnmono1 server/ 2026-04                       | 131   | 1,083    | cases 159, compliance 124, admin 119                                                                                                                                        |
+| jawnmono1 server/ 2026-01-31                    | 44    | 580      | compliance 140, other 132, admin 60, cases 57                                                                                                                               |
+| jawnmono1 server/ 2026-02                       | 101   | 878      | cases 129, compliance 119, policy/AI 106                                                                                                                                    |
+| jawnmono1 server/ 2026-03                       | 123   | 1,051    | cases 147, compliance 124, admin 110                                                                                                                                        |
+| jawnmono1 server/ 2026-04                       | 130   | 1,072    | cases 159, compliance 124, admin 119                                                                                                                                        |
 | jawnmono1 server/ 2026-05-28                    | 215   | 1,651    | cases 292, admin 186, policy/AI 166                                                                                                                                         |
 | jawnmono1 api/ main                             | 281   | 1,854    | cases 292, admin 244, compliance 179                                                                                                                                        |
 | jawnmono1 qc-sidecar                            | 6     | 26       | admin 10, health 8, QC 8                                                                                                                                                    |
@@ -215,7 +215,7 @@ The IEE agency GUC is session scoped (`is_local=false`, `tenantMiddleware.ts:327
 
 ## 5. Outside systems (summary of backend-integrations.csv)
 
-1,704 rows: 675 real, 667 configurable, 334 stub, 28 simulated. "Real" means code that makes the call or does the work; "configurable" means real code that needs settings to run.
+1,620 rows: 608 real, 657 configurable, 331 stub, 24 simulated. "Real" means code that makes the call or does the work; "configurable" means real code that needs settings to run.
 
 | Area                 | Systems (rows by status)                                                                                                                                                                                                                                                            |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -228,7 +228,7 @@ The IEE agency GUC is session scoped (`is_local=false`, `tenantMiddleware.ts:327
 | Payments             | EBT processors: 8 real, 32 stub                                                                                                                                                                                                                                                     |
 | Tax                  | IRS MeF: 28 real, 26 configurable, 9 stub, 5 simulated. State e-file (MD iFile, PA): 31 real                                                                                                                                                                                        |
 | Identity             | WebAuthn: 18 real. Replit Auth: 4 real. SCIM: 4 real. TOTP: 1 real. SAML/OIDC: 2 configurable                                                                                                                                                                                       |
-| Policy sources       | eCFR/GovInfo/Federal Register/IRS scrapers: 73 real, 23 configurable, 11 stub. PolicyEngine: 67 real, 10 configurable, 4 simulated, 3 stub. Policy parameter service: 7 real, 4 configurable, 5 simulated, 2 stub                                                                   |
+| Policy sources       | eCFR/GovInfo/Federal Register/IRS scrapers: 73 real, 23 configurable, 11 stub. Policy parameter service: 7 real, 4 configurable, 5 simulated, 2 stub                                                                                                                                |
 | QC                   | JAWN case-data contract: 12 real, 4 configurable. QC intake adapters: 16 real, 8 configurable. FNS-380 / SNAP QCS export: 11 real. qc_platform IEE extract connector: 10 real, 1 configurable                                                                                       |
 | Ops and security     | Redis: 5 real, 9 configurable. Sentry/GlitchTip: 6 real. Slack on-call: 9 configurable. SIEM: 1 real, 1 configurable. Cloud KMS: 9 real. Turnstile: 9 configurable. Google Maps: 7 real, 8 configurable. CEJST/Census: 7 real                                                       |
 | Health               | Medicaid managed care X12: 25 real, 8 configurable                                                                                                                                                                                                                                  |

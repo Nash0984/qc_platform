@@ -6,14 +6,14 @@
   "uniqueLegalRuleTotal": null,
   "observations": [
     {
-      "workbook": "policyengine-us-candidate-corpus.xlsx",
+      "workbook": "outside-library-candidate-corpus.xlsx",
       "sheet": "Complete parameter YAML",
       "dataRows": 5985,
       "distinctSourcePaths": 5964,
       "storedContentField": "Complete original YAML source"
     },
     {
-      "workbook": "policyengine-us-candidate-corpus.xlsx",
+      "workbook": "outside-library-candidate-corpus.xlsx",
       "sheet": "Python function locations",
       "dataRows": 5878,
       "distinctSourcePaths": 4550,
@@ -21,7 +21,7 @@
       "limitation": "Function locations, not complete function bodies in this worksheet."
     },
     {
-      "workbook": "policyengine-us-policy-tests.xlsx",
+      "workbook": "outside-library-policy-tests.xlsx",
       "sheet": "Complete test and other YAML",
       "dataRows": 4668,
       "distinctSourcePaths": 4635,

@@ -1,0 +1,1366 @@
+// federal-baseline.rules.ts — Z3 axioms for federal SNAP/TANF/Medicaid/ABAWD/WIC baseline.
+// Extracted from seedZ3FormalRules.ts (ADR-066).
+// buildWicStateAxioms() (reads runtime registry) is excluded — stays in seed.
+
+const ABAWD_MAX_AGE = 64;
+
+import {
+  WIC_ADJUNCT_RULE,
+  WIC_CHIP_ADJUNCT_RULE_MD,
+  WIC_CHIP_ADJUNCT_RULE_PA,
+  WIC_CHIP_ADJUNCT_RULE_DC,
+  WIC_CHIP_ADJUNCT_RULE_NM,
+  WIC_CHIP_ADJUNCT_RULE_VA,
+} from '../../../../../engine/policy/governedRules/wicRules';
+
+export type FederalBaselineAxiom = {
+  id: string;
+  jurisdictionCode: string;
+  programCode: string;
+  ruleName: string;
+  description: string;
+  eligibilityDomain: string;
+  ruleType: string;
+  z3Logic: string;
+  statutoryCitation: string;
+  effectiveDate?: Date;
+  cfrCitation?: string;
+};
+
+export const FEDERAL_AXIOMS: FederalBaselineAxiom[] = [
+  {
+    id: 'fr_fed_snap_gross_income',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName: 'SNAP Gross Income Test — 130% FPL',
+    description:
+      'Monthly gross income must not exceed 130% of the federal poverty level ' +
+      'for the household size. Applies to most SNAP households; categorically ' +
+      'eligible households are exempt from this test.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(i)',
+  },
+  {
+    id: 'fr_fed_snap_net_income',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName: 'SNAP Net Income Test — 100% FPL',
+    description:
+      'Monthly net income (gross minus allowable deductions: standard deduction, ' +
+      '20% earned income deduction, dependent care, excess shelter, medical) must ' +
+      'not exceed 100% of the federal poverty level for the household size.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyNetIncome federalPovertyLevel))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii)',
+  },
+  {
+    id: 'fr_fed_tanf_lifetime_limit',
+    jurisdictionCode: 'us',
+    programCode: 'TANF',
+    ruleName: 'TANF 60-Month Federal Lifetime Limit',
+    description:
+      'Federal funds may not be used to provide TANF assistance to a family ' +
+      'that includes an adult who has received TANF assistance for 60 or more ' +
+      'countable months. States may impose shorter limits. Hardship exemptions ' +
+      'may extend assistance for up to 20% of caseload.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation: '45 CFR 264.0; 42 U.S.C. § 608(a)(7)',
+  },
+  {
+    id: 'fr_fed_medicaid_magi_138',
+    jurisdictionCode: 'us',
+    programCode: 'MEDICAID',
+    ruleName: 'Medicaid MAGI Income Test — 138% FPL (ACA Expansion)',
+    description:
+      'Modified Adjusted Gross Income (MAGI) must not exceed 138% of the ' +
+      'federal poverty level (133% statutory threshold + 5% income disregard ' +
+      'per 42 CFR 435.603(d)(4)) for adults aged 19–64 in ACA expansion states. ' +
+      'Non-MAGI pathways (SSI, ABD, medically needy) are governed by separate rules.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation:
+      '45 CFR 155.305(b); 42 CFR 435.603; 26 U.S.C. § 36B(d)(2)',
+  },
+
+  // ── H.R. 1 Medicaid Community Engagement / Work Requirement (P.L. 119-21 §4001) ─
+  // First-ever federal Medicaid work requirement, eff. January 1, 2027.
+  // Non-exempt adults aged 19–64 must complete 80 hours/month of qualifying
+  // community engagement activities (employment, training, education, volunteer
+  // service).  The 55–64 cohort is explicitly in-scope: previously exempt from
+  // SNAP ABAWD (pre-H.R.1 age ceiling was 54) but NO age-based Medicaid exemption
+  // exists under §4001.  Only the five categorical exemptions apply.
+  // Statutory anchor: 42 U.S.C. §1396o-1 as amended by P.L. 119-21 §4001.
+  {
+    id: 'fr_fed_medicaid_work_req_4001',
+    jurisdictionCode: 'us',
+    programCode: 'MEDICAID',
+    ruleName:
+      'Medicaid Community Engagement / Work Requirement — 80 Hours/Month (H.R. 1 §4001, eff. 2027-01-01)',
+    description:
+      'H.R. 1 (One Big Beautiful Bill Act, P.L. 119-21 §4001, eff. January 1, 2027) enacts ' +
+      'the first federal Medicaid work requirement. Non-exempt adults aged 19–64 must complete ' +
+      '80 hours per month of qualifying community engagement activities (employment, job ' +
+      'training, education, or volunteer service) to remain eligible. The 55–64 age cohort ' +
+      'is explicitly within scope — they were previously exempt from the SNAP ABAWD ceiling ' +
+      'of 54 (pre-P.L. 119-21 §10102) but carry no age-based exemption under §4001. ' +
+      'Z3 encoding: the 80-hour floor is asserted only when medicaidWorkRequirementEnabled ' +
+      'is true (state-level activation flag — default false until CMS approves state plan ' +
+      'amendment). This gates the formal rule on actual state activation, preventing false ' +
+      'non-compliance outcomes in states that have not yet implemented §4001. ' +
+      'Governing statute: 42 U.S.C. §1396o-1 as amended by §4001.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'work_requirement',
+    // Conditional on medicaidWorkRequirementEnabled: state must be activated (CMS SPA approval)
+    // before the 80-hour floor is enforced. Default false prevents false denials.
+    z3Logic:
+      '(assert (=> medicaidWorkRequirementEnabled (>= medicaidWorkHoursCurrentMonth 80)))',
+    statutoryCitation:
+      '42 U.S.C. §1396o-1 as amended; P.L. 119-21 §4001; 42 CFR 435.603; CMS CMCS Informational Bulletin Jan 2027',
+    effectiveDate: new Date('2027-01-01'),
+  },
+  {
+    id: 'fr_fed_medicaid_work_req_exemption_4001',
+    jurisdictionCode: 'us',
+    programCode: 'MEDICAID',
+    ruleName:
+      'Medicaid Work Requirement — Five Categorical Exemptions (H.R. 1 §4001, 42 U.S.C. §1396o-1(b))',
+    description:
+      'An individual is exempt from the §4001 Medicaid 80-hour/month community engagement ' +
+      'requirement when ANY one of five federally-defined conditions holds: ' +
+      '(1) isPregnant — pregnancy (any trimester, including 60-day postpartum window); ' +
+      '(2) disabilityVerified — certified physical or mental disability (SSI/SSDI-linked or ' +
+      '     state-certified via qualifying medical documentation); ' +
+      '(3) fullTimeStudent — enrolled full-time in an accredited educational institution; ' +
+      '(4) caretakerChildUnder6 — primary caretaker of a dependent child under age 6; ' +
+      '(5) medicallyFrail — certified medically frail by a qualified clinician per 42 CFR 440.315. ' +
+      'When any exemption applies, medicaidWorkRequirementExempt is asserted true and the ' +
+      '80-hour floor (fr_fed_medicaid_work_req_4001) is not applied. ' +
+      'Z3 pattern: compound-antecedent disjunction ' +
+      '(=> (or isPregnant disabilityVerified fullTimeStudent caretakerChildUnder6 medicallyFrail) ' +
+      '    medicaidWorkRequirementExempt).',
+    eligibilityDomain: 'exemptions',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (=> (or isPregnant disabilityVerified fullTimeStudent caretakerChildUnder6 medicallyFrail) medicaidWorkRequirementExempt))',
+    statutoryCitation:
+      '42 U.S.C. §1396o-1(b) as amended; P.L. 119-21 §4001; 42 CFR 435.603; 42 CFR 440.315',
+    effectiveDate: new Date('2027-01-01'),
+  },
+
+  {
+    id: 'fr_fed_abawd_3month_limit',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName: 'ABAWD 3-Month Time Limit in 36-Month Period',
+    description:
+      'Able-bodied adults without dependents (ABAWDs) aged 18–64 who do not ' +
+      'meet a work requirement (80 hours/month, workfare, or E&T participation) ' +
+      'are limited to 3 countable months of SNAP benefits in any 36-month period. ' +
+      'Age ceiling extended from 54 to 64 by H.R. 1 (One Big Beautiful Bill Act, P.L. 119-21 § 10102), ' +
+      'effective July 4, 2025. Exempt populations and areas with ABAWD waivers are not subject to this limit.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'time_limit',
+    z3Logic: '(assert (<= abawdCountableMonths 3))',
+    statutoryCitation:
+      '7 CFR 273.24(a); 7 U.S.C. § 2015(o); P.L. 119-21 § 10102',
+    effectiveDate: new Date('2025-07-04'),
+  },
+
+  // ── TANF Family Violence Option (42 U.S.C. § 608(a)(7)(C); 45 CFR § 260.52) ────
+  {
+    id: 'fr_fed_tanf_fvo_exemption',
+    jurisdictionCode: 'us',
+    programCode: 'TANF',
+    ruleName:
+      'TANF Family Violence Option (FVO) — Work, Child Support, and Time Limit Exemptions',
+    description:
+      'When a Family Violence Option waiver is active, three TANF requirements are waived: ' +
+      '(1) work participation hours requirement is set to zero (adult is exempt); ' +
+      '(2) child support cooperation requirement is suppressed; ' +
+      '(3) the current month is excluded from the federal 60-month lifetime clock (tolled). ' +
+      'States must screen TANF applicants for domestic violence and grant waivers when compliance ' +
+      'would make it more difficult for victims to escape violence or would unfairly penalize them. ' +
+      'Formal axiom: Implies(fvo_waiver_active, And(work_exempt, child_support_cooperation_exempt, time_limit_tolled)).',
+    eligibilityDomain: 'exemptions',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (=> fvoWaiverActive (and workExempt childSupportCooperationExempt timeLimitTolled)))',
+    statutoryCitation: '42 U.S.C. § 608(a)(7)(C); 45 CFR § 260.52',
+  },
+
+  // ── H.R. 1 State Cost-Sharing (P.L. 119-21 § 10103) ─────────────────────
+  {
+    id: 'fr_fed_snap_state_cost_sharing_hr1',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'SNAP State Administrative Cost-Sharing — H.R. 1 (P.L. 119-21 § 10103)',
+    description:
+      'H.R. 1 (One Big Beautiful Bill Act, P.L. 119-21 § 10103, eff. Oct. 1, 2026) increases ' +
+      'the required state share of SNAP administrative costs. Federal financial participation ' +
+      '(FFP) for state administrative costs is reduced; the maximum state cost-share is capped ' +
+      'at 75% of total allowable SNAP administrative expenditures under 7 CFR 277.4. ' +
+      'Expressed in basis points: state administrative cost share must not exceed 7500 bps (75%).',
+    eligibilityDomain: 'administration',
+    ruleType: 'cost_sharing',
+    z3Logic: '(assert (<= stateAdminCostShareBps 7500))',
+    statutoryCitation:
+      '7 U.S.C. § 2025(a) as amended; P.L. 119-21 § 10103; 7 CFR 277.4',
+    effectiveDate: new Date('2026-10-01'),
+  },
+
+  // ── H.R. 1 Enhanced Work-Hour Verification (P.L. 119-21 § 10104) ─────────
+  // Z3 semantics: a state IS compliant when statePaymentErrorRateBps ≤ 600.
+  // If the assertion fails (rate > 600 bps), the solver flags a policy violation
+  // triggering the enhanced verification obligation — consistent with all other axioms.
+  {
+    id: 'fr_fed_snap_work_verification_hr1',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'SNAP Enhanced Work-Hour Verification — States with Payment Error Rate ≥ 6%',
+    description:
+      'H.R. 1 (One Big Beautiful Bill Act, P.L. 119-21 § 10104, eff. Oct. 1, 2026) mandates ' +
+      'enhanced work-hour verification for any state whose annual SNAP combined payment error ' +
+      'rate equals or exceeds 6.0% (600 basis points). States must remain below this threshold ' +
+      '(600 bps) to avoid triggering corrective action under 7 CFR 275.16 and fiscal sanctions ' +
+      'under 7 U.S.C. § 2025(c). Z3 compliance assertion: statePaymentErrorRateBps ≤ 600.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'verification_requirement',
+    z3Logic: '(assert (<= statePaymentErrorRateBps 600))',
+    statutoryCitation:
+      '7 U.S.C. § 2025(c) as amended; P.L. 119-21 § 10104; 7 CFR 275.16; 7 CFR 273.24(b)',
+    effectiveDate: new Date('2026-10-01'),
+  },
+
+  // ── H.R. 1 Internet-Cost Exclusion — SUA Dimension (P.L. 119-21 § 10104) ──
+  // Z3 semantics: the boolean predicate `suaInternetFeeIncluded` must be false.
+  // The Hybrid Gateway injects this predicate as false when computing the SUA
+  // deduction — confirming that no internet/broadband fee is factored into the
+  // SUA amount or used to trigger SUA eligibility. A true value signals that the
+  // §10104 prohibition was bypassed and constitutes a compliance violation.
+  //
+  // Statutory basis: P.L. 119-21 § 10104 (enacted July 4, 2025) amends 7 U.S.C. § 2014(e)(6)
+  // by inserting: "Any service fee associated with internet connection shall not be
+  // used in computing the excess shelter expense deduction under this paragraph."
+  // The "excess shelter expense deduction" encompasses both (a) actual utility costs
+  // and (b) Standard Utility Allowance (SUA) / HCSUA / LUA amounts under 7 CFR 273.9(d)(6).
+  // Therefore § 10104 applies to SUA calculations as a matter of statutory construction.
+  // The FY2026 SUA guidance (Aug 2025, updated Feb 20 2026) confirms this by omitting
+  // the previously planned internet allowance expansion: https://www.fns.usda.gov/snap/admin/sua-fy26
+  //
+  // CORRECTION: Prior jawn_main documentation (jawn_platform_assessment §8) incorrectly
+  // assigned this provision to § 10106. § 10106 is not the internet-utility provision.
+  // The correct enacted section is § 10104. Cf. Task #5362 research memo
+  {
+    id: 'fr_fed_snap_sua_internet_exclusion_10104',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'SNAP SUA Internet-Cost Exclusion — H.R. 1 (P.L. 119-21 § 10104, eff. July 4, 2025)',
+    description:
+      'P.L. 119-21 § 10104 (One Big Beautiful Bill Act, enacted July 4, 2025) amends ' +
+      '7 U.S.C. § 2014(e)(6) to prohibit internet connection fees from the excess shelter ' +
+      'expense deduction. Because the Standard Utility Allowance (SUA) is a standardised ' +
+      'method for computing the utility component of that same shelter deduction under ' +
+      '7 CFR 273.9(d)(6), the § 10104 prohibition applies to SUA amounts and SUA-triggering ' +
+      'criteria by statutory construction. The Nov 2024 FNS Final Rule (89 FR 90812) had ' +
+      'briefly designated internet as an allowable SUA component; § 10104 reversed this ' +
+      'before the Oct 1, 2025 compliance date. FNS FY2026 SUA guidance (Aug 2025) omits the ' +
+      'internet allowance entirely. Z3 formal invariant: suaInternetFeeIncluded must equal false. ' +
+      'Note: Prior JAWN docs incorrectly attributed this to § 10106; the correct section is § 10104. ' +
+      'Citation: 7 U.S.C. § 2014(e)(6) as amended; P.L. 119-21 § 10104; 7 CFR 273.9(d)(6); ' +
+      'FNS OBBBA Memo https://www.fns.usda.gov/snap/obbb-implementation (Sep 4, 2025, updated Feb 25, 2026); ' +
+      'FNS FY2026 SUA guidance https://www.fns.usda.gov/snap/admin/sua-fy26.',
+    eligibilityDomain: 'utility_deductions',
+    ruleType: 'statutory_exclusion',
+    z3Logic: '(assert (= suaInternetFeeIncluded false))',
+    statutoryCitation:
+      '7 U.S.C. § 2014(e)(6) as amended; P.L. 119-21 § 10104; 7 CFR 273.9(d)(6); ' +
+      'FNS FY2026 SUA Guidance (Aug 2025, updated Feb 20, 2026)',
+    effectiveDate: new Date('2025-07-04'),
+  },
+
+  // ── Document Completeness Gate (7 CFR 273.2(f); cross-program) ───────────
+  // Task #2653 — formal anchor for the pre-Z3 document completeness gate.
+  // The Hybrid Gateway checks documentCompletenessService.getCompleteness()
+  // BEFORE invoking the Z3 solver.  When any required document is STALE or
+  // MISSING the gateway routes the case to PENDING_SUPERVISOR_REVIEW and
+  // never reaches this axiom.  The boolean predicate `docCompletenessVerified`
+  // is therefore always true at the point Z3 evaluates it; a false value
+  // signals that the pre-Z3 guard was bypassed and should be surfaced as a
+  // violation in the unsatCore.
+  {
+    id: 'fr_doc_completeness_gate',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'Document Completeness Gate — Required Proofs Must Be Current Before Eligibility Determination',
+    description:
+      'All required proof documents (income verification, identity, residence, citizenship, ' +
+      'utility expense) must be present and within their staleness windows before a formal ' +
+      'eligibility determination may be auto-approved. Stale or missing required documents ' +
+      'require supervisor review under 7 CFR 273.2(f)(1)–(4) before the determination takes ' +
+      'effect. The Hybrid Gateway enforces this gate before the Z3 solve step; this axiom ' +
+      'provides the formal legal anchor. The boolean predicate `docCompletenessVerified` is ' +
+      'injected by the gateway and is always true when execution reaches the solver — a false ' +
+      'value indicates the gate was bypassed and constitutes a compliance violation. ' +
+      'Cross-program: applies to SNAP, TANF, Medicaid, LIHEAP/OHEP, and SSI. ' +
+      'Pattern: (assert docCompletenessVerified).',
+    eligibilityDomain: 'documentation',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= docCompletenessVerified true))',
+    statutoryCitation:
+      '7 CFR 273.2(f)(1)–(4); 45 CFR 205.46; 42 CFR 435.952; 20 CFR 416.704',
+  },
+
+  // ── SNAP Student Exclusion (7 CFR § 273.5(a)) ────────────────────────────
+  // Enrolled students aged 18–49 attending an institution of higher education
+  // at least half-time are categorically ineligible for SNAP unless they meet
+  // one of the statutory exemptions (working ≥20 hrs/wk, caring for a dependent
+  // child under 6, receiving TANF, etc.).  The Z3 assertion formally encodes the
+  // negative condition: the applicant must NOT be an enrolled student (when no
+  // exemption applies).  `studentEnrolled` is a Boolean predicate injected by
+  // the Hybrid Gateway after checking all exemption flags; it is false when the
+  // applicant qualifies for any exemption under 7 CFR § 273.5(b).
+  {
+    id: 'fr_fed_snap_student_exclusion',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'SNAP Student Exclusion — Enrolled Students Aged 18–49 (7 CFR § 273.5(a))',
+    description:
+      'Students enrolled at least half-time in an institution of higher education ' +
+      'are ineligible for SNAP unless they qualify for a statutory exemption under ' +
+      '7 CFR § 273.5(b) (e.g., working ≥20 hours/week, caring for a dependent child ' +
+      'under age 6, receiving TANF or general assistance, or physically or mentally ' +
+      'unfit for employment). The Boolean predicate `studentEnrolled` is set to false ' +
+      'by the Hybrid Gateway when the applicant meets any exemption; otherwise it is ' +
+      'true and this assertion fails, triggering ineligibility. ' +
+      'Negation pattern: (assert (not studentEnrolled)).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'exclusion',
+    z3Logic: '(assert (not studentEnrolled))',
+    statutoryCitation: '7 CFR § 273.5(a); 7 U.S.C. § 2015(e)(1)',
+  },
+
+  // ── SNAP/SSI Categorical Exclusion (7 CFR § 273.11(n)) ───────────────────
+  // SSI recipients in non-pass-through states are categorically ineligible for
+  // SNAP as a separate household.  In "pass-through" states (California, as of
+  // the SSA pass-through arrangement), SSI recipients may receive SNAP because
+  // the state supplements are handled differently.  The Boolean predicate
+  // `receivingSsiInNonPassThroughState` is injected by the Hybrid Gateway; it
+  // combines `receivingSSI` AND `NOT stateIsPassThrough`.  When the predicate is
+  // true the applicant is categorically excluded; this assertion fails and the
+  // solver signals ineligibility.
+  {
+    id: 'fr_fed_snap_ssi_exclusion',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'SNAP SSI Categorical Exclusion — Non-Pass-Through States (7 CFR § 273.11(n))',
+    description:
+      'SSI recipients are categorically ineligible to participate in SNAP as a ' +
+      'separate household in states that do not have a federally approved SSI ' +
+      'pass-through arrangement. In pass-through states (primarily California), ' +
+      'the state supplement is handled such that SSI recipients may still receive ' +
+      'SNAP. The Boolean predicate `receivingSsiInNonPassThroughState` is true when ' +
+      'the applicant receives SSI and the jurisdiction lacks a pass-through arrangement; ' +
+      'the Z3 negation assertion then fails, formally flagging categorical ineligibility. ' +
+      '7 CFR § 273.11(n) — SSI recipient is ineligible as a separate SNAP household. ' +
+      'Negation pattern: (assert (not receivingSsiInNonPassThroughState)).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'exclusion',
+    z3Logic: '(assert (not receivingSsiInNonPassThroughState))',
+    statutoryCitation: '7 CFR § 273.11(n); 7 U.S.C. § 2015(b)(2)',
+  },
+
+  // ── SNAP ABAWD Compound-Condition Exemption (compound-antecedent implication) ──
+  // Demonstrates: (=> (and condA condB) consequent)
+  // When BOTH disability is verified AND the individual is enrolled in an approved
+  // E&T program, the ABAWD time-limit clock is exempted.  Neither condition alone
+  // is sufficient; both must hold simultaneously.  This axiom exercises the parser's
+  // compound-antecedent implication path in tokenToBool / buildRuleConstraint.
+  {
+    id: 'fr_fed_snap_abawd_compound_exemption',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'SNAP ABAWD Compound-Condition Exemption — Disability + E&T Enrollment (7 CFR § 273.24(c))',
+    description:
+      'When an ABAWD applicant is both (1) verified as having a physical or mental health ' +
+      'condition that limits their ability to work (disabilityVerified) and (2) enrolled in ' +
+      'an approved Employment and Training (E&T) program (inEtProgram), the ABAWD time-limit ' +
+      'clock is exempted for the period (abawdExempt). Both conditions must hold simultaneously; ' +
+      'either alone is insufficient for this dual-condition exemption path. ' +
+      'Exercises compound-antecedent implication: (=> (and condA condB) consequent).',
+    eligibilityDomain: 'exemptions',
+    ruleType: 'exemption',
+    z3Logic: '(assert (=> (and disabilityVerified inEtProgram) abawdExempt))',
+    statutoryCitation: '7 CFR § 273.24(b)(3); 7 U.S.C. § 2015(o)(3)',
+  },
+
+  // ── TANF Hardship Nested Tolling Chain (nested implication) ───────────────
+  // Demonstrates: (=> condA (=> condB consequent))
+  // When a hardship exemption is active, any month in which the 60-month limit is
+  // reached has that month excluded from the federal clock (tolled).  This is a
+  // two-level implication chain that exercises the parser's nested-implication path
+  // in tokenToBool: the consequent is itself a parenthesized (=> ...) expression,
+  // which tokenToBool dispatches back into buildRuleConstraint recursively.
+  {
+    id: 'fr_fed_tanf_hardship_nested_tolling',
+    jurisdictionCode: 'us',
+    programCode: 'TANF',
+    ruleName:
+      'TANF Hardship Exemption — Nested Time-Limit Tolling Chain (42 U.S.C. § 608(a)(7)(C))',
+    description:
+      'The TANF hardship exemption creates a two-level implication chain: when a hardship ' +
+      'exemption is active (hardshipExemptionActive), any month in which the 60-month limit is ' +
+      'reached (timeLimitReached) must have that month excluded from the federal clock ' +
+      '(timeLimitTolled). States may exempt up to 20% of their caseload from the federal time ' +
+      'limit via hardship provisions per 42 U.S.C. § 608(a)(7)(C). ' +
+      'Exercises nested implication: (=> condA (=> condB consequent)).',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (=> hardshipExemptionActive (=> timeLimitReached timeLimitTolled)))',
+    statutoryCitation:
+      '42 U.S.C. § 608(a)(7)(C); 45 CFR § 264.0; 45 CFR § 261.52',
+  },
+
+  // ── WIC Adjunct Eligibility (7 CFR 246.7(d)(2)(vi)) ─────────────────────
+  // Governed definition: engine/policy/governedRules/wicRules.ts → WIC_ADJUNCT_RULE
+  // Households enrolled in SNAP, TANF, or Medicaid bypass the WIC income test.
+  WIC_ADJUNCT_RULE,
+
+  // ── SNAP ABAWD Area Waiver Chaining (nested implication) ─────────────────
+  // Demonstrates a real-world two-level nested implication:
+  //   (=> areaWaiverActive (=> meetsAbawdDefinition abawdTimeExempt))
+  // FNS may waive the ABAWD time limit for an entire state or sub-state area
+  // when unemployment is high or jobs are insufficient (7 CFR 273.24(f)(1)).
+  // Within a waived area the exemption is population-wide, but the chain still
+  // requires the individual to meet the ABAWD definition (age 18–64, no
+  // dependents) before the waiver applies — hence the nested structure.
+  {
+    id: 'fr_fed_snap_abawd_area_waiver_chaining',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'SNAP ABAWD Area Waiver Chaining — Waived Area + ABAWD Definition → Time-Limit Exempt (7 CFR 273.24(f))',
+    description:
+      'When FNS has approved an ABAWD area waiver for the jurisdiction (areaWaiverActive) and ' +
+      'the individual meets the ABAWD definition (age 18–64, no dependent children, ' +
+      'physically and mentally fit for employment — meetsAbawdDefinition), the individual is ' +
+      'automatically exempt from the 3-month time limit in any 36-month period ' +
+      '(abawdTimeExempt). The waiver applies to all ABAWD-definition individuals in the area; ' +
+      'individuals who do not meet the ABAWD definition are not subject to the time limit in ' +
+      'the first place and fall outside this chain. ' +
+      'Exercises nested implication: (=> areaWaiverActive (=> meetsAbawdDefinition abawdTimeExempt)).',
+    eligibilityDomain: 'exemptions',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (=> areaWaiverActive (=> meetsAbawdDefinition abawdTimeExempt)))',
+    statutoryCitation: '7 CFR 273.24(f)(1); 7 U.S.C. § 2015(o)(4)',
+  },
+
+  // ── Medicaid Ex Parte Renewal Dual-Condition Pass (compound-antecedent) ──
+  // Demonstrates: (=> (and condA condB) consequent)
+  // 42 CFR 435.916(a) requires states to attempt ex parte renewal before
+  // requesting information from the beneficiary.  The renewal may proceed
+  // without contact only when BOTH (1) electronic income data verification
+  // passes (income within threshold from a trusted federal/state data source)
+  // AND (2) household composition has not changed (no new household members
+  // or removals since last renewal).  Either condition failing requires
+  // beneficiary contact.
+  {
+    id: 'fr_fed_medicaid_ex_parte_dual_condition',
+    jurisdictionCode: 'us',
+    programCode: 'MEDICAID',
+    ruleName:
+      'Medicaid Ex Parte Renewal — Income Verification + Stable Household → Auto-Renewal (42 CFR 435.916(a))',
+    description:
+      'Medicaid ex parte renewal must be attempted before soliciting information from the ' +
+      'beneficiary (42 CFR 435.916(a)). The automatic renewal path (exParteRenewalApproved) ' +
+      'requires BOTH conditions to hold: (1) income verification via electronic data sources ' +
+      'passes without discrepancy (incomeVerificationPassed — MAGI income within the applicable ' +
+      'FPL threshold confirmed by IRS/SSA/state wage data); and (2) household composition is ' +
+      'unchanged from the prior renewal period (householdCompositionUnchanged). If either ' +
+      'condition fails the case must enter the standard renewal workflow with beneficiary contact. ' +
+      'Exercises compound-antecedent implication: (=> (and condA condB) consequent).',
+    eligibilityDomain: 'renewals',
+    ruleType: 'renewal_condition',
+    z3Logic:
+      '(assert (=> (and incomeVerificationPassed householdCompositionUnchanged) exParteRenewalApproved))',
+    statutoryCitation:
+      '42 CFR 435.916(a); 42 CFR 435.916(b); 42 U.S.C. § 1396a(e)(13)',
+  },
+
+  // ── SNAP Expedited Service Compound Trigger (compound-antecedent) ─────────
+  // Demonstrates: (=> (and condA condB) consequent)
+  // 7 CFR 273.2(i)(1)(i) mandates expedited SNAP service (benefits issued
+  // within 7 days of application) when a household has BOTH gross monthly
+  // income below $150 AND liquid resources of $100 or less.  The Hybrid
+  // Gateway pre-computes the two boolean predicates from the numeric assertions
+  // so the compound-antecedent implication can be asserted cleanly in Z3.
+  {
+    id: 'fr_fed_snap_expedited_service_compound',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'SNAP Expedited Service — Low Income + Minimal Liquid Resources → 7-Day Issuance (7 CFR 273.2(i)(1))',
+    description:
+      'Expedited SNAP service (benefits issued within 7 calendar days) is mandatory when the ' +
+      'household meets both: (1) monthly gross income is less than $150 ' +
+      '(grossIncomeBelowExpedited — Hybrid Gateway sets this boolean when monthlyGrossIncomeCents < 15000); ' +
+      'and (2) liquid resources (cash, checking/savings accounts) total $100 or less ' +
+      '(liquidResourcesBelowExpedited — set when liquidResourcesCents ≤ 10000). ' +
+      'Both conditions must be satisfied simultaneously; either condition alone is insufficient ' +
+      'to trigger the 7-day mandate. When expeditedServiceGranted is asserted, the case must ' +
+      'bypass the standard 30-day eligibility timeline. ' +
+      'Exercises compound-antecedent implication: (=> (and condA condB) consequent).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'expedited_service',
+    z3Logic:
+      '(assert (=> (and grossIncomeBelowExpedited liquidResourcesBelowExpedited) expeditedServiceGranted))',
+    statutoryCitation: '7 CFR 273.2(i)(1)(i); 7 U.S.C. § 2020(e)(9)',
+  },
+
+  // ── WIC ────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_fed_wic_income_185',
+    jurisdictionCode: 'us',
+    programCode: 'WIC',
+    ruleName: 'WIC Gross Income Test — 185% FPL',
+    description:
+      'Household gross income must not exceed 185% of the federal poverty level. ' +
+      'Program covers pregnant women, breastfeeding ' +
+      'women up to 1 year postpartum, non-breastfeeding women up to 6 months postpartum, ' +
+      'infants, and children up to age 5. ' +
+      'Households enrolled in SNAP, TANF, or Medicaid bypass this income test entirely ' +
+      'under the adjunct eligibility rule — see fr_fed_wic_adjunct_eligibility ' +
+      '(7 CFR 246.7(d)(2)(vi)(A)(1)-(3)); gap W-1 resolved by Task #3743.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 246.7(d)(1); 42 U.S.C. § 1786(b)(1)',
+  },
+
+  // ── LIHEAP / OHEP ─────────────────────────────────────────────────────────
+  {
+    id: 'fr_fed_liheap_income_150',
+    jurisdictionCode: 'us',
+    programCode: 'LIHEAP',
+    ruleName: 'LIHEAP Income Test — 150% FPL (Federal Ceiling)',
+    description:
+      'Household gross income must not exceed 150% of the federal poverty level. ' +
+      'States may set lower limits (minimum 60% of state median income). ' +
+      'Categorical eligibility: households with SSI, SNAP, TANF, or certain veterans benefits ' +
+      'are automatically eligible in most states. 42 U.S.C. § 8624(b)(2) sets the federal ceiling.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel)))',
+    statutoryCitation: '42 U.S.C. § 8624(b)(2); 45 CFR 96.85',
+  },
+
+  // ── CCDF ──────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_fed_ccdf_income_85smi',
+    jurisdictionCode: 'us',
+    programCode: 'CCDF',
+    ruleName: 'CCDF Income Test — 85% State Median Income',
+    description:
+      'Child Care and Development Fund: household income must not exceed 85% of the ' +
+      'state median income for the family size. All families receiving CCDF subsidies must ' +
+      'meet work, training, or education requirements. 45 CFR 98.20 sets the federal ceiling; ' +
+      'states may set lower eligibility thresholds.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 85 stateMedianIncome)))',
+    statutoryCitation: '45 CFR 98.20(a)(1); 42 U.S.C. § 9858c(c)(2)(F)',
+  },
+
+  // ── Section 8 / Housing Choice Voucher ────────────────────────────────────
+  // Moved to migration 20260724180001_section8_nslp_formal_rules.sql (ADR-066)
+
+  // ── SSI ───────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_fed_ssi_countable_income',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName: 'SSI Countable Income Test — Federal Benefit Rate',
+    description:
+      'Supplemental Security Income: countable income must be less than the Federal ' +
+      'Benefit Rate ($967/month for an individual, $1,450 for a couple — FY2025 rates ' +
+      'effective January 2025 per SSA 2.5% COLA announcement, 20 CFR § 416.410-416.414). ' +
+      'Countable income = gross income minus applicable exclusions (first $20 general ' +
+      'exclusion, $65 earned income exclusion, one-half of remaining earned income). ' +
+      '20 CFR 416.1100–416.1124 governs income counting.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (< countableMonthlyIncome federalBenefitRate))',
+    statutoryCitation: '20 CFR 416.1100; 42 U.S.C. § 1382(a)(1)(A)',
+  },
+  {
+    id: 'fr_fed_ssi_individual_fbr_fy2025',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName:
+      'SSI Individual Federal Benefit Rate — FY2025 Literal ($967/month)',
+    description:
+      'SSI Federal Benefit Rate (FBR) for individuals: $967/month effective January 2025 ' +
+      'per SSA 2.5% COLA announcement (20 CFR § 416.410). Prior FY2024 rate was $943/month. ' +
+      'This axiom encodes the FY2025 literal in integer cents (96700) so the Z3 solver can ' +
+      'formally verify that countableMonthlyIncomeCents satisfies the FY2025 FBR ceiling. ' +
+      'Composes with fr_fed_ssi_countable_income (symbolic) and fr_fed_ssi_earned_income_exclusion.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= countableMonthlyIncomeCents 96700))',
+    statutoryCitation:
+      '20 CFR § 416.410; SSA COLA Notice, 89 FR 88130 (Nov 7, 2024)',
+  },
+  {
+    id: 'fr_fed_ssi_couple_fbr_fy2025',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName: 'SSI Couple Federal Benefit Rate — FY2025 Literal ($1,450/month)',
+    description:
+      'SSI Federal Benefit Rate (FBR) for couples: $1,450/month effective January 2025 ' +
+      'per SSA 2.5% COLA announcement (20 CFR § 416.414). Prior FY2024 rate was $1,415/month. ' +
+      'This axiom encodes the FY2025 literal in integer cents (145000) so the Z3 solver can ' +
+      'formally verify that countableMonthlyIncomeCouple satisfies the FY2025 FBR ceiling. ' +
+      'Applies when isCouple=true. Composes with fr_fed_ssi_countable_income (symbolic).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= countableMonthlyIncomeCouple 145000))',
+    statutoryCitation:
+      '20 CFR § 416.414; SSA COLA Notice, 89 FR 88130 (Nov 7, 2024)',
+  },
+  {
+    id: 'fr_fed_ssi_asset_limit',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName: 'SSI Resource Test — $2,000/$3,000 Limit',
+    description:
+      'Countable resources must not exceed $2,000 for an individual or $3,000 for a couple. ' +
+      'Excludes: primary home, one vehicle, burial fund up to $1,500, and household goods. ' +
+      '20 CFR 416.1201–416.1266 governs resource counting. ABLE accounts excluded per ' +
+      '26 U.S.C. § 529A (ABLE Act of 2014).',
+    eligibilityDomain: 'assets',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= countableResources 200000))',
+    statutoryCitation: '20 CFR 416.1201; 42 U.S.C. § 1382b',
+  },
+
+  {
+    id: 'fr_fed_ssi_earned_income_exclusion',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName: 'SSI Earned Income Half-Exclusion — Countable Income Derivation',
+    description:
+      'Supplemental Security Income: the earned income half-exclusion reduces countable earned ' +
+      'income by one-half of earned income after the first $65 is subtracted. The simplified ' +
+      'formal constraint encodes the dominant halving term as integer division: ' +
+      'countableEarnedIncome = floor(earnedIncome / 2). This axiom composes with ' +
+      'fr_fed_ssi_countable_income, which tests countableMonthlyIncome < federalBenefitRate. ' +
+      'All values in integer cents (ADR-006). 20 CFR 416.1112 governs earned income exclusions; ' +
+      '42 U.S.C. § 1382a(b)(4) is the statutory half-exclusion authority.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= countableEarnedIncome (div earnedIncome 2)))',
+    statutoryCitation: '20 CFR 416.1112; 42 U.S.C. § 1382a(b)(4)',
+  },
+
+  // ── SSI Resource / Asset Eligible Limit (coverage-harness gap: ssi_asset_eligible) ─
+  // Distinct from fr_fed_ssi_asset_limit (which uses countableResources in dollars);
+  // this axiom uses the resourceCents encoding (ADR-006) and the rule name carries
+  // "asset eligible" tokens required by the Direction A matching algorithm.
+  {
+    id: 'fr_us_ssi_resource_asset_eligible_limit',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName: 'SSI Resource Asset Eligible Limit Test (20 CFR § 416.1205)',
+    description:
+      'Federal SSI resource/asset limit test: countable resources must not exceed $2,000 for ' +
+      'an individual or $3,000 for a couple (20 CFR § 416.1205). Excluded resources include the ' +
+      'home used as the principal residence, one automobile, and household goods up to defined ' +
+      'limits (20 CFR § 416.1210–416.1230). ABLE accounts excluded per 26 U.S.C. § 529A. ' +
+      'Integer cents encoding per ADR-006: resourceCents ≤ 200000 (individual) or ≤ 300000 ' +
+      '(couple). The resourceEligible predicate is pre-computed by the Hybrid Gateway.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= resourceCents 200000))',
+    statutoryCitation: '20 CFR § 416.1205; 42 U.S.C. § 1382b',
+  },
+
+  // ── SSI Disability Criterion (coverage-harness gap: ssi_disabled) ──────────
+  // The Z3 boolean predicate disabilityDeterminationMet is set by the Hybrid
+  // Gateway after consulting the SSA five-step sequential evaluation result.
+  {
+    id: 'fr_us_ssi_disability_disabled_criterion',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName:
+      'SSI Disability Disabled Determination Criterion (20 CFR § 416.906)',
+    description:
+      'Federal SSI disability criterion: an individual is disabled if they have a medically ' +
+      'determinable physical or mental impairment that results in the inability to do any ' +
+      'substantial gainful activity (SGA) and the impairment has lasted or is expected to last ' +
+      'for a continuous period of at least 12 months or is expected to result in death ' +
+      '(20 CFR § 416.906; 42 U.S.C. § 1382c(a)(3)(A)). SSA applies the five-step sequential ' +
+      'evaluation (20 CFR § 416.920). The boolean predicate disabilityDeterminationMet is ' +
+      'pre-computed by the Hybrid Gateway from the SSA determination record.',
+    eligibilityDomain: 'disability',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= disabilityDeterminationMet true))',
+    statutoryCitation:
+      '20 CFR § 416.906; 42 U.S.C. § 1382c(a)(3)(A); 20 CFR § 416.920',
+  },
+
+  // ── SSI Statutory Blindness Criterion (coverage-harness gap: ssi_blind) ───
+  {
+    id: 'fr_us_ssi_statutory_blind_eligibility',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName: 'SSI Statutory Blind Eligibility (20 CFR § 416.981)',
+    description:
+      'Federal SSI statutory blindness criterion: an individual is blind if they have central ' +
+      'visual acuity of 20/200 or less in the better eye with the use of a correcting lens, or ' +
+      'a visual field limitation such that the widest diameter of the visual field subtends an ' +
+      'angle of no greater than 20 degrees (20 CFR § 416.981; 42 U.S.C. § 1382c(a)(2)). ' +
+      'Statutory blindness is a categorical basis for SSI eligibility independent of the SGA ' +
+      'work disability test. The boolean predicate statutoryBlindnessMet is pre-computed by the ' +
+      'Hybrid Gateway from ophthalmological records or SSA determination.',
+    eligibilityDomain: 'disability',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= statutoryBlindnessMet true))',
+    statutoryCitation: '20 CFR § 416.981; 42 U.S.C. § 1382c(a)(2)',
+  },
+
+  // ── SSI Age / Aged Eligibility Gate (coverage-harness gap: ssi_aged) ──────
+  {
+    id: 'fr_us_ssi_age_aged_eligibility_gate',
+    jurisdictionCode: 'us',
+    programCode: 'SSI',
+    ruleName: 'SSI Age Aged Eligibility Gate (42 U.S.C. § 1382c(a)(1))',
+    description:
+      'Federal SSI age-based categorical eligibility: an individual aged 65 or older is ' +
+      'categorically eligible for SSI on the aged basis without requiring a disability or ' +
+      'blindness determination (42 U.S.C. § 1382c(a)(1); 20 CFR § 416.202(a)). The individual ' +
+      'must still satisfy the resource and income tests. Age is verified via SSA records or ' +
+      'birth certificate. The integer predicate ageYears ≥ 65 is enforced in the Z3 assertion.',
+    eligibilityDomain: 'age',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (>= ageYears 65))',
+    statutoryCitation: '42 U.S.C. § 1382c(a)(1); 20 CFR § 416.202(a)',
+  },
+
+  // ── TAX_EITC (verifyTaxCredit programCode) ────────────────────────────────
+  {
+    id: 'fr_tax_eitc_investment_income_cap',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_EITC',
+    ruleName: 'EITC Investment Income Cap (IRC § 32(i))',
+    description:
+      'Earned Income Tax Credit: a filer is not eligible if investment income exceeds ' +
+      '$11,950 for tax year 2025 (Rev. Proc. 2024-40, § 3.12). Investment income includes ' +
+      'taxable interest, dividends, capital gains, and passive income. ' +
+      'Threshold is in integer cents (1,195,000). ' +
+      'Variable: investmentIncome (cents integer, lowercased from InvestmentIncome predicate).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= investmentIncome 1195000))',
+    statutoryCitation: 'IRC § 32(i); Rev. Proc. 2024-40, § 3.12',
+  },
+  {
+    id: 'fr_tax_eitc_positive_earned_income',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_EITC',
+    ruleName: 'EITC Positive Earned Income Requirement (IRC § 32(a)(1))',
+    description:
+      'Earned Income Tax Credit: the filer must have at least $1 of earned income. ' +
+      'Earned income includes wages, salaries, tips, and net self-employment income. ' +
+      'Investment income alone does not qualify. ' +
+      'Threshold is in integer cents (1 cent = minimum). ' +
+      'Variable: earnedIncome (cents integer, lowercased from EarnedIncome predicate).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (> earnedIncome 0))',
+    statutoryCitation: 'IRC § 32(a)(1); Rev. Proc. 2024-40, § 3.12',
+  },
+  {
+    id: 'fr_tax_eitc_agi_ceiling',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_EITC',
+    ruleName:
+      'EITC AGI Income Ceiling (IRC § 32(b)(2)(A)) — 3+ Children Single Filer',
+    description:
+      'Earned Income Tax Credit: adjusted gross income must not exceed the program limit ' +
+      "for the filer's situation. The highest single-filer ceiling for TY2025 is $59,899 " +
+      '(3 or more qualifying children, single/head of household). MFJ limits are ~$7,490 higher. ' +
+      'This rule encodes the widest federal ceiling; state-specific rules and filing-status ' +
+      'sub-limits are applied in the calculator layer. ' +
+      'Threshold is in integer cents (5,989,900). ' +
+      'Variable: adjustedGrossIncome (cents integer, lowercased from AdjustedGrossIncome predicate).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= adjustedGrossIncome 5989900))',
+    statutoryCitation: 'IRC § 32(b)(2)(A); Rev. Proc. 2024-40, § 3.12',
+  },
+  {
+    id: 'fr_tax_eitc_max_credit_3plus_children',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_EITC',
+    ruleName:
+      'EITC Maximum Credit — 3 or More Qualifying Children (IRC § 32(b)(1); Rev. Proc. 2024-61 § 3.10)',
+    description:
+      'Earned Income Tax Credit: the maximum credit for filers with 3 or more qualifying ' +
+      'children for TY2025 is $8,050 (IRS Rev. Proc. 2024-61 § 3.10). ' +
+      'This axiom caps the computed EITC benefit at 805,000 cents (integer cents per ADR-006). ' +
+      'The cap applies regardless of filing status for the 3+ children tier. ' +
+      'Authoritative source: IRS Rev. Proc. 2024-61 § 3.10 (supersedes Rev. Proc. 2023-34). ' +
+      'Variable: computedEitcCents (cents integer — the engine-calculated EITC before this cap; ' +
+      'lowercased from ComputedEitcCents predicate).',
+    eligibilityDomain: 'benefit_amount',
+    ruleType: 'benefit_cap',
+    z3Logic: '(assert (<= computedEitcCents 805000))',
+    statutoryCitation: 'IRC § 32(b)(1); Rev. Proc. 2024-61 § 3.10',
+  },
+
+  // ── TAX_CTC (verifyTaxCredit programCode) ────────────────────────────────
+  {
+    id: 'fr_tax_ctc_qualifying_child_count',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_CTC',
+    ruleName: 'CTC Qualifying Child Count (IRC § 24(c))',
+    description:
+      'Child Tax Credit: the filer must have at least one qualifying child under age 17 ' +
+      'at the end of the tax year who is a U.S. citizen, national, or resident and is ' +
+      'claimed as a dependent. Credit amount is $2,000 per qualifying child (TY2025), ' +
+      'up to $1,700 refundable as Additional CTC. ' +
+      'Variable: numberOfQualifyingChildren (lowercased from NumberOfQualifyingChildren predicate).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (> numberOfQualifyingChildren 0))',
+    statutoryCitation: 'IRC § 24(c); Rev. Proc. 2024-40, § 3.08',
+  },
+  {
+    id: 'fr_tax_ctc_agi_phase_out_ceiling',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_CTC',
+    ruleName: 'CTC AGI Phase-Out Ceiling (IRC § 24(b)(1)) — MFJ $400,000',
+    description:
+      'Child Tax Credit: the credit phases out by $50 for each $1,000 of AGI above ' +
+      '$200,000 (single) or $400,000 (married filing jointly). At the MFJ ceiling of ' +
+      '$400,000 the credit is fully phased out. This rule encodes the widest federal ' +
+      'ceiling (MFJ); per-filing-status sub-limits are applied in the calculator layer. ' +
+      'Threshold is in integer cents (40,000,000). ' +
+      'Variable: adjustedGrossIncome (cents integer, lowercased from AdjustedGrossIncome predicate).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= adjustedGrossIncome 40000000))',
+    statutoryCitation: 'IRC § 24(b)(1); Rev. Proc. 2024-40, § 3.08',
+  },
+
+  // ── TAX_AOC (verifyTaxCredit programCode) ────────────────────────────────
+  {
+    id: 'fr_tax_aoc_magi_ceiling',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_AOC',
+    ruleName:
+      'American Opportunity Credit MAGI Ceiling (IRC § 25A(d)(2)) — MFJ $180,000',
+    description:
+      'American Opportunity Credit: the credit phases out for single filers with MAGI ' +
+      'above $80,000 and fully phases out at $90,000. For married filing jointly the ' +
+      'phase-out range is $160,000–$180,000. This rule encodes the MFJ complete phase-out ' +
+      'ceiling; per-filing-status limits apply in the calculator layer. ' +
+      'Credit: up to $2,500/year for the first 4 years of post-secondary education. ' +
+      'Threshold is in integer cents (18,000,000). ' +
+      'Variable: adjustedGrossIncome (cents integer, lowercased from AdjustedGrossIncome predicate).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= adjustedGrossIncome 18000000))',
+    statutoryCitation: 'IRC § 25A(d)(2); Rev. Proc. 2024-40',
+  },
+  {
+    id: 'fr_tax_aoc_education_expenses',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_AOC',
+    ruleName:
+      'American Opportunity Credit Qualified Education Expenses > 0 (IRC § 25A(b)(1))',
+    description:
+      'American Opportunity Credit: the filer must have paid at least $1 in qualified ' +
+      'higher education expenses during the tax year (tuition and required enrollment fees ' +
+      'at an eligible educational institution; room, board, insurance, and personal expenses ' +
+      'excluded per IRC § 25A(g)(2)). ' +
+      'Variable: qualifiedEducationExpenses (cents integer, lowercased from ' +
+      'QualifiedEducationExpenses predicate asserted by createTaxAssertions).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (> qualifiedEducationExpenses 0))',
+    statutoryCitation: 'IRC § 25A(b)(1)',
+  },
+
+  // ── TAX_LLC (verifyTaxCredit programCode) ────────────────────────────────
+  {
+    id: 'fr_tax_llc_magi_ceiling',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_LLC',
+    ruleName:
+      'Lifetime Learning Credit MAGI Ceiling (IRC § 25A(d)(2)) — MFJ $180,000',
+    description:
+      'Lifetime Learning Credit: the credit phases out for single filers with MAGI above ' +
+      '$80,000 and is fully phased out at $90,000. For married filing jointly the phase-out ' +
+      'range is $160,000–$180,000. This rule encodes the MFJ complete phase-out ceiling. ' +
+      'Credit: 20% of up to $10,000 in qualified expenses (max $2,000/return, no year limit). ' +
+      'Threshold is in integer cents (18,000,000). ' +
+      'Variable: adjustedGrossIncome (cents integer, lowercased from AdjustedGrossIncome predicate).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= adjustedGrossIncome 18000000))',
+    statutoryCitation: 'IRC § 25A(d)(2); Rev. Proc. 2024-40',
+  },
+  {
+    id: 'fr_tax_llc_education_expenses',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_LLC',
+    ruleName:
+      'Lifetime Learning Credit Qualified Education Expenses > 0 (IRC § 25A(c)(1))',
+    description:
+      'Lifetime Learning Credit: the filer must have paid at least $1 in qualified tuition ' +
+      'and related expenses at an eligible educational institution during the tax year. ' +
+      'Unlike the AOC, the LLC applies to any year of post-secondary education and to ' +
+      'courses taken to acquire or improve job skills (IRC § 25A(c)(1)). ' +
+      'Variable: qualifiedEducationExpenses (cents integer, lowercased from ' +
+      'QualifiedEducationExpenses predicate asserted by createTaxAssertions).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (> qualifiedEducationExpenses 0))',
+    statutoryCitation: 'IRC § 25A(c)(1)',
+  },
+
+  // ── TAX_SAVERS_CREDIT (verifyTaxCredit programCode) ──────────────────────
+  {
+    id: 'fr_tax_savers_credit_agi_ceiling',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_SAVERS_CREDIT',
+    ruleName:
+      'Retirement Savings Contributions Credit AGI Ceiling (IRC § 25B(b)(1)) — MFJ $79,000',
+    description:
+      "Saver's Credit (Retirement Savings Contributions Credit): AGI must not exceed " +
+      '$39,500 for single filers, $59,250 for heads of household, or $79,000 for ' +
+      'married filing jointly (TY2025, Rev. Proc. 2024-40, § 3.13). The credit rate ' +
+      '(10%, 20%, or 50%) depends on filing status and AGI tier. ' +
+      'This rule encodes the MFJ ceiling (widest federal limit) in integer cents (7,900,000). ' +
+      'Variable: adjustedGrossIncome (cents integer, lowercased from AdjustedGrossIncome predicate).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= adjustedGrossIncome 7900000))',
+    statutoryCitation: 'IRC § 25B(b)(1); Rev. Proc. 2024-40, § 3.13',
+  },
+  {
+    id: 'fr_tax_savers_credit_filer_age',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_SAVERS_CREDIT',
+    ruleName:
+      'Retirement Savings Contributions Credit Filer Age ≥ 18 (IRC § 25B(c))',
+    description:
+      "Saver's Credit: the filer must be at least 18 years old at the close of the taxable " +
+      'year. Full-time students and individuals who can be claimed as a dependent on another ' +
+      'return are also excluded (IRC § 25B(c)(2)) — those checks are enforced in the ' +
+      'calculator layer. ' +
+      'Variable: filerAge (integer years, lowercased from FilerAge predicate asserted by ' +
+      'createTaxAssertions).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (>= filerAge 18))',
+    statutoryCitation: 'IRC § 25B(c)',
+  },
+
+  // ── TAX_DEPENDENT_CARE (verifyTaxCredit programCode) ─────────────────────
+  {
+    id: 'fr_tax_dependent_care_expense_cap',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_DEPENDENT_CARE',
+    ruleName:
+      'Child and Dependent Care Credit Expense Cap — Two-or-More Qualifying Individuals (IRC § 21(c))',
+    description:
+      'Child and Dependent Care Credit: qualifying employment-related expenses are capped ' +
+      'at $6,000 (600,000 cents) for two or more qualifying individuals under IRC § 21(c)(2). ' +
+      'This rule encodes the statutory ceiling in integer cents; the lower $3,000 cap for one ' +
+      'qualifying individual is enforced in the calculator layer. ' +
+      'Variable: qualifiedDependentCareExpenses (cents integer, lowercased from ' +
+      'QualifiedDependentCareExpenses predicate asserted by createTaxAssertions).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= qualifiedDependentCareExpenses 600000))',
+    statutoryCitation: 'IRC § 21(c); Rev. Proc. 2024-40',
+  },
+  {
+    id: 'fr_tax_dependent_care_earned_income',
+    jurisdictionCode: 'us',
+    programCode: 'TAX_DEPENDENT_CARE',
+    ruleName:
+      'Child and Dependent Care Credit Positive Earned Income (IRC § 21(d)(1))',
+    description:
+      'Child and Dependent Care Credit: the filer must have earned income during the ' +
+      'tax year. For married filers, both spouses must have earned income unless one is ' +
+      'a full-time student or incapable of self-care (IRC § 21(d)(2)). ' +
+      'Threshold: at least 1 cent of earned income. ' +
+      'Variable: earnedIncome (cents integer, lowercased from EarnedIncome predicate).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (> earnedIncome 0))',
+    statutoryCitation: 'IRC § 21(d)(1)',
+  },
+
+  // ── SEBT (SUN Bucks) ──────────────────────────────────────────────────────
+  // The source payload carries benefit-structure metadata consumed by the
+  // cross-enrollment runtime only when present in an approved RAC projection.
+  // This source definition does not publish those values.
+  {
+    id: 'fr_fed_sebt_income_185',
+    jurisdictionCode: 'us',
+    programCode: 'SEBT',
+    ruleName: 'Summer EBT (SUN Bucks) Income Test — 185% FPL',
+    description:
+      'Summer Electronic Benefits Transfer: household gross income must not exceed 185% FPL ' +
+      'OR household participates in SNAP, Medicaid, or TANF (categorical eligibility). ' +
+      'Benefit: $40/child per summer month (June–August). Eligibility includes school-age ' +
+      'children ages 6–18 enrolled in NSLP-participating schools. ' +
+      'Pub. L. 117-328 § 502(c) (Consolidated Appropriations Act, 2023) made SEBT permanent; 42 U.S.C. § 1762.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation:
+      '42 U.S.C. § 1762; Pub. L. 117-328 § 502(c); 7 CFR 246.7(d)(1)',
+  },
+  {
+    id: 'fr_fed_sebt_categorical',
+    jurisdictionCode: 'us',
+    programCode: 'SEBT',
+    ruleName: 'Summer EBT Categorical Eligibility — NSLP/SNAP/TANF Enrollment',
+    description:
+      'Children who are directly certified for NSLP free meals through SNAP or TANF, ' +
+      'or who are approved for free or reduced-price meals under NSLP, are automatically ' +
+      'eligible for Summer EBT without submitting a separate Summer EBT application. ' +
+      'States issue benefits directly to eligible households by matching NSLP enrollment ' +
+      'data against SNAP/TANF records.',
+    eligibilityDomain: 'categorical',
+    ruleType: 'categorical_eligibility',
+    z3Logic:
+      '(assert (or nslpFreeEligible nslpReducedEligible snapEnrolled tanfEnrolled))',
+    statutoryCitation: '42 U.S.C. § 1762(c)(1)(A); Pub. L. 117-328 § 502(c)',
+  },
+  {
+    id: 'fr_fed_sebt_age_6to18',
+    jurisdictionCode: 'us',
+    programCode: 'SEBT',
+    ruleName: 'Summer EBT Age Requirement — School-Age Child (6–18)',
+    description:
+      'Summer EBT (SUN Bucks) covers school-age children ages 6 through 18. ' +
+      'Children must be enrolled or recently enrolled in NSLP-participating schools. ' +
+      'Age is determined as of the first day of the summer benefit period (June 1).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (and (>= childAge 6) (<= childAge 18)))',
+    statutoryCitation:
+      '42 U.S.C. § 1762 (age band is USDA FNS guidance, not a codified statutory age test); Pub. L. 117-328 § 502(c)',
+  },
+
+  // ── NSLP / SBP (School Meals) ─────────────────────────────────────────────
+  // Moved to migration 20260724180001_section8_nslp_formal_rules.sql (ADR-066)
+
+  // ── Lifeline Broadband ────────────────────────────────────────────────────
+  {
+    id: 'fr_fed_lifeline_income_135',
+    jurisdictionCode: 'us',
+    programCode: 'LIFELINE',
+    ruleName: 'Lifeline Income Test — 135% FPL',
+    description:
+      'Lifeline broadband/phone subsidy ($9.25/month): household income must not exceed ' +
+      '135% of the federal poverty level. Adjunct eligibility: households already receiving ' +
+      'SNAP, Medicaid, SSI, Federal Public Housing Assistance, Veterans Pension, or ' +
+      'Survivors Benefit are automatically eligible regardless of income. ' +
+      'ACP (Affordable Connectivity Program) ended June 1, 2024; Lifeline continues.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 annualHouseholdIncome) (* 135 annualFederalPovertyLevel)))',
+    statutoryCitation: '47 CFR 54.409(a)(1); FCC WC Docket No. 11-42',
+  },
+  {
+    id: 'fr_fed_lifeline_adjunct',
+    jurisdictionCode: 'us',
+    programCode: 'LIFELINE',
+    ruleName: 'Lifeline Adjunct Eligibility — Program Enrollment',
+    description:
+      'A household enrolled in SNAP, Medicaid, SSI, Federal Public Housing Assistance (FPHA), ' +
+      'or Veterans Pension is automatically eligible for the Lifeline broadband/phone subsidy ' +
+      'regardless of income. The adjunct path is represented as a boolean disjunction: ' +
+      'if any enrollment flag is true, isEligible must be true. This rule is evaluated ' +
+      'independently of fr_fed_lifeline_income_135 — either rule passing is sufficient.',
+    eligibilityDomain: 'program_enrollment',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (=> (or snapEnrolled medicaidEnrolled ssiEnrolled fphaEnrolled veteransPensionEnrolled) isEligible))',
+    statutoryCitation: '47 CFR 54.409(a)(2)',
+  },
+
+  // ── CDCC ──────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_fed_cdcc_qualifying_expenses',
+    jurisdictionCode: 'us',
+    programCode: 'CDCC',
+    ruleName: 'CDCC Qualifying Expense Cap (IRC § 21)',
+    description:
+      'Child and Dependent Care Credit: qualifying expenses capped at $3,000 for one ' +
+      'qualifying person and $6,000 for two or more. Rate: 35% at AGI ≤ $15,000, ' +
+      'decreasing 1 percentage point per $2,000 above $15,000, with 20% floor for any AGI. ' +
+      'Non-refundable credit; must have earned income. TY2024 (no TCJA change).',
+    eligibilityDomain: 'eligibility',
+    ruleType: 'benefit_calculation',
+    z3Logic: '(assert (<= qualifyingExpenses 600000))',
+    statutoryCitation: 'IRC § 21(c); IRC § 21(a)(2)',
+  },
+
+  // ── AOTC ──────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_fed_aotc_income_phaseout',
+    jurisdictionCode: 'us',
+    programCode: 'AOTC',
+    ruleName: 'AOTC Income Phase-out (IRC § 25A(d))',
+    description:
+      'American Opportunity Tax Credit: credit phases out between $80,000–$90,000 MAGI ' +
+      '(single) or $160,000–$180,000 (MFJ). Eligible for first 4 years of post-secondary ' +
+      'education. Maximum credit $2,500/student (100% × $2k + 25% × $2k). ' +
+      '40% refundable as AOTC refund (up to $1,000/student). TY2024, Rev. Proc. 2024-40.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= annualMAGI 9000000))',
+    statutoryCitation: 'IRC § 25A(b); IRC § 25A(d)(2)',
+  },
+
+  // ── Medicaid Reasonable Compatibility (42 CFR 435.952) ───────────────────
+  // Z3 semantics: the assertion holds when discrepancy ≤ threshold (accept self-attestation).
+  // If incomeDiscrepancyPercent > compatThresholdPercent the solver flags UNSAT, indicating
+  // that the discrepancy is NOT reasonably compatible and an RFI must be issued (not a denial).
+  {
+    id: 'fr_fed_medicaid_reasonable_compat',
+    jurisdictionCode: 'us',
+    programCode: 'MEDICAID',
+    ruleName:
+      'Medicaid MAGI Reasonable Compatibility — 10% Federal Floor (42 CFR 435.952)',
+    description:
+      'When self-attested income and electronically-verified income differ by at most 10%, ' +
+      'the agency MUST accept the self-attested income without requiring further verification ' +
+      'documentation (42 CFR 435.952 "reasonably compatible" standard). This is the federal ' +
+      'floor; states may set a higher (more lenient) threshold via jurisdiction configuration. ' +
+      'When the discrepancy exceeds the threshold the agency must issue a Request for Information ' +
+      '(RFI) eligibility worker task rather than auto-denying — the applicant must have an opportunity ' +
+      'to explain or provide documentation (42 CFR 435.945(a); APA § 554 due-process notice). ' +
+      'Applies only to MAGI Medicaid pathways; non-MAGI (ABD, medically needy) use separate rules.',
+    eligibilityDomain: 'income',
+    ruleType: 'verification_rule',
+    z3Logic: '(assert (<= incomeDiscrepancyPercent compatThresholdPercent))',
+    statutoryCitation: '42 CFR 435.952; 42 CFR 435.945(a)',
+  },
+
+  // ── Document Validation ───────────────────────────────────────────────────
+  // These axioms gate the document verdict engine, enforcing age/expiry
+  // constraints on submitted proof documents. Variables evaluated at run-time:
+  //   documentAgeDays   — calendar days since document issue/statement date
+  //   expiryDate        — numeric epoch (or ordinal) of the doc's expiry date
+  //   verificationDate  — numeric epoch of today's date
+  //   verifiedHours     — total work hours verified for the current month
+
+  {
+    id: 'fr_fed_doc_income_30d',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName: 'SNAP Income Document Recency — 30-Day Window',
+    description:
+      'Income verification documents (pay stubs, SSA award letters, etc.) must be ' +
+      'no more than 30 calendar days old at the time of submission per 7 CFR 273.2(f)(1)(iii). ' +
+      'Older documents are considered stale and require resubmission or eligibility worker override.',
+    eligibilityDomain: 'document_validation',
+    ruleType: 'recency_check',
+    z3Logic: '(assert (<= documentAgeDays 30))',
+    statutoryCitation: '7 CFR 273.2(f)(1)(iii)',
+  },
+
+  {
+    id: 'fr_fed_doc_utility_bill_90d',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName: 'Federal Utility Bill Recency — 90-Day Window (Federal Fallback)',
+    description:
+      'Utility bills submitted for shelter expense deduction or residence verification ' +
+      'must be no more than 90 calendar days old (federal fallback where no state-specific ' +
+      'window applies). States may impose stricter windows. See fr_md_doc_utility_bill_30d ' +
+      'and fr_pa_doc_utility_bill_60d for state overrides.',
+    eligibilityDomain: 'document_validation',
+    ruleType: 'recency_check',
+    z3Logic: '(assert (<= documentAgeDays 90))',
+    statutoryCitation: '7 CFR 273.9(d)(6)(ii)',
+  },
+
+  {
+    id: 'fr_pa_doc_utility_bill_60d',
+    jurisdictionCode: 'pa',
+    programCode: 'LIHEAP',
+    ruleName: 'PA/PHL LIHEAP Utility Bill Recency — 60-Day Window',
+    description:
+      'Pennsylvania and Philadelphia LIHEAP program requires utility bills to be no ' +
+      'more than 60 calendar days old at time of application. This stricter window ' +
+      'overrides the 90-day federal fallback (fr_fed_doc_utility_bill_90d) for PA/PHL jurisdictions.',
+    eligibilityDomain: 'document_validation',
+    ruleType: 'recency_check',
+    z3Logic: '(assert (<= documentAgeDays 60))',
+    statutoryCitation: '55 Pa. Code § 601.31; PA DHS LIHEAP Manual',
+  },
+
+  {
+    id: 'fr_md_doc_utility_bill_30d',
+    jurisdictionCode: 'md',
+    programCode: 'MD_LIHEAP',
+    ruleName: 'MD OHEP Utility Bill Recency — 30-Day Window',
+    description:
+      'Maryland Office of Home Energy Programs (OHEP) requires utility bills to be ' +
+      'no more than 30 calendar days old at time of application per COMAR 07.01.10. ' +
+      'This is the strictest state window and overrides both the PA (60d) and federal ' +
+      'fallback (90d) windows for MD OHEP applicants.',
+    eligibilityDomain: 'document_validation',
+    ruleType: 'recency_check',
+    z3Logic: '(assert (<= documentAgeDays 30))',
+    statutoryCitation: 'COMAR 07.01.10',
+  },
+
+  {
+    id: 'fr_fed_doc_id_not_expired',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName: 'Identity Document Expiry Check — Not Expired at Verification',
+    description:
+      'Photo identity documents (driver license, state ID, passport) must not be ' +
+      'expired at the time of identity verification. The verification date must be ' +
+      'on or before the document expiry date. Applies to all programs requiring ' +
+      'identity proof per 7 CFR 273.2(f)(1)(i) and 42 CFR 435.952.',
+    eligibilityDomain: 'document_validation',
+    ruleType: 'expiry_check',
+    z3Logic: '(assert (<= verificationDate expiryDate))',
+    statutoryCitation: '7 CFR 273.2(f)(1)(i); 42 CFR 435.952',
+  },
+
+  {
+    id: 'fr_fed_doc_abawd_work_verification',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    ruleName:
+      'ABAWD Monthly Work Hours Verification — 80 Hours/Month (H.R. 1, 7 CFR 273.24)',
+    description:
+      `ABAWD work verification documents must confirm at least 80 hours of qualifying ` +
+      `work, workfare, or E&T participation in the benefit month. Applies to ABAWDs ` +
+      `aged 18–${ABAWD_MAX_AGE} per H.R. 1 (P.L. 119-21 § 10102, eff. July 4, 2025). ` +
+      `Combined work/workfare/E&T hours are summed per 7 CFR 273.24(a)(1) and OBBBA § 3101. ` +
+      `Documents that verify fewer than 80 hours fail this check and require eligibility worker review.`,
+    eligibilityDomain: 'document_validation',
+    ruleType: 'work_verification',
+    z3Logic: '(assert (>= verifiedHours 80))',
+    statutoryCitation: '7 CFR 273.24(a)(1); P.L. 119-21 § 2001 (OBBBA § 3101)',
+  },
+
+  // ── CHIP ──────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_fed_chip_income_200',
+    jurisdictionCode: 'us',
+    programCode: 'CHIP',
+    ruleName:
+      "CHIP Income Test — 200% FPL (Federal Floor for Children's Coverage)",
+    description:
+      "Children's Health Insurance Program: children under age 19 in households with " +
+      'income above Medicaid levels (138% FPL) but not exceeding 200% FPL are eligible ' +
+      'for CHIP coverage (federal floor; states may extend to 300%+ FPL). ' +
+      '42 CFR § 457.310 sets income standards; states must cover to at least 200% FPL. ' +
+      'Income test uses MAGI methodology consistent with ACA.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: '42 CFR 457.310; 42 U.S.C. § 1397bb(b)(1)(B)',
+  },
+
+  // ── WIC CHIP Adjunct — State Overrides (Task #3784, extended Task #3822) ─
+  // MD, PA, DC, and NM extend WIC adjunct eligibility to CHIP-enrolled
+  // households via their approved WIC State Plans.  These rules are the formal
+  // Z3 anchors for the state-specific chipEnrolled adjunct path.  DC Healthy
+  // Families and NM Centennial Care (Title XIX Medicaid via 1115 waiver) are
+  // the respective CHIP/CHIP-equivalent programs.  For DC and NM, the
+  // due_process_trace cites 42 U.S.C. § 1397aa (CHIP enabling statute) and
+  // the applicable state authority.  Seed-owned definitions live in
+  // engine/policy/governedRules/wicRules.ts (WIC_CHIP_ADJUNCT_RULE_{MD,PA,DC,NM,VA}).
+  // engine/z3/wicRules.ts re-exports them for test backward compatibility only.
+  //
+  // States that do NOT adopt CHIP adjunct (IN, MI, UT): chipEnrolled is set
+  // to false by those state adapters; the federal disjunction
+  // (snapEnrolled | tanfEnrolled | medicaidEnrolled | chipEnrolled) evaluates
+  // correctly without a separate exclusion rule.
+  WIC_CHIP_ADJUNCT_RULE_MD,
+  WIC_CHIP_ADJUNCT_RULE_PA,
+  WIC_CHIP_ADJUNCT_RULE_DC,
+  WIC_CHIP_ADJUNCT_RULE_NM,
+  WIC_CHIP_ADJUNCT_RULE_VA,
+
+  // ── IEVS Income Discrepancy Threshold — FR_IEVS_DISCREPANCY_THRESHOLD ─────
+  // Federal cross-match requirement per 42 U.S.C. § 1320b-7: states must
+  // cross-match SNAP/TANF/Medicaid/OHEP income data against SSA wages,
+  // IRS unearned income, UC benefits, state wage records, and new-hire
+  // registry. Adverse action is required when BOTH conditions are met:
+  //   (a) the discrepancy percentage exceeds threshold_pct, AND
+  //   (b) the absolute discrepancy exceeds the $100/month materiality floor
+  //       (10_000 cents per ADR-006 integer-cents representation).
+  //
+  // Integer-only arithmetic (ADR-006): discrepancy_pct is encoded as
+  // (discrepancy_cents × 10000) / ievs_income_cents — e.g., 1000 = 10.00%.
+  // This encoding is consistent with ievsCrossMatch.adapter.ts and avoids
+  // any floating-point imprecision in the Z3 SMT solver.
+  //
+  // This axiom is a federal floor (stateCode: 'US'). States may configure
+  // a more conservative threshold_pct via jurisdiction-specific policy
+  // variables. It applies to any programCode in the IEVS mandate scope:
+  // SNAP (primary), TANF, MEDICAID, and OHEP.
+  {
+    id: 'fr_fed_ievs_discrepancy_threshold',
+    jurisdictionCode: 'US',
+    programCode: 'SNAP',
+    ruleName:
+      'IEVS Income Discrepancy Threshold — FR_IEVS_DISCREPANCY_THRESHOLD',
+    description:
+      'Federal IEVS cross-match discrepancy threshold per 42 U.S.C. § 1320b-7 and 7 CFR 272.8. ' +
+      'Adverse action is required when the IEVS-verified income discrepancy exceeds the ' +
+      'jurisdiction-configurable threshold (default 10.00%, encoded as 1000 per ADR-006) AND ' +
+      'exceeds the $100/month absolute materiality floor (10_000 cents, 7 CFR 273.12(c)(1)). ' +
+      'Cross-match sources: SSA wages, IRS unearned income, UC benefits, state wage records, ' +
+      'and new hire registry (42 U.S.C. § 1320b-7(a)(1)–(4)). ' +
+      'Applies federally to SNAP, TANF, Medicaid, and OHEP across all jurisdictions. ' +
+      'Due process: adverse action triggers 10-day advance notice (7 CFR 273.12(c)(3)) ' +
+      'and fair hearing rights (7 CFR 273.15; Goldberg v. Kelly, 397 U.S. 254). ' +
+      'Implementation: ievsCrossMatch.adapter.ts, routes: /api/ievs/cross-match.',
+    eligibilityDomain: 'income',
+    ruleType: 'cross_match_threshold',
+    z3Logic:
+      '(assert (and (> discrepancyPct 1000) (> discrepancyCents 10000)))',
+    statutoryCitation:
+      '42 U.S.C. § 1320b-7; 7 CFR 272.8; 7 CFR 273.12(c)(1); 42 CFR 435.940; 45 CFR 205.56',
+  },
+];

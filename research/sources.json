@@ -176,22 +176,6 @@
     "evidencePath": "research/sources/github-solutions-2026-11-10.md"
   },
   {
-    "key": "github-policyengine-snap-qc-sim",
-    "title": "PolicyEngine SNAP QC sample-uncertainty simulator",
-    "url": "https://github.com/PolicyEngine/snap-qc-sim/tree/718fac92da2508ed6e04405fbd4d52d7172adeb1",
-    "publishedDate": "Main revision 2026-10-30; checked 2026-11-10; Apache-2.0",
-    "tier": 2,
-    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
-  },
-  {
-    "key": "github-policyengine-snap-targets",
-    "title": "PolicyEngine SNAP error-rate target calculator",
-    "url": "https://github.com/PolicyEngine/snap-error-rate-targets/tree/968abc8f3f0095ac33fdc9e610881a99a29fe2c5",
-    "publishedDate": "Main revision 2026-11-07; checked 2026-11-10; MIT",
-    "tier": 2,
-    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
-  },
-  {
     "key": "github-samplics-svy",
     "title": "Samplics svy complex-survey analysis library",
     "url": "https://github.com/samplics-org/svy/tree/6df9543f963f20406c51f1e164544de637469b5a",

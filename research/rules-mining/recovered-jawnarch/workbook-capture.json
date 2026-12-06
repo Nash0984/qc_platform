@@ -395,10 +395,10 @@
       "inspection": "extracted_not_semantically_reviewed"
     },
     {
-      "name": "policyengine-us-candidate-corpus.xlsx",
+      "name": "outside-library-candidate-corpus.xlsx",
       "sha256": "764c080253fb12e857300e5c59d8c1315ea65d1716fe184722fbf1d5142ee909",
-      "rawLocator": "generated-artifacts/source-census/jawnarch-prior-inventory/policyengine-us-candidate-corpus.xlsx",
-      "completeGridLocator": "generated-artifacts/source-census/workbook-grids/policyengine-us-candidate-corpus.xlsx.jsonl",
+      "rawLocator": "generated-artifacts/source-census/jawnarch-prior-inventory/outside-library-candidate-corpus.xlsx",
+      "completeGridLocator": "generated-artifacts/source-census/workbook-grids/outside-library-candidate-corpus.xlsx.jsonl",
       "gridSha256": "ac6d385356001714cb837be8d140db9da36f2d145bb9f46de6bdf5ce0b83018a",
       "sheets": [
         {
@@ -528,10 +528,10 @@
       "inspection": "extracted_not_semantically_reviewed"
     },
     {
-      "name": "policyengine-us-policy-tests.xlsx",
+      "name": "outside-library-policy-tests.xlsx",
       "sha256": "534c0cb4e75db8ed475d895bad3b8cfc50808ba5e6b865468eb35943ad35f12a",
-      "rawLocator": "generated-artifacts/source-census/jawnarch-prior-inventory/policyengine-us-policy-tests.xlsx",
-      "completeGridLocator": "generated-artifacts/source-census/workbook-grids/policyengine-us-policy-tests.xlsx.jsonl",
+      "rawLocator": "generated-artifacts/source-census/jawnarch-prior-inventory/outside-library-policy-tests.xlsx",
+      "completeGridLocator": "generated-artifacts/source-census/workbook-grids/outside-library-policy-tests.xlsx.jsonl",
       "gridSha256": "27f7f58e8a43d4bb8f06180d32d99fa4638ab35e8f675646a128d944f7ecd059",
       "sheets": [
         {

@@ -62,8 +62,6 @@ jawnarch,research/sources/codeforamerica-vita-min.md,a9a8b60fc,2026-08-21,live,,
 jawnarch,research/sources/cfa-file-your-state-taxes.md,a9a8b60fc,2026-08-21,live,,live,Code for America,news,FileYourStateTaxes,6871,,
 jawnarch,research/sources/cfa-get-your-refund-2026.md,a9a8b60fc,2026-08-21,live,,live,Code for America,news,GetYourRefund 2026,6457,,
 jawnarch,research/sources/economic-security-project-future-of-tax-filing.md,a9a8b60fc,2026-08-21,live,,live,Economic Security Project,report,,2397,,
-jawnarch,research/sources/policyengine-us.md,a9a8b60fc,2026-08-21,live,,live,PolicyEngine (GitHub),repo evidence,,2661,,
-jawnarch,research/sources/formal-law/policyengine-us-primary-webfetch.md,f1f3e32c8,2026-09-01,live,,live,PolicyEngine (GitHub),page copy,,27028,,
 jawnarch,research/open-source-tax-filing-research.md,a9a8b60fc,2026-08-21,live,,live,owner research,research,,,,"copy at attached_assets/open-source-tax-filing-research_1790246943328.md"
 jawnarch,research/agent-reports/tax-vita-product-map-20260831.md,c3452019e,2026-08-31,5bbc0b4f0,2026-09-03,live,JAWN agent,product map,2026-08-31,,,
 jawnarch,attached_assets/JAWN_VITA_EFile_Live_Defect_2026-09-13-1_1789428140771.md,1a897bb4e,2026-09-14,18666b263,2026-09-20,check,JAWN audit,defect report,2026-09-13,,,"VEF-001 MFJ taxed as single; fixed in DIY tax-rules-engine.ts:621-656"
@@ -84,7 +82,7 @@ jawnmono1,docs/compliance/MEF_CREDENTIAL_ROTATION.md,fc723a85b,2026-05-08,,2026-
 jawnmono1+jawnarch,docs/testing/IRS_CONSENT_TESTS.md,mono 3c86c40bc,2026-05-24,,2026-06-08,mono live,JAWN,test doc,,,,
 jawnmono1,docs/api/PUBLIC_TAX_API.md,80c152a6f,2026-01-28,,2026-03-12,deleted,JAWN,API doc,,,,
 jawnmono1,docs/api/TAX_CROSS_ENROLLMENT_API.md,80c152a6f,2026-01-28,,2026-03-12,deleted,JAWN,API doc,,,,
-jawnmono1,docs/audit/TAXSIM_INTEGRATION.md (and docs/archive/historical-2026 copy),7b2f8c489,2026-02-28,,2026-05-07,deleted,JAWN,architecture,2026-02-28,,,policyengine-taxsim / NBER TAXSIM-35
+jawnmono1,docs/audit/TAXSIM_INTEGRATION.md (and docs/archive/historical-2026 copy),7b2f8c489,2026-02-28,,2026-05-07,deleted,JAWN,architecture,2026-02-28,,,NBER TAXSIM-35
 jawnmono1,docs/CFA_IRS_ECOSYSTEM_ANALYSIS.md (and research copies),6c3abff21,2026-02-20,,2026-02-21,deleted,JAWN,research,,,,
 jawnmono1,docs/references/architecture/VitaMin_README_Reference.md,82e9d5cf9,2026-02-09,,2026-02-12,deleted,Code for America (copy),README copy,,,,
 jawnmono1+jawnarch,docs/research/deliverables/MASTER-04-tax-filing-market.md,mono aa89e353a,2026-06-02,,2026-06-05,archived copy in arch docs/archive,JAWN,market research,,,,

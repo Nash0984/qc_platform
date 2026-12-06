@@ -35,7 +35,6 @@ jawnmono1,server/ 2026-01-31,d94b337c2,server/routes/ontology.ts,11,eligibility 
 jawnmono1,server/ 2026-01-31,d94b337c2,server/routes/perAuditor.ts,38,compliance / privacy / audit
 jawnmono1,server/ 2026-01-31,d94b337c2,server/routes/plainLanguage.ts,15,communications / phone / SMS
 jawnmono1,server/ 2026-01-31,d94b337c2,server/routes/policyAuthoring.ts,18,auth / identity / access
-jawnmono1,server/ 2026-01-31,d94b337c2,server/routes/policyEngine.ts,2,eligibility / rules / Z3
 jawnmono1,server/ 2026-01-31,d94b337c2,server/routes/policyManual.ts,7,policy / manual / AI chat
 jawnmono1,server/ 2026-01-31,d94b337c2,server/routes/policyMonitor.ts,7,policy / manual / AI chat
 jawnmono1,server/ 2026-01-31,d94b337c2,server/routes/publicApi.ts,6,public / health / docs
@@ -125,7 +124,6 @@ jawnmono1,server/ 2026-02,b5bba9e6d,server/routes/platformConfig.routes.ts,13,ad
 jawnmono1,server/ 2026-02,b5bba9e6d,server/routes/platformDocumentation.routes.ts,1,admin / config
 jawnmono1,server/ 2026-02,b5bba9e6d,server/routes/policyAuthoring.routes.ts,18,auth / identity / access
 jawnmono1,server/ 2026-02,b5bba9e6d,server/routes/policyChanges.routes.ts,1,policy / manual / AI chat
-jawnmono1,server/ 2026-02,b5bba9e6d,server/routes/policyEngine.routes.ts,10,eligibility / rules / Z3
 jawnmono1,server/ 2026-02,b5bba9e6d,server/routes/policyManual.routes.ts,13,policy / manual / AI chat
 jawnmono1,server/ 2026-02,b5bba9e6d,server/routes/policyMonitor.routes.ts,7,policy / manual / AI chat
 jawnmono1,server/ 2026-02,b5bba9e6d,server/routes/proApplicantGate.routes.ts,9,other
@@ -244,7 +242,6 @@ jawnmono1,server/ 2026-03,8d337e691,server/routes/platformConfig.routes.ts,14,ad
 jawnmono1,server/ 2026-03,8d337e691,server/routes/platformDocumentation.routes.ts,1,admin / config
 jawnmono1,server/ 2026-03,8d337e691,server/routes/policyAuthoring.routes.ts,21,auth / identity / access
 jawnmono1,server/ 2026-03,8d337e691,server/routes/policyChanges.routes.ts,1,policy / manual / AI chat
-jawnmono1,server/ 2026-03,8d337e691,server/routes/policyEngine.routes.ts,11,eligibility / rules / Z3
 jawnmono1,server/ 2026-03,8d337e691,server/routes/policyManual.routes.ts,13,policy / manual / AI chat
 jawnmono1,server/ 2026-03,8d337e691,server/routes/policyMonitor.routes.ts,7,policy / manual / AI chat
 jawnmono1,server/ 2026-03,8d337e691,server/routes/proApplicantGate.routes.ts,9,other
@@ -375,7 +372,6 @@ jawnmono1,server/ 2026-04,3db74aef9,server/routes/platformConfig.routes.ts,15,ad
 jawnmono1,server/ 2026-04,3db74aef9,server/routes/platformDocumentation.routes.ts,1,admin / config
 jawnmono1,server/ 2026-04,3db74aef9,server/routes/policyAuthoring.routes.ts,21,auth / identity / access
 jawnmono1,server/ 2026-04,3db74aef9,server/routes/policyChanges.routes.ts,1,policy / manual / AI chat
-jawnmono1,server/ 2026-04,3db74aef9,server/routes/policyEngine.routes.ts,11,eligibility / rules / Z3
 jawnmono1,server/ 2026-04,3db74aef9,server/routes/policyManual.routes.ts,13,policy / manual / AI chat
 jawnmono1,server/ 2026-04,3db74aef9,server/routes/policyMonitor.routes.ts,7,policy / manual / AI chat
 jawnmono1,server/ 2026-04,3db74aef9,server/routes/proApplicantGate.routes.ts,9,other

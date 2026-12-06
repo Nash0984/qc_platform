@@ -4657,7 +4657,7 @@
           "size": 8490
         },
         {
-          "path": "docs/software-capability-review/policyengine-source-gap.json",
+          "path": "docs/software-capability-review/outsideCalculator-source-gap.json",
           "type": "blob",
           "mode": "100644",
           "sha": "f432fcb67e40027e34a20e5b97246fff340196e6",
@@ -43649,7 +43649,7 @@
           "size": 5789
         },
         {
-          "path": "artifacts/jawn-vita-efile-diy/server/tax/policyEngineTaxCalculation.ts",
+          "path": "artifacts/jawn-vita-efile-diy/server/tax/outsideTaxCalculation.ts",
           "type": "blob",
           "mode": "100644",
           "sha": "8af5df76855b9f2b2bd863c76cf33da7b61eb36b",
@@ -46281,14 +46281,14 @@
           "size": 42211
         },
         {
-          "path": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-candidate-corpus.xlsx",
+          "path": "outputs/jawn-rule-source-inventory-2026-10-16/outside-library-candidate-corpus.xlsx",
           "type": "blob",
           "mode": "100644",
           "sha": "f2b625016488922a74a0302452d68a4d0d6fd933",
           "size": 3274146
         },
         {
-          "path": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-policy-tests.xlsx",
+          "path": "outputs/jawn-rule-source-inventory-2026-10-16/outside-library-policy-tests.xlsx",
           "type": "blob",
           "mode": "100644",
           "sha": "46eb2e3931877e33bb24c9de910568a770427e42",
@@ -48640,7 +48640,7 @@
           "size": 7152
         },
         {
-          "path": "research/sources/formal-law/policyengine-us-primary-webfetch.md",
+          "path": "research/sources/formal-law/the outside rules library-primary-webfetch.md",
           "type": "blob",
           "mode": "100644",
           "sha": "52677ab9c5d55591d5f41b5aff1610d61eb7ca74",
@@ -48836,7 +48836,7 @@
           "size": 217960
         },
         {
-          "path": "research/sources/policyengine-us.md",
+          "path": "research/sources/the outside rules library.md",
           "type": "blob",
           "mode": "100644",
           "sha": "ae2e047bcec89927b8a17734bce132aadb071140",
@@ -49207,7 +49207,7 @@
           "size": 12212
         },
         {
-          "path": "research/sources/rac-technical/09-policyengine-documentation.md",
+          "path": "research/sources/rac-technical/09-outsideCalculator-documentation.md",
           "type": "blob",
           "mode": "100644",
           "sha": "40c57d60a4676c4d46db58ff802c43b5a8f7914c",
@@ -57031,7 +57031,7 @@
           "size": 17111
         },
         {
-          "path": "docs/adr/ADR-029-policyengine-z3-hybrid-architecture.md",
+          "path": "docs/adr/ADR-029-z3-hybrid-architecture.md",
           "type": "blob",
           "mode": "100644",
           "sha": "31ec8508566cb1228effb87a21824a200229f71d",
@@ -58088,7 +58088,7 @@
           "size": 12711
         },
         {
-          "path": "docs/archive/research/engine-correctness-spike/03-policyengine-sidecar-boundary.md",
+          "path": "docs/archive/research/engine-correctness-spike/03-outsideCalculator-sidecar-boundary.md",
           "type": "blob",
           "mode": "100644",
           "sha": "d0a2c81b2d8058b1d3c44875bfadea0804481b0d",
@@ -58228,7 +58228,7 @@
           "size": 7996
         },
         {
-          "path": "docs/archive/research/raw/02-policyengine-FULL.md",
+          "path": "docs/archive/research/raw/02-outsideCalculator-FULL.md",
           "type": "blob",
           "mode": "100644",
           "sha": "4b50a087310502c16caed42bdfbc214ea070d184",
@@ -59670,7 +59670,7 @@
           "size": 11678
         },
         {
-          "path": "docs/strategy/aps-policyengine-competitive-brief.md",
+          "path": "docs/strategy/aps-outsideCalculator-competitive-brief.md",
           "type": "blob",
           "mode": "100644",
           "sha": "1c07fd712fd045132ebd3ba9d9636f89ab6eb25b",
