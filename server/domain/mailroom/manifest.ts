@@ -60,7 +60,7 @@ export const manifest = z
             key,
             title: required,
             receipt,
-            program: z.enum(['SNAP', 'other', 'unknown']),
+            program: z.enum(['SNAP', 'Medicaid', 'other', 'unknown']),
             kind: z.enum(['application', 'other', 'unknown']),
             urgencySignal: z.enum(['possible', 'unreadable', 'none']),
             caseReference: required.optional(),
@@ -169,7 +169,7 @@ export const filingReassignment = filingWithdrawal
 export const review = z
   .object({
     revision,
-    program: z.enum(['SNAP', 'other', 'unknown']),
+    program: z.enum(['SNAP', 'Medicaid', 'other', 'unknown']),
     kind: z.enum(['application', 'other', 'unknown']),
     outcome: z.enum([
       'needs_screening',

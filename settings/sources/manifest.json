@@ -1242,6 +1242,28 @@
       "file": "fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt",
       "sha256": "sha256:ffbe500f544fe1a55b83c999b1ac0f073b2cdf88464dae25eff4e903818f854f",
       "note": "Signed for Ronald Ward, Acting Associate Administrator, SNAP, by Sasha Gersten-Paal (digital signature dated 2025.10.31). The FNA page https://www.fna.usda.gov/working-families-tax-cuts/snap/alien-eligibility (fns.usda.gov redirects there; page updated November 04, 2026) holds only a link to the USDA guidance portal copy at this address. usda.gov refused curl (HTTP 403), so the PDF is not stored; the text was read with the Tavily extract connector (advanced depth) on 2026-11-08 and the digest is of this text. The date line on page 1 is set in a font with no text mapping; the extractor returned unmapped glyphs there, which this copy replaces with a bracketed marker. Page footers are interleaved as extracted."
+    },
+    {
+      "id": "42cfr435-557",
+      "title": "42 CFR § 435.557",
+      "documentType": "regulation",
+      "citation": "42 CFR § 435.557",
+      "url": "https://www.ecfr.gov/current/title-42/section-435.557",
+      "retrievedAt": "2026-12-06",
+      "file": "42cfr435-557.xml",
+      "sha256": "sha256:fee3d3649353e426979cd6a4811236069d0a9214d926a80078748becc103aed2",
+      "note": "Official eCFR XML for the section as downloaded from the eCFR versioner API on 2026-12-06 (snapshot date 2026-12-01 in the address). Text is the XML with tags removed."
+    },
+    {
+      "id": "42cfr435-558",
+      "title": "42 CFR § 435.558",
+      "documentType": "regulation",
+      "citation": "42 CFR § 435.558",
+      "url": "https://www.ecfr.gov/current/title-42/section-435.558",
+      "retrievedAt": "2026-12-06",
+      "file": "42cfr435-558.xml",
+      "sha256": "sha256:b279c11d570f0fcd86aedffad1b523b9d087b402e615a6e19fb55fa3af7fc298",
+      "note": "Official eCFR XML for the section as downloaded from the eCFR versioner API on 2026-12-06 (snapshot date 2026-12-01 in the address). Text is the XML with tags removed."
     }
   ]
 }

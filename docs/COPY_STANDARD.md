@@ -115,25 +115,26 @@ These rules apply to the pages in `docs/`, which GitBook publishes. They add to 
 
 Use these plain meanings beside the terms. The regulation or handbook section is the authority, not this list.
 
-| Term                        | Plain meaning shown to staff                                                                                                             |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Sample month                | The month whose cases are drawn for review                                                                                               |
-| Active case                 | A household that received SNAP benefits in the sample month                                                                              |
-| Negative case               | A household that was denied or ended in the sample month                                                                                 |
-| Variance                    | A difference between what the household got and what it should have got                                                                  |
-| Disposition                 | The final decision on a reviewed case                                                                                                    |
-| Payment error rate          | The share of benefit dollars issued wrongly, found by sample review                                                                      |
-| Arbitration                 | A neutral review of a disagreement between State and Federal reviewers                                                                   |
-| Element                     | A part of a case that can be wrong, such as wages, shelter costs or household members (an FNS Handbook 310 element code)                 |
-| Extra check before approval | A note that a case looks like past cases where an element was wrong. A starting point for the worker. It never delays or blocks approval |
-| Checked, no change needed   | The worker looked at the element and the case was right as it was                                                                        |
-| Checked and fixed           | The worker looked at the element and corrected the case                                                                                  |
-| Not needed                  | The worker judged the check did not apply. A reason is needed                                                                            |
-| Not checked                 | SNAP QC Review Prioritization only: the case was on the list but no one has looked at it yet                                             |
-| Agency figure               | The amount the agency issued, as the eligibility worker authorized it                                                                    |
-| QC figure                   | The amount the QC reviewer finds correct                                                                                                 |
-| Call center staff           | Staff who answer calls and may read the extra check note for a case. They cannot record an answer                                        |
-| No check yet                | The list has not found a pattern for this element, or has too few cases. The reason is shown beside it                                   |
+| Term                        | Plain meaning shown to staff                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sample month                | The month whose cases are drawn for review                                                                                                        |
+| Active case                 | A household that received SNAP benefits in the sample month                                                                                       |
+| Negative case               | A household that was denied or ended in the sample month                                                                                          |
+| Variance                    | A difference between what the household got and what it should have got                                                                           |
+| Disposition                 | The final decision on a reviewed case                                                                                                             |
+| Payment error rate          | The share of benefit dollars issued wrongly, found by sample review                                                                               |
+| Arbitration                 | A neutral review of a disagreement between State and Federal reviewers                                                                            |
+| Element                     | A part of a case that can be wrong, such as wages, shelter costs or household members (an FNS Handbook 310 element code)                          |
+| Extra check before approval | A note that a case looks like past cases where an element was wrong. A starting point for the worker. It never delays or blocks approval          |
+| Work requirement            | The Medicaid rule that some adults show work, school or service hours each month. Federal name: community engagement requirement (42 CFR 435.552) |
+| Checked, no change needed   | The worker looked at the element and the case was right as it was                                                                                 |
+| Checked and fixed           | The worker looked at the element and corrected the case                                                                                           |
+| Not needed                  | The worker judged the check did not apply. A reason is needed                                                                                     |
+| Not checked                 | SNAP QC Review Prioritization only: the case was on the list but no one has looked at it yet                                                      |
+| Agency figure               | The amount the agency issued, as the eligibility worker authorized it                                                                             |
+| QC figure                   | The amount the QC reviewer finds correct                                                                                                          |
+| Call center staff           | Staff who answer calls and may read the extra check note for a case. They cannot record an answer                                                 |
+| No check yet                | The list has not found a pattern for this element, or has too few cases. The reason is shown beside it                                            |
 
 Page-specific meanings that are not in the table must be added here before use.
 

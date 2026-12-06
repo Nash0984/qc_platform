@@ -9790,7 +9790,7 @@
                         },
                         "program": {
                           "type": "string",
-                          "enum": ["SNAP", "other", "unknown"]
+                          "enum": ["SNAP", "Medicaid", "other", "unknown"]
                         },
                         "kind": {
                           "type": "string",
