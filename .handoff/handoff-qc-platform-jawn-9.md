@@ -235,7 +235,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 
 - **People:** Graham O'Neill (owner); Eric Giannella (Georgetown Better Government Lab, partner source).
 - **Terms:** IEE = integrated eligibility system; "Extra check list" = error prediction worklist; FTI = federal tax information; FNA = Food and Nutrition Administration; PER = payment error rate; gts = Google's TypeScript style tool.
-- **Inspiration repos:** IRS-Public/direct-file, IRS-Public/fact-graph, codeforamerica/vita-min, codeforamerica/safety-net-blueprint, PolicyEngine/policyengine-us, CatalaLang/catala, Lexpedite/blawx, OpenFisca, 18F/identity-idp, uswds/uswds, navapbc/template-infra, navapbc/strata, CMSgov/mdct-mcr, 18F/snap-api-prototype, codeforamerica/michigan-benefits.
+- **Inspiration repos:** IRS-Public/direct-file, IRS-Public/fact-graph, codeforamerica/vita-min, codeforamerica/safety-net-blueprint, CatalaLang/catala, Lexpedite/blawx, OpenFisca, 18F/identity-idp, uswds/uswds, navapbc/template-infra, navapbc/strata, CMSgov/mdct-mcr, 18F/snap-api-prototype, codeforamerica/michigan-benefits.
 - **Names in use:** analysis/qc_platform/{ASSESSMENT.md, ARCHITECTURE.mmd, SECRETS.local.md (gitignored)}; analysis/.gitignore; code_style_guide.js; eslint-suppressions.json; osv-scanner.toml; CI jobs checks, dependency-check, tests-pinned-1/2/3, coverage-check; server/rules/solve.ts; server/audit/siem.ts; portal/lib/hooks.tsx `useApi`; `usePages`; HG-13.
 
 ## 10. Work state

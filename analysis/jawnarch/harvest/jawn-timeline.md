@@ -23,7 +23,7 @@ Git has no commits. The work survives in `_legacy_backup/` inside the initial co
 
 - 2025-08-27: owner saved two Code for America / Dave Guarino articles on AI benefits navigation and the "Big Beautiful Bill" SNAP changes (P-012, P-013). Reference input.
 - 2025-10-17: VITA scope set: build VITA rules engine and workflow with TaxSlayer data-entry support, appointment system on Google Calendar with a frame for Qless, no rental income, interview follows the VITA process, text-to-apply limited to a link (P-007).
-- 2025-10-18: README of the "Maryland Universal Benefits-Tax Navigator": 6 Maryland programs (SNAP, Medicaid, TANF, OHEP, tax credits, SSI) plus VITA; 87 features, 99 tables, 200+ endpoints, PolicyEngine API for calculations, Gemini Vision, RAG policy search, Maryland SNAP manual citations (P-005).
+- 2025-10-18: README of the "Maryland Universal Benefits-Tax Navigator": 6 Maryland programs (SNAP, Medicaid, TANF, OHEP, tax credits, SSI) plus VITA; 87 features, 99 tables, 200+ endpoints, an outside calculator API for calculations, Gemini Vision, RAG policy search, Maryland SNAP manual citations (P-005).
 - 2025-10-19 to 2025-10-22: owner asked for a phased plan with bloat removal, an offline demo suite, IRS MeF e-file prep, Maryland iFile prep, SMS link screening, phone intake, CBO portal for all programs, 20-state tax and benefit expansion, EBT features, and performance work (P-006, P-008, P-009, P-002). Agent output in P-009 reports GDPR and HIPAA table sets (10 tables).
 
 ## 2026-01 (git: 186 commits, 2026-01-21 to 2026-01-23)
@@ -66,7 +66,7 @@ No dated record.
 - 04-05: owner stopped a teardown of role and jurisdiction switchers; ordered a stateless impersonation engine (actor vs subject headers, platform_admin only) (P-178). Task #97 closed with 110/110 tests (P-187). Maryland defaults removed from database, then client (P-197, P-198, P-199).
 - 04-06 to 04-07: tasks #103 to #122: nationwide database sanitization that keeps state codes for OHEP, VITA brackets and CHIPRA (P-196); composite indexes with `CREATE INDEX CONCURRENTLY` (P-020); RLS on every agency table (P-021); `asyncHandler` and `ApiResponse` (P-107); Redis rate limiting and Zod on 42 bodies (P-188).
 - 04-08: owner halted a plan to hardcode FPL math in place of `DATABASE_CONFIG_REQUIRED` guards (P-175); task #145 silent database fallbacks (P-189).
-- 04-09: PolicyEngine token caching (3,000+ auth calls, 30-day TTL) (P-138); task #142 RBAC inheritance rewrite (P-140); task #144 seeding for exactly 12 roles after `platform_master` removal, "Viewing: Unknown" bug (P-141).
+- 04-09: token caching for the outside calculator API (3,000+ auth calls, 30-day TTL) (P-138); task #142 RBAC inheritance rewrite (P-140); task #144 seeding for exactly 12 roles after `platform_master` removal, "Viewing: Unknown" bug (P-141).
 - 04-10: rules-engine survey items from the owner's Google Drive: "Master Superset (12 Requirements)", paper "JAWN 2512.12109v2", CMS parameterization (no magic numbers), cents mandate (P-154).
 - 04-27: QC Sidecar extraction starts: architectural state report, QC sidecar functional audit, `jawn-qc-sidecar/` frontend and router (P-128, P-137, P-172).
 
@@ -80,7 +80,7 @@ No dated record.
 - 05-26: task #5510 demo mode that mocks 40+ external services (P-055).
 - 05-28: tasks #6180 public `/tools/snap-intelligence` (H.R. 1 / OBBBA cost-share intervention tool) and #6185 public document-intelligence demos (P-056, P-057).
 - 05-29: ABAWD work-requirement document review; main app and sidecar must have the same functionality (P-213).
-- 05-30 to 05-31: task #7081 finish `server/` to flat-domain reorg (98.8% done); task #7481 rename "PolicyEngine" to JAWN engine names, column `policy_engine_result` to `benefit_calculation_result` (P-059, P-060).
+- 05-30 to 05-31: task #7081 finish `server/` to flat-domain reorg (98.8% done); task #7481 rename the outside calculator's name to JAWN engine names, column `policy_engine_result` to `benefit_calculation_result` (P-059, P-060).
 
 ## 2026-06 (prompts only)
 

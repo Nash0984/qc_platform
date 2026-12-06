@@ -39230,9 +39230,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/routes/architectureCoverage.service.ts",
       "gitBlob": "278084d7ec29f883c509ded99077df12e71b7344",
-      "sha256": "da20eddbc4e515f61401756bed511a178c23de5deaabd610519bd3b48c02fb06",
-      "bytes": 9798,
-      "body": "source-bodies/da20eddbc4e515f61401756bed511a178c23de5deaabd610519bd3b48c02fb06.txt",
+      "sha256": "f0a7437d44aac23a4040eca861803d8dbee49e287c4f1a7ae0f3f0c1d0287753",
+      "bytes": 9803,
+      "body": "source-bodies/f0a7437d44aac23a4040eca861803d8dbee49e287c4f1a7ae0f3f0c1d0287753.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -59180,9 +59180,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/routes/policyAnalogParams.routes.ts",
       "gitBlob": "e34c4c9ca9f5021bf31d1925fde15fd426381ea4",
-      "sha256": "3a7b9bba8719b1c462a911bcdafcd176694ec968fc604d99be6863e8fa45ab65",
-      "bytes": 15830,
-      "body": "source-bodies/3a7b9bba8719b1c462a911bcdafcd176694ec968fc604d99be6863e8fa45ab65.txt",
+      "sha256": "d57ed7bc12afc9bf809009f76411c3030765bb61956b82d321a79fb9cf996f2a",
+      "bytes": 15844,
+      "body": "source-bodies/d57ed7bc12afc9bf809009f76411c3030765bb61956b82d321a79fb9cf996f2a.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -93515,9 +93515,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/hybrid/glassBoxEnforcer.service.ts",
       "gitBlob": "d5a3474f6a7ee7a8777050b63b832426db6ff247",
-      "sha256": "a75f4159dd05cea674b4d086402b1643df51350c869c5720950e76dee53cc01a",
-      "bytes": 5508,
-      "body": "source-bodies/a75f4159dd05cea674b4d086402b1643df51350c869c5720950e76dee53cc01a.txt",
+      "sha256": "88091ff167d3b94dcdb5d1a97330bfa79ebda83c5eeb61c0588cd80b54f1b073",
+      "bytes": 5507,
+      "body": "source-bodies/88091ff167d3b94dcdb5d1a97330bfa79ebda83c5eeb61c0588cd80b54f1b073.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -94985,9 +94985,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/hybrid/rosettaStone.service.ts",
       "gitBlob": "8f101c1dd99e9abd689f10178ba75d2d829e7667",
-      "sha256": "4bbfe2f53398a8a93b7644975b4d881a251ab279681afa688af67fea963e993c",
-      "bytes": 12028,
-      "body": "source-bodies/4bbfe2f53398a8a93b7644975b4d881a251ab279681afa688af67fea963e993c.txt",
+      "sha256": "677dc5280aca4037b04a8754e9bbddab7873df1d1ebe3e498b47ce81cea77ea5",
+      "bytes": 12027,
+      "body": "source-bodies/677dc5280aca4037b04a8754e9bbddab7873df1d1ebe3e498b47ce81cea77ea5.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -124910,9 +124910,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/policy/policyAnalogYamlBuilder.ts",
       "gitBlob": "94d163c42fdfb6251c4ba47eb3c4f820dc2149cc",
-      "sha256": "b152bfb9c475ad3cfe93a2b7a6126ab1a510df3b3e92f3619b57341aa8b8a055",
-      "bytes": 45836,
-      "body": "source-bodies/b152bfb9c475ad3cfe93a2b7a6126ab1a510df3b3e92f3619b57341aa8b8a055.txt",
+      "sha256": "b8a749dd2b70198af2478c1e04a5b510e225e33674d851be49b7997d2a993b30",
+      "bytes": 45813,
+      "body": "source-bodies/b8a749dd2b70198af2478c1e04a5b510e225e33674d851be49b7997d2a993b30.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -125750,9 +125750,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/policy/research/dataProvenance.service.ts",
       "gitBlob": "12621ede83c018d4f61e9778b558ce35c57c3d7c",
-      "sha256": "ce1eb46544a238b2b2461c83c80bb41d193ffb18c5745c229b19d68456fdbb94",
-      "bytes": 8881,
-      "body": "source-bodies/ce1eb46544a238b2b2461c83c80bb41d193ffb18c5745c229b19d68456fdbb94.txt",
+      "sha256": "523ea60324a397a71512dbbea5b4bbd859c3701a096f0d98b09f98c611856677",
+      "bytes": 8880,
+      "body": "source-bodies/523ea60324a397a71512dbbea5b4bbd859c3701a096f0d98b09f98c611856677.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -125960,9 +125960,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/policy/research/thesisEvaluation.service.ts",
       "gitBlob": "bbfe32ab4913e7dd5f571ffc4737908336750473",
-      "sha256": "ca587eba1d10fe1a009196078cd5a029129a2eb24663e938abe0b9f6671a8420",
-      "bytes": 13091,
-      "body": "source-bodies/ca587eba1d10fe1a009196078cd5a029129a2eb24663e938abe0b9f6671a8420.txt",
+      "sha256": "249ab3562f9d0132e129a2cd08c7b52070f4f3d0fd98b53817494fdd7d9c79a2",
+      "bytes": 13090,
+      "body": "source-bodies/249ab3562f9d0132e129a2cd08c7b52070f4f3d0fd98b53817494fdd7d9c79a2.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -126065,9 +126065,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/policy/rules/INDEX.md",
       "gitBlob": "c65ef34f438019e5a327f991e08c5c34a19b862e",
-      "sha256": "b1a31f0908564feebaac8a55fba5b118200b3d70628feda31dce95974d842031",
-      "bytes": 2333,
-      "body": "source-bodies/b1a31f0908564feebaac8a55fba5b118200b3d70628feda31dce95974d842031.txt",
+      "sha256": "96aa25a702335f56799fc94521bdf2ba4523fa9e4fc6e0659f1e8d54de2ed213",
+      "bytes": 2299,
+      "body": "source-bodies/96aa25a702335f56799fc94521bdf2ba4523fa9e4fc6e0659f1e8d54de2ed213.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -127220,9 +127220,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/policy/simulation/policyImpactSimulator.service.ts",
       "gitBlob": "8883dd3fc73a5c8b87a164b07a41afe0871d12ef",
-      "sha256": "390c62e25d1413196f78217ac6b6d2c8a18f6d09ada40a8ab9b797b8399370f1",
-      "bytes": 13104,
-      "body": "source-bodies/390c62e25d1413196f78217ac6b6d2c8a18f6d09ada40a8ab9b797b8399370f1.txt",
+      "sha256": "f437a3fb5ba6523c3d1ced4f735882f19d2d1f99695a357fa8370b8f9664ea06",
+      "bytes": 13103,
+      "body": "source-bodies/f437a3fb5ba6523c3d1ced4f735882f19d2d1f99695a357fa8370b8f9664ea06.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -128480,9 +128480,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/z3/PolicyVerificationPort.ts",
       "gitBlob": "99fa9204daeb57b58d381e013ef2572378d3640a",
-      "sha256": "9c3c2ba6e1bbd89799409c27dea9da92d0af34a5a4975a5d396533d0b9795343",
-      "bytes": 1307,
-      "body": "source-bodies/9c3c2ba6e1bbd89799409c27dea9da92d0af34a5a4975a5d396533d0b9795343.txt",
+      "sha256": "c9833b22dbaad921c59c0aab1e225592840159e8cdab940f11841ba9a3690407",
+      "bytes": 1294,
+      "body": "source-bodies/c9833b22dbaad921c59c0aab1e225592840159e8cdab940f11841ba9a3690407.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -128585,9 +128585,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/z3/amiMicrosimulation.service.ts",
       "gitBlob": "066c26dfccea2c839f08a75fd282d3e0020d2667",
-      "sha256": "ba8b061ca06d349af5bb14c5932f6017a5ad426f5aa7c81e22a48bdd5b54d2f8",
-      "bytes": 23779,
-      "body": "source-bodies/ba8b061ca06d349af5bb14c5932f6017a5ad426f5aa7c81e22a48bdd5b54d2f8.txt",
+      "sha256": "1ee59b1e786bf8ad977f5c260662c2f6920844381d6131f61918a6b0069dceb2",
+      "bytes": 23763,
+      "body": "source-bodies/1ee59b1e786bf8ad977f5c260662c2f6920844381d6131f61918a6b0069dceb2.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -135620,9 +135620,9 @@
       ],
       "path": "artifacts/jawn-iee/source/integrations/state/schema/xsd/NOTICE.md",
       "gitBlob": "76e04ee43138daa3cb2c9adb7c2ec1ccd1546782",
-      "sha256": "b39b379427237e4af94c2c8795d9307dd49ae436e9ccd61fc68496354a866b81",
-      "bytes": 4640,
-      "body": "source-bodies/b39b379427237e4af94c2c8795d9307dd49ae436e9ccd61fc68496354a866b81.txt",
+      "sha256": "96e2faff7b33929bc68a8f0ac36c637e18b6e7205151401b00dc179cb908e653",
+      "bytes": 4635,
+      "body": "source-bodies/96e2faff7b33929bc68a8f0ac36c637e18b6e7205151401b00dc179cb908e653.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -135725,9 +135725,9 @@
       ],
       "path": "artifacts/jawn-iee/source/integrations/state/schema/xsd/efile-return-2024.xsd",
       "gitBlob": "ba5fbacee42e4eaa7ec649d2b349f33653457a21",
-      "sha256": "5a42aca5a4e32adfebcced21c6cc1012abc5e15798b8c4f0e20e27367af40e0a",
-      "bytes": 27232,
-      "body": "source-bodies/5a42aca5a4e32adfebcced21c6cc1012abc5e15798b8c4f0e20e27367af40e0a.txt",
+      "sha256": "e74ffc128bd2da2360e0c502271cf91670a27b004090398f6ee6c532681518e8",
+      "bytes": 27212,
+      "body": "source-bodies/e74ffc128bd2da2360e0c502271cf91670a27b004090398f6ee6c532681518e8.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -155045,9 +155045,9 @@
       ],
       "path": "artifacts/jawn-iee/source/programs/vita/taxFormTypes.ts",
       "gitBlob": "26ee9fc01bdbb99ada3dea19c7f6343811523b81",
-      "sha256": "93bb133c0c42e1a00796777089cf96fbac3089b359573c2ef2349df9c444aa34",
-      "bytes": 2593,
-      "body": "source-bodies/93bb133c0c42e1a00796777089cf96fbac3089b359573c2ef2349df9c444aa34.txt",
+      "sha256": "46dd3af937cf8f1f850391b664517b68133241b271402497665888e6a934bfb1",
+      "bytes": 2595,
+      "body": "source-bodies/46dd3af937cf8f1f850391b664517b68133241b271402497665888e6a934bfb1.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -170480,9 +170480,9 @@
       ],
       "path": "governance/workbook/cells.jsonl",
       "gitBlob": "3bb985ecc86c4432fc1ad1eccfcbdfe1b3181e00",
-      "sha256": "8f6fb8be0ba49f1fe74a3d1175faa31b525ca0b3bfda1b61321f42619a8c99e3",
-      "bytes": 60696313,
-      "body": "source-bodies/8f6fb8be0ba49f1fe74a3d1175faa31b525ca0b3bfda1b61321f42619a8c99e3.txt.gz",
+      "sha256": "ae6da139aef00e8f6f072993fd1ce6a884bb22f61f93249509e40ad2c44d33ff",
+      "bytes": 60695151,
+      "body": "source-bodies/ae6da139aef00e8f6f072993fd1ce6a884bb22f61f93249509e40ad2c44d33ff.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -170690,9 +170690,9 @@
       ],
       "path": "governance/workbook/manifest.json",
       "gitBlob": "727719a931d9056e733e5448d521645b90364c56",
-      "sha256": "b2e8c83e27ebd2705eb41ed5c49b2645b5427445b16698935b4f13b5806ce9fa",
-      "bytes": 2541747,
-      "body": "source-bodies/b2e8c83e27ebd2705eb41ed5c49b2645b5427445b16698935b4f13b5806ce9fa.txt.gz",
+      "sha256": "dcf718977fa7d68b57f74a875c1846fe6658b56bac92052f57f8d329fb88ce3e",
+      "bytes": 2541754,
+      "body": "source-bodies/dcf718977fa7d68b57f74a875c1846fe6658b56bac92052f57f8d329fb88ce3e.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -173314,9 +173314,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/db/authority/sources/axiomData/federal-baseline.rules.ts",
       "gitBlob": "afaba8e4aaeef22b00296400f29ad7bb49ddc7dc",
-      "sha256": "e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f",
-      "bytes": 75692,
-      "body": "source-bodies/e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f.txt.gz",
+      "sha256": "8d269ac0fa123d7faf6825693d36a3877422708a1e21826d5b54c859ff976d71",
+      "bytes": 75066,
+      "body": "source-bodies/8d269ac0fa123d7faf6825693d36a3877422708a1e21826d5b54c859ff976d71.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -175082,9 +175082,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/db/authority/sources/seedZ3FormalRules.ts",
       "gitBlob": "b61355405ddef2734884e58c23df5fd94eb4649b",
-      "sha256": "4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f",
-      "bytes": 228415,
-      "body": "source-bodies/4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f.txt.gz",
+      "sha256": "cad8bfeed8ba7143b123f4eff81a67e78d0d9835906c9cdfc419b698c3cedb91",
+      "bytes": 227789,
+      "body": "source-bodies/cad8bfeed8ba7143b123f4eff81a67e78d0d9835906c9cdfc419b698c3cedb91.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -184398,9 +184398,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/z3/benefitCalculation/jawnBenefitCalculationEngine.service.ts",
       "gitBlob": "fd85a6c3306a9e74393b7232bbb373a9156ba480",
-      "sha256": "ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19",
-      "bytes": 143823,
-      "body": "source-bodies/ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19.txt.gz",
+      "sha256": "88f312e7d24b6e2408cbdcd700a522a441a06b184501b5983a48860af17fc0b3",
+      "bytes": 143825,
+      "body": "source-bodies/88f312e7d24b6e2408cbdcd700a522a441a06b184501b5983a48860af17fc0b3.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -188342,9 +188342,9 @@
       ],
       "path": "artifacts/jawn-iee/source/programs/vita/taxYearConfig.service.ts",
       "gitBlob": "ad216140ba7c27ef8d4ebe91511c43e5753cfd26",
-      "sha256": "0c30a59f8c43bf194fdf76ec906f509b12152890e6e8d66bdb844b587baa37a1",
-      "bytes": 20193,
-      "body": "source-bodies/0c30a59f8c43bf194fdf76ec906f509b12152890e6e8d66bdb844b587baa37a1.txt",
+      "sha256": "05670ec458f10d669d1e8cb53e7b0479529245b7bf649d2bcaaad9c51fe17e8d",
+      "bytes": 20203,
+      "body": "source-bodies/05670ec458f10d669d1e8cb53e7b0479529245b7bf649d2bcaaad9c51fe17e8d.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -191096,9 +191096,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/z3/z3Solver.service.ts",
       "gitBlob": "a4f5537ae0fa07e84cbb1a9841d5de53065b694e",
-      "sha256": "e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc",
-      "bytes": 125685,
-      "body": "source-bodies/e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc.txt.gz",
+      "sha256": "36e7e8e5b87d242455d98a6149d9ae99883c030baf81041786f314c5a7620144",
+      "bytes": 125684,
+      "body": "source-bodies/36e7e8e5b87d242455d98a6149d9ae99883c030baf81041786f314c5a7620144.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -193651,9 +193651,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/routes/publicScreening.routes.ts",
       "gitBlob": "7e00a8f7c42eca83c6bef20522d250ae02a899a7",
-      "sha256": "6e84500baa2fa9c15a15db05b944874ab44b139806414f46cfe2022189152373",
-      "bytes": 64827,
-      "body": "source-bodies/6e84500baa2fa9c15a15db05b944874ab44b139806414f46cfe2022189152373.txt.gz",
+      "sha256": "583c00489fab6d0baef1d91f8c81bd3556a78fc5c43b5573d1b352cda115d689",
+      "bytes": 64837,
+      "body": "source-bodies/583c00489fab6d0baef1d91f8c81bd3556a78fc5c43b5573d1b352cda115d689.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -203936,9 +203936,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/db/authority/sources/axiomData/federal-baseline.rules.ts",
       "gitBlob": "47231c4b01c5b6c518d7941e12f36556c6bebced",
-      "sha256": "a41fac8d462f78be79f79f334cf06929d1774eccca00dc02c05030bb26f9cbc7",
-      "bytes": 74791,
-      "body": "source-bodies/a41fac8d462f78be79f79f334cf06929d1774eccca00dc02c05030bb26f9cbc7.txt.gz",
+      "sha256": "2f97a8c0fd646cfa34280f53b9b4673f2195df5c8ba318c1c8ea5d8b088d14f3",
+      "bytes": 74165,
+      "body": "source-bodies/2f97a8c0fd646cfa34280f53b9b4673f2195df5c8ba318c1c8ea5d8b088d14f3.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -203946,9 +203946,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/api/db/authority/sources/axiomData/federal-baseline.rules.ts",
-      "sha256": "e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f",
-      "bytes": 75692,
-      "body": "source-bodies/e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f.txt.gz",
+      "sha256": "8d269ac0fa123d7faf6825693d36a3877422708a1e21826d5b54c859ff976d71",
+      "bytes": 75066,
+      "body": "source-bodies/8d269ac0fa123d7faf6825693d36a3877422708a1e21826d5b54c859ff976d71.txt.gz",
       "bodyEncoding": "gzip",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -207313,9 +207313,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/api/db/authority/sources/seedZ3FormalRules.ts",
-      "sha256": "4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f",
-      "bytes": 228415,
-      "body": "source-bodies/4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f.txt.gz",
+      "sha256": "cad8bfeed8ba7143b123f4eff81a67e78d0d9835906c9cdfc419b698c3cedb91",
+      "bytes": 227789,
+      "body": "source-bodies/cad8bfeed8ba7143b123f4eff81a67e78d0d9835906c9cdfc419b698c3cedb91.txt.gz",
       "bodyEncoding": "gzip",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -219213,9 +219213,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/api/routes/architectureCoverage.service.ts",
-      "sha256": "da20eddbc4e515f61401756bed511a178c23de5deaabd610519bd3b48c02fb06",
-      "bytes": 9798,
-      "body": "source-bodies/da20eddbc4e515f61401756bed511a178c23de5deaabd610519bd3b48c02fb06.txt",
+      "sha256": "f0a7437d44aac23a4040eca861803d8dbee49e287c4f1a7ae0f3f0c1d0287753",
+      "bytes": 9803,
+      "body": "source-bodies/f0a7437d44aac23a4040eca861803d8dbee49e287c4f1a7ae0f3f0c1d0287753.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -230409,9 +230409,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/api/routes/policyAnalogParams.routes.ts",
-      "sha256": "3a7b9bba8719b1c462a911bcdafcd176694ec968fc604d99be6863e8fa45ab65",
-      "bytes": 15830,
-      "body": "source-bodies/3a7b9bba8719b1c462a911bcdafcd176694ec968fc604d99be6863e8fa45ab65.txt",
+      "sha256": "d57ed7bc12afc9bf809009f76411c3030765bb61956b82d321a79fb9cf996f2a",
+      "bytes": 15844,
+      "body": "source-bodies/d57ed7bc12afc9bf809009f76411c3030765bb61956b82d321a79fb9cf996f2a.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -232539,9 +232539,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/api/routes/publicScreening.routes.ts",
-      "sha256": "6e84500baa2fa9c15a15db05b944874ab44b139806414f46cfe2022189152373",
-      "bytes": 64827,
-      "body": "source-bodies/6e84500baa2fa9c15a15db05b944874ab44b139806414f46cfe2022189152373.txt.gz",
+      "sha256": "583c00489fab6d0baef1d91f8c81bd3556a78fc5c43b5573d1b352cda115d689",
+      "bytes": 64837,
+      "body": "source-bodies/583c00489fab6d0baef1d91f8c81bd3556a78fc5c43b5573d1b352cda115d689.txt.gz",
       "bodyEncoding": "gzip",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -259237,9 +259237,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/policy/policyAnalogYamlBuilder.ts",
-      "sha256": "b152bfb9c475ad3cfe93a2b7a6126ab1a510df3b3e92f3619b57341aa8b8a055",
-      "bytes": 45836,
-      "body": "source-bodies/b152bfb9c475ad3cfe93a2b7a6126ab1a510df3b3e92f3619b57341aa8b8a055.txt",
+      "sha256": "b8a749dd2b70198af2478c1e04a5b510e225e33674d851be49b7997d2a993b30",
+      "bytes": 45813,
+      "body": "source-bodies/b8a749dd2b70198af2478c1e04a5b510e225e33674d851be49b7997d2a993b30.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -260143,9 +260143,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/policy/research/dataProvenance.service.ts",
-      "sha256": "ce1eb46544a238b2b2461c83c80bb41d193ffb18c5745c229b19d68456fdbb94",
-      "bytes": 8881,
-      "body": "source-bodies/ce1eb46544a238b2b2461c83c80bb41d193ffb18c5745c229b19d68456fdbb94.txt",
+      "sha256": "523ea60324a397a71512dbbea5b4bbd859c3701a096f0d98b09f98c611856677",
+      "bytes": 8880,
+      "body": "source-bodies/523ea60324a397a71512dbbea5b4bbd859c3701a096f0d98b09f98c611856677.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -260296,9 +260296,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/policy/research/thesisEvaluation.service.ts",
-      "sha256": "ca587eba1d10fe1a009196078cd5a029129a2eb24663e938abe0b9f6671a8420",
-      "bytes": 13091,
-      "body": "source-bodies/ca587eba1d10fe1a009196078cd5a029129a2eb24663e938abe0b9f6671a8420.txt",
+      "sha256": "249ab3562f9d0132e129a2cd08c7b52070f4f3d0fd98b53817494fdd7d9c79a2",
+      "bytes": 13090,
+      "body": "source-bodies/249ab3562f9d0132e129a2cd08c7b52070f4f3d0fd98b53817494fdd7d9c79a2.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -260347,9 +260347,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/policy/rules/INDEX.md",
-      "sha256": "b1a31f0908564feebaac8a55fba5b118200b3d70628feda31dce95974d842031",
-      "bytes": 2333,
-      "body": "source-bodies/b1a31f0908564feebaac8a55fba5b118200b3d70628feda31dce95974d842031.txt",
+      "sha256": "96aa25a702335f56799fc94521bdf2ba4523fa9e4fc6e0659f1e8d54de2ed213",
+      "bytes": 2299,
+      "body": "source-bodies/96aa25a702335f56799fc94521bdf2ba4523fa9e4fc6e0659f1e8d54de2ed213.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -261257,9 +261257,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/policy/simulation/policyImpactSimulator.service.ts",
-      "sha256": "390c62e25d1413196f78217ac6b6d2c8a18f6d09ada40a8ab9b797b8399370f1",
-      "bytes": 13104,
-      "body": "source-bodies/390c62e25d1413196f78217ac6b6d2c8a18f6d09ada40a8ab9b797b8399370f1.txt",
+      "sha256": "f437a3fb5ba6523c3d1ced4f735882f19d2d1f99695a357fa8370b8f9664ea06",
+      "bytes": 13103,
+      "body": "source-bodies/f437a3fb5ba6523c3d1ced4f735882f19d2d1f99695a357fa8370b8f9664ea06.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -261967,9 +261967,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/z3/PolicyVerificationPort.ts",
-      "sha256": "9c3c2ba6e1bbd89799409c27dea9da92d0af34a5a4975a5d396533d0b9795343",
-      "bytes": 1307,
-      "body": "source-bodies/9c3c2ba6e1bbd89799409c27dea9da92d0af34a5a4975a5d396533d0b9795343.txt",
+      "sha256": "c9833b22dbaad921c59c0aab1e225592840159e8cdab940f11841ba9a3690407",
+      "bytes": 1294,
+      "body": "source-bodies/c9833b22dbaad921c59c0aab1e225592840159e8cdab940f11841ba9a3690407.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -262018,9 +262018,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/z3/amiMicrosimulation.service.ts",
-      "sha256": "ba8b061ca06d349af5bb14c5932f6017a5ad426f5aa7c81e22a48bdd5b54d2f8",
-      "bytes": 23779,
-      "body": "source-bodies/ba8b061ca06d349af5bb14c5932f6017a5ad426f5aa7c81e22a48bdd5b54d2f8.txt",
+      "sha256": "1ee59b1e786bf8ad977f5c260662c2f6920844381d6131f61918a6b0069dceb2",
+      "bytes": 23763,
+      "body": "source-bodies/1ee59b1e786bf8ad977f5c260662c2f6920844381d6131f61918a6b0069dceb2.txt",
       "bodyEncoding": "identity",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -262257,9 +262257,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/z3/benefitCalculation/jawnBenefitCalculationEngine.service.ts",
       "gitBlob": "37787b9fd2b47361b160cdd38f3081516b4a7332",
-      "sha256": "8614bfb3ad84b213c85f32cc154072d808c56f5b818bfb233419ed9c54f2d89a",
-      "bytes": 113980,
-      "body": "source-bodies/8614bfb3ad84b213c85f32cc154072d808c56f5b818bfb233419ed9c54f2d89a.txt.gz",
+      "sha256": "73db7f04e94c0e02f6ca5ca4661425f33f3e24c149eae1aff20fb456b731850d",
+      "bytes": 113982,
+      "body": "source-bodies/73db7f04e94c0e02f6ca5ca4661425f33f3e24c149eae1aff20fb456b731850d.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -262267,9 +262267,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/z3/benefitCalculation/jawnBenefitCalculationEngine.service.ts",
-      "sha256": "ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19",
-      "bytes": 143823,
-      "body": "source-bodies/ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19.txt.gz",
+      "sha256": "88f312e7d24b6e2408cbdcd700a522a441a06b184501b5983a48860af17fc0b3",
+      "bytes": 143825,
+      "body": "source-bodies/88f312e7d24b6e2408cbdcd700a522a441a06b184501b5983a48860af17fc0b3.txt.gz",
       "bodyEncoding": "gzip",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -267271,9 +267271,9 @@
       "archivePath": "outputs/policy-content-capture-2026-10-19/rule-seed-migration-and-axiom-source-bundle.tar.gz",
       "archiveSha256": "05db3477bebf6b058016c4adb38f94ebd49c98c1e6c7db750efb17146bc25124",
       "memberPath": "artifacts/jawn-iee/source/engine/z3/z3Solver.service.ts",
-      "sha256": "e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc",
-      "bytes": 125685,
-      "body": "source-bodies/e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc.txt.gz",
+      "sha256": "36e7e8e5b87d242455d98a6149d9ae99883c030baf81041786f314c5a7620144",
+      "bytes": 125684,
+      "body": "source-bodies/36e7e8e5b87d242455d98a6149d9ae99883c030baf81041786f314c5a7620144.txt.gz",
       "bodyEncoding": "gzip",
       "branches": [
         "ccr-dbafbcbe-d870xc",
@@ -271901,9 +271901,9 @@
       ],
       "path": "outputs/policy-content-capture-2026-10-19/repository-rule-source-manifest.json.gz",
       "gitBlob": "664d4a5d9e19758b30f5d7451a2744544814ce2b",
-      "sha256": "092501c1a8c074105536d07659c5bb90faff29e79d0e4e468853c3a3a531298b",
-      "bytes": 1024294,
-      "body": "source-bodies/092501c1a8c074105536d07659c5bb90faff29e79d0e4e468853c3a3a531298b.source.gz",
+      "sha256": "e159d36758dea8aabfec6df1a40e399a37f9d216965988f405ed33071b5cd164",
+      "bytes": 1024312,
+      "body": "source-bodies/e159d36758dea8aabfec6df1a40e399a37f9d216965988f405ed33071b5cd164.source.gz",
       "bodyEncoding": "identity"
     },
     {
@@ -272453,9 +272453,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/z3/z3Solver.service.ts",
       "gitBlob": "6be980702e542224e70ee0fe8a3e2ccd26faee58",
-      "sha256": "1ea1b2d39411a7b40729828bb37ae5f13c582b6427cdacd84c166a33c810f3f6",
-      "bytes": 132646,
-      "body": "source-bodies/1ea1b2d39411a7b40729828bb37ae5f13c582b6427cdacd84c166a33c810f3f6.txt.gz",
+      "sha256": "1e7a61d47c3b401c27d790b45d12fa7a836dc9517ac3d9be075800ea3a04bf03",
+      "bytes": 132645,
+      "body": "source-bodies/1e7a61d47c3b401c27d790b45d12fa7a836dc9517ac3d9be075800ea3a04bf03.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -272999,9 +272999,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/db/authority/sources/seedZ3FormalRules.ts",
       "gitBlob": "8312a62c7cc38e2c0fafa51a3d825de4d9175b13",
-      "sha256": "fe143a9c8c74a826569b8547ee47cd93b3ee1af21e72a28d11989ad3b7f04d03",
-      "bytes": 224344,
-      "body": "source-bodies/fe143a9c8c74a826569b8547ee47cd93b3ee1af21e72a28d11989ad3b7f04d03.txt.gz",
+      "sha256": "b288611236022d4c4d9c56d2a655d31ade85b9feaf60584a547b80c799fca955",
+      "bytes": 223718,
+      "body": "source-bodies/b288611236022d4c4d9c56d2a655d31ade85b9feaf60584a547b80c799fca955.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -273307,9 +273307,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/routes/publicScreening.routes.ts",
       "gitBlob": "2992b560d6b26d0d3cf230ab05d08e28b221f531",
-      "sha256": "0f3cd0a3fc5454ab035e3ba1608efb9c64cd411e88a67a3e9c4d6f088bd82daf",
-      "bytes": 57882,
-      "body": "source-bodies/0f3cd0a3fc5454ab035e3ba1608efb9c64cd411e88a67a3e9c4d6f088bd82daf.txt",
+      "sha256": "61a6092627c0e2f01ff30e4b06f4e44d94fb55a80c182dc4a4c8c145a573942e",
+      "bytes": 57892,
+      "body": "source-bodies/61a6092627c0e2f01ff30e4b06f4e44d94fb55a80c182dc4a4c8c145a573942e.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -274336,9 +274336,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/routes/publicScreening.routes.ts",
       "gitBlob": "5158d32c842062e6c9e745d607d3c165dafff77f",
-      "sha256": "bff4e167b26f45f5130475dfd7311910403e946c3b384edc343cc8656098e66e",
-      "bytes": 64867,
-      "body": "source-bodies/bff4e167b26f45f5130475dfd7311910403e946c3b384edc343cc8656098e66e.txt.gz",
+      "sha256": "1c7f3c17c2f0d15e5640d602d4a39ebe93bfbfbeeaa8f8dca280008c3e45d9d4",
+      "bytes": 64877,
+      "body": "source-bodies/1c7f3c17c2f0d15e5640d602d4a39ebe93bfbfbeeaa8f8dca280008c3e45d9d4.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -274671,9 +274671,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/routes/publicScreening.routes.ts",
       "gitBlob": "44b4bbc21649cf2cfd174c63aac0da039c49492b",
-      "sha256": "fe5187b26208b09be6b92655f8861433581ab32888929949db05ee79acf70973",
-      "bytes": 65879,
-      "body": "source-bodies/fe5187b26208b09be6b92655f8861433581ab32888929949db05ee79acf70973.txt.gz",
+      "sha256": "78e211da0923290a97b1bc7eaeaf5ff355653773c1af07c4ab2a2da60eb6f658",
+      "bytes": 65889,
+      "body": "source-bodies/78e211da0923290a97b1bc7eaeaf5ff355653773c1af07c4ab2a2da60eb6f658.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -274807,9 +274807,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/z3/z3Solver.service.ts",
       "gitBlob": "8a750c14bdd596244b803b79038fb62af580f989",
-      "sha256": "16f15e1eb6611e2cbac7568d5fa09437fbaa93291b46fe3f7a22e437308f7ce4",
-      "bytes": 127669,
-      "body": "source-bodies/16f15e1eb6611e2cbac7568d5fa09437fbaa93291b46fe3f7a22e437308f7ce4.txt.gz",
+      "sha256": "2b6e47f5e9f00b825801ccee5b752448c5ed43a7871b7c84ffee3fef9ac57d45",
+      "bytes": 127668,
+      "body": "source-bodies/2b6e47f5e9f00b825801ccee5b752448c5ed43a7871b7c84ffee3fef9ac57d45.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -274867,9 +274867,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/routes/publicScreening.routes.ts",
       "gitBlob": "e138e9b0ea6d81f4d5178e9a6709876420d6ecce",
-      "sha256": "4c53e2e0aa37777c8963352c6c98badb25853f29c57a8108c6c7051b16aa517c",
-      "bytes": 56784,
-      "body": "source-bodies/4c53e2e0aa37777c8963352c6c98badb25853f29c57a8108c6c7051b16aa517c.txt",
+      "sha256": "620f8b9aab8ecdd21f7b4348c5d66e10af67a3744dc42181072591f02672c922",
+      "bytes": 56794,
+      "body": "source-bodies/620f8b9aab8ecdd21f7b4348c5d66e10af67a3744dc42181072591f02672c922.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -274918,9 +274918,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/db/authority/sources/seedZ3FormalRules.ts",
       "gitBlob": "76864549c140af8af6d7abba2b7ae6f5b96e7c43",
-      "sha256": "89811b9bf0416742d048bc6c5d126ff668834fad67bf78e42ef511e722759f1d",
-      "bytes": 224331,
-      "body": "source-bodies/89811b9bf0416742d048bc6c5d126ff668834fad67bf78e42ef511e722759f1d.txt.gz",
+      "sha256": "60364938440ad1eda10f0a49b1c6fd9fbb81c751c89c143d5f93a4ebf3fd842b",
+      "bytes": 223705,
+      "body": "source-bodies/60364938440ad1eda10f0a49b1c6fd9fbb81c751c89c143d5f93a4ebf3fd842b.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -275178,9 +275178,9 @@
       ],
       "path": "artifacts/jawn-iee/source/api/routes/publicScreening.routes.ts",
       "gitBlob": "1737b1ff5bf680f25e7f2c99e7dde21ddf26928d",
-      "sha256": "b210d3d7b85054d2c7d8e50ec754dda0881f42b87df48d4642fc01d4fe9861b6",
-      "bytes": 53703,
-      "body": "source-bodies/b210d3d7b85054d2c7d8e50ec754dda0881f42b87df48d4642fc01d4fe9861b6.txt",
+      "sha256": "158f0a94385c15697226051e2d10abe25b684d4803b5502963c4e9876ced4bee",
+      "bytes": 53713,
+      "body": "source-bodies/158f0a94385c15697226051e2d10abe25b684d4803b5502963c4e9876ced4bee.txt",
       "bodyEncoding": "identity"
     },
     {
@@ -275268,9 +275268,9 @@
       ],
       "path": "artifacts/jawn-iee/source/engine/z3/z3Solver.service.ts",
       "gitBlob": "0d8fa3a81fbf2fde1bc46fe284d03d692a441ce2",
-      "sha256": "77dd77d34003d54167a384273513a31be3bfb8f0ca1be29b951df6d9d497bf49",
-      "bytes": 130540,
-      "body": "source-bodies/77dd77d34003d54167a384273513a31be3bfb8f0ca1be29b951df6d9d497bf49.txt.gz",
+      "sha256": "bc38ac4234613818e4c055799f3340a815f8279643faeb9df82ab6ba21d2723a",
+      "bytes": 130539,
+      "body": "source-bodies/bc38ac4234613818e4c055799f3340a815f8279643faeb9df82ab6ba21d2723a.txt.gz",
       "bodyEncoding": "gzip"
     },
     {
@@ -275851,9 +275851,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "092501c1a8c074105536d07659c5bb90faff29e79d0e4e468853c3a3a531298b",
-      "bytes": 1024294,
-      "file": "source-bodies/092501c1a8c074105536d07659c5bb90faff29e79d0e4e468853c3a3a531298b.source.gz",
+      "sha256": "e159d36758dea8aabfec6df1a40e399a37f9d216965988f405ed33071b5cd164",
+      "bytes": 1024312,
+      "file": "source-bodies/e159d36758dea8aabfec6df1a40e399a37f9d216965988f405ed33071b5cd164.source.gz",
       "storageEncoding": "identity"
     },
     {
@@ -276061,9 +276061,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "0c30a59f8c43bf194fdf76ec906f509b12152890e6e8d66bdb844b587baa37a1",
-      "bytes": 20193,
-      "file": "source-bodies/0c30a59f8c43bf194fdf76ec906f509b12152890e6e8d66bdb844b587baa37a1.txt",
+      "sha256": "05670ec458f10d669d1e8cb53e7b0479529245b7bf649d2bcaaad9c51fe17e8d",
+      "bytes": 20203,
+      "file": "source-bodies/05670ec458f10d669d1e8cb53e7b0479529245b7bf649d2bcaaad9c51fe17e8d.txt",
       "storageEncoding": "identity"
     },
     {
@@ -276217,9 +276217,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "0f3cd0a3fc5454ab035e3ba1608efb9c64cd411e88a67a3e9c4d6f088bd82daf",
-      "bytes": 57882,
-      "file": "source-bodies/0f3cd0a3fc5454ab035e3ba1608efb9c64cd411e88a67a3e9c4d6f088bd82daf.txt",
+      "sha256": "61a6092627c0e2f01ff30e4b06f4e44d94fb55a80c182dc4a4c8c145a573942e",
+      "bytes": 57892,
+      "file": "source-bodies/61a6092627c0e2f01ff30e4b06f4e44d94fb55a80c182dc4a4c8c145a573942e.txt",
       "storageEncoding": "identity"
     },
     {
@@ -276799,9 +276799,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "16f15e1eb6611e2cbac7568d5fa09437fbaa93291b46fe3f7a22e437308f7ce4",
-      "bytes": 127669,
-      "file": "source-bodies/16f15e1eb6611e2cbac7568d5fa09437fbaa93291b46fe3f7a22e437308f7ce4.txt.gz",
+      "sha256": "2b6e47f5e9f00b825801ccee5b752448c5ed43a7871b7c84ffee3fef9ac57d45",
+      "bytes": 127668,
+      "file": "source-bodies/2b6e47f5e9f00b825801ccee5b752448c5ed43a7871b7c84ffee3fef9ac57d45.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -277207,9 +277207,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "1ea1b2d39411a7b40729828bb37ae5f13c582b6427cdacd84c166a33c810f3f6",
-      "bytes": 132646,
-      "file": "source-bodies/1ea1b2d39411a7b40729828bb37ae5f13c582b6427cdacd84c166a33c810f3f6.txt.gz",
+      "sha256": "1e7a61d47c3b401c27d790b45d12fa7a836dc9517ac3d9be075800ea3a04bf03",
+      "bytes": 132645,
+      "file": "source-bodies/1e7a61d47c3b401c27d790b45d12fa7a836dc9517ac3d9be075800ea3a04bf03.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -278875,9 +278875,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "390c62e25d1413196f78217ac6b6d2c8a18f6d09ada40a8ab9b797b8399370f1",
-      "bytes": 13104,
-      "file": "source-bodies/390c62e25d1413196f78217ac6b6d2c8a18f6d09ada40a8ab9b797b8399370f1.txt",
+      "sha256": "f437a3fb5ba6523c3d1ced4f735882f19d2d1f99695a357fa8370b8f9664ea06",
+      "bytes": 13103,
+      "file": "source-bodies/f437a3fb5ba6523c3d1ced4f735882f19d2d1f99695a357fa8370b8f9664ea06.txt",
       "storageEncoding": "identity"
     },
     {
@@ -278947,9 +278947,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "3a7b9bba8719b1c462a911bcdafcd176694ec968fc604d99be6863e8fa45ab65",
-      "bytes": 15830,
-      "file": "source-bodies/3a7b9bba8719b1c462a911bcdafcd176694ec968fc604d99be6863e8fa45ab65.txt",
+      "sha256": "d57ed7bc12afc9bf809009f76411c3030765bb61956b82d321a79fb9cf996f2a",
+      "bytes": 15844,
+      "file": "source-bodies/d57ed7bc12afc9bf809009f76411c3030765bb61956b82d321a79fb9cf996f2a.txt",
       "storageEncoding": "identity"
     },
     {
@@ -279931,9 +279931,9 @@
       "storageEncoding": "gzip"
     },
     {
-      "sha256": "4bbfe2f53398a8a93b7644975b4d881a251ab279681afa688af67fea963e993c",
-      "bytes": 12028,
-      "file": "source-bodies/4bbfe2f53398a8a93b7644975b4d881a251ab279681afa688af67fea963e993c.txt",
+      "sha256": "677dc5280aca4037b04a8754e9bbddab7873df1d1ebe3e498b47ce81cea77ea5",
+      "bytes": 12027,
+      "file": "source-bodies/677dc5280aca4037b04a8754e9bbddab7873df1d1ebe3e498b47ce81cea77ea5.txt",
       "storageEncoding": "identity"
     },
     {
@@ -279979,9 +279979,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "4c53e2e0aa37777c8963352c6c98badb25853f29c57a8108c6c7051b16aa517c",
-      "bytes": 56784,
-      "file": "source-bodies/4c53e2e0aa37777c8963352c6c98badb25853f29c57a8108c6c7051b16aa517c.txt",
+      "sha256": "620f8b9aab8ecdd21f7b4348c5d66e10af67a3744dc42181072591f02672c922",
+      "bytes": 56794,
+      "file": "source-bodies/620f8b9aab8ecdd21f7b4348c5d66e10af67a3744dc42181072591f02672c922.txt",
       "storageEncoding": "identity"
     },
     {
@@ -280045,9 +280045,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f",
-      "bytes": 228415,
-      "file": "source-bodies/4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f.txt.gz",
+      "sha256": "cad8bfeed8ba7143b123f4eff81a67e78d0d9835906c9cdfc419b698c3cedb91",
+      "bytes": 227789,
+      "file": "source-bodies/cad8bfeed8ba7143b123f4eff81a67e78d0d9835906c9cdfc419b698c3cedb91.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -280717,9 +280717,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "5a42aca5a4e32adfebcced21c6cc1012abc5e15798b8c4f0e20e27367af40e0a",
-      "bytes": 27232,
-      "file": "source-bodies/5a42aca5a4e32adfebcced21c6cc1012abc5e15798b8c4f0e20e27367af40e0a.txt",
+      "sha256": "e74ffc128bd2da2360e0c502271cf91670a27b004090398f6ee6c532681518e8",
+      "bytes": 27212,
+      "file": "source-bodies/e74ffc128bd2da2360e0c502271cf91670a27b004090398f6ee6c532681518e8.txt",
       "storageEncoding": "identity"
     },
     {
@@ -281857,9 +281857,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "6e84500baa2fa9c15a15db05b944874ab44b139806414f46cfe2022189152373",
-      "bytes": 64827,
-      "file": "source-bodies/6e84500baa2fa9c15a15db05b944874ab44b139806414f46cfe2022189152373.txt.gz",
+      "sha256": "583c00489fab6d0baef1d91f8c81bd3556a78fc5c43b5573d1b352cda115d689",
+      "bytes": 64837,
+      "file": "source-bodies/583c00489fab6d0baef1d91f8c81bd3556a78fc5c43b5573d1b352cda115d689.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -282271,9 +282271,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "77dd77d34003d54167a384273513a31be3bfb8f0ca1be29b951df6d9d497bf49",
-      "bytes": 130540,
-      "file": "source-bodies/77dd77d34003d54167a384273513a31be3bfb8f0ca1be29b951df6d9d497bf49.txt.gz",
+      "sha256": "bc38ac4234613818e4c055799f3340a815f8279643faeb9df82ab6ba21d2723a",
+      "bytes": 130539,
+      "file": "source-bodies/bc38ac4234613818e4c055799f3340a815f8279643faeb9df82ab6ba21d2723a.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -283171,9 +283171,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "8614bfb3ad84b213c85f32cc154072d808c56f5b818bfb233419ed9c54f2d89a",
-      "bytes": 113980,
-      "file": "source-bodies/8614bfb3ad84b213c85f32cc154072d808c56f5b818bfb233419ed9c54f2d89a.txt.gz",
+      "sha256": "73db7f04e94c0e02f6ca5ca4661425f33f3e24c149eae1aff20fb456b731850d",
+      "bytes": 113982,
+      "file": "source-bodies/73db7f04e94c0e02f6ca5ca4661425f33f3e24c149eae1aff20fb456b731850d.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -283369,9 +283369,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "89811b9bf0416742d048bc6c5d126ff668834fad67bf78e42ef511e722759f1d",
-      "bytes": 224331,
-      "file": "source-bodies/89811b9bf0416742d048bc6c5d126ff668834fad67bf78e42ef511e722759f1d.txt.gz",
+      "sha256": "60364938440ad1eda10f0a49b1c6fd9fbb81c751c89c143d5f93a4ebf3fd842b",
+      "bytes": 223705,
+      "file": "source-bodies/60364938440ad1eda10f0a49b1c6fd9fbb81c751c89c143d5f93a4ebf3fd842b.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -283699,9 +283699,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "8f6fb8be0ba49f1fe74a3d1175faa31b525ca0b3bfda1b61321f42619a8c99e3",
-      "bytes": 60696313,
-      "file": "source-bodies/8f6fb8be0ba49f1fe74a3d1175faa31b525ca0b3bfda1b61321f42619a8c99e3.txt.gz",
+      "sha256": "ae6da139aef00e8f6f072993fd1ce6a884bb22f61f93249509e40ad2c44d33ff",
+      "bytes": 60695151,
+      "file": "source-bodies/ae6da139aef00e8f6f072993fd1ce6a884bb22f61f93249509e40ad2c44d33ff.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -283975,9 +283975,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "93bb133c0c42e1a00796777089cf96fbac3089b359573c2ef2349df9c444aa34",
-      "bytes": 2593,
-      "file": "source-bodies/93bb133c0c42e1a00796777089cf96fbac3089b359573c2ef2349df9c444aa34.txt",
+      "sha256": "46dd3af937cf8f1f850391b664517b68133241b271402497665888e6a934bfb1",
+      "bytes": 2595,
+      "file": "source-bodies/46dd3af937cf8f1f850391b664517b68133241b271402497665888e6a934bfb1.txt",
       "storageEncoding": "identity"
     },
     {
@@ -284455,9 +284455,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "9c3c2ba6e1bbd89799409c27dea9da92d0af34a5a4975a5d396533d0b9795343",
-      "bytes": 1307,
-      "file": "source-bodies/9c3c2ba6e1bbd89799409c27dea9da92d0af34a5a4975a5d396533d0b9795343.txt",
+      "sha256": "c9833b22dbaad921c59c0aab1e225592840159e8cdab940f11841ba9a3690407",
+      "bytes": 1294,
+      "file": "source-bodies/c9833b22dbaad921c59c0aab1e225592840159e8cdab940f11841ba9a3690407.txt",
       "storageEncoding": "identity"
     },
     {
@@ -285013,9 +285013,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "a41fac8d462f78be79f79f334cf06929d1774eccca00dc02c05030bb26f9cbc7",
-      "bytes": 74791,
-      "file": "source-bodies/a41fac8d462f78be79f79f334cf06929d1774eccca00dc02c05030bb26f9cbc7.txt.gz",
+      "sha256": "2f97a8c0fd646cfa34280f53b9b4673f2195df5c8ba318c1c8ea5d8b088d14f3",
+      "bytes": 74165,
+      "file": "source-bodies/2f97a8c0fd646cfa34280f53b9b4673f2195df5c8ba318c1c8ea5d8b088d14f3.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -285145,9 +285145,9 @@
       "storageEncoding": "gzip"
     },
     {
-      "sha256": "a75f4159dd05cea674b4d086402b1643df51350c869c5720950e76dee53cc01a",
-      "bytes": 5508,
-      "file": "source-bodies/a75f4159dd05cea674b4d086402b1643df51350c869c5720950e76dee53cc01a.txt",
+      "sha256": "88091ff167d3b94dcdb5d1a97330bfa79ebda83c5eeb61c0588cd80b54f1b073",
+      "bytes": 5507,
+      "file": "source-bodies/88091ff167d3b94dcdb5d1a97330bfa79ebda83c5eeb61c0588cd80b54f1b073.txt",
       "storageEncoding": "identity"
     },
     {
@@ -285607,9 +285607,9 @@
       "storageEncoding": "gzip"
     },
     {
-      "sha256": "b152bfb9c475ad3cfe93a2b7a6126ab1a510df3b3e92f3619b57341aa8b8a055",
-      "bytes": 45836,
-      "file": "source-bodies/b152bfb9c475ad3cfe93a2b7a6126ab1a510df3b3e92f3619b57341aa8b8a055.txt",
+      "sha256": "b8a749dd2b70198af2478c1e04a5b510e225e33674d851be49b7997d2a993b30",
+      "bytes": 45813,
+      "file": "source-bodies/b8a749dd2b70198af2478c1e04a5b510e225e33674d851be49b7997d2a993b30.txt",
       "storageEncoding": "identity"
     },
     {
@@ -285619,9 +285619,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "b1a31f0908564feebaac8a55fba5b118200b3d70628feda31dce95974d842031",
-      "bytes": 2333,
-      "file": "source-bodies/b1a31f0908564feebaac8a55fba5b118200b3d70628feda31dce95974d842031.txt",
+      "sha256": "96aa25a702335f56799fc94521bdf2ba4523fa9e4fc6e0659f1e8d54de2ed213",
+      "bytes": 2299,
+      "file": "source-bodies/96aa25a702335f56799fc94521bdf2ba4523fa9e4fc6e0659f1e8d54de2ed213.txt",
       "storageEncoding": "identity"
     },
     {
@@ -285649,9 +285649,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "b210d3d7b85054d2c7d8e50ec754dda0881f42b87df48d4642fc01d4fe9861b6",
-      "bytes": 53703,
-      "file": "source-bodies/b210d3d7b85054d2c7d8e50ec754dda0881f42b87df48d4642fc01d4fe9861b6.txt",
+      "sha256": "158f0a94385c15697226051e2d10abe25b684d4803b5502963c4e9876ced4bee",
+      "bytes": 53713,
+      "file": "source-bodies/158f0a94385c15697226051e2d10abe25b684d4803b5502963c4e9876ced4bee.txt",
       "storageEncoding": "identity"
     },
     {
@@ -285703,9 +285703,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "b2e8c83e27ebd2705eb41ed5c49b2645b5427445b16698935b4f13b5806ce9fa",
-      "bytes": 2541747,
-      "file": "source-bodies/b2e8c83e27ebd2705eb41ed5c49b2645b5427445b16698935b4f13b5806ce9fa.txt.gz",
+      "sha256": "dcf718977fa7d68b57f74a875c1846fe6658b56bac92052f57f8d329fb88ce3e",
+      "bytes": 2541754,
+      "file": "source-bodies/dcf718977fa7d68b57f74a875c1846fe6658b56bac92052f57f8d329fb88ce3e.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -285751,9 +285751,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "b39b379427237e4af94c2c8795d9307dd49ae436e9ccd61fc68496354a866b81",
-      "bytes": 4640,
-      "file": "source-bodies/b39b379427237e4af94c2c8795d9307dd49ae436e9ccd61fc68496354a866b81.txt",
+      "sha256": "96e2faff7b33929bc68a8f0ac36c637e18b6e7205151401b00dc179cb908e653",
+      "bytes": 4635,
+      "file": "source-bodies/96e2faff7b33929bc68a8f0ac36c637e18b6e7205151401b00dc179cb908e653.txt",
       "storageEncoding": "identity"
     },
     {
@@ -286255,9 +286255,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "ba8b061ca06d349af5bb14c5932f6017a5ad426f5aa7c81e22a48bdd5b54d2f8",
-      "bytes": 23779,
-      "file": "source-bodies/ba8b061ca06d349af5bb14c5932f6017a5ad426f5aa7c81e22a48bdd5b54d2f8.txt",
+      "sha256": "1ee59b1e786bf8ad977f5c260662c2f6920844381d6131f61918a6b0069dceb2",
+      "bytes": 23763,
+      "file": "source-bodies/1ee59b1e786bf8ad977f5c260662c2f6920844381d6131f61918a6b0069dceb2.txt",
       "storageEncoding": "identity"
     },
     {
@@ -286657,9 +286657,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "bff4e167b26f45f5130475dfd7311910403e946c3b384edc343cc8656098e66e",
-      "bytes": 64867,
-      "file": "source-bodies/bff4e167b26f45f5130475dfd7311910403e946c3b384edc343cc8656098e66e.txt.gz",
+      "sha256": "1c7f3c17c2f0d15e5640d602d4a39ebe93bfbfbeeaa8f8dca280008c3e45d9d4",
+      "bytes": 64877,
+      "file": "source-bodies/1c7f3c17c2f0d15e5640d602d4a39ebe93bfbfbeeaa8f8dca280008c3e45d9d4.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -287317,9 +287317,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "ca587eba1d10fe1a009196078cd5a029129a2eb24663e938abe0b9f6671a8420",
-      "bytes": 13091,
-      "file": "source-bodies/ca587eba1d10fe1a009196078cd5a029129a2eb24663e938abe0b9f6671a8420.txt",
+      "sha256": "249ab3562f9d0132e129a2cd08c7b52070f4f3d0fd98b53817494fdd7d9c79a2",
+      "bytes": 13090,
+      "file": "source-bodies/249ab3562f9d0132e129a2cd08c7b52070f4f3d0fd98b53817494fdd7d9c79a2.txt",
       "storageEncoding": "identity"
     },
     {
@@ -287587,9 +287587,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "ce1eb46544a238b2b2461c83c80bb41d193ffb18c5745c229b19d68456fdbb94",
-      "bytes": 8881,
-      "file": "source-bodies/ce1eb46544a238b2b2461c83c80bb41d193ffb18c5745c229b19d68456fdbb94.txt",
+      "sha256": "523ea60324a397a71512dbbea5b4bbd859c3701a096f0d98b09f98c611856677",
+      "bytes": 8880,
+      "file": "source-bodies/523ea60324a397a71512dbbea5b4bbd859c3701a096f0d98b09f98c611856677.txt",
       "storageEncoding": "identity"
     },
     {
@@ -288277,9 +288277,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "da20eddbc4e515f61401756bed511a178c23de5deaabd610519bd3b48c02fb06",
-      "bytes": 9798,
-      "file": "source-bodies/da20eddbc4e515f61401756bed511a178c23de5deaabd610519bd3b48c02fb06.txt",
+      "sha256": "f0a7437d44aac23a4040eca861803d8dbee49e287c4f1a7ae0f3f0c1d0287753",
+      "bytes": 9803,
+      "file": "source-bodies/f0a7437d44aac23a4040eca861803d8dbee49e287c4f1a7ae0f3f0c1d0287753.txt",
       "storageEncoding": "identity"
     },
     {
@@ -288793,9 +288793,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f",
-      "bytes": 75692,
-      "file": "source-bodies/e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f.txt.gz",
+      "sha256": "8d269ac0fa123d7faf6825693d36a3877422708a1e21826d5b54c859ff976d71",
+      "bytes": 75066,
+      "file": "source-bodies/8d269ac0fa123d7faf6825693d36a3877422708a1e21826d5b54c859ff976d71.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -289033,9 +289033,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc",
-      "bytes": 125685,
-      "file": "source-bodies/e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc.txt.gz",
+      "sha256": "36e7e8e5b87d242455d98a6149d9ae99883c030baf81041786f314c5a7620144",
+      "bytes": 125684,
+      "file": "source-bodies/36e7e8e5b87d242455d98a6149d9ae99883c030baf81041786f314c5a7620144.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -290347,9 +290347,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "fe143a9c8c74a826569b8547ee47cd93b3ee1af21e72a28d11989ad3b7f04d03",
-      "bytes": 224344,
-      "file": "source-bodies/fe143a9c8c74a826569b8547ee47cd93b3ee1af21e72a28d11989ad3b7f04d03.txt.gz",
+      "sha256": "b288611236022d4c4d9c56d2a655d31ade85b9feaf60584a547b80c799fca955",
+      "bytes": 223718,
+      "file": "source-bodies/b288611236022d4c4d9c56d2a655d31ade85b9feaf60584a547b80c799fca955.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -290371,9 +290371,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "fe5187b26208b09be6b92655f8861433581ab32888929949db05ee79acf70973",
-      "bytes": 65879,
-      "file": "source-bodies/fe5187b26208b09be6b92655f8861433581ab32888929949db05ee79acf70973.txt.gz",
+      "sha256": "78e211da0923290a97b1bc7eaeaf5ff355653773c1af07c4ab2a2da60eb6f658",
+      "bytes": 65889,
+      "file": "source-bodies/78e211da0923290a97b1bc7eaeaf5ff355653773c1af07c4ab2a2da60eb6f658.txt.gz",
       "storageEncoding": "gzip"
     },
     {
@@ -290413,9 +290413,9 @@
       "storageEncoding": "identity"
     },
     {
-      "sha256": "ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19",
-      "bytes": 143823,
-      "file": "source-bodies/ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19.txt.gz",
+      "sha256": "88f312e7d24b6e2408cbdcd700a522a441a06b184501b5983a48860af17fc0b3",
+      "bytes": 143825,
+      "file": "source-bodies/88f312e7d24b6e2408cbdcd700a522a441a06b184501b5983a48860af17fc0b3.txt.gz",
       "storageEncoding": "gzip"
     },
     {

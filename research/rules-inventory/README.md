@@ -122,8 +122,8 @@ This inspection table covers the original source-document projection, not every 
 | Workbook | Rows | Reconstructed bodies |
 | --- | --- | --- |
 | jawn-policy-rule-inventory.xlsx | 60274 | 389 |
-| policyengine-us-candidate-corpus.xlsx | 29124 | 5964 |
-| policyengine-us-policy-tests.xlsx | 4672 | 4635 |
+| Outside rules-library U.S. candidate corpus | 29124 | 5964 |
+| Outside rules-library U.S. policy tests | 4672 | 4635 |
 
 Rows include cells, code segments, tests and metadata; verified reconstructed bodies permit review without re-fetching unchanged sources.
 

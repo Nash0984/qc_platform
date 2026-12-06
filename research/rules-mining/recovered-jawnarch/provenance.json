@@ -238,10 +238,10 @@
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
       "path": "outputs/jawn-rule-source-inventory-2026-10-16/findings.json",
       "blobSha": "7254f3ea92e2efc81f36d07d255d548da92c27eb",
-      "sha256": "35b2a810fa825bd069bf5a4a2f7e37053621a93ae839353bf37a2c070ef0474a",
+      "sha256": "fdebad5d2cc656101a391006c99d593cb4891b577a3377d56e7540616c93f743",
       "inspection": "discovered_unread",
       "note": "Recovered exact previous register bytes; historical claims not yet reconciled to current code.",
-      "bytes": 39154
+      "bytes": 39185
     },
     {
       "locator": "research/rules-mining/recovered-jawnarch/helium-schema-columns.csv",
@@ -271,10 +271,10 @@
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
       "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-iee/rules-002.json",
       "blobSha": "70e034e554953b934daea19483e6c512fe869b1b",
-      "sha256": "d1d3b4c3ee65946fd590db25cffbdb044241d34e39f4d1b34db1c05d983922e8",
+      "sha256": "fd0e6b1d2ce21200eaf15672cbc89435e1dbdb13a8f2200073763a93c2675080",
       "inspection": "discovered_unread",
       "note": "Exact historical registry extract; not assumed current, correct, approved, fully reviewed or installed.",
-      "bytes": 245509
+      "bytes": 244911
     },
     {
       "locator": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-003.json",
@@ -337,8 +337,8 @@
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
       "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-rule-inventory.html",
       "blobSha": "dcf20bfae92a86d258f00db8c484168e6deca62b",
-      "sha256": "9db124719d0fe15fbdc75ac05c47fb367050d9e69a6ac6be2705b80b9311c619",
-      "bytes": 42211,
+      "sha256": "c8ea939db09ae5bb9a766112016a1c541ce669acf68571a0ba92f8e436170b1c",
+      "bytes": 42242,
       "inspection": "discovered_unread",
       "note": "Exact historical source capture. Reading, semantic review, policy validation and installation are separate.",
       "previousLocators": [
@@ -346,10 +346,10 @@
       ]
     },
     {
-      "locator": "generated-artifacts/source-census/jawnarch-prior-inventory/policyengine-us-candidate-corpus.xlsx",
+      "locator": "generated-artifacts/source-census/jawnarch-prior-inventory/outside-library-candidate-corpus.xlsx",
       "repository": "Nash0984/jawnarch",
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
-      "path": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-candidate-corpus.xlsx",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/outside-library-candidate-corpus.xlsx",
       "blobSha": "f2b625016488922a74a0302452d68a4d0d6fd933",
       "sha256": "764c080253fb12e857300e5c59d8c1315ea65d1716fe184722fbf1d5142ee909",
       "bytes": 3274146,
@@ -357,10 +357,10 @@
       "note": "Exact historical source capture. Reading, semantic review, policy validation and installation are separate."
     },
     {
-      "locator": "generated-artifacts/source-census/jawnarch-prior-inventory/policyengine-us-policy-tests.xlsx",
+      "locator": "generated-artifacts/source-census/jawnarch-prior-inventory/outside-library-policy-tests.xlsx",
       "repository": "Nash0984/jawnarch",
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
-      "path": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-policy-tests.xlsx",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/outside-library-policy-tests.xlsx",
       "blobSha": "46eb2e3931877e33bb24c9de910568a770427e42",
       "sha256": "534c0cb4e75db8ed475d895bad3b8cfc50808ba5e6b865468eb35943ad35f12a",
       "bytes": 2336708,
@@ -373,7 +373,7 @@
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
       "path": "outputs/jawn-rule-source-inventory-2026-10-16/processing-manifest.json",
       "blobSha": "7e068c1ef726ee1781e9bdf79adc87d5202f22b5",
-      "sha256": "2e62c144f81d9213d635db2ca3d7af74362809172e14f42ed7e86af36a868e05",
+      "sha256": "8ac7f6674493e7f4e9fb9b8e82303a3aa66748fa4d48cd31d0e01889f3b5764b",
       "inspection": "discovered_unread",
       "note": "Recovered exact previous register bytes; historical claims not yet reconciled to current code.",
       "bytes": 3343
@@ -450,7 +450,7 @@
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
       "path": "outputs/jawn-rule-source-inventory-2026-10-16/qc-platform/rules-006.json",
       "blobSha": "78cc44022e6a7d40306b185ab91c182ba307fb96",
-      "sha256": "2e0ddbebbfdd1c933ae925fc00682b43be0075fa227e9d75dc0d4c04aa1b7c5c",
+      "sha256": "45cbb8363add9d127d2921b8f51cf8c8565a35d7a5ca0466534bdd3f436bd6a3",
       "bytes": 253005,
       "inspection": "discovered_unread",
       "note": "Exact historical source capture. Reading, semantic review, policy validation and installation are separate."
@@ -505,7 +505,7 @@
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
       "path": "outputs/jawn-rule-source-inventory-2026-10-16/validation.json",
       "blobSha": "837ca99675ec76c13b447d9a5886b63fc02a00f8",
-      "sha256": "ec1eb535ff4c42745b49639b0fd788f363fab97a072372c06f20fc3f8ea556af",
+      "sha256": "2ad3e8fb29d96132529c7be16b615955d05c12307517a5b1d7c0e0537febea55",
       "inspection": "discovered_unread",
       "note": "Recovered exact previous register bytes; historical claims not yet reconciled to current code.",
       "bytes": 2038
