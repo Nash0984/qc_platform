@@ -177,6 +177,14 @@ test(
     });
     await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerEmail);
     const owner = await e.auth.principalOf(ownerId, 2, new Date());
+    const adminEmail = 'new.admin@example.test';
+    await e.auth.createUser({
+      email: adminEmail,
+      name: 'Demonstration System Administrator',
+      password: scenario.password,
+      roles: ['system_admin'],
+      mustChange: false,
+    });
     const mailroom = new MailroomService(e.db, e.cfg, e.audit, e.docSvc);
     await mailroom.configure(owner, {
       settings: {
@@ -248,14 +256,20 @@ test(
           ),
         );
       let clientIndex = 1;
-      const emailFor = (role: string) =>
-        role === 'software_owner'
-          ? ownerEmail
-          : role === 'qc_reviewer'
-            ? scenario.emails.reviewerOne
-            : role === 'qc_supervisor'
-              ? scenario.emails.supervisor
-              : scenario.emails.director;
+      const emailFor = (role: string) => {
+        const byRole: Record<string, string> = {
+          qc_reviewer: scenario.emails.reviewerOne,
+          qc_supervisor: scenario.emails.supervisor,
+          qc_director: scenario.emails.director,
+          system_admin: adminEmail,
+        };
+        const email = byRole[role];
+        assert.ok(
+          email,
+          `Every recorded clip signs in as a real role, not ${role}.`,
+        );
+        return email;
+      };
       /** Gives the page a virtual passkey authenticator, the way existing UI tests sign in. */
       const authenticator = async (context: BrowserContext, page: Page) => {
         const cdp = await context.newCDPSession(page);
@@ -322,6 +336,8 @@ test(
       const availablePages = await registerPasskey(ownerEmail);
       await registerPasskey(scenario.emails.reviewerOne);
       await registerPasskey(scenario.emails.supervisor);
+      await registerPasskey(scenario.emails.director);
+      // The new system administrator registers a passkey on camera, so none is made here.
       async function record(
         id: string,
         title: string,
@@ -334,6 +350,7 @@ test(
             detail: string,
             hold?: number,
             action?: () => Promise<void>,
+            shows?: ReturnType<Page['locator']>,
           ) => Promise<void>,
         ) => Promise<void>,
       ) {
@@ -433,8 +450,16 @@ test(
           detail: string,
           hold = HOLD,
           action?: () => Promise<void>,
+          shows?: ReturnType<Page['locator']>,
         ) => {
           await page.waitForTimeout(SETTLE);
+          // The narration only describes what is on screen: scroll until the named element is fully visible first.
+          if (shows) await bringIntoView(page, shows);
+          assert.doesNotMatch(
+            await page.locator('body').innerText(),
+            /maryland/i,
+            'No recorded screen names Maryland.',
+          );
           const at = (Date.now() - started) / MS_PER_SECOND;
           const entry: Chapter = {
             at,
@@ -464,9 +489,18 @@ test(
             page,
             page.getByRole('button', {name: 'Sign in', exact: true}),
           );
-          await keyButton(page).waitFor();
-          await page.waitForTimeout(1200);
-          await humanClick(page, keyButton(page));
+          if (role === 'system_admin') {
+            const register = page.getByRole('button', {
+              name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
+            });
+            await register.waitFor();
+            await page.waitForTimeout(1200);
+            await humanClick(page, register);
+          } else {
+            await keyButton(page).waitFor();
+            await page.waitForTimeout(1200);
+            await humanClick(page, keyButton(page));
+          }
           await page
             .getByRole('navigation', {name: 'Main', exact: true})
             .waitFor();
@@ -589,78 +623,99 @@ test(
         await humanClick(page, link);
         await page.waitForTimeout(350);
       };
+      /** Scrolls with the mouse wheel until the element sits fully on screen, so a caption never describes something below the fold. */
+      async function bringIntoView(
+        page: Page,
+        target: ReturnType<Page['locator']>,
+      ) {
+        for (let step = 0; step < 14; step++) {
+          const box = await target.boundingBox();
+          assert.ok(box, 'The captioned element is on the page.');
+          const bottom = box.y + Math.min(box.height, 700);
+          if (box.y >= 60 && bottom <= 880) return;
+          await scrollPage(page, box.y < 60 ? -400 : 400);
+        }
+        assert.fail('The captioned element never came fully into view.');
+      }
+      const heading = (page: Page) =>
+        page.locator('main h1, main h2, h1').first();
+      /** One step of a person's story: the page they open, what they need, and what the screen shows. */
+      interface Beat {
+        key: string;
+        title: string;
+        detail: string;
+      }
+      const toured = new Set<string>();
+      const tell = async (
+        page: Page,
+        chapter: Parameters<Parameters<typeof record>[4]>[1],
+        beats: Beat[],
+      ) => {
+        for (const beat of beats) {
+          toured.add(beat.key);
+          await visit(page, beat.key);
+          await chapter(
+            beat.title,
+            beat.detail,
+            HOLD,
+            undefined,
+            heading(page),
+          );
+        }
+      };
       await record(
         '01-overview',
-        'QC Platform overview',
-        'software_owner',
+        'A QC director starts the week',
+        'qc_director',
         {
-          title: 'Sign in',
+          title: 'A quality control director signs in',
           detail:
-            'A password, then a passkey. Visitors can make a practice account instead.',
+            'A password first, then a passkey kept on the director’s own device.',
         },
         async (page, chapter) => {
           await chapter(
-            'One workspace for SNAP quality control',
-            'Fictional cases in a test copy, seen as the software owner.',
-          );
-          await visit(page, 'cases');
-          await chapter('Open the case list', 'Casework is in the side menu.');
-          await chapter(
-            'Scroll through the cases',
-            'Each case shows its stage, its reviewer and the days left.',
+            'The home page says what needs attention first',
+            'Quality control (QC) checks that SNAP payments were right.',
             HOLD,
-            async () => {
-              await scrollPage(page, 540);
-              await scrollPage(page, -540);
-            },
+            undefined,
+            heading(page),
           );
+          await tell(page, chapter, [
+            {
+              key: 'qc',
+              title: 'Is the review work on track?',
+              detail:
+                'Progress, cases near their deadline and where errors occur.',
+            },
+            {
+              key: 'cases',
+              title: 'Which cases are closest to due?',
+              detail:
+                'Each case shows its stage, its reviewer and the days left.',
+            },
+          ]);
           await chapter(
-            'Open a case',
-            'Each case shows its review steps and its eligibility calculation.',
+            'Open one case',
+            'Its review steps and eligibility calculation sit side by side.',
             HOLD,
             async () => {
               await visit(page, `case/${caseId}?tab=comp`);
             },
+            page.getByRole('tab', {name: 'Computation', exact: true}),
           );
-          await humanClick(
-            page,
-            page.getByRole('tab', {name: 'Narrative', exact: true}),
-          );
-          await chapter(
-            'Read the case narrative',
-            'Only the assigned reviewer can change it.',
-          );
-          await visit(page, 'manual');
-          await chapter(
-            'Keep policy close to the work',
-            'Answers cite policy. A person makes every eligibility decision.',
-          );
-          await visit(page, 'review');
-          await chapter(
-            'Clear cases in a separate step',
-            'A supervisor clears each case. None is waiting yet.',
-          );
-          await visit(page, 'qc');
-          await chapter(
-            'See quality and performance together',
-            'Review progress, near deadlines and where errors occur.',
-          );
-          await visit(page, 'ai-governance');
-          await chapter(
-            'Govern the use of AI',
-            'A working record of each AI use, its evidence and the human decisions.',
-          );
-          await visit(page, 'configuration');
-          await chapter(
-            'Set up the platform for an agency',
-            'The choices an agency makes before go-live.',
-          );
-          await visit(page, 'audit');
-          await chapter(
-            'Keep the activity record',
-            'Each entry links to the one before it, so any change would show.',
-            5000,
-          );
+          await tell(page, chapter, [
+            {
+              key: 'transmittal',
+              title: 'What goes to the federal government?',
+              detail: 'Only cleared cases go into the federal upload file.',
+            },
+            {
+              key: 'audit',
+              title: 'Every step leaves a record',
+              detail:
+                'Each entry links to the one before it, so a change would show.',
+            },
+          ]);
         },
       );
       await record(
@@ -790,105 +845,251 @@ test(
           );
         },
       );
-      const groups = [
+      await record(
+        '04-casework',
+        'A supervisor runs the casework day',
+        'qc_supervisor',
         {
-          id: '04-casework',
-          title: 'Casework and client-support workspaces',
-          keys: [
-            'cases',
-            'board',
-            'pre-approval',
-            'letters',
-            'hearings',
-            'language-access',
-            'calls',
-            'mailroom',
-            'disputes',
-          ],
+          title: 'A quality control supervisor signs in',
+          detail: 'A password first, then a passkey.',
         },
+        async (page, chapter) => {
+          await tell(page, chapter, [
+            {
+              key: 'cases',
+              title: 'Which reviews need a supervisor today?',
+              detail: 'Find a review, check its due date and open the case.',
+            },
+            {
+              key: 'board',
+              title: 'See every open case by stage',
+              detail: 'Move a case on when its work is done.',
+            },
+            {
+              key: 'pre-approval',
+              title: 'Check the risky parts before approval',
+              detail: 'Wages or shelter costs may need a second look.',
+            },
+            {
+              key: 'letters',
+              title: 'Approve the letters households receive',
+              detail: 'A supervisor approves each template before use.',
+            },
+            {
+              key: 'mailroom',
+              title: 'Pass new paper to the right case',
+              detail: 'Scans arrive sorted by how urgent they are.',
+            },
+            {
+              key: 'disputes',
+              title: 'Answer a disagreement about a finding',
+              detail:
+                'The Regional Office can disagree. The record shows each step.',
+            },
+          ]);
+        },
+      );
+      await record(
+        '05-policy',
+        'A reviewer checks policy before deciding',
+        'qc_reviewer',
         {
-          id: '05-policy',
-          title: 'Policy, guidance and training workspaces',
-          keys: ['manual', 'rules', 'training', 'how-it-works'],
+          title: 'A quality control reviewer signs in',
+          detail: 'A password first, then a passkey.',
         },
+        async (page, chapter) => {
+          await tell(page, chapter, [
+            {
+              key: 'manual',
+              title: 'Unsure of a rule? Look it up first',
+              detail: 'Ask about policy or open the policy reader.',
+            },
+            {
+              key: 'rules',
+              title: 'See the rule and its source',
+              detail:
+                'Each rule shows where it came from and how far it was checked.',
+            },
+            {
+              key: 'training',
+              title: 'Practice before the next case',
+              detail: 'Short lessons on reviewing cases correctly.',
+            },
+            {
+              key: 'how-it-works',
+              title: 'Know who decides what',
+              detail: 'Each duty is tied to the public rule behind it.',
+            },
+          ]);
+        },
+      );
+      await record(
+        '06-quality',
+        'A director checks that reviews are accurate',
+        'qc_director',
         {
-          id: '06-quality',
-          title: 'Quality assurance and follow-up workspaces',
-          keys: [
-            'qa-reviews',
-            'qa-follow-up',
-            'document-checks',
-            'qa-audits',
-            'assurance',
-            'qa-flagged',
-            'corrective-actions',
-          ],
+          title: 'A quality control director signs in',
+          detail: 'A password first, then a passkey.',
         },
+        async (page, chapter) => {
+          await tell(page, chapter, [
+            {
+              key: 'qa-flagged',
+              title: 'Which cases are likely to have an error?',
+              detail: 'They are listed before quality control reviews them.',
+            },
+            {
+              key: 'qa-reviews',
+              title: 'Check work outside the sample',
+              detail:
+                'Quality assurance (QA) reviews cases the sample did not pick.',
+            },
+            {
+              key: 'qa-audits',
+              title: 'Check finished reviews a second time',
+              detail: 'Each audit gets a score.',
+            },
+            {
+              key: 'qa-follow-up',
+              title: 'Who must fix each error?',
+              detail: 'Follow-up shows the owner and how often it happens.',
+            },
+            {
+              key: 'corrective-actions',
+              title: 'Turn results into a plan',
+              detail:
+                'Plans come from final results. They cannot change a finding.',
+            },
+          ]);
+        },
+      );
+      await record(
+        '07-performance',
+        'A director prepares the monthly report',
+        'qc_director',
         {
-          id: '07-performance',
-          title: 'Performance and reporting workspaces',
-          keys: [
-            'qc',
-            'timeliness',
-            'payment-error-rate',
-            'results',
-            'my-findings',
-            'reports',
-            'unit-workload',
-            'transmittal',
-          ],
+          title: 'A quality control director signs in',
+          detail: 'A password first, then a passkey.',
         },
+        async (page, chapter) => {
+          await tell(page, chapter, [
+            {
+              key: 'qc',
+              title: 'Start with progress',
+              detail:
+                'See reviews done, cases near deadline and where errors occur.',
+            },
+            {
+              key: 'timeliness',
+              title: 'Is every case on time?',
+              detail: 'Each case is due 115 days after its sample month ends.',
+            },
+            {
+              key: 'payment-error-rate',
+              title: 'What is the error rate?',
+              detail: 'The rate comes from this jurisdiction’s own sample.',
+            },
+            {
+              key: 'results',
+              title: 'Read the results',
+              detail: 'Results appear here after the first review is cleared.',
+            },
+            {
+              key: 'unit-workload',
+              title: 'Check workload fairly',
+              detail:
+                'It shows workload only, so no one is rewarded for finding fewer errors.',
+            },
+            {
+              key: 'transmittal',
+              title: 'Send the file',
+              detail:
+                'Build the file of cleared cases for the federal QC system.',
+            },
+          ]);
+        },
+      );
+      await record(
+        '08-administration',
+        'A new system administrator’s first day',
+        'system_admin',
         {
-          id: '08-administration',
-          title: 'Agency administration and security workspaces',
-          keys: [
-            'configuration',
-            'accounts',
-            'staff',
-            'audit',
-            'access',
-            'security-notices',
-            'access-reviews',
-            'emergency',
-            'ops',
-            'account',
-          ],
+          title: 'A new system administrator signs in for the first time',
+          detail:
+            'Sign in with a password, then register a passkey for next time.',
         },
+        async (page, chapter) => {
+          await tell(page, chapter, [
+            {
+              key: 'configuration',
+              title: 'Set the choices before go-live',
+              detail: 'Each agency decides how its own review works.',
+            },
+            {
+              key: 'accounts',
+              title: 'Create accounts and give roles',
+              detail: 'Administrators manage accounts. They cannot open cases.',
+            },
+            {
+              key: 'access',
+              title: 'See what each role may do',
+              detail: 'Every change shows who signed it off.',
+            },
+            {
+              key: 'audit',
+              title: 'Read the activity record',
+              detail: 'Staff can add entries but never change or delete them.',
+            },
+            {
+              key: 'security-notices',
+              title: 'Watch for unusual use',
+              detail:
+                'Account changes and unusual use of admin accounts show here.',
+            },
+            {
+              key: 'ops',
+              title: 'Check the system is healthy',
+              detail: 'Checks are measured against the agency’s own targets.',
+            },
+          ]);
+        },
+      );
+      await record(
+        '09-integrations-ai',
+        'A director checks connections and AI governance',
+        'qc_director',
         {
-          id: '09-integrations-ai',
-          title: 'Eligibility connections and AI governance workspaces',
-          keys: [
-            'eligibility-system',
-            'second-look',
-            'ai-governance',
-            'alerts',
-            'notifications',
-          ],
+          title: 'A quality control director signs in',
+          detail: 'A password first, then a passkey.',
         },
-      ];
-      for (const group of groups) {
-        await record(
-          group.id,
-          group.title,
-          'software_owner',
-          {
-            title: group.title,
-            detail:
-              'Sign in with a password and a passkey. Fictional cases in a test copy, seen as the software owner.',
-          },
-          async (page, chapter) => {
-            for (const key of group.keys) {
-              if (!availablePages.has(key)) continue;
-              await visit(page, key);
-              const label = PAGES.find(p => p.key === key)?.label;
-              assert.ok(label, `Registered page ${key}`);
-              const detail = PAGE_DETAILS[key];
-              assert.ok(detail, `A plain caption describes page ${key}`);
-              await chapter(label, detail);
-            }
-          },
-        );
-      }
+        async (page, chapter) => {
+          await tell(page, chapter, [
+            {
+              key: 'eligibility-system',
+              title: 'Where does the case data come from?',
+              detail:
+                'The platform reads each jurisdiction’s eligibility data.',
+            },
+            {
+              key: 'second-look',
+              title: 'Which cases get a second look?',
+              detail:
+                'Rules flag sampled cases, beside a random comparison group.',
+            },
+            {
+              key: 'ai-governance',
+              title: 'Who decided about each AI use?',
+              detail:
+                'A working record of each use, its evidence and the human decision.',
+            },
+            {
+              key: 'alerts',
+              title: 'Which alerts did the rules raise?',
+              detail: 'Reminders from the alert rules the agency sets up.',
+            },
+          ]);
+        },
+      );
       await record(
         '10-reviewer-work-queue',
         'Reviewer: work queue and case evidence',
@@ -939,30 +1140,36 @@ test(
       );
       await record(
         '11-policy-reader',
-        'Policy manual: open and read a source',
-        'software_owner',
+        'A reviewer reads the policy behind a rule',
+        'qc_reviewer',
         {
-          title: 'Sign in',
-          detail: 'Fictional cases in a test copy, seen as the software owner.',
+          title: 'A quality control reviewer signs in',
+          detail: 'A password first, then a passkey.',
         },
         async (page, chapter) => {
           await visit(page, 'manual');
           await chapter(
-            'Open the policy manual',
-            'Ask about policy or open the policy reader.',
+            'A reviewer needs the wording of a rule',
+            'Ask about policy, or open the policy reader.',
+            HOLD,
+            undefined,
+            heading(page),
           );
-          await humanClick(
-            page,
-            page.getByRole('button', {name: 'Open policy reader', exact: true}),
-          );
+          const reader = page.getByRole('button', {
+            name: 'Open policy reader',
+            exact: true,
+          });
+          await humanClick(page, reader);
           await chapter(
-            'Read a source',
+            'Read the source itself',
             'Each rule stays linked to the manual section it came from.',
             5000,
+            undefined,
+            heading(page),
           );
         },
       );
-      const covered = new Set(groups.flatMap(g => g.keys));
+      const covered = new Set(toured);
       const integratedFeatures = availablePages.has('chat') ? ['chat'] : [];
       for (const key of integratedFeatures) covered.add(key);
       covered.add('');
