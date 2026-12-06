@@ -1108,12 +1108,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.550",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "establishes_requirement",
             "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
             "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       }
     },
     {
@@ -1142,12 +1144,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.550",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "establishes_requirement",
             "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
             "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       },
       "authority": "jurisdiction_only"
     },
@@ -1177,12 +1181,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.550",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "establishes_requirement",
             "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
             "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       },
       "authority": "jurisdiction_only"
     },
@@ -1212,12 +1218,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.550",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "establishes_requirement",
             "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
             "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       },
       "authority": "jurisdiction_only"
     },
@@ -1247,12 +1255,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.550",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "establishes_requirement",
             "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
             "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       },
       "authority": "jurisdiction_only"
     },
@@ -1282,12 +1292,14 @@
             "documentType": "regulation",
             "url": "https://www.ecfr.gov/current/title-42/section-435.550",
             "retrievedAt": "2026-12-06",
-            "reviewedBy": "Claude Code (not yet approved by the owner)",
+            "reviewedBy": "Owner's subject matter expert, approved 2026-12-06",
             "role": "establishes_requirement",
             "roleExplanation": "States that the work requirement sections cover the 50 States and DC and not the territories.",
             "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210"
           }
-        ]
+        ],
+        "verifiedBy": "Owner's subject matter expert, approved 2026-12-06",
+        "verifiedAt": "2026-12-06"
       },
       "authority": "jurisdiction_only"
     }
