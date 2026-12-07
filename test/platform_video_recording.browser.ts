@@ -110,7 +110,7 @@ const PAGE_DETAILS: Record<string, string> = {
     'Plans that come from final results. They cannot change a finding.',
   qc: 'Quality control (QC) progress, near deadlines and where errors occur.',
   timeliness: 'Each case is due 115 days after its sample month ends.',
-  'payment-error-rate': 'The jurisdiction’s own error rate from its QC sample.',
+  'payment-error-rate': "The jurisdiction's own error rate from its QC sample.",
   results: 'Results appear here after the first review is cleared.',
   'my-findings': 'QC findings across this agency.',
   reports: 'Reviewer work for the dates you choose.',
@@ -127,10 +127,10 @@ const PAGE_DETAILS: Record<string, string> = {
   'security-notices': 'Account changes and unusual use of admin accounts.',
   'access-reviews': 'Check that each account still needs its access.',
   emergency: 'For when normal sign-in fails. The log records every use.',
-  ops: 'Checks measured against the agency’s own targets.',
+  ops: "Checks measured against the agency's own targets.",
   account: 'Owner access, roles and security keys for this account.',
   'eligibility-system':
-    'How QC Platform reads each jurisdiction’s eligibility data.',
+    "How QC Platform reads each jurisdiction's eligibility data.",
   'second-look':
     'Rules flag sampled cases for a person to look at again, beside a random comparison group.',
   'ai-governance':
@@ -676,7 +676,7 @@ test(
         {
           title: 'A quality control director signs in',
           detail:
-            'A password first, then a passkey kept on the director’s own device.',
+            "A password first, then a passkey kept on the director's own device.",
         },
         async (page, chapter) => {
           await chapter(
@@ -815,7 +815,7 @@ test(
           await visit(page, 'review');
           await chapter(
             'Open the supervisory review queue',
-            'A reviewer’s case waits here.',
+            "A reviewer's case waits here.",
           );
           await humanClick(
             page,
@@ -987,7 +987,7 @@ test(
             {
               key: 'payment-error-rate',
               title: 'What is the error rate?',
-              detail: 'The rate comes from this jurisdiction’s own sample.',
+              detail: "The rate comes from this jurisdiction's own sample.",
             },
             {
               key: 'results',
@@ -1011,7 +1011,7 @@ test(
       );
       await record(
         '08-administration',
-        'A new system administrator’s first day',
+        "A new system administrator's first day",
         'system_admin',
         {
           title: 'A new system administrator signs in for the first time',
@@ -1049,7 +1049,7 @@ test(
             {
               key: 'ops',
               title: 'Check the system is healthy',
-              detail: 'Checks are measured against the agency’s own targets.',
+              detail: "Checks are measured against the agency's own targets.",
             },
           ]);
         },
@@ -1096,7 +1096,7 @@ test(
           await visit(page, 'my-tasks');
           await chapter(
             'Start with assigned work',
-            'A quality control (QC) reviewer’s tasks, each with its next step and due date.',
+            "A quality control (QC) reviewer's tasks, each with its next step and due date.",
           );
           await chapter(
             'Open the field investigation',
@@ -1119,7 +1119,7 @@ test(
           await page.mouse.wheel(0, 350);
           await chapter(
             'Compare the agency and QC figures',
-            'The agency’s figures sit beside the reviewer’s own.',
+            "The agency's figures sit beside the reviewer's own.",
           );
           await humanClick(
             page,
