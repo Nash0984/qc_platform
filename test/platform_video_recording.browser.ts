@@ -1065,12 +1065,6 @@ test(
         async (page, chapter) => {
           await tell(page, chapter, [
             {
-              key: 'eligibility-system',
-              title: 'Where does the case data come from?',
-              detail:
-                'The platform reads each jurisdiction’s eligibility data.',
-            },
-            {
               key: 'second-look',
               title: 'Which cases get a second look?',
               detail:
