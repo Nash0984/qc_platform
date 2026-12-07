@@ -454,7 +454,8 @@ test(
         ) => {
           await page.waitForTimeout(SETTLE);
           // The narration only describes what is on screen: scroll until the named element is fully visible first.
-          if (shows) await bringIntoView(page, shows);
+          // With an action, the element may appear only after it, so the scroll waits for the action.
+          if (shows && !action) await bringIntoView(page, shows);
           assert.doesNotMatch(
             await page.locator('body').innerText(),
             /maryland/i,
@@ -471,6 +472,7 @@ test(
           await poster();
           if (action) {
             await action();
+            if (shows) await bringIntoView(page, shows);
             entry.until = Math.max(
               entry.until ?? 0,
               (Date.now() - started) / MS_PER_SECOND,
