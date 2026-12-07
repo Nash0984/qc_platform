@@ -911,12 +911,6 @@ test(
               detail: 'Ask about policy or open the policy reader.',
             },
             {
-              key: 'rules',
-              title: 'See the rule and its source',
-              detail:
-                'Each rule shows where it came from and how far it was checked.',
-            },
-            {
               key: 'training',
               title: 'Practice before the next case',
               detail: 'Short lessons on reviewing cases correctly.',
