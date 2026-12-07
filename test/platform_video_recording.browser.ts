@@ -654,6 +654,10 @@ test(
         beats: Beat[],
       ) => {
         for (const beat of beats) {
+          // A page missing from this role's menu is not part of its story, so the beat is skipped, not faked.
+          const nav = page.getByRole('navigation', {name: 'Main', exact: true});
+          if ((await nav.locator(`a[href="#/${beat.key}"]`).count()) === 0)
+            continue;
           toured.add(beat.key);
           await visit(page, beat.key);
           await chapter(
