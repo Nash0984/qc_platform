@@ -2,8 +2,8 @@
   "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
   "clips": {
     "01-overview": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
+      "recordedOn": "2026-12-07",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -210,16 +210,16 @@
       }
     },
     "04-casework": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
+      "recordedOn": "2026-12-07",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
         "portal/components/app/bits.tsx": "fa09c7f8dfb4eb6c1aa4706ceefd8f5a457f47f14aa78b31437ae40d64e6f202",
         "portal/components/app/form.tsx": "0d819fe7f58713522541d009c973467086c9148ea9e8c951b51e4dc88039af8d",
         "portal/components/app/jump_to.tsx": "b6442ca01b6532493bdc4c34f072f6c9696b3ecbad3a4971255e9990973c4b7d",
-        "portal/components/app/mailroom/mailroom_intake.tsx": "3c83c52da58c575ce8d16c92de49eaf6af1d15e98d9710bed814b45b3e02cd56",
-        "portal/components/app/mailroom/mailroom_review.tsx": "277c907561bd4851d966a928e5c06e722186246c40e0b144030dbba412196cc4",
+        "portal/components/app/mailroom/mailroom_intake.tsx": "8216b4e92f1b76f380722c838bb4155e82ebf3ac6f94b1e112c47998c936d083",
+        "portal/components/app/mailroom/mailroom_review.tsx": "72f876fc787c8a113714a5d34ac1570ca98fd0b71540d52726eb4e3fc2968159",
         "portal/components/app/mailroom/mailroom_types.ts": "608d720db1d84b91f81a0b18f6a1235186fda4370fd7c37e9a83930ba536f204",
         "portal/components/app/mailroom/mailroom_work_item.tsx": "ca7ee82cc2b9e9376fe4879bc11a9b3967c02add5ce68afbceaddfb3c97516ab",
         "portal/components/app/passkey_help.tsx": "30418c4188567aabd913b46f2c952832800f225687628e4c5f2246a6e51d0c3e",
@@ -274,8 +274,8 @@
       }
     },
     "05-policy": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
+      "recordedOn": "2026-12-07",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -359,8 +359,8 @@
       }
     },
     "06-quality": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
+      "recordedOn": "2026-12-07",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -418,8 +418,8 @@
       }
     },
     "07-performance": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
+      "recordedOn": "2026-12-07",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -481,8 +481,8 @@
       }
     },
     "08-administration": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
+      "recordedOn": "2026-12-07",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/account_notices.tsx": "d238b3866ebe097cd69562e73d306d0d262864fbdad0012fef4999860002f7a2",
@@ -549,8 +549,8 @@
       }
     },
     "09-integrations-ai": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "0f9071a3cf7b5c6078c9eeba0c4da585f88b669e",
+      "recordedOn": "2026-12-07",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/advisory_impact.tsx": "f9772eebc75e219875f1a23f7d96976f10fbcf184a6a80c10e18876158410542",
@@ -603,7 +603,7 @@
         "portal/pages/ai_governance.tsx": "928c7db63d9db91f309519788fd27fe566b5363a1164cf141ef8ea65645f3419",
         "portal/pages/alerts.tsx": "e4dc5b2bb00950bb3276e49e48a8aec07370566d0a39e5832a2be9ff04cd8603",
         "portal/pages/eligibility/renewal_policy_coverage.tsx": "933265208f5d2d1fcafde273cb557d82d44cb92363b35a28bf1787c2d01c17ef",
-        "portal/pages/eligibility/renewal_review.tsx": "31da04b183fcde11e1c82bf6ff8a3c9adebfbda3d7188f146e9c4b6c11cf8f82",
+        "portal/pages/eligibility/renewal_review.tsx": "0cda5b536fe62c1f3f9beb86e7159369b367264f26982753ce0823e53d288bc8",
         "portal/pages/eligibility_system.tsx": "2f9901ce38e0e5c90b3ddbfed17ba54e16ce2ca4241adcc37063e7d085861270",
         "portal/pages/notifications.tsx": "85bc08cf8a9f528c3b5fc396283eb9ea9314dcf20bd27566ab34da6afa19cd34",
         "portal/pages/second_look_case_panel.tsx": "46754c6853494905f72f8d5e8ad4a949fc4f7f7428a73dfa4d6565eeaf5d841e",
@@ -690,8 +690,8 @@
       }
     },
     "11-policy-reader": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "0f9071a3cf7b5c6078c9eeba0c4da585f88b669e",
+      "recordedOn": "2026-12-07",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
