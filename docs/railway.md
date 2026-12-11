@@ -15,7 +15,7 @@ Untested. This page was written on December 11, 2026 in a session where Docker h
 | File           | What it does                                                                                                                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `railway.json` | Tells Railway to build the `Dockerfile`, run `npm run db:migrate` before each deploy, start with `npm start`, and check `/api/health`.                                                                         |
-| `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci`, `pnpm --dir portal install --frozen-lockfile` and `npm run build`. It also installs what two features need. |
+| `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. It also installs what two features need. |
 
 The two features:
 
