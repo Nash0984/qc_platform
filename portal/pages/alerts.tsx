@@ -15,7 +15,7 @@ import {api, has, fmtD} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
-import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
+import {RadioGroup} from '@/components/ui/radio_group';
 import {
   Table,
   TableBody,
@@ -33,6 +33,7 @@ import {
   PickField,
   TextField,
   useCheck,
+  RadioRow,
 } from '@/components/app/form';
 import {
   Chip,
@@ -322,14 +323,8 @@ function Prefs() {
             value={mode}
             onValueChange={v => setMode(v as 'individual' | 'summary')}
           >
-            <label className="flex min-h-11 cursor-pointer items-center gap-3">
-              <RadioGroupItem value="individual" />
-              Each alert as it happens
-            </label>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3">
-              <RadioGroupItem value="summary" />
-              One summary a day
-            </label>
+            <RadioRow value="individual" label="Each alert as it happens" />
+            <RadioRow value="summary" label="One summary a day" />
           </RadioGroup>
         </Group>
         {emailReady ? (

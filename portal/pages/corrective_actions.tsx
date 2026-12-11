@@ -22,6 +22,7 @@ import {
   Actions as FormActions,
   useCheck,
 } from '@/components/app/form';
+import {Checkbox} from '@/components/ui/checkbox';
 import {
   PageHead,
   Panel,
@@ -208,13 +209,10 @@ export default function CorrectiveActions() {
             />
             <div>
               <label className="flex items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-describedby="snap-payment-plan-hint"
                   checked={f.trackSnapPayment}
-                  onChange={e =>
-                    setF({...f, trackSnapPayment: e.target.checked})
-                  }
+                  onCheckedChange={v => setF({...f, trackSnapPayment: v})}
                 />
                 Verify a SNAP payment correction or recovery
               </label>
@@ -575,11 +573,10 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
                 />
                 <div>
                   <label className="flex items-center gap-2 text-sm font-medium">
-                    <input
+                    <Checkbox
                       id={chk.id('posted')}
-                      type="checkbox"
                       checked={posted}
-                      onChange={e => setPosted(e.target.checked)}
+                      onCheckedChange={setPosted}
                       aria-invalid={!!chk.err('posted')}
                       aria-describedby={
                         chk.err('posted')

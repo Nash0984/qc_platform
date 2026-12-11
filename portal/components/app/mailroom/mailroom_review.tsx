@@ -9,7 +9,7 @@
  */
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
-import {TextField, AreaField} from '@/components/app/form';
+import {AreaField, CheckRow, PickField, TextField} from '@/components/app/form';
 import {Panel} from '@/components/app/bits';
 import {
   dateTime,
@@ -161,58 +161,61 @@ export function MailroomReview({
             }));
           }}
         >
-          <label className="block">
-            Confirmed program{' '}
-            <select
-              value={program}
-              onChange={e => {
-                setProgram(e.target.value);
-                setOutcome('needs_screening');
-              }}
-            >
-              <option value="unknown">Unknown</option>
-              <option>SNAP</option>
-              <option>Medicaid</option>
-              <option value="other">Other program</option>
-            </select>
-          </label>
-          <label className="block">
-            Confirmed document nature{' '}
-            <select
-              value={kind}
-              onChange={e => {
-                setKind(e.target.value);
-                setOutcome('needs_screening');
-              }}
-            >
-              <option value="unknown">Unknown</option>
-              <option value="application">Application</option>
-              <option value="other">Not an application</option>
-            </select>
-          </label>
-          <label className="block">
-            Screening outcome{' '}
-            <select value={outcome} onChange={e => setOutcome(e.target.value)}>
-              <option value="needs_screening">Still needs screening</option>
-              <option value="urgent">
-                {snap
+          <PickField
+            label="Confirmed program"
+            placeholder={null}
+            value={program}
+            onChange={v => {
+              setProgram(v);
+              setOutcome('needs_screening');
+            }}
+            options={[
+              {value: 'unknown', label: 'Unknown'},
+              {value: 'SNAP', label: 'SNAP'},
+              {value: 'Medicaid', label: 'Medicaid'},
+              {value: 'other', label: 'Other program'},
+            ]}
+          />
+          <PickField
+            label="Confirmed document nature"
+            placeholder={null}
+            value={kind}
+            onChange={v => {
+              setKind(v);
+              setOutcome('needs_screening');
+            }}
+            options={[
+              {value: 'unknown', label: 'Unknown'},
+              {value: 'application', label: 'Application'},
+              {value: 'other', label: 'Not an application'},
+            ]}
+          />
+          <PickField
+            label="Screening outcome"
+            placeholder={null}
+            value={outcome}
+            onChange={setOutcome}
+            options={[
+              {value: 'needs_screening', label: 'Still needs screening'},
+              {
+                value: 'urgent',
+                label: snap
                   ? 'Agency identified expedited service'
-                  : 'Time-sensitive, route to program staff'}
-              </option>
-              {snap ? (
-                <option value="not_identified">
-                  Completed prescreen did not identify expedited service
-                </option>
-              ) : (
-                <option
-                  value="no_urgency_identified"
-                  disabled={program === 'unknown' || kind === 'unknown'}
-                >
-                  Reviewed usable evidence; no urgency identified
-                </option>
-              )}
-            </select>
-          </label>
+                  : 'Time-sensitive, route to program staff',
+              },
+              snap
+                ? {
+                    value: 'not_identified',
+                    label:
+                      'Completed prescreen did not identify expedited service',
+                  }
+                : {
+                    value: 'no_urgency_identified',
+                    label: 'Reviewed usable evidence; no urgency identified',
+                    disabled: program === 'unknown' || kind === 'unknown',
+                  },
+            ]}
+          />
           <TextField
             label="Screening event time"
             name="screenedAt"
@@ -223,14 +226,11 @@ export function MailroomReview({
           />
           {snap && (
             <>
-              <label className="block">
-                <input
-                  type="checkbox"
-                  checked={confirm}
-                  onChange={e => setConfirm(e.target.checked)}
-                />{' '}
-                Confirm controlling SNAP filing date
-              </label>
+              <CheckRow
+                checked={confirm}
+                onChange={setConfirm}
+                label="Confirm controlling SNAP filing date"
+              />
               {confirm && (
                 <fieldset className="space-y-3 rounded border p-3">
                   <legend>Filing basis</legend>
@@ -241,23 +241,26 @@ export function MailroomReview({
                     application and actual release. Do not use a carrier or scan
                     event as receipt.
                   </p>
-                  <label className="block">
-                    Controlling event{' '}
-                    <select
-                      name="mode"
-                      defaultValue={old?.filing?.mode ?? 'designated_receipt'}
-                    >
-                      <option value="designated_receipt">
-                        Receipt at the designated SNAP office
-                      </option>
-                      <option value="after_hours">
-                        Designated office received it after hours
-                      </option>
-                      <option value="institutional_release">
-                        Qualifying institutional release
-                      </option>
-                    </select>
-                  </label>
+                  <PickField
+                    label="Controlling event"
+                    name="mode"
+                    placeholder={null}
+                    defaultValue={old?.filing?.mode ?? 'designated_receipt'}
+                    options={[
+                      {
+                        value: 'designated_receipt',
+                        label: 'Receipt at the designated SNAP office',
+                      },
+                      {
+                        value: 'after_hours',
+                        label: 'Designated office received it after hours',
+                      },
+                      {
+                        value: 'institutional_release',
+                        label: 'Qualifying institutional release',
+                      },
+                    ]}
+                  />
                   <TextField
                     label="Observed controlling event time"
                     name="controllingAt"
@@ -278,10 +281,11 @@ export function MailroomReview({
                     defaultValue={item.screening?.timing?.filingDate}
                     required
                   />
-                  <label className="block">
-                    <input name="minimum" type="checkbox" required /> Verified
-                    name, address and required signature
-                  </label>
+                  <CheckRow
+                    name="minimum"
+                    required
+                    label="Verified name, address and required signature"
+                  />
                   <TextField
                     label="Evidence and agency procedure supporting this filing date"
                     name="basis"
@@ -291,15 +295,11 @@ export function MailroomReview({
                   />
                   {outcome === 'urgent' && (
                     <>
-                      <label className="block">
-                        <input
-                          type="checkbox"
-                          checked={late}
-                          onChange={e => setLate(e.target.checked)}
-                        />{' '}
-                        Record qualified late discovery after an unsuccessful
-                        prescreen
-                      </label>
+                      <CheckRow
+                        checked={late}
+                        onChange={setLate}
+                        label="Record qualified late discovery after an unsuccessful prescreen"
+                      />
                       {late && (
                         <>
                           <TextField

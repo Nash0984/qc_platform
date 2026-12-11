@@ -11,6 +11,7 @@
  */
 import {useEffect, type ReactNode} from 'react';
 import {cn} from '@/lib/utils';
+import {Button} from '@/components/ui/button';
 import {TableLabel} from '@/components/ui/table';
 import {S, daysLeft, dueSoonDays, marks} from '@/lib/api';
 import {daysText} from '@/lib/terms';
@@ -196,20 +197,36 @@ const alertKind: Record<Tone, string> = {
   info: 'info',
   neutral: 'info',
 };
-/** U.S. Web Design System alert. Errors are announced at once; the others are read in their place. */
+/** U.S. Web Design System alert. Errors are announced at once; the others are read in their place. `heading` adds a bold title line; `actions` adds buttons under the text; `slim` is the one-line form with a smaller icon; `className` sets the spacing around it (the default is a 1rem gap below). */
 export const Banner = ({
   tone = 'info',
+  heading,
+  slim,
+  className,
+  actions,
   children,
 }: {
   tone?: Tone;
+  heading?: string;
+  slim?: boolean;
+  className?: string;
+  /** Buttons or links shown under the text. */
+  actions?: ReactNode;
   children: ReactNode;
 }) => (
   <div
     role={tone === 'bad' ? 'alert' : undefined}
-    className={cn('usa-alert mb-4', `usa-alert--${alertKind[tone]}`)}
+    className={cn(
+      'usa-alert mb-4',
+      `usa-alert--${alertKind[tone]}`,
+      slim && 'usa-alert--slim',
+      className,
+    )}
   >
     <div className="usa-alert__body">
+      {heading && <h2 className="usa-alert__heading">{heading}</h2>}
       <div className="usa-alert__text">{children}</div>
+      {actions}
     </div>
   </div>
 );
@@ -290,30 +307,32 @@ export const ErrorBox = ({
   /** Loads the part again. Without it, Try again reloads the page. */
   retry?: () => void;
 }) => (
-  <div role="alert" className="usa-alert usa-alert--error">
-    <div className="usa-alert__body">
-      <h2 className="usa-alert__heading">
-        {e.status === 403
-          ? `You do not have access to this ${what}`
-          : `This ${what} did not load`}
-      </h2>
-      <p className="usa-alert__text">
-        {e.message}
-        {e.status === 403
-          ? ' Ask a supervisor if you need access.'
-          : ' Select Try again. If it keeps happening, tell your supervisor.'}
-      </p>
-      {e.status !== 403 && (
-        <button
+  <Banner
+    tone="bad"
+    className="mb-0"
+    heading={
+      e.status === 403
+        ? `You do not have access to this ${what}`
+        : `This ${what} did not load`
+    }
+    actions={
+      e.status !== 403 && (
+        <Button
           type="button"
-          className="usa-button usa-button--outline mt-2"
+          variant="outline"
+          className="mt-2"
           onClick={() => (retry ? retry() : location.reload())}
         >
           Try again
-        </button>
-      )}
-    </div>
-  </div>
+        </Button>
+      )
+    }
+  >
+    {e.message}
+    {e.status === 403
+      ? ' Ask a supervisor if you need access.'
+      : ' Select Try again. If it keeps happening, tell your supervisor.'}
+  </Banner>
 );
 export const Empty = ({children}: {children: ReactNode}) => (
   <div className="px-2 py-6 text-center text-muted-foreground">{children}</div>

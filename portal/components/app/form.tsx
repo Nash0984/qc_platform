@@ -190,11 +190,15 @@ export const FileField = ({
   className,
   accept,
   multiple,
+  name,
+  required,
   onFile,
   onFiles,
 }: C & {
   accept?: string;
   multiple?: boolean;
+  name?: string;
+  required?: boolean;
   onFile?: (f: File | null) => void;
   onFiles?: (f: File[]) => void;
 }) => (
@@ -212,6 +216,8 @@ export const FileField = ({
       <input
         {...a}
         type="file"
+        name={name}
+        required={required}
         accept={accept}
         multiple={multiple}
         className="usa-file-input"
@@ -226,8 +232,9 @@ export const FileField = ({
 export interface Opt {
   value: string;
   label: string;
+  disabled?: boolean;
 }
-/** Dropdown: the native select (usa-select), so it works with every keyboard, phone and screen reader. An empty value shows the placeholder first. */
+/** Dropdown: the native select (usa-select), so it works with every keyboard, phone and screen reader. An empty value shows the placeholder first. Give `value` and `onChange` to control it, or `name` and `defaultValue` to read it from the form when it is sent. */
 export const PickField = ({
   id,
   label,
@@ -236,15 +243,21 @@ export const PickField = ({
   optional,
   className,
   value,
+  defaultValue,
   onChange,
   options,
   disabled,
+  name,
+  required,
   placeholder = 'Choose one',
 }: C & {
-  value: string;
-  onChange: (v: string) => void;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (v: string) => void;
   options: Opt[];
   disabled?: boolean;
+  name?: string;
+  required?: boolean;
   placeholder?: string | null;
 }) => (
   <Field {...{id, label, hint, error, optional, className}}>
@@ -252,13 +265,15 @@ export const PickField = ({
       <select
         {...a}
         className={cn('usa-select', error && 'usa-input--error')}
-        value={value}
+        name={name}
+        required={required}
+        {...(value === undefined ? {defaultValue} : {value})}
         disabled={disabled}
-        onChange={e => onChange(e.target.value)}
+        onChange={e => onChange?.(e.target.value)}
       >
         {placeholder !== null && <option value="">- {placeholder} -</option>}
         {options.map(o => (
-          <option key={o.value} value={o.value}>
+          <option key={o.value} value={o.value} disabled={o.disabled}>
             {o.label}
           </option>
         ))}
@@ -337,17 +352,26 @@ export const Actions = ({children}: {children: ReactNode}) => (
   <div className="flex flex-wrap items-center gap-3 pt-1">{children}</div>
 );
 import {Checkbox} from '@/components/ui/checkbox';
-/** A checkbox with its label; the whole row is the click target (44px tall). */
+import {RadioGroupItem} from '@/components/ui/radio_group';
+/** A checkbox with its label; the whole row is the click target (44px tall). Give `checked` and `onChange` to control it, or `name` (and `defaultChecked`) to read it from the form when it is sent. */
 export const CheckRow = ({
   label,
   checked,
+  defaultChecked,
   onChange,
+  name,
+  required,
+  disabled,
   title,
   className,
 }: {
   label: ReactNode;
-  checked: boolean;
-  onChange: (v: boolean) => void;
+  checked?: boolean;
+  defaultChecked?: boolean;
+  onChange?: (v: boolean) => void;
+  name?: string;
+  required?: boolean;
+  disabled?: boolean;
   className?: string;
   /** Tooltip, for a code kept out of the visible label. */
   title?: string;
@@ -356,7 +380,31 @@ export const CheckRow = ({
     className={cn('flex min-h-11 cursor-pointer items-center gap-3', className)}
     title={title}
   >
-    <Checkbox checked={checked} onCheckedChange={v => onChange(v === true)} />
+    <Checkbox
+      name={name}
+      required={required}
+      disabled={disabled}
+      checked={checked}
+      defaultChecked={defaultChecked}
+      onCheckedChange={v => onChange?.(v)}
+    />
+    {label}
+  </label>
+);
+/** A radio button with its label, for use inside a RadioGroup; the whole row is the click target (44px tall). */
+export const RadioRow = ({
+  value,
+  label,
+  className,
+}: {
+  value: string;
+  label: ReactNode;
+  className?: string;
+}) => (
+  <label
+    className={cn('flex min-h-11 cursor-pointer items-center gap-3', className)}
+  >
+    <RadioGroupItem value={value} />
     {label}
   </label>
 );

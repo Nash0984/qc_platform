@@ -42,6 +42,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
+  Banner,
   Chip,
   Empty,
   ErrorBox,
@@ -307,46 +308,36 @@ function Send({go}: {go?: (to: string) => void}) {
   return (
     <>
       {noTemplate && (
-        <div className="usa-alert usa-alert--warning mb-4">
-          <div className="usa-alert__body">
-            <h2 className="usa-alert__heading">
-              No approved template for this letter
-            </h2>
-            <p className="usa-alert__text">
-              {KIND[kind] ?? kind} letters can't be prepared until a template is
-              approved. A person whose role can “
-              {permissionLabel('letter:edit')}” writes it on the Templates tab.
-              Then a different person whose role can “
-              {permissionLabel('letter:approve')}” approves it.
-            </p>
-          </div>
-        </div>
+        <Banner tone="warn" heading="No approved template for this letter">
+          {KIND[kind] ?? kind} letters can't be prepared until a template is
+          approved. A person whose role can “{permissionLabel('letter:edit')}”
+          writes it on the Templates tab. Then a different person whose role can
+          “{permissionLabel('letter:approve')}” approves it.
+        </Banner>
       )}
       {langs.data && notReady.length > 0 && (
-        <div className="usa-alert usa-alert--warning mb-4">
-          <div className="usa-alert__body">
-            <h2 className="usa-alert__heading">
-              {notReady.length === enabled.length
-                ? "You can't prepare letters yet"
-                : `Letters in ${names(notReady)} can't be prepared yet`}
-            </h2>
-            <p className="usa-alert__text">
-              Add the required wording for {names(notReady)} on Language access.
-              {go && (
-                <>
-                  {' '}
-                  <Button
-                    variant="link"
-                    className="h-auto p-0"
-                    onClick={() => go('/language-access')}
-                  >
-                    Go to Language access
-                  </Button>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
+        <Banner
+          tone="warn"
+          heading={
+            notReady.length === enabled.length
+              ? "You can't prepare letters yet"
+              : `Letters in ${names(notReady)} can't be prepared yet`
+          }
+        >
+          Add the required wording for {names(notReady)} on Language access.
+          {go && (
+            <>
+              {' '}
+              <Button
+                variant="link"
+                className="h-auto p-0"
+                onClick={() => go('/language-access')}
+              >
+                Go to Language access
+              </Button>
+            </>
+          )}
+        </Banner>
       )}
       <Panel title="Choose cases and a letter">
         <Form check={{errors: [...one.errors, ...many.errors]}}>

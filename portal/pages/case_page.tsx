@@ -25,6 +25,7 @@ import {
   ErrorSummary,
   Form,
   useCheck,
+  CheckRow,
 } from '@/components/app/form';
 import {useEffect, useRef, useState} from 'react';
 import {Textarea} from '@/components/ui/textarea';
@@ -1286,14 +1287,13 @@ export default function CasePage({
                 </Table>
                 {editable ? (
                   <>
-                    <label className="mt-3 flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={!!C.data.compReviewed}
-                        disabled={copied.length > 0}
-                        onCheckedChange={c => patch({compReviewed: !!c})}
-                      />{' '}
-                      I have reviewed this computation and accept it
-                    </label>
+                    <CheckRow
+                      className="mt-3 gap-2 text-sm"
+                      checked={!!C.data.compReviewed}
+                      disabled={copied.length > 0}
+                      onChange={c => patch({compReviewed: c})}
+                      label="I have reviewed this computation and accept it"
+                    />
                     {copied.length > 0 && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         Enter or confirm each QC figure first.{' '}

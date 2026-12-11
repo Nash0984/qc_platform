@@ -22,6 +22,7 @@ import {
 import {supervisoryReviewStage, inSentence} from '@/lib/terms';
 import {canCases} from '@/components/app/shell';
 import {
+  Banner,
   PageHead,
   Panel,
   Loading,
@@ -77,31 +78,27 @@ export default function Review({go}: {go: (t: string) => void}) {
         </p>
       )}
       {rv.length === 0 ? (
-        <div className="usa-alert usa-alert--info usa-alert--slim">
-          <div className="usa-alert__body">
-            <p className="usa-alert__text">
-              Nothing is waiting for you. A case appears here when its reviewer
-              sends it to {inSentence(supervisoryReviewStage())}.
-              {near !== null && near !== undefined && (
-                <>
-                  {' '}
-                  {near} {near === 1 ? 'case is' : 'cases are'} at{' '}
-                  {S.ref!.stages[marks().supervisory_review - 1]} now.
-                </>
-              )}{' '}
-              <a
-                className="usa-link"
-                href="#/cases"
-                onClick={e => {
-                  e.preventDefault();
-                  go('/cases');
-                }}
-              >
-                See all cases
-              </a>
-            </p>
-          </div>
-        </div>
+        <Banner slim className="mb-0">
+          Nothing is waiting for you. A case appears here when its reviewer
+          sends it to {inSentence(supervisoryReviewStage())}.
+          {near !== null && near !== undefined && (
+            <>
+              {' '}
+              {near} {near === 1 ? 'case is' : 'cases are'} at{' '}
+              {S.ref!.stages[marks().supervisory_review - 1]} now.
+            </>
+          )}{' '}
+          <a
+            className="usa-link"
+            href="#/cases"
+            onClick={e => {
+              e.preventDefault();
+              go('/cases');
+            }}
+          >
+            See all cases
+          </a>
+        </Banner>
       ) : (
         <Panel className="overflow-x-auto p-0">
           <Table
