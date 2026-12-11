@@ -12,41 +12,50 @@ const DialogPortal = DialogPrimitive.Portal;
 
 const DialogClose = DialogPrimitive.Close;
 
+/** The USWDS modal overlay (usa-modal-overlay): a dimmed, scrolling frame that centers the modal. A click on it closes the dialog. */
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
 >(({className, ...props}, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn(
-      'fixed inset-0 z-50 bg-scrim/70  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-      className,
-    )}
+    className={cn('usa-modal-overlay', className)}
     {...props}
   />
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/**
+ * U.S. Web Design System modal (usa-modal-wrapper, usa-modal-overlay, usa-modal, usa-modal__content, usa-modal__main,
+ * usa-modal__close). Radix supplies what USWDS does with script: the focus trap, Escape to close, the dialog role
+ * and focus return. `className` goes to the modal box (usa-modal) and `bodyClassName` to its main area.
+ */
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({className, children, ...props}, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    bodyClassName?: string;
+  }
+>(({className, bodyClassName, children, ...props}, ref) => (
   <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        'fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border-2 border-border bg-background p-6 max-h-[90vh] overflow-y-auto duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] ',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center text-foreground hover:bg-secondary focus-visible:ring-4 focus-visible:ring-ring disabled:pointer-events-none">
-        <X className="h-6 w-6" aria-hidden="true" />
-        <span className="sr-only">Close</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
+    <div className="usa-modal-wrapper is-visible">
+      <DialogOverlay>
+        <DialogPrimitive.Content
+          ref={ref}
+          className={cn('usa-modal', className)}
+          {...props}
+        >
+          <div className="usa-modal__content">
+            <div className={cn('usa-modal__main grid w-full gap-4', bodyClassName)}>
+              {children}
+            </div>
+            <DialogPrimitive.Close className="usa-button usa-modal__close min-h-11 min-w-11 justify-center">
+              <X className="h-6 w-6" aria-hidden="true" />
+              <span className="sr-only">Close</span>
+            </DialogPrimitive.Close>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogOverlay>
+    </div>
   </DialogPortal>
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
@@ -71,7 +80,7 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
+      'usa-modal__footer mt-0 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
       className,
     )}
     {...props}
@@ -85,7 +94,7 @@ const DialogTitle = React.forwardRef<
 >(({className, ...props}, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-xl font-bold leading-snug', className)}
+    className={cn('usa-modal__heading font-bold', className)}
     {...props}
   />
 ));
@@ -97,7 +106,7 @@ const DialogDescription = React.forwardRef<
 >(({className, ...props}, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-sm text-muted-foreground', className)}
+    className={cn('usa-hint', className)}
     {...props}
   />
 ));

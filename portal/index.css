@@ -73,25 +73,6 @@
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.25rem;
   --font-sans: var(--design-font-body);
-  --animate-accordion-down: accordion-down 0.2s ease-out;
-  --animate-accordion-up: accordion-up 0.2s ease-out;
-
-  @keyframes accordion-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--radix-accordion-content-height);
-    }
-  }
-  @keyframes accordion-up {
-    from {
-      height: var(--radix-accordion-content-height);
-    }
-    to {
-      height: 0;
-    }
-  }
 }
 
 @layer base {
@@ -495,7 +476,6 @@
       [tabindex],
       [contenteditable],
       iframe,
-      .usa-focus,
       .usa-link
     ):focus {
     outline-color: var(--color-focus);

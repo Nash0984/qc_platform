@@ -14,7 +14,7 @@ import {toast} from 'sonner';
 import {api, has, fmtD, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
-import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
+import {RadioGroup} from '@/components/ui/radio_group';
 import {
   Table,
   TableBody,
@@ -33,6 +33,7 @@ import {
   PickField,
   TextField,
   useCheck,
+  RadioRow,
 } from '@/components/app/form';
 import {
   Banner,
@@ -418,13 +419,7 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
                 onValueChange={v => pick(l.id, qi, Number(v))}
               >
                 {q.options.map((o: string, oi: number) => (
-                  <label
-                    key={oi}
-                    className="flex min-h-11 cursor-pointer items-center gap-3"
-                  >
-                    <RadioGroupItem value={String(oi)} />
-                    {o}
-                  </label>
+                  <RadioRow key={oi} value={String(oi)} label={o} />
                 ))}
               </RadioGroup>
               {res &&

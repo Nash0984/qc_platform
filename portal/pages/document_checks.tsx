@@ -14,6 +14,7 @@ import {useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, errText} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
+import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {
@@ -92,11 +93,10 @@ function DollarField({
             $
           </div>
           {/* The three attributes Field gives, named one by one: Lizard 1.24.3 (Codacy) cannot read a JSX spread attribute and counts the rest of the file as this function. */}
-          <input
+          <Input
             id={a.id}
             aria-describedby={a['aria-describedby']}
             aria-invalid={a['aria-invalid']}
-            className="usa-input"
             inputMode="decimal"
             value={value}
             onChange={e => onChange(e.target.value)}
@@ -425,14 +425,14 @@ function IncomeSettings() {
         >
           <span className="text-base">Add:</span>
           {FIELDS.map(([l, t]) => (
-            <button
+            <Button
               key={t}
               type="button"
-              className="usa-button usa-button--unstyled min-h-11"
+              variant="link"
               onClick={() => insert(t)}
             >
               {l}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

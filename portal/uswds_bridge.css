@@ -397,6 +397,70 @@
     background-color: var(--color-surface);
   }
 
+  /* Checkboxes. Same job colors as the radio buttons. The check mark and the dash are USWDS image files on the action color, so the unchecked rule sets background-color only and leaves the image to USWDS. */
+  .usa-checkbox {
+    background-color: var(--color-surface);
+  }
+  .usa-checkbox__label {
+    color: var(--color-text);
+  }
+  .usa-checkbox__label::before {
+    background-color: var(--color-surface);
+    box-shadow: 0 0 0 2px var(--color-text);
+  }
+  .usa-checkbox__input:is(:checked, :indeterminate, [data-indeterminate])
+    + [class*='__label']::before {
+    background-color: var(--color-action);
+    box-shadow: 0 0 0 2px var(--color-action);
+  }
+  .usa-checkbox__input:focus + [class*='__label']::before {
+    outline-color: var(--color-focus);
+  }
+  .usa-checkbox__input:is(:disabled, [aria-disabled='true'])
+    + [class*='__label'] {
+    color: var(--bridge-disabled-text);
+  }
+  .usa-checkbox__input:is(:disabled, [aria-disabled='true'])
+    + [class*='__label']::before {
+    background-color: var(--color-surface);
+    box-shadow: 0 0 0 2px var(--bridge-disabled-text);
+  }
+  .usa-checkbox__input:is(:checked, :indeterminate, [data-indeterminate]):is(
+      :disabled,
+      [aria-disabled='true']
+    )
+    + [class*='__label']::before {
+    background-color: var(--bridge-disabled-text);
+  }
+
+  /* The modal dialog: dimmed frame, white box with the theme radius and heading font, and a close button that reads as an icon. The close button is a usa-button, so each state of it is restated here. */
+  .usa-modal-overlay {
+    background-color: color-mix(in srgb, var(--color-scrim) 70%, transparent);
+  }
+  .usa-modal {
+    background-color: var(--color-surface);
+    border-radius: var(--radius);
+    color: var(--color-text);
+    font-family: var(--design-font-body);
+  }
+  .usa-modal__heading {
+    font-family: var(--design-font-heading);
+  }
+  .usa-modal__close,
+  .usa-modal__close:visited,
+  .usa-modal__close:hover:not(:disabled, [aria-disabled='true']),
+  .usa-modal__close:active:not(:disabled, [aria-disabled='true']) {
+    background-color: transparent;
+  }
+  .usa-modal__close,
+  .usa-modal__close:visited {
+    color: var(--color-text-muted);
+  }
+  .usa-modal__close:hover:not(:disabled, [aria-disabled='true']),
+  .usa-modal__close:active:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-text);
+  }
+
   /* Tables: header cells, body cells and the lines between rows, also when each row stacks into a block on a phone. */
   .usa-table {
     color: var(--color-text);

@@ -219,7 +219,7 @@ export function JumpTo({
   };
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="overflow-hidden p-0">
+      <DialogContent className="overflow-hidden" bodyClassName="p-0">
         <DialogTitle className="sr-only">
           Find a page, section or case
         </DialogTitle>
