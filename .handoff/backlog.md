@@ -465,3 +465,5 @@ Each entry keeps its original wording and closing date.
 - 2026-12-06 (open): `tools/dev/capture_repository_sources.py`, `tools/dev/extract_jawnarch_rules.ts` and `tools/dev/extract_jawnarch_ontology.ts` copy jawnarch text verbatim. A re-run brings back the outside project's name that `research/rules-mining/outside-name-removals-2026-12-06.json` records as removed. Apply the same removal in those tools before the next capture.
 
 - [ ] Remove unused `PAGE_DETAILS` (test/platform_video_recording.browser.ts:78). It fails `npm run verify` lint on main since the recorder commits in #232.
+
+- [ ] `scripts/render_platform_videos.py` `write_recordings` stamps `date.today()` on every exported clip, even when `recordedFrom` is unchanged. Keep the old `recordedOn` when `recordedFrom` matches, so the freshness age is not reset.
