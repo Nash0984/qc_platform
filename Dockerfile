@@ -1,0 +1,51 @@
+# Image for Railway (docs/railway.md). Untested: it was written without a running Docker daemon.
+# Railway builds it because railway.json sets the builder to DOCKERFILE; the build steps below stand in for a build command.
+# 26.13.1 is the version in .nvmrc and satisfies "engines" in package.json (>=26.13.0).
+ARG NODE_VERSION=26.13.1
+FROM node:${NODE_VERSION}-bookworm-slim
+
+# poppler-utils (pdftoppm) and tesseract (English and Spanish) read scanned mail in server/domain/mailroom/neural_reader.ts.
+# The Noto fonts are for letter PDFs: fonts-noto-core covers Latin and Arabic text, fonts-noto-cjk covers Chinese, Japanese and Korean.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    fonts-noto-cjk \
+    fonts-noto-core \
+    poppler-utils \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    tesseract-ocr-spa \
+  && rm -rf /var/lib/apt/lists/*
+
+# Where Debian puts the tesseract language files. Not a secret.
+ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
+# The browser that makes letter PDFs (server/domain/letters_pdf.ts) is kept outside the app folder so every user can read it.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+# package.json "devEngines" makes npm stop when its version differs, and portal/package.json "packageManager" names pnpm.
+# Read both versions from those files so the image follows them.
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY portal/package.json portal/pnpm-lock.yaml ./portal/
+RUN npm install -g "npm@$(node -p 'require("./package.json").devEngines.packageManager.version')" \
+  && npm install -g "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
+
+# Install the packages first so a change to source alone reuses this layer.
+RUN npm ci && pnpm --dir portal install --frozen-lockfile
+
+# Chromium at the build the locked playwright-core expects, plus the system libraries it links against.
+RUN npx --no-install playwright-core install --with-deps chromium \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY . .
+# Writes the web app into public/ (server/routes/web.ts serves it).
+RUN npm run build
+
+# The server runs through tsx, which is a development dependency, so the install above keeps those.
+# Railway sets PORT. The server listens on 127.0.0.1 unless HOST is set, and Railway reaches the container from outside it.
+ENV NODE_ENV=production \
+  HOST=0.0.0.0
+RUN chown -R node:node /app
+USER node
+EXPOSE 3000
+CMD ["npm", "start"]
