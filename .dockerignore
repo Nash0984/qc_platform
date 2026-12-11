@@ -12,3 +12,14 @@ qcp-secrets.env
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+.local
+.claude
+.agents
+.handoff
+.semaphore
+.github
+test
+docs

@@ -25,7 +25,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 # package.json "devEngines" makes npm stop when its version differs, and portal/package.json "packageManager" names pnpm.
 # Read both versions from those files so the image follows them.
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY .npmrc package.json package-lock.json tsconfig.json ./
 COPY portal/package.json portal/pnpm-lock.yaml ./portal/
 RUN npm install -g "npm@$(node -p 'require("./package.json").devEngines.packageManager.version')" \
   && npm install -g "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
@@ -37,7 +37,20 @@ RUN npm ci && pnpm --dir portal install --frozen-lockfile
 RUN npx --no-install playwright-core install --with-deps chromium \
   && rm -rf /var/lib/apt/lists/*
 
-COPY . .
+# Copy only the folders the build and the server read, named one by one, so no other file in the working folder reaches the image.
+# server and shared: the code. scripts: db_migrate.ts runs at deploy. portal: the web app. settings, reference_data, research, ml_pipeline,
+# contracts: read at run time (server/rules, server/domain/mailroom and the policy and rules stores). openapi.json: served at /api/openapi.json.
+# .dockerignore also keeps .git, node_modules, .env files, local data and key files out of the build context.
+COPY server ./server
+COPY shared ./shared
+COPY contracts ./contracts
+COPY scripts ./scripts
+COPY settings ./settings
+COPY reference_data ./reference_data
+COPY research ./research
+COPY ml_pipeline ./ml_pipeline
+COPY openapi.json ./openapi.json
+COPY portal ./portal
 # Writes the web app into public/ (server/routes/web.ts serves it).
 RUN npm run build
 
