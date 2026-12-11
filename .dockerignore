@@ -12,9 +12,9 @@ qcp-secrets.env
 .env
 .env.*
 !.env.example
-*.pem
-*.key
-*.p12
+**/*.pem
+**/*.key
+**/*.p12
 .local
 .claude
 .agents
