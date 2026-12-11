@@ -11,7 +11,7 @@
 import {useRef, useState, type FormEvent} from 'react';
 import {api, errText, type CaseDocument} from '@/lib/api';
 import {Button} from '@/components/ui/button';
-import {AreaField, PickField, TextField} from '@/components/app/form';
+import {AreaField, CheckRow, PickField, TextField} from '@/components/app/form';
 import {
   blankWageSource,
   WageEvidenceSourceFields,
@@ -370,26 +370,24 @@ export function EvidenceDecision({
                   }
                 />
                 {revision && (
-                  <label className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      checked={!!reviewed}
-                      required
-                      disabled={value.kind === 'document' && !opened}
-                      onChange={e => {
-                        const checked = e.target.checked;
-                        setRows(old =>
-                          old.map(row =>
-                            row.key === key ? {...row, reviewed: checked} : row,
-                          ),
-                        );
-                      }}
-                    />
-                    {value.kind === 'document'
-                      ? 'I inspected the original or replacement document and reviewed the details above.'
-                      : 'I reviewed this employer contact and checked the details above.'}
-                  </label>
+                  <CheckRow
+                    className="items-start gap-2 text-sm"
+                    checked={!!reviewed}
+                    required
+                    disabled={value.kind === 'document' && !opened}
+                    onChange={checked =>
+                      setRows(old =>
+                        old.map(row =>
+                          row.key === key ? {...row, reviewed: checked} : row,
+                        ),
+                      )
+                    }
+                    label={
+                      value.kind === 'document'
+                        ? 'I inspected the original or replacement document and reviewed the details above.'
+                        : 'I reviewed this employer contact and checked the details above.'
+                    }
+                  />
                 )}
                 {(revision !== null || rows.length > 1) && (
                   <Button

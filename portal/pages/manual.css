@@ -385,13 +385,6 @@
   overflow-wrap: anywhere;
 }
 
-.pm-manual .pm-section-source {
-  background: var(--color-warning-bg);
-  border-left: 3px solid var(--color-warning);
-  color: var(--color-text);
-  padding: 0.9rem 1rem;
-}
-
 .pm-manual .pm-rule-details {
   color: var(--color-text-muted);
   max-width: 48rem;

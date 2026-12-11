@@ -50,6 +50,7 @@
     "rules:generate:state-income": "tsx scripts/compile_state_income_policy.ts",
     "owner:claim": "tsx scripts/claim_software_owner.ts",
     "test:bridge-ui": "bash scripts/browser_tests.sh test/uswds_bridge.browser.ts",
+    "test:uswds-ui": "bash scripts/browser_tests.sh test/uswds_primitives.browser.ts",
     "test:owner-ui": "bash scripts/browser_tests.sh test/software_owner_ui.browser.ts",
     "test:workspace-performance": "bash scripts/browser_tests.sh test/workspace_performance.browser.ts",
     "test:pdf-preview-performance": "bash scripts/browser_tests.sh test/pdf_preview_performance.browser.ts",

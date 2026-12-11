@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-11 Checkboxes, radios, dialogs and segmented choices use USWDS markup
+
+- `portal/components/ui/checkbox.tsx`, `radio_group.tsx`, `dialog.tsx`, `toggle.tsx` and `toggle_group.tsx` now render USWDS 3.14.0 `usa-checkbox`, `usa-radio`, `usa-modal` and `usa-button-group--segmented` markup. Props, exports, the `checkbox` and `radio` roles, `data-state`, the dialog role and the button names are unchanged. `portal/uswds_bridge.css` gets rules for the new classes, and `portal/uswds-components.scss` adds the `usa-modal` package.
+- `portal/components/app/form.tsx`: `PickField` and `FileField` can be read from the form when it is sent (`name`, `defaultValue`, `required`), `CheckRow` takes `name`, `required` and `disabled`, and `RadioRow` is new. `Banner` takes `heading`, `slim`, `className` and `actions`, and `ErrorBox` is built on it.
+- Casework, My queue and Quality control pages: the Benefits mailroom screens, Letters, Fair hearings, Alerts, Extra checks before approval, Supervisory review, Document checks, Payment error rate, Flagged cases, Corrective actions and Language access use the shared fields, check rows, radio rows, banners and buttons in place of raw `label`, `input`, `select` and alert markup.
+- Dead style rules removed: the unused accordion keyframes, the `usa-focus` selector, the old `[role='checkbox']` override in `portal/pages/ai_governance.css` and the unused `pm-section-source` rule in `portal/pages/manual.css`. `scripts/portal_ui_baseline.json` is lowered to the new counts.
+
 ## 2026-12-05 Audit log can be keyed with HMAC-SHA-256
 
 - `server/audit/chain.ts`: with `QCP_AUDIT_KEY` (64 hex characters) set, each new audit row is hashed with HMAC-SHA-256 (Node `crypto.createHmac`). `server/db/039_audit_hash_algorithm.sql` adds `audit_log.hash_alg` (`sha256` or `hmac-sha256`; every existing row is `sha256`). A log can start using the key at any point: the first keyed row commits to the last plain row, so the old rows are covered from then on. Once a keyed row exists, an instance with no key refuses to write, and `GET /api/audit/verify` fails on an unkeyed row after a keyed one, on a missing key and on a wrong key.

@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
+import {RadioGroup} from '@/components/ui/radio_group';
 import {
   Actions,
   AreaField,
@@ -30,6 +30,7 @@ import {
   PickField,
   TextField,
   useCheck,
+  RadioRow,
 } from '@/components/app/form';
 import {Chip, Empty, Panel} from '@/components/app/bits';
 
@@ -295,13 +296,7 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
               onValueChange={v => setF({...f, outcome: v})}
             >
               {Object.entries(label).map(([k, l]) => (
-                <label
-                  key={k}
-                  className="flex min-h-11 cursor-pointer items-center gap-3"
-                >
-                  <RadioGroupItem value={k} />
-                  {l}
-                </label>
+                <RadioRow key={k} value={k} label={l} />
               ))}
             </RadioGroup>
           </fieldset>
