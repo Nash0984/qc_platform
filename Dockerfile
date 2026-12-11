@@ -23,34 +23,39 @@ ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # package.json "devEngines" makes npm stop when its version differs, and portal/package.json "packageManager" names pnpm.
-# Read both versions from those files so the image follows them.
+# Read both versions from those files so the image follows them. Global installs need root.
+# /app belongs to the node user from the start, so no later chown has to copy the installed packages into a second layer.
 WORKDIR /app
-COPY .npmrc package.json package-lock.json tsconfig.json ./
-COPY portal/package.json portal/pnpm-lock.yaml ./portal/
+RUN chown node:node /app
+COPY --chown=node:node .npmrc package.json package-lock.json tsconfig.json ./
+COPY --chown=node:node portal/package.json portal/pnpm-lock.yaml ./portal/
 RUN npm install -g "npm@$(node -p 'require("./package.json").devEngines.packageManager.version')" \
   && npm install -g "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
 
 # Install the packages first so a change to source alone reuses this layer.
+USER node
 RUN npm ci && pnpm --dir portal install --frozen-lockfile
 
-# Chromium at the build the locked playwright-core expects, plus the system libraries it links against.
+# Chromium at the build the locked playwright-core expects, plus the system libraries it links against. --with-deps runs apt, so it needs root.
+USER root
 RUN npx --no-install playwright-core install --with-deps chromium \
   && rm -rf /var/lib/apt/lists/*
+USER node
 
 # Copy only the folders the build and the server read, named one by one, so no other file in the working folder reaches the image.
 # server and shared: the code. scripts: db_migrate.ts runs at deploy. portal: the web app. settings, reference_data, research, ml_pipeline,
 # contracts: read at run time (server/rules, server/domain/mailroom and the policy and rules stores). openapi.json: served at /api/openapi.json.
 # .dockerignore also keeps .git, node_modules, .env files, local data and key files out of the build context.
-COPY server ./server
-COPY shared ./shared
-COPY contracts ./contracts
-COPY scripts ./scripts
-COPY settings ./settings
-COPY reference_data ./reference_data
-COPY research ./research
-COPY ml_pipeline ./ml_pipeline
-COPY openapi.json ./openapi.json
-COPY portal ./portal
+COPY --chown=node:node server ./server
+COPY --chown=node:node shared ./shared
+COPY --chown=node:node contracts ./contracts
+COPY --chown=node:node scripts ./scripts
+COPY --chown=node:node settings ./settings
+COPY --chown=node:node reference_data ./reference_data
+COPY --chown=node:node research ./research
+COPY --chown=node:node ml_pipeline ./ml_pipeline
+COPY --chown=node:node openapi.json ./openapi.json
+COPY --chown=node:node portal ./portal
 # Writes the web app into public/ (server/routes/web.ts serves it).
 RUN npm run build
 
@@ -58,7 +63,5 @@ RUN npm run build
 # Railway sets PORT. The server listens on 127.0.0.1 unless HOST is set, and Railway reaches the container from outside it.
 ENV NODE_ENV=production \
   HOST=0.0.0.0
-RUN chown -R node:node /app
-USER node
 EXPOSE 3000
 CMD ["npm", "start"]
