@@ -14,6 +14,7 @@ import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, fmtD, errText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
+import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
 import {
   Actions,
@@ -230,18 +231,16 @@ function Rules() {
                       <div className="usa-input-prefix" aria-hidden="true">
                         $
                       </div>
-                      <input
+                      <Input
                         {...a}
-                        className="usa-input"
                         inputMode="decimal"
                         value={f.value}
                         onChange={e => setF({...f, value: e.target.value})}
                       />
                     </div>
                   ) : (
-                    <input
+                    <Input
                       {...a}
-                      className="usa-input"
                       inputMode="numeric"
                       value={f.value}
                       onChange={e => setF({...f, value: e.target.value})}

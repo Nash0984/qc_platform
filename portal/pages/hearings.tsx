@@ -21,6 +21,7 @@ import {
   PickField,
   TextField,
   useCheck,
+  RadioRow,
 } from '@/components/app/form';
 import {
   Chip,
@@ -31,7 +32,7 @@ import {
   Panel,
 } from '@/components/app/bits';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
-import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
+import {RadioGroup} from '@/components/ui/radio_group';
 
 const err = (e: unknown) => toast.error((e as Error).message);
 const d10 = (v: unknown) => (v ? fmtD(String(v).slice(0, 10)) : '');
@@ -379,14 +380,14 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
                 value={f.askedBy}
                 onValueChange={v => setF({...f, askedBy: v})}
               >
-                <label className="flex min-h-11 cursor-pointer items-center gap-3">
-                  <RadioGroupItem value="household" />
-                  The household (a postponement; the decision deadline moves)
-                </label>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3">
-                  <RadioGroupItem value="agency" />
-                  The agency (our delay; the decision deadline stays)
-                </label>
+                <RadioRow
+                  value="household"
+                  label="The household (a postponement; the decision deadline moves)"
+                />
+                <RadioRow
+                  value="agency"
+                  label="The agency (our delay; the decision deadline stays)"
+                />
               </RadioGroup>
             </fieldset>
             <TextField

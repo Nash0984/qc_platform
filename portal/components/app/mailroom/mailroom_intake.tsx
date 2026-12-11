@@ -11,7 +11,7 @@ import {useState} from 'react';
 import {api, errText} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {Banner, Panel} from '@/components/app/bits';
-import {TextField} from '@/components/app/form';
+import {FileField, PickField, TextField} from '@/components/app/form';
 import {
   type Acknowledgment,
   dateTime,
@@ -269,24 +269,18 @@ export function MailroomIntake({
               as a starting point. Select matching PDF files. You can retry with
               the same delivery ID and unchanged manifest.
             </p>
-            <label className="block">
-              Batch manifest (JSON){' '}
-              <input
-                name="manifest"
-                type="file"
-                accept=".json,application/json"
-                required
-              />
-            </label>
-            <label className="block">
-              Batch PDF files{' '}
-              <input
-                name="scans"
-                type="file"
-                accept=".pdf,application/pdf"
-                multiple
-              />
-            </label>
+            <FileField
+              label="Batch manifest (JSON)"
+              name="manifest"
+              accept=".json,application/json"
+              required
+            />
+            <FileField
+              label="Batch PDF files"
+              name="scans"
+              accept=".pdf,application/pdf"
+              multiple
+            />
           </>
         ) : (
           <>
@@ -315,18 +309,18 @@ export function MailroomIntake({
               required
               maxLength={160}
             />
-            <label className="block">
-              Receipt evidence type{' '}
-              <select
-                name="receipt"
-                value={receipt}
-                onChange={e => setReceipt(e.target.value)}
-              >
-                <option value="agency">Observed agency receipt</option>
-                <option value="carrier">Carrier event only</option>
-                <option value="unknown">Unknown</option>
-              </select>
-            </label>
+            <PickField
+              label="Receipt evidence type"
+              name="receipt"
+              placeholder={null}
+              value={receipt}
+              onChange={setReceipt}
+              options={[
+                {value: 'agency', label: 'Observed agency receipt'},
+                {value: 'carrier', label: 'Carrier event only'},
+                {value: 'unknown', label: 'Unknown'},
+              ]}
+            />
             <TextField
               label="Source receipt event time"
               name="receivedAt"
@@ -375,46 +369,52 @@ export function MailroomIntake({
               min={2}
               max={500}
             />
-            <label className="block">
-              Reported program{' '}
-              <select name="program">
-                <option value="unknown">Unknown</option>
-                <option>SNAP</option>
-                <option>Medicaid</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
-            <label className="block">
-              Reported document type{' '}
-              <select name="kind">
-                <option value="unknown">Unknown</option>
-                <option value="application">Application</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
-            <label className="block">
-              Reported urgency evidence{' '}
-              <select name="signal">
-                <option value="unreadable">Missing or unreadable</option>
-                <option value="possible">Possibly time-sensitive</option>
-                <option value="none">No signal reported</option>
-              </select>
-            </label>
+            <PickField
+              label="Reported program"
+              name="program"
+              placeholder={null}
+              defaultValue="unknown"
+              options={[
+                {value: 'unknown', label: 'Unknown'},
+                {value: 'SNAP', label: 'SNAP'},
+                {value: 'Medicaid', label: 'Medicaid'},
+                {value: 'other', label: 'Other'},
+              ]}
+            />
+            <PickField
+              label="Reported document type"
+              name="kind"
+              placeholder={null}
+              defaultValue="unknown"
+              options={[
+                {value: 'unknown', label: 'Unknown'},
+                {value: 'application', label: 'Application'},
+                {value: 'other', label: 'Other'},
+              ]}
+            />
+            <PickField
+              label="Reported urgency evidence"
+              name="signal"
+              placeholder={null}
+              defaultValue="unreadable"
+              options={[
+                {value: 'unreadable', label: 'Missing or unreadable'},
+                {value: 'possible', label: 'Possibly time-sensitive'},
+                {value: 'none', label: 'No signal reported'},
+              ]}
+            />
             <TextField
               label="Suggested case or review number"
               name="caseReference"
               optional
               maxLength={160}
             />
-            <label className="block">
-              Scan PDF{' '}
-              <input
-                name="scan"
-                type="file"
-                accept=".pdf,application/pdf"
-                required
-              />
-            </label>
+            <FileField
+              label="Scan PDF"
+              name="scan"
+              accept=".pdf,application/pdf"
+              required
+            />
           </>
         )}
         <Button disabled={busy} type="submit">

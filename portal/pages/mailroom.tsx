@@ -19,7 +19,7 @@ import {
   PageHead,
   Panel,
 } from '@/components/app/bits';
-import {TextField} from '@/components/app/form';
+import {PickField, TextField} from '@/components/app/form';
 import {MailroomIntake} from '@/components/app/mailroom/mailroom_intake';
 import {
   MailFlags,
@@ -204,50 +204,48 @@ function Worklist({go}: {go: (s: string) => void}) {
           case and pages.
         </p>
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <label>
-            Work status{' '}
-            <select
-              value={mode}
-              onChange={e => {
-                setMode(e.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="open">Open</option>
-              <option value="resolved">Resolved</option>
-            </select>
-          </label>
-          <label>
-            Review flag{' '}
-            <select
-              value={filter}
-              onChange={e => {
-                setFilter(e.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="all">All</option>
-              <option value="urgent">Possible urgency</option>
-              <option value="uncertain">Uncertain match</option>
-            </select>
-          </label>
-          <label>
-            Destination queue{' '}
-            <select
-              value={destination}
-              onChange={e => {
-                setDestination(e.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="all">All destinations</option>
-              {Object.entries(w.data?.destinations ?? {}).map(([key, name]) => (
-                <option key={key} value={key}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PickField
+            label="Work status"
+            placeholder={null}
+            value={mode}
+            onChange={v => {
+              setMode(v);
+              setOffset(0);
+            }}
+            options={[
+              {value: 'open', label: 'Open'},
+              {value: 'resolved', label: 'Resolved'},
+            ]}
+          />
+          <PickField
+            label="Review flag"
+            placeholder={null}
+            value={filter}
+            onChange={v => {
+              setFilter(v);
+              setOffset(0);
+            }}
+            options={[
+              {value: 'all', label: 'All'},
+              {value: 'urgent', label: 'Possible urgency'},
+              {value: 'uncertain', label: 'Uncertain match'},
+            ]}
+          />
+          <PickField
+            label="Destination queue"
+            placeholder={null}
+            value={destination}
+            onChange={v => {
+              setDestination(v);
+              setOffset(0);
+            }}
+            options={[
+              {value: 'all', label: 'All destinations'},
+              ...Object.entries(w.data?.destinations ?? {}).map(
+                ([value, label]) => ({value, label}),
+              ),
+            ]}
+          />
           <Button variant="outline" onClick={updated}>
             Refresh worklist
           </Button>

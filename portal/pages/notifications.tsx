@@ -301,14 +301,14 @@ export default function Notifications({go}: {go: (t: string) => void}) {
         >
           {FILTERS.map(([v, l, n]) => (
             <li key={v} className="usa-button-group__item">
-              <button
+              <Button
                 type="button"
-                className={`usa-button ${f === v ? '' : 'usa-button--outline'}`}
+                variant={f === v ? 'default' : 'outline'}
                 aria-pressed={f === v}
                 onClick={() => setF(v)}
               >
                 {l} ({n})
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

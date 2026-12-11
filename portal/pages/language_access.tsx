@@ -23,10 +23,10 @@ import {
 } from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
-import {Checkbox} from '@/components/ui/checkbox';
 import {
   Actions,
   AreaField,
+  CheckRow,
   Form,
   PickField,
   TextField,
@@ -343,14 +343,12 @@ function LanguageRow({
             value={f.sourceNote}
             onChange={e => setF({...f, sourceNote: e.target.value})}
           />
-          <label className="flex min-h-11 items-center gap-3">
-            <Checkbox
-              disabled={!canEdit}
-              checked={f.rtl}
-              onCheckedChange={v => setF({...f, rtl: !!v})}
-            />{' '}
-            This language reads right to left
-          </label>
+          <CheckRow
+            disabled={!canEdit}
+            checked={f.rtl}
+            onChange={v => setF({...f, rtl: v})}
+            label="This language reads right to left"
+          />
           {canEdit && (
             <Actions>
               <Button type="submit">Save help line</Button>

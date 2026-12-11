@@ -18,13 +18,20 @@ const ToggleGroup = React.forwardRef<
     VariantProps<typeof toggleVariants>
 >(({className, variant, size, children, ...props}, ref) => (
   <ToggleGroupPrimitive.Root
+    asChild
     ref={ref}
-    className={cn('flex items-center justify-center gap-1', className)}
+    // A segmented button group (usa-button-group--segmented): one row of joined buttons, each in a list item.
+    className={cn(
+      'usa-button-group usa-button-group--segmented m-0 items-center justify-center',
+      className,
+    )}
     {...props}
   >
-    <ToggleGroupContext.Provider value={{variant, size}}>
-      {children}
-    </ToggleGroupContext.Provider>
+    <ul>
+      <ToggleGroupContext.Provider value={{variant, size}}>
+        {children}
+      </ToggleGroupContext.Provider>
+    </ul>
   </ToggleGroupPrimitive.Root>
 ));
 
@@ -38,19 +45,21 @@ const ToggleGroupItem = React.forwardRef<
   const context = React.useContext(ToggleGroupContext);
 
   return (
-    <ToggleGroupPrimitive.Item
-      ref={ref}
-      className={cn(
-        toggleVariants({
-          variant: context.variant || variant,
-          size: context.size || size,
-        }),
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </ToggleGroupPrimitive.Item>
+    <li className="usa-button-group__item">
+      <ToggleGroupPrimitive.Item
+        ref={ref}
+        className={cn(
+          toggleVariants({
+            variant: context.variant || variant,
+            size: context.size || size,
+          }),
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </ToggleGroupPrimitive.Item>
+    </li>
   );
 });
 

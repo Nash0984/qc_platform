@@ -12,7 +12,13 @@ import {api, errText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Banner, Chip, ErrorBox, Loading, Panel} from '@/components/app/bits';
-import {TextField, AreaField} from '@/components/app/form';
+import {
+  AreaField,
+  CheckRow,
+  FileField,
+  PickField,
+  TextField,
+} from '@/components/app/form';
 import {IntakeAcknowledgment} from './mailroom_intake';
 import {MailroomReview, SnapTimeline} from './mailroom_review';
 import {
@@ -330,10 +336,11 @@ function Item({
                 name="case"
                 required
               />
-              <label className="block">
-                <input type="checkbox" name="quality" required /> I compared the
-                original and exact handed-off pages with the destination case.
-              </label>
+              <CheckRow
+                name="quality"
+                required
+                label="I compared the original and exact handed-off pages with the destination case."
+              />
             </WorkForm>
           )}
         </Panel>
@@ -441,15 +448,12 @@ function Item({
                   step="1"
                   required
                 />
-                <label className="block">
-                  Replacement or missing scan PDF{' '}
-                  <input
-                    type="file"
-                    name="scan"
-                    accept=".pdf,application/pdf"
-                    required
-                  />
-                </label>
+                <FileField
+                  label="Replacement or missing scan PDF"
+                  name="scan"
+                  accept=".pdf,application/pdf"
+                  required
+                />
               </WorkForm>
             </details>
           </>
@@ -558,34 +562,29 @@ function Item({
               busy={busy}
               submit={submit}
             >
-              <div>
-                <label className="block" htmlFor="mailroom-destination">
-                  Destination
-                </label>
-                <select
-                  id="mailroom-destination"
-                  className="usa-select"
-                  name="queue"
-                  defaultValue={item.queue}
-                >
-                  {(
-                    ['priority', 'matching', 'general', 'escalation'] as const
-                  ).map(q => (
-                    <option key={q} value={q}>
-                      {item.settings[q]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <label className="block">
-                Assignment{' '}
-                <select name="assignee">
-                  <option value="self">Assign to me</option>
-                  <option value="unassigned">
-                    Leave unassigned in destination queue
-                  </option>
-                </select>
-              </label>
+              <PickField
+                id="mailroom-destination"
+                label="Destination"
+                name="queue"
+                placeholder={null}
+                defaultValue={item.queue}
+                options={(
+                  ['priority', 'matching', 'general', 'escalation'] as const
+                ).map(q => ({value: q, label: item.settings[q]}))}
+              />
+              <PickField
+                label="Assignment"
+                name="assignee"
+                placeholder={null}
+                defaultValue="self"
+                options={[
+                  {value: 'self', label: 'Assign to me'},
+                  {
+                    value: 'unassigned',
+                    label: 'Leave unassigned in destination queue',
+                  },
+                ]}
+              />
             </WorkForm>
           </Panel>
           {item.caseId && !item.documentId && (
@@ -597,22 +596,19 @@ function Item({
                 busy={busy || !!item.problems.length}
                 submit={submit}
               >
-                <label className="block">
-                  Case document type{' '}
-                  <select name="docType" required defaultValue="">
-                    <option value="">Choose a type</option>
-                    {types.data?.map(t => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block">
-                  <input type="checkbox" name="quality" required /> I checked
-                  correct grouping, order, legibility, and any required envelope
-                  evidence.
-                </label>
+                <PickField
+                  label="Case document type"
+                  name="docType"
+                  required
+                  defaultValue=""
+                  placeholder="Choose a type"
+                  options={types.data ?? []}
+                />
+                <CheckRow
+                  name="quality"
+                  required
+                  label="I checked correct grouping, order, legibility, and any required envelope evidence."
+                />
               </WorkForm>
             </Panel>
           )}
@@ -624,25 +620,30 @@ function Item({
               busy={busy}
               submit={submit}
             >
-              <label className="block">
-                Disposition{' '}
-                <select name="disposition">
-                  {item.documentId ? (
-                    <option value="handed_off">
-                      Handed off to case Evidence Review
-                    </option>
-                  ) : (
-                    <>
-                      <option value="no_case_link_needed">
-                        No case link needed after review
-                      </option>
-                      <option value="program_team_received">
-                        Authorized program team confirmed receipt
-                      </option>
-                    </>
-                  )}
-                </select>
-              </label>
+              <PickField
+                label="Disposition"
+                name="disposition"
+                placeholder={null}
+                options={
+                  item.documentId
+                    ? [
+                        {
+                          value: 'handed_off',
+                          label: 'Handed off to case Evidence Review',
+                        },
+                      ]
+                    : [
+                        {
+                          value: 'no_case_link_needed',
+                          label: 'No case link needed after review',
+                        },
+                        {
+                          value: 'program_team_received',
+                          label: 'Authorized program team confirmed receipt',
+                        },
+                      ]
+                }
+              />
             </WorkForm>
           </Panel>
         </>

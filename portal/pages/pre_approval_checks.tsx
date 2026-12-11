@@ -14,8 +14,9 @@ import {useState} from 'react';
 import {toast} from 'sonner';
 import {S, api, agencyZone, has, errText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
+import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
-import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
+import {RadioGroup} from '@/components/ui/radio_group';
 import {
   Actions,
   AreaField,
@@ -23,6 +24,7 @@ import {
   Field,
   Group,
   useCheck,
+  RadioRow,
 } from '@/components/app/form';
 import {
   Banner,
@@ -128,13 +130,7 @@ function Answer({flag, onDone}: {flag: Flag; onDone: () => void}) {
       >
         <RadioGroup value={outcome} onValueChange={setOutcome}>
           {OUTCOMES.map(([k, l]) => (
-            <label
-              key={k}
-              className="flex min-h-11 cursor-pointer items-center gap-3"
-            >
-              <RadioGroupItem value={k} />
-              {l}
-            </label>
+            <RadioRow key={k} value={k} label={l} />
           ))}
         </RadioGroup>
       </Group>
@@ -308,9 +304,9 @@ function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
         >
           {a => (
             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
-              <input
+              <Input
                 {...a}
-                className={`usa-input min-w-0 flex-1${missing ? ' usa-input--error' : ''}`}
+                className={`min-w-0 flex-1${missing ? ' usa-input--error' : ''}`}
                 type="search"
                 name="case-number"
                 autoComplete="off"
@@ -373,14 +369,10 @@ export default function PreApprovalChecks() {
         title="Extra checks before approval"
         sub="Cases where one part, such as wages or shelter costs, may need checking before you approve. This is separate from SNAP QC review prioritization, which guides human follow-up on cases already selected in the random QC sample."
       />
-      <div className="usa-alert usa-alert--info usa-alert--slim mb-4">
-        <div className="usa-alert__body">
-          <p className="usa-alert__text">
-            <b>Advice only.</b> A check never delays approval or the{' '}
-            {S.ref!.processingDays}-day clock.
-          </p>
-        </div>
-      </div>
+      <Banner slim>
+        <b>Advice only.</b> A check never delays approval or the{' '}
+        {S.ref!.processingDays}-day clock.
+      </Banner>
       {v.practiceData && (
         <Banner tone="warn">
           These checks use practice data. Do not rely on them for real cases.

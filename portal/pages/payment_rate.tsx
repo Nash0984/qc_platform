@@ -14,6 +14,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, cite, fmtM, money, todayYmd} from '@/lib/api';
+import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {
@@ -81,7 +82,7 @@ const Cell = ({
           {pre}
         </div>
       )}
-      <input className="usa-input" aria-label={label} {...p} />
+      <Input aria-label={label} {...p} />
       {suf && (
         <div className="usa-input-suffix" aria-hidden="true">
           {suf}
@@ -89,11 +90,7 @@ const Cell = ({
       )}
     </div>
   ) : (
-    <input
-      className="usa-input margin-top-0 min-w-24"
-      aria-label={label}
-      {...p}
-    />
+    <Input className="margin-top-0 min-w-24" aria-label={label} {...p} />
   );
 
 /** Lets budget staff try a different error rate or caseload and see the jurisdiction's benefit and administrative share, then download the result as a spreadsheet file. */
