@@ -3,7 +3,7 @@
   "clips": {
     "01-overview": {
       "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
-      "recordedOn": "2026-12-07",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -76,8 +76,8 @@
       }
     },
     "02-reviewer-submission": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "2becebe2c58c5189fa82513908741e92a666815d",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -143,8 +143,8 @@
       }
     },
     "03-supervisory-clearance": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "2becebe2c58c5189fa82513908741e92a666815d",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -211,7 +211,7 @@
     },
     "04-casework": {
       "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
-      "recordedOn": "2026-12-07",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -275,7 +275,7 @@
     },
     "05-policy": {
       "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
-      "recordedOn": "2026-12-07",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -360,7 +360,7 @@
     },
     "06-quality": {
       "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
-      "recordedOn": "2026-12-07",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -419,7 +419,7 @@
     },
     "07-performance": {
       "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
-      "recordedOn": "2026-12-07",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -482,7 +482,7 @@
     },
     "08-administration": {
       "recordedFrom": "d730c27cfbfb3c762f03d8e52c65d6ca0225b093",
-      "recordedOn": "2026-12-07",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/account_notices.tsx": "d238b3866ebe097cd69562e73d306d0d262864fbdad0012fef4999860002f7a2",
@@ -550,7 +550,7 @@
     },
     "09-integrations-ai": {
       "recordedFrom": "0f9071a3cf7b5c6078c9eeba0c4da585f88b669e",
-      "recordedOn": "2026-12-07",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/advisory_impact.tsx": "f9772eebc75e219875f1a23f7d96976f10fbcf184a6a80c10e18876158410542",
@@ -613,8 +613,8 @@
       }
     },
     "10-reviewer-work-queue": {
-      "recordedFrom": "8e71df918bf10a4b14087f326ca8d854a01b50f8",
-      "recordedOn": "2026-12-05",
+      "recordedFrom": "2becebe2c58c5189fa82513908741e92a666815d",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -691,7 +691,7 @@
     },
     "11-policy-reader": {
       "recordedFrom": "0f9071a3cf7b5c6078c9eeba0c4da585f88b669e",
-      "recordedOn": "2026-12-07",
+      "recordedOn": "2026-12-11",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
