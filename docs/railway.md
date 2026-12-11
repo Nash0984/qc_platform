@@ -61,7 +61,7 @@ Notes:
 1. Create a Railway project and a service from the `Nash0984/qc_platform` repository. Turn off automatic deploys for the first run, so you can read the build log before anything starts.
 2. Add the variables in the table above to the service, with the same values the Render service uses. Point `DATABASE_URL` and `DATABASE_URL_DIRECT` at the database the Render service uses, or at a restored copy. See [Database](DATABASE.md) for backup and restore.
 3. Set `BASE_URL` to the Railway-generated address while you test. Change it to `https://qc.appliedpolicysystems.com` only at step 7.
-4. Deploy. Railway builds the image, runs `npm run db:migrate` in a pre-deploy container with the service variables, and starts `npm start` if the migration succeeds.
+4. Back up the database, then deploy. Railway builds the image, runs `npm run db:migrate` in a pre-deploy container with the service variables, and starts `npm start` if the migration succeeds. Migrations run on every deploy, so back up the database before each one that adds a schema file.
 5. Check `/api/health` on the Railway address. It answers `{"ok":true}` with no sign-in. Then sign in, open a letter PDF and upload one scanned mail file, since those two features have no health check.
 6. Run both services side by side for as long as you need. Keep `QCP_SCHEDULER=1` on only one of them.
 7. Owner only: add `qc.appliedpolicysystems.com` as a custom domain on the Railway service, then change the DNS record. Details are in the next section.
