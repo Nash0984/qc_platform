@@ -33,8 +33,10 @@ RUN npm install -g "npm@$(node -p 'require("./package.json").devEngines.packageM
   && npm install -g "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
 
 # Install the packages first so a change to source alone reuses this layer.
+# --ignore-scripts stops dependency install scripts from running. Only esbuild has one (it checks its binary), and it works without it.
 USER node
-RUN npm ci && pnpm --dir portal install --frozen-lockfile
+RUN npm ci --ignore-scripts \
+  && pnpm --dir portal install --frozen-lockfile --ignore-scripts
 
 # Chromium at the build the locked playwright-core expects, plus the system libraries it links against. --with-deps runs apt, so it needs root.
 USER root
