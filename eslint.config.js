@@ -118,6 +118,10 @@ const bannedCopy = [
     'Jargon: write "use", "help", "start", "under", "if" or "about" (Copy standard, "Words to avoid").',
   ],
   [
+    String.raw`(?<!\b(?:not|never|no|isn't) )\b(?:(?:fns|fna|usda)[- ](?:certified|approved|endorsed|validated)|market-ready|calibrated|mathematically (?:proven|provable|verified)|formally verified)\b`,
+    'Claim: a screen says only what the list does and has measured. Do not call it "calibrated", "FNS-certified", "FNA-approved", "market-ready" or "proven" (Copy standard, "Words to avoid", claims).',
+  ],
+  [
     String.raw`\bclick here\b`,
     '"click here": write link text that says where the link goes (Copy standard, "Names and labels").',
   ],
