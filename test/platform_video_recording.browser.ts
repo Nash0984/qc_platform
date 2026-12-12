@@ -662,11 +662,12 @@ test(
       );
       await record(
         '02-reviewer-submission',
-        'Reviewer: document and submit a case',
+        'A reviewer finishes a case and sends it on',
         'qc_reviewer',
         {
-          title: 'Sign in as a reviewer',
-          detail: 'A quality control reviewer sees only their own cases.',
+          title: 'A quality control reviewer signs in',
+          detail:
+            'A password first, then a passkey. A reviewer sees only their own cases.',
         },
         async (page, chapter) => {
           await chapter(
@@ -740,12 +741,12 @@ test(
       );
       await record(
         '03-supervisory-clearance',
-        'Supervisor: inspect and clear the review',
+        "A supervisor clears a reviewer's case",
         'qc_supervisor',
         {
-          title: 'Sign in as a supervisor',
+          title: 'A quality control supervisor signs in',
           detail:
-            'A quality control supervisor clears the cases reviewers send.',
+            'A password first, then a passkey. A supervisor clears the cases reviewers send.',
         },
         async (page, chapter) => {
           await visit(page, 'review');
@@ -782,7 +783,7 @@ test(
           assert.equal(frozen[0]?.frozen_by, supervisor.id);
           await chapter(
             'Clear the case',
-            'The case is now ready for the Federal upload file.',
+            'The case is now ready for the federal upload file.',
             5000,
           );
         },
@@ -1022,11 +1023,12 @@ test(
       );
       await record(
         '10-reviewer-work-queue',
-        'Reviewer: work queue and case evidence',
+        'A reviewer works through assigned cases',
         'qc_reviewer',
         {
-          title: 'Sign in as a reviewer',
-          detail: 'A quality control reviewer sees only their own cases.',
+          title: 'A quality control reviewer signs in',
+          detail:
+            'A password first, then a passkey. A reviewer sees only their own cases.',
         },
         async (page, chapter) => {
           await visit(page, 'my-tasks');
