@@ -21,7 +21,6 @@ How to read an entry:
 - ESLint (`eslint.config.js`) now fails the claim words "calibrated", "FNS-certified", "FNA-approved", "market-ready" and "proven" in portal text. The portal has none today. `docs/COPY_STANDARD.md` adds the rule under "Words to avoid".
 - Built on the idea of `scripts/ci/check-screen-wording.ts` in jawnarch at `7540418`. The rules there (tenant, jawn.gov, Z3 proof) are JAWN's, and the first was already in ESLint here. The web address rule comes from `artifacts/jawn-iee/source/engine/policy/research/readability.service.ts` in the same commit.
 - `scripts/ratchet.ts` is new: the command line that `scripts/check_portal_ui.ts` and `scripts/check_copy.ts` share (`--root`, `--baseline`, `--write-baseline`), so the two guards do not repeat it. `test/support/script_tree.ts` holds the temporary tree and script runner that `test/portal_ui_guard.test.ts` and `test/copy_guard.test.ts` share. Output and messages of `check:ui` are unchanged.
-- `scripts/ratchet.ts` is new: the command line that `scripts/check_portal_ui.ts` and `scripts/check_copy.ts` share (`--root`, `--baseline`, `--write-baseline`), so the two guards do not repeat it. `test/support/script_tree.ts` holds the temporary tree and script runner that `test/portal_ui_guard.test.ts` and `test/copy_guard.test.ts` share. Output and messages of `check:ui` are unchanged.
 - `test/copy_guard.test.ts` is new.
 
 ## 2026-12-12 Agencies start with a federal default for how old income proof may be
