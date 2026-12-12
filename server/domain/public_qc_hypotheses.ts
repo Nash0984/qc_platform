@@ -13,7 +13,7 @@ import {readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {z} from 'zod';
 import {FEATURE_NAMES} from './second_look_features.js';
-import {packageRoot} from './second_look_rules.js';
+import {referenceDataRoot} from '../reference_data_storage/reference_data_location.js';
 
 export const PUBLIC_REFERENCE_RECEIPT =
   'ml_pipeline/public_qc_reference_release.json';
@@ -63,7 +63,7 @@ const poolSchema = z.object({
   benchmark: z.object({impactMeasured: z.literal(false)}),
 });
 
-export function publicHypothesisFile(root = packageRoot()): string {
+export function publicHypothesisFile(root = referenceDataRoot()): string {
   const receipt = receiptSchema.parse(
     JSON.parse(readFileSync(join(root, PUBLIC_REFERENCE_RECEIPT), 'utf8')),
   );
@@ -71,7 +71,7 @@ export function publicHypothesisFile(root = packageRoot()): string {
 }
 
 /** Validate provenance and return predicates without public training rows or performance weights. */
-export function loadPublicHypotheses(root = packageRoot()) {
+export function loadPublicHypotheses(root = referenceDataRoot()) {
   const receipt = receiptSchema.parse(
     JSON.parse(readFileSync(join(root, PUBLIC_REFERENCE_RECEIPT), 'utf8')),
   );

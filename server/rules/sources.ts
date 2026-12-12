@@ -9,6 +9,7 @@
  * Data handled: none - public policy documents and rule records only.
  * Access: none - reads local files.
  */
+import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -39,15 +40,10 @@ export interface SourceDocument {
   textSha256?: string;
 }
 
-export const SOURCES_DIR = join(
-  import.meta.dirname,
-  '..',
-  '..',
-  'settings',
-  'sources',
-);
+/** The folder of stored source documents. Read at each call, so a start-up that moved the reference data to the cache folder is seen. */
+export const sourcesDir = () => referenceDataPath('settings/sources');
 
-export function loadSourceManifest(dir = SOURCES_DIR): SourceDocument[] {
+export function loadSourceManifest(dir = sourcesDir()): SourceDocument[] {
   return JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
     .sources as SourceDocument[];
 }
@@ -85,7 +81,7 @@ export function normalizeText(t: string): string {
 }
 
 /** The searchable text of a stored document. XML has its tags removed; text is used as it is. */
-export function documentText(doc: SourceDocument, dir = SOURCES_DIR): string {
+export function documentText(doc: SourceDocument, dir = sourcesDir()): string {
   const file = doc.textFile ?? doc.file!;
   const raw = readFileSync(join(dir, file), 'utf8');
   return normalizeText(
@@ -96,7 +92,7 @@ export function documentText(doc: SourceDocument, dir = SOURCES_DIR): string {
 /** Problems with the stored copies themselves: a missing file, or a file that no longer matches its recorded digest. */
 export function manifestProblems(
   docs = loadSourceManifest(),
-  dir = SOURCES_DIR,
+  dir = sourcesDir(),
 ): string[] {
   const out: string[] = [];
   const ids = new Set<string>();
@@ -133,7 +129,7 @@ export function manifestProblems(
 export function ruleSourceProblems(
   rules: RuleRecord[],
   docs = loadSourceManifest(),
-  dir = SOURCES_DIR,
+  dir = sourcesDir(),
 ): string[] {
   const byDigest = new Map(docs.map(d => [d.sha256, d]));
   const text = new Map<string, string>();

@@ -39,6 +39,12 @@ import {
   objectUrl,
 } from '../server/reference_data_storage/fetch_reference_archive.js';
 import {describeReferenceFiles} from '../server/reference_data_storage/hash_reference_files.js';
+import {
+  referenceDataPath,
+  referenceDataRoot,
+  useReferenceDataRoot,
+} from '../server/reference_data_storage/reference_data_location.js';
+import {startReferenceData} from '../server/reference_data_storage/start_reference_data.js';
 import {installReferenceData} from '../server/reference_data_storage/install_reference_data.js';
 import {
   parseReferenceManifest,
@@ -541,6 +547,105 @@ test('install: a verified copy that another start-up put in place during the dow
       [],
     );
   } finally {
+    await bucket.close();
+  }
+});
+
+test('location: readers use the repository copy until start-up sets a folder, and again after it is cleared', () => {
+  useReferenceDataRoot(undefined);
+  const repository = referenceDataRoot();
+  assert.equal(
+    referenceDataPath('research/x.json'),
+    join(repository, 'research/x.json'),
+  );
+  useReferenceDataRoot('/var/cache/qc/abc');
+  assert.equal(
+    referenceDataPath('settings/sources/manifest.json'),
+    '/var/cache/qc/abc/settings/sources/manifest.json',
+  );
+  useReferenceDataRoot(undefined);
+  assert.equal(referenceDataRoot(), repository);
+});
+
+test('start: source repo changes nothing and downloads nothing', async () => {
+  const result = await startReferenceData(
+    {
+      referenceDataStorage: {source: 'repo', timeoutSeconds: 600},
+      outboundHosts: [],
+    },
+    {},
+  );
+  assert.equal(result.source, 'repo');
+  assert.equal(result.downloaded, false);
+  assert.equal(result.root, referenceDataRoot());
+});
+
+test('start: source bucket without a bucket name or cache folder refuses with a plain message', async () => {
+  await assert.rejects(
+    startReferenceData(
+      {
+        referenceDataStorage: {source: 'bucket', timeoutSeconds: 600},
+        outboundHosts: [],
+      },
+      {},
+    ),
+    /Set bucket and cacheDir/,
+  );
+});
+
+test('start: source bucket without credentials names every missing value and no value', async () => {
+  await assert.rejects(
+    startReferenceData(
+      {
+        referenceDataStorage: {
+          source: 'bucket',
+          bucket: 'qc-reference-data',
+          cacheDir: await tempFolder(),
+          timeoutSeconds: 600,
+        },
+        outboundHosts: [],
+      },
+      {},
+    ),
+    /AWS_ENDPOINT_URL_S3, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY/,
+  );
+});
+
+test('start: source bucket installs the verified copy and the readers then read from it, not from the repository', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  const cacheDir = await tempFolder();
+  const access = accessFor(bucket);
+  const env = {
+    AWS_ENDPOINT_URL_S3: access.endpoint,
+    AWS_REGION: access.region,
+    AWS_ACCESS_KEY_ID: access.accessKeyId,
+    AWS_SECRET_ACCESS_KEY: access.secretAccessKey,
+  };
+  try {
+    const result = await startReferenceData(
+      {
+        referenceDataStorage: {
+          source: 'bucket',
+          bucket: access.bucket,
+          cacheDir,
+          timeoutSeconds: 30,
+        },
+        outboundHosts: [bucket.host],
+      },
+      env,
+      {manifest},
+    );
+    assert.equal(result.source, 'bucket');
+    assert.equal(result.downloaded, true);
+    assert.equal(result.root, join(cacheDir, manifest.archive.sha256));
+    assert.equal(referenceDataRoot(), result.root);
+    assert.equal(
+      readFileSync(referenceDataPath('settings/sources/rule.txt'), 'utf8'),
+      FILES['settings/sources/rule.txt'],
+    );
+  } finally {
+    useReferenceDataRoot(undefined);
     await bucket.close();
   }
 });

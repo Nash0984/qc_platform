@@ -127,6 +127,9 @@ Runtime code that opens the files (these must read from the loader's `root` once
 
 Other code that names a path but reads nothing at run time: `portal/pages/rules/source_inventory.tsx` (shows `research/rules-inventory/portable-corpus-index.json` as text), `scripts/scan_secrets.ts` (4 allow-list paths), `scripts/check_scripts.ts` (3). Tests that read the folders: 24 files under `test/`, the largest being `test/rules.inventory.test.ts` (19 references).
 
+Repointed in the start-up change (read from `referenceDataPath()` or `sourcesDir()` in `server/reference_data_storage/reference_data_location.ts`): `store.ts`, `jawnarch_coverage.ts`, `jawnarch_capture.ts`, `jawnarch_workbook_capture.ts`, `tax_rule_corrections.ts` (now a lazy read), `public_qc_hypotheses.ts`, `sources.ts` (and its users `manual.ts`, `employer_verification.ts`).
+Still on the repository copy: `server/rules/inventory.ts` with `inventory_sql.ts` and `inventory_portfolio.ts` (they walk the whole portfolio under `ROOT`), `server/domain/second_look_rules.ts` and its users (`SECOND_LOOK_DIR` is relative to the working folder, and `agencySecondLookDir` WRITES agency folders under `settings/screening`, which a read-only cache cannot hold), `scripts/policy_chunks_ingest.ts`, `tools/dev/*`, and the 24 test files. The repo copies stay until these are moved.
+
 Not yet decided: how the 24 test files get the data (a CI step that runs the loader against the bucket, or a small committed fixture set). The data in the repo must stay until that is decided.
 
 ## 9. People, terms & names

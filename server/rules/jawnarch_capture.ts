@@ -11,6 +11,7 @@
  * Source records are data only. This module never evaluates source code or
  * writes rule records; approved proposals still use RuleChangeService.
  */
+import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
@@ -195,9 +196,8 @@ function load(): NonNullable<typeof captured> {
   if (captured && capturedTree === currentJurisdictions()) return captured;
   const raw: unknown = JSON.parse(
     readFileSync(
-      new URL(
-        '../../research/rules-mining/jawnarch-axioms/registry-rules.json',
-        import.meta.url,
+      referenceDataPath(
+        'research/rules-mining/jawnarch-axioms/registry-rules.json',
       ),
       'utf8',
     ),

@@ -782,7 +782,7 @@ export const AgencyConfigSchema = z.object({
     .default([]),
   /**
    * Where the large reference files (`analysis/`, `research/`, `settings/screening/`, `settings/sources/`) are read from.
-   * `repo` (the default) reads the copy in the repository, so nothing changes. `bucket` (refused until start-up is wired to the loader) downloads one archive from an S3 compatible bucket at
+   * `repo` (the default) reads the copy in the repository, so nothing changes. `bucket` downloads one archive from an S3 compatible bucket at
    * start-up (give up after `timeoutSeconds`), checks every file against `settings/reference_data_manifest.json`, and keeps the verified copy in `cacheDir`. The bucket host
    * must be on `outboundHosts`; the bucket credentials come from AWS_ENDPOINT_URL_S3, AWS_REGION, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
    * No federal program rule applies: this is a storage choice, and the default keeps the files where they are.
@@ -808,12 +808,6 @@ export const AgencyConfigSchema = z.object({
     .refine(
       v => v.source !== 'bucket' || (v.bucket && v.cacheDir),
       'Set bucket and cacheDir when source is bucket',
-    )
-    // The loader is built and tested, but start-up does not call it yet and the readers still use the repository copy.
-    // Until a later change wires it in, a deployment that asks for the bucket would silently keep reading the repository, so it is refused.
-    .refine(
-      v => v.source !== 'bucket',
-      'Bucket storage is not switched on yet. Use source repo.',
     )
     .default({source: 'repo', timeoutSeconds: REFERENCE_DATA_DOWNLOAD_SECONDS}),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */

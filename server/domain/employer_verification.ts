@@ -20,7 +20,7 @@ import type {Audit} from '../audit/chain.js';
 import type {Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import type {DocumentService} from './documents/service.js';
-import {SOURCES_DIR, loadSourceManifest} from '../rules/sources.js';
+import {sourcesDir, loadSourceManifest} from '../rules/sources.js';
 
 export type ConsentKind = 'use' | 'disclose';
 /** Manifest id of the stored Rev. Proc. 2013-14. */
@@ -34,7 +34,7 @@ export function irsConsentWording(): Record<ConsentKind, string> {
     throw new Error(
       `${REV_PROC} is missing from settings/sources/manifest.json`,
     );
-  const raw = readFileSync(join(SOURCES_DIR, doc.file));
+  const raw = readFileSync(join(sourcesDir(), doc.file));
   if ('sha256:' + createHash('sha256').update(raw).digest('hex') !== doc.sha256)
     throw new Error(`settings/sources/${doc.file} does not match its digest`);
   const paras = raw

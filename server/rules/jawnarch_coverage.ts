@@ -10,6 +10,7 @@
  * Source files are read as JSON data only. Counts distinguish source presence
  * from import readiness, activation, and case binding.
  */
+import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
@@ -86,7 +87,7 @@ let cached:
 
 function readSourceSet(relativePath: string) {
   const raw: unknown = JSON.parse(
-    readFileSync(new URL(relativePath, import.meta.url), 'utf8'),
+    readFileSync(referenceDataPath(relativePath), 'utf8'),
   );
   const parsed = sourceSetSchema.safeParse(raw);
   if (!parsed.success)
@@ -163,22 +164,21 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
   if (cached) return cached;
   const registry = jawnarchCapturedAxioms();
   const registrySource = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/registry-rules.json',
+    'research/rules-mining/jawnarch-axioms/registry-rules.json',
   );
   const workbookZ3 = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json',
+    'research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json',
   );
   const ontology = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/ontology-rules.json',
+    'research/rules-mining/jawnarch-axioms/ontology-rules.json',
   );
   const workbookOntology = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-ae6da139aef0.json',
+    'research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-ae6da139aef0.json',
   );
   const captureFiles = JSON.parse(
     readFileSync(
-      new URL(
-        '../../research/rules-mining/jawnarch-axioms/source-occurrences.json',
-        import.meta.url,
+      referenceDataPath(
+        'research/rules-mining/jawnarch-axioms/source-occurrences.json',
       ),
       'utf8',
     ),

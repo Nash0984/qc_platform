@@ -20,7 +20,7 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {loadRuleRecords, type RuleRecord} from '../rules/index.js';
-import {approverOf, loadSourceManifest, SOURCES_DIR} from '../rules/sources.js';
+import {approverOf, loadSourceManifest, sourcesDir} from '../rules/sources.js';
 import {
   splitDocument,
   passagesOf,
@@ -182,7 +182,7 @@ export class ManualService {
           'No stored source has that name',
           404,
         );
-      raw = readFileSync(join(SOURCES_DIR, d.textFile ?? d.file!), 'utf8');
+      raw = readFileSync(join(sourcesDir(), d.textFile ?? d.file!), 'utf8');
     }
     if (
       await one(
