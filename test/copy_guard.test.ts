@@ -15,7 +15,7 @@ import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {after, test} from 'node:test';
-import {paragraphs, scan} from '../scripts/check_copy.js';
+import {compare, paragraphs, scan} from '../scripts/check_copy.js';
 import {
   gradeLevel,
   sentences,
@@ -91,6 +91,56 @@ test('a web address is one word, and its length does not change the grade', () =
   );
 });
 
+test('a full stop after a web address still ends the sentence', () => {
+  assert.deepEqual(
+    sentences('Go to https://x.example.org/help. Then sign in.'),
+    ['Go to link.', 'Then sign in.'],
+  );
+  assert.equal(
+    gradeLevel('Go to https://x.example.org/help. Then sign in.'),
+    gradeLevel('Go to the link. Then sign in.'),
+  );
+});
+
+test('a sentence that starts with a digit starts a new sentence, and emphasis marks and code spans do not hide a sentence end', () => {
+  assert.deepEqual(sentences('Stop here. 7 CFR 273 applies.'), [
+    'Stop here.',
+    '7 CFR 273 applies.',
+  ]);
+  assert.deepEqual(
+    paragraphs('This is **bold**. `code` starts the next one.'),
+    ['This is bold. Code starts the next one.'],
+  );
+  assert.equal(
+    sentences(paragraphs('This is **bold**. `code` starts the next one.')[0])
+      .length,
+    2,
+  );
+});
+
+test('a screen sentence split by an expression or an inline element is counted whole', () => {
+  const words = 'word '.repeat(14);
+  const root = tree({
+    'portal/pages/a.tsx': `export const A = () => <p>${words}{n} <b>${words}</b> end.</p>;\n`,
+    'portal/pages/b.tsx': `export const B = () => <p>Cause: {a} <b>{b}</b> ${words.repeat(2)} {c}</p>;\n`,
+    'portal/pages/c.tsx': `export const C = () => <div><p>${words}</p><p>${words}</p></div>;\n`,
+  });
+  assert.deepEqual(scan(root).longSentenceShown.files, {
+    'portal/pages/a.tsx': 1,
+  });
+});
+
+test('moving a long sentence from one file to another fails the file that gained it', () => {
+  const counts = scan(
+    tree({'docs/b.md': `${sentence(26)}\n`, 'docs/a.md': 'Short.\n'}),
+  );
+  const result = compare(counts, {
+    longSentenceDoc: {count: 1, files: {'docs/a.md': 1}},
+  });
+  assert.equal(result.failures.length, 1);
+  assert.match(result.failures[0], /^docs\/b\.md: /);
+});
+
 test('paragraphs skips code, tables, headings, the page header and callout tags, and keeps list items apart', () => {
   const md = [
     '---',
@@ -111,7 +161,7 @@ test('paragraphs skips code, tables, headings, the page header and callout tags,
   ].join('\n');
   assert.deepEqual(paragraphs(md), [
     'First line wraps here.',
-    'One item with code and a link.',
+    'One item with Code and a link.',
     'Second item.',
     'Tail.',
   ]);
@@ -131,14 +181,14 @@ test('scan counts a 26-word sentence on a screen and in a docs page, and not a 2
 test('scan reads the shown attributes and sentence-like strings, and skips class lists and components/ui', () => {
   const root = tree({
     'portal/pages/a.tsx': [
-      `export const A = () => (`,
+      'export const A = () => (',
       `  <div className="${'flex items-center gap-2 '.repeat(12)}">`,
       `    <input aria-label="${sentence(26)}" />`,
-      `    <p>{note}</p>`,
-      `  </div>`,
-      `);`,
+      '    <p>{note}</p>',
+      '  </div>',
+      ');',
       `export const note = "${sentence(26).replace(/^word/, 'Word')}";`,
-      ``,
+      '',
     ].join('\n'),
     'portal/components/ui/x.tsx': `export const X = () => <p>${sentence(40)}</p>;\n`,
   });
