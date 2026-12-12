@@ -493,8 +493,7 @@ function Restricted() {
       </p>
       <p className="mb-2 text-base">
         While it is off, that income cannot be entered or loaded. Turn it on
-        only after your agency confirms how it must protect this data. The rules
-        are in{' '}
+        only after your agency confirms how it must protect this data under{' '}
         <a
           className="usa-link"
           href="https://www.irs.gov/pub/irs-pdf/p1075.pdf"
@@ -504,7 +503,7 @@ function Restricted() {
           IRS Publication 1075, Tax Information Security Guidelines (opens in a
           new tab)
         </a>{' '}
-        and your agency's data exchange agreement with SSA.
+        and its data exchange agreement with SSA.
       </p>
       {s.data!.restrictedIncomeReason && (
         <p className="mb-2 text-sm text-muted-foreground">

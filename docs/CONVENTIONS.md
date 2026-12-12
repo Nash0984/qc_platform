@@ -71,18 +71,18 @@ To add a script:
 4. Keep scripts written during analysis or a chat session out of the repo, unless they get a `package.json` script.
 5. Run a new `check:*` script from `scripts/verify.sh` with `npm run --silent check:<name>`. If the gate runs it another way (`check:api` runs as a test in `npm test`), list it in `NOT_IN_VERIFY` in `scripts/check_scripts.ts` with where it runs. `npm run check:scripts` fails on a `check:*` script that is in neither place, and on an entry the gate already runs.
 
-| Check                                                                                                                   | Command                                 | Runs in                                                              |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------- |
-| Every script file is listed                                                                                             | `npm run check:scripts`                 | `npm run verify`                                                     |
-| Project documentation links and heading anchors resolve; upstream source snapshots are excluded                         | `npm run check:links`                   | `npm run verify`                                                     |
-| Portal buttons, tables, alerts, form fields and colors stay at or below the committed counts                            | `npm run check:ui`                      | `npm run verify`                                                     |
-| Screen sentences stay at 25 words or fewer; docs long sentences and avoided words stay at or below the committed counts | `npm run check:copy`                    | `npm run verify`                                                     |
-| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript                                           | `npm run format:check`                  | `npm run verify`                                                     |
-| Python lint and format (Ruff, `ruff.toml`)                                                                              | `npm run lint:py`                       | `npm run verify`                                                     |
-| Shell lint and format (ShellCheck, shfmt)                                                                               | `npm run lint:sh`                       | `npm run verify`                                                     |
-| Unused files, exports and dependencies (knip, `knip.json`)                                                              | `npm run lint:dead`                     | `npm run verify`                                                     |
-| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)                                             | `npm run check:api`, `npm run lint:api` | `npm test` (`test/api_contract.test.ts`), `npm run verify` (Redocly) |
-| All of the above                                                                                                        | `npm run lint`                          | by hand                                                              |
+| Check                                                                                                   | Command                                 | Runs in                                                              |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------- |
+| Every script file is listed                                                                             | `npm run check:scripts`                 | `npm run verify`                                                     |
+| Project documentation links and heading anchors resolve; upstream source snapshots are excluded         | `npm run check:links`                   | `npm run verify`                                                     |
+| Portal buttons, tables, alerts, form fields and colors stay at or below the committed counts            | `npm run check:ui`                      | `npm run verify`                                                     |
+| Long screen sentences, long docs sentences and avoided docs words stay at or below the committed counts | `npm run check:copy`                    | `npm run verify`                                                     |
+| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript                           | `npm run format:check`                  | `npm run verify`                                                     |
+| Python lint and format (Ruff, `ruff.toml`)                                                              | `npm run lint:py`                       | `npm run verify`                                                     |
+| Shell lint and format (ShellCheck, shfmt)                                                               | `npm run lint:sh`                       | `npm run verify`                                                     |
+| Unused files, exports and dependencies (knip, `knip.json`)                                              | `npm run lint:dead`                     | `npm run verify`                                                     |
+| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)                             | `npm run check:api`, `npm run lint:api` | `npm test` (`test/api_contract.test.ts`), `npm run verify` (Redocly) |
+| All of the above                                                                                        | `npm run lint`                          | by hand                                                              |
 
 ## Formatting
 

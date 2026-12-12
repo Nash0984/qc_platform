@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Holds the words people read to the copy standard's sentence limit and word list, and fails when a count is above the committed baseline in scripts/copy_baseline.json. It parses the portal's TSX files with the TypeScript compiler API and counts sentences over 25 words in JSX text, the shown attributes and sentence-like strings. It reads the Markdown pages of docs/ and counts sentences over 25 words and the words "e.g.", "i.e.", "etc.", "simply", "just" and "click here" outside quotation marks. Screen counts are at zero, so any new long screen sentence fails; docs counts may only fall. A count that fell prints a reminder to lower the baseline; --write-baseline rewrites the baseline from the current counts.
+ * @file Holds the words people read to the copy standard's sentence limit and word list, and fails when a count is above the committed baseline in scripts/copy_baseline.json. It parses the portal's TSX files with the TypeScript compiler API and counts sentences over 25 words in JSX text, the shown attributes and sentence-like strings. It reads the Markdown pages of docs/ and counts sentences over 25 words and the words "e.g.", "i.e.", "etc.", "simply", "just" and "click here" outside quotation marks. Every count may only fall, so a new long sentence fails. A count that fell prints a reminder to lower the baseline; --write-baseline rewrites the baseline from the current counts.
  * @module scripts/check_copy
  * @see docs/COPY_STANDARD.md
  * @remarks
