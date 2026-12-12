@@ -417,6 +417,18 @@ Reviewer, manager, director and policy staff start pages are merged (#175, #178,
 - [P5] `server/iee/renewal_policy_coverage.ts:49,58,77,95`: coverage lists `chip.qc.renewal.role.statewide_reviewer`, `medicaid.qc.renewal.form.non_magi`, `chip.qc.renewal.notice.statewide` and `chip.qc.renewal.continuation.statewide`, and no rule record has those ids. Each shows as an empty area. Add the rules, or drop the areas.
 - [P5] `docs/platform-video-recordings.json`: clips 04-casework and 09-integrations-ai are stale. `mailroom_intake.tsx`, `mailroom_review.tsx` and `renewal_review.tsx` changed after they were recorded, so `video-freshness` in `npm run verify` fails. Owner decision 2026-12-06: not handled in the Medicaid work. Re-record with `bash scripts/browser_tests.sh test/platform_video_recording.browser.ts && npm run videos:render-platform`, then copy to both site repositories.
 
+## Rules engine checked against its research paper (2026-12-12)
+
+Source: Sunny and Sivan-Sevilla, "A Neuro-Symbolic Framework for Accountability in Public-Sector AI", arXiv 2512.12109, sections 3.4 to 4.6. Fixes 1 to 4 of the same review are merged (#220, #221, #222, #224). Every rule that decides a case stays a hand-checked rule record.
+
+- [P2] `server/domain/cases.ts` (`freezeNegative`): clearing a negative case review does not run the weak-evidence check that clearing other cases runs (`unsignedWeakRules`, #224). Found 2026-12-12.
+- [P5] Concept map across all programs: no file links a legal concept to the rule ids, fact keys and citations that use it; `settings/public-benefits-glossary.json` holds words only. Build to OASIS LegalRuleML Core 1.0 (2021), which already matches the record's `authority` and override fields. Paper section 3.4. New file name needs owner approval.
+- [P2] Reasoning check: the engine never tests a written reason (an agency notice reason, a reviewer finding, a policy chat answer, another system's result) against the rules. A model splits the reason into claims mapped to concept ids only; `server/rules/smt.ts` with named assertions checks them against the case facts and only the cited rules; a fail names the broken rule from the unsat core. Result is a suggestion under HG-2, never a finding. Test exception chains ("required unless B, unless C") on purpose. Paper sections 3.5 and 3.6. Needs the concept map first. New module name needs owner approval.
+- [P5] AI-drafted rule proposals: `server/domain/rule_changes.ts` takes only hand-written proposals. Let a model draft a record from a quoted clause, limited to concept ids, marked AI-drafted at tier 2, checked by Z3 for internal consistency, and approved by a second person as today. Paper section 3.4.2.4 (best model correct in 93% of tries).
+- [P6] `portal/pages/rules/try_it.tsx` and the case screen show the trace as text. Draw satisfied and violated rules from the unsat core `server/rules/solve.ts` already returns. Paper section 4.6.
+- [P7] Test set of published fair hearing decisions from jurisdictions other than Maryland, across SNAP and Medicaid, under `test/data/`, scored on agreement with the hearing officer and on naming the right rule. Candidates: New York OTDA Fair Hearing Decision Archive, Montana DPHHS Office of Fair Hearings. Confirm programs and redaction first. Paper sections 4.4 and 4.5 (42 of 43).
+- [P6] Outside this repo: the site tools in `graham-oneill-website` and `apsllccode` stub Z3 (`src/tools/rules-engine/z3-solver-stand-in.js`). Add the solver or a server check once the reasoning check lands.
+
 ## Closed items (moved here 2026-12-05)
 
 Each entry keeps its original wording and closing date.
