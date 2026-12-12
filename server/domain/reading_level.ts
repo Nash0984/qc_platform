@@ -14,15 +14,15 @@
 export const MAX_SENTENCE_WORDS = 25;
 
 /** A web address is read as one link, not scored as a long word, so the length of a configured address never changes a result. */
-const WEB_ADDRESS = /\bhttps?:\/\/\S+/gi;
+const WEB_ADDRESS = /\bhttps?:\/\/\S*[^\s.,;:!?)"'”]/gi;
 
-/** Splits prose into sentences at a full stop, question mark or exclamation mark that is followed by a capital letter, a quote or a bracket. A web address counts as one word. An abbreviation such as "e.g." before a capital letter splits early, which can only make a sentence look shorter. */
+/** Splits prose into sentences at a full stop, question mark or exclamation mark that is followed by a capital letter, a digit, a quote or a bracket. A web address keeps its own last character, so a full stop after it ends the sentence. A web address counts as one word. An abbreviation such as "e.g." before a capital letter splits early, which can only make a sentence look shorter. */
 export function sentences(text: string): string[] {
   return text
     .replace(WEB_ADDRESS, 'link')
     .replace(/\s+/g, ' ')
     .trim()
-    .split(/(?<=[.!?]["”')\]]?) (?=["“'(\[]?[A-Z])/)
+    .split(/(?<=[.!?]["”')\]]?) (?=["“'([]?[A-Z0-9])/)
     .filter(s => /[A-Za-z]/.test(s));
 }
 

@@ -52,6 +52,22 @@ const SHOWN_ATTRIBUTES = new Set([
   'description',
   'hint',
 ]);
+/** Elements that sit inside a sentence, so their text joins the text around them. */
+const INLINE_TAGS = new Set([
+  'a',
+  'abbr',
+  'b',
+  'code',
+  'em',
+  'i',
+  'kbd',
+  'mark',
+  'span',
+  'strong',
+  'sub',
+  'sup',
+  'Link',
+]);
 /** A string in code that reads as a sentence: it starts with a capital letter and has a space. Class lists and identifiers never do. */
 const SENTENCE_LIKE = /^[A-Z][^\n]* [^\n]*[.!?]$/;
 /** Pages and folders kept out of the docs checks, each with the reason. */
@@ -124,14 +140,45 @@ function scanShown(root: string, counts: Counts) {
       true,
       ts.ScriptKind.TSX,
     );
+    /** Only a piece of prose that ends in a full stop, question mark or exclamation mark counts. A line of labels and values, such as "Cause: {a} · {b}", is not a sentence. */
     const check = (text: string) => {
       for (const s of sentences(text))
-        if (wordCount(s) > MAX_SENTENCE_WORDS)
+        if (/[.!?]["”')\]]?$/.test(s) && wordCount(s) > MAX_SENTENCE_WORDS)
           add(counts, 'longSentenceShown', file, s);
+    };
+    /** The text of a run of JSX children as a person reads it: an expression reads as one word (a quoted string reads as itself), and an inline element such as <b> joins the sentence around it. Any other element ends the run and is read on its own by `visit`. */
+    const readChildren = (children: ts.NodeArray<ts.JsxChild>) => {
+      let run = '';
+      const flush = () => {
+        if (run.trim()) check(run);
+        run = '';
+      };
+      const inline = (node: ts.JsxChild) => {
+        if (ts.isJsxText(node)) run += node.text;
+        else if (ts.isJsxExpression(node))
+          run +=
+            node.expression && ts.isStringLiteral(node.expression)
+              ? node.expression.text
+              : ' Item ';
+        else if (
+          ts.isJsxElement(node) &&
+          INLINE_TAGS.has(node.openingElement.tagName.getText(sf))
+        )
+          node.children.forEach(inline);
+        else if (ts.isJsxSelfClosingElement(node)) run += ' Item ';
+        else flush();
+      };
+      children.forEach(inline);
+      flush();
     };
     const visit = (node: ts.Node) => {
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
-      if (ts.isJsxText(node)) check(node.text);
+      if (
+        (ts.isJsxElement(node) &&
+          !INLINE_TAGS.has(node.openingElement.tagName.getText(sf))) ||
+        ts.isJsxFragment(node)
+      )
+        readChildren(node.children);
       else if (
         ts.isJsxAttribute(node) &&
         SHOWN_ATTRIBUTES.has(node.name.getText(sf)) &&
@@ -186,7 +233,9 @@ export function paragraphs(markdown: string): string[] {
     buffer.push(
       line
         .replace(/^\s*([-*]|\d+\.)\s+/, '')
-        .replace(/`[^`]*`/g, 'code')
+        .replace(/`[^`]*`/g, 'Code')
+        .replace(/\*\*|__/g, '')
+        .replace(/(?<![\w*])[*_](?=\S)|(?<=\S)[*_](?![\w*])/g, '')
         .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
         .trim(),
     );
