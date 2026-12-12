@@ -16,9 +16,9 @@ Untested. This page was written on December 11, 2026 in a session where Docker h
 
 ## What the repository holds
 
-| File           | What it does                                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `railway.json` | Tells Railway to build the `Dockerfile`, run `npm run db:migrate` before each deploy, start with `npm start`, and check `/api/health`.                                                                         |
+| File           | What it does                                                                                                                                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `railway.json` | Tells Railway to build the `Dockerfile`, run `npm run db:migrate` before each deploy, start with `npm start`, and check `/api/health`.                                                                                                                |
 | `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. It also installs what two features need. |
 
 The two features:
@@ -36,18 +36,18 @@ These are names only. Never put a value in a file in this repository. Set them i
 
 The image sets these, so you do not add them: `NODE_ENV`, `HOST`, `TESSDATA_PREFIX`, `PLAYWRIGHT_BROWSERS_PATH`. Railway sets `PORT`.
 
-| Group              | Names                                                                                                                   |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Required           | `QCP_STATE`, `BASE_URL`, `DATABASE_URL`, `DATABASE_URL_DIRECT`, `QCP_DATA_KEY`                                          |
-| Server             | `PORT`, `HOST`, `NODE_ENV`, `TRUSTED_PROXIES`, `REDIRECT_HOSTS`, `QCP_WEB_DIR`, `QCP_SCHEDULER`                         |
-| Database           | `DATABASE_POOL_MAX`, `QCP_DB_DIR` (embedded database only, unused when `DATABASE_URL` is set)                           |
-| Keys               | `QCP_AUDIT_KEY`, `CALL_HASH_KEY`, `QCP_ALLOW_DEV_KEY` (developer machines only)                                         |
-| Letters and mail   | `QCP_PDF_BROWSER_EXECUTABLE`, `TESSDATA_PREFIX`                                                                         |
-| Messages           | `SMTP_URL`, `SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`, `NOTIFY_INBOUND_SECRET`, `NOTIFY_ALLOW_CONSOLE`                     |
-| Policy chat models | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_COMPATIBLE_API_KEY`, `GEMINI_API_KEY`, `POLICY_SEARCH_API_KEY`           |
-| Security log       | `SIEM_URL`, `SIEM_TOKEN`                                                                                                |
-| Eligibility loads  | `QCP_IEE_ROOT`, `QCP_IEE_HOSTS`, `QCP_IEE_HEADERS`                                                                      |
-| Software owner     | `QCP_SOFTWARE_OWNER_LOCAL`, `QCP_SOFTWARE_OWNER_SOLO`                                                                   |
+| Group              | Names                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Required           | `QCP_STATE`, `BASE_URL`, `DATABASE_URL`, `DATABASE_URL_DIRECT`, `QCP_DATA_KEY`                                |
+| Server             | `PORT`, `HOST`, `NODE_ENV`, `TRUSTED_PROXIES`, `REDIRECT_HOSTS`, `QCP_WEB_DIR`, `QCP_SCHEDULER`               |
+| Database           | `DATABASE_POOL_MAX`, `QCP_DB_DIR` (embedded database only, unused when `DATABASE_URL` is set)                 |
+| Keys               | `QCP_AUDIT_KEY`, `CALL_HASH_KEY`, `QCP_ALLOW_DEV_KEY` (developer machines only)                               |
+| Letters and mail   | `QCP_PDF_BROWSER_EXECUTABLE`, `TESSDATA_PREFIX`                                                               |
+| Messages           | `SMTP_URL`, `SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`, `NOTIFY_INBOUND_SECRET`, `NOTIFY_ALLOW_CONSOLE`           |
+| Policy chat models | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_COMPATIBLE_API_KEY`, `GEMINI_API_KEY`, `POLICY_SEARCH_API_KEY` |
+| Security log       | `SIEM_URL`, `SIEM_TOKEN`                                                                                      |
+| Eligibility loads  | `QCP_IEE_ROOT`, `QCP_IEE_HOSTS`, `QCP_IEE_HEADERS`                                                            |
+| Software owner     | `QCP_SOFTWARE_OWNER_LOCAL`, `QCP_SOFTWARE_OWNER_SOLO`                                                         |
 
 Some names come from the State settings, not from code: `server/config.ts`, `server/auth/oidc_sign_in.ts` and `server/routes/scim.ts` read the variable that a setting names. `SCIM_TOKEN` is the default for `auth.scim.tokenEnv`, and each sign-in provider's `clientSecretEnv` names its client secret. Copy the same names the current Render service holds.
 
