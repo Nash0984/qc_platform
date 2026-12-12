@@ -162,7 +162,7 @@ test('AI governance is usable and truthful across screen sizes', async () => {
       );
       await lifecycle.selectOption('active');
       const evidence = page.getByRole('checkbox', {
-        name: 'Extra check monitoring',
+        name: 'Second-look monitoring',
       });
       await evidence.focus();
       await page.keyboard.press('Space');
@@ -214,7 +214,7 @@ test('AI governance is usable and truthful across screen sizes', async () => {
         .getByRole('button', {name: 'Edit use case', exact: true})
         .click();
       const persistedEvidence = page.getByRole('checkbox', {
-        name: 'Extra check monitoring',
+        name: 'Second-look monitoring',
       });
       assert.equal(
         await persistedEvidence.isChecked(),
