@@ -9,7 +9,7 @@
    - jawn_the_younger (8a0a40f7-e955-431d-9eae-2d975eca6adc), updated 2026-12-09
    - tax-benefits-policy-system (34ff58e1-1295-43b1-960b-221d3f7b75e6), updated 2026-12-05
    - apsllccode (428a3ba1-dcc9-414c-a74c-7e6dfdb67832), updated 2026-11-24
-2. **Neon.** Six projects under org `org-sweet-boat-76512101`. Only `qc-platform` (holy-grass-96741258) was checked for buckets, on branch `br-weathered-breeze-bbm7tfs1`.
+2. **Neon.** Five projects under org `org-sweet-boat-76512101`. Only `qc-platform` (holy-grass-96741258) was checked for buckets, on branch `br-weathered-breeze-bbm7tfs1`.
    - Also check: green-darkness-84186847 (tax-roundtable-site), misty-star-37051748 (qc-platform-railway), divine-tooth-29053730 (tax-benefits-policy-system), polished-wave-33906205 (community-partner-verification-reporting-portal).
 3. **Wraplet.** Not yet identified. No tool or repo reference was found. Owner to name it and say where it lives.
 
