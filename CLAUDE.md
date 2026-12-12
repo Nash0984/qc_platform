@@ -57,7 +57,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - `npm run verify` runs before finishing.
 - `npm run typecheck` uses `@typescript/native`.
 - `npm run dev` starts the server with `QCP_ALLOW_DEV_KEY=1`.
-- Node 26 (`.nvmrc`). `.claude/hooks/session-start.sh` installs Node, npm and pnpm, the Python check tools, Chromium, and tesseract with poppler-utils (apt) in a cloud session.
+- Node 26 (`.nvmrc`). `.claude/hooks/session-start.sh` installs Node, npm and pnpm, the Python check tools, Chromium, tesseract with poppler-utils, and pgvector for Postgres when its server software is installed (apt) in a cloud session.
 - Environment: `DATABASE_URL` (Postgres; PGlite when unset), `TEST_DATABASE_URL` (runs the tests on Postgres), `QCP_STATE` (the deployment settings file), `QCP_DATA_KEY` (data encryption key), `QCP_AUDIT_KEY` (audit log HMAC key, optional), `CALL_HASH_KEY` (call center).
 - `server/`: Fastify 5 API on PGlite 0.5. `portal/`: staff web app with its own pnpm build.
 - `ml_pipeline/`: Python models, checked by ruff. `settings/`: inputs read by `server/config.ts`. `reference_data/`: read by `server/rules/`.
