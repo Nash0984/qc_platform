@@ -173,7 +173,7 @@ test('AI governance is usable and truthful across screen sizes', async () => {
       );
       assert.equal(
         await page.evaluate(
-          'getComputedStyle(document.querySelector(".aig-check [role=checkbox]:focus")).outlineStyle !== "none"',
+          'getComputedStyle(document.querySelector(".aig-check input[type=checkbox]:focus")).outlineStyle !== "none"',
         ),
         true,
         'keyboard focus is visible',
