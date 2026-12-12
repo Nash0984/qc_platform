@@ -10,7 +10,10 @@
  * Workbook rows remain separate source versions unless their normalized rule
  * version hash matches a registry rule exactly.
  */
-import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
+import {
+  referenceDataPath,
+  referenceDataRoot,
+} from '../reference_data_storage/reference_data_location.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
@@ -85,6 +88,7 @@ const workbookSchema = z
 
 let cached: JawnarchCapturedRule[] | undefined;
 let cachedTree: ReturnType<typeof currentJurisdictions> | undefined;
+let cachedRoot: string | undefined;
 
 function detailFor(
   row: z.infer<typeof rowSchema>,
@@ -142,7 +146,12 @@ function detailFor(
 }
 
 function load(): JawnarchCapturedRule[] {
-  if (cached && cachedTree === currentJurisdictions()) return cached;
+  if (
+    cached &&
+    cachedTree === currentJurisdictions() &&
+    cachedRoot === referenceDataRoot()
+  )
+    return cached;
   const raw: unknown = JSON.parse(
     readFileSync(
       referenceDataPath(
@@ -228,6 +237,7 @@ function load(): JawnarchCapturedRule[] {
     };
   });
   cachedTree = currentJurisdictions();
+  cachedRoot = referenceDataRoot();
   return cached;
 }
 

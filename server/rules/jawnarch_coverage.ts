@@ -10,7 +10,10 @@
  * Source files are read as JSON data only. Counts distinguish source presence
  * from import readiness, activation, and case binding.
  */
-import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
+import {
+  referenceDataPath,
+  referenceDataRoot,
+} from '../reference_data_storage/reference_data_location.js';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
@@ -63,6 +66,7 @@ interface CapturedSourceRow {
   ready?: boolean;
 }
 
+let cachedRoot: string | undefined;
 let cached:
   | {
       capture: {
@@ -161,7 +165,7 @@ function signature(row: CapturedSourceRow): string {
 }
 
 function loadSourceCoverage(): NonNullable<typeof cached> {
-  if (cached) return cached;
+  if (cached && cachedRoot === referenceDataRoot()) return cached;
   const registry = jawnarchCapturedAxioms();
   const registrySource = readSourceSet(
     'research/rules-mining/jawnarch-axioms/registry-rules.json',
@@ -354,6 +358,7 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       occurrences: federalEitcRows.length,
     },
   ];
+  cachedRoot = referenceDataRoot();
   cached = {
     capture: {
       branchCount: Number(captureFiles.branchCount ?? 0),
