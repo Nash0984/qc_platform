@@ -45,7 +45,9 @@ const DialogContent = React.forwardRef<
           {...props}
         >
           <div className="usa-modal__content">
-            <div className={cn('usa-modal__main grid w-full gap-4', bodyClassName)}>
+            <div
+              className={cn('usa-modal__main grid w-full gap-4', bodyClassName)}
+            >
               {children}
             </div>
             <DialogPrimitive.Close className="usa-button usa-modal__close min-h-11 min-w-11 justify-center">
