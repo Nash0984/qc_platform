@@ -111,13 +111,18 @@ if ! command -v tesseract >/dev/null || ! command -v pdftoppm >/dev/null ||
 fi
 
 # pgvector for the Postgres server software, when the session has it: test/hosted_postgres_setup.test.ts starts a throwaway server
-# (found with pg_config, as test/hosted_cluster.ts does) and runs CREATE EXTENSION vector. Without the extension files, six tests
-# fail with 'extension "vector" is not available'. The package name carries the server's major version. Ubuntu's build is older than
-# the pgvector/pgvector image .semaphore/semaphore.yml uses, and the tests pass on it. A session with no server software skips this.
+# and runs CREATE EXTENSION vector. Without the extension files, six tests fail with 'extension "vector" is not available'.
+# The server counts as installed the way binDir in test/hosted_cluster.ts decides it: the folder QCP_PG_BIN names, else the one
+# pg_config reports, holds both initdb and pg_ctl. pg_config alone is not enough: libpq-dev provides it too, and the pgvector
+# package would pull in a whole server. The package name carries the server's major version. Ubuntu's build is older than the
+# pgvector/pgvector image .semaphore/semaphore.yml uses, and the tests pass on it.
 pgvector_note=""
-if command -v pg_config >/dev/null && [[ ! -e "$(pg_config --sharedir)/extension/vector.control" ]]; then
-  pg_major="$(pg_config --version | sed -E 's/^PostgreSQL ([0-9]+).*/\1/')"
-  apt_install "postgresql-${pg_major}-pgvector" || pgvector_note=", pgvector install failed (postgresql-${pg_major}-pgvector; hosted Postgres setup tests will fail)"
+if command -v pg_config >/dev/null; then
+  pg_bin="${QCP_PG_BIN:-$(pg_config --bindir)}"
+  if [[ -x "$pg_bin/initdb" && -x "$pg_bin/pg_ctl" && ! -e "$(pg_config --sharedir)/extension/vector.control" ]]; then
+    pg_major="$(pg_config --version | sed -E 's/^PostgreSQL ([0-9]+).*/\1/')"
+    apt_install "postgresql-${pg_major}-pgvector" || pgvector_note=", pgvector install failed (postgresql-${pg_major}-pgvector; hosted Postgres setup tests will fail)"
+  fi
 fi
 
 # The versions the session now has, checked against the pinned ones.
