@@ -47,7 +47,7 @@ How the $47 is worked out, from the Cloud Run price list (Tier 1 regions, instan
 
 The Google AI Ultra plan gives monthly Google Cloud credit of $40 (5x) or $100 (20x). The 5x credit would not cover option A. The 20x credit would. The credit applies only after you claim it in Google AI Studio with the plan's Gmail account. You save nothing until you claim the credit, and each grant lasts 12 months.
 
-Recommendation: option A if you claim the 20x credit. Otherwise option B, which needs one new endpoint and its tests. Pick one before step 1.
+Recommendation: option A if you claim the 20x credit. Otherwise option B, which needs one new endpoint and its tests. See the [scheduler design](SCHEDULER_DESIGN.md). Pick one before step 1.
 
 ## What the repository needs
 
