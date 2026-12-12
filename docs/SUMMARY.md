@@ -5,6 +5,7 @@
 - [Current site map and every RBAC role](SITE_MAP.md)
 - [Database](DATABASE.md)
 - [Running on Cloud Run](cloud-run.md)
+- [Scheduler design for Cloud Run](SCHEDULER_DESIGN.md)
 - [Running on Railway](railway.md)
 
 ## Sign-in and accounts
