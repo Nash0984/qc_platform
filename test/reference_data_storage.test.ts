@@ -17,6 +17,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -500,6 +501,46 @@ test('fetch: a bucket that accepts the request and then stops sending is given u
     assert.equal(existsSync(dest), false);
   } finally {
     bucket.requests.forEach(r => r.socket.destroy());
+    await bucket.close();
+  }
+});
+
+test('install: a verified copy that another start-up put in place during the download is kept, not moved aside', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  const cacheDir = await tempFolder();
+  const options = {
+    manifest,
+    access: accessFor(bucket),
+    cacheDir,
+    outboundHosts: [bucket.host],
+    timeoutMs: TEST_TIMEOUT_MS,
+  };
+  const root = join(cacheDir, manifest.archive.sha256);
+  let inodeBefore = 0;
+  let nested: Promise<unknown> | undefined;
+  // While this start-up downloads, a second start-up finishes its own install into the same folder.
+  const racing: typeof fetch = async (input, init) => {
+    nested = installReferenceData(options).then(() => {
+      inodeBefore = statSync(root).ino;
+    });
+    await nested;
+    return fetch(input, init);
+  };
+  try {
+    const result = await installReferenceData({...options, fetchImpl: racing});
+    assert.equal(result.root, root);
+    assert.deepEqual(await verifyReferenceFiles(root, manifest), []);
+    assert.equal(
+      statSync(root).ino,
+      inodeBefore,
+      'the verified copy was not replaced',
+    );
+    assert.deepEqual(
+      readdirSync(cacheDir).filter(name => name.includes('.stale-')),
+      [],
+    );
+  } finally {
     await bucket.close();
   }
 });

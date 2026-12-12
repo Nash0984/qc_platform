@@ -114,23 +114,30 @@ export async function installReferenceData(
     const problems = await verifyReferenceFiles(unpacked, manifest);
     if (problems.length > 0) throw mismatchError(problems);
 
-    // Another start-up may have installed a whole copy while this one downloaded. Use it, and move a copy that fails the check aside, never delete it in place.
-    if ((await verifyReferenceFiles(root, manifest)).length === 0)
-      return {root, downloaded: true};
-    const aside = join(
-      cacheDir,
-      `${manifest.archive.sha256}.stale-${randomBytes(6).toString('hex')}`,
-    );
-    await rename(root, aside).catch((e: NodeJS.ErrnoException) => {
-      if (e.code !== 'ENOENT') throw e;
-    });
+    // Put the new copy in place first. The rename succeeds when no copy is there, and a copy that passes the check is never touched.
+    // It fails when another start-up installed a copy while this one downloaded: use that copy when it passes the check.
     try {
       await rename(unpacked, root);
-    } catch (e) {
-      // A third start-up won the race for the same folder. Its copy is fine only if it passes the check.
-      if ((await verifyReferenceFiles(root, manifest)).length > 0) throw e;
+    } catch {
+      if ((await verifyReferenceFiles(root, manifest)).length === 0)
+        return {root, downloaded: true};
+      // The copy in place failed the check just now. Move it aside, never delete it in place, then try once more.
+      const aside = join(
+        cacheDir,
+        `${manifest.archive.sha256}.stale-${randomBytes(6).toString('hex')}`,
+      );
+      await rename(root, aside).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') throw err;
+      });
+      try {
+        await rename(unpacked, root);
+      } catch (retry) {
+        // A third start-up won the race for the same folder. Its copy is fine only if it passes the check.
+        if ((await verifyReferenceFiles(root, manifest)).length > 0)
+          throw retry;
+      }
+      await rm(aside, {recursive: true, force: true});
     }
-    await rm(aside, {recursive: true, force: true});
     return {root, downloaded: true};
   } finally {
     await rm(work, {recursive: true, force: true});
