@@ -31,11 +31,11 @@ The server runs its security timers inside the process. `server/background.ts` a
 
 Cloud Run's default setting, billing per request, gives the CPU to an instance only while it handles a request, and scales to zero when idle. Timers would stop. So the free request-based tier cannot run this server's scheduler.
 
-| Option | What it takes | Cost |
-| --- | --- | --- |
-| A. One always-on instance | Instance-based billing, minimum instances 1, maximum instances 1 | About $47 a month at 1 vCPU and 1 GiB, after the free tier (see below) |
-| B. Scale to zero plus Cloud Scheduler | A new endpoint that runs the timers' work when called, then a Cloud Scheduler job every 5 minutes. This is a code change and is not built | Near $0 inside the free tier. Cloud Scheduler's own free allowance is not checked |
-| C. A small Compute Engine virtual machine | Run the same image on one `e2-micro` machine. Google's free tier names one in `us-west1`, `us-central1` or `us-east1` | About $3.65 a month for the IPv4 address, from a third-party read of Google's pricing. It has 1 GB of memory, which is likely too little for letter PDFs and scanned mail |
+| Option                                    | What it takes                                                                                                                             | Cost                                                                                                                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. One always-on instance                 | Instance-based billing, minimum instances 1, maximum instances 1                                                                          | About $47 a month at 1 vCPU and 1 GiB, after the free tier (see below)                                                                                                    |
+| B. Scale to zero plus Cloud Scheduler     | A new endpoint that runs the timers' work when called, then a Cloud Scheduler job every 5 minutes. This is a code change and is not built | Near $0 inside the free tier. Cloud Scheduler's own free allowance is not checked                                                                                         |
+| C. A small Compute Engine virtual machine | Run the same image on one `e2-micro` machine. Google's free tier names one in `us-west1`, `us-central1` or `us-east1`                     | About $3.65 a month for the IPv4 address, from a third-party read of Google's pricing. It has 1 GB of memory, which is likely too little for letter PDFs and scanned mail |
 
 How the $47 is worked out, from the Cloud Run price list (Tier 1 regions, instance-based billing), checked again on December 12, 2026:
 
@@ -59,16 +59,16 @@ Cloud Run has no pre-deploy step like Railway's `preDeployCommand`. Migrations r
 
 Names only. Never put a value in a file in this repository. Keep each value in Google Secret Manager and give the service access to it. `docs/railway.md` lists every setting the server reads. The service needs at least these:
 
-| Name | Where the value comes from |
-| --- | --- |
-| `QCP_STATE` | The jurisdiction folder the server runs. The same value the current host holds |
-| `BASE_URL` | `https://qc.appliedpolicysystems.com` once the address works. Until then, the Cloud Run address |
-| `DATABASE_URL` | The pooled Neon address for project `qc-platform` (`holy-grass-96741258`). Its host ends in `-pooler` |
-| `DATABASE_URL_DIRECT` | The direct Neon address for the same project, used by the migration job only |
-| `QCP_DATA_KEY` | The same key the database already uses. A new key cannot read data the old key encrypted |
-| `REDIRECT_HOSTS` | The same value the current host holds |
-| `DB_LOGIN_PASSWORD` | Only for `npm run db:login`. Set it on the job, not the service |
-| `QCP_SCHEDULER` | `1` on at least one running service, for options A and C. Each timer takes a short lease in the database (`server/background.ts`), so the old host and Cloud Run can both run it during the move |
+| Name                  | Where the value comes from                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `QCP_STATE`           | The jurisdiction folder the server runs. The same value the current host holds                                                                                                                   |
+| `BASE_URL`            | `https://qc.appliedpolicysystems.com` once the address works. Until then, the Cloud Run address                                                                                                  |
+| `DATABASE_URL`        | The pooled Neon address for project `qc-platform` (`holy-grass-96741258`). Its host ends in `-pooler`                                                                                            |
+| `DATABASE_URL_DIRECT` | The direct Neon address for the same project, used by the migration job only                                                                                                                     |
+| `QCP_DATA_KEY`        | The same key the database already uses. A new key cannot read data the old key encrypted                                                                                                         |
+| `REDIRECT_HOSTS`      | The same value the current host holds                                                                                                                                                            |
+| `DB_LOGIN_PASSWORD`   | Only for `npm run db:login`. Set it on the job, not the service                                                                                                                                  |
+| `QCP_SCHEDULER`       | `1` on at least one running service, for options A and C. Each timer takes a short lease in the database (`server/background.ts`), so the old host and Cloud Run can both run it during the move |
 
 ## Order of steps
 
