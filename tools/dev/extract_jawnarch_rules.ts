@@ -17,7 +17,7 @@ import {gunzipSync} from 'node:zlib';
 const ROOT = process.cwd();
 const REGISTER_PATH = 'research/rules-mining/jawnarch-branch-capture.json';
 const SOURCE_PATH =
-  'research/rules-mining/jawnarch-axioms/source-occurrences.json';
+  'settings/provenance/source-occurrences.json';
 const OUTPUT_PATH = 'research/rules-mining/jawnarch-axioms/registry-rules.json';
 const REGISTRY =
   'artifacts/jawn-iee/source/api/db/authority/rulesAsCodeSourceRegistry.ts';

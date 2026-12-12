@@ -177,7 +177,7 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
   const captureFiles = JSON.parse(
     readFileSync(
       new URL(
-        '../../research/rules-mining/jawnarch-axioms/source-occurrences.json',
+        '../../settings/provenance/source-occurrences.json',
         import.meta.url,
       ),
       'utf8',

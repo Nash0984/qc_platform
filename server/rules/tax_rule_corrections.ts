@@ -8,7 +8,7 @@
  * Data handled: public tax-rule source captures and correction citations.
  * Access: pure projection; installation remains behind rule-change proposal and approval routes.
  */
-import correctionData from '../../research/rules-mining/tax-rule-corrections.json' with {type: 'json'};
+import correctionData from '../../settings/provenance/tax-rule-corrections.json' with {type: 'json'};
 import type {Expr, RuleRecord} from './types.js';
 import type {JawnarchCapturedRule} from './jawnarch_capture.js';
 

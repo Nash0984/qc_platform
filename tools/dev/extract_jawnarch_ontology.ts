@@ -19,7 +19,7 @@ import {gunzipSync} from 'node:zlib';
 const ROOT = process.cwd();
 const REGISTER_PATH = 'research/rules-mining/jawnarch-branch-capture.json';
 const CAPTURE_PATH =
-  'research/rules-mining/jawnarch-axioms/source-occurrences.json';
+  'settings/provenance/source-occurrences.json';
 const OUTPUT_ROOT = 'research/rules-mining/jawnarch-axioms';
 const BASE_RULES =
   'artifacts/jawn-iee/source/engine/policy/ontologies/ontology/baseRules.ts';
