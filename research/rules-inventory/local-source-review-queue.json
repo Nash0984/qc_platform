@@ -81,8 +81,6 @@
     "research/qc-platform-competitive-analysis.md",
     "research/rules-inventory/README.md",
     "research/rules-inventory/portable-corpus-index.json",
-    "research/rules-inventory/repository-census/external-references.json",
-    "research/rules-inventory/repository-census/owned-repositories.json",
     "scripts/api_spec.ts",
     "server/api/openapi.ts",
     "server/config.ts",
