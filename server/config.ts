@@ -619,6 +619,37 @@ export const AgencyConfigSchema = z.object({
   documents: z
     .object({
       keepDays: z.number().int().min(1096).max(36_525).optional(),
+      /** Document requirements every agency starts with, each an unapproved candidate until a second person approves it (`DocumentRequirementService.seedDefaults`).
+       *  `maxAgeDays` is the longest a document may be old before it goes stale; it is set only where a federal text sets one, and `quote` must appear word for word
+       *  in the stored source named by `sourceId`. An agency adds its own requirements, or its own window for a code, in its policy file. */
+      requirementDefaults: z
+        .array(
+          z
+            .object({
+              code: z.string().regex(/^[A-Z][A-Z0-9_.]{2,40}$/),
+              kind: z.enum([
+                'exemption',
+                'income',
+                'identity',
+                'residence',
+                'expense',
+                'resource',
+                'other',
+              ]),
+              title: z.string().trim().min(3).max(160),
+              plainLanguage: z.string().trim().min(10).max(600),
+              acceptedTypes: z.array(z.string().min(1)).min(1),
+              maxAgeDays: z.number().int().min(1).max(3660).nullable(),
+              basis: z.string().trim().min(3).max(200),
+              sourceId: z.string().min(1).max(120),
+              quote: z.string().trim().min(25).max(2000),
+            })
+            .strict(),
+        )
+        .refine(l => new Set(l.map(r => r.code)).size === l.length, {
+          message: 'documents.requirementDefaults codes must be unique',
+        })
+        .default([]),
       maxUploadBytes: z
         .number()
         .int()
