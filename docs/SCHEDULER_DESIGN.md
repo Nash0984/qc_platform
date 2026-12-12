@@ -23,8 +23,8 @@ Keep the timers for hosts that stay on. Add a second way to start the same jobs:
 ## What changes
 
 1. **One list of jobs.** Move the job names, intervals and actions out of `startBackground` into a function that returns them, for example `server/jobs/registry.ts`. The `setInterval` code reads the same list. Timer behavior does not change.
-2. **A way to know a job is due.** The table `job_state` (columns `agency_id`, `name`, `value`) already holds `account_watch_last_run`. Store each job's last finish time there under a name such as `background:<job>:last_finished`. This needs no new migration. If a migration is wanted instead, a `last_finished_at` column on `background_job_leases` does the same job.
-3. **A due check inside the lease.** After a call takes a job's lease, it reads that job's last finish time. If less than the job's interval has passed, it releases the lease and skips the job. The lease already makes taking the job a single database statement.
+2. **A way to know a job is due.** The table `job_state` (columns `agency_id`, `name`, `value`) already holds `account_watch_last_run`. Store each job's last start time there under a name such as `background:<job>:last_started`. This needs no new migration. If a migration is wanted instead, a `last_started_at` column on `background_job_leases` does the same job.
+3. **A due check inside the lease.** After a call takes a job's lease, it reads that job's last start time. If less than the job's interval minus half a tick (30 seconds) has passed, it releases the lease and skips the job. Measuring from the start, with that margin, keeps a 60-second job at 60 seconds even when the job takes time to run or the call arrives a little early. Measuring from the finish would skip every other call: a job that starts at 0:00 and ends at 0:02 would find only 58 seconds gone at 1:00. The lease already makes taking the job a single database statement. The daily alert summary check is the exception. It runs on every call with a window wider than the gap between calls, because `sendSummaries` already skips anyone who got a summary that day.
 4. **An internal endpoint.** For example `POST /api/internal/scheduler/tick`. It runs every due job, one failure never stops the others, and it answers with which jobs ran, which were skipped and which failed.
 5. **A start-up mode.** A new value for `QCP_SCHEDULER`, for example `external`, starts no timers and expects the outside timer. The production warning in `server/server.ts` accepts it. `1` keeps today's behavior.
 6. **A health signal.** System health already shows the account watch as running when its last run is under 15 minutes old. Add the time of the last accepted call, and show "not running" when it is older than 3 minutes. If the outside timer stops, the page must say so.
@@ -44,8 +44,8 @@ The service account's email goes in a new setting. A call with no token, a wrong
 | Today | With the outside timer |
 | --- | --- |
 | Document scan recovery every 30 seconds | At best every 60 seconds. Cloud Scheduler uses unix-cron, whose smallest step is one minute |
-| Break-glass expiry and access changes every 60 seconds | Same, to within one call |
-| The daily alert summary check every 15 minutes | Same, because the job's own interval is kept |
+| Break-glass expiry and access changes every 60 seconds | Every 60 seconds to within one call, because the due check measures from the last start and allows 30 seconds of margin |
+| The daily alert summary check every 15 minutes | Checked on every call. `sendSummariesIfDue` in `server/domain/alerts.ts` sends only inside a window after `dailySummaryTime` and expects a caller that checks every `windowMinutes`. With drifting calls, two checks could straddle the window and skip the day. A wider window, with the existing once-a-day skip in `sendSummaries`, avoids that |
 | Security log export timer (only if `SIEM_URL` is set) | It starts its own timer in `server/audit/siem.ts` and would pause while the instance sleeps. Decide whether to move it into the job list |
 | Jobs stop if the server stops | Jobs also stop if Cloud Scheduler stops, which is why the health signal is needed |
 
@@ -59,6 +59,9 @@ The service account's email goes in a new setting. A call with no token, a wrong
 
 - A job runs when it has never finished, and when its interval has passed.
 - A job is skipped when its interval has not passed, and its lease is released.
+- Calls spaced exactly one interval apart, with a job that takes 2 seconds, run the job every time.
+- A call that arrives 20 seconds early still runs a due job. A call 40 seconds early skips it.
+- The daily alert summary is sent once on a day when the calls land 16 minutes apart around `dailySummaryTime`, and is not sent twice.
 - Two calls at the same time run each job once.
 - One failing job does not stop the others, and the endpoint reports it.
 - No token, a wrong audience and a wrong email each get `401` and run nothing.
@@ -73,5 +76,5 @@ The service account's email goes in a new setting. A call with no token, a wrong
 
 - Accept 60 seconds in place of 30 for document scan recovery.
 - Move the security log export into the job list, or leave it out.
-- Use `job_state` for last finish times, or add a migration.
+- Use `job_state` for last start times, or add a migration.
 - Pick the setting names.
