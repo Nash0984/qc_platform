@@ -1,9 +1,0 @@
-# Lifeline — FCC Broadband/Phone Subsidy Program
-
-**Governing agency:** Federal Communications Commission (FCC)
-**Key statute / CFR:** Communications Act of 1934 § 254 (47 U.S.C. § 254); 47 CFR 54 Subpart E
-
-This directory handles Lifeline program applications, verifying that applicants either
-qualify through income-based criteria (at or below 135% FPL) or through categorical
-participation in SNAP, Medicaid, SSI, Federal Public Housing Assistance, or Veterans
-Pension/Survivors Benefits. Approved applications are forwarded to the National Verifier.
