@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-12 Agencies start with a federal default for how old income proof may be
+
+- New setting `documents.requirementDefaults` (`server/config.ts`, values in `settings/policy/base.json`). Each default carries a code, title, plain words, accepted document types, `maxAgeDays`, a citation and a quote from a stored source. The first one is `INCOME.RECENT_30`: pay stubs and other income proof go stale after 30 days, from 7 CFR 273.10(c)(1)(ii) ("Income received during the past 30 days shall be used as an indicator of the income that is and will be available to the household").
+- `DocumentRequirementService.seedDefaults` (`server/domain/documents/requirements.ts`) runs at start-up. It adds each default the agency lacks as an unapproved candidate with origin `default`, and writes `document.requirement.seed` as the system. A code the agency already holds is left alone. A second person still approves it, and approval checks the quote against the stored source again.
+- No other window is a federal default. 7 CFR 273 sets no age limit for utility bills, identity or residence documents, so those stay agency choices. The utility windows of 30, 60 and 90 days in the earlier JAWN IEE engine are state policy, not federal.
+- `test/document_requirement_defaults.test.ts` is new. `test/documents.test.ts` now counts only its own requirement, because every agency starts with the seeded default.
+
 ## 2026-12-11 Checkboxes, radios, dialogs and segmented choices use USWDS markup
 
 - `portal/components/ui/checkbox.tsx`, `radio_group.tsx`, `dialog.tsx`, `toggle.tsx` and `toggle_group.tsx` now render USWDS 3.14.0 `usa-checkbox`, `usa-radio`, `usa-modal` and `usa-button-group--segmented` markup. Props, exports, the `checkbox` and `radio` roles, `data-state`, the dialog role and the button names are unchanged. `portal/uswds_bridge.css` gets rules for the new classes, and `portal/uswds-components.scss` adds the `usa-modal` package.
