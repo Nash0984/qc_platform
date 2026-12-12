@@ -29,7 +29,7 @@ export function sentences(text: string): string[] {
 /** The number of words in a sentence: each space-separated piece that holds a letter or a digit, so "7 CFR 273.10(c)" is three words and a merge field is one. A dash on its own is not a word. */
 export function wordCount(sentence: string): number {
   return (
-    sentence.replace(/\{\{[^}]*\}\}/g, 'item').match(/\S+/g) ?? []
+    sentence.replace(/\{\{[^{}]*\}\}/g, 'item').match(/\S+/g) ?? []
   ).filter(w => /[A-Za-z0-9]/.test(w)).length;
 }
 

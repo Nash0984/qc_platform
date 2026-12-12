@@ -10,48 +10,13 @@
  * Access: none - test; no sign-in, no network.
  */
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
-import {after, test} from 'node:test';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {test} from 'node:test';
 import {CATEGORIES, scan, type Category} from '../scripts/check_portal_ui.js';
+import {scriptTree} from './support/script_tree.js';
 
-const script = 'scripts/check_portal_ui.ts';
-const temps: string[] = [];
-after(() => {
-  for (const dir of temps) rmSync(dir, {recursive: true, force: true});
-});
-
-/** A temporary root holding the given portal files (path to text). */
-function tree(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), 'qc-portal-ui-'));
-  temps.push(root);
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), {recursive: true});
-    writeFileSync(join(root, path), text);
-  }
-  return root;
-}
-
-function run(...args: string[]) {
-  const result = spawnSync(
-    process.execPath,
-    ['--import', 'tsx', script, ...args],
-    {
-      cwd: process.cwd(),
-      encoding: 'utf8',
-    },
-  );
-  assert.ifError(result.error);
-  return result;
-}
+const {tree, run} = scriptTree('qc-portal-ui-', 'scripts/check_portal_ui.ts');
 
 const button = (n: number) =>
   `export const A = () => (\n  <div>\n${'    <button type="button">Go</button>\n'.repeat(n)}  </div>\n);\n`;
