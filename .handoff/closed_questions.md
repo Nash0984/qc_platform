@@ -38,7 +38,7 @@ Read this before starting any research or review. Each line is one settled quest
 
 ## Repository and storage
 
-- 2026-12-12: the census files (`research/rules-inventory/repository-census/`) were removed from the history of `main` and 7 `claude/*` branches with `git filter-repo`. Verdict: done for branches. The 267 `refs/pull/*` copies still reach 6 census commits until GitHub Support removes them. Evidence: a fresh clone of the remote, 2026-12-12.
+- 2026-12-12: the census files (`research/rules-inventory/repository-census/`) were removed from the history of `main` and 7 `claude/*` branches with `git filter-repo`. Verdict: done for branches. The 267 `refs/pull/*` copies still reach 6 census commits. The owner decided on 2026-12-12 not to ask GitHub Support to remove them (private repo, 0 forks), so the census files stay reachable through those refs. Evidence: a fresh clone of the remote, 2026-12-12.
 - 2026-12-12: the Neon org lists 5 projects, not the 12 read on 2026-10-23. The 4 projects besides `qc-platform` have 0 storage buckets. Evidence: Neon `list_projects` and `list_storage_buckets` on each default branch, 2026-12-12.
 - 2026-12-12: the server reads the reference-data bucket with the branch S3 credentials held as a server secret. Presigned URLs are not used for server reads. Evidence: the Neon object storage skill (parent `neon` skill), read 2026-12-12; owner agreed the same day.
 - 2026-12-12: Wraplet has no record in any tool, repo or doc, and the owner does not know it. Verdict: dropped. Reopen only with a name and a location.
