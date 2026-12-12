@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Claude Code SessionStart hook for cloud sessions: saves the session environment as soon as Node is in place, then installs Node from .nvmrc (checksum checked), npm from devEngines, pnpm from packageManager in portal/package.json, the hash-pinned Python lint tools from requirements-dev.txt into .venv, the npm and portal packages (only when a lockfile changed), the Chromium build the locked playwright-core needs, and the tesseract and poppler packages the scanned-document tests call (apt, not version-pinned; a failed install only warns); puts Node, PLAYWRIGHT_BROWSERS_PATH and LANG in the session environment. Its stdout is one line for Claude: the tool versions it set up, or the line where it failed.
+# @file Claude Code SessionStart hook for cloud sessions: saves the session environment as soon as Node is in place, then installs Node from .nvmrc (checksum checked), npm from devEngines, pnpm from packageManager in portal/package.json, the hash-pinned Python lint tools from requirements-dev.txt into .venv, the npm and portal packages (only when a lockfile changed), the Chromium build the locked playwright-core needs, and the tesseract and poppler packages the scanned-document tests call (apt, not version-pinned; a failed install is noted in the summary line); puts Node, PLAYWRIGHT_BROWSERS_PATH and LANG in the session environment. Its stdout is one line for Claude: the tool versions it set up, or the line where it failed.
 # @module .claude/hooks/session-start
 # @see README.md "Run it"
 # @remarks
@@ -94,20 +94,22 @@ npx --no-install playwright-core install chromium >/dev/null
 # Without tesseract, test/case_evidence_review.test.ts "one monthly QC figure" fails with status "unavailable".
 # These come from the Ubuntu package archive, which apt checks by signature. Unlike Node and the Python tools they are not pinned
 # by version or hash, because the Dockerfile installs the same packages the same way. Only two tests need them, so a failed
-# install prints a warning and the rest of the session still starts.
+# install adds a note to the summary line and the rest of the session still starts.
 install_ocr() {
   local as_root=()
   [[ "$(id -u)" = 0 ]] || as_root=(sudo)
-  export DEBIAN_FRONTEND=noninteractive
-  "${as_root[@]}" apt-get update -qq &&
-    "${as_root[@]}" apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa
+  # env sets the variable on the apt-get command itself: sudo resets the environment, so an export would not reach it.
+  "${as_root[@]}" env DEBIAN_FRONTEND=noninteractive apt-get update -qq &&
+    "${as_root[@]}" env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa
 }
 tesseract_langs="$(tesseract --list-langs 2>/dev/null || true)"
+ocr_note=""
 if ! command -v tesseract >/dev/null || ! command -v pdftoppm >/dev/null ||
   ! grep -qx eng <<<"$tesseract_langs" || ! grep -qx spa <<<"$tesseract_langs"; then
-  install_ocr || echo "session-start: warning: could not install tesseract and poppler-utils; tests that read scanned images will fail" >&2
+  # The note goes in the summary line on fd 3, the only output Claude reads.
+  install_ocr || ocr_note=", OCR install failed (tesseract and poppler-utils; scanned-image tests will fail)"
 fi
 
 # The versions the session now has, checked against the pinned ones.
 [ "$(node -v)" = "v${node_version}" ] && [ "$(npm -v)" = "$npm_version" ] && [ "$(pnpm --dir portal -v)" = "$pnpm_version" ]
-echo "session-start: ready: node $(node -v), npm $(npm -v), pnpm $(pnpm --dir portal -v), $(.venv/bin/reuse --version | head -1), $(.venv/bin/ruff --version), $(command -v tesseract >/dev/null && tesseract --version 2>&1 | head -1 || echo "no tesseract")" >&3
+echo "session-start: ready: node $(node -v), npm $(npm -v), pnpm $(pnpm --dir portal -v), $(.venv/bin/reuse --version | head -1), $(.venv/bin/ruff --version), $(command -v tesseract >/dev/null && tesseract --version 2>&1 | head -1 || echo "no tesseract")${ocr_note}" >&3
