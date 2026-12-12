@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Document requirements and electronic verification sources as reviewed data: lists, creates, approves and retires requirements, checks a source's legal basis, and sets a source's readiness. Approval and basis quotes must appear word for word in a stored source text.
+ * @file Document requirements and electronic verification sources as reviewed data: lists, creates, seeds the federal defaults (`documents.requirementDefaults`) as unapproved candidates, approves and retires requirements, checks a source's legal basis, and sets a source's readiness. Approval and basis quotes must appear word for word in a stored source text.
  * @module domain/documents/requirements
- * @see settings/sources (stored source texts that approval quotes must match)
+ * @see settings/sources (stored source texts that approval quotes must match); settings/policy/base.json (`documents.requirementDefaults`); 7 CFR 273.10(c)(1)(ii)
  * @remarks
- * Data handled: none; requirement and source rows hold program rules and source names, not case data. Each change writes an audit entry through `DocumentService`.
+ * Data handled: none; requirement and source rows hold program rules and source names, not case data. Each change writes an audit entry through `DocumentService`; the start-up seed writes `document.requirement.seed` as the system.
  * Access: a person to list requirements and sources; `doc:requirements:edit` to create a requirement; `doc:requirements:approve` (not the author) to approve or retire one and to check a source's basis; `config:admin` to set source readiness.
  */
 import {randomUUID} from 'node:crypto';
@@ -141,6 +141,44 @@ export class DocumentRequirementService {
     );
     await this.docs.log(p, 'document.requirement.create', id, {code: b.code});
     return {id};
+  }
+  /** Adds each default requirement (`documents.requirementDefaults`) the agency does not have, as an unapproved candidate with its basis and quote filled in. A second person still approves it, and approval checks the quote again. A code the agency already holds is left alone, so an agency's own requirement or window wins. Returns the codes added. */
+  async seedDefaults(): Promise<string[]> {
+    const added: string[] = [];
+    for (const d of this.cfg.documents.requirementDefaults) {
+      const unknown = d.acceptedTypes.filter(t => !DOC_TYPES.includes(t));
+      if (unknown.length)
+        throw new DomainError(
+          'unknown_document_type',
+          `Default requirement ${d.code} names unknown document types: ${unknown.join(', ')}`,
+          500,
+        );
+      await this.quoteInSource(d.sourceId, d.quote);
+      const id = randomUUID();
+      const row = await one<{id: string}>(
+        this.db,
+        "INSERT INTO document_requirements (id,agency_id,code,kind,title,plain_language,accepted_types,max_age_days,basis,basis_source_id,basis_quote,origin,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'default','system') ON CONFLICT (agency_id,code) DO NOTHING RETURNING id",
+        [
+          id,
+          this.t,
+          d.code,
+          d.kind,
+          d.title,
+          d.plainLanguage,
+          d.acceptedTypes,
+          d.maxAgeDays,
+          d.basis,
+          d.sourceId,
+          d.quote,
+        ],
+      );
+      if (!row) continue;
+      await this.docs.logSystem('document.requirement.seed', id, {
+        code: d.code,
+      });
+      added.push(d.code);
+    }
+    return added;
   }
   /** The quote must appear, word for word, in a stored source text. Approval is by someone other than the author. */
   private async quoteInSource(sourceId: string, quote: string): Promise<void> {
