@@ -18,9 +18,18 @@ import {
 
 const MANIFEST = 'settings/reference_data_manifest.json';
 
-/** The reference files git tracks, read from standard input as NUL separated paths (`git ls-files -z`, piped in by the package.json script). A file a test run left in the working tree (an ignored output) is not on the list, so it is not part of the archive. The script runs no program itself, so it does not depend on the PATH variable. */
-function trackedReferenceFiles(): Set<string> {
-  return new Set(readFileSync(0, 'utf8').split('\0').filter(Boolean));
+/** Every file git tracks, read from standard input as NUL separated paths (`git ls-files -z`, piped in by the package.json script). Only the files under REFERENCE_DATA_ROOTS are used, so the folder list lives in one place. A file a test run left in the working tree (an ignored output) is not on the list, so it is not part of the archive. The script runs no program itself, so it does not depend on the PATH variable. */
+async function trackedFiles(): Promise<Set<string>> {
+  if (process.stdin.isTTY) {
+    console.error(
+      'No file list arrived. Run it as npm run reference:manifest, which pipes in git ls-files.',
+    );
+    process.exit(2);
+  }
+  let text = '';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin) text += chunk as string;
+  return new Set(text.split('\0').filter(Boolean));
 }
 
 function argument(name: string): string | undefined {
@@ -38,7 +47,7 @@ async function main() {
     );
     process.exit(2);
   }
-  const tracked = trackedReferenceFiles();
+  const tracked = await trackedFiles();
   if (tracked.size === 0) {
     console.error(
       'No tracked files arrived on standard input. Run it as npm run reference:manifest, which pipes in git ls-files.',
