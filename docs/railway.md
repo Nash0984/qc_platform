@@ -54,7 +54,7 @@ Some names come from the State settings, not from code: `server/config.ts`, `ser
 Notes:
 
 - With `NODE_ENV=production`, the server refuses to start unless `QCP_STATE` is set and `BASE_URL` starts with `https://`.
-- Set `QCP_SCHEDULER=1` on exactly one running service. A second replica must leave it blank.
+- Set `QCP_SCHEDULER=1` on at least one running service. Each timer takes a short lease in the database, so more than one server can run it without overlap.
 - `QCP_DATA_KEY` and `QCP_AUDIT_KEY` must match the values the database already uses. A new key cannot read data the old key encrypted.
 - `DATABASE_URL` is the app login at the pooled address. `DATABASE_URL_DIRECT` is the migration login at the direct address. See [Database](DATABASE.md).
 - Letters need about 300 MB of memory while Chromium runs. Size the service for it, or set `letters.pdfEnabled` to false in the State settings.
@@ -67,7 +67,7 @@ Notes:
 3. Set `BASE_URL` to the Railway-generated address while you test. Change it to `https://qc.appliedpolicysystems.com` only at step 7.
 4. Back up the database, then deploy. Railway builds the image, runs `npm run db:migrate` in a pre-deploy container with the service variables, and starts `npm start` if the migration succeeds. Migrations run on every deploy, so back up the database before each one that adds a schema file.
 5. Check `/api/health` on the Railway address. It answers `{"ok":true}` with no sign-in. Then sign in, open a letter PDF and upload one scanned mail file, since those two features have no health check.
-6. Run both services side by side for as long as you need. Keep `QCP_SCHEDULER=1` on only one of them.
+6. Run both services side by side for as long as you need. Both can keep `QCP_SCHEDULER=1`, because the timers take a lease in the database.
 7. Owner only: add `qc.appliedpolicysystems.com` as a custom domain on the Railway service, then change the DNS record. Details are in the next section.
 8. After the address answers from Railway, change `BASE_URL` to the public address, redeploy, and keep the Render service for a rollback until the owner decides to remove it.
 
