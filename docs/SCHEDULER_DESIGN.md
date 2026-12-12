@@ -41,13 +41,13 @@ The service account's email goes in a new setting. A call with no token, a wrong
 
 ## What behaves differently
 
-| Today | With the outside timer |
-| --- | --- |
-| Document scan recovery every 30 seconds | At best every 60 seconds. Cloud Scheduler uses unix-cron, whose smallest step is one minute |
-| Break-glass expiry and access changes every 60 seconds | Every 60 seconds to within one call, because the due check measures from the last start and allows 30 seconds of margin |
-| The daily alert summary check every 15 minutes | Checked on every call. `sendSummariesIfDue` in `server/domain/alerts.ts` sends only inside a window after `dailySummaryTime` and expects a caller that checks every `windowMinutes`. With drifting calls, two checks could straddle the window and skip the day. A wider window, with the existing once-a-day skip in `sendSummaries`, avoids that |
-| Security log export timer (only if `SIEM_URL` is set) | It starts its own timer in `server/audit/siem.ts` and would pause while the instance sleeps. Decide whether to move it into the job list |
-| Jobs stop if the server stops | Jobs also stop if Cloud Scheduler stops, which is why the health signal is needed |
+| Today                                                  | With the outside timer                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document scan recovery every 30 seconds                | At best every 60 seconds. Cloud Scheduler uses unix-cron, whose smallest step is one minute                                                                                                                                                                                                                                                        |
+| Break-glass expiry and access changes every 60 seconds | Every 60 seconds to within one call, because the due check measures from the last start and allows 30 seconds of margin                                                                                                                                                                                                                            |
+| The daily alert summary check every 15 minutes         | Checked on every call. `sendSummariesIfDue` in `server/domain/alerts.ts` sends only inside a window after `dailySummaryTime` and expects a caller that checks every `windowMinutes`. With drifting calls, two checks could straddle the window and skip the day. A wider window, with the existing once-a-day skip in `sendSummaries`, avoids that |
+| Security log export timer (only if `SIEM_URL` is set)  | It starts its own timer in `server/audit/siem.ts` and would pause while the instance sleeps. Decide whether to move it into the job list                                                                                                                                                                                                           |
+| Jobs stop if the server stops                          | Jobs also stop if Cloud Scheduler stops, which is why the health signal is needed                                                                                                                                                                                                                                                                  |
 
 ## Cost
 
