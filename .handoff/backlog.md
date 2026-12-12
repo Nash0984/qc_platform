@@ -158,6 +158,8 @@ Reviewer, manager, director and policy staff start pages are merged (#175, #178,
 
 ## P4: Production controls (101)
 
+- Replit app `qc_platform` (replId `28f5b2dc-f89a-414c-aa06-63ba88302227`), `data/.devkey`: a key file sits in the app folder. Found 2026-12-12 by listing the folder; the file was not read. Check whether it is a live key and rotate it if so.
+
 - Stale census pointers (found 2026-12-12, from the reference-data handoff). `analysis/jawnarch/harvest/portfolio-analytics-roadmap.json` lines 93, 94, 442, 447, 452, 457, 462 name `research/rules-inventory/repository-census/`, removed by PR #260. The file is harvested JAWN data, so change it under the JAWN rule in CLAUDE.md: point each path at the live source or mark it removed. Also `research/rules-mining/outside-name-removals-2026-12-06.json` line 429 names `research/rules-inventory/repository-census/external-references.json`. Mark that entry removed.
 
 - [P4] `server/domain/model_sources.ts`, `record()`: rejects a name after its record ended, and the message tells the user to end the old record first. Found 2026-10-21. _(from: )_
