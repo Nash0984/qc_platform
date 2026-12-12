@@ -104,6 +104,15 @@ test('a screen sentence split by an expression or an inline element is counted w
   });
 });
 
+test('a long sentence written as a JSX string child is counted once', () => {
+  const root = tree({
+    'portal/pages/a.tsx': `export const A = () => <p>{'${sentence(26).replace(/^word/, 'Word')}'}</p>;\n`,
+  });
+  assert.deepEqual(scan(root).longSentenceShown.files, {
+    'portal/pages/a.tsx': 1,
+  });
+});
+
 test('moving a long sentence from one file to another fails the file that gained it', () => {
   const counts = scan(
     tree({'docs/b.md': `${sentence(26)}\n`, 'docs/a.md': 'Short.\n'}),
