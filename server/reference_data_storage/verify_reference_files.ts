@@ -11,7 +11,7 @@
 import {stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {
-  listReferenceFiles,
+  listReferenceEntries,
   mapInParallel,
   sha256OfFile,
 } from './hash_reference_files.js';
@@ -19,7 +19,8 @@ import {comparePaths, type ReferenceManifest} from './reference_manifest.js';
 
 export interface ReferenceFileProblem {
   path: string;
-  problem: 'missing' | 'extra' | 'size_differs' | 'content_differs';
+  problem:
+    'missing' | 'extra' | 'not_a_file' | 'size_differs' | 'content_differs';
 }
 
 /** The problems found, in path order. An empty list means the directory matches the manifest exactly. */
@@ -27,16 +28,25 @@ export async function verifyReferenceFiles(
   root: string,
   manifest: ReferenceManifest,
 ): Promise<ReferenceFileProblem[]> {
-  const present = new Set(await listReferenceFiles(root));
+  const entries = await listReferenceEntries(root);
+  const present = new Set(entries.files);
+  const others = new Set(entries.others);
   const listed = new Set(manifest.files.map(f => f.path));
   const problems: ReferenceFileProblem[] = [];
+  // A link, pipe or device is never reference data, even at a path the manifest lists. It is not followed or read.
+  for (const path of entries.others)
+    problems.push({path, problem: 'not_a_file'});
   for (const path of present)
     if (!listed.has(path)) problems.push({path, problem: 'extra'});
 
   const checked = await mapInParallel(
     manifest.files,
     async (file): Promise<ReferenceFileProblem | null> => {
-      if (!present.has(file.path)) return {path: file.path, problem: 'missing'};
+      if (!present.has(file.path))
+        // A link at this path is already reported as not_a_file; do not report it twice.
+        return others.has(file.path)
+          ? null
+          : {path: file.path, problem: 'missing'};
       const size = (await stat(join(root, file.path))).size;
       if (size !== file.bytes)
         return {path: file.path, problem: 'size_differs'};

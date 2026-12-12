@@ -10,8 +10,17 @@
  * Access: none - the server listens on a random local port for the length of each test, and every folder is removed after the test.
  */
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {
   createServer,
@@ -351,8 +360,105 @@ test('install: an archive whose files differ from the manifest installs nothing 
       /1 reference file\(s\) do not match the manifest, for example settings\/sources\/rule\.txt \(content_differs\)/,
     );
     assert.equal(existsSync(join(cacheDir, manifest.archive.sha256)), false);
-    const {readdirSync} = await import('node:fs');
     assert.deepEqual(readdirSync(cacheDir), []);
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('verify: a link or a named pipe at a listed path is reported as not a file and is never followed or read', async () => {
+  const {root, manifest} = await fixture();
+  const listed = join(root, 'settings/sources/rule.txt');
+  // A link to a file with the same content would pass if the check followed it.
+  const same = join(root, 'settings/sources/same.txt');
+  writeFileSync(same, FILES['settings/sources/rule.txt']);
+  await rm(listed);
+  symlinkSync(same, listed);
+  const pipe = join(root, 'analysis/topology.json');
+  await rm(pipe);
+  execFileSync('mkfifo', [pipe]);
+  assert.deepEqual(await verifyReferenceFiles(root, manifest), [
+    {path: 'analysis/topology.json', problem: 'not_a_file'},
+    {path: 'settings/sources/rule.txt', problem: 'not_a_file'},
+    {path: 'settings/sources/same.txt', problem: 'extra'},
+  ]);
+});
+
+test('fetch: an object larger than the manifest says is stopped and deleted, not stored in full', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(
+    Buffer.concat([archive, Buffer.alloc(4096)]),
+  );
+  const dest = join(await tempFolder(), 'a.tar.gz');
+  try {
+    await assert.rejects(
+      fetchReferenceArchive({
+        access: accessFor(bucket),
+        objectKey: manifest.archive.objectKey,
+        expected: manifest.archive,
+        destFile: dest,
+        outboundHosts: [bucket.host],
+      }),
+      /larger than the manifest says/,
+    );
+    assert.equal(existsSync(dest), false);
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('install: two starts at once on one cache folder both finish with a whole copy and leave no work folder', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  const cacheDir = await tempFolder();
+  const options = {
+    manifest,
+    access: accessFor(bucket),
+    cacheDir,
+    outboundHosts: [bucket.host],
+  };
+  try {
+    const [a, b] = await Promise.all([
+      installReferenceData(options),
+      installReferenceData(options),
+    ]);
+    assert.equal(a.root, b.root);
+    assert.deepEqual(await verifyReferenceFiles(a.root, manifest), []);
+    assert.deepEqual(readdirSync(cacheDir), [manifest.archive.sha256]);
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('install: a work folder left by a crash is removed after an hour, and a copy that was changed is moved aside and replaced', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  const cacheDir = await tempFolder();
+  const options = {
+    manifest,
+    access: accessFor(bucket),
+    cacheDir,
+    outboundHosts: [bucket.host],
+  };
+  try {
+    const old = join(cacheDir, `${manifest.archive.sha256}.partial-crashed`);
+    const fresh = join(cacheDir, `${manifest.archive.sha256}.partial-running`);
+    for (const dir of [old, fresh]) {
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'archive.tar.gz'), 'half');
+    }
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(old, twoHoursAgo, twoHoursAgo);
+
+    const {root} = await installReferenceData(options);
+    writeFileSync(join(root, 'research/rules-mining/corrections.json'), 'x');
+    const again = await installReferenceData(options);
+    assert.equal(again.downloaded, true);
+    assert.deepEqual(await verifyReferenceFiles(again.root, manifest), []);
+    assert.deepEqual(readdirSync(cacheDir).sort(), [
+      `${manifest.archive.sha256}`,
+      `${manifest.archive.sha256}.partial-running`,
+    ]);
   } finally {
     await bucket.close();
   }

@@ -103,6 +103,15 @@ export async function fetchReferenceArchive(
   const count = new Transform({
     transform(chunk: Buffer, _encoding, done) {
       bytes += chunk.length;
+      // Stop at the size the manifest gives, so an object that is too large cannot fill the disk before it is refused.
+      if (bytes > expected.bytes)
+        return done(
+          new DomainError(
+            'reference_archive_mismatch',
+            `The archive ${objectKey} is larger than the manifest says (${expected.bytes} bytes). The download was stopped and the file deleted.`,
+            502,
+          ),
+        );
       hash.update(chunk);
       done(null, chunk);
     },

@@ -31,7 +31,14 @@ export async function sha256OfFile(file: string): Promise<string> {
   return hash.digest('hex');
 }
 
-async function walk(dir: string, relative: string, out: string[]) {
+export interface ReferenceEntries {
+  /** Regular files, as paths from the root, sorted. */
+  files: string[];
+  /** Links, pipes, sockets and devices. A directory entry reports its own type, so a link is never followed. */
+  others: string[];
+}
+
+async function walk(dir: string, relative: string, out: ReferenceEntries) {
   let entries;
   try {
     entries = await readdir(dir, {withFileTypes: true});
@@ -42,20 +49,26 @@ async function walk(dir: string, relative: string, out: string[]) {
   for (const entry of entries) {
     const rel = `${relative}/${entry.name}`;
     if (entry.isDirectory()) await walk(join(dir, entry.name), rel, out);
-    else if (entry.isFile()) out.push(rel);
-    else {
-      // A link or device is not reference data. Listing it lets the check report it as an extra file.
-      out.push(rel);
-    }
+    else if (entry.isFile()) out.files.push(rel);
+    else out.others.push(rel);
   }
 }
 
-/** Every file under the reference data folders of `root`, as paths from `root`, sorted. A folder that does not exist adds nothing. */
-export async function listReferenceFiles(root: string): Promise<string[]> {
-  const out: string[] = [];
+/** Every entry under the reference data folders of `root`, split into regular files and everything else. A folder that does not exist adds nothing. */
+export async function listReferenceEntries(
+  root: string,
+): Promise<ReferenceEntries> {
+  const out: ReferenceEntries = {files: [], others: []};
   for (const folder of REFERENCE_DATA_ROOTS)
     await walk(join(root, folder), folder, out);
-  return out.sort(comparePaths);
+  out.files.sort(comparePaths);
+  out.others.sort(comparePaths);
+  return out;
+}
+
+/** The regular files under the reference data folders of `root`, sorted. */
+export async function listReferenceFiles(root: string): Promise<string[]> {
+  return (await listReferenceEntries(root)).files;
 }
 
 /** Runs `work` on each item, a fixed number at a time, and keeps the results in input order. */

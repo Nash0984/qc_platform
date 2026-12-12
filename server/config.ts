@@ -789,7 +789,10 @@ export const AgencyConfigSchema = z.object({
       source: z.enum(['repo', 'bucket']).default('repo'),
       bucket: z
         .string()
-        .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'Write a bucket name')
+        .regex(
+          /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/,
+          'Use 3 to 63 lower case letters, digits, dots or hyphens, starting and ending with a letter or digit, such as qc-reference-data',
+        )
         .optional(),
       cacheDir: z.string().min(1).optional(),
     })

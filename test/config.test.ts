@@ -383,7 +383,7 @@ test('referenceDataStorage: reads the repository copy by default; an agency can 
   );
   assert.throws(
     () => withStorage({source: 'bucket', bucket: 'Bad Bucket', cacheDir: '/x'}),
-    /Write a bucket name/,
+    /Use 3 to 63 lower case letters, digits, dots or hyphens/,
   );
   assert.throws(() => withStorage({source: 'ftp'}));
 });
