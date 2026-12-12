@@ -2,7 +2,7 @@
   "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
   "clips": {
     "01-overview": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -76,7 +76,7 @@
       }
     },
     "02-reviewer-submission": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -143,7 +143,7 @@
       }
     },
     "03-supervisory-clearance": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -210,7 +210,7 @@
       }
     },
     "04-casework": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -274,7 +274,7 @@
       }
     },
     "05-policy": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -359,7 +359,7 @@
       }
     },
     "06-quality": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -418,7 +418,7 @@
       }
     },
     "07-performance": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -481,7 +481,7 @@
       }
     },
     "08-administration": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -549,7 +549,7 @@
       }
     },
     "09-integrations-ai": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -613,7 +613,7 @@
       }
     },
     "10-reviewer-work-queue": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
@@ -690,7 +690,7 @@
       }
     },
     "11-policy-reader": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
+      "recordedFrom": "43b96b4893881d9e1ccf8a14df47319993096020",
       "recordedOn": "2026-12-12",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
