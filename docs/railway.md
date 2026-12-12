@@ -4,6 +4,10 @@ description: 'How to run qc-platform on Railway: the image, the settings to add,
 
 # Running on Railway
 
+{% hint style="info" %}
+Railway is no longer the plan. The Railway trial ended on December 12, 2026, and the owner wants no new monthly cost. The image built there without errors. See [Running on Cloud Run](cloud-run.md).
+{% endhint %}
+
 qc-platform does not run on Railway today. It runs on Render, and the live site still answers with the header `x-render-origin-server: Render`. This page and the files `railway.json` and `Dockerfile` get the repository ready for a move. They do not make the move.
 
 {% hint style="warning" %}

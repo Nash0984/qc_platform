@@ -53,7 +53,7 @@ npm test                         # every test in test/; to run them on Postgres,
 npm run typecheck
 ```
 
-To run on Railway instead of Render, see [Running on Railway](docs/railway.md). It is untested and does not mean the service has moved.
+To move the service to Google Cloud Run, see [Running on Cloud Run](docs/cloud-run.md). It is a plan and does not mean the service has moved. Railway was tried and dropped; see [Running on Railway](docs/railway.md).
 
 Application startup creates no demo users, cases, or policy records. The agency metadata command above is an explicit setup step; a fresh local database also applies schema migrations when opened. Normal startup only checks configuration and does not write these metadata rows.
 
