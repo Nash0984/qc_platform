@@ -53,14 +53,14 @@ Names only. Never put a value in a file in this repository. Keep each value in G
 | `QCP_DATA_KEY` | The same key the database already uses. A new key cannot read data the old key encrypted |
 | `REDIRECT_HOSTS` | The same value the current host holds |
 | `DB_LOGIN_PASSWORD` | Only for `npm run db:login`. Set it on the job, not the service |
-| `QCP_SCHEDULER` | `1` on exactly one running service, for options A and C |
+| `QCP_SCHEDULER` | `1` on at least one running service, for options A and C. Each timer takes a short lease in the database (`server/background.ts`), so the old host and Cloud Run can both run it during the move |
 
 ## Order of steps
 
 1. Owner: sign in to Google Cloud with the Gmail account that holds the Google AI plan. Create a project and a billing account. Claim the monthly credit in Google AI Studio. Set a budget alert at $1. An alert warns and does not stop spending.
 2. Pick the region. `us-east1` is closest to Neon's `us-east-1`. Confirm on Google's pricing page that it is a Tier 1 region, because the free tier is priced at Tier 1.
 3. Store the settings in Secret Manager. Grant the service account access.
-4. Deploy from the `Dockerfile` with 1 vCPU, 1 GiB, instance-based billing, minimum instances 1 and maximum instances 1. Maximum 1 keeps the scheduler on one instance. Do not send traffic to it yet.
+4. Deploy from the `Dockerfile` with 1 vCPU, 1 GiB, instance-based billing, minimum instances 1 and maximum instances 1. Maximum 1 limits the cost. Do not send traffic to it yet.
 5. Create a Cloud Run job from the same image that runs `npm run db:migrate` with `DATABASE_URL_DIRECT`. Run it, then read its log. Back up the database first. Neon's restore history is 6 hours on the Free plan.
 6. Check `/api/health` on the Cloud Run address. It answers `{"ok":true}` with no sign-in. Then sign in, open a letter PDF and upload one scanned mail file, because those two features have no health check. Check that system health shows the scheduler running.
 7. Owner: add `qc.appliedpolicysystems.com` to the service as a custom domain. Google shows the DNS records to create, including one to verify the domain. Domain mapping may not be offered in every region. If it is not, the other route is a load balancer, which costs money. Do not use it without a decision.
