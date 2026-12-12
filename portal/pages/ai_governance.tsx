@@ -539,7 +539,7 @@ function EvidencePicker({
     })),
   ];
   const aggregates: [string, string][] = [
-    ['second_look_monitoring', 'Second-look monitoring'],
+    ['second_look_monitoring', 'Extra check monitoring'],
     ['policy_chat_settings', 'Policy-chat settings'],
     ['policy_chat_output_checks', 'Policy-chat output checks'],
     ['policy_chat_audit', 'Policy-chat audit counts'],
@@ -1333,17 +1333,17 @@ function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
     ['model_source', 'Model source register', available.modelSources ?? []],
     [
       'second_look_evidence',
-      'Second-look evaluation and fairness evidence',
+      'Extra check evaluation and fairness evidence',
       available.secondLookEvidence ?? [],
     ],
     [
       'second_look_training',
-      'Second-look training runs',
+      'Extra check training runs',
       available.secondLookTraining ?? [],
     ],
     [
       'second_look_setting',
-      'Second-look settings and approvals',
+      'Extra check settings and approvals',
       available.secondLookSettings ?? [],
     ],
   ];
@@ -1382,7 +1382,7 @@ function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
         );
       })}
       <section className="aig-evidence-group">
-        <h4>Second-look monitoring</h4>
+        <h4>Extra check monitoring</h4>
         <p className="aig-record-meta">
           {modelMonitoring?.linked ? 'Linked' : 'Not linked'} ·{' '}
           {modelMonitoring?.report?.models?.length ?? 0} model versions ·{' '}
