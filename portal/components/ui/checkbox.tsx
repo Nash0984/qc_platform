@@ -19,7 +19,7 @@ export interface CheckboxProps extends Omit<
  * U.S. Web Design System checkbox (usa-checkbox). The real input sits over the 24px box and takes every click,
  * so a label around it or a Label beside it (htmlFor) names it, the Space key toggles it and a screen reader
  * announces it as a checkbox with no script. The box, check mark and focus ring are the USWDS label's ::before.
- * `role` and `data-state` stay on the input because the app's tests find a checkbox by them.
+ * `data-state` stays on the input because the app's tests find a checkbox by it. The role comes from type="checkbox".
  */
 const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
   ({className, checked, onCheckedChange, ...props}, ref) => {
@@ -43,7 +43,6 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           {...props}
           ref={setRef}
           type="checkbox"
-          role="checkbox"
           className="usa-checkbox__input absolute inset-0 left-0 right-auto z-10 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
           data-state={
             checked === 'indeterminate'

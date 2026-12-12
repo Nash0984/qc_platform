@@ -61,7 +61,7 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
       <GroupContext.Provider value={context}>
         <div
           role="radiogroup"
-          aria-required={required || undefined}
+          aria-required={required ? true : undefined}
           className={cn('grid gap-2', className)}
           {...props}
           ref={ref}
@@ -96,7 +96,6 @@ const RadioGroupItem = React.forwardRef<HTMLInputElement, RadioGroupItemProps>(
           {...props}
           ref={ref}
           type="radio"
-          role="radio"
           name={group?.name}
           value={value}
           required={group?.required}
