@@ -1,0 +1,194 @@
+/**
+ * Lifecycle Demo Families Routes — Task #1287
+ *
+ * Returns the 10 seeded lifecycle families for the eligibility worker dashboard
+ * pinned section.
+ *
+ * Mounted at /api/eligibility-worker (authedIsolated — session required).
+ *
+ * The 10 families (seeded by seedLifecycleFamilies.ts) represent every
+ * stage of the case arc so reviewers can immediately see live data
+ * without searching through hundreds of rows.
+ */
+
+import { Router, Request, Response } from 'express';
+import { db } from '../db';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { like } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const log = createLogger('lifecycleFamilies');
+const router = Router();
+
+// EligibilityWorker-domain route — only field staff and supervisory/admin roles.
+// Lateral roles (training_staff, hearing_officer, alj, security_admin,
+// jurisdiction_admin) are excluded; they have their own domain entry points.
+router.use(requireAuth);
+router.use(
+  requireRole(
+    'eligibility_worker',
+    'qc_reviewer',
+    'supervisor',
+    'program_admin',
+  ),
+);
+
+/**
+ * Static map keyed by the family discriminator string:
+ *   - 4-digit suffix from regular LC- case numbers (e.g. "0003" from LC-SNAP-2026-0003)
+ *   - Special key "RIVERA" for the sentinel case LC-LIFECYCLE-SEED-2026 (family 1 — draft)
+ */
+const FAMILY_META: Record<
+  string,
+  {
+    familyName: string;
+    stageLabel: string;
+    stageSeverity: 'info' | 'warning' | 'error' | 'success';
+  }
+> = {
+  RIVERA: {
+    familyName: 'Rivera',
+    stageLabel: 'Draft — Screener Complete',
+    stageSeverity: 'info',
+  },
+  '0002': {
+    familyName: 'Johnson',
+    stageLabel: 'Application Submitted',
+    stageSeverity: 'info',
+  },
+  '0003': {
+    familyName: 'Chen',
+    stageLabel: 'Pending Verification',
+    stageSeverity: 'warning',
+  },
+  '0004': {
+    familyName: 'Williams',
+    stageLabel: 'Determined Eligible — Z3 Verified',
+    stageSeverity: 'success',
+  },
+  '0005': {
+    familyName: 'Thompson',
+    stageLabel: 'Recertification Due in 30 Days',
+    stageSeverity: 'warning',
+  },
+  '0006': {
+    familyName: 'Garcia',
+    stageLabel: 'Ex Parte Renewal Candidate',
+    stageSeverity: 'info',
+  },
+  '0007': {
+    familyName: 'Davis',
+    stageLabel: 'Churn Risk Flagged',
+    stageSeverity: 'error',
+  },
+  '0008': {
+    familyName: 'Anderson',
+    stageLabel: 'Renewal Lapsed — Closed',
+    stageSeverity: 'error',
+  },
+  '0009': {
+    familyName: 'Martinez',
+    stageLabel: 'Fair Hearing Requested',
+    stageSeverity: 'warning',
+  },
+  '0010': {
+    familyName: 'Taylor',
+    stageLabel: 'Fair Hearing Resolved',
+    stageSeverity: 'info',
+  },
+};
+
+/**
+ * GET /api/eligibility-worker/lifecycle-families
+ *
+ * Returns up to one primary case per lifecycle family (SNAP preferred).
+ * Returns lifecycle family records for the demo dashboard.
+ */
+/** @apiDoc {"title":"List Lifecycle Families","auth":"user","description":"Returns a list of lifecycle families records in the Other domain. No authentication required."} */
+router.get(
+  '/lifecycle-families',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    try {
+      const rows = await db
+        .select({
+          id: cases.id,
+          caseNumber: cases.caseNumber,
+          program: cases.program,
+          status: cases.status,
+          submittedAt: cases.submittedAt,
+          determinationDate: cases.determinationDate,
+          verificationStatus: cases.verificationStatus,
+          z3TraceId: cases.z3TraceId,
+          supervisorReviewRequired: cases.supervisorReviewRequired,
+          recertificationDueDate: cases.recertificationDueDate,
+        })
+        .from(cases)
+        .where(
+          // all LC- prefixed cases, excluding the Rivera sentinel (it IS Rivera's draft case)
+          // We include the sentinel to display Rivera family too, mapped separately.
+          like(cases.caseNumber, 'LC-%'),
+        )
+        .orderBy(cases.caseNumber);
+
+      type FamilyRow = (typeof rows)[number];
+
+      // Group by family discriminator:
+      //   - Rivera sentinel (LC-LIFECYCLE-SEED-2026) → key "RIVERA"
+      //   - All other LC- cases → last 4-char segment (e.g. "0003" from LC-SNAP-2026-0003)
+      // For each family pick the SNAP case first, then whichever comes first.
+      const familyMap = new Map<string, FamilyRow>();
+
+      for (const row of rows) {
+        const cn = row.caseNumber ?? '';
+        const idx =
+          cn === 'LC-LIFECYCLE-SEED-2026'
+            ? 'RIVERA'
+            : (cn.split('-').pop() ?? '');
+
+        if (!FAMILY_META[idx]) continue; // skip unknown case numbers
+
+        const existing = familyMap.get(idx);
+        if (!existing || row.program === 'snap') {
+          familyMap.set(idx, row);
+        }
+      }
+
+      const result = Array.from(familyMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([idx, c]) => {
+          const meta = FAMILY_META[idx]!;
+          return {
+            id: c.id,
+            caseNumber: c.caseNumber,
+            familyName: meta.familyName,
+            stageLabel: meta.stageLabel,
+            stageSeverity: meta.stageSeverity,
+            program: c.program,
+            status: c.status,
+            submittedAt: c.submittedAt ? c.submittedAt.toISOString() : null,
+            determinationDate: c.determinationDate
+              ? c.determinationDate.toISOString()
+              : null,
+            verificationStatus: c.verificationStatus,
+            z3TraceId: c.z3TraceId,
+            supervisorReviewRequired: c.supervisorReviewRequired,
+            recertificationDueDate: c.recertificationDueDate,
+          };
+        });
+
+      res.json({ success: true, families: result });
+    } catch (error) {
+      log.error('Failed to fetch lifecycle families', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch lifecycle families' });
+    }
+  }),
+);
+
+export default router;

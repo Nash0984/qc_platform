@@ -1,0 +1,378 @@
+/**
+ * CalFresh Ontology Service
+ *
+ * Manages the TBox (terminological concepts) for California's SNAP program.
+ * Based on thesis Section 3.2 ontology design and MPP §63 regulatory citations.
+ *
+ * Concept categories align with thesis Table 4.3:
+ * - Income (7 cases)
+ * - Residency (9 cases)
+ * - Citizenship (9 cases)
+ * - Resources (8 cases)
+ * - Student Status (10 cases)
+ */
+
+export interface CalFreshConcept {
+  termName: string;
+  canonicalName: string;
+  domain: string;
+  definition: string;
+  dataType: 'boolean' | 'integer' | 'real' | 'string';
+  mppCitation: string;
+  federalCitation?: string;
+  parentConcept?: string;
+}
+
+const CALFRESH_ONTOLOGY: CalFreshConcept[] = [
+  {
+    termName: 'GrossMonthlyIncome',
+    canonicalName: 'gross_monthly_income',
+    domain: 'income',
+    definition:
+      'Total monthly income before any deductions or exclusions per MPP §63-503.1',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-503.1',
+    federalCitation: '7 CFR 273.9(b)',
+  },
+  {
+    termName: 'NetMonthlyIncome',
+    canonicalName: 'net_monthly_income',
+    domain: 'income',
+    definition: 'Gross income minus allowable deductions per MPP §63-502.3',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-502.3',
+    federalCitation: '7 CFR 273.9(d)',
+    parentConcept: 'GrossMonthlyIncome',
+  },
+  {
+    termName: 'FederalPovertyLevel',
+    canonicalName: 'federal_poverty_level',
+    domain: 'income',
+    definition:
+      'HHS poverty guidelines used to determine income eligibility thresholds',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-409.1',
+    federalCitation: '7 CFR 273.9(a)',
+  },
+  {
+    termName: 'GrossIncomeLimit130FPL',
+    canonicalName: 'gross_income_limit_130_fpl',
+    domain: 'income',
+    definition:
+      'Maximum gross monthly income at 130% FPL for categorical eligibility',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-409.1',
+    federalCitation: '7 CFR 273.9(a)(1)',
+    parentConcept: 'FederalPovertyLevel',
+  },
+  {
+    termName: 'NetIncomeLimit100FPL',
+    canonicalName: 'net_income_limit_100_fpl',
+    domain: 'income',
+    definition: 'Maximum net monthly income at 100% FPL after deductions',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-409.2',
+    federalCitation: '7 CFR 273.9(a)(2)',
+    parentConcept: 'FederalPovertyLevel',
+  },
+  {
+    termName: 'EarnedIncomeDeduction',
+    canonicalName: 'earned_income_deduction',
+    domain: 'income',
+    definition: '20% deduction from earned income for work-related expenses',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-502.31',
+    federalCitation: '7 CFR 273.9(d)(2)',
+  },
+  {
+    termName: 'StandardDeduction',
+    canonicalName: 'standard_deduction',
+    domain: 'income',
+    definition: 'Fixed deduction based on household size',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-502.32',
+    federalCitation: '7 CFR 273.9(d)(1)',
+  },
+  {
+    termName: 'CaliforniaResident',
+    canonicalName: 'is_california_resident',
+    domain: 'residency',
+    definition:
+      'Applicant resides within the State of California per MPP §63-401.1',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-401.1',
+    federalCitation: '7 CFR 273.3',
+  },
+  {
+    termName: 'CountyOfResidence',
+    canonicalName: 'county_of_residence',
+    domain: 'residency',
+    definition:
+      'California county where applicant maintains their primary residence',
+    dataType: 'string',
+    mppCitation: 'MPP §63-401.2',
+    federalCitation: '7 CFR 273.3(a)',
+  },
+  {
+    termName: 'ApplicationCounty',
+    canonicalName: 'application_county',
+    domain: 'residency',
+    definition: 'County office where application was submitted',
+    dataType: 'string',
+    mppCitation: 'MPP §63-401.2',
+  },
+  {
+    termName: 'ResidencyVerification',
+    canonicalName: 'residency_verification_provided',
+    domain: 'residency',
+    definition:
+      'Documentary evidence of California residency has been provided',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-300.5',
+    federalCitation: '7 CFR 273.2(f)(1)(v)',
+  },
+  {
+    termName: 'USCitizen',
+    canonicalName: 'is_us_citizen',
+    domain: 'citizenship',
+    definition:
+      'Applicant is a United States citizen by birth or naturalization',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-402.1',
+    federalCitation: '7 CFR 273.4(a)(1)',
+  },
+  {
+    termName: 'QualifiedNoncitizen',
+    canonicalName: 'is_qualified_noncitizen',
+    domain: 'citizenship',
+    definition: 'Noncitizen meets qualified alien status per 8 USC 1641',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-402.2',
+    federalCitation: '7 CFR 273.4(a)(2)',
+  },
+  {
+    termName: 'LPRStatus',
+    canonicalName: 'has_lpr_status',
+    domain: 'citizenship',
+    definition:
+      'Lawful Permanent Resident status with 40 qualifying work quarters',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-402.21',
+    federalCitation: '7 CFR 273.4(a)(6)',
+    parentConcept: 'QualifiedNoncitizen',
+  },
+  {
+    termName: 'RefugeeAsyleeStatus',
+    canonicalName: 'has_refugee_asylee_status',
+    domain: 'citizenship',
+    definition: 'Granted refugee, asylee, or parolee status under INA',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-402.22',
+    federalCitation: '7 CFR 273.4(a)(3)',
+    parentConcept: 'QualifiedNoncitizen',
+  },
+  {
+    termName: 'WorkQuarters',
+    canonicalName: 'qualifying_work_quarters',
+    domain: 'citizenship',
+    definition:
+      'Number of creditable work quarters for SNAP eligibility (40 required for LPR)',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-402.23',
+    federalCitation: '7 CFR 273.4(a)(6)(ii)',
+  },
+  {
+    termName: 'CountableResources',
+    canonicalName: 'countable_resources',
+    domain: 'resources',
+    definition: 'Total value of non-exempt resources per MPP §63-501',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-501',
+    federalCitation: '7 CFR 273.8',
+  },
+  {
+    termName: 'ResourceLimit',
+    canonicalName: 'resource_limit',
+    domain: 'resources',
+    definition:
+      'Maximum allowable resources ($2,750 or $4,250 with elderly/disabled)',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-501.1',
+    federalCitation: '7 CFR 273.8(b)',
+  },
+  {
+    termName: 'ExemptResources',
+    canonicalName: 'exempt_resources',
+    domain: 'resources',
+    definition:
+      'Resources excluded from countable total (home, one vehicle, etc.)',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-501.2',
+    federalCitation: '7 CFR 273.8(e)',
+  },
+  {
+    termName: 'ElderlyDisabledMember',
+    canonicalName: 'has_elderly_disabled_member',
+    domain: 'resources',
+    definition:
+      'Household includes member age 60+ or disabled per SSA definition',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-501.11',
+    federalCitation: '7 CFR 273.8(b)',
+  },
+  {
+    termName: 'StudentStatus',
+    canonicalName: 'is_student',
+    domain: 'student_status',
+    definition:
+      'Individual enrolled at least half-time in institution of higher education',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-405.1',
+    federalCitation: '7 CFR 273.5(a)',
+  },
+  {
+    termName: 'StudentExemptionWorking',
+    canonicalName: 'student_exemption_working',
+    domain: 'student_status',
+    definition: 'Student works minimum 20 hours per week (80 hours/month)',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-405.2(a)',
+    federalCitation: '7 CFR 273.5(b)(5)',
+    parentConcept: 'StudentStatus',
+  },
+  {
+    termName: 'StudentExemptionWorkStudy',
+    canonicalName: 'student_exemption_work_study',
+    domain: 'student_status',
+    definition:
+      'Student participates in state or federally funded work-study program',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-405.2(b)',
+    federalCitation: '7 CFR 273.5(b)(6)',
+    parentConcept: 'StudentStatus',
+  },
+  {
+    termName: 'StudentExemptionParent',
+    canonicalName: 'student_exemption_parent',
+    domain: 'student_status',
+    definition:
+      'Student has responsibility for care of dependent child under 6',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-405.2(c)',
+    federalCitation: '7 CFR 273.5(b)(8)',
+    parentConcept: 'StudentStatus',
+  },
+  {
+    termName: 'StudentExemptionSNAP_ET',
+    canonicalName: 'student_exemption_snap_et',
+    domain: 'student_status',
+    definition: 'Student participates in SNAP Employment & Training program',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-405.2(d)',
+    federalCitation: '7 CFR 273.5(b)(11)',
+    parentConcept: 'StudentStatus',
+  },
+  {
+    termName: 'StudentExemptionEOP',
+    canonicalName: 'student_exemption_eop',
+    domain: 'student_status',
+    definition:
+      'Student participates in Educational Opportunity Program (CA-specific)',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-405.2(e)',
+    parentConcept: 'StudentStatus',
+  },
+  {
+    termName: 'HouseholdSize',
+    canonicalName: 'household_size',
+    domain: 'household',
+    definition:
+      'Number of individuals in the SNAP assistance unit per MPP §63-402',
+    dataType: 'integer',
+    mppCitation: 'MPP §63-402',
+    federalCitation: '7 CFR 273.1',
+  },
+  {
+    termName: 'CategoricalEligibility',
+    canonicalName: 'categorical_eligibility',
+    domain: 'eligibility',
+    definition:
+      'Household receives TANF-funded benefit making them categorically eligible',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-410',
+    federalCitation: '7 CFR 273.2(j)(2)',
+  },
+  {
+    termName: 'ABAWDStatus',
+    canonicalName: 'is_abawd',
+    domain: 'work_requirements',
+    definition:
+      'Able-Bodied Adult Without Dependents subject to time-limited benefits',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-410.4',
+    federalCitation: '7 CFR 273.24(b)',
+  },
+  {
+    termName: 'ABAWDExemption',
+    canonicalName: 'abawd_exemption',
+    domain: 'work_requirements',
+    definition: 'ABAWD meets work requirement or qualifies for exemption',
+    dataType: 'boolean',
+    mppCitation: 'MPP §63-410.41',
+    federalCitation: '7 CFR 273.24(c)',
+    parentConcept: 'ABAWDStatus',
+  },
+];
+
+export class CalFreshOntologyService {
+  async getConceptsByDomain(domain: string): Promise<CalFreshConcept[]> {
+    return CALFRESH_ONTOLOGY.filter((c) => c.domain === domain);
+  }
+
+  async getConceptTree(): Promise<Record<string, CalFreshConcept[]>> {
+    const tree: Record<string, CalFreshConcept[]> = {};
+
+    for (const concept of CALFRESH_ONTOLOGY) {
+      if (!tree[concept.domain]) {
+        tree[concept.domain] = [];
+      }
+      tree[concept.domain].push(concept);
+    }
+
+    return tree;
+  }
+
+  getOntologyStats() {
+    const domains = new Set(CALFRESH_ONTOLOGY.map((c) => c.domain));
+    const withFederalCitation = CALFRESH_ONTOLOGY.filter(
+      (c) => c.federalCitation,
+    );
+    const withParent = CALFRESH_ONTOLOGY.filter((c) => c.parentConcept);
+
+    return {
+      totalConcepts: CALFRESH_ONTOLOGY.length,
+      domains: Array.from(domains),
+      domainCount: domains.size,
+      federalCitations: withFederalCitation.length,
+      hierarchicalConcepts: withParent.length,
+      thesisAlignment: {
+        incomeConcepts: CALFRESH_ONTOLOGY.filter((c) => c.domain === 'income')
+          .length,
+        residencyConcepts: CALFRESH_ONTOLOGY.filter(
+          (c) => c.domain === 'residency',
+        ).length,
+        citizenshipConcepts: CALFRESH_ONTOLOGY.filter(
+          (c) => c.domain === 'citizenship',
+        ).length,
+        resourcesConcepts: CALFRESH_ONTOLOGY.filter(
+          (c) => c.domain === 'resources',
+        ).length,
+        studentStatusConcepts: CALFRESH_ONTOLOGY.filter(
+          (c) => c.domain === 'student_status',
+        ).length,
+      },
+    };
+  }
+}
+
+export const calFreshOntologyService = new CalFreshOntologyService();

@@ -1,0 +1,738 @@
+import { asyncHandler } from '../../middleware/errorHandler';
+import { Router, type NextFunction } from 'express';
+import type { ProgramCode } from '../../../shared/schema/programs';
+import {
+  requirePermission,
+  requirePlatformAdmin,
+  requireRole,
+} from '../../middleware/auth';
+
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import { adminConfigService } from '../../infrastructure/adminConfig.service';
+
+import { safeError } from '../../utils/safeErrorMessage';
+import { logger } from '../../shared/logger.service';
+
+import {
+  AdminCatEligRuleCreateSchema,
+  AdminCatEligRuleUpdateSchema,
+  AdminIncomeLimitSchema,
+  AdminAssetLimitCreateSchema,
+  AdminAssetLimitUpdateSchema,
+  AdminUtilityAllowanceCreateSchema,
+  AdminUtilityAllowanceUpdateSchema,
+  AdminCertPeriodCreateSchema,
+  AdminCertPeriodUpdateSchema,
+  routeLogger,
+} from './admin.utils';
+
+const router = Router();
+
+// ============================================================
+// POLICY PARAMETERS ADMIN ENDPOINTS (v10.5.5 — Group D)
+// Defects #331–#338 + #371 closed. All writes audit-logged.
+// ============================================================
+
+// T010: Categorical Eligibility Rules
+/** @apiDoc { "title": "List Categorical Eligibility Rules", "auth": "admin", "description": "Returns all configured categorical eligibility rules (SNAP broad-based categorical eligibility overrides). Optionally filtered by state. Requires admin:audit permission." } */
+router.get(
+  '/categorical-eligibility-rules',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const _stateCode = req.query.state as string | undefined;
+      const rows = await adminConfigService.getCategoricalEligibilityRules();
+      res.json({ success: true, data: rows, total: rows.length });
+    } catch (error) {
+      routeLogger.error('Failed to fetch categorical eligibility rules', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create Categorical Eligibility Rule", "auth": "platform_admin", "description": "Creates a new categorical eligibility rule that can bypass gross income, asset, or net income tests for qualifying households. Requires platform_master role. Emits CAT_EL_RULE_CREATED audit event.", "requestShape": { "ruleCode": "string (required)", "ruleName": "string (required)", "benefitProgramId": "string (optional)", "bypassGrossIncomeTest": "boolean", "bypassAssetTest": "boolean", "bypassNetIncomeTest": "boolean", "conditions": "object (optional)", "notes": "string (optional)" } } */
+router.post(
+  '/categorical-eligibility-rules',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _catEligCreateParsed = AdminCatEligRuleCreateSchema.safeParse(
+      req.body,
+    );
+    if (!_catEligCreateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _catEligCreateParsed.error.issues,
+      });
+    try {
+      const {
+        ruleCode,
+        ruleName,
+        benefitProgramId,
+        bypassGrossIncomeTest,
+        bypassAssetTest,
+        bypassNetIncomeTest,
+        conditions,
+        notes,
+      } = req.body;
+      if (!ruleCode || !ruleName)
+        return res
+          .status(400)
+          .json({ error: 'ruleCode and ruleName required' });
+      const inserted = await adminConfigService.createCategoricalRule({
+        ruleCode,
+        ruleName,
+        benefitProgramId,
+        bypassGrossIncomeTest: !!bypassGrossIncomeTest,
+        bypassAssetTest: !!bypassAssetTest,
+        bypassNetIncomeTest: !!bypassNetIncomeTest,
+        conditions,
+        notes,
+        createdBy: req.user?.id,
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CAT_EL_RULE_CREATED',
+          resource: 'categorical_eligibility_rules',
+          resourceId: inserted.id,
+          details: { ruleCode },
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(inserted);
+    } catch (error) {
+      routeLogger.error('Failed to create categorical eligibility rule', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Update Categorical Eligibility Rule", "auth": "platform_admin", "description": "Updates an existing categorical eligibility rule. Supports partial updates. Emits CAT_EL_RULE_UPDATED audit event. Requires platform_master role.", "requestShape": { "jurisdictionCode": "optional", "householdSize": "optional", "grossMonthlyLimit": "optional", "netMonthlyLimit": "optional", "percentOfPoverty": "optional", "effectiveDate": "optional", "notes": "optional" } } */
+router.patch(
+  '/categorical-eligibility-rules/:id',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _catEligUpdateParsed = AdminCatEligRuleUpdateSchema.safeParse(
+      req.body,
+    );
+    if (!_catEligUpdateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _catEligUpdateParsed.error.issues,
+      });
+    try {
+      const updated = await adminConfigService.updateCategoricalRule(
+        String(req.params.id),
+        {
+          ...req.body,
+          updatedAt: new Date(),
+        },
+      );
+      if (!updated) return res.status(404).json({ error: 'Rule not found' });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CAT_EL_RULE_UPDATED',
+          resource: 'categorical_eligibility_rules',
+          resourceId: String(req.params.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Failed to update categorical eligibility rule', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+// T011: SNAP Income Limits
+/** @apiDoc { "title": "List SNAP Income Limits", "auth": "admin", "description": "Returns all SNAP income limit thresholds optionally filtered by state code. Includes gross and net monthly limits and % of poverty." } */
+router.get(
+  '/income-limits',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const jurisdictionCode = req.query.state as string | undefined;
+      const rows =
+        await adminConfigService.getSNAPIncomeLimits(jurisdictionCode);
+      res.json({ success: true, data: rows, total: rows.length });
+    } catch (error) {
+      routeLogger.error('Failed to fetch income limits', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create SNAP Income Limit", "auth": "platform_admin", "description": "Creates a new SNAP income limit record for a household size and state. Emits INCOME_LIMIT_CREATED audit event. Requires platform_master role.", "requestShape": { "householdSize": "number (required)", "grossMonthlyLimit": "number (required, cents)", "netMonthlyLimit": "number (required, cents)", "percentOfPoverty": "number (optional, default 130)", "jurisdictionCode": "string (optional)", "effectiveDate": "string (optional, ISO date)" } } */
+router.post(
+  '/income-limits',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _incomeLimitParsed = AdminIncomeLimitSchema.safeParse(req.body);
+    if (!_incomeLimitParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _incomeLimitParsed.error.issues,
+      });
+    try {
+      const {
+        jurisdictionCode,
+        householdSize,
+        grossMonthlyLimit,
+        netMonthlyLimit,
+        percentOfPoverty,
+        effectiveDate,
+        notes,
+      } = req.body;
+      if (!householdSize || !grossMonthlyLimit || !netMonthlyLimit)
+        return res.status(400).json({
+          error: 'householdSize, grossMonthlyLimit, netMonthlyLimit required',
+        });
+      const inserted = await adminConfigService.createSNAPIncomeLimit({
+        jurisdictionCode,
+        householdSize: Number(householdSize),
+        grossMonthlyLimit: Number(grossMonthlyLimit),
+        netMonthlyLimit: Number(netMonthlyLimit),
+        percentOfPoverty: Number(percentOfPoverty || 130),
+        effectiveDate: new Date(effectiveDate || Date.now()),
+        notes,
+        createdBy: req.user?.id,
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'INCOME_LIMIT_CREATED',
+          resource: 'snap_income_limits',
+          resourceId: (inserted as unknown as { id?: string })?.id,
+          details: { jurisdictionCode, householdSize },
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json({ success: true });
+    } catch (error) {
+      routeLogger.error('Failed to create income limit', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+// T012: SNAP Asset Limits
+/** @apiDoc { "title": "List SNAP Asset Limits", "auth": "admin", "description": "Returns SNAP asset limit thresholds optionally filtered by state code and fiscal year. Includes standard and elderly/disabled categories." } */
+router.get(
+  '/asset-limits',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const jurisdictionCode = req.query.state as string | undefined;
+      const year = req.query.year ? Number(req.query.year) : undefined;
+      const rows = await adminConfigService.getSNAPAssetLimits(
+        jurisdictionCode,
+        year,
+      );
+      res.json({ success: true, data: rows, total: rows.length });
+    } catch (error) {
+      routeLogger.error('Failed to fetch asset limits', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create SNAP Asset Limit", "auth": "platform_admin", "description": "Creates a new SNAP asset limit record for a tenant and category. Emits ASSET_LIMIT_CREATED audit event. Requires platform_master role.", "requestShape": { "tenantId": "string (required)", "fiscalYear": "number (optional)", "category": "string (required)", "assetLimit": "number (required, cents)", "cfrCitation": "string (optional)", "description": "string (optional)", "effectiveDate": "string (optional)" } } */
+router.post(
+  '/asset-limits',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _assetLimitCreateParsed = AdminAssetLimitCreateSchema.safeParse(
+      req.body,
+    );
+    if (!_assetLimitCreateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _assetLimitCreateParsed.error.issues,
+      });
+    try {
+      const {
+        tenantId,
+        fiscalYear,
+        category,
+        assetLimit,
+        cfrCitation,
+        description,
+        effectiveDate,
+      } = req.body;
+      if (!tenantId || !category || assetLimit === undefined)
+        return res
+          .status(400)
+          .json({ error: 'tenantId, category, assetLimit required' });
+      const inserted = await adminConfigService.createSNAPAssetLimit({
+        tenantId,
+        fiscalYear: Number(fiscalYear || new Date().getFullYear()),
+        category,
+        assetLimit: Number(assetLimit),
+        cfrCitation,
+        description,
+        effectiveDate: effectiveDate || new Date().toISOString().split('T')[0],
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'ASSET_LIMIT_CREATED',
+          resource: 'snap_asset_limits',
+          resourceId: String(inserted.id),
+          details: { tenantId, category, assetLimit },
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(inserted);
+    } catch (error) {
+      routeLogger.error('Failed to create asset limit', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Update SNAP Asset Limit", "auth": "platform_admin", "description": "Updates an existing SNAP asset limit record. Supports partial updates. Emits ASSET_LIMIT_UPDATED audit event. Requires platform_master role.", "requestShape": { "fiscalYear": "optional", "category": "optional", "assetLimit": "optional", "cfrCitation": "optional", "description": "optional", "effectiveDate": "optional", "expirationDate": "optional", "isActive": "optional" } } */
+router.patch(
+  '/asset-limits/:id',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _assetLimitUpdateParsed = AdminAssetLimitUpdateSchema.safeParse(
+      req.body,
+    );
+    if (!_assetLimitUpdateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _assetLimitUpdateParsed.error.issues,
+      });
+    try {
+      const {
+        fiscalYear,
+        category,
+        assetLimit,
+        cfrCitation,
+        description,
+        effectiveDate,
+        expirationDate,
+        isActive,
+      } = req.body as {
+        fiscalYear?: number;
+        category?: string;
+        assetLimit?: number;
+        cfrCitation?: string;
+        description?: string;
+        effectiveDate?: string;
+        expirationDate?: string;
+        isActive?: boolean;
+      };
+      const setFields: Record<string, unknown> & { updatedAt: Date } = {
+        updatedAt: new Date(),
+      };
+      if (fiscalYear !== undefined) setFields.fiscalYear = Number(fiscalYear);
+      if (category !== undefined) setFields.category = category;
+      if (assetLimit !== undefined) setFields.assetLimit = Number(assetLimit);
+      if (cfrCitation !== undefined) setFields.cfrCitation = cfrCitation;
+      if (description !== undefined) setFields.description = description;
+      if (effectiveDate !== undefined) setFields.effectiveDate = effectiveDate;
+      if (expirationDate !== undefined)
+        setFields.expirationDate = expirationDate;
+      if (isActive !== undefined) setFields.isActive = Boolean(isActive);
+      const updated = await adminConfigService.updateSNAPAssetLimit(
+        Number(req.params.id),
+        setFields,
+      );
+      if (!updated)
+        return res.status(404).json({ error: 'Asset limit not found' });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'ASSET_LIMIT_UPDATED',
+          resource: 'snap_asset_limits',
+          resourceId: String(req.params.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Failed to update asset limit', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+// T013: Standard Utility Allowances
+/** @apiDoc { "title": "List Standard Utility Allowances", "auth": "admin", "description": "Returns standard utility allowance (SUA) amounts for SNAP deductions, optionally filtered by state code. Includes SUA, limited utility allowance (LUA), and phone allowance types." } */
+router.get(
+  '/utility-allowances',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const jurisdictionCode = req.query.state as string | undefined;
+      const _year = req.query.year ? Number(req.query.year) : undefined;
+      const rows =
+        await adminConfigService.getUtilityAllowances(jurisdictionCode);
+      res.json({ success: true, data: rows, total: rows.length });
+    } catch (error) {
+      routeLogger.error('Failed to fetch utility allowances', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create Standard Utility Allowance", "auth": "platform_admin", "description": "Creates a new standard utility allowance record for a tenant and allowance type. Emits UTILITY_ALLOWANCE_CREATED audit event. Requires platform_master role.", "requestShape": { "tenantId": "string (required)", "allowanceType": "string (required)", "amountCents": "number (required)", "fiscalYear": "number (optional)", "effectiveDate": "string (optional)" } } */
+router.post(
+  '/utility-allowances',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _utilAllowCreateParsed = AdminUtilityAllowanceCreateSchema.safeParse(
+      req.body,
+    );
+    if (!_utilAllowCreateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _utilAllowCreateParsed.error.issues,
+      });
+    try {
+      const {
+        tenantId,
+        fiscalYear,
+        allowanceType,
+        amountCents,
+        cfrCitation,
+        effectiveDate,
+        notes,
+      } = req.body;
+      if (!tenantId || !allowanceType || amountCents === undefined)
+        return res
+          .status(400)
+          .json({ error: 'tenantId, allowanceType, amountCents required' });
+      const inserted = await adminConfigService.createUtilityAllowance({
+        tenantId,
+        fiscalYear: Number(fiscalYear || new Date().getFullYear()),
+        allowanceType,
+        amountCents: Number(amountCents),
+        cfrCitation,
+        effectiveDate: effectiveDate || new Date().toISOString().split('T')[0],
+        isActive: true,
+        notes,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'UTILITY_ALLOWANCE_CREATED',
+          resource: 'standard_utility_allowances',
+          resourceId: String(inserted.id),
+          details: { tenantId, allowanceType, amountCents },
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(inserted);
+    } catch (error) {
+      routeLogger.error('Failed to create utility allowance', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Update Standard Utility Allowance", "auth": "platform_admin", "description": "Updates an existing standard utility allowance record. Supports partial updates. Emits UTILITY_ALLOWANCE_UPDATED audit event. Requires platform_master role.", "requestShape": { "fiscalYear": "optional", "allowanceType": "optional", "amountCents": "optional", "cfrCitation": "optional", "effectiveDate": "optional", "endDate": "optional", "isActive": "optional", "notes": "optional" } } */
+router.patch(
+  '/utility-allowances/:id',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _utilAllowUpdateParsed = AdminUtilityAllowanceUpdateSchema.safeParse(
+      req.body,
+    );
+    if (!_utilAllowUpdateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _utilAllowUpdateParsed.error.issues,
+      });
+    try {
+      const {
+        fiscalYear,
+        allowanceType,
+        amountCents,
+        cfrCitation,
+        effectiveDate,
+        endDate,
+        isActive,
+        notes,
+      } = req.body as {
+        fiscalYear?: number;
+        allowanceType?: string;
+        amountCents?: number;
+        cfrCitation?: string;
+        effectiveDate?: string;
+        endDate?: string;
+        isActive?: boolean;
+        notes?: string;
+      };
+      const setFields: Record<string, unknown> & { updatedAt: Date } = {
+        updatedAt: new Date(),
+      };
+      if (fiscalYear !== undefined) setFields.fiscalYear = Number(fiscalYear);
+      if (allowanceType !== undefined) setFields.allowanceType = allowanceType;
+      if (amountCents !== undefined)
+        setFields.amountCents = Number(amountCents);
+      if (cfrCitation !== undefined) setFields.cfrCitation = cfrCitation;
+      if (effectiveDate !== undefined) setFields.effectiveDate = effectiveDate;
+      if (endDate !== undefined) setFields.endDate = endDate;
+      if (isActive !== undefined) setFields.isActive = Boolean(isActive);
+      if (notes !== undefined) setFields.notes = notes;
+      const updated = await adminConfigService.updateUtilityAllowance(
+        Number(req.params.id),
+        setFields,
+      );
+      if (!updated)
+        return res.status(404).json({ error: 'Utility allowance not found' });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'UTILITY_ALLOWANCE_UPDATED',
+          resource: 'standard_utility_allowances',
+          resourceId: String(req.params.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Failed to update utility allowance', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+// T014: Certification Period Config
+/** @apiDoc { "title": "List Certification Period Configs", "auth": "admin", "description": "Returns SNAP/Medicaid certification period configurations optionally filtered by state and program code. Specifies how long households must recertify." } */
+router.get(
+  '/cert-periods',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const jurisdictionCode = req.query.state as string | undefined;
+      const programCode = (req.query.program as string) || 'SNAP';
+      const rows = await adminConfigService.getCertificationPeriods(
+        jurisdictionCode,
+        programCode as ProgramCode,
+      );
+      res.json({ success: true, data: rows, total: rows.length });
+    } catch (error) {
+      routeLogger.error('Failed to fetch cert periods', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create Certification Period Config", "auth": "platform_admin", "description": "Creates a new certification period configuration for a household category and program. Emits CERT_PERIOD_CREATED audit event. Requires platform_master role.", "requestShape": { "tenantId": "string (required)", "householdCategory": "string (required)", "periodMonths": "number (required)", "programCode": "string (optional, default SNAP)", "effectiveDate": "string (optional)" } } */
+router.post(
+  '/cert-periods',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _certPeriodCreateParsed = AdminCertPeriodCreateSchema.safeParse(
+      req.body,
+    );
+    if (!_certPeriodCreateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _certPeriodCreateParsed.error.issues,
+      });
+    try {
+      const {
+        tenantId,
+        programCode,
+        householdCategory,
+        periodMonths,
+        cfrCitation,
+        stateCitation,
+        effectiveDate,
+        notes,
+      } = req.body;
+      if (!tenantId || !householdCategory || !periodMonths)
+        return res.status(400).json({
+          error: 'tenantId, householdCategory, periodMonths required',
+        });
+      const inserted = await adminConfigService.createCertificationPeriod({
+        tenantId,
+        programCode: programCode || 'SNAP',
+        householdCategory,
+        periodMonths: Number(periodMonths),
+        cfrCitation,
+        stateCitation,
+        effectiveDate: effectiveDate || new Date().toISOString().split('T')[0],
+        isActive: true,
+        notes,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CERT_PERIOD_CREATED',
+          resource: 'certification_period_config',
+          resourceId: String(inserted.id),
+          details: { tenantId, householdCategory, periodMonths },
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(inserted);
+    } catch (error) {
+      routeLogger.error('Failed to create cert period', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Update Certification Period Config", "auth": "admin", "description": "Updates an existing certification period configuration. Supports partial updates. Emits CERT_PERIOD_UPDATED audit event. Requires jurisdiction_admin or platform_admin role.", "requestShape": { "householdCategory": "optional", "periodMonths": "optional", "cfrCitation": "optional", "stateCitation": "optional", "effectiveDate": "optional", "endDate": "optional", "isActive": "optional", "notes": "optional" } } */
+router.patch(
+  '/cert-periods/:id',
+  requireRole('jurisdiction_admin', 'security_admin', 'platform_admin'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _certPeriodUpdateParsed = AdminCertPeriodUpdateSchema.safeParse(
+      req.body,
+    );
+    if (!_certPeriodUpdateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _certPeriodUpdateParsed.error.issues,
+      });
+    try {
+      const {
+        householdCategory,
+        periodMonths,
+        cfrCitation,
+        stateCitation,
+        effectiveDate,
+        endDate,
+        isActive,
+        notes,
+      } = req.body as {
+        householdCategory?: string;
+        periodMonths?: number;
+        cfrCitation?: string;
+        stateCitation?: string;
+        effectiveDate?: string;
+        endDate?: string;
+        isActive?: boolean;
+        notes?: string;
+      };
+      const setFields: Record<string, unknown> & { updatedAt: Date } = {
+        updatedAt: new Date(),
+      };
+      if (householdCategory !== undefined)
+        setFields.householdCategory = householdCategory;
+      if (periodMonths !== undefined)
+        setFields.periodMonths = Number(periodMonths);
+      if (cfrCitation !== undefined) setFields.cfrCitation = cfrCitation;
+      if (stateCitation !== undefined) setFields.stateCitation = stateCitation;
+      if (effectiveDate !== undefined) setFields.effectiveDate = effectiveDate;
+      if (endDate !== undefined) setFields.endDate = endDate;
+      if (isActive !== undefined) setFields.isActive = Boolean(isActive);
+      if (notes !== undefined) setFields.notes = notes;
+      const updated = await adminConfigService.updateCertificationPeriod(
+        Number(req.params.id),
+        setFields,
+      );
+      if (!updated)
+        return res
+          .status(404)
+          .json({ error: 'Certification period not found' });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CERT_PERIOD_UPDATED',
+          resource: 'certification_period_config',
+          resourceId: String(req.params.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminPolicyParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Failed to update cert period', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+export default router;

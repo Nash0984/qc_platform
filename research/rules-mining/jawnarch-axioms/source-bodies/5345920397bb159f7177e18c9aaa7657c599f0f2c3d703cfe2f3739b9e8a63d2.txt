@@ -1,0 +1,123 @@
+import {
+  getFederalEitcInvestmentIncomeLimit,
+  getFederalEitcParameters,
+} from '@workspace/policy-parameters';
+
+/**
+ * TY2025 EITC compatibility projection backed by versioned federal policy data.
+ * Calculation paths should call `getFederalEitcParameters` directly instead of
+ * maintaining a second formula or independent set of policy values.
+ *
+ * Source: IRS Rev. Proc. 2024-61, §3.10; 26 U.S.C. § 32.
+ * Monetary values are integer dollars; rates are fractional values.
+ */
+
+// ── TY2025 ───────────────────────────────────────────────────────────────────
+
+export const EITC_TY2025_TAX_YEAR = 2025;
+
+/** Maximum net investment income — 26 USC § 32(i). IRS Rev. Proc. 2024-61. */
+export const EITC_TY2025_INVESTMENT_INCOME_LIMIT =
+  getFederalEitcInvestmentIncomeLimit(2025);
+
+/** Shape of one row in the EITC_TY2025_ROWS table. */
+export interface EitcRowParams {
+  filingStatus: 'single' | 'married_filing_jointly' | 'head_of_household';
+  qualifyingChildren: 0 | 1 | 2 | 3;
+  /** Maximum AGI (or earned income, whichever is lower) — IRS Rev. Proc. 2024-61 Table 1. */
+  maxAgi: number;
+  /** Phase-in rate applied to earned income up to earnedIncomeThreshold. */
+  phaseInRate: number;
+  /** Phase-out rate applied to income above phaseOutStart. */
+  phaseOutRate: number;
+  /** Maximum credit in dollars. */
+  maxCredit: number;
+  /** Earned income at which the full credit is first achieved. */
+  earnedIncomeThreshold: number;
+  /** AGI at which credit begins to phase out. */
+  phaseOutStart: number;
+}
+
+/**
+ * Full per-(filingStatus, qualifyingChildren) EITC parameters for TY2025.
+ * 12 rows: 3 statuses × 4 child tiers (0, 1, 2, 3+).
+ * HOH thresholds are identical to single per IRS Rev. Proc. 2024-61 / IRC § 32(b)(2)(B).
+ * Source: IRS Rev. Proc. 2024-61, §3.10, Table 1.
+ */
+const eitcTy2025 = getFederalEitcParameters(2025);
+const filingStatuses = [
+  { value: 'single', key: 'other' as const },
+  { value: 'married_filing_jointly', key: 'joint' as const },
+  { value: 'head_of_household', key: 'other' as const },
+] as const;
+
+export const EITC_TY2025_ROWS: readonly EitcRowParams[] =
+  filingStatuses.flatMap(({ value: filingStatus, key }) =>
+    [0, 1, 2, 3].map((qualifyingChildren) => {
+      const parameters = eitcTy2025[qualifyingChildren]!;
+      return {
+        filingStatus,
+        qualifyingChildren: qualifyingChildren as 0 | 1 | 2 | 3,
+        maxAgi: parameters.phaseOutEnd[key],
+        phaseInRate: parameters.phaseInRate,
+        phaseOutRate: parameters.phaseOutRate,
+        maxCredit: parameters.maxCredit,
+        earnedIncomeThreshold: parameters.earnedIncomeLimit,
+        phaseOutStart: parameters.phaseOutStart[key],
+      };
+    }),
+  );
+
+/**
+ * Quick AGI ceiling lookup by qualifying-child count (HOH = single).
+ * Used by scenario runners that need only the income gate check.
+ */
+export const EITC_TY2025_AGI_CEILINGS: Readonly<
+  Record<number, { single: number; mfj: number }>
+> = Object.fromEntries(
+  [0, 1, 2, 3].map((children) => [
+    children,
+    {
+      single: eitcTy2025[children]!.phaseOutEnd.other,
+      mfj: eitcTy2025[children]!.phaseOutEnd.joint,
+    },
+  ]),
+);
+
+/**
+ * Tier shape used by the multi-program adapter conformance service.
+ * Carries both single and MFJ values so callers resolve at runtime.
+ */
+export interface EitcConformanceTier {
+  maxIncomeSingle: number;
+  maxIncomeMfj: number;
+  maxCredit: number;
+  phaseInRate: number;
+  phaseOutRate: number;
+  phaseOutStartSingle: number;
+  phaseOutStartMfj: number;
+}
+
+/**
+ * Tier lookup by qualifying-child count (0–3, with 3 covering 3+).
+ * This is a compatibility projection; calculation paths use the policy getter.
+ */
+export const EITC_TY2025_CONFORMANCE_TIERS: Readonly<
+  Record<number, EitcConformanceTier>
+> = Object.fromEntries(
+  [0, 1, 2, 3].map((children) => {
+    const parameters = eitcTy2025[children]!;
+    return [
+      children,
+      {
+        maxIncomeSingle: parameters.phaseOutEnd.other,
+        maxIncomeMfj: parameters.phaseOutEnd.joint,
+        maxCredit: parameters.maxCredit,
+        phaseInRate: parameters.phaseInRate,
+        phaseOutRate: parameters.phaseOutRate,
+        phaseOutStartSingle: parameters.phaseOutStart.other,
+        phaseOutStartMfj: parameters.phaseOutStart.joint,
+      },
+    ];
+  }),
+);

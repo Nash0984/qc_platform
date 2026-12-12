@@ -1,0 +1,900 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { gdprService } from '../../compliance/pii/gdpr.service';
+import { requireAuth, requireAdmin, requireStaff } from '../middleware/auth';
+import { z } from 'zod';
+import { getErrorMessage } from '../utils/errorHelpers';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { legalHoldService } from '../../compliance/legalHold/legalHold.service';
+
+const routeLogger = createLogger('gdpr');
+
+const router = Router();
+
+/**
+ * GDPR error handler — defends against returning 500 for client-side validation
+ * failures, which would mask data-subject-request issues (GDPR Art. 12 requires
+ * controllers to communicate clearly about why a request cannot be processed;
+ * a 500 wrongly suggests internal failure rather than missing input). Maps:
+ *   - ZodError                  -> 400 with structured `details`
+ *   - Everything else           -> caller-supplied fallback status (default 500)
+ *
+ * NOTE: No global router.use(requireMinimumRole(...)) here — applicant-facing routes
+ * (data-subject-request, consent, export-data) use requireAuth only. Admin routes
+ * each carry requireStaff or requireAdmin middleware explicitly.
+ */
+function handleGdprRouteError(
+  res: Response,
+  error: unknown,
+  context: { action: string; route: string; fallbackStatus?: number },
+): Response {
+  if (error instanceof z.ZodError) {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid request body — required fields missing or malformed',
+      details: error.issues,
+    });
+  }
+  routeLogger.error(`Failed to ${context.action}`, {
+    action: context.action,
+    route: context.route,
+    error: safeError(error, 'Internal server error'),
+  });
+  return res
+    .status(context.fallbackStatus ?? 500)
+    .json({ success: false, error: getErrorMessage(error) });
+}
+
+/** @apiDoc {"title":"Create Consent","auth":"user","description":"Creates a new consent record. Requires authentication."} */
+router.post(
+  '/consent',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const consentSchema = z.object({
+        purpose: z.string(),
+        consentGiven: z.boolean(),
+        consentMethod: z.string(),
+        consentText: z.string().optional(),
+        expiresAt: z
+          .string()
+          .optional()
+          .transform((val) => (val ? new Date(val) : undefined)),
+      });
+
+      const validated = consentSchema.parse(req.body);
+
+      const consent = await gdprService.recordConsent({
+        userId: req.user!.id,
+        purpose: validated.purpose,
+        consentGiven: validated.consentGiven,
+        ipAddress: req.ip || undefined,
+        userAgent: req.get('user-agent'),
+        consentMethod: validated.consentMethod,
+        consentText: validated.consentText,
+        expiresAt: validated.expiresAt,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_CONSENT_UPDATE',
+          resource: 'gdpr_consent',
+          resourceId: String(consent.id),
+          details: {
+            purpose: validated.purpose,
+            consentGiven: validated.consentGiven,
+            consentMethod: validated.consentMethod,
+          },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.status(201).json({
+        success: true,
+        data: consent,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'recordConsent',
+        route: '/api/gdpr/consent',
+        fallbackStatus: 400,
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Delete Consent","auth":"user","description":"Permanently removes the consent record identified by the path parameter. Returns 403 if the record is under an active legal hold. Requires authentication."} */
+router.delete(
+  '/consent/:purpose',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const purpose = req.params.purpose as string;
+      const { reason } = req.body;
+      const userId = req.user!.id;
+
+      // ── Legal hold guard (Task #6571) ──────────────────────────────────────
+      // HIPAA §164.310(d)(2), NIST 800-53 AU-9, IRS Pub 1075 §7:
+      // A consent record (and the underlying PII) MUST NOT be deleted while an
+      // active legal hold is in effect. Check holds for both the specific
+      // consent (user:purpose) and the subject (user-level hold).
+      const consentResourceId = `${userId}:${purpose}`;
+      const [consentHold, subjectHold] = await Promise.all([
+        legalHoldService.checkLegalHold('gdpr_consent', consentResourceId),
+        legalHoldService.checkLegalHold('user', userId),
+      ]);
+
+      if (consentHold.held || subjectHold.held) {
+        const allReasons = [...consentHold.reasons, ...subjectHold.reasons];
+        await legalHoldService.logBlockedDeletion(
+          'gdpr_consent',
+          consentResourceId,
+          allReasons,
+          userId,
+          req,
+        );
+        routeLogger.warn(
+          '[GDPR] Consent deletion blocked — legal hold active',
+          {
+            userId,
+            purpose,
+            reasons: allReasons,
+          },
+        );
+        return res.status(403).json({
+          success: false,
+          error: 'Deletion blocked: this record is under an active legal hold',
+          details: allReasons,
+        });
+      }
+      // ── End legal hold guard ───────────────────────────────────────────────
+
+      try {
+        await auditLogService.log({
+          userId,
+          action: 'DELETE',
+          resource: 'gdpr_consent',
+          resourceId: purpose,
+          details: { reason },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      const consent = await gdprService.withdrawConsent(
+        userId,
+        purpose,
+        reason as string,
+        {
+          ipAddress: req.ip || undefined,
+          userAgent: req.get('user-agent'),
+        },
+      );
+
+      res.json({
+        success: true,
+        data: consent,
+        message: `Consent for ${purpose} has been withdrawn`,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'withdrawConsent',
+        route: '/api/gdpr/consent/:purpose',
+        fallbackStatus: 400,
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Consent","auth":"user","description":"Returns a list of consent records in the Legal & Compliance domain. Requires authentication."} */
+router.get(
+  '/consent',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const { purpose } = req.query;
+
+      if (purpose) {
+        const status = await gdprService.checkConsentStatus(
+          req.user!.id,
+          purpose as string,
+        );
+        res.json({
+          success: true,
+          data: status,
+        });
+      } else {
+        const consents = await gdprService.getConsentHistory(req.user!.id);
+        res.json({
+          success: true,
+          data: consents,
+        });
+      }
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'getConsentStatus',
+        route: '/api/gdpr/consent',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Data Subject Request","auth":"user","description":"Creates a new data subject request record. Requires authentication."} */
+router.post(
+  '/data-subject-request',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const requestSchema = z.object({
+        requestType: z.enum([
+          'access',
+          'erasure',
+          'portability',
+          'rectification',
+          'restriction',
+          'objection',
+        ]),
+        details: z.record(z.unknown()).optional(),
+        corrections: z.record(z.unknown()).optional(),
+      });
+
+      const validated = requestSchema.parse(req.body);
+
+      let request;
+
+      switch (validated.requestType) {
+        case 'access':
+          request = await gdprService.requestDataAccess(
+            req.user!.id,
+            req.user!.id,
+          );
+          break;
+        case 'erasure':
+          request = await gdprService.requestDataErasure(
+            req.user!.id,
+            req.user!.id,
+            validated.details,
+          );
+          break;
+        case 'portability':
+          request = await gdprService.requestDataPortability(
+            req.user!.id,
+            req.user!.id,
+          );
+          break;
+        case 'rectification':
+          if (!validated.corrections) {
+            return res.status(400).json({
+              success: false,
+              error: 'Corrections are required for rectification requests',
+            });
+          }
+          request = await gdprService.requestDataRectification(
+            req.user!.id,
+            validated.corrections,
+            req.user!.id,
+          );
+          break;
+        case 'restriction':
+          request = await gdprService.requestDataRestriction(
+            req.user!.id,
+            req.user!.id,
+            validated.details,
+          );
+          break;
+        case 'objection':
+          request = await gdprService.requestDataObjection(
+            req.user!.id,
+            req.user!.id,
+            validated.details,
+          );
+          break;
+        default:
+          return res.status(400).json({
+            success: false,
+            error: `Request type ${validated.requestType} not yet implemented`,
+          });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_DATA_REQUEST_CREATE',
+          resource: 'gdpr_data_subject_request',
+          resourceId: String(request.id),
+          details: { requestType: validated.requestType },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.status(201).json({
+        success: true,
+        data: request,
+        message: `Your ${validated.requestType} request has been submitted. We will respond within 30 days.`,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'submitDataSubjectRequest',
+        route: '/api/gdpr/data-subject-request',
+        fallbackStatus: 400,
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Data Subject Request","auth":"user","description":"Returns a single data subject request record by the provided identifier. Requires authentication."} */
+router.get(
+  '/data-subject-request/:id',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+
+      // Pure read — no state changes. Authorization is checked before returning
+      // the record so an unauthorized caller cannot infer existence via timing.
+      const request = await gdprService.getDataSubjectRequestById(id);
+
+      if (!request) {
+        return res.status(404).json({
+          success: false,
+          error: 'Request not found',
+        });
+      }
+
+      if (
+        request.userId !== req.user!.id &&
+        req.user!.role !== 'program_admin' &&
+        req.user!.role !== 'platform_admin'
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: 'You do not have permission to view this request',
+        });
+      }
+
+      res.json({
+        success: true,
+        data: request,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'getDataSubjectRequest',
+        route: '/api/gdpr/data-subject-request/:id',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Export Data","auth":"user","description":"Returns a list of export data records in the Legal & Compliance domain. Requires authentication."} */
+router.get(
+  '/export-data',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const exportData = await gdprService.generateDataExport(req.user!.id);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_DATA_EXPORT',
+          resource: 'gdpr_data_export',
+          resourceId: String(req.user!.id),
+          details: { exportType: 'personal_data' },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="personal-data-export-${new Date().toISOString()}.json"`,
+      );
+
+      res.json(exportData);
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'exportGdprData',
+        route: '/api/gdpr/export-data',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Data Subject Requests","auth":"staff","description":"Returns a list of data subject requests records in the Legal & Compliance domain. Requires staff-level access."} */
+router.get(
+  '/admin/data-subject-requests',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const requests = await gdprService.getOverdueRequests();
+
+      res.json({
+        success: true,
+        data: requests,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'getAdminDataSubjectRequests',
+        route: '/api/gdpr/admin/data-subject-requests',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Process Proces","auth":"staff","description":"Creates a new process record. Requires staff-level access."} */
+router.post(
+  '/admin/data-subject-request/:id/process',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+
+      const processed = await gdprService.processDataSubjectRequest(
+        id,
+        req.user!.id,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_DATA_REQUEST_PROCESS',
+          resource: 'gdpr_data_subject_request',
+          resourceId: String(id),
+          details: { requestType: processed.requestType },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.json({
+        success: true,
+        data: processed,
+        message: `Data subject request ${processed.requestType} has been processed`,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'processDataSubjectRequest',
+        route: '/api/gdpr/admin/data-subject-request/:id/process',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Overdue Requests","auth":"admin","description":"Returns a list of overdue requests records in the Legal & Compliance domain. Requires admin privileges."} */
+router.get(
+  '/admin/overdue-requests',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const overdueRequests = await gdprService.getOverdueRequests();
+
+      res.json({
+        success: true,
+        data: overdueRequests,
+        count: overdueRequests.length,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'getOverdueRequests',
+        route: '/api/gdpr/admin/overdue-requests',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Privacy Impact Assessment","auth":"admin","description":"Creates a new privacy impact assessment record. Requires admin privileges."} */
+router.post(
+  '/admin/privacy-impact-assessment',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const piaSchema = z.object({
+        assessmentName: z.string(),
+        assessmentCode: z.string(),
+        processingActivity: z.string(),
+        description: z.string(),
+        necessity: z.string(),
+        proportionality: z.string(),
+        riskLevel: z.enum(['low', 'medium', 'high', 'critical']),
+        riskDescription: z.string(),
+        risksIdentified: z.array(
+          z
+            .object({
+              risk: z.string(),
+              likelihood: z.string().optional(),
+              impact: z.string().optional(),
+            })
+            .passthrough(),
+        ),
+        impactOnRights: z.string(),
+        mitigations: z.array(
+          z
+            .object({
+              control: z.string(),
+              effectiveness: z.string().optional(),
+            })
+            .passthrough(),
+        ),
+      });
+
+      const validated = piaSchema.parse(req.body);
+
+      const pia = await gdprService.createPIA({
+        ...validated,
+        assessorId: req.user!.id,
+      } as Parameters<typeof gdprService.createPIA>[0]);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_PIA_CREATE',
+          resource: 'gdpr_privacy_impact_assessment',
+          resourceId: String(pia.id),
+          details: {
+            assessmentName: validated.assessmentName,
+            riskLevel: validated.riskLevel,
+          },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.status(201).json({
+        success: true,
+        data: pia,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'createPrivacyImpactAssessment',
+        route: '/api/gdpr/admin/privacy-impact-assessment',
+        fallbackStatus: 400,
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Review","auth":"admin","description":"Creates a new review record. Requires admin privileges."} */
+router.post(
+  '/admin/privacy-impact-assessment/:id/review',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+      const reviewSchema = z.object({
+        approved: z.boolean(),
+        comments: z.string().optional(),
+      });
+      const { approved, comments } = reviewSchema.parse(req.body);
+
+      const reviewed = await gdprService.reviewPIA(
+        id,
+        req.user!.id,
+        approved,
+        comments,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_PIA_REVIEW',
+          resource: 'gdpr_privacy_impact_assessment',
+          resourceId: String(id),
+          details: { approved, comments },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.json({
+        success: true,
+        data: reviewed,
+        message: `PIA ${approved ? 'approved' : 'rejected'}`,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'reviewPrivacyImpactAssessment',
+        route: '/api/gdpr/admin/privacy-impact-assessment/:id/review',
+        fallbackStatus: 400,
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Breach","auth":"admin","description":"Creates a new breach record. Requires admin privileges."} */
+router.post(
+  '/admin/breach',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const breachSchema = z.object({
+        incidentDate: z.string().transform((val) => new Date(val)),
+        discoveryDate: z.string().transform((val) => new Date(val)),
+        description: z.string(),
+        natureOfBreach: z.string(),
+        causeOfBreach: z.string().optional(),
+        affectedUserIds: z.array(z.string()).optional(),
+        dataTypes: z.array(z.string()),
+        severity: z.enum(['low', 'medium', 'high', 'critical']),
+        riskAssessment: z.string(),
+        likelyConsequences: z.string().optional(),
+        containmentActions: z.array(
+          z
+            .object({ action: z.string(), completedAt: z.string().optional() })
+            .passthrough(),
+        ),
+      });
+
+      const validated = breachSchema.parse(req.body);
+
+      const breach = await gdprService.reportBreach({
+        ...validated,
+        incidentOwner: req.user!.id,
+      } as Parameters<typeof gdprService.reportBreach>[0]);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_BREACH_REPORT',
+          resource: 'gdpr_breach',
+          resourceId: String(breach.id),
+          details: {
+            severity: validated.severity,
+            natureOfBreach: validated.natureOfBreach,
+          },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.status(201).json({
+        success: true,
+        data: breach,
+        message: `Breach incident ${breach.id} reported`,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'reportBreach',
+        route: '/api/gdpr/admin/breach',
+        fallbackStatus: 400,
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Notify User","auth":"admin","description":"Creates a new notify users record. Requires admin privileges."} */
+router.post(
+  '/admin/breach/:id/notify-users',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+
+      const notificationsSent = await gdprService.notifyAffectedUsers(id);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_BREACH_NOTIFY',
+          resource: 'gdpr_breach',
+          resourceId: String(id),
+          details: { notificationsSent },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.json({
+        success: true,
+        data: { notificationsSent },
+        message: `Notified ${notificationsSent} affected users`,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'notifyBreachUsers',
+        route: '/api/gdpr/admin/breach/:id/notify-users',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Report","auth":"admin","description":"Returns a single report record by the provided identifier. Requires admin privileges."} */
+router.get(
+  '/admin/breach/:id/report',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+
+      const report = await gdprService.generateBreachReport(id);
+
+      res.json({
+        success: true,
+        data: report,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'generateBreachReport',
+        route: '/api/gdpr/admin/breach/:id/report',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Unreported Breaches","auth":"admin","description":"Returns a list of unreported breaches records in the Legal & Compliance domain. Requires admin privileges."} */
+router.get(
+  '/admin/unreported-breaches',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const unreported = await gdprService.checkUnreportedBreaches();
+
+      res.json({
+        success: true,
+        data: unreported,
+        count: unreported.length,
+        warning:
+          unreported.length > 0
+            ? 'Some breaches require authority notification within 72 hours'
+            : null,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'checkUnreportedBreaches',
+        route: '/api/gdpr/admin/unreported-breaches',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Processing Activities","auth":"admin","description":"Returns a list of processing activities records in the Legal & Compliance domain. Requires admin privileges."} */
+router.get(
+  '/processing-activities',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const activities = await gdprService.getProcessingActivities({
+        isActive: true,
+      });
+
+      res.json({
+        success: true,
+        data: activities,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'getProcessingActivities',
+        route: '/api/gdpr/processing-activities',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Process Processing Activity","auth":"admin","description":"Creates a new processing activity record. Requires admin privileges."} */
+router.post(
+  '/admin/processing-activity',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const activitySchema = z.object({
+        activityName: z.string(),
+        activityCode: z.string(),
+        purpose: z.string(),
+        dataCategories: z.array(z.string()),
+        legalBasis: z.string(),
+        retentionPeriod: z.string(),
+      });
+
+      const validated = activitySchema.parse(req.body);
+
+      const activity = await gdprService.createProcessingActivity({
+        ...validated,
+        responsiblePerson: req.user!.id,
+      } as Parameters<typeof gdprService.createProcessingActivity>[0]);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'GDPR_PROCESSING_ACTIVITY_CREATE',
+          resource: 'gdpr_processing_activity',
+          resourceId: String(activity.id),
+          details: {
+            activityName: validated.activityName,
+            legalBasis: validated.legalBasis,
+          },
+          req,
+        });
+      } catch (err) {
+        routeLogger.warn(
+          '[GDPR] Secondary audit log write failed — compliance gap risk',
+          {
+            error: err,
+            context: 'data_erasure_audit',
+          },
+        );
+      }
+
+      res.status(201).json({
+        success: true,
+        data: activity,
+      });
+    } catch (error: unknown) {
+      return handleGdprRouteError(res, error, {
+        action: 'createProcessingActivity',
+        route: '/api/gdpr/admin/processing-activity',
+        fallbackStatus: 400,
+      });
+    }
+  }),
+);
+
+export default router;

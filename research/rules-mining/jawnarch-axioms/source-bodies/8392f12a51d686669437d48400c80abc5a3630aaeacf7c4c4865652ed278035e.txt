@@ -1,0 +1,55 @@
+import type { NotificationPreference } from '../schema';
+
+export interface CreateNotificationParams {
+  userId: string;
+  type: string;
+  title: string;
+  message: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  actionUrl?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface INotificationService {
+  createNotification(params: CreateNotificationParams): Promise<void>;
+  createNotificationFromTemplate(
+    templateCode: string,
+    userId: string,
+    variables: Record<string, string>,
+    options?: Partial<CreateNotificationParams>,
+  ): Promise<void>;
+  createBulkNotifications(
+    userIds: string[],
+    params: Omit<CreateNotificationParams, 'userId'>,
+  ): Promise<void>;
+  getUserPreferences(userId: string): Promise<NotificationPreference | null>;
+  updateUserPreferences(
+    userId: string,
+    preferences: Partial<NotificationPreference>,
+  ): Promise<void>;
+  notifyAdminsOfFeedback(
+    feedbackId: string,
+    feedbackTitle: string,
+  ): Promise<void>;
+  notifyStaffOfRuleExtraction(
+    extractionJobId: string,
+    sectionName: string,
+  ): Promise<void>;
+  notifyNavigatorOfAssignment(
+    navigatorId: string,
+    clientCaseId: string,
+    clientName: string,
+  ): Promise<void>;
+  notifyUserOfPolicyChange(
+    userId: string,
+    policyDescription: string,
+  ): Promise<void>;
+  notifyAdminsOfCapSaturation(params: {
+    capTightCount: number;
+    threshold: number;
+    windowHours: number;
+    concurrencyCap: number;
+  }): Promise<void>;
+}

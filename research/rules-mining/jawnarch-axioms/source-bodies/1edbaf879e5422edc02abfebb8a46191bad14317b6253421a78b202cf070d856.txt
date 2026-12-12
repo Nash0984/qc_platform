@@ -1,0 +1,515 @@
+/**
+ * WIC and Section 8 standalone application routes.
+ *
+ * WIC statutory authority:
+ *   42 U.S.C. § 1786 — Special Supplemental Nutrition Program for Women,
+ *   Infants and Children; processing timeline 10 days from certification
+ *   appointment per 7 CFR § 246.7.
+ *
+ * Section 8 statutory authority:
+ *   42 U.S.C. § 1437f — Section 8 Housing Choice Voucher Program;
+ *   processing timeline 30 days per 24 CFR § 982.204.
+ *
+ * Non-discrimination:
+ *   WIC: Title VI, 42 U.S.C. § 2000d; 7 CFR § 246.8
+ *   Section 8: Fair Housing Act, 42 U.S.C. § 3604; 24 CFR § 982.53
+ */
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { validateBody } from '../../../middleware/validateBody';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { tryAdapterSubmit } from '../../../utils/adapterSubmit';
+import {
+  applicationSubmissionService,
+  hashSubmissionPayload,
+  IdempotencyPayloadConflict,
+} from '../../../../cases/applications/applicationSubmission.service';
+import { normaliseToBcp47 } from '@workspace/domain-contracts/language-options';
+import { logger } from '../../../shared/logger.service';
+import { researchPatternsIntegrationService } from '../../../../engine/policy/research/researchPatternsIntegration.service';
+import { getSubmissionNextSteps } from './submissionNextSteps';
+import {
+  calculateWICEligibility,
+  calculateSection8Eligibility,
+} from '../../../../engine/z3/benefitCalculation/jawnBenefitCalculationEngine.service';
+import { FEDERAL_DEFAULTS } from '../casework.utils';
+
+const router = Router({ mergeParams: true });
+
+// ─── WIC ─────────────────────────────────────────────────────────────────────
+// 42 U.S.C. § 1786; 7 CFR § 246.7 (certification — 10-day timeline)
+
+const wicApplicationSchema = z
+  .object({
+    program: z.literal('wic'),
+    applicant: z
+      .object({
+        firstName: z.string().min(1, 'Applicant first name is required'),
+        lastName: z.string().min(1, 'Applicant last name is required'),
+        applicantType: z.enum(
+          ['pregnant', 'postpartum', 'breastfeeding', 'infant', 'child'],
+          {
+            errorMap: () => ({
+              message:
+                'Applicant type is required: pregnant, postpartum, breastfeeding, infant, or child',
+            }),
+          },
+        ),
+        householdSize: z.union([z.string().min(1), z.number()], {
+          errorMap: () => ({ message: 'Household size is required' }),
+        }),
+        monthlyIncome: z.union([z.string().min(1), z.number()], {
+          errorMap: () => ({ message: 'Monthly income is required' }),
+        }),
+        state: z.string().min(2, 'State is required'),
+      })
+      .passthrough(),
+    householdMembers: z.array(z.object({}).passthrough()).optional(),
+    signature: z.object({}).passthrough().optional(),
+    submittedAt: z.string().optional(),
+    turnstileToken: z.string().optional(),
+    uploadedDocumentIds: z.array(z.string()).optional(),
+  })
+  .passthrough();
+
+/** @apiDoc {"title":"Create WIC Application","auth":"none","description":"Submits a standalone WIC (Women, Infants and Children) application. Validates the intake payload, PII-masks SSN, writes an audit record listing ssnLastFour/dateOfBirth/monthlyIncome as sensitive, resolves or creates the household, inserts a cases row with program_code=WIC, and returns a confirmation number with the 10-day regulatory timeline per 7 CFR § 246.7.","requestShape":{"program":"required — must be 'wic'","applicant":"required — applicant info including firstName, lastName, dateOfBirth, monthlyIncome, householdSize, state, applicantType","householdMembers":"optional — additional household members","signature":"optional — e-signature block","submittedAt":"optional — ISO timestamp","turnstileToken":"optional — Cloudflare Turnstile token","uploadedDocumentIds":"optional — IDs of pre-uploaded documents"}} */
+router.post(
+  '/wic',
+  validateBody(wicApplicationSchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const {
+        applicant,
+        householdMembers: members,
+        signature: _signature,
+      } = req.body;
+      const firstName = applicant?.firstName || 'Applicant';
+      const lastName = applicant?.lastName || '';
+      const userId = req.user?.id || 'public_applicant';
+
+      // PII masking — SSN must be masked before any log write or storage.
+      // Pattern per multiProgramApplications.routes.ts:77-83.
+      const rawPayload = { ...req.body };
+      if (rawPayload.applicant?.ssnLastFour)
+        rawPayload.applicant = { ...rawPayload.applicant, ssnLastFour: '****' };
+      if (rawPayload.householdMembers) {
+        rawPayload.householdMembers = rawPayload.householdMembers.map(
+          (m: Record<string, unknown>) =>
+            m.ssnLastFour ? { ...m, ssnLastFour: '****' } : m,
+        );
+      }
+
+      // Sensitive-field audit — 42 U.S.C. § 1786; 7 CFR § 246.7
+      auditLogService
+        .logSensitiveAccess(
+          userId,
+          'wic_application',
+          'submit',
+          ['ssnLastFour', 'dateOfBirth', 'monthlyIncome'],
+          req,
+        )
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      const { household } =
+        await applicationSubmissionService.createHouseholdForMultiBenefit({
+          primaryUserId: userId,
+          address:
+            applicant?.address ||
+            applicant?.streetAddress ||
+            [applicant?.city, applicant?.state].filter(Boolean).join(', ') ||
+            'Not provided',
+          householdSize: applicant?.householdSize
+            ? Number(applicant.householdSize)
+            : (members?.length || 0) + 1,
+          totalMonthlyIncome: String(applicant?.monthlyIncome || '0'),
+          totalAssets: '0',
+          head: {
+            firstName,
+            lastName,
+            dateOfBirth: applicant?.dateOfBirth || null,
+            ssnLastFour: applicant?.ssnLastFour || null,
+            citizenshipStatus: applicant?.citizenshipStatus || 'citizen',
+            hasDisability: false,
+            employmentStatus: applicant?.employmentStatus || null,
+          },
+          additionalMembers: (members || []).map(
+            (m: Record<string, unknown>) => ({
+              firstName: m.firstName,
+              lastName: m.lastName,
+              dateOfBirth: m.dateOfBirth || null,
+              ssnLastFour: m.ssnLastFour || null,
+              relationship: m.relationship || 'other',
+              citizenshipStatus: m.citizenshipStatus || 'citizen',
+              hasDisability: Boolean(m.hasDisability),
+              employmentStatus: null,
+            }),
+          ),
+          primaryLanguageCode: applicant?.preferredLanguage
+            ? normaliseToBcp47(applicant.preferredLanguage)
+            : null,
+        });
+
+      const newCase =
+        await applicationSubmissionService.submitMultiBenefitProgram({
+          householdId: household.id,
+          tenantId: req.tenant?.tenant?.id ?? null,
+          programKey: 'wic',
+          applicationData: rawPayload,
+          uploadedBy: req.user?.id,
+          uploadedDocumentIds: Array.isArray(req.body.uploadedDocumentIds)
+            ? req.body.uploadedDocumentIds
+            : undefined,
+        });
+
+      const confirmationNumber = `WIC-${newCase.id}-${Date.now().toString(36).toUpperCase()}`;
+      const jurisdiction =
+        req.tenant?.tenant?.jurisdictionCode ||
+        FEDERAL_DEFAULTS.jurisdictionCode;
+
+      // Trigger WIC eligibility determination — 7 CFR § 246.7, 185% FPL income test.
+      // Fire-and-forget: does not block the confirmation response.
+      calculateWICEligibility({
+        jurisdictionCode: String(applicant.state || jurisdiction),
+        program: 'WIC',
+        householdSize: Number(applicant.householdSize),
+        grossMonthlyIncome: Number(applicant.monthlyIncome),
+        earnedIncome: Number(applicant.monthlyIncome),
+        unearnedIncome: 0,
+        isPregnant: applicant.applicantType === 'pregnant',
+        isBreastfeeding: applicant.applicantType === 'breastfeeding',
+      })
+        .then((result) => {
+          logger.info('WIC eligibility determination complete', {
+            caseId: newCase.id,
+            eligible: result.isEligible,
+            program: 'WIC',
+          });
+        })
+        .catch((err) =>
+          logger.warn('WIC eligibility trigger failed (non-blocking)', {
+            err,
+            caseId: newCase.id,
+          }),
+        );
+
+      auditLogService
+        .log({
+          userId,
+          action: 'WIC_APPLICATION_SUBMITTED',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId: household.id,
+            memberCount: (members?.length || 0) + 1,
+            sensitiveFieldsLogged: [
+              'ssnLastFour',
+              'dateOfBirth',
+              'monthlyIncome',
+            ],
+          },
+        })
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      researchPatternsIntegrationService
+        .onApplicationSubmitted(
+          String(newCase.id),
+          'wic',
+          jurisdiction,
+          userId,
+          { status: 'submitted', submittedAt: new Date() },
+          undefined,
+          String(household.id),
+        )
+        .catch((err) =>
+          logger.warn('Research patterns notification failed', { err }),
+        );
+
+      // 7 CFR § 246.7 — WIC certification appointment must be scheduled
+      // within 10 days of the application date.
+      const wicNextSteps = await getSubmissionNextSteps(
+        'WIC_SUBMISSION_NEXT_STEPS',
+        [
+          'Your WIC application has been received and is pending certification.',
+          'A WIC clinic will contact you to schedule a certification appointment within 10 days (7 CFR § 246.7).',
+          'Bring proof of identity, residency, income, and categorical eligibility documents to your appointment.',
+          'Pregnant applicants must bring documentation of expected due date.',
+        ],
+      );
+
+      const wicDirect = await tryAdapterSubmit(
+        'WIC',
+        jurisdiction,
+        newCase.id,
+        rawPayload as Record<string, unknown>,
+      );
+      return res.status(201).json({
+        success: true,
+        applicationId: newCase.id,
+        confirmationNumber,
+        status: 'submitted',
+        nextSteps: [
+          ...wicNextSteps,
+          `Your confirmation number is ${confirmationNumber} — keep this for your records.`,
+        ],
+        ...wicDirect,
+      });
+    } catch (error) {
+      logger.error('Error submitting WIC application', { error });
+      next(error);
+    }
+  }),
+);
+
+// ─── Section 8 ───────────────────────────────────────────────────────────────
+// 42 U.S.C. § 1437f; 24 CFR § 982.204 (processing timeline — 30 days)
+
+const section8ApplicationSchema = z
+  .object({
+    program: z.literal('section_8'),
+    applicant: z
+      .object({
+        applicantFirstName: z
+          .string()
+          .min(1, 'Applicant first name is required'),
+        applicantLastName: z.string().min(1, 'Applicant last name is required'),
+        householdSize: z.union([z.string().min(1), z.number()], {
+          errorMap: () => ({ message: 'Household size is required' }),
+        }),
+        bedroomsNeeded: z.union([z.string().min(1), z.number()], {
+          errorMap: () => ({ message: 'Bedrooms needed is required' }),
+        }),
+        totalMonthlyIncome: z.union([z.string().min(1), z.number()], {
+          errorMap: () => ({ message: 'Total monthly income is required' }),
+        }),
+        currentState: z.string().min(2, 'State is required'),
+      })
+      .passthrough(),
+    householdMembers: z.array(z.object({}).passthrough()).optional(),
+    signature: z.object({}).passthrough().optional(),
+    submittedAt: z.string().optional(),
+    turnstileToken: z.string().optional(),
+  })
+  .passthrough();
+
+/** @apiDoc {"title":"Create Section 8 Application","auth":"none","description":"Submits a standalone Section 8 Housing Choice Voucher intake. JAWN commits the local intake and durable post-commit dispatch intent atomically. No PHA forwarding is claimed; adapter delivery, when configured, is reported separately and ambiguous delivery requires manual reconciliation. Applicants must contact their local PHA directly (24 CFR § 982.204).","requestShape":{"program":"required — must be 'section_8'","applicant":"required — applicant info including applicantFirstName, applicantLastName, dateOfBirth, totalMonthlyIncome, householdSize","householdMembers":"optional — additional household members","signature":"optional — e-signature block","submittedAt":"optional — ISO timestamp","turnstileToken":"optional — Cloudflare Turnstile token"}} */
+router.post(
+  '/section-8',
+  validateBody(section8ApplicationSchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const submissionIdempotencyKey = req.get('Idempotency-Key')?.trim();
+      if (!submissionIdempotencyKey) {
+        return res.status(400).json({
+          error: 'Idempotency-Key is required for Section 8 submissions',
+        });
+      }
+      const {
+        applicant,
+        householdMembers: members,
+        signature: _signature,
+      } = req.body;
+      // Section8FormData uses applicantFirstName/applicantLastName
+      const firstName =
+        applicant?.applicantFirstName || applicant?.firstName || 'Applicant';
+      const lastName =
+        applicant?.applicantLastName || applicant?.lastName || '';
+      const userId = req.user?.id || 'public_applicant';
+
+      // PII masking — SSN must be masked before any log write or storage.
+      const rawPayload = { ...req.body };
+      if (rawPayload.applicant?.ssnLastFour)
+        rawPayload.applicant = { ...rawPayload.applicant, ssnLastFour: '****' };
+      if (rawPayload.householdMembers) {
+        rawPayload.householdMembers = rawPayload.householdMembers.map(
+          (m: Record<string, unknown>) =>
+            m.ssnLastFour ? { ...m, ssnLastFour: '****' } : m,
+        );
+      }
+
+      // Sensitive-field audit — 42 U.S.C. § 1437f; 24 CFR § 982.53 (Fair Housing non-discrimination)
+      auditLogService
+        .logSensitiveAccess(
+          userId,
+          'section8_application',
+          'submit',
+          ['ssnLastFour', 'dateOfBirth', 'monthlyIncome'],
+          req,
+        )
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      const requestHash = hashSubmissionPayload(req.body);
+      const jurisdiction =
+        req.tenant?.tenant?.jurisdictionCode ||
+        FEDERAL_DEFAULTS.jurisdictionCode;
+      const section8NextSteps = await getSubmissionNextSteps(
+        'SECTION_8_SUBMISSION_NEXT_STEPS',
+        [
+          'Your Section 8 Housing Choice Voucher intake has been saved and is available for navigator review.',
+          'To proceed, contact your local Public Housing Authority (PHA) directly — PHAs are required to process applications within 30 days (24 CFR § 982.204).',
+          'Many PHAs maintain waiting lists — you may be placed on a waiting list pending voucher availability.',
+          'Fair Housing protections apply throughout this process (42 U.S.C. § 3604; 24 CFR § 982.53).',
+        ],
+      );
+      const { newCase, replayed, householdId } =
+        await applicationSubmissionService.submitSection8Atomically({
+          primaryUserId: userId,
+          idempotencyKey: submissionIdempotencyKey,
+          requestHash,
+          address:
+            [
+              applicant?.currentStreet,
+              applicant?.currentCity,
+              applicant?.currentState,
+            ]
+              .filter(Boolean)
+              .join(', ') ||
+            applicant?.address ||
+            'Not provided',
+          householdSize: applicant?.householdSize
+            ? Number(applicant.householdSize)
+            : (members?.length || 0) + 1,
+          totalMonthlyIncome: String(
+            applicant?.totalMonthlyIncome || applicant?.monthlyIncome || '0',
+          ),
+          head: {
+            firstName,
+            lastName,
+            dateOfBirth: applicant?.dateOfBirth || null,
+            ssnLastFour: applicant?.ssnLastFour || null,
+            citizenshipStatus: applicant?.citizenshipStatus || 'citizen',
+            hasDisability: Boolean(applicant?.hasDisability),
+            employmentStatus: applicant?.employmentStatus || null,
+          },
+          additionalMembers: (members || []).map(
+            (m: Record<string, unknown>) => ({
+              firstName: m.firstName,
+              lastName: m.lastName,
+              dateOfBirth: m.dateOfBirth || null,
+              ssnLastFour: m.ssnLastFour || null,
+              relationship: m.relationship || 'other',
+              citizenshipStatus: m.citizenshipStatus || 'citizen',
+              hasDisability: Boolean(m.isDisabled || m.hasDisability),
+              employmentStatus: null,
+            }),
+          ),
+          tenantId: req.tenant?.tenant?.id ?? null,
+          applicationData: rawPayload,
+          outcome: {
+            success: true,
+            status: 'submitted',
+            nextSteps: section8NextSteps,
+          },
+          dispatchJurisdiction: jurisdiction,
+        });
+      if (replayed) {
+        return res.status(201).json(newCase.submissionOutcome);
+      }
+
+      const dispatchResult =
+        await applicationSubmissionService.dispatchSection8Outbox(
+          newCase.id,
+          `section8:${req.tenant?.tenant?.id ?? 'public'}:${submissionIdempotencyKey}`,
+        );
+      newCase.submissionOutcome = dispatchResult;
+
+      // Trigger Section 8 eligibility determination — 24 CFR § 982.201, 50% AMI income test.
+      // Fire-and-forget: does not block the confirmation response.
+      calculateSection8Eligibility({
+        jurisdictionCode: String(applicant.currentState || jurisdiction),
+        program: 'SECTION_8',
+        householdSize: Number(applicant.householdSize),
+        grossMonthlyIncome: Number(
+          applicant.totalMonthlyIncome || applicant.monthlyIncome || 0,
+        ),
+        earnedIncome: Number(
+          applicant.totalMonthlyIncome || applicant.monthlyIncome || 0,
+        ),
+        unearnedIncome: 0,
+        hasDisabled: Boolean(applicant.hasDisability),
+        hasElderly: Boolean(applicant.hasElderly),
+        phaCode: applicant.phaCode ? String(applicant.phaCode) : undefined,
+      })
+        .then((result) => {
+          logger.info('Section 8 eligibility determination complete', {
+            caseId: newCase.id,
+            eligible: result.isEligible,
+            program: 'SECTION_8',
+          });
+        })
+        .catch((err) =>
+          logger.warn('Section 8 eligibility trigger failed (non-blocking)', {
+            err,
+            caseId: newCase.id,
+          }),
+        );
+
+      auditLogService
+        .log({
+          userId,
+          action: 'SECTION8_APPLICATION_SUBMITTED',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId,
+            memberCount: (members?.length || 0) + 1,
+            sensitiveFieldsLogged: [
+              'ssnLastFour',
+              'dateOfBirth',
+              'monthlyIncome',
+            ],
+          },
+        })
+        .catch((err) => logger.error('Audit log write failed', { err }));
+
+      researchPatternsIntegrationService
+        .onApplicationSubmitted(
+          String(newCase.id),
+          'section8',
+          jurisdiction,
+          userId,
+          { status: 'submitted', submittedAt: new Date() },
+          undefined,
+          String(householdId),
+        )
+        .catch((err) =>
+          logger.warn('Research patterns notification failed', { err }),
+        );
+
+      // The transaction committed the authoritative response identity. Never
+      // derive or overwrite a second confirmation after the commit.
+      return res.status(201).json(newCase.submissionOutcome);
+    } catch (error) {
+      if (error instanceof IdempotencyPayloadConflict) {
+        return res.status(409).json({ error: error.message });
+      }
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        (error as Error & { code?: string }).code === '23505'
+      ) {
+        const key = req.get('Idempotency-Key')?.trim();
+        if (key) {
+          const existing =
+            await applicationSubmissionService.findBySubmissionIdempotencyKey(
+                req.tenant?.tenant?.id ?? null,
+              key,
+            );
+          if (existing && existing.submissionRequestHash === hashSubmissionPayload(req.body)) {
+            if (existing.submissionOutcome) {
+            return res.status(201).json(
+                existing.submissionOutcome,
+            );
+            }
+          }
+        }
+      }
+      logger.error('Error submitting Section 8 application', { error });
+      next(error);
+    }
+  }),
+);
+
+export default router;

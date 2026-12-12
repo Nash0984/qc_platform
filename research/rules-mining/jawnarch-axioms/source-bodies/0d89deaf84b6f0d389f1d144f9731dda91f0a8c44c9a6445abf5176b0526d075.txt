@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {
+  resolveSebtPolicyParameters,
+  type SebtOperationalLimit,
+} from './sebtPolicyParameters';
+
+const limit: SebtOperationalLimit = {
+  tenantId: 'agency-md',
+  fiscalYear: 2026,
+  isActive: true,
+  effectiveDate: '2026-01-01',
+  expirationDate: '2026-12-31',
+  benefitPerChildCents: 4000,
+  incomeLimitFplPct: 185,
+  minAgeYears: 5,
+  maxAgeYears: 18,
+  summerStartMonth: 5,
+  summerEndMonth: 9,
+};
+const request = {
+  jurisdictionCode: 'MD',
+  tenantId: 'agency-md',
+  asOfDate: '2026-07-01',
+  limits: [limit],
+};
+
+test('USDA benefit months are independent of the agency operational window', () => {
+  const policy = resolveSebtPolicyParameters(request);
+  assert.equal(policy.benefitMonths, 3);
+  assert.equal(policy.benefitPerChildCents, 4000);
+  assert.equal(policy.totalBenefitPerChildCents, 12000);
+  assert.equal(policy.summerEndMonth - policy.summerStartMonth + 1, 5);
+});
+
+test('geographic amounts are not replaced by the contiguous-states amount', () => {
+  const policy = resolveSebtPolicyParameters({
+    ...request,
+    jurisdictionCode: 'HI',
+    limits: [{...limit, benefitPerChildCents: 6300}],
+  });
+  assert.equal(policy.totalBenefitPerChildCents, 18900);
+  assert.throws(
+    () => resolveSebtPolicyParameters({...request, jurisdictionCode: 'HI'}),
+    ManualReviewRequiredError,
+  );
+});
+
+test('Alaska requires the exact geographic benefit scope', () => {
+  assert.throws(
+    () =>
+      resolveSebtPolicyParameters({
+        ...request,
+        jurisdictionCode: 'AK',
+      }),
+    error =>
+      error instanceof ManualReviewRequiredError && error.reason === 'missing',
+  );
+});
+
+test('missing and ambiguous configuration always requires manual review', () => {
+  for (const limits of [[], [limit, {...limit}]]) {
+    assert.throws(
+      () => resolveSebtPolicyParameters({...request, limits}),
+      ManualReviewRequiredError,
+    );
+  }
+});
+
+test('another tenant, prior year, inactive or out-of-period rows cannot be substituted', () => {
+  for (const change of [
+    {tenantId: 'US'},
+    {fiscalYear: 2025},
+    {isActive: false},
+    {effectiveDate: '2026-07-02'},
+    {expirationDate: '2026-06-30'},
+  ]) {
+    assert.throws(
+      () =>
+        resolveSebtPolicyParameters({
+          ...request,
+          limits: [{...limit, ...change}],
+        }),
+      ManualReviewRequiredError,
+    );
+  }
+});
+
+test('boundary dates remain usable and conflicts or invalid limits require review', () => {
+  for (const asOfDate of ['2026-01-01', '2026-12-31']) {
+    assert.equal(
+      resolveSebtPolicyParameters({...request, asOfDate}).benefitMonths,
+      3,
+    );
+  }
+  for (const change of [
+    {benefitPerChildCents: 0},
+    {incomeLimitFplPct: 186},
+    {minAgeYears: -1},
+    {maxAgeYears: 4},
+    {summerStartMonth: 0},
+    {summerEndMonth: 13},
+    {summerEndMonth: 4},
+  ]) {
+    assert.throws(
+      () =>
+        resolveSebtPolicyParameters({
+          ...request,
+          limits: [{...limit, ...change}],
+        }),
+      ManualReviewRequiredError,
+    );
+  }
+});

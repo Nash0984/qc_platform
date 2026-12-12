@@ -1,0 +1,212 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { requireAuth } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { taxReturnService } from '../../programs/vita/taxReturn.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { z } from 'zod';
+import { asRecord } from '../utils/typeUtils';
+
+const logger = createLogger('taxReturns');
+const router = Router();
+
+router.use(requireAuth);
+
+/** @apiDoc {"title":"List My Returns","auth":"user","description":"Returns a list of my returns records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/my-returns',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const rows = await taxReturnService.getUserTaxReturns(userId);
+      res.json(rows);
+    } catch (error) {
+      logger.error('Failed to fetch tax returns', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List My Efile Status","auth":"user","description":"Returns a list of my efile status records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/my-efile-status',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const status = await taxReturnService.getUserEfileStatus(userId);
+      res.json(status);
+    } catch (error) {
+      logger.error('Failed to fetch e-file status', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        error: 'Failed to retrieve e-file status',
+        code: 'DATA_FETCH_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Rejected","auth":"user","description":"Returns a list of rejected records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/rejected',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const rows = await taxReturnService.getRejectedReturnsForUser(userId);
+      res.json(rows);
+    } catch (error) {
+      logger.error('Failed to fetch rejected returns', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        error: 'Failed to retrieve rejected returns',
+        code: 'DATA_FETCH_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Amended","auth":"user","description":"Returns a list of amended records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/amended',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const rows = await taxReturnService.getUserTaxReturns(userId);
+      const amended = (rows as Record<string, unknown>[]).filter(
+        (r) => r['isAmended'],
+      );
+      res.json(amended);
+    } catch (error) {
+      logger.error('Failed to fetch amended returns', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        error: 'Failed to retrieve amended returns',
+        code: 'DATA_FETCH_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get ","auth":"user","description":"Returns a single taxreturns record by the provided identifier. No authentication required."} */
+router.get(
+  '/:returnId',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      const returnId = String(req.params['returnId']);
+      const row = await taxReturnService.getReturnForAmendment(
+        returnId,
+        userId,
+      );
+      if (!row) {
+        return res
+          .status(404)
+          .json({ error: 'Return not found', code: 'NOT_FOUND' });
+      }
+      res.json(row);
+    } catch (error) {
+      logger.error('Failed to fetch tax return', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve return', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+const amendSchema = z.object({
+  amendmentReason: z
+    .string()
+    .min(10, 'Please provide a reason of at least 10 characters'),
+  correctedFormData: z.record(z.unknown()).optional().default({}),
+});
+
+/** @apiDoc {"title":"Create Amend","auth":"user","description":"Creates a new amend record. No authentication required.","requestShape":{"amendmentReason":"required","correctedFormData":"required"}} */
+router.post(
+  '/amend/:returnId',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res
+          .status(401)
+          .json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
+      }
+      const returnId = String(req.params['returnId']);
+      const parse = amendSchema.safeParse(req.body);
+      if (!parse.success) {
+        return res
+          .status(400)
+          .json({ error: 'Validation failed', details: parse.error.issues });
+      }
+
+      const original = await taxReturnService.getReturnForAmendment(
+        returnId,
+        userId,
+      );
+      if (!original) {
+        return res
+          .status(404)
+          .json({ error: 'Return not found', code: 'NOT_FOUND' });
+      }
+
+      const tenantId = asRecord(req)['tenantId'] as string | null;
+
+      const amended = await taxReturnService.createAmendedReturn(
+        returnId,
+        userId,
+        tenantId,
+        parse.data.amendmentReason,
+        parse.data.correctedFormData as Record<string, unknown>,
+      );
+
+      auditLogService
+        .log({
+          userId,
+          action: 'TAX_RETURN_AMENDED',
+          resource: 'tax_return',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[taxReturns] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      logger.info('Amended return created', {
+        amendedReturnId: amended.id,
+        originalReturnId: returnId,
+        userId,
+      });
+
+      res.status(201).json({
+        amendedReturnId: amended.id,
+        originalReturnId: returnId,
+        taxYear: amended.taxYear,
+        efileStatus: amended.efileStatus,
+        message:
+          'Amended return created. Complete Form 8879 signature and submit for e-filing when ready.',
+      });
+    } catch (error) {
+      logger.error('Failed to create amended return', {
+        error: safeError(error, 'Internal server error'),
+        returnId: req.params.returnId,
+      });
+      res.status(500).json({
+        error: 'Failed to create amended return',
+        code: 'AMENDMENT_ERROR',
+      });
+    }
+  }),
+);
+
+export default router;

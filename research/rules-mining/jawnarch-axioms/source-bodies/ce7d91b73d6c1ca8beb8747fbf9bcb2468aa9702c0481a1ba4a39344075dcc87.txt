@@ -1,0 +1,162 @@
+/**
+ * policyCoverageGapHistory.routes — GET /api/policy/coverage-gap-history
+ *
+ * Serves the archive of dated regulatory-season coverage gap reports stored in
+ * the `coverage_gap_reports` DB table.  Each row corresponds to one harness run
+ * archived by `npm run send:policy-review-email` (ADR-029 §CI Integration).
+ * Policy staff can browse every SNAP and SSI season run and filter/paginate at
+ * scale — without touching the file system.
+ *
+ * Routes
+ * ------
+ *   GET /        — paginated report summary list (newest-first) + prior_filename link
+ *   GET /:name   — full DatedReport JSON for a single named report
+ *
+ * Auth: requireAuth + requireRole('program_admin', 'platform_admin')
+ *
+ * @see portal/pages/admin/policy/PolicyCoverageGapHistory.tsx — consumer
+ * @see scripts/send-policy-review-email.ts                     — producer
+ * @see engine/policy/schema/coverageGapReports.schema.ts       — table definition
+ */
+
+import { Router } from 'express';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { asyncHandler } from '../middleware/errorHandler';
+import { createLogger } from '../shared/logger.service';
+import { coverageGapReports } from '../../engine/policy/schema/coverageGapReports.schema';
+import { desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+
+const router = Router();
+const logger = createLogger('policyCoverageGapHistory');
+
+const REPORT_NAME_RE =
+  /^coverage-gap-report-\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.json$/;
+
+const ListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+  season: z.string().optional(),
+});
+
+const authed = [
+  requireAuth,
+  requireRole('program_admin', 'platform_admin'),
+] as const;
+
+router.get(
+  '/',
+  ...authed,
+  asyncHandler(async (req, res): Promise<unknown> => {
+    const parsed = ListQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Invalid query parameters',
+        details: parsed.error.flatten(),
+      });
+    }
+    const { limit, offset, season } = parsed.data;
+
+    const rlsDb = req.rlsDb;
+    if (!rlsDb)
+      return res.status(503).json({ error: 'Database connection unavailable' });
+
+    let rows: (typeof coverageGapReports.$inferSelect)[];
+
+    if (season) {
+      rows = await rlsDb
+        .select()
+        .from(coverageGapReports)
+        .where(eq(coverageGapReports.seasonLabel, season))
+        .orderBy(desc(coverageGapReports.generatedAt))
+        .limit(limit)
+        .offset(offset);
+    } else {
+      rows = await rlsDb
+        .select()
+        .from(coverageGapReports)
+        .orderBy(desc(coverageGapReports.generatedAt))
+        .limit(limit)
+        .offset(offset);
+    }
+
+    const summaries = rows.map((row, idx) => {
+      const priorRow = rows[idx + 1] ?? null;
+      return {
+        filename: row.reportName,
+        date: row.generatedAt.toISOString().slice(0, 10),
+        season_label: row.seasonLabel,
+        total_gaps: row.totalGaps,
+        high_count: row.highCount,
+        medium_count: row.mediumCount,
+        low_count: row.lowCount,
+        new_gap_count: row.newGapCount,
+        prior_report_date: row.priorReportDate
+          ? row.priorReportDate.toISOString()
+          : null,
+        prior_filename: priorRow?.reportName ?? null,
+        status: row.status,
+        harness_version: row.harnessVersion,
+        generated_at: row.generatedAt.toISOString(),
+        programs_with_gaps: Array.isArray(row.programsWithGaps)
+          ? row.programsWithGaps
+          : [],
+      };
+    });
+
+    logger.info('Coverage gap history list served', {
+      count: summaries.length,
+      offset,
+      limit,
+    });
+    return res.json({
+      schema_version: '2.0',
+      reports: summaries,
+    });
+  }),
+);
+
+router.get(
+  '/:filename',
+  ...authed,
+  asyncHandler(async (req, res): Promise<unknown> => {
+    const filename = String(req.params.filename);
+
+    if (!REPORT_NAME_RE.test(filename)) {
+      return res.status(400).json({ error: 'Invalid report name format' });
+    }
+
+    const rlsDb = req.rlsDb;
+    if (!rlsDb)
+      return res.status(503).json({ error: 'Database connection unavailable' });
+
+    const rows = await rlsDb
+      .select()
+      .from(coverageGapReports)
+      .where(eq(coverageGapReports.reportName, filename))
+      .limit(1);
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: `Report not found: ${filename}` });
+    }
+
+    const row = rows[0];
+    const report = {
+      generated_at: row.generatedAt.toISOString(),
+      harness_version: row.harnessVersion,
+      qc_policy_control_enabled: row.qcPolicyControlEnabled,
+      approved_axiom_count: row.approvedAxiomCount,
+      season_label: row.seasonLabel,
+      prior_report_date: row.priorReportDate
+        ? row.priorReportDate.toISOString()
+        : null,
+      new_gap_count: row.newGapCount,
+      summary: row.summary,
+      gaps: Array.isArray(row.gaps) ? row.gaps : [],
+    };
+
+    return res.json(report);
+  }),
+);
+
+export default router;

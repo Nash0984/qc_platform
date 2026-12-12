@@ -1,0 +1,1007 @@
+// @control(OMB/M-24-10): Orchestrates AI-assisted eligibility under OMB M-24-10 §5(b) HITL requirements; all decisions logged to audit trail
+import crypto from 'crypto';
+import { z } from 'zod';
+import { sanitizePrompt } from '../../api/infrastructure/gemini.service';
+import {
+  getTextProvider,
+  getEmbedProvider,
+} from '../../api/infrastructure/aiProvider.service';
+
+// ─── Supported MIME type helper ───────────────────────────────────────────────
+// ITextProvider.analyzeImage() accepts a narrowed union. The aiOrchestrator's
+// analyzeImage() method accepts a general string; this narrows it safely.
+
+function toSupportedMimeType(
+  mimeType: string,
+): 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf' {
+  if (
+    mimeType === 'image/png' ||
+    mimeType === 'image/webp' ||
+    mimeType === 'application/pdf'
+  ) {
+    return mimeType;
+  }
+  return 'image/jpeg';
+}
+
+import { db } from '../../api/db';
+import { monitoringMetrics } from '../../users/auth/schema/platform.schema';
+import { cases } from './schema/eligibility.schema';
+import { PiiMaskingUtils } from './../../api/utils/piiMasking.ts';
+import { sql, and, gte, lte, eq } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+import { eligibilityEngineFacade } from '../../engine/hybrid/eligibilityEngine/facade';
+import { TIMEOUTS } from './../../api/config/timeouts.ts';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+
+const logger = createLogger('AIOrchestrator');
+
+/**
+ * Unified AI Orchestration Layer
+ *
+ * Consolidates all AI operations into a single, efficient service with:
+ * - Singleton pattern for client management
+ * - Unified rate limiting and request queueing
+ * - Cost tracking across all features
+ * - Smart model routing based on task type
+ * - Exponential backoff retry logic
+ * - PII-masked error logging
+ *
+ * Text/vision/embedding calls are routed through the shared AI provider
+ * abstraction (aiProvider.service.ts) so the underlying LLM/embedding backend
+ * can be swapped via AI_PROVIDER env var. See ADR-063.
+ */
+
+// ============================================================================
+// Types and Interfaces
+// ============================================================================
+
+export interface GenerateTextOptions {
+  feature?: string;
+  priority?: 'critical' | 'normal' | 'background';
+  maxRetries?: number;
+  model?: string;
+  /** ADR-064: when supplied, the tenant's ai_provider config takes precedence over AI_PROVIDER env var. */
+  tenantId?: string;
+}
+
+const FEATURE_MODEL_OVERRIDES: Record<string, string> = {
+  aive_evaluation: 'gemini-2.5-flash-001',
+};
+
+export interface AnalyzeImageOptions {
+  feature?: string;
+  priority?: 'critical' | 'normal' | 'background';
+  mimeType?: string; // Default: 'image/jpeg', supports 'image/png', 'image/webp', 'application/pdf', etc.
+  /** ADR-064: when supplied, the tenant's ai_provider config takes precedence over AI_PROVIDER env var. */
+  tenantId?: string;
+}
+
+export interface ExecuteCodeOptions {
+  feature?: string;
+  priority?: 'critical' | 'normal' | 'background';
+  /** ADR-064: when supplied, the tenant's ai_provider config takes precedence over AI_PROVIDER env var. */
+  tenantId?: string;
+}
+
+export interface CodeExecutionResult {
+  code: string;
+  result: unknown;
+  explanation?: string;
+}
+
+export interface MetricsReport {
+  totalCalls: number;
+  totalTokens: number;
+  estimatedCost: number;
+  callsByFeature: Record<
+    string,
+    {
+      calls: number;
+      tokens: number;
+      cost: number;
+    }
+  >;
+  callsByModel: Record<
+    string,
+    {
+      calls: number;
+      tokens: number;
+      cost: number;
+    }
+  >;
+}
+
+export interface ChatMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+}
+
+export interface ABoxFact {
+  predicate: string;
+  value: string;
+  confidence: number;
+  sourceMessage?: string;
+  assertionId?: number;
+}
+
+const VALID_PREDICATES = [
+  'HOUSEHOLD_SIZE',
+  'GROSS_MONTHLY_INCOME_CENTS',
+  'NET_MONTHLY_INCOME_CENTS',
+  'CITIZENSHIP_STATUS',
+  'COUNTABLE_RESOURCES_CENTS',
+  'HAS_ELDERLY_MEMBER',
+  'HAS_DISABLED_MEMBER',
+  'DEPENDENT_CHILDREN_COUNT',
+  'STATE_OF_RESIDENCE',
+  'PROGRAM_REQUESTED',
+] as const;
+
+const PREDICATE_VALUE_SCHEMAS: Record<string, z.ZodType<string>> = {
+  HOUSEHOLD_SIZE: z
+    .string()
+    .regex(/^\d{1,2}$/)
+    .refine((v) => Number(v) >= 1 && Number(v) <= 99),
+  GROSS_MONTHLY_INCOME_CENTS: z.string().regex(/^\d{1,12}$/),
+  NET_MONTHLY_INCOME_CENTS: z.string().regex(/^\d{1,12}$/),
+  CITIZENSHIP_STATUS: z.enum(['US_CITIZEN', 'QUALIFIED_ALIEN', 'NON_CITIZEN']),
+  COUNTABLE_RESOURCES_CENTS: z.string().regex(/^\d{1,12}$/),
+  HAS_ELDERLY_MEMBER: z.enum(['true', 'false']),
+  HAS_DISABLED_MEMBER: z.enum(['true', 'false']),
+  DEPENDENT_CHILDREN_COUNT: z.string().regex(/^\d{1,2}$/),
+  STATE_OF_RESIDENCE: z.string().regex(/^[A-Z]{2}$/),
+  PROGRAM_REQUESTED: z.enum([
+    'SNAP',
+    'TANF',
+    'MEDICAID',
+    'CHIP',
+    'CCDF',
+    'LIHEAP',
+  ]),
+};
+
+function isValidPredicateValue(predicate: string, value: string): boolean {
+  const schema = PREDICATE_VALUE_SCHEMAS[predicate];
+  if (!schema) return true;
+  return schema.safeParse(value).success;
+}
+
+const RawABoxFactSchema = z.object({
+  predicate: z.string().min(1),
+  value: z.string().min(1),
+  confidence: z.number().min(0).max(1),
+  sourceMessage: z.string().optional(),
+});
+
+const RawABoxFactArraySchema = z.array(RawABoxFactSchema);
+
+interface QueuedRequest {
+  id: string;
+  priority: number; // Higher = more urgent
+  execute: () => Promise<unknown>;
+  resolve: (value: unknown) => void;
+  reject: (error: unknown) => void;
+  retryCount: number;
+  feature: string;
+  model: string;
+}
+
+// ============================================================================
+// Model Pricing (per 1K tokens)
+// ============================================================================
+
+const MODEL_PRICING = {
+  'gemini-2.5-flash': { input: 0.000075, output: 0.0003 },
+  'gemini-2.0-flash-thinking': { input: 0.000075, output: 0.0003 },
+  'gemini-embedding-001': { input: 0.00001, output: 0 },
+} as const;
+
+// ============================================================================
+// AI Orchestrator Service
+// ============================================================================
+
+class AIOrchestrator {
+  private static instance: AIOrchestrator;
+
+  private requestQueue: QueuedRequest[] = [];
+  private isProcessingQueue = false;
+
+  // Rate limiting configuration
+  private readonly MAX_CONCURRENT_REQUESTS = 5;
+  private readonly RATE_LIMIT_WINDOW_MS = 60000; // 1 minute
+  private readonly MAX_REQUESTS_PER_WINDOW = 50; // Gemini free tier limit
+  private requestTimestamps: number[] = [];
+  private activeRequests = 0;
+
+  // Priority weights
+  private readonly PRIORITY_WEIGHTS = {
+    critical: 100, // Tax filing, time-sensitive
+    normal: 50, // Standard operations
+    background: 10, // Non-urgent batch processing
+  };
+
+  private constructor() {
+    // Private constructor for singleton pattern
+  }
+
+  /**
+   * Get singleton instance
+   */
+  public static getInstance(): AIOrchestrator {
+    if (!AIOrchestrator.instance) {
+      AIOrchestrator.instance = new AIOrchestrator();
+    }
+    return AIOrchestrator.instance;
+  }
+
+  /**
+   * Smart model routing based on task type — used for cost tracking labels.
+   * Actual model selection for text/embedding is controlled by AI_TEXT_MODEL /
+   * EMBED_MODEL env vars via the provider abstraction.
+   */
+  private selectModel(
+    taskType: 'text' | 'vision' | 'code' | 'embedding',
+  ): string {
+    switch (taskType) {
+      case 'vision':
+        return getEnv().AI_TEXT_MODEL || 'gemini-2.5-flash';
+      case 'code':
+        return getEnv().AI_TEXT_MODEL || 'gemini-2.0-flash-thinking';
+      case 'text':
+        return getEnv().AI_TEXT_MODEL || 'gemini-2.5-flash';
+      case 'embedding':
+        return getEnv().EMBED_MODEL || 'gemini-embedding-001';
+      default:
+        return getEnv().AI_TEXT_MODEL || 'gemini-2.5-flash';
+    }
+  }
+
+  /**
+   * Estimate token count (rough approximation)
+   */
+  private estimateTokens(text: string): number {
+    // Rough estimate: 1 token ≈ 4 characters for English
+    return Math.ceil(text.length / 4);
+  }
+
+  /**
+   * Track AI usage in monitoring_metrics table
+   */
+  private async trackAIUsage(
+    feature: string,
+    model: string,
+    tokens: number,
+  ): Promise<void> {
+    try {
+      const pricing =
+        MODEL_PRICING[model as keyof typeof MODEL_PRICING] ||
+        MODEL_PRICING['gemini-2.5-flash'];
+      const estimatedCost =
+        ((tokens / 1000) * (pricing.input + pricing.output)) / 2; // Average of input/output
+
+      await db.insert(monitoringMetrics).values({
+        metricType: 'ai_api_call',
+        metricValue: tokens,
+        metadata: {
+          feature,
+          model,
+          tokens,
+          estimatedCost,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      logger.error('Error tracking AI usage', {
+        error: PiiMaskingUtils.redactPII(String(error)),
+        feature,
+        model,
+        service: 'AIOrchestrator',
+      });
+    }
+  }
+
+  /**
+   * Check rate limits and return true if we can proceed
+   */
+  private canMakeRequest(): boolean {
+    const now = Date.now();
+
+    // Remove timestamps outside the current window
+    this.requestTimestamps = this.requestTimestamps.filter(
+      (ts) => now - ts < this.RATE_LIMIT_WINDOW_MS,
+    );
+
+    // Check if we're under concurrent and rate limits
+    return (
+      this.activeRequests < this.MAX_CONCURRENT_REQUESTS &&
+      this.requestTimestamps.length < this.MAX_REQUESTS_PER_WINDOW
+    );
+  }
+
+  /**
+   * Add request to queue with priority
+   */
+  private async queueRequest<T>(
+    feature: string,
+    model: string,
+    priority: 'critical' | 'normal' | 'background',
+    execute: () => Promise<T>,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const request: QueuedRequest = {
+        id: crypto.randomUUID(),
+        priority: this.PRIORITY_WEIGHTS[priority],
+        execute,
+        resolve: resolve as (value: unknown) => void,
+        reject,
+        retryCount: 0,
+        feature,
+        model,
+      };
+
+      this.requestQueue.push(request);
+      this.requestQueue.sort((a, b) => b.priority - a.priority); // Higher priority first
+
+      this.processQueue();
+    });
+  }
+
+  /**
+   * Process queued requests with rate limiting
+   */
+  private processQueue(): void {
+    if (this.isProcessingQueue || this.requestQueue.length === 0) {
+      return;
+    }
+
+    this.isProcessingQueue = true;
+
+    while (
+      this.requestQueue.length > 0 &&
+      this.activeRequests < this.MAX_CONCURRENT_REQUESTS
+    ) {
+      if (!this.canMakeRequest()) {
+        // Wait before checking again
+        setTimeout(() => {
+          this.isProcessingQueue = false;
+          this.processQueue();
+        }, TIMEOUTS.QUEUE_PROCESS_DELAY_MS);
+        return;
+      }
+
+      const request = this.requestQueue.shift();
+      if (!request) continue;
+
+      this.activeRequests++;
+      this.requestTimestamps.push(Date.now());
+
+      // Start execution WITHOUT awaiting (enables parallelism)
+      this.executeWithRetry(request)
+        .then((result) => request.resolve(result))
+        .catch((error) => request.reject(error))
+        .finally(() => {
+          this.activeRequests--;
+          this.processQueue(); // Re-enter scheduler after completion
+        });
+    }
+
+    this.isProcessingQueue = false;
+  }
+
+  /**
+   * Execute request with exponential backoff retry logic
+   */
+  private async executeWithRetry(request: QueuedRequest): Promise<unknown> {
+    const MAX_RETRIES = 3;
+    const BASE_DELAY = TIMEOUTS.RETRY_BASE_DELAY_MS;
+
+    try {
+      return await request.execute();
+    } catch (error) {
+      // Check if we should retry
+      const errMsg = error instanceof Error ? error.message : String(error);
+      const isRetryable =
+        errMsg.includes('429') || // Rate limit
+        errMsg.includes('503') || // Service unavailable
+        errMsg.includes('RESOURCE_EXHAUSTED');
+
+      if (isRetryable && request.retryCount < MAX_RETRIES) {
+        request.retryCount++;
+        const delay = BASE_DELAY * Math.pow(2, request.retryCount - 1);
+
+        logger.info('Retrying request', {
+          attempt: request.retryCount,
+          maxRetries: MAX_RETRIES,
+          delayMs: delay,
+          feature: request.feature,
+          service: 'AIOrchestrator',
+        });
+
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        return this.executeWithRetry(request);
+      }
+
+      // Log error with PII masking
+      logger.error('AI request failed', {
+        feature: request.feature,
+        model: request.model,
+        error: PiiMaskingUtils.redactPII(String(error)),
+        service: 'AIOrchestrator',
+      });
+
+      throw error;
+    }
+  }
+
+  // ============================================================================
+  // Public API Methods — text/vision/embedding via provider abstraction
+  // ============================================================================
+
+  /**
+   * Generate text using the configured AI provider.
+   * Set AI_PROVIDER=openai + AI_API_KEY + AI_BASE_URL to use any OpenAI-compatible endpoint.
+   */
+  async generateText(
+    prompt: string,
+    options: GenerateTextOptions = {},
+  ): Promise<string> {
+    const { feature = 'general', priority = 'normal', tenantId } = options;
+
+    // Model label for tracking — actual model is controlled by AI_TEXT_MODEL env var
+    const model =
+      options.model ??
+      FEATURE_MODEL_OVERRIDES[feature] ??
+      this.selectModel('text');
+    const estimatedTokens = this.estimateTokens(prompt);
+
+    const safePrompt = sanitizePrompt(prompt);
+
+    const execute = async () => {
+      const result = await getTextProvider(tenantId).generateText(safePrompt);
+
+      const totalTokens = estimatedTokens + this.estimateTokens(result);
+      await this.trackAIUsage(feature, model, totalTokens);
+
+      return result;
+    };
+
+    return this.queueRequest(feature, model, priority, execute);
+  }
+
+  /**
+   * Analyze image using the configured vision provider.
+   * Set AI_PROVIDER=openai + AI_API_KEY + AI_BASE_URL to use an OpenAI-compatible vision endpoint.
+   */
+  async analyzeImage(
+    base64Image: string,
+    prompt: string,
+    options: AnalyzeImageOptions = {},
+  ): Promise<string> {
+    const {
+      feature = 'vision_analysis',
+      priority = 'normal',
+      mimeType = 'image/jpeg',
+      tenantId,
+    } = options;
+
+    const model = this.selectModel('vision');
+    const estimatedTokens = this.estimateTokens(prompt) + 258; // Image tokens (approx)
+
+    const execute = async () => {
+      const result = await getTextProvider(tenantId).analyzeImage(
+        base64Image,
+        prompt,
+        toSupportedMimeType(mimeType),
+      );
+
+      const totalTokens = estimatedTokens + this.estimateTokens(result);
+      await this.trackAIUsage(feature, model, totalTokens);
+
+      return result;
+    };
+
+    return this.queueRequest(feature, model, priority, execute);
+  }
+
+  /**
+   * Execute code with reasoning
+   */
+  async executeCode(
+    prompt: string,
+    options: ExecuteCodeOptions = {},
+  ): Promise<CodeExecutionResult> {
+    const {
+      feature = 'code_execution',
+      priority = 'normal',
+      tenantId,
+    } = options;
+
+    const model = this.selectModel('code');
+    const estimatedTokens = this.estimateTokens(prompt);
+
+    const execute = async () => {
+      const enhancedPrompt = `${prompt}\n\nProvide your response in JSON format:
+{
+  "code": "the code to execute",
+  "result": the execution result,
+  "explanation": "brief explanation of the calculation"
+}`;
+
+      let responseText =
+        await getTextProvider(tenantId).generateText(enhancedPrompt);
+
+      // Parse JSON response (handle markdown code blocks)
+      if (responseText.includes('```json')) {
+        responseText = responseText.split('```json')[1].split('```')[0].trim();
+      } else if (responseText.includes('```')) {
+        responseText = responseText.split('```')[1].split('```')[0].trim();
+      }
+
+      let result: CodeExecutionResult;
+      try {
+        result = JSON.parse(responseText) as CodeExecutionResult;
+      } catch {
+        throw new Error('Failed to parse AI code execution response');
+      }
+
+      const totalTokens = estimatedTokens + this.estimateTokens(responseText);
+      await this.trackAIUsage(feature, model, totalTokens);
+
+      return result;
+    };
+
+    return this.queueRequest(feature, model, priority, execute);
+  }
+
+  /**
+   * Generate embeddings using the configured embedding provider.
+   * Set EMBED_PROVIDER=openai + EMBED_API_KEY + EMBED_BASE_URL + EMBED_MODEL for non-Gemini embeddings.
+   *
+   * @param tenantId — ADR-064: when supplied, the tenant's embed_provider config takes precedence.
+   */
+  async generateEmbedding(text: string, tenantId?: string): Promise<number[]> {
+    const feature = 'embeddings';
+    const model = this.selectModel('embedding');
+    const estimatedTokens = this.estimateTokens(text);
+
+    const execute = async () => {
+      const embedding =
+        await getEmbedProvider(tenantId).generateEmbedding(text);
+
+      await this.trackAIUsage(feature, model, estimatedTokens);
+
+      return embedding;
+    };
+
+    return this.queueRequest(feature, model, 'background', execute);
+  }
+
+  /**
+   * Get cost metrics for a time range
+   */
+  async getCostMetrics(timeRange?: {
+    start: Date;
+    end: Date;
+  }): Promise<MetricsReport> {
+    try {
+      const conditions = [sql`${monitoringMetrics.metricType} = 'ai_api_call'`];
+
+      if (timeRange) {
+        conditions.push(
+          gte(monitoringMetrics.timestamp, timeRange.start),
+          lte(monitoringMetrics.timestamp, timeRange.end),
+        );
+      }
+
+      const metrics = await db
+        .select()
+        .from(monitoringMetrics)
+        .where(and(...conditions));
+
+      const report: MetricsReport = {
+        totalCalls: metrics.length,
+        totalTokens: 0,
+        estimatedCost: 0,
+        callsByFeature: {},
+        callsByModel: {},
+      };
+
+      for (const metric of metrics) {
+        const metadata = metric.metadata as Record<string, unknown>;
+        const feature = String(metadata.feature ?? 'unknown');
+        const model = String(metadata.model ?? 'unknown');
+        const tokens = Number(metadata.tokens ?? 0);
+        const cost = Number(metadata.estimatedCost ?? 0);
+
+        report.totalTokens += tokens;
+        report.estimatedCost += cost;
+
+        // By feature
+        if (!report.callsByFeature[feature]) {
+          report.callsByFeature[feature] = { calls: 0, tokens: 0, cost: 0 };
+        }
+        report.callsByFeature[feature].calls++;
+        report.callsByFeature[feature].tokens += tokens;
+        report.callsByFeature[feature].cost += cost;
+
+        // By model
+        if (!report.callsByModel[model]) {
+          report.callsByModel[model] = { calls: 0, tokens: 0, cost: 0 };
+        }
+        report.callsByModel[model].calls++;
+        report.callsByModel[model].tokens += tokens;
+        report.callsByModel[model].cost += cost;
+      }
+
+      return report;
+    } catch (error) {
+      logger.error('Error getting cost metrics', {
+        error: PiiMaskingUtils.redactPII(String(error)),
+        service: 'AIOrchestrator',
+      });
+      return {
+        totalCalls: 0,
+        totalTokens: 0,
+        estimatedCost: 0,
+        callsByFeature: {},
+        callsByModel: {},
+      };
+    }
+  }
+
+  /**
+   * Get current queue status (for monitoring)
+   */
+  getQueueStatus() {
+    return {
+      queueLength: this.requestQueue.length,
+      activeRequests: this.activeRequests,
+      requestsInWindow: this.requestTimestamps.length,
+      maxRequestsPerWindow: this.MAX_REQUESTS_PER_WINDOW,
+      canMakeRequest: this.canMakeRequest(),
+    };
+  }
+
+  /**
+   * Analyze document for field extraction
+   */
+  async analyzeDocumentForFieldExtraction(
+    text: string,
+    documentType: string,
+    options: GenerateTextOptions = {},
+  ) {
+    const {
+      feature = 'document_field_extraction',
+      priority = 'normal',
+      tenantId,
+    } = options;
+    const model = this.selectModel('text');
+
+    const prompt = `You are an AI assistant specialized in extracting structured information from government publications, with an emphasis on public benefit programs and federal and state EITC and CTC
+      
+For the document type "${documentType}", extract relevant fields such as:
+- Eligibility requirements
+- Income limits
+- Asset limits
+- Application deadlines
+- Contact information
+- Effective dates
+- Program codes
+- Geographic restrictions
+
+Respond with JSON containing the extracted fields and their values.
+Use null for fields that cannot be determined.
+
+Format: {
+  "eligibilityRequirements": ["req1", "req2"],
+  "incomeLimits": {"1person": "amount", "2person": "amount"},
+  "assetLimits": "amount",
+  "applicationDeadline": "date or null",
+  "effectiveDate": "date or null",
+  "contactInfo": {"phone": "number", "website": "url"},
+  "programCodes": ["code1", "code2"],
+  "geographicScope": "federal|state|local|specific location",
+  "confidence": number
+}
+
+Document text: ${text}`;
+
+    const execute = async () => {
+      const result = await getTextProvider(tenantId).generateText(prompt);
+      const totalTokens =
+        this.estimateTokens(prompt) + this.estimateTokens(result);
+      await this.trackAIUsage(feature, model, totalTokens);
+
+      try {
+        return JSON.parse(result);
+      } catch {
+        return { error: 'Failed to parse extraction result', confidence: 0 };
+      }
+    };
+
+    return this.queueRequest(feature, model, priority, execute);
+  }
+
+  /**
+   * Generate document summary
+   */
+  async generateDocumentSummary(
+    text: string,
+    maxLength: number = 200,
+    options: GenerateTextOptions = {},
+  ): Promise<string> {
+    const {
+      feature = 'document_summarization',
+      priority = 'normal',
+      tenantId,
+    } = options;
+    const model = this.selectModel('text');
+
+    const prompt = `Summarize the following government benefits document in ${maxLength} words or less.
+Focus on:
+- Main purpose of the document
+- Key eligibility requirements
+- Important dates or deadlines
+- Primary benefit amounts or limits
+- Application process overview
+
+Make the summary clear and actionable for benefits administrators.
+
+Document text: ${text}`;
+
+    const execute = async () => {
+      const result = await getTextProvider(tenantId).generateText(prompt);
+      const totalTokens =
+        this.estimateTokens(prompt) + this.estimateTokens(result);
+      await this.trackAIUsage(feature, model, totalTokens);
+
+      return result || 'Summary generation failed';
+    };
+
+    return this.queueRequest(feature, model, priority, execute);
+  }
+
+  /**
+   * Detect document changes
+   */
+  async detectDocumentChanges(
+    oldText: string,
+    newText: string,
+    options: GenerateTextOptions = {},
+  ) {
+    const {
+      feature = 'document_change_detection',
+      priority = 'background',
+      tenantId,
+    } = options;
+    const model = this.selectModel('text');
+
+    const prompt = `You are comparing two versions of a government benefits document to identify changes.
+
+Analyze the differences and categorize them as:
+- POLICY_CHANGE: Changes to eligibility, benefits amounts, or requirements
+- PROCEDURAL_CHANGE: Changes to application or administrative processes
+- DATE_CHANGE: Updates to effective dates or deadlines  
+- CONTACT_CHANGE: Updates to contact information
+- FORMATTING_CHANGE: Minor formatting or structural changes
+- OTHER: Any other type of change
+
+Respond with JSON:
+{
+  "hasChanges": boolean,
+  "changesSummary": "brief description of main changes",
+  "changes": [
+    {
+      "type": "POLICY_CHANGE|PROCEDURAL_CHANGE|etc",
+      "description": "specific change description",
+      "severity": "HIGH|MEDIUM|LOW",
+      "oldValue": "previous value if applicable",
+      "newValue": "new value if applicable"
+    }
+  ],
+  "confidence": number
+}
+
+Old version: ${oldText}
+
+New version: ${newText}`;
+
+    const execute = async () => {
+      const result = await getTextProvider(tenantId).generateText(prompt);
+      const totalTokens =
+        this.estimateTokens(prompt) + this.estimateTokens(result);
+      await this.trackAIUsage(feature, model, totalTokens);
+
+      try {
+        return JSON.parse(result);
+      } catch {
+        return {
+          hasChanges: false,
+          changesSummary: 'Failed to detect changes',
+          changes: [],
+          confidence: 0,
+        };
+      }
+    };
+
+    return this.queueRequest(feature, model, priority, execute);
+  }
+
+  /**
+   * Conversational ABox Builder
+   *
+   * Extracts typed ABox facts (household size, income, citizenship, assets)
+   * from a conversation history using the configured text provider. Facts with
+   * confidence > 0.8 are asserted into the hybrid gateway's Z3-backed fact store.
+   * The full extraction payload is persisted to cases.abox_extractions for audit
+   * traceability.
+   *
+   * @param conversationHistory - Ordered list of chat turns (user + assistant)
+   * @param caseContext - Optional case context for gateway assertion and DB persistence
+   * @returns Typed ABoxFact[] with optional assertionId when Z3-asserted
+   */
+  async extractABoxFacts(
+    conversationHistory: ChatMessage[],
+    caseContext?: { caseId: number; jurisdictionCode: string; program: string },
+  ): Promise<ABoxFact[]> {
+    const feature = 'abox_fact_extraction';
+    const model = this.selectModel('text');
+
+    const transcript = conversationHistory
+      .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
+      .join('\n');
+
+    const prompt = `You are a fact-extraction engine for a government benefits eligibility system.
+
+Review the conversation below and extract structured eligibility facts. Focus on:
+- HOUSEHOLD_SIZE (integer count of household members)
+- GROSS_MONTHLY_INCOME_CENTS (integer, dollars converted to cents)
+- NET_MONTHLY_INCOME_CENTS (integer, dollars converted to cents)
+- CITIZENSHIP_STATUS (string: "US_CITIZEN", "QUALIFIED_ALIEN", "NON_CITIZEN")
+- COUNTABLE_RESOURCES_CENTS (integer, total asset value in cents)
+- HAS_ELDERLY_MEMBER (boolean as string: "true" or "false")
+- HAS_DISABLED_MEMBER (boolean as string: "true" or "false")
+- DEPENDENT_CHILDREN_COUNT (integer)
+- STATE_OF_RESIDENCE (2-letter state code)
+- PROGRAM_REQUESTED (e.g. "SNAP", "TANF", "MEDICAID")
+
+Return ONLY a valid JSON array. Each element must have:
+- "predicate": string (one of the fact names above)
+- "value": string (the extracted value as a string)
+- "confidence": number between 0 and 1
+- "sourceMessage": string (brief quote or paraphrase from the conversation that supports this fact)
+
+If a fact cannot be determined with confidence, omit it. Return an empty array [] if no facts can be extracted.
+
+Conversation:
+${transcript}`;
+
+    const safePrompt = sanitizePrompt(prompt);
+
+    const execute = async (): Promise<ABoxFact[]> => {
+      const raw = await getTextProvider().generateText(safePrompt);
+      const totalTokens =
+        this.estimateTokens(safePrompt) + this.estimateTokens(raw);
+      await this.trackAIUsage(feature, model, totalTokens);
+
+      let facts: ABoxFact[];
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        const validation = RawABoxFactArraySchema.safeParse(parsed);
+        if (validation.success) {
+          facts = validation.data
+            .filter((f) =>
+              (VALID_PREDICATES as readonly string[]).includes(f.predicate),
+            )
+            .filter((f) => isValidPredicateValue(f.predicate, f.value))
+            .map((f) => ({
+              predicate: f.predicate,
+              value: sanitizePrompt(f.value),
+              confidence: f.confidence,
+              sourceMessage: f.sourceMessage
+                ? sanitizePrompt(f.sourceMessage)
+                : f.sourceMessage,
+            }));
+        } else {
+          logger.warn(
+            '[AIOrchestrator.extractABoxFacts] Zod validation rejected provider output',
+            {
+              issues: validation.error.issues,
+              service: 'AIOrchestrator',
+            },
+          );
+          facts = [];
+        }
+      } catch {
+        logger.warn(
+          '[AIOrchestrator.extractABoxFacts] Provider returned non-JSON; defaulting to empty',
+          {
+            service: 'AIOrchestrator',
+          },
+        );
+        facts = [];
+      }
+
+      if (caseContext) {
+        if (facts.length > 0) {
+          for (const fact of facts) {
+            if (fact.confidence > 0.8) {
+              try {
+                const { assertionId } =
+                  await eligibilityEngineFacade.assertFact({
+                    caseId: caseContext.caseId,
+                    jurisdictionCode: caseContext.jurisdictionCode,
+                    programCode: caseContext.program,
+                    predicateName: fact.predicate,
+                    predicateValue: fact.value,
+                    assertionType: 'conversational_extraction',
+                    triggeredBy: 'aiOrchestrator.extractABoxFacts',
+                  });
+                fact.assertionId = assertionId;
+              } catch (assertErr) {
+                logger.warn(
+                  '[AIOrchestrator.extractABoxFacts] assertFact rejected — skipping',
+                  {
+                    predicate: fact.predicate,
+                    confidence: fact.confidence,
+                    error:
+                      assertErr instanceof Error
+                        ? assertErr.message
+                        : String(assertErr),
+                    service: 'AIOrchestrator',
+                  },
+                );
+              }
+            }
+          }
+        }
+
+        try {
+          const serializedFacts: Record<string, unknown>[] = facts.map((f) => ({
+            predicate: f.predicate,
+            value: f.value,
+            confidence: f.confidence,
+            ...(f.sourceMessage !== undefined
+              ? { sourceMessage: f.sourceMessage }
+              : {}),
+            ...(f.assertionId !== undefined
+              ? { assertionId: f.assertionId }
+              : {}),
+          }));
+          await db
+            .update(cases)
+            .set({ aboxExtractions: serializedFacts, updatedAt: new Date() })
+            .where(eq(cases.id, caseContext.caseId));
+        } catch (dbErr) {
+          logger.warn(
+            '[AIOrchestrator.extractABoxFacts] Failed to persist abox_extractions',
+            {
+              caseId: caseContext.caseId,
+              factCount: facts.length,
+              error: dbErr instanceof Error ? dbErr.message : String(dbErr),
+              service: 'AIOrchestrator',
+            },
+          );
+        }
+      }
+
+      logger.info('[AIOrchestrator.extractABoxFacts] Extraction complete', {
+        factCount: facts.length,
+        assertedCount: facts.filter((f) => f.assertionId !== undefined).length,
+        caseId: caseContext?.caseId,
+        service: 'AIOrchestrator',
+      });
+
+      return facts;
+    };
+
+    return this.queueRequest(feature, model, 'normal', execute);
+  }
+}
+
+// ============================================================================
+// Export singleton instance
+// ============================================================================
+
+export const aiOrchestrator = AIOrchestrator.getInstance();

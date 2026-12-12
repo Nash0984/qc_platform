@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "patient-feather-39221917",
+    "branchId": "br-fragrant-fog-b7sazagf",
+    "database": "qcplatform"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/patient-feather-39221917/qcplatform-2400.json",
+  "rawCaptureSha256": "f0b692c4228cd9099eb847a52c79f56a417570079c7ee62a9b62d21396148201",
+  "sourceObjectCount": 2493,
+  "offset": 2400,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "scim_group_members.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "scim_groups.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "screening_measurements.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "second_look_assignments.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "second_look_dispositions.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "second_look_evidence.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "second_look_predictions.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "second_look_runs.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "second_look_settings.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "second_look_worklist.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "security_notice_recipients.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "security_notices.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "sessions.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "sign_in_profiles.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "totp_secrets.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "training_assignments.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "training_badge_awards.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "training_badges.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "training_certificates.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "training_completions.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "training_lessons.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "training_modules.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "transmittals.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "user_roles.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "users.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "verification_sources.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "wage_batches.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "wage_records.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "audit_no_truncate",
+      "signature": "41537",
+      "definition": "CREATE TRIGGER audit_no_truncate BEFORE TRUNCATE ON audit_log FOR EACH STATEMENT EXECUTE FUNCTION audit_log_immutable()",
+      "definitionSha256": "1a0af3076bc20efe820f76e968da2b417d57c8c2bd5678bd26e83cdca18b662e",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "audit_no_update",
+      "signature": "41191",
+      "definition": "CREATE TRIGGER audit_no_update BEFORE DELETE OR UPDATE ON audit_log FOR EACH ROW EXECUTE FUNCTION audit_log_immutable()",
+      "definitionSha256": "f474bfdac10d574ddffbe5832e9f6cc609c0a4b6757b67512e408ee2df820dd5",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "case_chat_facts_guard_trg",
+      "signature": "43666",
+      "definition": "CREATE TRIGGER case_chat_facts_guard_trg BEFORE DELETE OR UPDATE ON case_chat_facts FOR EACH ROW EXECUTE FUNCTION case_chat_facts_guard()",
+      "definitionSha256": "d11ff2e73cbb3958c387dc23e3aa214dd10df849899370f9adc7b39e02baa2ee",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "case_document_guard_trg",
+      "signature": "42806",
+      "definition": "CREATE TRIGGER case_document_guard_trg BEFORE DELETE OR UPDATE ON case_documents FOR EACH ROW EXECUTE FUNCTION case_document_guard()",
+      "definitionSha256": "17dfe1f233ae540f4ee9e0a65e4fb1c4d1a4f2228947af7802e533d564379fca",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "case_document_version_guard_trg",
+      "signature": "42802",
+      "definition": "CREATE TRIGGER case_document_version_guard_trg BEFORE DELETE OR UPDATE ON case_document_versions FOR EACH ROW EXECUTE FUNCTION case_document_version_guard()",
+      "definitionSha256": "fcfe0e3b93c7d973389276d7901aa15e8d580c935db20f3d3d18fa393ffa47a6",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "case_events_no_change",
+      "signature": "42513",
+      "definition": "CREATE TRIGGER case_events_no_change BEFORE DELETE OR UPDATE ON case_events FOR EACH ROW EXECUTE FUNCTION case_events_immutable()",
+      "definitionSha256": "779bf9a887b6449051d2606398a35b4da90deabcddc1e4cd669c6ed69da56021",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "case_results_no_change",
+      "signature": "41570",
+      "definition": "CREATE TRIGGER case_results_no_change BEFORE DELETE OR UPDATE ON case_results FOR EACH ROW EXECUTE FUNCTION case_results_immutable()",
+      "definitionSha256": "2786cc7f17c00e182aba9892dcc052b26e89c6329b4a4006af7f79e1d0658cb7",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "case_results_no_truncate",
+      "signature": "41571",
+      "definition": "CREATE TRIGGER case_results_no_truncate BEFORE TRUNCATE ON case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable()",
+      "definitionSha256": "d475e06005d521bb63659aedc0475da165592f1d5099f57d9c674ced0914668c",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "cases_protect_findings",
+      "signature": "41573",
+      "definition": "CREATE TRIGGER cases_protect_findings BEFORE UPDATE ON cases FOR EACH ROW EXECUTE FUNCTION cases_protect_findings()",
+      "definitionSha256": "6eada40277349eafbb82f60b7994dcc0b206c07c284c2cd5190832f131b37ab1",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "cases_qa_guard_trg",
+      "signature": "43776",
+      "definition": "CREATE TRIGGER cases_qa_guard_trg BEFORE INSERT OR UPDATE ON cases FOR EACH ROW EXECUTE FUNCTION cases_qa_guard()",
+      "definitionSha256": "41bba98d7eec9daf4f57dbdb1d20c787f4afb95a5d46433fdc311ae78c2af886",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "cases_stage_entered_trg",
+      "signature": "41640",
+      "definition": "CREATE TRIGGER cases_stage_entered_trg BEFORE UPDATE ON cases FOR EACH ROW EXECUTE FUNCTION cases_stage_entered()",
+      "definitionSha256": "4c978e6385fb3401cf3e45a0aac8259daf4ac4a5aa48a148afcd64d7f35cde2a",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "consent_events_no_change",
+      "signature": "41611",
+      "definition": "CREATE TRIGGER consent_events_no_change BEFORE DELETE OR UPDATE ON consent_events FOR EACH ROW EXECUTE FUNCTION consent_events_immutable()",
+      "definitionSha256": "a4784aabce54e83a999dbeaa6d1c11930e182ab2fece301ca704fc62228ace76",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "deployment_marker_append_only",
+      "signature": "42479",
+      "definition": "CREATE TRIGGER deployment_marker_append_only BEFORE DELETE OR UPDATE ON deployment_marker FOR EACH ROW EXECUTE FUNCTION ops_append_only()",
+      "definitionSha256": "57b13b1d8ccf6c0f48c8aea7b7567d71c105a35800b95856179f5a23cbbe7e6e",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "document_disposal_guard_trg",
+      "signature": "42808",
+      "definition": "CREATE TRIGGER document_disposal_guard_trg BEFORE DELETE OR UPDATE ON document_disposals FOR EACH ROW EXECUTE FUNCTION document_disposal_guard()",
+      "definitionSha256": "36ad8d63dafb28acb410c01f26bd19f37c839595fbd432f467589aa0fed9af37",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "document_verifications_immutable_trg",
+      "signature": "42804",
+      "definition": "CREATE TRIGGER document_verifications_immutable_trg BEFORE DELETE OR UPDATE ON document_verifications FOR EACH ROW EXECUTE FUNCTION document_verification_immutable()",
+      "definitionSha256": "2e913af82dda8d3a5f2f061ad87b48fa7b014ba19baffb1fa50adc76b3bc03e9",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "household_members_append_only",
+      "signature": "42957",
+      "definition": "CREATE TRIGGER household_members_append_only BEFORE DELETE OR UPDATE ON household_members FOR EACH ROW EXECUTE FUNCTION ops_append_only()",
+      "definitionSha256": "2d52d2f69165476ce30ffdb6a87eee0e8664ab56d566a53d384b4883f4697963",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "iee_cases_no_change",
+      "signature": "43403",
+      "definition": "CREATE TRIGGER iee_cases_no_change BEFORE DELETE OR UPDATE ON iee_cases FOR EACH ROW EXECUTE FUNCTION iee_immutable()",
+      "definitionSha256": "1038085e1fa6c64840a0fb8e9b84b33b91debe8d5bf0a6c35fd98f9d8b170c76",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "iee_cases_no_truncate",
+      "signature": "43404",
+      "definition": "CREATE TRIGGER iee_cases_no_truncate BEFORE TRUNCATE ON iee_cases FOR EACH STATEMENT EXECUTE FUNCTION iee_immutable()",
+      "definitionSha256": "9cce7d47536474f83842e4eb5db9b73549c9e20b8d4042ad022b218145650e76",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "iee_extracts_no_change",
+      "signature": "43399",
+      "definition": "CREATE TRIGGER iee_extracts_no_change BEFORE DELETE OR UPDATE ON iee_extracts FOR EACH ROW EXECUTE FUNCTION iee_immutable()",
+      "definitionSha256": "abd04f5f62af55b3f0ccb040a35d22c7a5f4d5f6f233c741c9ffd58daee2724b",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "iee_extracts_no_truncate",
+      "signature": "43400",
+      "definition": "CREATE TRIGGER iee_extracts_no_truncate BEFORE TRUNCATE ON iee_extracts FOR EACH STATEMENT EXECUTE FUNCTION iee_immutable()",
+      "definitionSha256": "de7560c5f89d0ff6943a3eb1ad0d85025c4190f03f585025868c35f79149cf65",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "public",
+      "object_name": "iee_mappings_no_edit",
+      "signature": "43447",
+      "definition": "CREATE TRIGGER iee_mappings_no_edit BEFORE DELETE OR UPDATE ON iee_mappings FOR EACH ROW EXECUTE FUNCTION iee_mappings_guard()",
+      "definitionSha256": "7d5db702586c8a4c0ca31dd27b2b0658eaf2d7002f46ff9f4d4288d2a9f06ede",
+      "observedAt": "2026-11-12T22:47:57.260Z",
+      "transactionSnapshot": "47109:47109:"
+    }
+  ]
+}

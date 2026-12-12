@@ -1,0 +1,155 @@
+/**
+ * seedProgramDisplayConfig — Populate benefit_programs display-configuration columns
+ *
+ * Sets display_category, est_benefit_label, governing_citation, cta_href,
+ * display_order, and is_landing_visible for every seeded benefit program.
+ * Also corrects confusing internal names (e.g. "Tax Filing Path" jargon)
+ * that surfaced in Task #8856.
+ *
+ * Configurability tiers:
+ *   - platform_admin: can update any row via PATCH /api/benefit-programs/:code/display-config
+ *   - jurisdiction_admin: can update programs in their own jurisdiction
+ *   - State overrides: state_benefit_programs.special_rules JSONB carries per-state
+ *     display overrides that the API merges at query time (state wins over federal)
+ *
+ * All upserts are idempotent — safe to re-run regardless of seed ordering.
+ * Uses INSERT … ON CONFLICT (code) DO UPDATE so the seed is safe when run
+ * before seedMissingBenefitPrograms (fresh DB) or after (existing rows).
+ * Task #8856, Task #9191, Task #9215.
+ *
+ * The display configuration matrix (DISPLAY_CONFIGS) lives in the DB-free
+ * companion module programDisplayConfigs.ts so unit tests can import it
+ * without pulling in a database connection.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+import { DISPLAY_CONFIGS } from './programDisplayConfigs';
+
+export type { DisplayConfig } from './programDisplayConfigs';
+export { DISPLAY_CONFIGS } from './programDisplayConfigs';
+
+const logger = createLogger('seedProgramDisplayConfig');
+
+/**
+ * Derives the jurisdiction enum value for a program code from its prefix.
+ *
+ * Used by the upsert INSERT path so that new rows satisfy the
+ * chk_program_jurisdiction_prefix check constraint.  PostgreSQL evaluates
+ * CHECK constraints before the ON CONFLICT unique-key resolution, so inserting
+ * a row without the correct jurisdiction would fail even when the row already
+ * exists in the DB.  The ON CONFLICT DO UPDATE branch never touches jurisdiction,
+ * so existing rows keep their current value.
+ *
+ * cfg.jurisdiction overrides this function for codes whose naming convention
+ * does not follow the standard prefix pattern (e.g. SNAP-CA, LIHEAP_MD).
+ */
+function deriveJurisdictionFromCode(code: string): string {
+  const prefixMap: Record<string, string> = {
+    MD_: 'md',
+    PHL_: 'phl',
+    CA_: 'ca',
+    DC_: 'dc',
+    VA_: 'va',
+    IN_: 'in',
+    MI_: 'mi',
+    NM_: 'nm',
+    PA_: 'pa',
+    OH_: 'oh',
+    IL_: 'il',
+    TX_: 'tx',
+    FL_: 'fl',
+    DE_: 'de',
+    NJ_: 'nj',
+    NY_: 'ny',
+    NYC_: 'nyc',
+    UT_: 'ut',
+    CHI_: 'chi',
+    COOK_: 'cook',
+  };
+  for (const [prefix, jurisdiction] of Object.entries(prefixMap)) {
+    if (code.startsWith(prefix)) return jurisdiction;
+  }
+  return 'us';
+}
+export async function seedProgramDisplayConfig(): Promise<void> {
+  let upserted = 0;
+  let renamed = 0;
+
+  for (const cfg of DISPLAY_CONFIGS) {
+    const isLandingVisible = cfg.isLandingVisible !== false;
+
+    // jurisdiction is included in the INSERT so that fresh-DB upserts satisfy
+    // chk_program_jurisdiction_prefix before ON CONFLICT resolves the unique key.
+    // DO UPDATE intentionally omits jurisdiction — existing rows keep their value.
+    // cfg.jurisdiction overrides the prefix-derived value for codes whose naming
+    // convention does not follow the standard prefix pattern (e.g. SNAP-CA, LIHEAP_MD).
+    const jurisdiction =
+      cfg.jurisdiction ?? deriveJurisdictionFromCode(cfg.code);
+
+    if (cfg.name) {
+      // Fix confusing name AND set display config.
+      // INSERT … ON CONFLICT lets this run before or after seedMissingBenefitPrograms
+      // without a silent no-op when the row is absent.
+      await db.execute(sql`
+        INSERT INTO benefit_programs (code, name, jurisdiction, display_category, est_benefit_label, governing_citation, cta_href, display_order, is_landing_visible, updated_at)
+        VALUES (
+          ${cfg.code},
+          ${cfg.name},
+          ${jurisdiction}::jurisdiction,
+          ${cfg.displayCategory},
+          ${cfg.estBenefitLabel ?? null},
+          ${cfg.governingCitation ?? null},
+          ${cfg.ctaHref},
+          ${cfg.displayOrder ?? 0},
+          ${isLandingVisible},
+          NOW()
+        )
+        ON CONFLICT (code) DO UPDATE SET
+          name               = EXCLUDED.name,
+          display_category   = EXCLUDED.display_category,
+          est_benefit_label  = EXCLUDED.est_benefit_label,
+          governing_citation = EXCLUDED.governing_citation,
+          cta_href           = EXCLUDED.cta_href,
+          display_order      = EXCLUDED.display_order,
+          is_landing_visible = EXCLUDED.is_landing_visible,
+          updated_at         = NOW()
+      `);
+      renamed++;
+    } else {
+      // Display config only — preserve the existing name from the base seed.
+      // Uses cfg.code as the INSERT fallback name (NOT NULL) for fresh-DB safety;
+      // the ON CONFLICT branch (the normal case) never touches the name column.
+      await db.execute(sql`
+        INSERT INTO benefit_programs (code, name, jurisdiction, display_category, est_benefit_label, governing_citation, cta_href, display_order, is_landing_visible, updated_at)
+        VALUES (
+          ${cfg.code},
+          ${cfg.code},
+          ${jurisdiction}::jurisdiction,
+          ${cfg.displayCategory},
+          ${cfg.estBenefitLabel ?? null},
+          ${cfg.governingCitation ?? null},
+          ${cfg.ctaHref},
+          ${cfg.displayOrder ?? 0},
+          ${isLandingVisible},
+          NOW()
+        )
+        ON CONFLICT (code) DO UPDATE SET
+          display_category   = EXCLUDED.display_category,
+          est_benefit_label  = EXCLUDED.est_benefit_label,
+          governing_citation = EXCLUDED.governing_citation,
+          cta_href           = EXCLUDED.cta_href,
+          display_order      = EXCLUDED.display_order,
+          is_landing_visible = EXCLUDED.is_landing_visible,
+          updated_at         = NOW()
+      `);
+    }
+    upserted++;
+  }
+
+  logger.info(
+    `[seedProgramDisplayConfig] ${upserted} programs upserted with display config` +
+      ` (${renamed} names corrected). Task #8856, Task #9215.`,
+  );
+}

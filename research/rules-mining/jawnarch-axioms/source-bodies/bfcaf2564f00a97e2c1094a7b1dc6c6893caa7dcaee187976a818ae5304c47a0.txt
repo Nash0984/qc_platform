@@ -1,0 +1,350 @@
+/**
+ * VITA Certification Gate Service — GAP-VITA-002
+ *
+ * IRS Publication 1084: VITA volunteers must hold an active IRS Link & Learn
+ * Taxes certification at the required tier before preparing or quality-reviewing
+ * any return. The tier must match or exceed the complexity of the return.
+ *
+ * Tier hierarchy (ascending):
+ *   basic (1) < advanced (2) < military (3) = international (3)
+ *
+ * Legal basis:
+ *   IRS Pub 1084 §4.1  — Certification requirements for all VITA preparers
+ *   IRS Pub 5101 §3    — Quality Reviewer must hold Advanced cert or higher
+ *   IRC § 6695(b)      — Preparer penalties for uncertified submissions
+ *
+ * Architecture: pure service — no Express coupling. Call from route handlers.
+ * Fail-closed on DB errors (returns blocked, not allowed).
+ */
+
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+import { castTo } from './../../api/utils/castTo.ts';
+
+const logger = createLogger('vitaCertGate');
+
+/**
+ * VitaCertTier — IRS Link & Learn certification tier identifiers
+ *
+ * Tier hierarchy (ascending numeric level):
+ *   basic (1) < advanced (2) < military (3) = international (3)
+ *   < hsa (4) = puerto_rico (4) = foreign_student (4)
+ *
+ * The level-4 specialist tiers each have advanced as a prerequisite
+ * per IRS Pub 1084 §4.3 — a preparer cannot hold hsa/puerto_rico/
+ * foreign_student cert without first passing advanced.
+ *
+ * Legal basis:
+ *   IRS Pub 1084 §4.1-4.5   — core tier requirements
+ *   IRS Pub 969              — HSA/MSA (TAX_VITA_003)
+ *   IRS Pub 570              — Puerto Rico (TAX_VITA_004)
+ *   IRS Pub 519              — Nonresident/foreign student (TAX_VITA_005)
+ */
+export type VitaCertTier =
+  | 'basic'
+  | 'advanced'
+  | 'military'
+  | 'international'
+  | 'hsa'
+  | 'puerto_rico'
+  | 'foreign_student';
+
+const TIER_LEVEL: Record<VitaCertTier, number> = {
+  basic: 1,
+  advanced: 2,
+  military: 3,
+  international: 3,
+  hsa: 4,
+  puerto_rico: 4,
+  foreign_student: 4,
+};
+
+export interface CertCheckResult {
+  allowed: boolean;
+  reason: string;
+  certTier?: string;
+  expiresAt?: Date;
+  daysUntilExpiry?: number;
+}
+
+interface CertRow {
+  certification_type: string;
+  expiration_date: Date | null;
+  is_certified: boolean;
+}
+
+/**
+ * Verify that a user holds an active IRS Link & Learn certification at or
+ * above the required tier for the operation they are attempting.
+ *
+ * Fail-closed: any DB error returns { allowed: false }.
+ */
+export async function checkPreparerCert(
+  userId: string,
+  siteId: string | null,
+  tenantId: string | null,
+  minTier: VitaCertTier,
+): Promise<CertCheckResult> {
+  try {
+    const result = await db.execute(sql`
+      SELECT certification_type, expiration_date, is_certified
+      FROM vita_preparer_certifications
+      WHERE user_id = ${userId}
+        AND (${siteId}::text IS NULL OR site_id = ${siteId})
+        AND (${tenantId}::text IS NULL OR tenant_id = ${tenantId})
+        AND is_certified = true
+        AND (expiration_date IS NULL OR expiration_date > NOW())
+      ORDER BY
+        CASE certification_type
+          WHEN 'hsa'             THEN 4
+          WHEN 'puerto_rico'     THEN 4
+          WHEN 'foreign_student' THEN 4
+          WHEN 'military'        THEN 3
+          WHEN 'international'   THEN 3
+          WHEN 'advanced'        THEN 2
+          WHEN 'basic'           THEN 1
+          ELSE 0
+        END DESC
+      LIMIT 1
+    `);
+
+    const rows = castTo<{ rows: CertRow[] }>(result).rows;
+
+    if (!rows || rows.length === 0) {
+      logger.warn('[VitaCertGate] No active certification found', {
+        userId,
+        minTier,
+      });
+      return {
+        allowed: false,
+        reason:
+          `IRS Link & Learn certification required (minimum: ${minTier}). ` +
+          'Complete certification at linklearntaxes.org before preparing returns.',
+      };
+    }
+
+    const cert = rows[0];
+    const certTier = cert.certification_type as VitaCertTier;
+    const certLevel = TIER_LEVEL[certTier] ?? 0;
+    const requiredLevel = TIER_LEVEL[minTier];
+
+    if (certLevel < requiredLevel) {
+      logger.warn('[VitaCertGate] Cert tier insufficient', {
+        userId,
+        certTier,
+        minTier,
+        certLevel,
+        requiredLevel,
+      });
+      return {
+        allowed: false,
+        certTier,
+        reason:
+          `This operation requires ${minTier} certification or higher. ` +
+          `Your current certification is ${certTier}. ` +
+          'Complete the required Link & Learn Taxes course to unlock this action.',
+      };
+    }
+
+    const expiresAt = cert.expiration_date
+      ? new Date(cert.expiration_date)
+      : undefined;
+    const daysUntilExpiry = expiresAt
+      ? Math.floor((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+      : undefined;
+
+    return {
+      allowed: true,
+      reason: 'Certification verified',
+      certTier,
+      expiresAt,
+      daysUntilExpiry,
+    };
+  } catch (err) {
+    logger.error('[VitaCertGate] DB error during cert check — failing closed', {
+      userId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return {
+      allowed: false,
+      reason:
+        'Unable to verify IRS Link & Learn certification. Please try again or contact support.',
+    };
+  }
+}
+
+/**
+ * Fetch all preparers at a site whose certifications expire within the next
+ * `withinDays` days (default 30), sorted by days remaining ascending.
+ *
+ * Called by GET /api/vita/cert-expiry-report (program_admin / platform_admin only).
+ */
+export async function getCertExpiryReport(
+  tenantId: string | null,
+  siteId?: string,
+  withinDays = 30,
+): Promise<
+  Array<{
+    userId: string;
+    certTier: string;
+    expiresAt: Date;
+    daysRemaining: number;
+    siteId: string | null;
+  }>
+> {
+  try {
+    const cutoff = new Date(Date.now() + withinDays * 24 * 60 * 60 * 1000);
+    const result = await db.execute(sql`
+      SELECT
+        user_id,
+        certification_type,
+        expiration_date,
+        site_id,
+        GREATEST(0, EXTRACT(DAY FROM (expiration_date - NOW()))::integer) AS days_remaining
+      FROM vita_preparer_certifications
+      WHERE is_certified = true
+        AND expiration_date IS NOT NULL
+        AND expiration_date <= ${cutoff.toISOString()}
+        AND expiration_date > NOW()
+        AND (${tenantId}::text IS NULL OR tenant_id = ${tenantId})
+        AND (${siteId ?? null}::text IS NULL OR site_id = ${siteId ?? null})
+      ORDER BY expiration_date ASC
+      LIMIT 200
+    `);
+
+    const rows = castTo<{
+      rows: Array<{
+        user_id: string;
+        certification_type: string;
+        expiration_date: string;
+        site_id: string | null;
+        days_remaining: number;
+      }>;
+    }>(result).rows;
+
+    return rows.map((r) => ({
+      userId: r.user_id,
+      certTier: r.certification_type,
+      expiresAt: new Date(r.expiration_date),
+      daysRemaining: r.days_remaining ?? 0,
+      siteId: r.site_id,
+    }));
+  } catch (err) {
+    logger.error('[VitaCertGate] getCertExpiryReport failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return [];
+  }
+}
+
+/**
+ * Fetch the highest active certification for a single user (for dashboard badge).
+ * Returns null if no active cert exists.
+ */
+export async function getPreparerCertStatus(
+  userId: string,
+  tenantId: string | null,
+): Promise<{
+  certTier: string;
+  expiresAt: Date | null;
+  daysUntilExpiry: number | null;
+  isExpiringSoon: boolean;
+} | null> {
+  try {
+    const result = await db.execute(sql`
+      SELECT certification_type, expiration_date
+      FROM vita_preparer_certifications
+      WHERE user_id = ${userId}
+        AND (${tenantId}::text IS NULL OR tenant_id = ${tenantId})
+        AND is_certified = true
+        AND (expiration_date IS NULL OR expiration_date > NOW())
+      ORDER BY
+        CASE certification_type
+          WHEN 'hsa'             THEN 4
+          WHEN 'puerto_rico'     THEN 4
+          WHEN 'foreign_student' THEN 4
+          WHEN 'military'        THEN 3
+          WHEN 'international'   THEN 3
+          WHEN 'advanced'        THEN 2
+          WHEN 'basic'           THEN 1
+          ELSE 0
+        END DESC,
+        expiration_date DESC NULLS LAST
+      LIMIT 1
+    `);
+
+    const rows = castTo<{
+      rows: Array<{
+        certification_type: string;
+        expiration_date: string | null;
+      }>;
+    }>(result).rows;
+
+    if (!rows || rows.length === 0) return null;
+
+    const row = rows[0];
+    const expiresAt = row.expiration_date
+      ? new Date(row.expiration_date)
+      : null;
+    const daysUntilExpiry = expiresAt
+      ? Math.floor((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+      : null;
+
+    return {
+      certTier: row.certification_type,
+      expiresAt,
+      daysUntilExpiry,
+      isExpiringSoon: daysUntilExpiry !== null && daysUntilExpiry <= 7,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Express middleware factory — blocks the request with 403 if the caller does
+ * not hold an active IRS Link & Learn certification at the required tier.
+ *
+ * Usage:
+ *   router.post('/intake', requireVitaCert('basic'), asyncHandler(handler));
+ *   router.post('/qr-assign', requireVitaCert('advanced'), asyncHandler(handler));
+ */
+export function requireVitaCert(minTier: VitaCertTier) {
+  return async (
+    req: import('express').Request,
+    res: import('express').Response,
+    next: import('express').NextFunction,
+  ) => {
+    const user = req.user;
+    if (!user) {
+      res
+        .status(401)
+        .json({ success: false, error: 'Authentication required' });
+      return;
+    }
+
+    const siteId =
+      (req.body?.siteId as string | undefined) ??
+      (req.query.siteId as string | undefined) ??
+      null;
+    const check = await checkPreparerCert(
+      user.id,
+      siteId,
+      user.tenantId ?? null,
+      minTier,
+    );
+
+    if (!check.allowed) {
+      res.status(403).json({
+        success: false,
+        error: 'IRS_CERT_REQUIRED',
+        message: check.reason,
+        requiredTier: minTier,
+      });
+      return;
+    }
+
+    next();
+  };
+}

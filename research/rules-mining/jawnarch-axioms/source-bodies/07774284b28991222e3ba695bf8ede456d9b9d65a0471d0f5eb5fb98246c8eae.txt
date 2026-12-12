@@ -1,0 +1,153 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import {
+  getFederalBills,
+  getMarylandBills,
+  getStateLegislativeBills,
+} from '../infrastructure/publicContent.service';
+import { getStateLegislatureScraper } from '../../engine/policy/dataScrapers/stateLegislatureScraper.service';
+import {
+  getLegislatureConfig,
+  getSupportedLegislatureStates,
+} from '../../engine/policy/dataScrapers/stateLegislatureRegistry';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const logger = createLogger('legislative');
+const router = Router();
+
+router.use(requireAuth);
+router.use(
+  requireRole(
+    'qc_reviewer',
+    'qc_supervisor',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+    'platform_admin',
+  ),
+);
+
+/** @apiDoc {"title":"List State Bills","auth":"role:qc_reviewer,qc_supervisor,supervisor,program_admin,jurisdiction_admin,security_admin,platform_admin","description":"Lists recorded state legislative bills for a caller with one of the configured staff or administrator roles."} */
+router.get(
+  '/state-bills',
+  asyncHandler(
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const jurisdictionCode = String(
+          req.query.jurisdictionCode || 'US',
+        ).toUpperCase();
+        const bills = await getStateLegislativeBills(jurisdictionCode);
+        res.json(bills);
+      } catch (error) {
+        logger.error('Failed to fetch state bills', {
+          error: safeError(error, 'Internal server error'),
+        });
+        next(error);
+      }
+    },
+  ),
+);
+
+/** @apiDoc {"title":"List Federal Bills","auth":"role:qc_reviewer,qc_supervisor,supervisor,program_admin,jurisdiction_admin,security_admin,platform_admin","description":"Lists recorded federal legislative bills for a caller with one of the configured staff or administrator roles."} */
+router.get(
+  '/federal-bills',
+  asyncHandler(async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const bills = await getFederalBills();
+      res.json(bills);
+    } catch (error) {
+      logger.error('Failed to fetch federal bills', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Maryland Bills","auth":"role:qc_reviewer,qc_supervisor,supervisor,program_admin,jurisdiction_admin,security_admin,platform_admin","description":"Lists recorded Maryland legislative bills for a caller with one of the configured staff or administrator roles."} */
+router.get(
+  '/maryland-bills',
+  asyncHandler(async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const bills = await getMarylandBills();
+      res.json(bills);
+    } catch (error) {
+      logger.error('Failed to fetch state bills', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Scrape Maryland Bills","auth":"authenticated staff","description":"Fetches Maryland legislative bills. This endpoint does not ingest state regulations or policy manuals."} */
+router.post(
+  '/state-scrape',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const jurisdictionCode = String(
+        req.body?.jurisdictionCode || req.query.jurisdictionCode || 'US',
+      ).toUpperCase();
+      const config = getLegislatureConfig(jurisdictionCode);
+      if (!config) {
+        res.status(400).json({
+          success: false,
+          message: `Jurisdiction '${jurisdictionCode}' is not in the legislature registry. Supported jurisdictions: ${getSupportedLegislatureStates().join(', ')}.`,
+        });
+        return;
+      }
+      if (jurisdictionCode !== 'MD') {
+        res.status(501).json({
+          success: false,
+          error: 'LEGISLATIVE_ADAPTER_UNAVAILABLE',
+          message:
+            'The current bill-page parser and storage contract are Maryland-specific. No scrape was run and no records were changed.',
+        });
+        return;
+      }
+      auditLogService
+        .log({
+          userId:
+            (req as Request & { user?: { id: string } }).user?.id ?? 'system',
+          action: 'STATE_BILLS_SCRAPE_TRIGGERED',
+          resource: 'legislative_bills',
+          resourceId: jurisdictionCode,
+          req,
+          details: {
+            jurisdictionCode,
+            session: req.body?.session,
+            stateName: config.jurisdictionName,
+          },
+        })
+        .catch((err) => {
+          logger.warn('[legislative] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      const scraper = getStateLegislatureScraper(jurisdictionCode);
+      const session = req.body?.session as string | undefined;
+      const result = await scraper.scrapeBills(session);
+      res.json({
+        success: result.success,
+        message: `${config.jurisdictionName} scrape complete`,
+        jurisdictionCode,
+        session: result.session,
+        billsFound: result.billsFound,
+        billsStored: result.billsStored,
+        billsUpdated: result.billsUpdated,
+        errors: result.errors,
+      });
+    } catch (error) {
+      logger.error('Failed to scrape state bills', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+export default router;

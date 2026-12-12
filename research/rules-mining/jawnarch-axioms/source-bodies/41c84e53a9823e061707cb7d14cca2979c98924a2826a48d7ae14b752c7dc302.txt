@@ -1,0 +1,198 @@
+/**
+ * Ohio SWICA Adapter — OH-ODJFS-WRIS2 (Circuit-Breaker Edition)
+ *
+ * Implements live cross-match via the Ohio Department of Job and Family
+ * Services (ODJFS) WRIS2 (Wage Record Interchange System 2) REST/JSON
+ * wage-record web service.
+ * Replaces the stub-only implementation in integrations/state/swica/stubs/ohSwica.stub.ts
+ * in the SWICA_REGISTRY (the stub file is unchanged and still provides the
+ * synthetic fallback records used here).
+ *
+ * STUB MODE (OH_SWICA_API_KEY not set — MOU not yet signed):
+ *   Returns synthetic wage records with stub=true. SSN is NOT transmitted.
+ *
+ * LIVE MODE (OH_SWICA_API_KEY set):
+ *   Posts SSN + quarter range to the ODJFS WRIS2 wage-record endpoint.
+ *   Returns real UI wage records with stub=false.
+ *   Requires a signed SVES/SWICA MOU with ODJFS.
+ *
+ * CIRCUIT-BREAKER FALLBACK (5xx or network failure; upstream unavailable):
+ *   Returns synthetic wage records with stub=true.
+ *   SSN is NOT transmitted in fallback mode.
+ *   Circuit opens after 3 consecutive upstream failures; half-open after 30 s.
+ *
+ * Error handling:
+ *   Missing OH_SWICA_API_KEY → returns stubs (MOU not signed; not misconfiguration).
+ *   4xx (auth/client error) → throws Error immediately (misconfiguration must
+ *     not be silently swallowed; 7 CFR 273.24(b)(2)).
+ *   5xx or network error → records circuit failure; returns stubs as fallback.
+ *
+ * Environment variables:
+ *   OH_SWICA_API_KEY — ODJFS WRIS2 bearer token (required for live mode)
+ *   OH_SWICA_API_URL — Override base URL (default: https://jfs.ohio.gov/api/swica/v1)
+ *
+ * Reference: 7 CFR 273.24(b)(2); ORC § 4141 (OH Unemployment Compensation Law)
+ */
+
+import { logger } from '../../../../api/shared/logger.service';
+import { getEnv } from '../../../../api/infrastructure/envConfig.service';
+import type {
+  SwicaAdapter,
+  WageRecord,
+  QuarterRange,
+} from '../swica.interface';
+import { SwicaCircuitBreaker } from '../swica.circuit-breaker';
+
+const LOG_TAG = '[OhSwicaAdapter]';
+const DEFAULT_BASE_URL = 'https://jfs.ohio.gov/api/swica/v1';
+
+const circuit = new SwicaCircuitBreaker({
+  name: 'OH-ODJFS-WRIS2',
+  failureThreshold: 3,
+  cooldownMs: 30_000,
+});
+
+function stubRecords(quarterRange: QuarterRange): WageRecord[] {
+  return [
+    {
+      jurisdictionCode: 'OH',
+      employerName: 'The Kroger Co',
+      employerFein: '31-STUB001',
+      quarterYear: quarterRange.startQuarter,
+      wagesEarned: 2_860.0,
+      hoursWorked: 229,
+      stub: true,
+    },
+    {
+      jurisdictionCode: 'OH',
+      employerName: 'Procter & Gamble Co',
+      employerFein: '31-STUB002',
+      quarterYear: quarterRange.endQuarter,
+      wagesEarned: 6_200.0,
+      hoursWorked: 468,
+      stub: true,
+    },
+  ];
+}
+
+class OhioSwicaAdapter implements SwicaAdapter {
+  readonly jurisdictionCode = 'OH';
+
+  async lookupWageRecord(
+    ssn: string,
+    jurisdictionCode: string,
+    quarterRange: QuarterRange,
+  ): Promise<WageRecord[]> {
+    const env = getEnv();
+    const apiKey = env.OH_SWICA_API_KEY;
+
+    if (!apiKey) {
+      logger.warn(
+        `${LOG_TAG} STUB — OH ODJFS WRIS2 live integration not configured. ` +
+          `Set OH_SWICA_API_KEY to enable live cross-match.`,
+        { jurisdictionCode, quarterRange, stubMode: true },
+      );
+      return stubRecords(quarterRange);
+    }
+
+    if (!circuit.shouldAllowRequest()) {
+      logger.warn(
+        `${LOG_TAG} Circuit OPEN — ODJFS WRIS2 unavailable; returning circuit-breaker stub fallback.`,
+        {
+          jurisdictionCode,
+          quarterRange,
+          circuitState: circuit.currentState,
+        },
+      );
+      return stubRecords(quarterRange);
+    }
+
+    const baseUrl = env.OH_SWICA_API_URL ?? DEFAULT_BASE_URL;
+    const url = `${baseUrl}/wages`;
+
+    logger.info(`${LOG_TAG} Querying OH ODJFS WRIS2 wage-record endpoint`, {
+      jurisdictionCode,
+      quarterRange,
+      url,
+    });
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ssn, jurisdictionCode, quarterRange }),
+      });
+    } catch (networkErr) {
+      circuit.recordFailure();
+      logger.error(
+        `${LOG_TAG} ODJFS WRIS2 network error; circuit recorded failure`,
+        {
+          error:
+            networkErr instanceof Error
+              ? networkErr.message
+              : String(networkErr),
+          jurisdictionCode,
+          quarterRange,
+          circuitState: circuit.currentState,
+        },
+      );
+      return stubRecords(quarterRange);
+    }
+
+    if (response.status >= 400 && response.status < 500) {
+      logger.error(
+        `${LOG_TAG} ODJFS WRIS2 returned ${response.status}; likely misconfiguration`,
+        {
+          status: response.status,
+          jurisdictionCode,
+          quarterRange,
+        },
+      );
+      throw new Error(
+        `OH ODJFS WRIS2 SWICA lookup failed: HTTP ${response.status} — check OH_SWICA_API_KEY and request payload`,
+      );
+    }
+
+    if (!response.ok) {
+      circuit.recordFailure();
+      logger.error(
+        `${LOG_TAG} ODJFS WRIS2 ${response.status}; circuit recorded failure`,
+        {
+          status: response.status,
+          jurisdictionCode,
+          quarterRange,
+          circuitState: circuit.currentState,
+        },
+      );
+      return stubRecords(quarterRange);
+    }
+
+    const data = (await response.json()) as {
+      wageRecords?: Array<{
+        employerName: string;
+        employerFein?: string;
+        quarterYear: string;
+        wagesEarned: number;
+        hoursWorked?: number;
+      }>;
+    };
+
+    circuit.recordSuccess();
+
+    return (data.wageRecords ?? []).map((r) => ({
+      jurisdictionCode: 'OH',
+      employerName: r.employerName,
+      employerFein: r.employerFein,
+      quarterYear: r.quarterYear,
+      wagesEarned: r.wagesEarned,
+      hoursWorked: r.hoursWorked,
+      stub: false,
+    }));
+  }
+}
+
+export const ohSwicaAdapter: SwicaAdapter = new OhioSwicaAdapter();

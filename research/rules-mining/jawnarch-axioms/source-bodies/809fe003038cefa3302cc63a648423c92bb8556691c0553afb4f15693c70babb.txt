@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+
+let insertCalls = 0;
+let selectCalls = 0;
+
+const validRule = {
+  id: 'MD-SNAP-CURRENT-RULE',
+  jurisdictionCode: 'MD',
+  programCode: 'md_snap',
+  ruleName: 'gross_income_current',
+  description: 'Current approved SNAP gross-income rule',
+  z3Logic: '(assert (<= grossIncome 1000))',
+  z3Smt: null,
+  statutoryCitation: 'COMAR 07.03.17',
+  effectiveDate: new Date('2026-01-01T00:00:00.000Z'),
+  metadata: {},
+};
+const validFederalRule = {
+  ...validRule,
+  id: 'US-SNAP-CURRENT-RULE',
+  jurisdictionCode: 'US',
+  programCode: 'SNAP',
+  statutoryCitation: '7 CFR 273.9',
+};
+
+mock.module('../../../api/db', {
+  namedExports: {
+    db: {
+      select: () => {
+        const call = selectCalls++;
+        const rows =
+          call === 0
+            ? [{ parentJurisdictionCode: 'US' }]
+            : call === 1
+              ? [{ parentJurisdictionCode: null }]
+              : call === 2
+                ? [validRule]
+                : call === 3
+                  ? [validFederalRule]
+                  : [];
+        const query = {
+          then: (
+            resolve: (value: unknown[]) => unknown,
+            reject: (reason: unknown) => unknown,
+          ) => Promise.resolve(rows).then(resolve, reject),
+          limit: async () => rows,
+          orderBy: () => ({ limit: async () => rows }),
+        };
+        return { from: () => ({ where: () => query }) };
+      },
+      insert: () => ({
+        values: async () => {
+          insertCalls += 1;
+          throw new Error('simulated snapshot persistence failure');
+        },
+      }),
+      execute: async () => ({
+        rows: [
+          {
+            id: validRule.id,
+            jurisdiction_code: validRule.jurisdictionCode,
+            rule_id: validRule.id,
+            content: { z3Logic: validRule.z3Logic },
+            citation: validRule.statutoryCitation,
+            effective_date: validRule.effectiveDate,
+          },
+        ],
+      }),
+    },
+  },
+});
+
+mock.module('../../policy/fiscalYearParams.service', {
+  namedExports: {
+    fetchBenefitParams: async () => ({
+      fiscalYear: 'DATABASE_CURRENT',
+      effectiveDate: '2026-01-01',
+      fpl: { baseAmounts: [15000, 20000], additionalPerson: 5000 },
+      snap: {
+        maxAllotments: [300, 550],
+        additionalPersonAllotment: 220,
+        standardDeductions: [{ maxHouseholdSize: 1, amount: 200 }],
+        earnedIncomeDeductionRate: 0.2,
+        shelterDeductionCap: 700,
+        medicalDeductionThreshold: 35,
+        minimumBenefit: 24,
+        grossIncomeLimit: 2,
+        netIncomeLimit: 1,
+        assetLimitStandard: 3000,
+        assetLimitElderlyDisabled: 4500,
+      },
+      medicaid: { expansionFPLPercent: 1.38 },
+      ssi: {
+        federalBenefitRate: 967,
+        resourceLimit: 2000,
+        incomeMultiplier: 1,
+      },
+      tanf: { fplIncomePercent: 0.5, maxBenefits: { 1: 300 } },
+    }),
+  },
+});
+
+mock.module('../../policy/adapters/jurisdictionRulesConfig.service', {
+  namedExports: {
+    getJurisdictionRulesConfig: async () => ({
+      suaHeatingCoolingCents: 100,
+      suaLimitedUtilityCents: 50,
+      suaTelephoneCents: 30,
+    }),
+  },
+});
+
+const { PolicySnapshotService } = await import('./policySnapshot.service');
+
+test('propagates snapshot persistence failures instead of returning an in-memory snapshot', async () => {
+  insertCalls = 0;
+  selectCalls = 0;
+  const service = new PolicySnapshotService();
+
+  await assert.rejects(
+    service.createSnapshot('SNAP', 'MD'),
+    /simulated snapshot persistence failure/,
+  );
+  assert.equal(insertCalls, 1);
+});

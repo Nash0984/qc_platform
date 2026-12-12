@@ -1,0 +1,219 @@
+/**
+ * @deprecated Data moved to migration 0073_jurisdiction_profiles_ny_nyc.sql.
+ * This file is no longer registered in seed.ts. It is kept for standalone reference
+ * only for reference.
+ *
+ * seedNyNycJurisdictionProfiles — jurisdiction_profiles rows for NY (New York State)
+ * and NYC (New York City).
+ *
+ * WHY THIS FILE EXISTS
+ * ─────────────────────
+ * NY and NYC are being promoted from Tier 2 to Tier 1 (fully-supported)
+ * jurisdictions. Tier 1 requires:
+ *   - jurisdiction_profiles row (this seed)
+ *   - Z3 formal rules in formal_rules (seedNyZ3Axioms, seedNycZ3Axioms)
+ *   - Engine registration (NYRulesEngine / NycRulesEngine — already implemented)
+ *   - SUPPORTED_STATES entry in shared/config/programs.ts
+ *
+ * This seed adds the jurisdiction_profiles rows so:
+ *   - EligibilityWorkers can select NY / NYC as jurisdictions
+ *   - getJurisdictionProfilesWithPrograms() returns these jurisdictions
+ *   - Admin jurisdiction-profile endpoints can manage them
+ *   - getAgencyConfig() returns correct agency names for UI display
+ *
+ * REGULATORY BASIS
+ * ─────────────────
+ * NY:
+ *   7 CFR 273.2(j)         — SNAP BBCE waiver authority (OTDA 16-ADM-06)
+ *   18 NYCRR § 387.14      — NY SNAP income eligibility regulations
+ *   NY SSL §§ 349–358      — Family Assistance (TANF) program
+ *   NY Pub. Health Law § 369-ee — Medicaid ACA expansion
+ *   N.Y. Soc. Serv. Law § 97   — HEAP / LIHEAP state plan
+ *   18 NYCRR Part 393      — NY HEAP regulations
+ *
+ * NYC:
+ *   NY SSL § 62            — NYC as single social services district
+ *   7 CFR 273.2(j)         — SNAP BBCE waiver; OTDA 16-ADM-06 covers all 62 counties
+ *   NY SSL §§ 157–165      — Safety Net Assistance statutory authority
+ *   42 U.S.C. § 1396a      — Medicaid state plan; HRA is local administering district
+ *   NYC Admin Code § 11-1701 et seq. — NYC personal income tax
+ *
+ * Idempotent: ON CONFLICT (jurisdiction_code) DO UPDATE re-syncs on every re-seed.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+import { JURISDICTION_CITATIONS } from '../authority/sources/citationData/jurisdiction-profiles.citations';
+
+const logger = createLogger('seedNyNycJurisdictionProfiles');
+
+interface JurisdictionProfileRow {
+  jurisdictionCode: string;
+  jurisdictionName: string;
+  abbreviation: string;
+  timezone: string;
+  region: string;
+  agencyName: string;
+  agencyAcronym: string;
+  agencyWebsite: string;
+  agencyPhone: string;
+  supportPhone: string;
+  supportEmail: string;
+  supportHours: string;
+  supportLanguages: string[];
+  policyManualUrl: string;
+  regulationsUrl: string;
+  hasLocalIncomeTax: boolean;
+  features: Record<string, unknown>;
+}
+const JURISDICTION_PROFILES: JurisdictionProfileRow[] = [
+  {
+    jurisdictionCode: 'NY',
+    jurisdictionName: 'New York',
+    abbreviation: 'NY',
+    timezone: 'America/New_York',
+    region: 'Northeast',
+    agencyName: 'New York Office of Temporary and Disability Assistance',
+    agencyAcronym: 'OTDA',
+    agencyWebsite: 'https://otda.ny.gov',
+    agencyPhone: '1-800-342-3009',
+    supportPhone: '1-800-342-3009',
+    supportEmail: 'otda.sm.communications@otda.ny.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm ET',
+    supportLanguages: ['en', 'es', 'zh', 'ht'],
+    policyManualUrl: 'https://otda.ny.gov/policy/directives/',
+    regulationsUrl: 'https://www.nycrules.nyc.gov',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_tiered: true,
+      snap_bbce_tier_a_percent: 200,
+      snap_bbce_tier_b_percent: 150,
+      snap_bbce_tier_c_percent: 130,
+      tanf_program_name: 'Family Assistance (FA)',
+      sna_available: false,
+    },
+  },
+  {
+    jurisdictionCode: 'nyc',
+    jurisdictionName: 'New York City',
+    abbreviation: 'NYC',
+    timezone: 'America/New_York',
+    region: 'Northeast',
+    agencyName: 'New York City Human Resources Administration',
+    agencyAcronym: 'HRA',
+    agencyWebsite: 'https://www.nyc.gov/hra',
+    agencyPhone: '311',
+    supportPhone: '311',
+    supportEmail: 'hra.info@hra.nyc.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm ET',
+    supportLanguages: ['en', 'es', 'zh', 'ru', 'ht', 'bn', 'ko', 'ar'],
+    policyManualUrl: 'https://otda.ny.gov/policy/directives/',
+    regulationsUrl: 'https://www.nycrules.nyc.gov',
+    hasLocalIncomeTax: true,
+    features: {
+      enableVita: true,
+      enableSms: true,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 200,
+      snap_bbce_flat: true,
+      tanf_program_name: 'Safety Net Assistance (SNA)',
+      sna_available: true,
+      sna_cash_month_limit: 24,
+      local_income_tax_rate_description:
+        'NYC personal income tax (NYC Admin Code § 11-1701)',
+      parent_jurisdiction: 'NY',
+    },
+  },
+];
+
+export async function seedNyNycJurisdictionProfiles(): Promise<void> {
+  logger.info(
+    '[seedNyNycJurisdictionProfiles] Seeding jurisdiction_profiles for NY and NYC...',
+  );
+
+  for (const row of JURISDICTION_PROFILES) {
+    await db.execute(sql`
+      INSERT INTO jurisdiction_profiles (
+        jurisdiction_code,
+        jurisdiction_name,
+        abbreviation,
+        timezone,
+        region,
+        agency_name,
+        agency_acronym,
+        agency_website,
+        agency_phone,
+        support_phone,
+        support_email,
+        support_hours,
+        support_languages,
+        policy_manual_url,
+        regulations_url,
+        has_local_income_tax,
+        features,
+        is_active,
+        jurisdiction_id,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        ${row.jurisdictionCode},
+        ${row.jurisdictionName},
+        ${row.abbreviation},
+        ${row.timezone},
+        ${row.region},
+        ${row.agencyName},
+        ${row.agencyAcronym},
+        ${row.agencyWebsite},
+        ${row.agencyPhone},
+        ${row.supportPhone},
+        ${row.supportEmail},
+        ${row.supportHours},
+        ${row.supportLanguages}::text[],
+        ${row.policyManualUrl},
+        ${row.regulationsUrl},
+        ${row.hasLocalIncomeTax},
+        ${JSON.stringify({ ...row.features, ...JURISDICTION_CITATIONS[row.jurisdictionCode] })}::jsonb,
+        true,
+        ${row.jurisdictionCode},
+        NOW(),
+        NOW()
+      )
+      ON CONFLICT (jurisdiction_code) DO UPDATE
+        SET jurisdiction_id       = EXCLUDED.jurisdiction_id,
+            jurisdiction_name     = EXCLUDED.jurisdiction_name,
+            abbreviation          = EXCLUDED.abbreviation,
+            timezone              = EXCLUDED.timezone,
+            region                = EXCLUDED.region,
+            agency_name           = EXCLUDED.agency_name,
+            agency_acronym        = EXCLUDED.agency_acronym,
+            agency_website        = EXCLUDED.agency_website,
+            agency_phone          = EXCLUDED.agency_phone,
+            support_phone         = EXCLUDED.support_phone,
+            support_email         = EXCLUDED.support_email,
+            support_hours         = EXCLUDED.support_hours,
+            support_languages     = EXCLUDED.support_languages,
+            policy_manual_url     = EXCLUDED.policy_manual_url,
+            regulations_url       = EXCLUDED.regulations_url,
+            has_local_income_tax  = EXCLUDED.has_local_income_tax,
+            features              = EXCLUDED.features,
+            is_active             = true,
+            updated_at            = NOW()
+    `);
+    logger.info(
+      `[seedNyNycJurisdictionProfiles] Upserted jurisdiction_profiles for ${row.jurisdictionCode}`,
+    );
+  }
+
+  logger.info(
+    '[seedNyNycJurisdictionProfiles] Done — NY and NYC jurisdiction_profiles rows upserted.',
+  );
+}

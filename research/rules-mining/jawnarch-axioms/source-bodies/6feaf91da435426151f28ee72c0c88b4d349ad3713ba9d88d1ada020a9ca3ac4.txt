@@ -1,0 +1,2 @@
+/** New York City rule sources; database publication uses Rules as Code. */
+export { NYC_AXIOMS } from '../authority/sources/axiomData/nyc.rules';

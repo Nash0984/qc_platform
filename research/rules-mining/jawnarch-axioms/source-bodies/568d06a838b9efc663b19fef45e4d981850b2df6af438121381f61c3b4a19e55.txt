@@ -1,0 +1,1145 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { hipaaService } from '../../compliance/pii/hipaa.service';
+import {
+  requireAuth,
+  requireStaff,
+  requireAdmin,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { getErrorMessage } from '../utils/errorHelpers';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const PhiAccessLogSchema = z.object({
+  userId: z.string().min(1),
+  patientId: z.string().min(1),
+  resourceType: z.string().min(1),
+  resourceId: z.string().min(1),
+  action: z.string().min(1),
+  reason: z.string().optional(),
+});
+
+const FlagReasonSchema = z.object({
+  reason: z.string().min(1, 'Reason is required'),
+});
+
+const BAACreateSchema = z
+  .object({
+    associateName: z.string().min(1, 'associateName is required'),
+    associateType: z.string().min(1, 'associateType is required'),
+    contactName: z.string().optional(),
+    contactEmail: z
+      .string()
+      .email()
+      .optional()
+      .or(z.literal(''))
+      .or(z.undefined()),
+    status: z.string().optional(),
+    tenantId: z.string().optional(),
+  })
+  .passthrough();
+
+const BAAUpdateSchema = z
+  .object({
+    associateName: z.string().min(1).optional(),
+    associateType: z.string().min(1).optional(),
+    contactName: z.string().optional(),
+    contactEmail: z
+      .string()
+      .email()
+      .optional()
+      .or(z.literal(''))
+      .or(z.undefined()),
+    status: z.string().optional(),
+  })
+  .passthrough();
+
+const routeLogger = createLogger('hipaa');
+
+const router = Router();
+
+const HipaaBAACreateSchema = z
+  .object({
+    reason: z.string().optional(),
+  })
+  .passthrough();
+const HipaaBAAUpdateSchema = z
+  .object({
+    assessmentName: z.string().optional(),
+    assessmentDate: z.string().optional(),
+    scope: z.string().optional(),
+    methodology: z.string().optional(),
+    threatsIdentified: z.array(z.string()).optional(),
+    vulnerabilities: z.array(z.string()).optional(),
+    riskLevels: z.boolean().optional(),
+    controlsCurrent: z.array(z.string()).optional(),
+    controlsRecommended: z.array(z.string()).optional(),
+    remediationPlan: z.string().optional(),
+    status: z.string().optional(),
+    nextReviewDate: z.string().optional(),
+    assessmentNumber: z.string().optional(),
+    assessmentType: z.string().optional(),
+    riskLevel: z.boolean().optional(),
+    nextReviewDue: z.string().optional(),
+    approvalDate: z.string().optional(),
+    tenantId: z.union([z.string(), z.number()]).optional(),
+  })
+  .passthrough();
+const HipaaBAATerminateSchema = z
+  .object({
+    reason: z.string().min(1, 'Termination reason is required'),
+    terminatedBy: z.string().optional(),
+  })
+  .passthrough();
+const HipaaRiskAssessmentListSchema = z
+  .object({
+    incidentDate: z.string().optional(),
+    discoveryDate: z.boolean().optional(),
+    incidentType: z.string().optional(),
+    severity: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+    description: z.string().optional(),
+    phiInvolved: z.boolean().optional(),
+    individualsAffected: z.number().int().min(0).optional(),
+    systemsAffected: z.array(z.string()).optional(),
+    rootCause: z.string().optional(),
+    containmentActions: z.string().optional(),
+    remediationActions: z.string().optional(),
+    notificationRequired: z.boolean().optional(),
+    notificationDate: z.string().optional(),
+    lessonsLearned: z.string().optional(),
+    status: z.string().optional(),
+    breachThresholdMet: z.boolean().optional(),
+    closedAt: z.string().optional(),
+    closedBy: z.string().optional(),
+    incidentNumber: z.string().optional(),
+    closedDate: z.string().optional(),
+    tenantId: z.union([z.string(), z.number()]).optional(),
+  })
+  .passthrough();
+const HipaaRiskAssessmentCreateSchema = z
+  .object({
+    assessmentName: z.string(),
+    assessmentDate: z.string().optional(),
+    scope: z.string().optional(),
+    methodology: z.string().optional(),
+    threatsIdentified: z.array(z.string()).optional(),
+    vulnerabilities: z.array(z.string()).optional(),
+    riskLevels: z.array(z.record(z.unknown())).optional(),
+    controlsCurrent: z.array(z.string()).optional(),
+    controlsRecommended: z.array(z.string()).optional(),
+    remediationPlan: z.string().optional(),
+    status: z.string().optional(),
+    nextReviewDate: z.string().optional(),
+    assessmentNumber: z.string().optional(),
+    assessmentType: z.string().optional(),
+    riskLevel: z.string().optional(),
+    nextReviewDue: z.string().optional(),
+    approvalDate: z.string().optional(),
+    tenantId: z.string().optional(),
+  })
+  .passthrough();
+const HipaaRiskAssessmentApproveSchema = z
+  .object({
+    lessonsLearned: z.string().optional(),
+  })
+  .passthrough();
+const HipaaSecurityIncidentCreateSchema = z
+  .object({
+    incidentType: z.string(),
+    severity: z.enum(['low', 'medium', 'high', 'critical']),
+    description: z.string(),
+    discoveredDate: z.string().optional(),
+    affectedSystems: z.array(z.string()).optional(),
+    phiInvolved: z.boolean().optional(),
+    phiRecordsCount: z.number().int().min(0).optional(),
+    breachThresholdMet: z.boolean().optional(),
+    containmentMeasures: z.string().optional(),
+    reportedBy: z.string().optional(),
+    tenantId: z.string().optional(),
+  })
+  .passthrough();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('program_admin'));
+
+/** @apiDoc {"title":"List Phi Access Logs","auth":"staff","description":"Returns a list of phi access logs records in the Legal & Compliance domain. Requires staff-level access."} */
+router.get(
+  '/phi-access-logs',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const params = {
+        tenantId: req.user?.tenantId || undefined,
+        userId: req.query.userId as string | undefined,
+        patientId: req.query.patientId as string | undefined,
+        resourceType: req.query.resourceType as string | undefined,
+        resourceId: req.query.resourceId as string | undefined,
+        flaggedOnly: req.query.flaggedOnly === 'true',
+        startDate: req.query.startDate
+          ? new Date(req.query.startDate as string)
+          : undefined,
+        endDate: req.query.endDate
+          ? new Date(req.query.endDate as string)
+          : undefined,
+        limit: req.query.limit
+          ? parseInt(req.query.limit as string)
+          : undefined,
+      };
+
+      const logs = await hipaaService.getPhiAccessLogs(params);
+      res.json({ success: true, data: logs });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get PHI access logs', {
+        action: 'getPhiAccessLogs',
+        route: '/api/hipaa/phi-access-logs',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Phi Access Log","auth":"staff","description":"Creates a new phi access logs record. Requires staff-level access.","requestShape":{"userId":"required","patientId":"required","resourceType":"required","resourceId":"required","action":"required","reason":"required"}} */
+router.post(
+  '/phi-access-logs',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = PhiAccessLogSchema.safeParse(req.body);
+    if (!parsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    try {
+      const log = await hipaaService.logPhiAccess({
+        userId: parsed.data.userId,
+        patientId: parsed.data.patientId,
+        resourceType: parsed.data.resourceType,
+        resourceId: parsed.data.resourceId,
+        action: parsed.data.action,
+      });
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'PHI_ACCESS_LOG_CREATE',
+          resource: 'phi_access_log',
+          resourceId: String(log?.id || ''),
+          details: { body: req.body },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.status(201).json({ success: true, data: log });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to log PHI access', {
+        action: 'logPhiAccess',
+        route: '/api/hipaa/phi-access-logs',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Flag Phi Access Log","auth":"staff","description":"Creates a new flag record. Requires staff-level access.","requestShape":{"reason":"required"}} */
+router.post(
+  '/phi-access-logs/:id/flag',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = FlagReasonSchema.safeParse(req.body);
+    if (!parsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    try {
+      const id = req.params.id as string;
+      const { reason } = parsed.data;
+
+      const log = await hipaaService.flagPhiAccessForReview(
+        parseInt(id),
+        reason,
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'PHI_ACCESS_FLAG',
+          resource: 'phi_access_log',
+          resourceId: id,
+          details: { reason },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, data: log });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to flag PHI access for review', {
+        action: 'flagPhiAccess',
+        route: '/api/hipaa/phi-access-logs/:id/flag',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Review","auth":"staff","description":"Creates a new review record. Requires staff-level access."} */
+router.post(
+  '/phi-access-logs/:id/review',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+      const reviewedBy = req.user?.id;
+
+      if (!reviewedBy) {
+        return res
+          .status(401)
+          .json({ success: false, error: 'User not authenticated' });
+      }
+
+      const log = await hipaaService.reviewPhiAccess(parseInt(id), reviewedBy);
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'PHI_ACCESS_REVIEW',
+          resource: 'phi_access_log',
+          resourceId: id,
+          details: { reviewedBy },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, data: log });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to review PHI access', {
+        action: 'reviewPhiAccess',
+        route: '/api/hipaa/phi-access-logs/:id/review',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Business Associate Agreements","auth":"staff","description":"Returns a list of business associate agreements records in the Legal & Compliance domain. Requires staff-level access."} */
+router.get(
+  '/business-associate-agreements',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const params = {
+        tenantId: req.user?.tenantId || undefined,
+        status: req.query.status as string | undefined,
+        expiringWithinDays: req.query.expiringWithinDays
+          ? parseInt(req.query.expiringWithinDays as string)
+          : undefined,
+        auditDueWithinDays: req.query.auditDueWithinDays
+          ? parseInt(req.query.auditDueWithinDays as string)
+          : undefined,
+      };
+
+      const agreements =
+        await hipaaService.getBusinessAssociateAgreements(params);
+      res.json({ success: true, data: agreements });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get business associate agreements', {
+        action: 'getBusinessAssociateAgreements',
+        route: '/api/hipaa/business-associate-agreements',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Business Associate Agreement","auth":"staff","description":"Returns a single business associate agreements record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/business-associate-agreements/:id',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+      const agreement = await hipaaService.getBusinessAssociateAgreementById(
+        parseInt(id),
+        req.user?.tenantId || undefined,
+      );
+
+      if (!agreement) {
+        return res.status(404).json({
+          success: false,
+          error: 'Business Associate Agreement not found',
+        });
+      }
+
+      res.json({ success: true, data: agreement });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get business associate agreement by ID', {
+        action: 'getBusinessAssociateAgreementById',
+        route: '/api/hipaa/business-associate-agreements/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Business Associate Agreement","auth":"admin","description":"Creates a new business associate agreements record. Requires admin privileges.","requestShape":{"associateName":"required","associateType":"required","contactName":"required","contactEmail":"required","status":"required","tenantId":"required"}} */
+router.post(
+  '/business-associate-agreements',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = BAACreateSchema.safeParse(req.body);
+    if (!parsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    try {
+      const agreement = await hipaaService.createBusinessAssociateAgreement({
+        ...req.body,
+        createdBy: req.user?.id,
+      });
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'BAA_CREATE',
+          resource: 'business_associate_agreement',
+          resourceId: String(agreement?.id || ''),
+          details: { body: req.body, createdBy: req.user?.id },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.status(201).json({ success: true, data: agreement });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to create business associate agreement', {
+        action: 'createBusinessAssociateAgreement',
+        route: '/api/hipaa/business-associate-agreements',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Business Associate Agreement","auth":"admin","description":"Partially updates the business associate agreements record identified by the path parameter. Requires admin privileges.","requestShape":{"associateName":"required","associateType":"required","contactName":"required","contactEmail":"required","status":"required"}} */
+router.patch(
+  '/business-associate-agreements/:id',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = BAAUpdateSchema.safeParse(req.body);
+    if (!parsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    try {
+      const id = req.params.id as string;
+      const agreement = await hipaaService.updateBusinessAssociateAgreement(
+        parseInt(id),
+        {
+          ...req.body,
+          updatedBy: req.user?.id,
+        },
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'BAA_UPDATE',
+          resource: 'business_associate_agreement',
+          resourceId: id,
+          details: { body: req.body, updatedBy: req.user?.id },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, data: agreement });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to update business associate agreement', {
+        action: 'updateBusinessAssociateAgreement',
+        route: '/api/hipaa/business-associate-agreements/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Terminate","auth":"admin","description":"Creates a new terminate record. Requires admin privileges.","requestShape":{"reason":"required"}} */
+router.post(
+  '/business-associate-agreements/:id/terminate',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = HipaaBAACreateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const id = req.params.id as string;
+      const { reason } = req.body;
+      const updatedBy = req.user?.id;
+
+      if (!reason) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Termination reason is required' });
+      }
+
+      if (!updatedBy) {
+        return res
+          .status(401)
+          .json({ success: false, error: 'User not authenticated' });
+      }
+
+      const agreement = await hipaaService.terminateBusinessAssociateAgreement(
+        parseInt(id),
+        reason,
+        updatedBy,
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'BAA_TERMINATE',
+          resource: 'business_associate_agreement',
+          resourceId: id,
+          details: { reason, terminatedBy: updatedBy },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, data: agreement });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to terminate business associate agreement', {
+        action: 'terminateBusinessAssociateAgreement',
+        route: '/api/hipaa/business-associate-agreements/:id/terminate',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Risk Assessments","auth":"staff","description":"Returns a list of risk assessments records in the Legal & Compliance domain. Requires staff-level access."} */
+router.get(
+  '/risk-assessments',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const params = {
+        tenantId: req.user?.tenantId || undefined,
+        assessmentType: req.query.assessmentType as string | undefined,
+        riskLevel: req.query.riskLevel as string | undefined,
+        status: req.query.status as string | undefined,
+        reviewDueSoon: req.query.reviewDueSoon === 'true',
+      };
+
+      const assessments = await hipaaService.getRiskAssessments(params);
+      res.json({ success: true, data: assessments });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get risk assessments', {
+        action: 'getRiskAssessments',
+        route: '/api/hipaa/risk-assessments',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Risk Assessment","auth":"staff","description":"Returns a single risk assessments record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/risk-assessments/:id',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+      const assessment = await hipaaService.getRiskAssessmentById(
+        parseInt(id),
+        req.user?.tenantId || undefined,
+      );
+
+      if (!assessment) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Risk Assessment not found' });
+      }
+
+      res.json({ success: true, data: assessment });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get risk assessment by ID', {
+        action: 'getRiskAssessmentById',
+        route: '/api/hipaa/risk-assessments/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Risk Assessment","auth":"admin","description":"Creates a new risk assessments record. Requires admin privileges.","requestShape":{"assessmentName":"required","assessmentDate":"required","scope":"required","methodology":"required","threatsIdentified":"required","vulnerabilities":"required","riskLevels":"required","controlsCurrent":"required","controlsRecommended":"required","remediationPlan":"required","status":"required","nextReviewDate":"required","assessmentNumber":"required","assessmentType":"required","riskLevel":"required","nextReviewDue":"required","approvalDate":"required","tenantId":"required"}} */
+router.post(
+  '/risk-assessments',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = HipaaBAAUpdateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const {
+        assessmentName,
+        assessmentDate,
+        scope,
+        methodology,
+        threatsIdentified,
+        vulnerabilities,
+        riskLevels,
+        controlsCurrent,
+        controlsRecommended,
+        remediationPlan,
+        status,
+        nextReviewDate,
+        assessmentNumber,
+        assessmentType,
+        riskLevel,
+        nextReviewDue,
+        approvalDate,
+        tenantId,
+      } = req.body;
+      const assessment = await hipaaService.createRiskAssessment({
+        assessmentName,
+        assessmentDate,
+        scope,
+        methodology,
+        threatsIdentified,
+        vulnerabilities,
+        riskLevels,
+        controlsCurrent,
+        controlsRecommended,
+        remediationPlan,
+        status,
+        nextReviewDate,
+        assessmentNumber,
+        assessmentType,
+        riskLevel,
+        nextReviewDue,
+        approvalDate,
+        tenantId,
+        assessor: req.user?.id,
+      });
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'RISK_ASSESSMENT_CREATE',
+          resource: 'risk_assessment',
+          resourceId: String(assessment?.id || ''),
+          details: { body: req.body, assessor: req.user?.id },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.status(201).json({ success: true, data: assessment });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to create risk assessment', {
+        action: 'createRiskAssessment',
+        route: '/api/hipaa/risk-assessments',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Risk Assessment","auth":"admin","description":"Partially updates the risk assessments record identified by the path parameter. Requires admin privileges.","requestShape":{"reason":"required","terminatedBy":"required"}} */
+router.patch(
+  '/risk-assessments/:id',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = HipaaBAATerminateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const id = req.params.id as string;
+      const assessment = await hipaaService.updateRiskAssessment(
+        parseInt(id),
+        req.body,
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'RISK_ASSESSMENT_UPDATE',
+          resource: 'risk_assessment',
+          resourceId: id,
+          details: { body: req.body },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, data: assessment });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to update risk assessment', {
+        action: 'updateRiskAssessment',
+        route: '/api/hipaa/risk-assessments/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Approve Risk Assessment","auth":"admin","description":"Creates a new approve record. Requires admin privileges."} */
+router.post(
+  '/risk-assessments/:id/approve',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+      const approvedBy = req.user?.id;
+
+      if (!approvedBy) {
+        return res
+          .status(401)
+          .json({ success: false, error: 'User not authenticated' });
+      }
+
+      const assessment = await hipaaService.approveRiskAssessment(
+        parseInt(id),
+        approvedBy,
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'RISK_ASSESSMENT_APPROVE',
+          resource: 'risk_assessment',
+          resourceId: id,
+          details: { approvedBy },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, data: assessment });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to approve risk assessment', {
+        action: 'approveRiskAssessment',
+        route: '/api/hipaa/risk-assessments/:id/approve',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Security Incidents","auth":"staff","description":"Returns a list of security incidents records in the Legal & Compliance domain. Requires staff-level access."} */
+router.get(
+  '/security-incidents',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const params = {
+        tenantId: req.user?.tenantId || undefined,
+        incidentType: req.query.incidentType as string | undefined,
+        severity: req.query.severity as string | undefined,
+        status: req.query.status as string | undefined,
+        breachThresholdMet:
+          req.query.breachThresholdMet === 'true'
+            ? true
+            : req.query.breachThresholdMet === 'false'
+              ? false
+              : undefined,
+        phiInvolved:
+          req.query.phiInvolved === 'true'
+            ? true
+            : req.query.phiInvolved === 'false'
+              ? false
+              : undefined,
+        startDate: req.query.startDate
+          ? new Date(req.query.startDate as string)
+          : undefined,
+        endDate: req.query.endDate
+          ? new Date(req.query.endDate as string)
+          : undefined,
+      };
+
+      const incidents = await hipaaService.getSecurityIncidents(params);
+      res.json({ success: true, data: incidents });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get security incidents', {
+        action: 'getSecurityIncidents',
+        route: '/api/hipaa/security-incidents',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Security Incident","auth":"staff","description":"Returns a single security incidents record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/security-incidents/:id',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+      const incident = await hipaaService.getSecurityIncidentById(
+        parseInt(id),
+        req.user?.tenantId || undefined,
+      );
+
+      if (!incident) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Security Incident not found' });
+      }
+
+      res.json({ success: true, data: incident });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get security incident by ID', {
+        action: 'getSecurityIncidentById',
+        route: '/api/hipaa/security-incidents/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Security Incident","auth":"staff","description":"Creates a new security incidents record. Requires staff-level access.","requestShape":{"incidentDate":"required","discoveryDate":"required","incidentType":"required","severity":"required","description":"required","phiInvolved":"required","individualsAffected":"required","systemsAffected":"required","rootCause":"required","containmentActions":"required","remediationActions":"required","notificationRequired":"required","notificationDate":"required","lessonsLearned":"required","status":"required","breachThresholdMet":"required","closedAt":"required","closedBy":"required","incidentNumber":"required","closedDate":"required","tenantId":"required"}} */
+router.post(
+  '/security-incidents',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = HipaaRiskAssessmentListSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const {
+        incidentDate,
+        discoveryDate,
+        incidentType,
+        severity,
+        description,
+        phiInvolved,
+        individualsAffected,
+        systemsAffected,
+        rootCause,
+        containmentActions,
+        remediationActions,
+        notificationRequired,
+        notificationDate,
+        lessonsLearned,
+        status,
+        breachThresholdMet,
+        closedAt,
+        closedBy,
+        incidentNumber,
+        closedDate,
+        tenantId,
+      } = req.body;
+      const incident = await hipaaService.createSecurityIncident({
+        incidentDate,
+        discoveryDate,
+        incidentType,
+        severity,
+        description,
+        phiInvolved,
+        individualsAffected,
+        systemsAffected,
+        rootCause,
+        containmentActions,
+        remediationActions,
+        notificationRequired,
+        notificationDate,
+        lessonsLearned,
+        status,
+        breachThresholdMet,
+        closedAt,
+        closedBy,
+        incidentNumber,
+        closedDate,
+        tenantId,
+        reportedBy: req.user?.id,
+      });
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'SECURITY_INCIDENT_CREATE',
+          resource: 'security_incident',
+          resourceId: String(incident?.id || ''),
+          details: { body: req.body, reportedBy: req.user?.id },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.status(201).json({ success: true, data: incident });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to create security incident', {
+        action: 'createSecurityIncident',
+        route: '/api/hipaa/security-incidents',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Security Incident","auth":"staff","description":"Partially updates the security incidents record identified by the path parameter. Requires staff-level access.","requestShape":{"assessmentName":"required","assessmentDate":"required","scope":"required","methodology":"required","threatsIdentified":"required","vulnerabilities":"required","riskLevels":"required","controlsCurrent":"required","controlsRecommended":"required","remediationPlan":"required","status":"required","nextReviewDate":"required","assessmentNumber":"required","assessmentType":"required","riskLevel":"required","nextReviewDue":"required","approvalDate":"required","tenantId":"required"}} */
+router.patch(
+  '/security-incidents/:id',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = HipaaRiskAssessmentCreateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const id = req.params.id as string;
+      const incident = await hipaaService.updateSecurityIncident(
+        parseInt(id),
+        req.body,
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'SECURITY_INCIDENT_UPDATE',
+          resource: 'security_incident',
+          resourceId: id,
+          details: { body: req.body },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, data: incident });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to update security incident', {
+        action: 'updateSecurityIncident',
+        route: '/api/hipaa/security-incidents/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Close","auth":"staff","description":"Creates a new close record. Requires staff-level access.","requestShape":{"lessonsLearned":"required"}} */
+router.post(
+  '/security-incidents/:id/close',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = HipaaRiskAssessmentApproveSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const id = req.params.id as string;
+      const { lessonsLearned } = req.body;
+      const closedBy = req.user?.id;
+
+      if (!closedBy) {
+        return res
+          .status(401)
+          .json({ success: false, error: 'User not authenticated' });
+      }
+
+      const incident = await hipaaService.closeSecurityIncident(
+        parseInt(id),
+        closedBy,
+        lessonsLearned,
+      );
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'SECURITY_INCIDENT_CLOSE',
+          resource: 'security_incident',
+          resourceId: id,
+          details: { closedBy, lessonsLearned },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, data: incident });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to close security incident', {
+        action: 'closeSecurityIncident',
+        route: '/api/hipaa/security-incidents/:id/close',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Audit Logs","auth":"staff","description":"Returns a list of audit logs records in the Legal & Compliance domain. Requires staff-level access."} */
+router.get(
+  '/audit-logs',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const params = {
+        tenantId: req.user?.tenantId || undefined,
+        userId: req.query.userId as string | undefined,
+        action: req.query.action as string | undefined,
+        actionCategory: req.query.actionCategory as string | undefined,
+        resourceType: req.query.resourceType as string | undefined,
+        resourceId: req.query.resourceId as string | undefined,
+        phiAccessed:
+          req.query.phiAccessed === 'true'
+            ? true
+            : req.query.phiAccessed === 'false'
+              ? false
+              : undefined,
+        securityRelevant:
+          req.query.securityRelevant === 'true'
+            ? true
+            : req.query.securityRelevant === 'false'
+              ? false
+              : undefined,
+        startDate: req.query.startDate
+          ? new Date(req.query.startDate as string)
+          : undefined,
+        endDate: req.query.endDate
+          ? new Date(req.query.endDate as string)
+          : undefined,
+        limit: req.query.limit
+          ? parseInt(req.query.limit as string)
+          : undefined,
+      };
+
+      const logs = await hipaaService.getAuditLogs(params);
+      res.json({ success: true, data: logs });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get HIPAA audit logs', {
+        action: 'getAuditLogs',
+        route: '/api/hipaa/audit-logs',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Audit Log","auth":"staff","description":"Creates a new audit logs record. Requires staff-level access.","requestShape":{"incidentType":"required","severity":"required","description":"required","discoveredDate":"required","affectedSystems":"required","phiInvolved":"required","phiRecordsCount":"required","breachThresholdMet":"required","containmentMeasures":"required","reportedBy":"required","tenantId":"required"}} */
+router.post(
+  '/audit-logs',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = HipaaSecurityIncidentCreateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const log = await hipaaService.createAuditLog(req.body);
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'AUDIT_LOG_QUERY',
+          resource: 'audit_log',
+          resourceId: String(log?.id || ''),
+          details: { body: req.body },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.status(201).json({ success: true, data: log });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to create HIPAA audit log', {
+        action: 'createAuditLog',
+        route: '/api/hipaa/audit-logs',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(400).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Dashboard","auth":"staff","description":"Returns a list of dashboard records in the Legal & Compliance domain. Requires staff-level access."} */
+router.get(
+  '/dashboard',
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const dashboard = await hipaaService.getComplianceDashboard(
+        req.user?.tenantId || undefined,
+      );
+      res.json({ success: true, data: dashboard });
+    } catch (error: unknown) {
+      routeLogger.error('Failed to get HIPAA compliance dashboard', {
+        action: 'getComplianceDashboard',
+        route: '/api/hipaa/dashboard',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: getErrorMessage(error) });
+    }
+  }),
+);
+
+export default router;

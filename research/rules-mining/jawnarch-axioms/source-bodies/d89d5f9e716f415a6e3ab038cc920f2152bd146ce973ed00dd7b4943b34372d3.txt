@@ -1,0 +1,175 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  date,
+  serial,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+import { users } from '../../../shared/models/auth';
+import { programCodeEnum } from '../../../shared/schema/programs';
+
+/**
+ * Hearing Role Configuration — BC-01 / Task #138
+ *
+ * Two tables governing per-program × per-jurisdiction capability config and
+ * per-user grants for the fair-hearing domain. Together they answer:
+ *   "May this user perform this action on a hearing for this program in
+ *    this jurisdiction within this tenant, right now?"
+ *
+ * Layered enforcement order at the route handler:
+ *   1. requireRole(...)          — role-class gate (hearing_officer | alj | ...)
+ *   2. requireHearingGrant(act)  — checks both tables defined here
+ *
+ * Statutory authority:
+ *   - 7 CFR § 273.15 (SNAP fair hearings)
+ *   - 42 CFR § 431.200–431.246 (Medicaid fair hearings)
+ *   - 45 CFR § 205.10 (TANF fair hearings)
+ *   - APA § 554 (separation of decider from prosecutor)
+ *
+ * Out of scope (deferred):
+ *   - Federal-program hearings (federal/admin appeals)
+ *   - Multi-signature grant approval workflows
+ *   - SSA / state-HR appointment-verification integration
+ */
+
+/**
+ * hearing_program_config — Capability matrix per (tenant, jurisdiction, program).
+ *
+ * Tenant-scoped because each state operates its hearing system independently;
+ * jurisdiction-scoped because the same tenant may operate in multiple states
+ * with different statutory rules; program-scoped because SNAP / Medicaid / TANF
+ * have materially different procedural requirements.
+ *
+ * Default policy is the legally-conservative posture: separate decider required,
+ * hearing officer cannot issue preliminary decisions, 10-day statutory window
+ * (7 CFR § 273.15(c)(1)).
+ */
+export const hearingProgramConfig = pgTable(
+  'hearing_program_config',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 64 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 })
+      .notNull()
+      .references(() => jurisdictions.code),
+    programCode: programCodeEnum('program_code').notNull(),
+
+    // Hearing officer capabilities
+    hearingOfficerCanSchedule: boolean('hearing_officer_can_schedule')
+      .notNull()
+      .default(true),
+    hearingOfficerCanMarkHeld: boolean('hearing_officer_can_mark_held')
+      .notNull()
+      .default(true),
+    hearingOfficerCanIssuePreliminary: boolean(
+      'hearing_officer_can_issue_preliminary',
+    )
+      .notNull()
+      .default(false),
+
+    // ALJ capabilities
+    aljCanSchedule: boolean('alj_can_schedule').notNull().default(false),
+    aljCanDecide: boolean('alj_can_decide').notNull().default(true),
+
+    // Procedural constraints
+    requireSeparateDecider: boolean('require_separate_decider')
+      .notNull()
+      .default(true),
+    statutoryWindowDays: integer('statutory_window_days').notNull().default(10),
+    maxContinuances: integer('max_continuances').notNull().default(3),
+
+    // Lifecycle metadata
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: varchar('created_by', { length: 256 }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('idx_hpc_tenant_jur_prog_unique').on(
+      table.tenantId,
+      table.jurisdictionCode,
+      table.programCode,
+    ),
+    index('idx_hpc_jurisdiction').on(table.jurisdictionCode),
+    index('idx_hpc_active').on(table.isActive),
+  ],
+);
+
+/**
+ * hearing_officer_program_grants — Per-user authorization grants.
+ *
+ * A grant authorizes one user to act on hearings for a specific set of program
+ * codes within one tenant × one jurisdiction. Grants are time-bounded
+ * (effectiveDate / expiryDate) and can be soft-revoked via isActive=false.
+ *
+ * The unique constraint (user_id, tenant_id, jurisdiction_code) ensures one
+ * row per (user, tenant, jurisdiction) — multiple programs are expressed as a
+ * text[] in programCodes rather than multiple rows. This keeps revocation
+ * atomic and avoids fragmented grant histories.
+ *
+ * grantedBy is the audit-trail anchor: the user who created the grant. Required
+ * to satisfy CMS MARS-E 2.2 §3.6 (privileged-access provenance).
+ */
+export const hearingOfficerProgramGrants = pgTable(
+  'hearing_officer_program_grants',
+  {
+    id: serial('id').primaryKey(),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id),
+    tenantId: varchar('tenant_id', { length: 64 })
+      .notNull()
+      .references(() => tenants.id),
+    role: varchar('role', { length: 32 }).notNull(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 })
+      .notNull()
+      .references(() => jurisdictions.code),
+
+    // Array of lowercase program codes the grant covers, e.g. ['snap','medicaid'].
+    programCodes: text('program_codes').array().notNull(),
+
+    isActive: boolean('is_active').notNull().default(true),
+    effectiveDate: date('effective_date').notNull(),
+    expiryDate: date('expiry_date'),
+
+    grantedBy: varchar('granted_by', { length: 256 }).notNull(),
+    grantReason: text('grant_reason'),
+
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('idx_hopg_user_tenant_jur_unique').on(
+      table.userId,
+      table.tenantId,
+      table.jurisdictionCode,
+    ),
+    index('idx_hopg_user').on(table.userId),
+    index('idx_hopg_tenant').on(table.tenantId),
+    index('idx_hopg_active').on(table.isActive),
+  ],
+);
+
+export type HearingProgramConfig = typeof hearingProgramConfig.$inferSelect;
+export type InsertHearingProgramConfig =
+  typeof hearingProgramConfig.$inferInsert;
+export type HearingOfficerProgramGrant =
+  typeof hearingOfficerProgramGrants.$inferSelect;
+export type InsertHearingOfficerProgramGrant =
+  typeof hearingOfficerProgramGrants.$inferInsert;
+
+/**
+ * Capability action codes used by the route handlers and middleware to map an
+ * HTTP route to the correct boolean column in hearing_program_config.
+ */
+export type HearingCapabilityAction = 'schedule' | 'mark_held' | 'decide';

@@ -1,0 +1,1261 @@
+import {asyncHandler} from '../middleware/errorHandler';
+/**
+ * @DEFECT #2 CLOSED v10.0.15 — Inline parallel rules engine (400+ lines) replaced.
+ * All eligibility determinations now delegate to rulesEngine.service.ts via
+ * determinationRequestToHouseholdInput() adapter. No hardcoded income tables,
+ * FPL thresholds, or state-specific tables remain in this file.
+ */
+import {z} from 'zod';
+import {Router, Request, Response, NextFunction} from 'express';
+import {v4 as uuidv4} from 'uuid';
+import {ftiAccessLogsArchive} from '../../compliance/reporting/schema/compliance.schema';
+import {auditLogsArchive} from '../../compliance/audit/auditLog.schema';
+import {
+  DeterminationRequestSchema,
+  CSVRowSchema,
+  normalizeCSVRow,
+} from '../../shared/types/eedictionary';
+import type {
+  DeterminationRequest,
+  DeterminationResponse,
+  JawnDetermination,
+  ComparisonResult,
+  ProofTrace,
+  Explanation,
+} from '../../shared/types/eedictionary';
+import type {HybridVerificationResult} from '../../engine/hybrid/hybridGateway/types';
+import {
+  rulesEngine,
+  type HouseholdInput,
+} from '../../engine/hybrid/rulesEngine.service';
+import {getSnapMaxAllotment} from '../../programs/snap/snapBenefitConfig.service';
+import {
+  getFederalSnapIncomeLimitPercent,
+  getFederalSnapMonthlyIncomeLimits,
+  getFederalSnapScalarAmount,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+import {eq, count, min, max, and, gte, sql} from 'drizzle-orm';
+import {
+  requireAuth,
+  requireStaff,
+  requireAAL,
+  requireMinimumRole,
+} from '../middleware/auth';
+import {createLogger} from '../shared/logger.service';
+import {auditLogService} from '../../compliance/audit/auditLog.service';
+import {
+  attachExecutionContext,
+  getExecutionContext,
+} from '../middleware/executionContext';
+import {pingDatabase} from '../infrastructure/platformDiagnostics.service';
+import {safeError} from '../utils/safeErrorMessage';
+import {db} from '../db';
+import {households} from '../../cases/determinations/schema/household.schema';
+import {auditLogs} from '../../compliance/audit/auditLog.schema';
+import {SUPPORTED_JURISDICTION_CODES} from '../../shared/schema/enums';
+
+/**
+ * Convert a determination request to the engine's integer-cent household facts.
+ */
+function determinationRequestToHouseholdInput(
+  request: DeterminationRequest,
+): HouseholdInput {
+  const asOfDate = request.determinationDate.slice(0, 10);
+  const grossIncomeCents = request.financials.grossMonthlyIncome;
+  return {
+    size: request.household.size,
+    grossMonthlyIncome: grossIncomeCents,
+    earnedIncome: request.financials.earnedIncome,
+    unearnedIncome: request.financials.unearnedIncome,
+    asOfDate,
+    hasElderly: request.household.hasElderlyMember || false,
+    hasDisabled: request.household.hasDisabledMember || false,
+    shelterCosts: request.deductions.shelterDeduction,
+    dependentCareExpenses: request.deductions.dependentCareDeduction,
+    medicalExpenses: request.deductions.medicalDeduction,
+    categoricalEligibility: request.eligibilityFactors?.categoricallyEligible
+      ? 'BBCE'
+      : undefined,
+    state: request.stateCode,
+    assets: request.financials.resources,
+  };
+}
+
+interface EligibilityCalculation {
+  determination: JawnDetermination;
+  gatewayVerification: HybridVerificationResult;
+}
+
+/**
+ * Run one integrated deterministic-plus-Z3 eligibility path for a case.
+ */
+async function calculateEligibilityViaEngine(
+  request: DeterminationRequest,
+): Promise<EligibilityCalculation> {
+  const program = request.program;
+  const input = determinationRequestToHouseholdInput(request);
+
+  const result = await rulesEngine.calculateEligibilityWithHybridVerification(
+    program,
+    input,
+    request.caseId,
+    request.stateCode,
+    {
+      tenantId: getExecutionContext()?.tenantId,
+      triggeredBy: 'audit_determination',
+    },
+  );
+  const gatewayVerification = result.gatewayVerification;
+  if (!gatewayVerification) {
+    throw new ManualReviewRequiredError(
+      {
+        key: `${program.toLowerCase()}.z3_determination`,
+        jurisdictionCode: request.stateCode,
+        asOfDate: request.determinationDate.slice(0, 10),
+      },
+      'unavailable',
+    );
+  }
+
+  const eligible = gatewayVerification.decision.determination === 'eligible';
+  if (
+    gatewayVerification.decision.determination !== 'eligible' &&
+    gatewayVerification.decision.determination !== 'ineligible'
+  ) {
+    throw new ManualReviewRequiredError(
+      {
+        key: `${program.toLowerCase()}.z3_determination`,
+        jurisdictionCode: request.stateCode,
+        asOfDate: request.determinationDate.slice(0, 10),
+      },
+      'unavailable',
+    );
+  }
+
+  if (eligible !== result.rulesEngineResult.isEligible) {
+    throw new ManualReviewRequiredError(
+      {
+        key: `${program.toLowerCase()}.z3_determination`,
+        jurisdictionCode: request.stateCode,
+        asOfDate: request.determinationDate.slice(0, 10),
+      },
+      'ambiguous',
+    );
+  }
+
+  return {
+    determination: {
+      eligible,
+      benefitAmount: eligible
+        ? result.rulesEngineResult.monthlyBenefit
+        : undefined,
+      netIncome: result.rulesEngineResult.netIncomeTest.actual,
+      grossIncomeTest: result.rulesEngineResult.grossIncomeTest.passed,
+      netIncomeTest: result.rulesEngineResult.netIncomeTest.passed,
+      ...(result.rulesEngineResult.assetTest
+        ? {resourceTest: result.rulesEngineResult.assetTest.passed}
+        : {}),
+    },
+    gatewayVerification,
+  };
+}
+
+const routeLogger = createLogger('audit');
+
+const router = Router();
+
+const AuditFindingSchema = z
+  .object({
+    field: z.string().optional(),
+    resourceType: z.string().optional(),
+    action: z.string().optional(),
+  })
+  .passthrough();
+
+const BatchCheckSchema = z.object({
+  rows: z.array(z.record(z.unknown())),
+});
+
+router.use(attachExecutionContext);
+
+const eligibilityWorkerRoles = [
+  'eligibility_worker',
+  'qc_reviewer',
+  'supervisor',
+  'program_admin',
+  'platform_admin',
+] as const;
+
+const requireRole = (allowedRoles: readonly string[]) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const userRole = req.user?.role || 'applicant';
+    if (allowedRoles.includes(userRole)) {
+      return next();
+    }
+    return res
+      .status(403)
+      .json({success: false, error: 'Forbidden: insufficient permissions'});
+  };
+};
+
+function compareResults(
+  eeeResult: DeterminationRequest['eeeDetermination'],
+  jawnResult: JawnDetermination,
+): ComparisonResult {
+  const eligibilityMatch = eeeResult.eligible === jawnResult.eligible;
+
+  let amountMatch = true;
+  let amountDifference: number | undefined;
+
+  if (
+    eeeResult.eligible &&
+    jawnResult.eligible &&
+    eeeResult.benefitAmount !== undefined &&
+    jawnResult.benefitAmount !== undefined
+  ) {
+    amountDifference = Math.abs(
+      eeeResult.benefitAmount - jawnResult.benefitAmount,
+    );
+    amountMatch = amountDifference <= 1;
+  }
+
+  const divergenceDetected = !eligibilityMatch || !amountMatch;
+
+  let divergenceType: 'eligibility' | 'amount' | 'both' | undefined;
+  if (!eligibilityMatch && !amountMatch) {
+    divergenceType = 'both';
+  } else if (!eligibilityMatch) {
+    divergenceType = 'eligibility';
+  } else if (!amountMatch) {
+    divergenceType = 'amount';
+  }
+
+  let recommendation: 'PROCEED' | 'HALT' | 'REVIEW' = 'PROCEED';
+  if (!eligibilityMatch) {
+    recommendation = 'HALT';
+  } else if (amountDifference && amountDifference > 10) {
+    recommendation = 'HALT';
+  } else if (amountDifference && amountDifference > 0) {
+    recommendation = 'REVIEW';
+  }
+
+  return {
+    divergenceDetected,
+    divergenceType,
+    amountDifference,
+    recommendation,
+  };
+}
+
+function generateProofTrace(calculation: EligibilityCalculation): ProofTrace {
+  const {gatewayVerification} = calculation;
+  const {symbolicLayer, rulesAsCodeContext} = gatewayVerification;
+  return {
+    z3Expression: JSON.stringify({
+      solverRunId: symbolicLayer.solverRunId,
+      result: symbolicLayer.result,
+      status: symbolicLayer.status,
+      formalRules: rulesAsCodeContext.formalRulesUsed,
+      statutorySources: rulesAsCodeContext.statutorySourcesReferenced,
+      violations: symbolicLayer.violations,
+      unsatCore: symbolicLayer.unsatCore,
+      constraintCount: symbolicLayer.constraintCount,
+      assertionCount: symbolicLayer.assertionCount,
+    }),
+    satisfiable: symbolicLayer.result === 'SAT',
+    violatedRules: symbolicLayer.violations.map(violation => violation.ruleId),
+    appliedRules: rulesAsCodeContext.formalRulesUsed.map(rule => rule.ruleId),
+  };
+}
+
+async function generateExplanation(
+  request: DeterminationRequest,
+  jawnResult: JawnDetermination,
+  comparison: ComparisonResult,
+): Promise<Explanation> {
+  const steps: string[] = [];
+  const asOfDate = request.determinationDate.slice(0, 10);
+  const jurisdictionCode = request.stateCode;
+  const incomeLimits = getFederalSnapMonthlyIncomeLimits(
+    request.household.size,
+    jurisdictionCode,
+    asOfDate,
+  );
+  const grossIncomeLimitPercent = getFederalSnapIncomeLimitPercent(
+    'gross',
+    'US',
+    asOfDate,
+  );
+  const netIncomeLimitPercent = getFederalSnapIncomeLimitPercent(
+    'net',
+    'US',
+    asOfDate,
+  );
+  const earnedIncomeDeductionPercent = getFederalSnapScalarAmount(
+    'snap.earned_income_deduction_percent',
+    'US',
+    asOfDate,
+  );
+  const netIncomeAllotmentPercent = getFederalSnapScalarAmount(
+    'snap.net_income_allotment_percent',
+    'US',
+    asOfDate,
+  );
+
+  // Request financials are in integer cents; divide by 100 for dollar display.
+  const grossLimitDollars = incomeLimits.grossMonthlyDollars;
+  const grossIncomeDollars = (
+    request.financials.grossMonthlyIncome / 100
+  ).toFixed(2);
+  steps.push(
+    `Gross income test: $${grossIncomeDollars} vs ${grossIncomeLimitPercent}% FPL limit of $${grossLimitDollars} ` +
+      `for household of ${request.household.size} - ${jawnResult.grossIncomeTest ? 'PASSED' : 'FAILED'}`,
+  );
+
+  const earnedDeductionDollars = (
+    (request.financials.earnedIncome / 100) *
+    (earnedIncomeDeductionPercent / 100)
+  ).toFixed(2);
+  steps.push(
+    `Applied ${earnedIncomeDeductionPercent}% earned income deduction: $${earnedDeductionDollars}`,
+  );
+
+  const stdDedDollars = (request.deductions.standardDeduction / 100).toFixed(2);
+  steps.push(`Applied standard deduction: $${stdDedDollars}`);
+
+  if (request.deductions.dependentCareDeduction > 0) {
+    steps.push(
+      `Applied dependent care deduction: $${(request.deductions.dependentCareDeduction / 100).toFixed(2)}`,
+    );
+  }
+
+  if (request.deductions.shelterDeduction > 0) {
+    steps.push(
+      `Applied shelter deduction: $${(request.deductions.shelterDeduction / 100).toFixed(2)}`,
+    );
+  }
+
+  const netLimitDollars = incomeLimits.netMonthlyDollars;
+  // jawnResult.netIncome is stored in integer cents; divide by 100 for display.
+  const netIncomeDollars = (jawnResult.netIncome / 100).toFixed(2);
+  steps.push(
+    `Net income test: $${netIncomeDollars} vs ${netIncomeLimitPercent}% FPL limit of $${netLimitDollars} ` +
+      `- ${jawnResult.netIncomeTest ? 'PASSED' : 'FAILED'}`,
+  );
+
+  if (jawnResult.eligible && jawnResult.benefitAmount) {
+    const maxAllot = await getSnapMaxAllotment(
+      request.household.size,
+      {asOfDate, timeZone: 'UTC'},
+      jurisdictionCode,
+    );
+    const allotmentReduction = (
+      (jawnResult.netIncome / 100) *
+      (netIncomeAllotmentPercent / 100)
+    ).toFixed(2);
+    const benefitDollars = (jawnResult.benefitAmount / 100).toFixed(2);
+    steps.push(
+      `Benefit calculation: Max benefit amount ($${maxAllot}) - ${netIncomeAllotmentPercent}% net income ($${allotmentReduction}) = $${benefitDollars}`,
+    );
+  }
+
+  let summary: string;
+  if (comparison.divergenceDetected) {
+    const eeeBenefit = request.eeeDetermination.benefitAmount;
+    const jawnBenefit = jawnResult.benefitAmount;
+    summary =
+      `DIVERGENCE DETECTED: E&E calculated ${request.eeeDetermination.eligible ? 'eligible' : 'ineligible'}` +
+      (eeeBenefit !== undefined
+        ? ` with $${(eeeBenefit / 100).toFixed(2)}`
+        : '') +
+      `, JAWN calculated ${jawnResult.eligible ? 'eligible' : 'ineligible'}` +
+      (jawnBenefit !== undefined
+        ? ` with $${(jawnBenefit / 100).toFixed(2)}`
+        : '') +
+      `. Recommendation: ${comparison.recommendation}`;
+  } else {
+    const jawnBenefit = jawnResult.benefitAmount;
+    summary =
+      `Household is ${jawnResult.eligible ? 'eligible' : 'ineligible'} for SNAP` +
+      (jawnBenefit !== undefined
+        ? ` with monthly benefit of $${(jawnBenefit / 100).toFixed(2)}`
+        : '');
+  }
+
+  return {
+    summary,
+    fns310Section: 'Chapter 5, Section 500',
+    statutoryCitation: '7 CFR 273.9',
+    detailedSteps: steps,
+  };
+}
+
+/**
+ * @apiDoc {
+ *   "title": "Eligibility Determination",
+ *   "auth": "staff",
+ *   "description": "Runs a full JAWN eligibility determination for a single case and compares it against the existing E&E result. Returns a proof trace, Z3 formal verification expression, and human-readable explanation. Divergences trigger a HALT or REVIEW recommendation.",
+ *   "requestShape": {
+ *     "caseId": "string",
+ *     "program": "string (snap | medicaid | tanf | liheap | ssi)",
+ *     "jurisdictionCode": "string (optional, default: US)",
+ *     "household": "{ size: number, hasElderlyMember?: boolean, hasDisabledMember?: boolean }",
+ *     "financials": "{ grossMonthlyIncome: number (cents), earnedIncome: number (cents) }",
+ *     "deductions": "{ standardDeduction: number (cents), shelterDeduction?: number (cents), dependentCareDeduction?: number (cents), medicalDeduction?: number (cents) }",
+ *     "eeeDetermination": "{ eligible: boolean, benefitAmount?: number (cents) }"
+ *   }
+ * }
+ */
+router.post(
+  '/v1/determination',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    const startTime = Date.now();
+    const requestId = uuidv4();
+
+    try {
+      const parseResult = DeterminationRequestSchema.safeParse(req.body);
+
+      if (!parseResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'VALIDATION_ERROR',
+          message: 'Invalid request payload',
+          details: parseResult.error.errors,
+        });
+      }
+
+      const request = parseResult.data;
+
+      const supportedPrograms = [
+        'snap',
+        'medicaid',
+        'tanf',
+        'liheap',
+        'ohep',
+        'ssi',
+      ];
+      if (!supportedPrograms.includes(request.program)) {
+        return res.status(422).json({
+          success: false,
+          error: 'UNSUPPORTED_PROGRAM',
+          message: `Program '${request.program}' is not supported.`,
+        });
+      }
+
+      let calculation: EligibilityCalculation;
+      let jawnDetermination: JawnDetermination;
+      try {
+        calculation = await calculateEligibilityViaEngine(request);
+        jawnDetermination = calculation.determination;
+      } catch (engineErr) {
+        routeLogger.error('Rules engine unavailable for determination', {
+          action: 'determination',
+          route: '/api/audit/v1/determination',
+          program: request.program,
+          error:
+            engineErr instanceof Error ? engineErr.message : String(engineErr),
+        });
+        const requiresManualReview =
+          engineErr instanceof ManualReviewRequiredError;
+        return res.status(503).json({
+          success: false,
+          error: requiresManualReview
+            ? 'MANUAL_REVIEW_REQUIRED'
+            : 'ELIGIBILITY_ENGINE_UNAVAILABLE',
+          message: requiresManualReview
+            ? engineErr.message
+            : 'Eligibility engine unavailable. Manual review required.',
+          manualReviewRequired: true,
+        });
+      }
+      const comparison = compareResults(
+        request.eeeDetermination,
+        jawnDetermination,
+      );
+      let proofTrace: ProofTrace;
+      let explanation: Explanation;
+      try {
+        proofTrace = generateProofTrace(calculation);
+        explanation = await generateExplanation(
+          request,
+          jawnDetermination,
+          comparison,
+        );
+      } catch (error) {
+        if (!(error instanceof ManualReviewRequiredError)) throw error;
+        return res.status(503).json({
+          success: false,
+          error: 'MANUAL_REVIEW_REQUIRED',
+          message: error.message,
+          manualReviewRequired: true,
+        });
+      }
+
+      const response: DeterminationResponse = {
+        jawnDetermination,
+        comparison,
+        proofTrace,
+        explanation,
+        audit: {
+          requestId,
+          timestamp: new Date().toISOString(),
+          processingTimeMs: Date.now() - startTime,
+          engineVersion: '1.0.0',
+        },
+      };
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'AUDIT_TRIGGER',
+          resource: 'audit_determination',
+          resourceId: String(requestId),
+          details: {
+            program: request.program,
+            caseId: request.caseId,
+            divergenceDetected: comparison.divergenceDetected,
+            recommendation: comparison.recommendation,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json(response);
+    } catch (error) {
+      routeLogger.error('Determination error', {
+        action: 'determinationError',
+        route: '/api/audit/v1/determine',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'INTERNAL_ERROR',
+        message: 'An error occurred processing the determination',
+        requestId,
+      });
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Batch Eligibility Audit",
+ *   "auth": "eligibility_worker",
+ *   "description": "Processes an array of case rows (CSV format) through the JAWN eligibility engine and returns divergence results for each. Used for bulk QC reviews and E&E reconciliation audits.",
+ *   "requestShape": {
+ *     "rows": "array of CSV row objects matching the DeterminationRequest schema"
+ *   }
+ * }
+ */
+router.post(
+  '/v1/batch',
+  requireAuth,
+  requireRole(eligibilityWorkerRoles),
+  asyncHandler(async (req: Request, res: Response) => {
+    const jobId = uuidv4();
+
+    try {
+      const _batchParsed = BatchCheckSchema.safeParse(req.body);
+      if (!_batchParsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'VALIDATION_ERROR',
+          message: "Request must include 'rows' array of CSV data",
+          details: _batchParsed.error.issues,
+        });
+      }
+      const {rows} = _batchParsed.data;
+
+      const results = {
+        jobId,
+        status: 'completed' as const,
+        totalCases: rows.length,
+        processedCases: 0,
+        divergenceCount: 0,
+        manualReviewCount: 0,
+        results: [] as Array<{
+          caseId?: string;
+          rowNumber: number;
+          divergenceDetected: boolean;
+          recommendation: string;
+          manualReviewRequired?: boolean;
+          reason?: string;
+        }>,
+      };
+
+      for (const [rowIndex, row] of rows.entries()) {
+        const rowNumber = rowIndex + 1;
+        const sourceCaseId =
+          typeof row === 'object' &&
+          row !== null &&
+          'CASE_ID' in row &&
+          typeof row.CASE_ID === 'string'
+            ? row.CASE_ID
+            : undefined;
+        try {
+          const csvParse = CSVRowSchema.safeParse(row);
+          if (!csvParse.success) {
+            results.manualReviewCount++;
+            results.results.push({
+              caseId: sourceCaseId,
+              rowNumber,
+              divergenceDetected: false,
+              recommendation: 'REVIEW',
+              manualReviewRequired: true,
+              reason: 'CSV row validation failed; manual review is required.',
+            });
+            continue;
+          }
+
+          const normalizedRequest = normalizeCSVRow(csvParse.data);
+
+          let jawnDetermination: JawnDetermination | null = null;
+          let calculation: EligibilityCalculation | null = null;
+          let manualReviewReason: string | undefined;
+
+          try {
+            const supported = [
+              'snap',
+              'medicaid',
+              'tanf',
+              'liheap',
+              'ohep',
+              'ssi',
+            ];
+            if (supported.includes(normalizedRequest.program)) {
+              calculation =
+                await calculateEligibilityViaEngine(normalizedRequest);
+              jawnDetermination = calculation.determination;
+            } else {
+              manualReviewReason =
+                'No eligibility calculation is configured for this program.';
+            }
+          } catch (engineErr) {
+            manualReviewReason =
+              engineErr instanceof ManualReviewRequiredError
+                ? engineErr.message
+                : 'The eligibility engine could not complete this row.';
+            routeLogger.error('Rules engine unavailable for batch row', {
+              action: 'batchProcessRow',
+              program: normalizedRequest.program,
+              caseId: normalizedRequest.caseId,
+              error:
+                engineErr instanceof Error
+                  ? engineErr.message
+                  : String(engineErr),
+            });
+          }
+
+          if (jawnDetermination) {
+            const comparison = compareResults(
+              normalizedRequest.eeeDetermination,
+              jawnDetermination,
+            );
+
+            results.results.push({
+              caseId: normalizedRequest.caseId,
+              rowNumber,
+              divergenceDetected: comparison.divergenceDetected,
+              recommendation: comparison.recommendation,
+            });
+
+            if (comparison.divergenceDetected) {
+              results.divergenceCount++;
+            }
+          } else {
+            results.manualReviewCount++;
+            results.results.push({
+              caseId: normalizedRequest.caseId,
+              rowNumber,
+              divergenceDetected: false,
+              recommendation: 'REVIEW',
+              manualReviewRequired: true,
+              reason:
+                manualReviewReason ??
+                'No determination was produced; manual review is required.',
+            });
+          }
+        } catch (rowError) {
+          routeLogger.error('Error processing row', {
+            action: 'batchProcessRow',
+            route: '/api/audit/v1/batch',
+            error:
+              rowError instanceof Error ? rowError.message : String(rowError),
+          });
+          results.manualReviewCount++;
+          results.results.push({
+            caseId: sourceCaseId,
+            rowNumber,
+            divergenceDetected: false,
+            recommendation: 'REVIEW',
+            manualReviewRequired: true,
+            reason:
+              'The row could not be normalized; manual review is required.',
+          });
+        } finally {
+          results.processedCases++;
+        }
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'AUDIT_BATCH',
+          resource: 'audit_batch',
+          resourceId: String(jobId),
+          details: {
+            totalCases: results.totalCases,
+            processedCases: results.processedCases,
+            divergenceCount: results.divergenceCount,
+            manualReviewCount: results.manualReviewCount,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json(results);
+    } catch (error) {
+      routeLogger.error('Batch processing error', {
+        action: 'batchProcessing',
+        route: '/api/audit/v1/batch',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'INTERNAL_ERROR',
+        message: 'An error occurred during batch processing',
+        jobId,
+      });
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Recent Audit Logs",
+ *   "auth": "supervisor",
+ *   "description": "Returns the most recent audit log entries (up to 200). platform_admin receives a cross-tenant view; all other supervisors receive only their own tenant's audit trail. Requires AAL3."
+ * }
+ */
+router.get(
+  '/recent',
+  requireAuth,
+  // @control(NIST-800-53/AC-3): Supervisor-minimum gate — eligibility workers must not
+  // see the global audit feed.  Non-platform_admin callers receive only their
+  // own tenant's audit trail via the tenantId argument to getRecentAuditLogs.
+  requireMinimumRole('supervisor'),
+  requireAAL(3),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      auditLogService
+        .logSensitiveAccess(
+          req.user?.id || 'anonymous',
+          'audit_logs_read',
+          'audit_logs',
+          ['userId', 'action', 'ipAddress', 'resourceId'],
+          req,
+        )
+        .catch(err => {
+          routeLogger.warn('[audit] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const limit = Math.min(parseInt(String(req.query.limit)) || 50, 200);
+      // platform_admin → cross-tenant view (tenantId=undefined, no WHERE clause).
+      // All other staff → scoped to their own jurisdiction (tenantId supplied).
+      const scopedTenantId =
+        req.user?.role === 'platform_admin'
+          ? undefined
+          : (req.user?.tenantId ?? undefined);
+      const recentLogs = await auditLogService.getRecentAuditLogs(
+        limit,
+        scopedTenantId,
+      );
+
+      const mapped = recentLogs.map(log => ({
+        id: log.id,
+        event: log.action,
+        action: log.action,
+        resource: log.resource,
+        resourceId: log.resourceId,
+        userEmail: log.userEmail || 'system',
+        userRole: log.userRole || 'system',
+        user: log.userEmail || 'system',
+        ip: log.ipAddress || '—',
+        ipAddress: log.ipAddress || '—',
+        severity: log.severity ? 'high' : 'info',
+        success: log.success,
+        timestamp: log.createdAt?.toISOString() || new Date().toISOString(),
+        createdAt: log.createdAt?.toISOString() || new Date().toISOString(),
+      }));
+
+      res.json(mapped);
+    } catch (error) {
+      routeLogger.error('Error fetching recent audit logs', {
+        action: 'fetchRecentAuditLogs',
+        route: '/api/audit/recent',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR'});
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Export Audit Logs (CSV)",
+ *   "auth": "staff",
+ *   "description": "Streams up to 5,000 audit log entries as a CSV download. Tenant-scoped for all roles except platform_admin. Requires AAL3. Sensitive-access event is logged on every call."
+ * }
+ */
+router.get(
+  '/export',
+  requireAuth,
+  requireStaff,
+  requireAAL(3),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      auditLogService
+        .logSensitiveAccess(
+          req.user?.id || 'anonymous',
+          'audit_logs_export',
+          'audit_logs',
+          ['userId', 'action', 'ipAddress', 'resourceId', 'severity'],
+          req,
+        )
+        .catch(err => {
+          routeLogger.warn('[audit] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const limit = Math.min(parseInt(String(req.query.limit)) || 1000, 5000);
+      // platform_admin → cross-tenant export; all others → tenant-scoped export.
+      const scopedTenantId =
+        req.user?.role === 'platform_admin'
+          ? undefined
+          : (req.user?.tenantId ?? undefined);
+      const recentLogs = await auditLogService.getRecentAuditLogs(
+        limit,
+        scopedTenantId,
+      );
+
+      const csvRows = recentLogs.map(log =>
+        [
+          log.id,
+          log.createdAt?.toISOString() || '',
+          log.action,
+          log.resource,
+          log.resourceId || '',
+          log.userEmail || 'system',
+          log.userRole || 'system',
+          log.ipAddress || '',
+          log.success ? 'true' : 'false',
+          log.severity ? 'high' : 'info',
+        ]
+          .map(v => `"${String(v).replace(/"/g, '""')}"`)
+          .join(','),
+      );
+
+      const csv = [
+        'id,timestamp,action,resource,resourceId,userEmail,userRole,ipAddress,success,severity',
+        ...csvRows,
+      ].join('\n');
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="audit-log-${Date.now()}.csv"`,
+      );
+      res.send(csv);
+    } catch (error) {
+      routeLogger.error('Error exporting audit logs', {
+        action: 'exportAuditLogs',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({error: 'Failed to export audit logs', code: 'EXPORT_ERROR'});
+    }
+  }),
+);
+
+const _AuditPolicyChatSchema = z
+  .object({
+    traceId: z.string(),
+    mode: z.string().optional(),
+    program: z.string().optional(),
+    jurisdiction: z.string().optional(),
+    queryText: z.string(),
+    responseText: z.string().optional(),
+    citationsReturned: z.array(z.string()).optional(),
+    z3VerificationResult: z.record(z.unknown()).optional(),
+    userRole: z.string().optional(),
+    timestamp: z.string().optional(),
+  })
+  .passthrough();
+
+/**
+ * @apiDoc {
+ *   "title": "Log Policy Chat Audit",
+ *   "auth": "none",
+ *   "description": "Records a policy-chat query/response pair in the audit trail with Z3 verification metadata. Called automatically by the AI Policy Assistant after each response.",
+ *   "requestShape": {
+ *     "traceId": "string (required)",
+ *     "queryText": "string (required)",
+ *     "mode": "string (optional)",
+ *     "program": "string (optional)",
+ *     "jurisdiction": "string (optional)",
+ *     "responseText": "string (optional)",
+ *     "citationsReturned": "string[] (optional)",
+ *     "z3VerificationResult": "object (optional)"
+ *   }
+ * }
+ */
+router.post(
+  '/policy-chat',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _sp = _AuditPolicyChatSchema.safeParse(req.body);
+      if (!_sp.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _sp.error.issues,
+        });
+      const {
+        traceId,
+        mode,
+        program,
+        jurisdiction,
+        queryText,
+        responseText,
+        citationsReturned,
+        z3VerificationResult,
+        userRole,
+        timestamp,
+      } = req.body;
+
+      if (!traceId || !queryText) {
+        res.status(400).json({
+          success: false,
+          error: 'traceId and queryText are required',
+        });
+        return;
+      }
+
+      await auditLogService.logPolicyChatAudit({
+        traceId,
+        mode: mode || 'unknown',
+        program: program || 'general',
+        jurisdiction: jurisdiction || 'us',
+        queryText,
+        responseText,
+        citationsReturned,
+        z3VerificationResult,
+        userEmail: req.user?.email || 'anonymous',
+        userRole: userRole || req.user?.role || 'unknown',
+        ipAddress: req.ip || '0.0.0.0',
+        timestamp,
+      });
+
+      res.json({success: true, traceId});
+    } catch (error) {
+      routeLogger.error('Error logging policy chat audit', {
+        action: 'policyChatAudit',
+        route: '/api/audit/policy-chat',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.json({success: true});
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Log PII Field Access",
+ *   "auth": "user",
+ *   "description": "Records a PII field reveal event triggered by the Redact component. Any authenticated user can log their own reveals. Stored as PII_FIELD_REVEALED in the audit trail.",
+ *   "requestShape": {
+ *     "field": "string (field name revealed)",
+ *     "resourceType": "string (e.g. 'case', 'household')",
+ *     "action": "string (e.g. 'reveal')"
+ *   }
+ * }
+ */
+router.post(
+  '/pii-access',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _autoSp = AuditFindingSchema.safeParse(req.body);
+      if (!_autoSp.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _autoSp.error.issues,
+        });
+      const {field, resourceType, action} = req.body as Record<string, unknown>;
+      await auditLogService.log({
+        userId: String(req.user!.id),
+        action: 'PII_FIELD_REVEALED',
+        resource: String(resourceType ?? 'unknown'),
+        resourceId: String(field ?? 'unknown'),
+        details: {field, action},
+        req,
+      });
+      res.json({success: true});
+    } catch (err: unknown) {
+      res
+        .status(500)
+        .json({success: false, error: safeError(err, 'Operation failed')});
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Household Audit Timeline",
+ *   "auth": "user",
+ *   "description": "Returns the citizen-visible audit timeline for a household (only events the applicant is permitted to see, such as status changes, notices, and logins). Ownership-enforced — callers may only view their own household's history."
+ * }
+ */
+router.get(
+  '/household/:householdId',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const householdId = parseInt(req.params.householdId as string, 10);
+      if (isNaN(householdId) || householdId <= 0) {
+        return res
+          .status(400)
+          .json({success: false, error: 'Invalid household ID'});
+      }
+
+      // Ownership check — deny-by-default
+      const [household] = await db
+        .select({id: households.id, primaryUserId: households.primaryUserId})
+        .from(households)
+        .where(eq(households.id, householdId));
+
+      if (!household) {
+        return res
+          .status(404)
+          .json({success: false, error: 'Household not found'});
+      }
+      if (household.primaryUserId !== req.user!.id) {
+        const log = createLogger('auditRoutes');
+        log.warn('IDOR attempt on /audit/household/:householdId', {
+          requestedHouseholdId: householdId,
+          requestingUserId: req.user!.id,
+          ownerUserId: household.primaryUserId,
+        });
+        return res.status(403).json({success: false, error: 'Access denied'});
+      }
+
+      const limit = Math.min(
+        parseInt(String(req.query.limit ?? '50'), 10),
+        200,
+      );
+
+      // Fetch all events where resourceId = householdId (covers eligibility worker + citizen actions)
+      // Ownership is already enforced above; this gives the full household timeline
+      const userLogs = await auditLogService.queryAuditLogs({
+        resourceId: String(householdId),
+        limit,
+      });
+
+      const CITIZEN_VISIBLE_ACTIONS = new Set([
+        'NOTICE_GENERATED',
+        'NOTICE_SENT',
+        'ELIGIBILITY_DETERMINED',
+        'CASE_STATUS_CHANGED',
+        'BENEFIT_AMOUNT_UPDATED',
+        'DOCUMENT_SUBMITTED',
+        'APPLICATION_SUBMITTED',
+        'AUTH_LOGIN',
+        'PII_FIELD_REVEALED',
+      ]);
+      const filtered = userLogs.filter((logEntry: Record<string, unknown>) => {
+        const act = String(logEntry.action ?? '');
+        return CITIZEN_VISIBLE_ACTIONS.has(act);
+      });
+      res.json({events: filtered, count: filtered.length, householdId});
+    } catch (err: unknown) {
+      res
+        .status(500)
+        .json({success: false, error: safeError(err, 'Operation failed')});
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Audit Archive Stats",
+ *   "auth": "platform_admin",
+ *   "description": "Returns row counts and date ranges for both audit archive tables (audit_logs_archive and fti_access_logs_archive). Used to monitor archival job health. Requires AAL3 and platform_admin role."
+ * }
+ */
+router.get(
+  '/archive-stats',
+  requireAuth,
+  requireAAL(3),
+  requireRole(['platform_admin']),
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const [auditArchiveStats, ftiArchiveStats] = await Promise.all([
+        db
+          .select({
+            rowCount: count(),
+            oldestCreatedAt: min(auditLogsArchive.createdAt),
+            newestCreatedAt: max(auditLogsArchive.createdAt),
+            oldestArchivedAt: min(auditLogsArchive.archivedAt),
+            newestArchivedAt: max(auditLogsArchive.archivedAt),
+          })
+          .from(auditLogsArchive),
+        db
+          .select({
+            rowCount: count(),
+            oldestCreatedAt: min(ftiAccessLogsArchive.createdAt),
+            newestCreatedAt: max(ftiAccessLogsArchive.createdAt),
+            oldestArchivedAt: min(ftiAccessLogsArchive.archivedAt),
+            newestArchivedAt: max(ftiAccessLogsArchive.archivedAt),
+          })
+          .from(ftiAccessLogsArchive),
+      ]);
+
+      res.json({
+        success: true,
+        auditLogsArchive: auditArchiveStats[0] ?? {
+          rowCount: 0,
+          oldestCreatedAt: null,
+          newestCreatedAt: null,
+          oldestArchivedAt: null,
+          newestArchivedAt: null,
+        },
+        ftiAccessLogsArchive: ftiArchiveStats[0] ?? {
+          rowCount: 0,
+          oldestCreatedAt: null,
+          newestCreatedAt: null,
+          oldestArchivedAt: null,
+          newestArchivedAt: null,
+        },
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching archive stats', {
+        action: 'archiveStats',
+        route: '/api/audit/archive-stats',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({success: false, error: 'Failed to fetch archive stats'});
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Password Reset Count",
+ *   "auth": "supervisor",
+ *   "description": "Returns the count of successful password resets in the last 30 days, tenant-scoped for non-platform-admins. Used by the Security Settings dashboard."
+ * }
+ */
+router.get(
+  '/password-reset-count',
+  requireAuth,
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const scopedTenantId =
+        req.user?.role === 'platform_admin'
+          ? undefined
+          : (req.user?.tenantId ?? undefined);
+
+      const conditions = [
+        eq(auditLogs.action, 'AUTH_PASSWORD_RESET_COMPLETE'),
+        gte(auditLogs.createdAt, thirtyDaysAgo),
+      ];
+      if (scopedTenantId) {
+        conditions.push(eq(auditLogs.stateTenantId, scopedTenantId));
+      }
+
+      const result = await db
+        .select({count: sql<number>`count(*)::int`})
+        .from(auditLogs)
+        .where(and(...conditions));
+
+      const resetCount = result[0]?.count ?? 0;
+      res.json({count: resetCount, windowDays: 30});
+    } catch (error) {
+      routeLogger.error('Error fetching password reset count', {
+        action: 'passwordResetCount',
+        route: '/api/audit/password-reset-count',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({error: 'Failed to retrieve password reset count'});
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Audit Service Health",
+ *   "auth": "none",
+ *   "description": "Returns the health status of the audit service and its database connection. Returns 200 (healthy) or 503 (degraded) with supported programs and states."
+ * }
+ */
+router.get(
+  '/v1/health',
+  asyncHandler(async (_req: Request, res: Response) => {
+    const startTime = Date.now();
+    let dbStatus: 'connected' | 'disconnected' = 'disconnected';
+
+    try {
+      await pingDatabase();
+      dbStatus = 'connected';
+    } catch {
+      dbStatus = 'disconnected';
+    }
+
+    const overallStatus = dbStatus === 'connected' ? 'healthy' : 'degraded';
+    const statusCode = overallStatus === 'healthy' ? 200 : 503;
+
+    res.status(statusCode).json({
+      status: overallStatus,
+      version: '8.0.0',
+      timestamp: new Date().toISOString(),
+      uptime: Math.floor(process.uptime()),
+      responseTime: Date.now() - startTime,
+      services: {
+        database: dbStatus,
+      },
+      supportedPrograms: [
+        'snap',
+        'medicaid',
+        'tanf',
+        'liheap',
+        'ssi',
+        'eitc',
+        'vita',
+      ],
+      supportedStates: [...SUPPORTED_JURISDICTION_CODES],
+    });
+  }),
+);
+
+export default router;

@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {resolveIeeDevelopmentDatabaseConfig} from './developmentDatabaseConfig';
+
+test('development derives a direct runtime URL while preserving TLS and connection options', () => {
+  const config = resolveIeeDevelopmentDatabaseConfig({
+    DATABASE_URL:
+      'postgresql://postgres:managed-admin-pwd-fixture@helium.example:5432/heliumdb?sslmode=verify-full&connect_timeout=5',
+    JAWN_IEE_RUNTIME_PASSWORD: 'test-only-runtime-password-'.repeat(2),
+  });
+  const url = new URL(config.databaseUrl);
+  assert.equal(url.username, 'jawn_iee_runtime');
+  assert.equal(
+    url.password,
+    'test-only-runtime-password-test-only-runtime-password-',
+  );
+  assert.equal(url.hostname, 'helium.example');
+  assert.equal(url.pathname, '/heliumdb');
+  assert.equal(url.searchParams.get('sslmode'), 'verify-full');
+  assert.equal(url.searchParams.get('connect_timeout'), '5');
+  assert.equal(config.physicalDatabaseName, 'heliumdb');
+});
+
+test('development rejects missing managed connection or runtime password', () => {
+  for (const env of [
+    {},
+    {DATABASE_URL: 'postgresql://postgres:admin@example.test/heliumdb'},
+    {JAWN_IEE_RUNTIME_PASSWORD: 'x'.repeat(40)},
+  ]) {
+    assert.throws(() => resolveIeeDevelopmentDatabaseConfig(env));
+  }
+});
+
+test('development rejects a wrong managed target and strips identity overrides', () => {
+  assert.throws(
+    () =>
+      resolveIeeDevelopmentDatabaseConfig({
+        DATABASE_URL: 'postgresql://postgres:admin@example.test/other',
+        JAWN_IEE_RUNTIME_PASSWORD: 'x'.repeat(40),
+      }),
+    /must identify the managed postgres login on heliumdb/,
+  );
+  const config = resolveIeeDevelopmentDatabaseConfig({
+    DATABASE_URL:
+      'postgresql://postgres:admin@example.test/heliumdb?user=other&role=other&sslmode=verify-full',
+    JAWN_IEE_RUNTIME_PASSWORD: 'x'.repeat(40),
+  });
+  const url = new URL(config.databaseUrl);
+  assert.equal(url.searchParams.has('user'), false);
+  assert.equal(url.searchParams.has('role'), false);
+  assert.equal(url.searchParams.get('sslmode'), 'verify-full');
+});
+
+test('invalid or unsafe URLs fail without echoing connection values', () => {
+  for (const value of [
+    'private-invalid-value',
+    'https://example.test/private',
+  ]) {
+    assert.throws(
+      () =>
+        resolveIeeDevelopmentDatabaseConfig({
+          DATABASE_URL: value,
+          JAWN_IEE_RUNTIME_PASSWORD: 'never-print-this-password'.repeat(2),
+        }),
+      (error: unknown) =>
+        error instanceof Error &&
+        !error.message.includes(value) &&
+        !error.message.includes('never-print-this-password'),
+    );
+  }
+});

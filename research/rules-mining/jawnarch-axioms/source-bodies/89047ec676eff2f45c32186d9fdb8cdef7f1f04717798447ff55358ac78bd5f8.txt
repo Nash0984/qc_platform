@@ -1,0 +1,453 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadTANFMaxBenefitFromDB,
+  loadTANFEarnedIncomeDisregardFlatCentsFromDB,
+  loadTANFEarnedIncomeDisregardRemainderDivisorFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+} from '../jurisdictionRulesEngines.shared';
+import { getTanfLimitsFromParams } from '../../tanfLimitLookup.service';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TX — Texas Rules Engine (Texas Works / Choices TANF; federal SNAP)
+//
+// TANF authority: 1 Tex. Admin. Code §§ 372.301–372.334 (HHSC)
+//   Income limit: payment standard (~17% FPL) from tanf_income_limits DB.
+//   Time limit: federal 60-month lifetime cap (no shorter TX state limit).
+//   Work requirement: 30 hrs/wk single parent; 35 combined two-parent (42 USC 607).
+//   Earned income disregard: $120 + 1/3 remainder for first 4 employment months.
+// SNAP: federal 130% FPL gross / 100% FPL net (no BBCE) — 40 Tex. Admin. Code § 809.
+// Medicaid: TX did NOT expand Medicaid under ACA; parents ~17% FPL; no childless adult coverage.
+//   Authority: 40 Tex. Admin. Code §§ 366.1–366.3.
+// ═══════════════════════════════════════════════════════════════════════════
+
+export class TexasRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    const snapData = await loadSNAPDataBundle(
+      'TX',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+    );
+
+    breakdown.push(`Texas SNAP Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(`Data source: ${snapData.dataSource}`);
+
+    const grossLimit = snapData.grossMonthlyLimitCents;
+    const netLimit = snapData.netMonthlyLimitCents;
+    const grossPct = Math.round(snapData.grossIncomeLimit * 100);
+    const netPct = Math.round(snapData.netIncomeLimit * 100);
+
+    breakdown.push(
+      `Gross income limit (${grossPct}% FPL / snap_income_limits): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (${netPct}% FPL / snap_income_limits): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    let grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (input.hasElderly || input.hasDisabled) {
+      grossTestPassed = true;
+      breakdown.push(
+        `✓ Gross income test bypassed (elderly/disabled household)`,
+      );
+    } else if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 130% FPL`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const assetLimit = snapData.assetLimit;
+    let assetTestPassed = true;
+    if (input.assets !== undefined && input.assets > assetLimit) {
+      assetTestPassed = false;
+      ineligibilityReasons.push(
+        `Assets exceed $${(assetLimit / 100).toFixed(2)} limit`,
+      );
+      breakdown.push(`✗ Asset test failed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    const totalDeductions =
+      standardDeduction + earnedIncomeDeduction + dependentCareDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = assetTestPassed && grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment - Math.floor(netIncome * 0.3),
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'TX',
+      stateProgramName: 'Texas SNAP',
+      monthlyBenefit,
+      reason: isEligible ? 'Eligible for Texas SNAP' : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      assetTest: {
+        passed: assetTestPassed,
+        limit: assetLimit,
+        actual: input.assets || 0,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: 0,
+        medical: 0,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '40 Tex. Admin. Code § 809',
+          title: 'Texas SNAP',
+          description:
+            'Texas uses federal SNAP eligibility standards (130% FPL gross, no BBCE)',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Texas Works / Choices TANF Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+
+    // ADR-010 fail-closed: max benefit loaded from tanf_income_limits DB table.
+    // Payment standard = income limit for TX (@verified FY1996 freeze).
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'TX',
+      input.householdSize,
+    );
+
+    // TX income limit equals the payment standard (stored as maxGrossIncome in DB).
+    // Migrated from tanf_income_limits to program_parameters (Task #11800)
+    const txLimits = await getTanfLimitsFromParams(
+      'TX',
+      Math.min(Math.max(input.householdSize, 1), 8),
+    );
+    if (!txLimits || txLimits.maxGrossIncome == null) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No active TANF income limit row for jurisdictionCode=TX householdSize=${input.householdSize}. ` +
+          `Seed program_parameters (TANF). (1 Tex. Admin. Code § 372.303) — manualReviewRequired`,
+      );
+    }
+
+    const incomeLimit = txLimits.maxGrossIncome;
+    breakdown.push(
+      `Maximum benefit (payment standard): $${(maxBenefit / 100).toFixed(2)} (DB: tanf_income_limits jurisdictionCode=TX)`,
+    );
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}`);
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(
+        `Gross income exceeds payment standard (income limit)`,
+      );
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(
+        `TANF requires dependent children or pregnancy`,
+      );
+      breakdown.push(`✗ Must have dependent children or be pregnant`);
+    }
+
+    const isEligible: boolean = incomePassed && hasChildren;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      // Earned income disregard: flat amount + 1/3 of remainder (DB-driven, ADR-010; 1 Tex. Admin. Code § 372.334)
+      const eidFlatCentsTX =
+        await loadTANFEarnedIncomeDisregardFlatCentsFromDB('TX');
+      const eidRemDivisorTX =
+        await loadTANFEarnedIncomeDisregardRemainderDivisorFromDB('TX');
+      const earnedDisregard = Math.min(
+        input.earnedIncome,
+        eidFlatCentsTX +
+          Math.floor(
+            Math.max(0, input.earnedIncome - eidFlatCentsTX) / eidRemDivisorTX,
+          ),
+      );
+      const countableIncome = Math.max(
+        0,
+        input.grossMonthlyIncome - earnedDisregard,
+      );
+      monthlyBenefit = Math.max(0, maxBenefit - countableIncome);
+      breakdown.push(
+        `Earned income disregard: $${(earnedDisregard / 100).toFixed(2)} ($120 + 1/3 remainder; 1 Tex. Admin. Code § 372.334)`,
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'TX',
+      stateProgramName: 'Texas Works / Choices',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Texas TANF (Texas Works)'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '1 Tex. Admin. Code § 372.303',
+          title: 'Texas Works TANF',
+          description:
+            'Payment standard equals income limit; FY1996 amounts frozen; 60-month federal lifetime limit',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    // Texas did NOT expand Medicaid under ACA. Very restrictive eligibility.
+    // Parents/caretaker relatives: 15% FPL per CMS Medicaid & CHIP Eligibility
+    // Levels FY2026 (40 Tex. Admin. Code § 366.3). Previously hardcoded as
+    // ~17% FPL — ADR-082-v2 corrected this to the CMS-sourced value now in
+    // program_parameters (medicaid.income_limit_pct, TX).
+    // Children: 206% FPL (CHIP). Pregnant women: 198% FPL.
+    // Childless adults: NOT eligible under TX Medicaid.
+    breakdown.push(`Texas Medicaid Eligibility Calculation`);
+    breakdown.push(
+      `Note: Texas has NOT expanded Medicaid under the ACA (42 USC § 1396a)`,
+    );
+
+    let incomeLimit: number;
+    let category: string;
+
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('TX'),
+        )) * 100;
+      category = 'Pregnant Women (40 Tex. Admin. Code § 366.303)';
+    } else if (
+      (input.childrenUnder18 || 0) > 0 &&
+      (input.childrenAges || []).some((a) => a < 19)
+    ) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('TX'),
+        )) * 100;
+      category = 'Children — CHIP (40 Tex. Admin. Code § 366.3)';
+    } else if ((input.childrenUnder18 || 0) > 0) {
+      // Parent/caretaker of dependent children — very low threshold, DB-sourced
+      const txAdultPct = await loadMedicaidAdultIncomeFplPctFromDB('TX');
+      incomeLimit =
+        (await getMonthlyFPLPercent(input.householdSize, txAdultPct)) * 100;
+      category = `Parent/Caretaker Relative (${txAdultPct}% FPL — 40 Tex. Admin. Code § 366.3)`;
+    } else {
+      // Childless adults not eligible (no ACA expansion)
+      return {
+        isEligible: false,
+        program: 'MEDICAID',
+        jurisdictionCode: 'TX',
+        stateProgramName: 'Texas Medicaid',
+        reason:
+          'Texas has not expanded Medicaid under the ACA; childless adults are not eligible for TX Medicaid (42 USC § 1396a; 40 Tex. Admin. Code § 366.3)',
+        ineligibilityReasons: [
+          'Texas has not expanded Medicaid; no coverage pathway for non-elderly childless adults',
+        ],
+        incomeTest: { passed: false, actualGross: input.grossMonthlyIncome },
+        calculationBreakdown: [
+          'Texas Medicaid (non-expansion state)',
+          'ACA Medicaid adult expansion (138% FPL) was NOT adopted by Texas',
+          'Eligible categories: children (CHIP ≤206% FPL), pregnant women (≤198% FPL), parents/caretakers (~17% FPL)',
+          'Childless adults have no coverage pathway under current TX state plan',
+        ],
+        policyCitations: [
+          {
+            code: '40 Tex. Admin. Code § 366.3',
+            title: 'Texas Medicaid',
+            description:
+              'Texas state Medicaid eligibility — non-expansion state',
+          },
+        ],
+      };
+    }
+
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}/month`);
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(
+      `MAGI income (after 5% disregard): $${(magiIncome / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'TX',
+      stateProgramName: 'Texas Medicaid',
+      reason: incomePassed
+        ? `Eligible for ${category}`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '40 Tex. Admin. Code § 366.3',
+          title: 'Texas Medicaid',
+          description:
+            'Non-expansion state; restrictive eligibility categories',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'TX' });
+  }
+
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'TX' });
+  }
+
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'TX' });
+  }
+
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'TX' });
+  }
+
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // TX CEAP/LIHEAP: 150% FPIG (Federal Poverty Income Guidelines) income test.
+    // TX TDHCA Community Affairs Income Guidelines PY2026; 42 U.S.C. § 8624(b)(2).
+    // FPIG = FPL for the 48 contiguous states + DC; the two terms are interchangeable.
+    // The federal LIHEAP statute permits states to use 150% FPL as an alternative to
+    // 60% SMI (42 U.S.C. § 8624(b)(2)); Texas elects the FPL-based ceiling approach.
+    const incomeLimitCents =
+      (await getMonthlyFPLPercent(input.householdSize, 150)) * 100;
+    const incomePassed = input.grossMonthlyIncome <= incomeLimitCents;
+    const breakdown: string[] = [
+      'Texas CEAP / LIHEAP Eligibility — 150% FPIG Threshold (TX TDHCA Community Affairs Income Guidelines PY2026)',
+      `Household size: ${input.householdSize}`,
+      `150% FPIG monthly threshold: $${(incomeLimitCents / 100).toFixed(2)}`,
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+      incomePassed ? '✓ Income test passed' : '✗ Income test failed',
+    ];
+    return {
+      isEligible: incomePassed,
+      program: 'LIHEAP',
+      jurisdictionCode: 'TX',
+      stateProgramName: 'Texas CEAP',
+      monthlyBenefit: 0,
+      reason: incomePassed
+        ? 'Eligible for Texas CEAP'
+        : 'Gross income exceeds 150% FPIG threshold (TX TDHCA Community Affairs Income Guidelines PY2026)',
+      ineligibilityReasons: incomePassed
+        ? undefined
+        : [
+            'Gross income exceeds 150% FPIG threshold (TX TDHCA Community Affairs Income Guidelines PY2026)',
+          ],
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimitCents,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'TX TDHCA Community Affairs Income Guidelines PY2026; 42 U.S.C. § 8624(b)(2)',
+          title: 'Texas CEAP Income Test — 150% FPIG',
+          description:
+            'Texas CEAP gross income must not exceed 150% Federal Poverty Income Guidelines (FPIG = FPL for 48 states + DC)',
+        },
+      ],
+    };
+  }
+}
+export const texasRulesEngine = new TexasRulesEngine();

@@ -1,0 +1,11 @@
+/**
+ * engine/policy/embeddings.ts
+ *
+ * Re-export facade so engine/policy/* modules import embedding utilities
+ * from a stable sibling path (tested via vi.mock('../../engine/policy/embeddings')).
+ */
+export {
+  generatePolicyEmbedding,
+  EMBEDDING_MODEL,
+  cosineSimilarity,
+} from '../z3/embeddings.service';

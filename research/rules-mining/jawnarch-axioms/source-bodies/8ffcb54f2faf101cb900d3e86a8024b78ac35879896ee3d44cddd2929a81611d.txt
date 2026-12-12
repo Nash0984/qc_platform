@@ -1,0 +1,25 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../middleware/errorHandler';
+import { requireAuth } from '../../middleware/auth';
+import { ruleChangeLogService } from '../../../engine/policy/rules/ruleChangeLog.service';
+import { logger } from '../../shared/logger.service';
+import { attachExecutionContext } from '../../middleware/executionContext';
+
+export const ruleChangeLogsRouter = Router();
+ruleChangeLogsRouter.use(attachExecutionContext);
+ruleChangeLogsRouter.get(
+  '/',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const results = await ruleChangeLogService.getRecent(limit);
+      res.json(results);
+    } catch (error) {
+      logger.error('Failed to fetch rule change logs', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Determine","auth":"role-restricted","description":"Creates a new determine record. Requires appropriate role.","requestShape":{"caseId":"required","program":"required","householdData":"required"}} */

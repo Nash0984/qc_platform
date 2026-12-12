@@ -1,0 +1,464 @@
+/**
+ * JAWN v9.0.0 Federal Standard — Neuro-Symbolic Hybrid Engine (legacy gateway adapter)
+ *
+ * ACTIVE SERVICE — This file is in active use despite prior "DEPRECATED" label.
+ *
+ * Live consumers (verified):
+ *   - server/routes/casework.routes.ts (value import — eligibility processing)
+ *   - server/routes/documents/upload.routes.ts (value import — document analysis)
+ *   - @domain/infrastructure/geminiClass.service (type-only import — EligibilityRequest)
+ *
+ * DO NOT DELETE without first migrating all consumers to neuroSymbolicEngine/index.ts.
+ *
+ * Architecture note: This service bridges the legacy gateway API surface to the
+ * canonical three-layer pipeline (hybridGateway/index.ts). The NSE pipeline
+ * (neuroSymbolicEngine/index.ts) is the gold-standard path for new integrations.
+ */
+import { rulesEngine, type RulesEngineResult } from './rulesEngine.service';
+import { geminiService } from '../../api/infrastructure/geminiClass.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { NeuroSymbolicEligibilityRequest } from '../../shared/interfaces/eligibility';
+import { getFederalPovertyLevel } from '../../shared/config/regulatory';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+
+const log = createLogger('neuroSymbolicGateway');
+
+export type DocumentType =
+  | 'paystub'
+  | 'lease'
+  | 'utility_bill'
+  | 'bank_statement'
+  | 'tax_return'
+  | 'identity_document'
+  | 'medical_document'
+  | 'benefit_letter'
+  | 'employment_verification'
+  | 'w2'
+  | '1099_misc'
+  | '1099_nec'
+  | '1099_int'
+  | '1099_div'
+  | '1099_g'
+  | 'schedule_c'
+  | '1098_t'
+  | 'unknown';
+
+export interface DocumentClassificationResult {
+  documentType: DocumentType;
+  confidence: number;
+  extractedData: Record<string, unknown>;
+  riskFlags: string[];
+  processingTimeMs: number;
+}
+
+export type EligibilityRequest = NeuroSymbolicEligibilityRequest;
+
+export interface NeuroSymbolicResult {
+  isEligible: boolean | null;
+  rulesEngineResult: RulesEngineResult;
+  z3Result: {
+    satisfied: boolean;
+    proofGenerated: boolean;
+    violations: string[];
+    processingTimeMs: number;
+  };
+  trace: NeuroSymbolicTrace;
+  citations: string[];
+  confidence: number;
+  requiresHumanReview: boolean;
+  explanation: string;
+}
+
+export interface NeuroSymbolicTrace {
+  timestamp: string;
+  layers: {
+    neural: {
+      inputProcessed: boolean;
+      extractedFacts: Record<string, unknown>;
+      processingTimeMs: number;
+    };
+    rulesAsCode: {
+      rulesEvaluated: number;
+      rulesPassed: number;
+      rulesFailed: number;
+      processingTimeMs: number;
+    };
+    z3Verification: {
+      constraintsSatisfied: boolean;
+      proofGenerated: boolean;
+      processingTimeMs: number;
+    };
+  };
+  decision: {
+    source: 'rules_engine' | 'z3_verified';
+    confidence: number;
+    explanation: string;
+  };
+}
+
+// @feature(eligibility/neuroSymbolicGateway): Orchestration gateway bridging Gemini neural OCR layer with Z3 formal verification (dual-engine pipeline)
+class NeuroSymbolicGateway {
+  /**
+   * @deprecated Use hybridGateway.verifyEligibility() for the canonical three-layer pipeline.
+   * This method delegates to the rules engine with Z3-style trace formatting.
+   *
+   * ACTIVE CALLER NOTE: This method IS called in production via facade.ts
+   * (server/routes/casework.routes.ts, server/routes/documents/upload.routes.ts).
+   * It uses rulesEngine.evaluate() as the PRIMARY computation — NOT the Z3 solver.
+   * Results are labeled 'z3_verified' in the trace but are NOT formally verified.
+   * Any divergence between this path and the canonical Z3 path (neuroSymbolicEngine/index.ts)
+   * is captured via action: 'LEGACY_ENGINE_FALLBACK_ACTIVATED' in the audit log.
+   *
+   * Migration path: all callers should move to neuroSymbolicEngine.evaluate() or
+   * hybridGateway.verifyEligibility(). Do not add new callers.
+   */
+  async determineEligibility(
+    request: EligibilityRequest,
+  ): Promise<NeuroSymbolicResult> {
+    const startTime = Date.now();
+    const trace: NeuroSymbolicTrace = {
+      timestamp: new Date().toISOString(),
+      layers: {
+        neural: {
+          inputProcessed: false,
+          extractedFacts: {},
+          processingTimeMs: 0,
+        },
+        rulesAsCode: {
+          rulesEvaluated: 0,
+          rulesPassed: 0,
+          rulesFailed: 0,
+          processingTimeMs: 0,
+        },
+        z3Verification: {
+          constraintsSatisfied: false,
+          proofGenerated: false,
+          processingTimeMs: 0,
+        },
+      },
+      decision: { source: 'rules_engine', confidence: 0, explanation: '' },
+    };
+
+    // Log every invocation so divergences from the Z3 canonical path are visible.
+    // This method does NOT invoke Z3 — the 'z3Verification' trace layer is synthetic.
+    log.warn(
+      '[NeuroSymbolicGateway] LEGACY_ENGINE_FALLBACK_ACTIVATED: determineEligibility uses rules engine, not Z3',
+      {
+        action: 'LEGACY_ENGINE_FALLBACK_ACTIVATED',
+        program: request.program,
+        gateway: 'legacy_adapter',
+        note: 'Route callers to neuroSymbolicEngine.evaluate() or hybridGateway.verifyEligibility() to get real Z3 results',
+      },
+    );
+
+    const neuralStart = Date.now();
+    const extractedFacts = await this.extractFactsWithNeural(request);
+    trace.layers.neural = {
+      inputProcessed: true,
+      extractedFacts,
+      processingTimeMs: Date.now() - neuralStart,
+    };
+
+    const rulesStart = Date.now();
+    const rulesResult = await rulesEngine.evaluate(request.program, {
+      ...request.householdData,
+      ...extractedFacts,
+    });
+    trace.layers.rulesAsCode = {
+      rulesEvaluated: rulesResult.rulesEvaluated,
+      rulesPassed: rulesResult.rulesPassed,
+      rulesFailed: rulesResult.rulesFailed,
+      processingTimeMs: Date.now() - rulesStart,
+    };
+
+    trace.layers.z3Verification = {
+      constraintsSatisfied: rulesResult.isEligible === true,
+      // This legacy adapter executes rulesEngine.evaluate(), not Z3. A
+      // rules-engine result is not formal proof evidence.
+      proofGenerated: false,
+      processingTimeMs: Date.now() - startTime,
+    };
+
+    const confidence = this.calculateConfidence(rulesResult);
+    const explanation = this.generateExplanation(rulesResult, request.program);
+
+    trace.decision = {
+      source: 'rules_engine',
+      confidence,
+      explanation,
+    };
+
+    const result: NeuroSymbolicResult = {
+      isEligible: rulesResult.isEligible,
+      rulesEngineResult: rulesResult,
+      z3Result: {
+        satisfied: rulesResult.isEligible === true,
+        proofGenerated: false,
+        violations: rulesResult.failedRules || [],
+        processingTimeMs: trace.layers.z3Verification.processingTimeMs,
+      },
+      trace,
+      citations: rulesResult.statutoryCitations || [],
+      confidence,
+      requiresHumanReview: true,
+      explanation,
+    };
+
+    try {
+      await auditLogService.log({
+        action: 'NEURO_SYMBOLIC_QUERY',
+        resource: 'eligibility',
+        details: {
+          program: request.program,
+          queryType: 'eligibility_determination',
+          z3ProofResult: rulesResult.isEligible ? 'sat' : 'unsat',
+          confidence,
+          z3TraceId: trace.timestamp,
+          isEligible: rulesResult.isEligible,
+          gateway: 'legacy_adapter',
+          note: 'Delegating via legacy adapter - use hybridGateway for canonical pipeline',
+        },
+      });
+    } catch (_delegateErr) {}
+
+    return result;
+  }
+
+  private async extractFactsWithNeural(
+    request: EligibilityRequest,
+  ): Promise<Record<string, unknown>> {
+    try {
+      if (!getEnv().GEMINI_API_KEY) {
+        return {
+          federalPovertyLevel: getFederalPovertyLevel(
+            request.householdData.householdSize,
+          ),
+          incomeAsPercentFPL: this.calculateIncomeAsPercentFPL(
+            request.householdData.monthlyIncome,
+            request.householdData.householdSize,
+          ),
+        };
+      }
+      const facts = await geminiService.extractFacts(request);
+      return facts;
+    } catch (error) {
+      log.error('Neural extraction failed, using fallback:', { error });
+      return {
+        federalPovertyLevel: getFederalPovertyLevel(
+          request.householdData.householdSize,
+        ),
+        incomeAsPercentFPL: this.calculateIncomeAsPercentFPL(
+          request.householdData.monthlyIncome,
+          request.householdData.householdSize,
+        ),
+      };
+    }
+  }
+
+  private calculateIncomeAsPercentFPL(
+    monthlyIncome: number,
+    householdSize: number,
+  ): number {
+    const annualIncome = monthlyIncome * 12;
+    const fpl = getFederalPovertyLevel(householdSize);
+    return (annualIncome / fpl) * 100;
+  }
+
+  private calculateConfidence(rulesResult: RulesEngineResult): number {
+    let confidence = 0.5;
+    if (rulesResult.isEligible !== null) confidence += 0.2;
+    confidence += 0.2;
+    confidence += 0.1;
+    return Math.min(confidence, 0.99);
+  }
+
+  private generateExplanation(
+    rulesResult: RulesEngineResult,
+    program: string,
+  ): string {
+    const programName = program.toUpperCase().replace('_', ' ');
+    if (!rulesResult.isEligible) {
+      const failedRules = rulesResult.failedRules.join(', ');
+      return `Based on the Rules-as-Code evaluation, the household does not appear to meet ${programName} eligibility requirements. Failed criteria: ${failedRules}. This is a rules-engine result requiring human review, not a formal proof or final legal determination.`;
+    }
+    return `Based on the Rules-as-Code evaluation, the household appears to meet ${programName} eligibility requirements. All ${rulesResult.rulesPassed} applicable rules passed. This is a rules-engine result requiring human review, not a formal proof or final legal determination.`;
+  }
+
+  async classifyDocument(
+    fileBuffer: Buffer,
+    mimeType: string,
+    filename: string,
+  ): Promise<DocumentClassificationResult> {
+    const startTime = Date.now();
+
+    try {
+      if (!getEnv().GEMINI_API_KEY) {
+        return this.fallbackClassification(filename, startTime);
+      }
+
+      const classificationPrompt = `Analyze this document and classify it into one of these categories:
+- paystub: Pay stubs, earnings statements, wage documents
+- lease: Rental agreements, lease contracts, housing documents
+- utility_bill: Electric, gas, water, phone bills
+- bank_statement: Bank statements, account summaries
+- tax_return: Tax forms, W-2s, 1099s, tax documents
+- identity_document: ID cards, licenses, passports, birth certificates
+- medical_document: Medical records, doctor's notes, prescriptions
+- benefit_letter: Award letters, benefit notices, determination letters
+- employment_verification: Employment letters, verification of employment
+- unknown: Cannot determine document type
+
+Return a JSON object with:
+{
+  "documentType": "<category>",
+  "confidence": <0.0-1.0>,
+  "extractedData": {
+    "incomeAmount": <number if applicable>,
+    "employerName": "<string if applicable>",
+    "dateRange": "<string if applicable>",
+    "otherFields": {}
+  },
+  "riskFlags": ["<any concerns like damaged, incomplete, possibly altered>"]
+}`;
+
+      const response = await geminiService.analyzeDocument(
+        fileBuffer,
+        mimeType,
+        classificationPrompt,
+      );
+
+      const parsed = this.parseClassificationResponse(response);
+
+      return {
+        documentType: parsed.documentType,
+        confidence: parsed.confidence,
+        extractedData: parsed.extractedData,
+        riskFlags: parsed.riskFlags,
+        processingTimeMs: Date.now() - startTime,
+      };
+    } catch (error) {
+      log.error('[NeuroSymbolicGateway] Document classification failed:', {
+        error,
+      });
+      return this.fallbackClassification(filename, startTime);
+    }
+  }
+
+  private fallbackClassification(
+    filename: string,
+    startTime: number,
+  ): DocumentClassificationResult {
+    const lowerFilename = filename.toLowerCase();
+    let documentType: DocumentType = 'unknown';
+    let confidence = 0.4;
+
+    if (
+      lowerFilename.includes('paystub') ||
+      lowerFilename.includes('pay_stub') ||
+      lowerFilename.includes('earnings')
+    ) {
+      documentType = 'paystub';
+      confidence = 0.6;
+    } else if (
+      lowerFilename.includes('lease') ||
+      lowerFilename.includes('rental') ||
+      lowerFilename.includes('housing')
+    ) {
+      documentType = 'lease';
+      confidence = 0.6;
+    } else if (
+      lowerFilename.includes('utility') ||
+      lowerFilename.includes('electric') ||
+      lowerFilename.includes('gas_bill')
+    ) {
+      documentType = 'utility_bill';
+      confidence = 0.6;
+    } else if (
+      lowerFilename.includes('bank') ||
+      lowerFilename.includes('statement')
+    ) {
+      documentType = 'bank_statement';
+      confidence = 0.6;
+    } else if (
+      lowerFilename.includes('tax') ||
+      lowerFilename.includes('w2') ||
+      lowerFilename.includes('1099')
+    ) {
+      documentType = 'tax_return';
+      confidence = 0.6;
+    } else if (
+      lowerFilename.includes('id') ||
+      lowerFilename.includes('license') ||
+      lowerFilename.includes('passport')
+    ) {
+      documentType = 'identity_document';
+      confidence = 0.6;
+    }
+
+    return {
+      documentType,
+      confidence,
+      extractedData: {},
+      riskFlags: ['fallback_classification'],
+      processingTimeMs: Date.now() - startTime,
+    };
+  }
+
+  private parseClassificationResponse(response: string): {
+    documentType: DocumentType;
+    confidence: number;
+    extractedData: Record<string, unknown>;
+    riskFlags: string[];
+  } {
+    try {
+      const jsonMatch = response.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        const validTypes: DocumentType[] = [
+          'paystub',
+          'lease',
+          'utility_bill',
+          'bank_statement',
+          'tax_return',
+          'identity_document',
+          'medical_document',
+          'benefit_letter',
+          'employment_verification',
+          'w2',
+          '1099_misc',
+          '1099_nec',
+          '1099_int',
+          '1099_div',
+          '1099_g',
+          'schedule_c',
+          '1098_t',
+          'unknown',
+        ];
+        return {
+          documentType: validTypes.includes(parsed.documentType)
+            ? parsed.documentType
+            : 'unknown',
+          confidence:
+            typeof parsed.confidence === 'number'
+              ? Math.min(1, Math.max(0, parsed.confidence))
+              : 0.5,
+          extractedData: parsed.extractedData || {},
+          riskFlags: Array.isArray(parsed.riskFlags) ? parsed.riskFlags : [],
+        };
+      }
+    } catch (_e) {
+      log.warn(
+        '[NeuroSymbolicGateway] Failed to parse classification response',
+      );
+    }
+    return {
+      documentType: 'unknown',
+      confidence: 0.3,
+      extractedData: {},
+      riskFlags: ['parse_error'],
+    };
+  }
+}
+
+export const neuroSymbolicGateway = new NeuroSymbolicGateway();

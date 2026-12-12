@@ -1,0 +1,49 @@
+{
+  "recordType": "historical-runtime-policy-values",
+  "runtimeAuthority": false,
+  "formerRuntimeCopies": ["jawn_iee", "jawn-benefits-portal"],
+  "formerSourceClaims": [
+    "The old SMI map was attributed to HHS ACF LIHEAP FY2025; that claim and citation were not independently verified in this task.",
+    "The old jurisdiction FPL percentages cited state plans and statutes in comments; those claims and effective periods were not independently verified in this task.",
+    "The old federal percentage ceilings were attributed to 42 U.S.C. § 8624(b)(2); their use as a calculation rule was not approved by this task."
+  ],
+  "annualSmiForHouseholdOfFourDollars": {
+    "UT": 97700,
+    "IN": 79800,
+    "MI": 84700,
+    "MD": 115600,
+    "CA": 105200,
+    "PA": 88900,
+    "VA": 108200,
+    "DC": 116900,
+    "NM": 71100,
+    "NY": 97800,
+    "TX": 83400,
+    "FL": 78200,
+    "US": 83000
+  },
+  "householdSizeAdjustmentPercent": {
+    "1": 70,
+    "2": 80,
+    "3": 90,
+    "4": 100,
+    "5": 108,
+    "6": 116,
+    "7": 124,
+    "8": 132
+  },
+  "formerThresholdPercentages": {
+    "federalFplCeiling": 150,
+    "federalSmiCeiling": 60,
+    "jurisdictionFplLimits": {
+      "MD": 175,
+      "CA": 200,
+      "CO": 165,
+      "DC": 200,
+      "IL": 200,
+      "NJ": 200,
+      "OH": 175
+    },
+    "sixtyPercentSmiFplEquivalent": 185
+  }
+}

@@ -1,0 +1,1149 @@
+/**
+ * documentationExport.routes.ts — Documentation export center
+ *
+ * Documentation Export Center API
+ * Role-scoped operational convenience reports generated from current application state.
+ * These exports are not formal compliance evidence: none has a publisher, retention
+ * schedule, or immutable downstream evidence consumer.
+ *
+ * Endpoints:
+ *   GET /status                          — live artifact inventory for the current role
+ *   GET /generate/oscal                  — OSCAL Component Definition (JSON)
+ *   GET /generate/sbom                   — CycloneDX + SPDX SBOM (ZIP)
+ *   GET /generate/rules-as-code          — Rules-as-Code Manifest (Markdown)
+ *   GET /generate/policy-analog-yaml      — policy analog YAML Parameters (YAML)
+ */
+
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireRole } from '../middleware/auth';
+import type { UserRole } from '../../shared/schema/userRoles';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { db } from '../db';
+import { programParameters } from '../../engine/policy/schema/policy.schema';
+import { eq, sql } from 'drizzle-orm';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { ZipArchive } from 'archiver';
+
+const logger = createLogger('documentationExport');
+const router = Router();
+
+router.use(requireAuth);
+
+const ROOT = resolve(process.cwd());
+
+type RacRuleRow = {
+  id: string;
+  jurisdiction_code: string;
+  program_code: string;
+  domain: string;
+  rule_type: string;
+  rule_id: string;
+  representation: string;
+  content: unknown;
+  effective_date: string | Date;
+  expiration_date: string | Date | null;
+  citation: string;
+  status: string;
+  approved_at: string | Date;
+};
+
+function mapRacContent(content: unknown): {
+  z3Logic: string | null;
+  z3Smt: string | null;
+  description: string | null;
+  statutoryCitation: string | null;
+  cfrCitation: string | null;
+  oscalControlIds: string[];
+} {
+  const value =
+    content && typeof content === 'object'
+      ? (content as Record<string, unknown>)
+      : {};
+  const stringValue = (key: string): string | null =>
+    typeof value[key] === 'string' ? (value[key] as string) : null;
+  const controls = value.oscalControlIds ?? value.oscal_control_ids;
+  return {
+    z3Logic: stringValue('z3Logic') ?? stringValue('z3_logic'),
+    z3Smt: stringValue('z3Smt') ?? stringValue('z3_smt'),
+    description: stringValue('description'),
+    statutoryCitation:
+      stringValue('statutoryCitation') ?? stringValue('statutory_citation'),
+    cfrCitation: stringValue('cfrCitation') ?? stringValue('cfr_citation'),
+    oscalControlIds: Array.isArray(controls)
+      ? controls.filter((id): id is string => typeof id === 'string')
+      : [],
+  };
+}
+
+type ExportKey = 'oscal' | 'sbom' | 'rulesAsCode' | 'policyAnalogYaml';
+
+interface ExportDefinition {
+  owner: string;
+  audience: string;
+  purpose: string;
+  publisher: string;
+  retention: string;
+  downstreamConsumer: string;
+  allowedRoles: readonly UserRole[];
+}
+
+/**
+ * The export registry is the access and documentation authority for this surface.
+ *
+ * If a future export is promoted to formal evidence, its definition must first
+ * name a publisher, owner, retention schedule, and downstream consumer. Until
+ * then, every export remains explicitly labeled as a current-state convenience
+ * report.
+ */
+const EXPORT_DEFINITIONS: Record<ExportKey, ExportDefinition> = {
+  oscal: {
+    owner: 'Security Operations',
+    audience:
+      'Security administrators, compliance officers, and platform administrators',
+    purpose:
+      'Review the current implementation-to-control mapping during internal security and compliance review.',
+    publisher: 'On-demand Documentation Export Center download',
+    retention: 'None; the server does not retain the generated file.',
+    downstreamConsumer:
+      'Internal security/compliance review and procurement preparation; not a formal evidence repository.',
+    allowedRoles: ['security_admin', 'compliance_officer', 'platform_admin'],
+  },
+  sbom: {
+    owner: 'Security Operations',
+    audience: 'Security administrators and platform administrators',
+    purpose:
+      'Inspect the current dependency inventory for vulnerability, licensing, and release-readiness review.',
+    publisher: 'On-demand Documentation Export Center download',
+    retention: 'None; the server does not retain the generated file.',
+    downstreamConsumer:
+      'Internal dependency and release review; not a formal evidence repository.',
+    allowedRoles: ['security_admin', 'platform_admin'],
+  },
+  rulesAsCode: {
+    owner: 'Policy Operations',
+    audience: 'Program administrators and platform administrators',
+    purpose:
+      'Review active formal rules, citations, and executable logic maintained in the policy authority.',
+    publisher: 'On-demand Documentation Export Center download',
+    retention: 'None; the server does not retain the generated file.',
+    downstreamConsumer:
+      'Internal policy and rules-engine review; not a signed policy publication.',
+    allowedRoles: ['program_admin', 'platform_admin'],
+  },
+  policyAnalogYaml: {
+    owner: 'Policy Operations',
+    audience: 'Program administrators and platform administrators',
+    purpose:
+      'Inspect approved jurisdiction-aware parameters in policy-analog-compatible YAML form.',
+    publisher: 'On-demand Documentation Export Center download',
+    retention: 'None; the server does not retain the generated file.',
+    downstreamConsumer:
+      'Manual integration and policy review only; no automated evidence consumer is defined.',
+    allowedRoles: ['program_admin', 'platform_admin'],
+  },
+};
+
+function canAccessExport(key: ExportKey, role: UserRole | undefined): boolean {
+  return (
+    role === 'platform_admin' ||
+    (role !== undefined && EXPORT_DEFINITIONS[key].allowedRoles.includes(role))
+  );
+}
+
+function requireExportRole(key: ExportKey) {
+  return requireRole(...EXPORT_DEFINITIONS[key].allowedRoles);
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function generateUUID(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function deterministicId(input: string): string {
+  const hash = createHash('sha256').update(input).digest('hex');
+  const variantNibble = ((parseInt(hash[16], 16) & 0x3) | 0x8).toString(16);
+  return (
+    `${hash.slice(0, 8)}-${hash.slice(8, 12)}` +
+    `-5${hash.slice(13, 16)}` +
+    `-${variantNibble}${hash.slice(17, 20)}` +
+    `-${hash.slice(20, 32)}`
+  );
+}
+
+function normalizeControlId(controlId: string): string {
+  const raw = controlId.toLowerCase().replace(/[^a-z0-9.-]/g, '-');
+  return /^[a-z_]/.test(raw) ? raw : `ctrl-${raw}`;
+}
+
+function toSpdxId(name: string): string {
+  return `SPDXRef-Package-${name
+    .replace(/[^a-zA-Z0-9.-]/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 240)}`;
+}
+
+function parseIntegrityHash(
+  integrity: string | undefined,
+): { alg: string; content: string }[] {
+  if (!integrity) return [];
+  const hashes: { alg: string; content: string }[] = [];
+  for (const part of integrity.split(' ')) {
+    const dashIndex = part.indexOf('-');
+    if (dashIndex === -1) continue;
+    const algorithm = part
+      .substring(0, dashIndex)
+      .toUpperCase()
+      .replace('SHA', 'SHA-');
+    const hash = part.substring(dashIndex + 1);
+    hashes.push({ alg: algorithm, content: hash });
+  }
+  return hashes;
+}
+
+// ─── OSCAL Generation (from live compliance-controls.json) ────────────────────
+
+interface ControlHit {
+  framework: string;
+  id: string;
+  partSlug?: string;
+  rationale: string;
+  file: string;
+  line: number;
+}
+
+interface ControlsJson {
+  generatedAt: string;
+  tagCount: number;
+  frameworks: string[];
+  controls: ControlHit[];
+}
+
+const FRAMEWORK_META: Record<
+  string,
+  { display: string; href: string; title: string }
+> = {
+  'NIST-800-53': {
+    display: 'NIST SP 800-53 Rev. 5',
+    href: 'https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final',
+    title: 'NIST Special Publication 800-53 Revision 5',
+  },
+  HIPAA: {
+    display: 'HIPAA Security Rule',
+    href: 'https://www.hhs.gov/hipaa/for-professionals/security/index.html',
+    title:
+      'Health Insurance Portability and Accountability Act — Security Rule',
+  },
+  'IRS-1075': {
+    display: 'IRS Publication 1075',
+    href: 'https://www.irs.gov/pub/irs-pdf/p1075.pdf',
+    title: 'IRS Publication 1075 — Tax Information Security Guidelines',
+  },
+  'MARS-E': {
+    display: 'MARS-E 2.0',
+    href: 'https://www.cms.gov/files/document/mars-e-document-suite-v20.pdf',
+    title: 'Minimum Acceptable Risk Standards for Exchanges (MARS-E) 2.0',
+  },
+  '7CFR': {
+    display: '7 CFR Part 273',
+    href: 'https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/part-273',
+    title: '7 CFR Part 273 — Certification of Eligible Households (SNAP)',
+  },
+  '42CFR': {
+    display: '42 CFR',
+    href: 'https://www.ecfr.gov/current/title-42',
+    title: '42 CFR — Public Health (Medicaid/CHIP)',
+  },
+};
+
+function buildOscalDocument(data: ControlsJson): object {
+  const generatedAt = new Date().toISOString();
+
+  const grouped = new Map<string, ControlHit[]>();
+  for (const c of data.controls) {
+    const key = `${c.framework}/${c.id}`;
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key)!.push(c);
+  }
+
+  const byFramework = new Map<string, ControlHit[]>();
+  for (const c of data.controls) {
+    if (!byFramework.has(c.framework)) byFramework.set(c.framework, []);
+    byFramework.get(c.framework)!.push(c);
+  }
+
+  const resources: object[] = [];
+  const frameworkUuids = new Map<string, string>();
+  for (const fw of [...data.frameworks].sort()) {
+    const meta = FRAMEWORK_META[fw];
+    if (!meta) continue;
+    const uuid = deterministicId(`back-matter-resource-${fw}`);
+    frameworkUuids.set(fw, uuid);
+    resources.push({
+      uuid,
+      title: meta.title,
+      props: [
+        { name: 'framework-id', value: fw },
+        { name: 'framework-display', value: meta.display },
+      ],
+      rlinks: [{ href: meta.href }],
+    });
+  }
+
+  const controlImplementations = [...byFramework.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([fw, hits]) => {
+      const meta = FRAMEWORK_META[fw];
+      const resourceUuid = frameworkUuids.get(fw);
+      const source = resourceUuid ? `#${resourceUuid}` : (meta?.href ?? fw);
+
+      const reqGrouped = new Map<string, ControlHit[]>();
+      for (const c of hits) {
+        const key = `${c.framework}/${c.id}`;
+        if (!reqGrouped.has(key)) reqGrouped.set(key, []);
+        reqGrouped.get(key)!.push(c);
+      }
+
+      const implementedReqs: object[] = [];
+      for (const [key, reqHits] of [...reqGrouped.entries()].sort()) {
+        const [, controlId] = key.split('/');
+        const oscalControlId = normalizeControlId(controlId);
+        implementedReqs.push({
+          uuid: deterministicId(`implemented-${key}`),
+          'control-id': oscalControlId,
+          description: `Control ${controlId} enforced at ${reqHits.length} location(s).`,
+          statements: reqHits.map((h, idx) => ({
+            'statement-id': `${oscalControlId}-stmt-${idx + 1}`,
+            uuid: deterministicId(`stmt-${key}-${h.file}-${h.line}`),
+            description: h.rationale,
+            props: [
+              { name: 'source-file', value: h.file },
+              { name: 'source-line', value: String(h.line) },
+            ],
+          })),
+        });
+      }
+
+      return {
+        uuid: deterministicId(`ctrl-impl-${fw}`),
+        source,
+        description: `${meta?.display ?? fw} controls — ${hits.length} annotation(s) across ${new Set(hits.map((h) => h.file)).size} file(s).`,
+        props: [{ name: 'framework', value: fw }],
+        'implemented-requirements': implementedReqs,
+      };
+    });
+
+  return {
+    'component-definition': {
+      uuid: deterministicId('jawn-component-definition-root'),
+      metadata: {
+        title: 'JAWN Platform — OSCAL Component Definition (Live Export)',
+        'last-modified': generatedAt,
+        version: '1.0',
+        'oscal-version': '1.1.2',
+        remarks:
+          'Generated live from /admin/documentation-export. Source: compliance-controls.json',
+        props: [
+          {
+            name: 'generation-tool',
+            value: 'JAWN DocumentationExportCenter API',
+          },
+          { name: 'source-generated-at', value: data.generatedAt },
+          { name: 'control-count', value: String(data.tagCount) },
+          { name: 'framework-count', value: String(data.frameworks.length) },
+          { name: 'frameworks', value: data.frameworks.join(', ') },
+          { name: 'live-export-at', value: generatedAt },
+          { name: 'owner', value: EXPORT_DEFINITIONS.oscal.owner },
+          { name: 'audience', value: EXPORT_DEFINITIONS.oscal.audience },
+          { name: 'purpose', value: EXPORT_DEFINITIONS.oscal.purpose },
+          { name: 'publisher', value: EXPORT_DEFINITIONS.oscal.publisher },
+          { name: 'retention', value: EXPORT_DEFINITIONS.oscal.retention },
+          {
+            name: 'downstream-consumer',
+            value: EXPORT_DEFINITIONS.oscal.downstreamConsumer,
+          },
+          { name: 'formal-evidence', value: 'false' },
+        ],
+      },
+      components: [
+        {
+          uuid: deterministicId('jawn-software-component'),
+          type: 'software',
+          title: 'JAWN — Joint Access Welfare Network',
+          description:
+            'Enterprise operating system for the social safety net: deterministic eligibility determination (SNAP, TANF, Medicaid, OHEP, SSI), federal tax processing (VITA/MeF), and full benefit lifecycle management.',
+          'control-implementations': controlImplementations,
+        },
+      ],
+      'back-matter': { resources },
+    },
+  };
+}
+
+// ─── SBOM Generation ──────────────────────────────────────────────────────────
+
+interface CycloneDXComponent {
+  type: string;
+  name: string;
+  version: string;
+  purl: string;
+  licenses?: { license: { id: string } }[];
+  hashes?: { alg: string; content: string }[];
+}
+
+function buildSbomPair(
+  packageJson: {
+    name?: string;
+    version?: string;
+    description?: string;
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  },
+  packageLock: {
+    packages?: Record<
+      string,
+      {
+        version?: string;
+        dev?: boolean;
+        license?: string;
+        integrity?: string;
+        dependencies?: Record<string, string>;
+        optionalDependencies?: Record<string, string>;
+      }
+    >;
+  },
+): { cyclonedx: object; spdx: object } {
+  const timestamp = new Date().toISOString();
+  const serialNumber = `urn:uuid:${generateUUID()}`;
+
+  const _prodDeps = Object.keys(packageJson.dependencies || {});
+  const _devDeps = Object.keys(packageJson.devDependencies || {});
+  const components: CycloneDXComponent[] = [];
+  const dependencies: { ref: string; dependsOn: string[] }[] = [];
+  const packages = packageLock.packages || {};
+
+  for (const [pkgPath, pkgInfo] of Object.entries(packages)) {
+    if (pkgPath === '') continue;
+    const name = pkgPath.replace(/^node_modules\//, '');
+    const version = pkgInfo.version;
+    if (!version) continue;
+
+    const purl = `pkg:npm/${name}@${version}`;
+    const component: CycloneDXComponent = {
+      type: 'library',
+      name,
+      version,
+      purl,
+    };
+    if (pkgInfo.license)
+      component.licenses = [{ license: { id: pkgInfo.license } }];
+    const hashes = parseIntegrityHash(pkgInfo.integrity);
+    if (hashes.length > 0) component.hashes = hashes;
+    components.push(component);
+
+    const depEntries = {
+      ...pkgInfo.dependencies,
+      ...pkgInfo.optionalDependencies,
+    };
+    dependencies.push({
+      ref: purl,
+      dependsOn: Object.keys(depEntries || {}).map(
+        (dep) => `pkg:npm/${dep}@${depEntries[dep]}`,
+      ),
+    });
+  }
+
+  const cyclonedx = {
+    bomFormat: 'CycloneDX',
+    specVersion: '1.5',
+    serialNumber,
+    version: 1,
+    metadata: {
+      timestamp,
+      tools: [
+        { vendor: 'JAWN', name: 'DocumentationExportCenter', version: '1.0.0' },
+      ],
+      component: {
+        type: 'application',
+        name: packageJson.name || 'jawn',
+        version: packageJson.version || '0.0.0',
+        description: packageJson.description || 'JAWN Platform',
+      },
+    },
+    components,
+    dependencies,
+  };
+
+  const rootId = 'SPDXRef-Package-jawn';
+  const spdxPackages = [
+    {
+      SPDXID: rootId,
+      name: packageJson.name ?? 'jawn',
+      versionInfo: packageJson.version ?? '0.0.0',
+      downloadLocation: 'NOASSERTION',
+      filesAnalyzed: false,
+      licenseConcluded: 'NOASSERTION',
+      licenseDeclared: 'NOASSERTION',
+    },
+  ];
+  const spdxRelationships: object[] = [
+    {
+      spdxElementId: 'SPDXRef-DOCUMENT',
+      relationshipType: 'DESCRIBES',
+      relatedSpdxElement: rootId,
+    },
+  ];
+  const seen = new Set<string>();
+  for (const comp of components) {
+    const spdxId = toSpdxId(comp.name);
+    if (seen.has(spdxId)) continue;
+    seen.add(spdxId);
+    const license = comp.licenses?.[0]?.license?.id ?? 'NOASSERTION';
+    spdxPackages.push({
+      SPDXID: spdxId,
+      name: comp.name,
+      versionInfo: comp.version,
+      downloadLocation: `https://registry.npmjs.org/${comp.name}/-/${comp.name.replace(/^@[^/]+\//, '')}-${comp.version}.tgz`,
+      filesAnalyzed: false,
+      licenseConcluded: license,
+      licenseDeclared: license,
+    } as (typeof spdxPackages)[0]);
+    spdxRelationships.push({
+      spdxElementId: rootId,
+      relationshipType: 'DYNAMIC_LINK',
+      relatedSpdxElement: spdxId,
+    });
+  }
+
+  const spdx = {
+    spdxVersion: 'SPDX-2.3',
+    dataLicense: 'CC0-1.0',
+    SPDXID: 'SPDXRef-DOCUMENT',
+    name: `${packageJson.name ?? 'jawn'}-sbom`,
+    documentNamespace: `https://jawn.appliedpolicysystems.com/sbom/spdxdoc-${generateUUID()}`,
+    creationInfo: {
+      created: timestamp,
+      creators: [
+        'Tool: JAWN-DocumentationExportCenter-1.0.0',
+        'Organization: Applied Policy Systems',
+      ],
+    },
+    documentDescribes: [rootId],
+    packages: spdxPackages,
+    relationships: spdxRelationships,
+  };
+
+  return { cyclonedx, spdx };
+}
+
+// ─── policy analog YAML Generation ────────────────────────────────────────────
+
+function buildPolicyAnalogYaml(
+  params: {
+    programCode: string;
+    parameterKey: string;
+    policyAnalogKey: string | null;
+    unit: string | null;
+    jurisdictionCode: string | null;
+    jurisdictionLayer: string;
+    valueCents: number | null;
+    valuePercent: number | null;
+    valueText: string | null;
+    statutoryCitation: string | null;
+    cfrCitation: string | null;
+    fiscalYear: number | null;
+    status: string;
+    effectiveDate: string;
+  }[],
+): string {
+  const generatedAt = new Date().toISOString();
+
+  // Build a set of unique program codes for the metadata block
+  const programSet = new Set(params.map((p) => p.programCode));
+
+  // Group by policyAnalogKey (dot-notation). Rows without a policyAnalogKey fall back
+  // to a synthesised key: gov.jawn.<programCode>.<parameterKey>
+  const byPeKey: Record<string, typeof params> = {};
+  for (const p of params) {
+    const peKey =
+      p.policyAnalogKey ??
+      `gov.jawn.${p.programCode.toLowerCase()}.${p.parameterKey.toLowerCase()}`;
+    if (!byPeKey[peKey]) byPeKey[peKey] = [];
+    byPeKey[peKey].push(p);
+  }
+
+  let yaml = `# jawn_policy Analog Parameter Export\n`;
+  yaml += `# Generated: ${generatedAt}\n`;
+  yaml += `# Source: program_parameters table (live)\n`;
+  yaml += `# Format: policy-analog-compatible YAML — dot-notation keys, date-keyed value schedules\n`;
+  yaml += `# Total parameters: ${params.length}\n\n`;
+  yaml += `metadata:\n`;
+  yaml += `  generated_at: "${generatedAt}"\n`;
+  yaml += `  source: program_parameters\n`;
+  yaml += `  record_count: ${params.length}\n`;
+  yaml += `  programs: [${[...programSet]
+    .sort()
+    .map((p) => `"${p}"`)
+    .join(', ')}]\n\n`;
+  yaml += `parameters:\n`;
+
+  for (const [peKey, keyParams] of Object.entries(byPeKey).sort()) {
+    // Infer description from the first row in this key group
+    const first = keyParams[0];
+    const description = `${first.parameterKey} — ${first.programCode}`;
+    const unit =
+      first.unit ??
+      (first.valueCents !== null
+        ? '/year/USD/cents'
+        : first.valuePercent !== null
+          ? '/percent'
+          : 'text');
+
+    yaml += `  ${peKey}:\n`;
+    yaml += `    description: "${description}"\n`;
+    yaml += `    unit: "${unit}"\n`;
+
+    // Metadata block (citations from first row — they're the same within a key)
+    if (first.statutoryCitation || first.cfrCitation) {
+      yaml += `    metadata:\n`;
+      if (first.statutoryCitation)
+        yaml += `      statutory_citation: "${first.statutoryCitation.replace(/"/g, '\\"')}"\n`;
+      if (first.cfrCitation)
+        yaml += `      cfr_citation: "${first.cfrCitation.replace(/"/g, '\\"')}"\n`;
+      if (first.fiscalYear) yaml += `      fiscal_year: ${first.fiscalYear}\n`;
+    }
+
+    // Values block — each row is keyed by effectiveDate.
+    // Multiple jurisdictions at the same date are emitted as a YAML sequence.
+    yaml += `    values:\n`;
+    const byDate: Record<string, typeof params> = {};
+    for (const p of keyParams) {
+      if (!byDate[p.effectiveDate]) byDate[p.effectiveDate] = [];
+      byDate[p.effectiveDate].push(p);
+    }
+    for (const [date, dateRows] of Object.entries(byDate).sort()) {
+      for (const p of dateRows) {
+        yaml += `      "${date}":\n`;
+        // Emit a single canonical value field per policy analog convention
+        if (p.valueCents !== null) yaml += `        value: ${p.valueCents}\n`;
+        else if (p.valuePercent !== null)
+          yaml += `        value: ${p.valuePercent}\n`;
+        else if (p.valueText)
+          yaml += `        value: "${p.valueText.replace(/"/g, '\\"')}"\n`;
+        yaml += `        jurisdiction: ${p.jurisdictionCode ? `"${p.jurisdictionCode}"` : 'null'}\n`;
+        yaml += `        layer: "${p.jurisdictionLayer}"\n`;
+        yaml += `        status: "${p.status}"\n`;
+      }
+    }
+  }
+
+  return yaml;
+}
+
+// ─── Routes ───────────────────────────────────────────────────────────────────
+
+/** @apiDoc {"title":"Documentation Export Status","auth":"role-restricted","description":"Returns live inventory of documentation convenience reports available to the current role, including owner, audience, purpose, publisher, retention, and downstream consumer."} */
+router.get(
+  '/status',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const controlsJsonPath = resolve(
+        ROOT,
+        'compliance/generated/compliance-controls.json',
+      );
+      const oscalPath = resolve(
+        ROOT,
+        'compliance/generated/oscal-component-definition.json',
+      );
+      const packageJsonPath = resolve(ROOT, 'package.json');
+      const packageLockPath = resolve(ROOT, 'package-lock.json');
+
+      const [formalRulesCount, programParametersCount] = await Promise.all([
+        db.execute<{ id: string }>(sql`
+          SELECT id
+          FROM jawn_iee.rac_rules
+          WHERE status = 'approved' AND representation = 'z3'
+            AND effective_date <= now()
+            AND (expiration_date IS NULL OR expiration_date > now())
+        `),
+        db.select({ id: programParameters.id }).from(programParameters),
+      ]);
+
+      let controlCount = 0;
+      let oscalLastGenerated: string | null = null;
+      let oscalFileSizeBytes: number | null = null;
+      if (existsSync(controlsJsonPath)) {
+        try {
+          const data = JSON.parse(
+            readFileSync(controlsJsonPath, 'utf8'),
+          ) as ControlsJson;
+          controlCount = data.tagCount;
+        } catch {
+          controlCount = 0;
+        }
+      }
+      if (existsSync(oscalPath)) {
+        try {
+          const st = statSync(oscalPath);
+          oscalLastGenerated = st.mtime.toISOString();
+          oscalFileSizeBytes = st.size;
+        } catch {
+          oscalLastGenerated = null;
+          oscalFileSizeBytes = null;
+        }
+      }
+
+      // SBOM size: estimate from live package-lock.json dependency count
+      let sbomEstimatedSizeBytes: number | null = null;
+      if (existsSync(packageLockPath)) {
+        try {
+          const lockData = JSON.parse(
+            readFileSync(packageLockPath, 'utf8'),
+          ) as {
+            packages?: Record<string, unknown>;
+            dependencies?: Record<string, unknown>;
+          };
+          const pkgCount = lockData.packages
+            ? Object.keys(lockData.packages).length
+            : lockData.dependencies
+              ? Object.keys(lockData.dependencies).length
+              : 0;
+          // CycloneDX + SPDX JSON: ~2 KB per package on average
+          sbomEstimatedSizeBytes = pkgCount * 2048;
+        } catch {
+          sbomEstimatedSizeBytes = null;
+        }
+      }
+
+      // SBOM lastGeneratedAt: mtime of package-lock.json (reflects last dep change)
+      let sbomLastGeneratedAt: string | null = null;
+      if (existsSync(packageLockPath)) {
+        try {
+          sbomLastGeneratedAt = statSync(packageLockPath).mtime.toISOString();
+        } catch {
+          sbomLastGeneratedAt = null;
+        }
+      }
+
+      const rulesCount = formalRulesCount.rows.length;
+      const paramsCount = programParametersCount.length;
+
+      // Rules-as-Code size estimate: header ~500 bytes + summary table + ~800 bytes per axiom row
+      const racEstimatedSizeBytes = 500 + rulesCount * 800;
+
+      // policy analog YAML size estimate: header ~300 bytes + ~300 bytes per parameter
+      const yamlEstimatedSizeBytes = 300 + paramsCount * 300;
+
+      const role = _req.user?.role as UserRole | undefined;
+      const artifactStatus = {
+        oscal: {
+          available: existsSync(controlsJsonPath),
+          controlsJsonExists: existsSync(controlsJsonPath),
+          controlCount,
+          preGeneratedPath: oscalPath,
+          preGeneratedAt: oscalLastGenerated,
+          fileSizeBytes: oscalFileSizeBytes,
+          lastGeneratedAt: oscalLastGenerated,
+          description:
+            'OSCAL Component Definition — NIST SP 800-53 / HIPAA / IRS-1075 / MARS-E',
+          ...EXPORT_DEFINITIONS.oscal,
+        },
+        sbom: {
+          available: existsSync(packageJsonPath) && existsSync(packageLockPath),
+          formats: ['CycloneDX 1.5', 'SPDX 2.3'],
+          fileSizeBytes: null,
+          estimatedSizeBytes: sbomEstimatedSizeBytes,
+          lastGeneratedAt: sbomLastGeneratedAt,
+          description: 'Software Bill of Materials — EO 14028 compliant',
+          ...EXPORT_DEFINITIONS.sbom,
+        },
+        rulesAsCode: {
+          available: true,
+          recordCount: rulesCount,
+          fileSizeBytes: null,
+          estimatedSizeBytes: racEstimatedSizeBytes,
+          lastGeneratedAt: null,
+          description:
+            'Canonical RAC formal axiom inventory with statutory citations and Z3 logic from effective jawn_iee.rac_rules',
+          ...EXPORT_DEFINITIONS.rulesAsCode,
+        },
+        policyAnalogYaml: {
+          available: true,
+          recordCount: paramsCount,
+          fileSizeBytes: null,
+          estimatedSizeBytes: yamlEstimatedSizeBytes,
+          lastGeneratedAt: null,
+          description:
+            'policy-analog-compatible YAML from live program_parameters table',
+          ...EXPORT_DEFINITIONS.policyAnalogYaml,
+        },
+      } satisfies Record<ExportKey, object>;
+
+      const artifacts = Object.fromEntries(
+        (Object.keys(artifactStatus) as ExportKey[])
+          .filter((key) => canAccessExport(key, role))
+          .map((key) => [key, artifactStatus[key]]),
+      );
+
+      res.json({
+        artifacts,
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      logger.error('Failed to fetch documentation export status', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to fetch status' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Generate OSCAL Package","auth":"security_admin,compliance_officer,platform_admin","description":"Generates a current-state OSCAL control mapping for internal security and compliance review; it is not formal evidence."} */
+router.get(
+  '/generate/oscal',
+  requireExportRole('oscal'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const controlsJsonPath = resolve(
+        ROOT,
+        'compliance/generated/compliance-controls.json',
+      );
+
+      let data: ControlsJson;
+      if (!existsSync(controlsJsonPath)) {
+        data = {
+          generatedAt: new Date().toISOString(),
+          tagCount: 0,
+          frameworks: [],
+          controls: [],
+        };
+        logger.warn(
+          'compliance-controls.json not found; generating empty OSCAL document',
+        );
+      } else {
+        data = JSON.parse(
+          readFileSync(controlsJsonPath, 'utf8'),
+        ) as ControlsJson;
+      }
+
+      const doc = buildOscalDocument(data);
+      const json = JSON.stringify(doc, null, 2);
+      const filename = `jawn-oscal-component-definition-${new Date().toISOString().slice(0, 10)}.json`;
+
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${filename}"`,
+      );
+      res.setHeader('X-Generated-At', new Date().toISOString());
+      res.setHeader('X-Control-Count', String(data.tagCount));
+      res.send(json);
+
+      logger.info('OSCAL package generated and downloaded', {
+        controlCount: data.tagCount,
+        frameworkCount: data.frameworks.length,
+      });
+    } catch (error) {
+      logger.error('OSCAL generation failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'OSCAL generation failed' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Generate SBOM","auth":"security_admin,platform_admin","description":"Generates a current-state dependency inventory for internal security and release review; it is not formal evidence."} */
+router.get(
+  '/generate/sbom',
+  requireExportRole('sbom'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const packageJsonPath = resolve(ROOT, 'package.json');
+      const packageLockPath = resolve(ROOT, 'package-lock.json');
+
+      if (!existsSync(packageJsonPath) || !existsSync(packageLockPath)) {
+        res.status(503).json({
+          success: false,
+          error:
+            'package.json or package-lock.json not found in working directory',
+        });
+        return;
+      }
+
+      const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
+      const packageLock = JSON.parse(readFileSync(packageLockPath, 'utf8'));
+      const { cyclonedx, spdx } = buildSbomPair(packageJson, packageLock);
+
+      const filename = `jawn-sbom-${new Date().toISOString().slice(0, 10)}.zip`;
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${filename}"`,
+      );
+      res.setHeader('X-Generated-At', new Date().toISOString());
+      res.setHeader(
+        'X-Component-Count',
+        String((cyclonedx as { components: unknown[] }).components.length),
+      );
+
+      const archive = new ZipArchive({ zlib: { level: 9 } });
+      archive.on('error', (err) => {
+        logger.error('Archiver error during SBOM generation', {
+          error: safeError(err, 'Archiver error'),
+        });
+      });
+      archive.pipe(res);
+      archive.append(JSON.stringify(cyclonedx, null, 2), {
+        name: 'cyclonedx-bom.json',
+      });
+      archive.append(JSON.stringify(spdx, null, 2), { name: 'spdx-sbom.json' });
+      archive.append(
+        [
+          '# JAWN SBOM Package',
+          `Generated: ${new Date().toISOString()}`,
+          `CycloneDX: cyclonedx-bom.json (spec 1.5)`,
+          `SPDX:      spdx-sbom.json (spec 2.3)`,
+          `Purpose: Current-state dependency inventory for internal security and release review.`,
+          `Formal compliance evidence: No`,
+        ].join('\n'),
+        { name: 'README.txt' },
+      );
+      await archive.finalize();
+
+      logger.info('SBOM generated and downloaded', {
+        componentCount: (cyclonedx as { components: unknown[] }).components
+          .length,
+      });
+    } catch (error) {
+      logger.error('SBOM generation failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      if (!res.headersSent) {
+        res.setHeader('Content-Type', 'application/json');
+        res
+          .status(500)
+          .json({ success: false, error: 'SBOM generation failed' });
+      }
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Generate Rules-as-Code Manifest","auth":"program_admin,platform_admin","description":"Generates a current-state formal rule inventory for internal policy and rules-engine review; it is not a signed policy publication."} */
+router.get(
+  '/generate/rules-as-code',
+  requireExportRole('rulesAsCode'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const racResult = await db.execute<RacRuleRow>(sql`
+        SELECT id::text, jurisdiction_code, program_code, domain, rule_type,
+               rule_id, representation, content, effective_date, expiration_date,
+               citation, status, approved_at
+        FROM jawn_iee.rac_rules
+        WHERE status = 'approved' AND representation = 'z3'
+          AND effective_date <= now()
+          AND (expiration_date IS NULL OR expiration_date > now())
+        ORDER BY program_code, id
+      `);
+      const rules = racResult.rows.map((row) => {
+        const mapped = mapRacContent(row.content);
+        return {
+          id: row.id,
+          programCode: row.program_code,
+          jurisdictionCode: row.jurisdiction_code,
+          ruleName: row.rule_id,
+          eligibilityDomain: row.domain,
+          ruleType: row.rule_type,
+          ...mapped,
+          statutoryCitation: mapped.statutoryCitation ?? row.citation,
+          cfrCitation: mapped.cfrCitation,
+          status: row.status,
+          isActive: true,
+          effectiveDate: row.effective_date,
+          createdAt: row.approved_at,
+        };
+      });
+
+      if (rules.length === 0) {
+        logger.warn(
+          'Rules-as-Code export aborted — no effective approved RAC rows found',
+        );
+        res.status(422).json({
+          success: false,
+          error:
+            'No effective approved RAC rules found — export would be empty.',
+        });
+        return;
+      }
+
+      const ts = new Date().toISOString();
+      let md = `<!-- DO NOT EDIT — generated live by JAWN Documentation Export Center -->\n`;
+      md += `<!-- Source: canonical jawn_iee.rac_rules (${rules.length} records) -->\n`;
+      md += `<!-- Generated: ${ts} -->\n\n`;
+      md += `# jawn_rules-as-Code Manifest\n\n`;
+      md += `_Live export from canonical RAC content in \`jawn_iee.rac_rules\` — ${rules.length} formal axiom(s)._\n\n`;
+      md += `Generated by the Documentation Export Center at \`/admin/documentation-export\` on ${ts}.\n\n`;
+      md += `> **Operational boundary:** Owner: ${EXPORT_DEFINITIONS.rulesAsCode.owner}. Audience: ${EXPORT_DEFINITIONS.rulesAsCode.audience}. Purpose: ${EXPORT_DEFINITIONS.rulesAsCode.purpose} Formal evidence: **No**. Retention: ${EXPORT_DEFINITIONS.rulesAsCode.retention}\n\n`;
+
+      md += `## Summary\n\n`;
+      const byProgram: Record<string, number> = {};
+      for (const r of rules) {
+        byProgram[r.programCode] = (byProgram[r.programCode] || 0) + 1;
+      }
+      md += `| Program | Axiom Count |\n|---|---|\n`;
+      for (const [prog, count] of Object.entries(byProgram).sort()) {
+        md += `| ${prog} | ${count} |\n`;
+      }
+      md += `\n`;
+
+      md += `## Z3 Formal Axiom Inventory\n\n`;
+      md += `| Axiom ID | Program | State | Domain | Rule Type | Statutory Citation | CFR Citation | OSCAL Controls | Status |\n`;
+      md += `|---|---|---|---|---|---|---|---|---|\n`;
+      for (const r of rules) {
+        const citation = r.statutoryCitation || '—';
+        const cfr = r.cfrCitation || '—';
+        const oscal =
+          r.oscalControlIds && r.oscalControlIds.length > 0
+            ? r.oscalControlIds.join(', ')
+            : '—';
+        md += `| \`${r.id}\` | ${r.programCode} | ${r.jurisdictionCode} | ${r.eligibilityDomain || '—'} | ${r.ruleType || '—'} | ${citation} | ${cfr} | ${oscal} | ${r.status || '—'} |\n`;
+      }
+
+      md += `\n## Axiom Detail\n\n`;
+      for (const r of rules) {
+        md += `### \`${r.id}\`\n\n`;
+        md += `**Rule Name:** ${r.ruleName}\n\n`;
+        if (r.z3Smt) {
+          md += `**Z3 SMT:**\n\`\`\`smt2\n${r.z3Smt}\n\`\`\`\n\n`;
+        } else if (r.z3Logic) {
+          md += `**Z3 Logic:**\n\`\`\`smt2\n${r.z3Logic}\n\`\`\`\n\n`;
+        }
+        if (r.statutoryCitation)
+          md += `**Statutory Citation:** ${r.statutoryCitation}\n\n`;
+        if (r.cfrCitation) md += `**CFR Citation:** ${r.cfrCitation}\n\n`;
+        if (r.oscalControlIds && r.oscalControlIds.length > 0) {
+          md += `**OSCAL Control IDs:** ${r.oscalControlIds.join(', ')}\n\n`;
+        }
+        md += `**Status:** ${r.status || '—'} | **Active:** ${r.isActive ? 'Yes' : 'No'}\n\n`;
+        md += `---\n\n`;
+      }
+
+      md += `\n_Generated ${ts} from live database — ${rules.length} formal axiom(s)._\n`;
+
+      const filename = `jawn-rules-as-code-manifest-${ts.slice(0, 10)}.md`;
+      res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${filename}"`,
+      );
+      res.setHeader('X-Generated-At', ts);
+      res.setHeader('X-Rule-Count', String(rules.length));
+      res.send(md);
+
+      logger.info('Rules-as-Code manifest generated', {
+        ruleCount: rules.length,
+      });
+    } catch (error) {
+      logger.error('Rules-as-Code generation failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Rules-as-Code generation failed' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Generate policy analog YAML","auth":"program_admin,platform_admin","description":"Generates a current-state approved-parameter export for manual policy and integration review; it is not formal evidence."} */
+router.get(
+  '/generate/policy-analog-yaml',
+  requireExportRole('policyAnalogYaml'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const params = await db
+        .select({
+          programCode: programParameters.programCode,
+          parameterKey: programParameters.parameterKey,
+          policyAnalogKey: programParameters.policyAnalogKey,
+          unit: programParameters.unit,
+          jurisdictionCode: programParameters.jurisdictionCode,
+          jurisdictionLayer: programParameters.jurisdictionLayer,
+          valueCents: programParameters.valueCents,
+          valuePercent: programParameters.valuePercent,
+          valueText: programParameters.valueText,
+          statutoryCitation: programParameters.statutoryCitation,
+          cfrCitation: programParameters.cfrCitation,
+          fiscalYear: programParameters.fiscalYear,
+          status: programParameters.status,
+          effectiveDate: programParameters.effectiveDate,
+        })
+        .from(programParameters)
+        .where(eq(programParameters.status, 'approved'))
+        .orderBy(programParameters.programCode, programParameters.parameterKey);
+
+      if (params.length === 0) {
+        logger.warn(
+          'policy analog YAML export aborted — no approved program_parameters rows found',
+        );
+        res.status(422).json({
+          success: false,
+          error:
+            'No approved program_parameters rows found — export would be empty',
+        });
+        return;
+      }
+
+      const yamlContent = [
+        `# Owner: ${EXPORT_DEFINITIONS.policyAnalogYaml.owner}`,
+        `# Audience: ${EXPORT_DEFINITIONS.policyAnalogYaml.audience}`,
+        `# Purpose: ${EXPORT_DEFINITIONS.policyAnalogYaml.purpose}`,
+        `# Publisher: ${EXPORT_DEFINITIONS.policyAnalogYaml.publisher}`,
+        `# Retention: ${EXPORT_DEFINITIONS.policyAnalogYaml.retention}`,
+        `# Downstream consumer: ${EXPORT_DEFINITIONS.policyAnalogYaml.downstreamConsumer}`,
+        '# Formal compliance evidence: No',
+        '',
+        buildPolicyAnalogYaml(
+          params.map((p) => ({
+            ...p,
+            effectiveDate: String(p.effectiveDate),
+          })),
+        ),
+      ].join('\n');
+
+      const ts = new Date().toISOString();
+      const filename = `jawn-policy-analog-parameters-${ts.slice(0, 10)}.yaml`;
+      res.setHeader('Content-Type', 'application/x-yaml; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${filename}"`,
+      );
+      res.setHeader('X-Generated-At', ts);
+      res.setHeader('X-Parameter-Count', String(params.length));
+      res.send(yamlContent);
+
+      logger.info('policy analog YAML generated', {
+        parameterCount: params.length,
+      });
+    } catch (error) {
+      logger.error('policy analog YAML generation failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'policy analog YAML generation failed',
+      });
+    }
+  }),
+);
+
+export default router;

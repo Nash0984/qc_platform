@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "observedOn": "2026-11-17",
+  "role": "research_continuation_checkpoint_not_rules_register",
+  "corpusAuthority": "../portable-corpus-index.json",
+  "incorporatedIntoCorpusSnapshot": false,
+  "workspaceContentPass": {
+    "observedOn": "2026-11-19",
+    "head": "a5a00cf24f54eabf8f9e90684f7e892860357a2a",
+    "state": "mechanical_discovery_with_targeted_source_checks",
+    "directoryDepthLimit": null,
+    "runtimeStorageOrCredentialsRead": false,
+    "trackedFilesAccountedFor": 1433,
+    "candidateFiles": 1614,
+    "matchingFiles": 580,
+    "matchingFilesWithExactCorpusSourceByteMatch": 487,
+    "matchingFilesPendingLineageResolution": 93,
+    "nativeBodyPathsWithRuleShapeMatches": 703,
+    "nativeBodyPathsWithMlOrArchitectureMatches": 1200,
+    "localDiscoveryOutputs": "generated-artifacts/queues/workspace-content-scan/",
+    "description": "../RESEARCH-CHECKPOINT.md",
+    "completeSemanticReview": false,
+    "remoteRepositoryRefresh": false,
+    "corpusTotalsChanged": false
+  },
+  "captures": {
+    "ownedRepositories": "owned-repositories.json",
+    "ownedBranches": "owned-branches.json",
+    "externalReferenceMetadata": "external-references.json"
+  },
+  "inspectionLimits": {
+    "ownedDefaultBranchTreesSaved": 8,
+    "ownedTreeResponsesTruncated": 0,
+    "externalReferencesExamined": 15,
+    "externalRepositoriesResolved": 14,
+    "externalFullTreeResponsesPreserved": false,
+    "packageManifestsParsed": 51,
+    "artifactConfigurationsReadInFull": 15,
+    "allRepositoryFileContentsRead": false,
+    "allNonDefaultBranchTreesReconciled": false,
+    "newRuleBodiesReconciledThisPass": false
+  },
+  "workingAccess": {
+    "method": "read_only_gh_api",
+    "result": "worked",
+    "githubApiAttachment": "reported_success",
+    "sdkConnectionListing": "returned_no_connection_object",
+    "retryAttachmentBeforeResuming": false
+  },
+  "localCheckoutAtObservation": {
+    "branch": "fix/verification-formatting",
+    "head": "f3ec8a965d44f805bb472fbeb91d3eac04839fb3",
+    "githubMain": "f648cf27b41d8ba75bc2c52e6c344e7c2ca44b16",
+    "mainOnlyCommits": 4,
+    "workspaceOnlyCommits": 9,
+    "trackedFiles": 1429,
+    "mainTrackedFiles": 1431,
+    "worktreeCleanBeforeCheckpoint": true
+  },
+  "savedToCurrentPathComparisons": [
+    {
+      "repository": "Nash0984/qc_platform",
+      "savedCommit": "d605b31cdedf801409908c7721b84c933fe98e2f",
+      "currentCommit": "f648cf27b41d8ba75bc2c52e6c344e7c2ca44b16",
+      "savedFiles": 1142,
+      "currentFiles": 1431,
+      "unchanged": 967,
+      "added": 294,
+      "deleted": 5,
+      "modified": 170
+    },
+    {
+      "repository": "Nash0984/income-verification-screens",
+      "savedCommit": "0e00bf4b95c84a1f46c39fe9ca4471e2c8f2ed7b",
+      "currentCommit": "5019aa0ddddefbb77626fdf037708dbe9904b6f8",
+      "savedFiles": 180,
+      "currentFiles": 899,
+      "unchanged": 67,
+      "added": 723,
+      "deleted": 4,
+      "modified": 109
+    },
+    {
+      "repository": "Nash0984/apsllccode",
+      "savedCommit": "91acaaa52d2786cef8470c3fbe206a7fc71381b8",
+      "currentCommit": "3e3509d62c055ace140b03d8f4fd93062ae576ac",
+      "savedFiles": 581,
+      "currentFiles": 823,
+      "unchanged": 455,
+      "added": 246,
+      "deleted": 4,
+      "modified": 122
+    }
+  ],
+  "resumeOrder": [
+    "reuse_saved_owned_recursive_trees_and_matching_corpus_bodies",
+    "reconcile_artifact_branch_archive_and_local_main_boundaries",
+    "incorporate_new_evidence_via_existing_single_writer",
+    "resume_full_content_review_and_rule_body_reconciliation"
+  ]
+}

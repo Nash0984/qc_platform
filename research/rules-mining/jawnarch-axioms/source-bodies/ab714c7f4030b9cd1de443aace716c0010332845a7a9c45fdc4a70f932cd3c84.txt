@@ -1,0 +1,2 @@
+/** Chicago rule sources; database publication uses Rules as Code. */
+export { CHI_AXIOMS } from '../authority/sources/axiomData/chi.rules';

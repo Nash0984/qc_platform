@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  LEGACY_FEDERAL_PROGRAM_CANDIDATES,
+  loadProgramDescriptionCorpus,
+  referenceCandidatesForDomain,
+} from './referenceCandidateCorpus';
+import { CANONICAL_PROGRAM_PARAMETERS } from './programParameters';
+import {
+  compareReferenceCandidates,
+  renderReferenceConflictReview,
+} from './referenceConflictReview';
+
+test('review corpus preserves all source candidates and reports raw description integrity evidence', async () => {
+  const programs = await referenceCandidatesForDomain('benefit-programs');
+  const parameters = await referenceCandidatesForDomain('program-parameters');
+  assert.equal(programs.length, 245);
+  assert.equal(LEGACY_FEDERAL_PROGRAM_CANDIDATES.length, 12);
+  assert.equal(parameters.length, CANONICAL_PROGRAM_PARAMETERS.length);
+  assert.ok(parameters.length > 0);
+  assert.ok(parameters.every((candidate) => candidate.sourceEvidence?.integrity === 'unverified'));
+  assert.equal(
+    programs.filter((candidate) => candidate.source === 'JURISDICTION_PROGRAMS + generated descriptions').length,
+    233,
+  );
+  assert.ok(programs
+    .filter((candidate) => candidate.source === 'JURISDICTION_PROGRAMS + generated descriptions')
+    .every((candidate) => candidate.tenantScope.kind === 'not-declared'));
+  assert.ok(parameters.every((candidate) => candidate.tenantScope.kind === 'not-declared'));
+  assert.ok(programs
+    .filter((candidate) => candidate.source === 'legacy seedFederalPrograms.ts')
+    .every((candidate) => candidate.tenantScope.kind === 'declared' &&
+      candidate.tenantScope.tenantId === 'us'));
+  const referenceCandidates = programs.filter(
+    (candidate) => candidate.source === 'JURISDICTION_PROGRAMS + generated descriptions',
+  );
+  assert.equal(referenceCandidates.length, 233);
+  const evidence = referenceCandidates[0]?.sourceEvidence;
+  assert.ok(evidence);
+  assert.equal(evidence.integrity, 'unverified');
+  assert.match(String(evidence.actualDataSha256), /^sha256:[a-f0-9]{64}$/u);
+  assert.match(String(evidence.declaredDataSha256), /^sha256:[a-f0-9]{64}$/u);
+  assert.notEqual(evidence.actualDataSha256, evidence.declaredDataSha256);
+  assert.equal(evidence.actualCount, 318);
+  assert.equal(evidence.declaredCount, 318);
+  const exactBytesHash = createHash('sha256')
+    .update(await readFile(String(evidence.dataPath)))
+    .digest('hex');
+  assert.equal(evidence.actualDataSha256, `sha256:${exactBytesHash}`);
+  assert.ok(referenceCandidates.every((candidate) =>
+    candidate.blockers.some((blocker) => blocker.includes('hash mismatch'))));
+  assert.ok(referenceCandidates.every((candidate) =>
+    candidate.sourceEvidence?.actualDataSha256 === evidence.actualDataSha256));
+  assert.ok(programs
+    .filter((candidate) => candidate.source === 'legacy seedFederalPrograms.ts')
+    .every((candidate) => !candidate.blockers.some((blocker) => blocker.includes('description corpus'))));
+  const report = compareReferenceCandidates('benefit-programs', referenceCandidates.slice(0, 1), []);
+  assert.equal(report.sourceEvidence[0]?.integrity, 'unverified');
+  const markdown = renderReferenceConflictReview(report, {
+    databaseIdentity: 'review-test-product',
+    observedAt: '2026-01-01T00:00:00.000Z',
+    accessSnapshot: {},
+  });
+  assert.match(markdown, /Unverified source data/u);
+  assert.match(markdown, /actualDataSha256/u);
+});
+
+test('required raw source files fail explicitly when missing or malformed', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'reference-review-'));
+  const dataPath = path.join(directory, 'data.json');
+  const manifestPath = path.join(directory, 'manifest.json');
+  try {
+    await assert.rejects(
+      loadProgramDescriptionCorpus(dataPath, manifestPath),
+      /could not read required program-description source bytes/u,
+    );
+    await writeFile(dataPath, JSON.stringify([{ code: 'A', description: 'A description' }]));
+    await writeFile(manifestPath, '{"schemaVersion":1,"sha256":"nope","count":1}');
+    await assert.rejects(
+      loadProgramDescriptionCorpus(dataPath, manifestPath),
+      /manifest has an invalid shape/u,
+    );
+    await writeFile(manifestPath, '{"schemaVersion":1,"sha256":"' + 'a'.repeat(64) + '","count":1}');
+    await writeFile(dataPath, '{"not":"an array"}');
+    await assert.rejects(
+      loadProgramDescriptionCorpus(dataPath, manifestPath),
+      /must be an array of/u,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

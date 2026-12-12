@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-20T00:00:00.000Z",
+  "files": {
+    "MD_SNAP_RULES.json": {
+      "sha256": "4acdf3368d101a55e875b1eb366efe4fe61a60acba02bc3eb9374a616eb9d60d",
+      "count": 6
+    },
+    "MD_MEDICAID_RULES.json": {
+      "sha256": "0c24a3e80ca1e3c91087e1fd898de12ec06223062967319017360857a4781705",
+      "count": 7
+    },
+    "MD_TANF_RULES.json": {
+      "sha256": "08f5d044b06a814b4a52425f823efb05ad2cd51a03ea3f9a28fbfb8794b7e286",
+      "count": 4
+    },
+    "UT_SNAP_RULES.json": {
+      "sha256": "c6e6a9e0bec624e42f185eeeb7817cc928f006145bec7147afb069e3584f9f28",
+      "count": 11
+    },
+    "UT_MEDICAID_RULES.json": {
+      "sha256": "5180fab4456d045935bf787a7bbfc6bbe282e9bc21f6b7b5f14be3b3a5a2966c",
+      "count": 7
+    },
+    "IN_SNAP_RULES.json": {
+      "sha256": "e46b9b7438f7b96e58cd6710e7311d60411a9deeaacc4d95bef3b1a403970cd0",
+      "count": 11
+    },
+    "IN_MEDICAID_RULES.json": {
+      "sha256": "cede03dc0967d218f0480220574befc2c71079fba04ec352b2d36984553b4675",
+      "count": 7
+    },
+    "MI_SNAP_RULES.json": {
+      "sha256": "e2a4284664b62ae817cdc96c31434e8b1438f7d6437cd6622b96d7faccbddc91",
+      "count": 13
+    },
+    "MI_MEDICAID_RULES.json": {
+      "sha256": "001b8377887133e96276b09c88a706357d8d05b1ed336fc81cf50a319d1b44a0",
+      "count": 7
+    },
+    "UT_TANF_RULES.json": {
+      "sha256": "433f94f5f48b1e809908cf9bb87af5f21a98551caf2ffe89f0d955f197696b48",
+      "count": 5
+    },
+    "IN_TANF_RULES.json": {
+      "sha256": "5d7b7293faadcf9cd482b7fc2381359cfa489ae4024390f075c3266b4d4a62f9",
+      "count": 5
+    },
+    "MI_TANF_RULES.json": {
+      "sha256": "fc05248455ab41771114f847e754a585bfd9bda70dce2cb826376e8ae591b258",
+      "count": 5
+    },
+    "MD_LIHEAP_RULES.json": {
+      "sha256": "a676d370da508402666c7817302b598b8d08af1c28191acaa8977089df61821d",
+      "count": 4
+    },
+    "UT_LIHEAP_RULES.json": {
+      "sha256": "f69764957b4639cc8226deb3186e5e2dd3124644c33b69d5584e086946fa67d1",
+      "count": 1
+    },
+    "IN_LIHEAP_RULES.json": {
+      "sha256": "d204db0e2065dc1e38c96fe33b56161e0c14b816943c402881f31d471a5a1295",
+      "count": 1
+    },
+    "MI_LIHEAP_RULES.json": {
+      "sha256": "57f4aa2cc8592dd41c8661170607d5c3da8d35a3b6cea1596b83d492febbad29",
+      "count": 1
+    },
+    "PA_SNAP_RULES.json": {
+      "sha256": "1fd7bf134de32d1d6d546e077fefa0fa7bb1c9667dcbb0df0f95e63d764e0ed9",
+      "count": 4
+    },
+    "VA_SNAP_RULES.json": {
+      "sha256": "bc09b9544f3224d4379eeaaeff5e1410cbb9ff0044044aa1762194404ce7125b",
+      "count": 4
+    },
+    "CA_SNAP_RULES.json": {
+      "sha256": "05d52743c96daadcbe413b184408d2e21f73c53b9e9fb1bbfc12744232edefe8",
+      "count": 4
+    },
+    "DC_SNAP_RULES.json": {
+      "sha256": "9a1ed666f0b96341aac556bdb338aedc7ebc341352fe583d844814e92997c924",
+      "count": 4
+    },
+    "PHL_SNAP_RULES.json": {
+      "sha256": "7ab6c00764abed592efac7c5b59665396a5f438bada4c8b9cb739d705e493694",
+      "count": 2
+    },
+    "PHL_CITY_PROGRAM_RULES.json": {
+      "sha256": "2050d0f89b446362f007068be6e12577f0d005e70494b191749fbf3ac6472376",
+      "count": 7
+    },
+    "NM_SNAP_RULES.json": {
+      "sha256": "965017b97aaa5ca232ac450eabb40d77029b0bd90db6e08f8cc128885d4b9e25",
+      "count": 4
+    },
+    "PA_MEDICAID_RULES.json": {
+      "sha256": "39b9504d8f242b656df534035ff0f34c593dfbbf547295fe21d2476f8a8b0aaf",
+      "count": 6
+    },
+    "PA_TANF_RULES.json": {
+      "sha256": "cde50ae9ede0acff3e0cd6739954ef0bfc94bbfa20c0048fa7cd5b6155e1d665",
+      "count": 5
+    },
+    "PA_LIHEAP_RULES.json": {
+      "sha256": "1719acfdab04f54a5288eeed6f934fd64e552d49be159f64f76cc4cae2d90ab2",
+      "count": 2
+    },
+    "VA_MEDICAID_RULES.json": {
+      "sha256": "8d8f74911a471874053d40d6b612b8c1e4983c05c377a0928b9b28a420e1f221",
+      "count": 5
+    },
+    "VA_TANF_RULES.json": {
+      "sha256": "2a7bfc6a5d88e6be32024e3767cebb26670438533ea7e2f7e3f4aecfa8255848",
+      "count": 4
+    },
+    "VA_LIHEAP_RULES.json": {
+      "sha256": "b83bc0ce257b7f841dd355dc14d917d55aecb7723a510e7ee12f0bc8b8a8877e",
+      "count": 2
+    },
+    "CA_MEDICAID_RULES.json": {
+      "sha256": "29a32e767d28184156d841d56f11965b5799675d16b416cdd7729fc8cc5ce6db",
+      "count": 6
+    },
+    "CA_TANF_RULES.json": {
+      "sha256": "11c9e1c1f3c6ef37e298727d3e4eb90156b7f53a9445fc4a293cb81db8e33c24",
+      "count": 4
+    },
+    "CA_LIHEAP_RULES.json": {
+      "sha256": "565d63f2ff6af379b35a4226da47c735e94fe5cb034e2ac993a2fd4401652e5f",
+      "count": 2
+    },
+    "DC_MEDICAID_RULES.json": {
+      "sha256": "137ef1525250a4edcef6c8e68b89f8b4451135a448eae9993fb06f192a4bbc1c",
+      "count": 5
+    },
+    "DC_TANF_RULES.json": {
+      "sha256": "75a493480a3f5fb970ed48a00f4ac41c10fd4ff2986d9bd420b06c37925d33d3",
+      "count": 4
+    },
+    "DC_LIHEAP_RULES.json": {
+      "sha256": "15986535d38b24308f760ed9b0bdc1d4356be944957a5c2a599d1acac97b5ec2",
+      "count": 1
+    },
+    "NM_MEDICAID_RULES.json": {
+      "sha256": "eb0616a6520280138a177c7cb71660ff0f2dcc3322cd006f3c91ce456b455821",
+      "count": 5
+    },
+    "NM_TANF_RULES.json": {
+      "sha256": "9e1ab14f93fd1e8513e286d6c77afc9d74b2c19f2530f33f19b19cc520e6dccf",
+      "count": 4
+    },
+    "NM_LIHEAP_RULES.json": {
+      "sha256": "1089aeb5731ed45a0958451c0256f3061e8263a848106155d61e1098d9beba06",
+      "count": 1
+    },
+    "SSI_FEDERAL_RULES.json": {
+      "sha256": "2c76d70cce955ebaa928793479fc25b806fc90a4a89ed32318542f9c9596d4c7",
+      "count": 10
+    },
+    "TX_TANF_RULES.json": {
+      "sha256": "f22801fa766c2cbacdcbfe2c06c7f670da28a8a56df81bfb13fd2c59141d76f2",
+      "count": 5
+    },
+    "FL_TANF_RULES.json": {
+      "sha256": "b5b72acc7787be2292a4f45ca5994fa063f2009cf68aff3b1708e5ec90062e83",
+      "count": 5
+    },
+    "OH_TANF_RULES.json": {
+      "sha256": "bd0dcc6921d8eed0dc2e25380bcddcd9e5789d40d573774b8dcac1d9ff03ced2",
+      "count": 5
+    },
+    "IL_TANF_RULES.json": {
+      "sha256": "de6467b433e7f9be499f5ad9605bc1c2fe589bedb4ac405da5a7e43d9761a3b7",
+      "count": 5
+    },
+    "GA_SNAP_RULES.json": {
+      "sha256": "f162f5055b8568f140b6c18a7f80d0d33daee84cad24084538ce3842e3032f49",
+      "count": 2
+    },
+    "GA_MEDICAID_RULES.json": {
+      "sha256": "98eed87650da57d2e4aec3942a3112024848e184b39a8ee1db9279d6c557f744",
+      "count": 3
+    },
+    "GA_TANF_RULES.json": {
+      "sha256": "74cd8e03fe3008e424f37a9d033a4b16d369b943bcfd3e5211e018e9969fe640",
+      "count": 3
+    },
+    "WA_SNAP_RULES.json": {
+      "sha256": "3a738295e7705687f61a18eb4f84d225fa7f32a296fa32594ce5331f391dddb6",
+      "count": 2
+    },
+    "WA_MEDICAID_RULES.json": {
+      "sha256": "3387c3c33237cb7fb3e2004b0b48d378ffbefabf032b7776fd0d7e4df1b32b0f",
+      "count": 3
+    },
+    "WA_TANF_RULES.json": {
+      "sha256": "47093ca20c6d74ea4bfe279c5f162730d685f4b7b93b6c8ba4f48e8beeed55f6",
+      "count": 3
+    },
+    "CO_SNAP_RULES.json": {
+      "sha256": "38c5732b80c712b6cdb0063cdbf8a4736757f882670a78bc351867236bd9c85e",
+      "count": 2
+    },
+    "CO_MEDICAID_RULES.json": {
+      "sha256": "4440311e1c50e9a947995b3e9b74e1f8556c9b9a537f6af235b1b3cf7c4e54dc",
+      "count": 3
+    },
+    "CO_TANF_RULES.json": {
+      "sha256": "5f3f748149c81af35f9984a9ee61254da9a375aae40abbf68d73305e4b00403a",
+      "count": 3
+    },
+    "NJ_SNAP_RULES.json": {
+      "sha256": "d4c25155b6b481113be77b2802bac690b08d9f515aba1ebb656d21258e03ae39",
+      "count": 2
+    },
+    "NJ_MEDICAID_RULES.json": {
+      "sha256": "242e19ff59a1e72895ccb7b2cdc3416610df6553843894a54efa384f3f14c110",
+      "count": 3
+    },
+    "NJ_TANF_RULES.json": {
+      "sha256": "2f379ebeee671ab6a979c87a900b7e1b215f7d722eac8c86fa99ea082b825196",
+      "count": 3
+    },
+    "DE_SNAP_RULES.json": {
+      "sha256": "36d0162fd480e5d2e22ce45bf915f2f72d512f1b8af1d612f93008e89371bc43",
+      "count": 2
+    },
+    "DE_MEDICAID_RULES.json": {
+      "sha256": "950e6376c6c1f46c8bf88b5504ac46cd4a57b6304cb855af4b133f19674525c8",
+      "count": 3
+    },
+    "DE_TANF_RULES.json": {
+      "sha256": "6b9fd3e4f7b0e1211a4cdeb59e7bf9bfc9cbb2b49de3a3d8543bfecd374f9979",
+      "count": 3
+    },
+    "MA_SNAP_RULES.json": {
+      "sha256": "33766a6d83ef463c1141e3feee062ea6927fe51dfced4e4651dd059be0f35863",
+      "count": 2
+    },
+    "MA_MEDICAID_RULES.json": {
+      "sha256": "eede9bc86865991bf83c012b5f236283afb06a252d378c07ff2cae828a6058dc",
+      "count": 3
+    },
+    "MA_TANF_RULES.json": {
+      "sha256": "6c895363c7b6fe338db94ed50f56f10305d57af7cc055f91e780ff47da51a1db",
+      "count": 3
+    },
+    "NC_SNAP_RULES.json": {
+      "sha256": "a2a44069755aab7f0b02a525bee10bcd082772a5f425293f64e7fb85ec856f2c",
+      "count": 2
+    },
+    "NC_MEDICAID_RULES.json": {
+      "sha256": "f780b939997a544d8143335ec95a583769719b03cf31891e9ab72a50fd2558a5",
+      "count": 3
+    },
+    "NC_TANF_RULES.json": {
+      "sha256": "1b60c6ebd7352589757f023d37c0fbcf976066002e3bfb83130661f728d7701e",
+      "count": 3
+    },
+    "TN_SNAP_RULES.json": {
+      "sha256": "cc8d7dae662030e90dd0eb64a1c1b374d50e12018f14d13bdc52d14626dfed77",
+      "count": 2
+    },
+    "TN_MEDICAID_RULES.json": {
+      "sha256": "6cb9d89e4eeb343c96fc0444011513a7e109c3f97fc2ee65dbf5c2a38a422d16",
+      "count": 3
+    },
+    "TN_TANF_RULES.json": {
+      "sha256": "9340e8aaa64b9099e417f3ec1b56a7d5ff6a02b9ad0513b6270cf7c9db173685",
+      "count": 3
+    },
+    "AZ_SNAP_RULES.json": {
+      "sha256": "d71e6457b8d2e37b7d71007eb65daad736ce8079cf4b7aacd568cfa3f8403de7",
+      "count": 2
+    },
+    "AZ_MEDICAID_RULES.json": {
+      "sha256": "9267cdba1379c65dab98eed7ac917622495b0044f8bdea7b0f7147eb7553f623",
+      "count": 3
+    },
+    "AZ_TANF_RULES.json": {
+      "sha256": "bde6710ce9024633f35a95a28efc441cc5085be398c79092d244090af49e5410",
+      "count": 3
+    },
+    "MT_SNAP_RULES.json": {
+      "sha256": "4e8c2db408e3ec296f6cfe6339726709b18ab9358ebb26b49a2a96fb1d6095d7",
+      "count": 2
+    },
+    "MT_MEDICAID_RULES.json": {
+      "sha256": "8b9d0c4247e21d8fb917f6c974e12a16c65b4822fbc95c0cff56ab542b02b498",
+      "count": 3
+    },
+    "MT_TANF_RULES.json": {
+      "sha256": "d59ba9e74166a54e419b9b6e2c0dee16df77dd34a6d1d875e7d6467fa68e600e",
+      "count": 3
+    },
+    "ID_SNAP_RULES.json": {
+      "sha256": "5a82ef8d1a6493749af6839970e0c0b6bc6c89a7fe77bb6505591d00d023e8ac",
+      "count": 2
+    },
+    "ID_MEDICAID_RULES.json": {
+      "sha256": "080d87e01bdb2df73e4048207a03596bf5d5128784b9dbbe302c869f72c471e3",
+      "count": 3
+    },
+    "ID_TANF_RULES.json": {
+      "sha256": "4454483270e8d84ff79564ebd65c9aaa037cda2fc493675b942e32a1631e0742",
+      "count": 3
+    },
+    "WY_SNAP_RULES.json": {
+      "sha256": "040b21e1beb5ed185f047e0acb6338074a99366c7d3d2d05e1fd0b3b802ee8e4",
+      "count": 2
+    },
+    "WY_MEDICAID_RULES.json": {
+      "sha256": "da87c6bbf2e663d52aa79fa126bf7179b7d512a0c055c5665057d7949924fa10",
+      "count": 3
+    },
+    "WY_TANF_RULES.json": {
+      "sha256": "36bec208d33fea86b1500e95954521ac36017199855208d3445c7aedd608ccde",
+      "count": 3
+    },
+    "ND_SNAP_RULES.json": {
+      "sha256": "2bd42c67c207b67c4d0ad39a5624223193e6ce60a63ee88d88e74d5eea90351d",
+      "count": 2
+    },
+    "ND_MEDICAID_RULES.json": {
+      "sha256": "4d9e2cf60d29ba61bcf6c1469b7c7c9e15226cdbd5ba246bf09bc1a763ac6cc0",
+      "count": 3
+    },
+    "ND_TANF_RULES.json": {
+      "sha256": "7651c750b7070eee147ef74bfea6869e518cd18ae883403beae2891d6da45d5c",
+      "count": 3
+    },
+    "SD_SNAP_RULES.json": {
+      "sha256": "60e0b427d92f4f70ad9c9c940305242582efc40aee112eff771c172033fe1079",
+      "count": 2
+    },
+    "SD_MEDICAID_RULES.json": {
+      "sha256": "9f1f4cc8b34d5d242bd43d59c4fe01e2552fff7284d876446161186639f4ee82",
+      "count": 3
+    },
+    "SD_TANF_RULES.json": {
+      "sha256": "2dbde6aa1f375fb172521eb80810d5ad6049571af1bc803ef37c7930263fcb53",
+      "count": 3
+    },
+    "VT_SNAP_RULES.json": {
+      "sha256": "ae99dcfa3a48021196431c5885fe552957fd5fe3ae2ecc0a486bca5a48459b82",
+      "count": 2
+    },
+    "VT_MEDICAID_RULES.json": {
+      "sha256": "2e9769c1754e83010078a0c2c4f22b5fee49b0ffd280db828c9654e837102e3d",
+      "count": 3
+    },
+    "VT_TANF_RULES.json": {
+      "sha256": "d956dfb4500f7fa934551a5ba0a363c44233e3b1ee65df5fbb1ba245d95aa63f",
+      "count": 3
+    },
+    "NH_SNAP_RULES.json": {
+      "sha256": "13d6bef51a45efd60a3020f90b1ca124462afc6ed9281e4976471e4b74700ded",
+      "count": 2
+    },
+    "NH_MEDICAID_RULES.json": {
+      "sha256": "07651e2439604f8269b99bf34f390f9b576606c100a04482b9946358995f5f43",
+      "count": 3
+    },
+    "NH_TANF_RULES.json": {
+      "sha256": "da03a4248e2674afcf71103ad1f991d1f266e999534963798d9481272f3d22ef",
+      "count": 3
+    },
+    "ME_SNAP_RULES.json": {
+      "sha256": "ea9aeb24ef9b51fd4372e1ba1b0291401ef881dc4700d030a61c5ced66d6f4d2",
+      "count": 2
+    },
+    "ME_MEDICAID_RULES.json": {
+      "sha256": "4ae2333ddc22836d93ae555506978a8bdabc34518f161f7c0b82ff9f22c7ed22",
+      "count": 3
+    },
+    "ME_TANF_RULES.json": {
+      "sha256": "5b2418a3fa0a1e8727c30382cc268fe31bf3f231763586d95e8e924cf2aa68ee",
+      "count": 3
+    },
+    "AK_SNAP_RULES.json": {
+      "sha256": "7efd8a85487e5092138a5a1d6b9a64ad6c045e06526eb042e63424310b682b2c",
+      "count": 2
+    },
+    "AK_MEDICAID_RULES.json": {
+      "sha256": "e19929775127eb49db7854789adeced772d772ad57770a0b37a62e4238c5c78f",
+      "count": 3
+    },
+    "AK_TANF_RULES.json": {
+      "sha256": "87aec25c8193baf816d982a3fc57359921f4699d09c3e320345f34476cce090d",
+      "count": 3
+    },
+    "HI_SNAP_RULES.json": {
+      "sha256": "18fef0a5718dc5798dbda5d530b237064dbd3e049bc223ace786ec38edf2082a",
+      "count": 2
+    },
+    "HI_MEDICAID_RULES.json": {
+      "sha256": "163a88c232daa327b08ef4cec471fc7179f91ceb5d96689a4fe998f364dae058",
+      "count": 3
+    },
+    "HI_TANF_RULES.json": {
+      "sha256": "e175d4c1150b55e3bb1d959d8f0a6c8a26cb503fcba28eeff594ca43e0bb944e",
+      "count": 3
+    },
+    "RI_SNAP_RULES.json": {
+      "sha256": "99764520a0386bcdcaffa04a96e23d1109a247bc691aaadb270bcbc8e31d3cdb",
+      "count": 2
+    },
+    "RI_MEDICAID_RULES.json": {
+      "sha256": "1b8b2f10659a93f755bc76cbff75440a59cc3c8627ffb05e7eeecef66ac6989b",
+      "count": 3
+    },
+    "RI_TANF_RULES.json": {
+      "sha256": "235398dc4015544d94c96f735f780aea62431483170132292391fee6f79eeac1",
+      "count": 3
+    }
+  }
+}

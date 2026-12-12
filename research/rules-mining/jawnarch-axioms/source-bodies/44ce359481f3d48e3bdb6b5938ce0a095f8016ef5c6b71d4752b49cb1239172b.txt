@@ -1,0 +1,256 @@
+/**
+ * EITC Due Diligence Reference Data — TY2025
+ *
+ * Canonical source for IRC §6695(g) due diligence requirements, Form 8867
+ * question translations, and the safe-harbor checklist. Import from here.
+ *
+ * Legal basis: IRC §6695(g); Treas. Reg. §1.6695-2; IRS Form 8867 (Rev. Nov 2024)
+ *
+ * Penalty amounts (inflation-adjusted under §6695(h)):
+ *   TY2023 filings: $600/failure
+ *   TY2024 filings: $635/failure
+ *   TY2025 filings: $650/failure   ← current
+ *
+ * Penalty is per CREDIT/STATUS failure per return (not a flat per-return penalty).
+ * VITA volunteers are NOT subject to §6695(g) — they are not "paid preparers"
+ * under IRC §7701(a)(36).
+ *
+ * OBBBA (P.L. 119-21, July 4, 2025): Adds "qualifying certificate" requirement,
+ * expanding Form 8867 documentation obligations.
+ */
+
+
+export interface Requirement {
+  number: number;
+  title: string;
+  regulation: string;
+  detail: string;
+  howAiHelps: string;
+  form8867Parts: string;
+  color: string;
+}
+
+export interface Form8867Question {
+  q: string;
+  plain: string;
+  legalese: string;
+}
+
+export interface Form8867Part {
+  part: string;
+  title: string;
+  questions: Form8867Question[];
+}
+
+export interface SafeHarborItem {
+  id: string;
+  text: string;
+}
+
+const TEAL = '#0D9488';
+const PURPLE = '#7C3AED';
+const AMBER = '#D97706';
+const GREEN = '#16A34A';
+
+export const REQUIREMENTS: Requirement[] = [
+  {
+    number: 1,
+    title: 'Complete and Submit Form 8867',
+    regulation: 'Treas. Reg. §1.6695-2(b)(1)',
+    detail:
+      'The preparer must complete Form 8867 ("Paid Preparer\'s Due Diligence Checklist") based on information provided by or otherwise reasonably obtained from the taxpayer. Form 8867 must be filed with every return or amended return claiming EITC, CTC/ACTC/ODC, AOTC, or HOH status.',
+    howAiHelps:
+      "An AI tool can generate a pre-filled Form 8867 draft based on the taxpayer's intake answers, flagging any required fields that are blank and suggesting follow-up questions for incomplete responses.",
+    form8867Parts: 'Parts I–VIII of Form 8867 (Rev. Nov 2024)',
+    color: TEAL,
+  },
+  {
+    number: 2,
+    title: 'Compute the Credit and Complete Required Worksheets',
+    regulation: 'Treas. Reg. §1.6695-2(b)(2)',
+    detail:
+      'The preparer must complete the applicable credit worksheets prescribed by the IRS (or equivalent computations) and retain the computation method and source information. For EITC, this includes the EITC Worksheet (Schedule EIC). The preparer must record how each figure was derived.',
+    howAiHelps:
+      'AI can automatically populate worksheets from intake data, compute phase-in/phase-out amounts to the cent, flag investment income that could disqualify the credit, and document the computation method for the record.',
+    form8867Parts:
+      'Schedule EIC; IRS EITC Worksheet; CTC Worksheet (Pub. 972 equivalent)',
+    color: PURPLE,
+  },
+  {
+    number: 3,
+    title: 'Knowledge Requirement — Ask Adequate Questions',
+    regulation: 'Treas. Reg. §1.6695-2(b)(3)',
+    detail:
+      'The preparer must not know (or have reason to know) that any information used to determine eligibility or amount is incorrect, incomplete, or inconsistent. The preparer must: (a) interview the taxpayer, (b) ask adequate questions to determine that all facts claimed are accurate and complete, and (c) contemporaneously document that the interview occurred and what questions were asked.',
+    howAiHelps:
+      'This is the biggest AI opportunity. A structured interview wizard can walk through every eligibility question in the correct order, flag inconsistencies (e.g., child claimed by two parents, address mismatch), and generate an interview transcript that satisfies the documentation standard — all in the time it currently takes to do manually.',
+    form8867Parts:
+      'Form 8867, Part II (EIC Questions); Part VI (HOH Questions); OBBBA qualifying-certificate questions (pending IRS form update)',
+    color: AMBER,
+  },
+  {
+    number: 4,
+    title: 'Retain Records for 3 Years',
+    regulation: 'Treas. Reg. §1.6695-2(b)(4)',
+    detail:
+      'The preparer must retain for 3 years from the later of the due date or filing date: (1) a copy of Form 8867, (2) the applicable credit worksheets, (3) a record of how and when information was obtained, including identifying the person who provided it, and (4) copies of any documents the preparer relied upon to determine eligibility.',
+    howAiHelps:
+      'AI can auto-archive the complete due diligence file — interview transcript, worksheets, document copies, and Form 8867 — with a timestamp and preparer ID, creating an audit-ready package that satisfies the retention requirement automatically.',
+    form8867Parts:
+      'Retention of Form 8867 + worksheets + interview record. 26 CFR §1.6695-2(b)(4).',
+    color: GREEN,
+  },
+];
+
+export const FORM_8867_PARTS: Form8867Part[] = [
+  {
+    part: 'Part I',
+    title: 'All Taxpayers',
+    questions: [
+      {
+        q: '1–2',
+        plain:
+          'Which credits are being claimed? Did the preparer meet due diligence requirements for each?',
+        legalese:
+          'Identify credits/status claimed; certify §1.6695-2(b) compliance for each.',
+      },
+      {
+        q: '3',
+        plain:
+          'Did the preparer explain to the taxpayer that they could be banned from claiming EITC for 2–10 years if they fraudulently claimed it?',
+        legalese:
+          'Certification of fraud/reckless disregard warning per IRC §32(k).',
+      },
+    ],
+  },
+  {
+    part: 'Part II',
+    title: 'EITC-Specific Questions',
+    questions: [
+      {
+        q: '4',
+        plain:
+          'Was the taxpayer (and spouse, if MFJ) at least 25 but under 65 years old (or do they have a qualifying child)?',
+        legalese: 'Age eligibility for no-child EITC. IRC §32(c)(1)(A)(ii).',
+      },
+      {
+        q: '5',
+        plain:
+          'Was the taxpayer (and spouse) a U.S. citizen or resident alien for the entire tax year?',
+        legalese: 'Citizenship/residency requirement. IRC §32(c)(1)(D).',
+      },
+      {
+        q: '6',
+        plain:
+          'Was the taxpayer (and spouse) eligible to be claimed as a dependent by someone else?',
+        legalese: 'Dependency disqualification. IRC §32(c)(1)(C).',
+      },
+      {
+        q: '7',
+        plain: 'Did the taxpayer (and spouse) have a valid SSN?',
+        legalese: 'SSN requirement. IRC §32(m).',
+      },
+      {
+        q: '8–12',
+        plain:
+          "For each qualifying child: Did you verify the child's name, SSN, relationship, age, and that the child lived with the taxpayer for more than half the year?",
+        legalese:
+          'Qualifying child tests: relationship, age, residency, joint return. IRC §32(c)(3).',
+      },
+      {
+        q: '13',
+        plain:
+          'If a child could be claimed by two people, who has the right to claim this child?',
+        legalese: 'Tiebreaker rules. IRC §152(c)(4); Rev. Proc. 2008-48.',
+      },
+    ],
+  },
+  {
+    part: 'Parts III–IV',
+    title: 'CTC / ACTC / ODC and AOTC Questions',
+    questions: [
+      {
+        q: 'CTC',
+        plain:
+          'Does each child have a valid SSN? Does at least one parent have a valid SSN? (OBBBA tightened this for TY2025.)',
+        legalese:
+          'CTC SSN requirement. IRC §24(h)(7) as amended by P.L. 119-21.',
+      },
+      {
+        q: 'AOTC',
+        plain:
+          'Is the student pursuing a degree at an eligible institution? Are the expenses qualified? Was the student convicted of a drug felony?',
+        legalese:
+          'American Opportunity Credit eligibility. IRC §25A(b)(2)-(4).',
+      },
+    ],
+  },
+  {
+    part: 'Part VI',
+    title: 'Head of Household Questions',
+    questions: [
+      {
+        q: 'HOH',
+        plain:
+          'Did the taxpayer pay more than half the cost of keeping up a home? Was that home the principal residence of a qualifying person for more than half the year?',
+        legalese: 'HOH qualifying person tests. IRC §2(b)(1).',
+      },
+    ],
+  },
+  {
+    part: 'Parts VII–VIII',
+    title: 'OBBBA Qualifying Certificate (New — TY2025)',
+    questions: [
+      {
+        q: 'New',
+        plain:
+          'Has the taxpayer obtained a qualifying certificate for each child they are claiming under EITC? Has the preparer verified the certificate? (Pending IRS form update — added by P.L. 119-21.)',
+        legalese:
+          'EITC qualifying certificate pre-certification requirement. P.L. 119-21 §3002.',
+      },
+    ],
+  },
+];
+
+export const SAFE_HARBOR_ITEMS: SafeHarborItem[] = [
+  {
+    id: 'sh1',
+    text: 'Completed and signed Form 8867 for every credit/status claimed on this return.',
+  },
+  {
+    id: 'sh2',
+    text: 'Completed the applicable credit worksheet(s) and documented the computation method.',
+  },
+  {
+    id: 'sh3',
+    text: 'Conducted and documented a thorough taxpayer interview covering all §1.6695-2(b)(3) questions.',
+  },
+  {
+    id: 'sh4',
+    text: 'Asked follow-up questions for any information that appeared incorrect, incomplete, or inconsistent.',
+  },
+  {
+    id: 'sh5',
+    text: 'Verified (or noted inability to verify) SSNs against provided documentation for taxpayer, spouse, and all qualifying children.',
+  },
+  {
+    id: 'sh6',
+    text: 'For EITC with qualifying children: verified relationship test, age test, residency test (>6 months), and joint return test.',
+  },
+  {
+    id: 'sh7',
+    text: 'Applied tiebreaker rules where applicable (e.g., child of unmarried parents, split custody).',
+  },
+  {
+    id: 'sh8',
+    text: 'Warned taxpayer of potential 2-year or 10-year EITC ban for fraud or reckless disregard (IRC §32(k)).',
+  },
+  {
+    id: 'sh9',
+    text: '(TY2025+) Obtained and retained OBBBA qualifying certificate for each EITC-claimed child.',
+  },
+  {
+    id: 'sh10',
+    text: 'Retained Form 8867, worksheets, interview record, and supporting documents in file. Set 3-year retention reminder.',
+  },
+];

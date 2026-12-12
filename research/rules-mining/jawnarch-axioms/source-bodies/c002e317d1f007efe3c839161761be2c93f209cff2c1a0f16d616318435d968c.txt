@@ -1,0 +1,194 @@
+/**
+ * Non-tax benefit what-if simulation.
+ *
+ * This module intentionally has no tax rule, return, filing, or credit
+ * dependency. It is a nonbinding planning aid; formal eligibility decisions
+ * remain the Z3 adjudication path.
+ */
+import {
+  fetchBenefitParams,
+  getFPL,
+  getSnapMaxAllotment,
+  getSnapStandardDeduction,
+  getTanfIncomeLimitFplPercent,
+  getTanfMaxBenefit,
+  type FiscalYearConfig,
+} from '../../engine/policy/fiscalYearParams.service';
+import {getSnapNetIncomeAllotmentPercent} from '../../programs/snap/snapBenefitConfig.service';
+
+export type NonTaxSimulationResult = {
+  jurisdictionCode: string;
+  householdSize: number;
+  snap: {
+    eligible: boolean;
+    monthlyAmount: number;
+    grossTest: boolean;
+    netTest: boolean;
+  };
+  medicaid: {eligible: boolean; incomeRatio: number};
+  ssi: {eligible: boolean; monthlyAmount: number};
+  tanf: {eligible: boolean; monthlyAmount: number};
+  totalMonthlyBenefits: number;
+  totalYearlyBenefits: number;
+  eligibleProgramCount: number;
+  calculationVersion: string;
+  source: 'non_tax_benefit_parameters';
+  binding: false;
+  taxReferral: {
+    contractVersion: 'jawn.vita.referral.v1';
+    status: 'not_evaluated';
+    reason: 'operational_tax_owned_by_jawn_vita_efile_diy';
+  };
+};
+
+type Inputs = {
+  adults: number;
+  children: number;
+  grossIncome: number;
+  unearnedIncome: number;
+  rent: number;
+  utilities: number;
+  medical: number;
+  childcare: number;
+  assets: number;
+  elderlyOrDisabled: boolean;
+  jurisdictionCode: string;
+  asOfDate?: string;
+  config?: FiscalYearConfig;
+};
+
+export async function simulateNonTaxBenefits(
+  input: Inputs,
+): Promise<NonTaxSimulationResult> {
+  const config =
+    input.config ?? (await fetchBenefitParams(input.jurisdictionCode));
+  const policyAsOf = {
+    asOfDate: input.asOfDate ?? config.asOfDate ?? config.effectiveDate,
+    timeZone: config.timeZone ?? 'UTC',
+  };
+  const netIncomeAllotmentRate =
+    await getSnapNetIncomeAllotmentPercent(policyAsOf);
+  const householdSize = input.adults + input.children;
+  const totalGross = input.grossIncome + input.unearnedIncome;
+  const fpl = getFPL(householdSize, config);
+  const monthlyFpl = fpl / 12;
+  const standardDeduction = getSnapStandardDeduction(
+    householdSize,
+    input.jurisdictionCode,
+    config,
+  );
+  const earnedDeduction =
+    input.grossIncome * config.snap.earnedIncomeDeductionRate;
+  const adjustedIncome =
+    totalGross - standardDeduction - earnedDeduction - input.childcare;
+  const shelterCost = input.rent + input.utilities;
+  const shelterDeduction = Math.min(
+    Math.max(0, shelterCost - adjustedIncome / 2),
+    config.snap.shelterDeductionCap,
+  );
+  const medicalDeduction = input.elderlyOrDisabled
+    ? Math.max(0, input.medical - config.snap.medicalDeductionThreshold)
+    : 0;
+  const netIncome = Math.max(
+    0,
+    adjustedIncome - shelterDeduction - medicalDeduction,
+  );
+  const grossLimit = monthlyFpl * config.snap.grossIncomeLimit;
+  const netLimit = monthlyFpl * config.snap.netIncomeLimit;
+  const snapEligible =
+    (totalGross <= grossLimit || input.elderlyOrDisabled) &&
+    netIncome <= netLimit;
+  const snapAmount = snapEligible
+    ? Math.max(
+        0,
+        getSnapMaxAllotment(householdSize, input.jurisdictionCode, config) -
+          Math.round(netIncome * netIncomeAllotmentRate),
+      )
+    : 0;
+  const medicaidLimit = monthlyFpl * config.medicaid.expansionFPLPercent;
+  const medicaidEligible = totalGross <= medicaidLimit;
+  const couple = input.adults >= 2;
+  const ssiLimit = couple
+    ? config.ssi.assetLimitCouple
+    : config.ssi.assetLimitIndividual;
+  const ssiFbr = couple
+    ? config.ssi.federalBenefitRateCouple
+    : config.ssi.federalBenefitRate;
+  const unearnedIncomeAfterExclusion = Math.max(
+    0,
+    input.unearnedIncome - config.ssi.generalIncomeExclusion,
+  );
+  const remainingGeneralExclusion = Math.max(
+    0,
+    config.ssi.generalIncomeExclusion - input.unearnedIncome,
+  );
+  const earnedIncomeCountable = Math.floor(
+    Math.max(
+      0,
+      input.grossIncome -
+        remainingGeneralExclusion -
+        config.ssi.earnedIncomeExclusion,
+    ) / 2,
+  );
+  const ssiCountableIncome =
+    unearnedIncomeAfterExclusion + earnedIncomeCountable;
+  const ssiEligible =
+    input.elderlyOrDisabled &&
+    input.assets <= ssiLimit &&
+    ssiCountableIncome < ssiFbr;
+  const ssiAmount = ssiEligible
+    ? Math.max(
+        0,
+        ssiFbr +
+          (couple
+            ? config.ssi.stateSupplementCouple
+            : config.ssi.stateSupplementIndividual) -
+          ssiCountableIncome,
+      )
+    : 0;
+  const tanfEligible =
+    input.children > 0 &&
+    totalGross <=
+      monthlyFpl * getTanfIncomeLimitFplPercent(input.jurisdictionCode, config);
+  const tanfAmount = tanfEligible
+    ? getTanfMaxBenefit(householdSize, input.jurisdictionCode, config)
+    : 0;
+  const eligibleProgramCount = [
+    snapEligible,
+    medicaidEligible,
+    ssiEligible,
+    tanfEligible,
+  ].filter(Boolean).length;
+  const totalMonthlyBenefits = Math.round(snapAmount + ssiAmount + tanfAmount);
+
+  return {
+    jurisdictionCode: input.jurisdictionCode,
+    householdSize,
+    snap: {
+      eligible: snapEligible,
+      monthlyAmount: snapAmount,
+      grossTest: totalGross <= grossLimit,
+      netTest: netIncome <= netLimit,
+    },
+    medicaid: {
+      eligible: medicaidEligible,
+      incomeRatio:
+        medicaidLimit > 0
+          ? totalGross / medicaidLimit
+          : Number.POSITIVE_INFINITY,
+    },
+    ssi: {eligible: ssiEligible, monthlyAmount: ssiAmount},
+    tanf: {eligible: tanfEligible, monthlyAmount: tanfAmount},
+    totalMonthlyBenefits,
+    totalYearlyBenefits: totalMonthlyBenefits * 12,
+    eligibleProgramCount,
+    calculationVersion: 'non-tax-benefits.v1',
+    source: 'non_tax_benefit_parameters',
+    binding: false,
+    taxReferral: {
+      contractVersion: 'jawn.vita.referral.v1',
+      status: 'not_evaluated',
+      reason: 'operational_tax_owned_by_jawn_vita_efile_diy',
+    },
+  };
+}

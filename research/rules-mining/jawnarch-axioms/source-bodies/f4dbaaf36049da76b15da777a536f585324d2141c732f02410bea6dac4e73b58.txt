@@ -1,0 +1,220 @@
+/**
+ * Policy-domain embeddings service
+ *
+ * Thin domain wrapper around the shared embedding infrastructure.
+ * Delegates all API calls and caching to `gemini.service.ts` (infrastructure
+ * compatibility layer), which routes to the configured provider and enforces
+ * the database embedding contract.
+ *
+ * Adds:
+ *   - buildEmbeddingText()        — policy-domain text normaliser (domain concern)
+ *   - isZeroEmbedding()           — detects the zero-vector fallback emitted when no API key
+ *   - generatePolicyEmbedding()   — wraps infra with circuit-breaker and returns null on
+ *                                   zero-vector or open circuit
+ *
+ * Circuit-breaker configuration (env vars):
+ *   EMBED_CB_THRESHOLD   — consecutive failures before opening circuit (default 5)
+ *   EMBED_CB_RESET_MS    — cooldown window in ms before half-open probe attempt (default 30000)
+ *
+ * Re-exports:
+ *   - cosineSimilarity from infrastructure (no duplication of math)
+ *   - EMBEDDING_DIMENSION constant
+ */
+import {
+  generateEmbedding as infraGenerateEmbedding,
+  cosineSimilarity,
+} from '../../api/infrastructure/gemini.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { resolveEmbedModel } from '../../api/infrastructure/embedModelConfig';
+import { createLogger } from '../../api/shared/logger.service';
+import {
+  assertEmbeddingDimensions,
+  POLICY_EMBEDDING_DIMENSIONS,
+} from '../../shared/embeddingContract';
+
+export { cosineSimilarity };
+
+const log = createLogger('embeddingsService');
+
+const environment = getEnv();
+export const EMBEDDING_MODEL = resolveEmbedModel({
+  EMBED_MODEL: environment.EMBED_MODEL,
+  EMBED_PROVIDER: environment.EMBED_PROVIDER,
+  AI_PROVIDER: environment.AI_PROVIDER,
+});
+export const EMBEDDING_DIMENSION = POLICY_EMBEDDING_DIMENSIONS;
+
+// ── Circuit-breaker configuration ─────────────────────────────────────────────
+
+function getCbThreshold(): number {
+  return getEnv().EMBED_CB_THRESHOLD ?? 5;
+}
+
+function getCbResetMs(): number {
+  return getEnv().EMBED_CB_RESET_MS ?? 30_000;
+}
+
+// ── Circuit-breaker state ─────────────────────────────────────────────────────
+
+export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+
+interface CircuitBreakerState {
+  state: CircuitState;
+  consecutiveFailures: number;
+  openedAt: number | null;
+}
+
+const _cb: CircuitBreakerState = {
+  state: 'CLOSED',
+  consecutiveFailures: 0,
+  openedAt: null,
+};
+
+/** Returns a read-only snapshot of the current circuit-breaker state. */
+export function getCircuitBreakerState(): Readonly<CircuitBreakerState> {
+  return { ..._cb };
+}
+
+/**
+ * Reset the circuit-breaker to CLOSED with zero failures.
+ * Intended for use in tests; calling this in production code is a bug.
+ */
+export function resetCircuitBreaker(): void {
+  _cb.state = 'CLOSED';
+  _cb.consecutiveFailures = 0;
+  _cb.openedAt = null;
+}
+
+function onSuccess(): void {
+  if (_cb.state !== 'CLOSED') {
+    log.info('embedding_circuit_closed', {
+      action: 'embedding_circuit_closed',
+      previousState: _cb.state,
+    });
+  }
+  _cb.state = 'CLOSED';
+  _cb.consecutiveFailures = 0;
+  _cb.openedAt = null;
+}
+
+function onFailure(): void {
+  _cb.consecutiveFailures += 1;
+  const threshold = getCbThreshold();
+
+  if (_cb.state === 'HALF_OPEN' || _cb.consecutiveFailures >= threshold) {
+    _cb.state = 'OPEN';
+    _cb.openedAt = Date.now();
+    log.warn('embedding_circuit_opened', {
+      action: 'embedding_circuit_opened',
+      consecutiveFailures: _cb.consecutiveFailures,
+      threshold,
+      resetMs: getCbResetMs(),
+    });
+  }
+}
+
+/**
+ * Returns true when the circuit should allow a call through.
+ * Transitions OPEN → HALF_OPEN when the reset window has elapsed.
+ */
+function shouldAllow(): boolean {
+  if (_cb.state === 'CLOSED') return true;
+
+  if (_cb.state === 'OPEN') {
+    const elapsed = Date.now() - (_cb.openedAt ?? 0);
+    if (elapsed >= getCbResetMs()) {
+      _cb.state = 'HALF_OPEN';
+      log.info('embedding_circuit_half_open', {
+        action: 'embedding_circuit_half_open',
+        elapsedMs: elapsed,
+      });
+      return true;
+    }
+    return false;
+  }
+
+  // HALF_OPEN — allow one probe through; subsequent callers are rejected until
+  // the probe resolves. (State transitions back in onSuccess/onFailure.)
+  return true;
+}
+
+// ── Public domain helpers ─────────────────────────────────────────────────────
+
+/**
+ * Compose the embedding input text from a formal rule's key fields.
+ * Order matters: more specific fields first (rule name, description) then
+ * context (citation, program, domain).
+ */
+export function buildEmbeddingText(fields: {
+  description?: string | null;
+  clauseText?: string | null;
+  ruleName?: string | null;
+  statutoryCitation?: string | null;
+  programCode?: string | null;
+  eligibilityDomain?: string | null;
+}): string {
+  return [
+    fields.ruleName,
+    fields.description,
+    fields.clauseText,
+    fields.statutoryCitation,
+    fields.programCode,
+    fields.eligibilityDomain,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+}
+
+/**
+ * Detect the zero-vector fallback that `gemini.service.ts` returns when
+ * the API key is absent or the API errors out.
+ */
+export function isZeroEmbedding(vec: number[]): boolean {
+  return vec.length === 0 || vec.every((v) => v === 0);
+}
+
+/**
+ * Generate an embedding for a policy text snippet.
+ *
+ * Returns null when:
+ *  - text is blank
+ *  - the circuit breaker is OPEN (immediate fast-fail, no API call)
+ *  - the embedding provider returns a zero-vector (no key / API error)
+ *
+ * Callers can gracefully degrade to keyword-only retrieval when null is returned.
+ */
+export async function generatePolicyEmbedding(
+  text: string,
+): Promise<number[] | null> {
+  if (!text.trim()) return null;
+
+  if (!shouldAllow()) {
+    log.warn('embedding_circuit_open_fast_fail', {
+      action: 'embedding_circuit_open_fast_fail',
+      state: _cb.state,
+      consecutiveFailures: _cb.consecutiveFailures,
+    });
+    return null;
+  }
+
+  try {
+    const vec = await infraGenerateEmbedding(text.substring(0, 8000));
+
+    if (isZeroEmbedding(vec)) {
+      onFailure();
+      return null;
+    }
+
+    assertEmbeddingDimensions(vec);
+    onSuccess();
+    return vec;
+  } catch (err) {
+    onFailure();
+    log.error('embedding_provider_error', {
+      action: 'embedding_provider_error',
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+}

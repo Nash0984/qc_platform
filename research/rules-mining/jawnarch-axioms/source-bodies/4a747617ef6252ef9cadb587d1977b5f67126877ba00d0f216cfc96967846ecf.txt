@@ -1,0 +1,167 @@
+/**
+ * RMP_NOTICE_GENERATION_FAILURE incident alert dispatcher.
+ *
+ * When the Restaurant Meals Program (RMP) auto-grant notice pipeline fails
+ * to generate or persist a notice (programs/rmp/rmpAutoGrantNotice.service.ts),
+ * this module inserts a warning-severity supervisor_alert so the supervisor
+ * dashboard surfaces the gap. Unlike an adverse-action notice failure, an RMP
+ * notice failure is not a due-process/appeal-deadline risk — RMP is a
+ * purely beneficial, non-adverse notification (7 CFR § 278.1(m)) — so this
+ * is dispatched at 'warning' severity rather than 'critical', per ADR-078
+ * Decision 2.
+ *
+ * Pattern mirrors api/middleware/adverseActionNoticeAlert.ts.
+ */
+import { sql } from 'drizzle-orm';
+import { db } from '../db';
+import { createLogger } from '../shared/logger.service';
+import { getEnv } from '../infrastructure/envConfig.service';
+
+const log = createLogger('rmpNoticeAlert');
+
+const RMP_SUPERVISOR_DASHBOARD_PATH = '/supervisor/compliance-incidents';
+
+/**
+ * Parameters captured at the moment an RMP auto-grant notice fails.
+ */
+export interface RmpNoticeFailureContext {
+  caseId: number;
+  householdId: number;
+  jurisdictionCode: string;
+  qualifyingBasis: string;
+  fallbackReason: string;
+}
+
+/**
+ * Fire a warning-severity supervisor_alert whenever an RMP auto-grant
+ * notice fails to generate or persist.
+ *
+ * Deduplication strategy (15-minute window per case):
+ *  - If an open alert of type 'rmp_notice_generation_failure' for the same
+ *    caseId already exists within the window, append to its metadata rather
+ *    than inserting a duplicate.
+ *  - Otherwise insert a new alert.
+ *
+ * This function never throws — it logs and swallows any DB error so the
+ * original eligibility response is never blocked by the alert path.
+ */
+export async function fireRmpNoticeGenerationFailureAlert(
+  ctx: RmpNoticeFailureContext,
+): Promise<void> {
+  const {
+    caseId,
+    householdId,
+    jurisdictionCode,
+    qualifyingBasis,
+    fallbackReason,
+  } = ctx;
+  const timestamp = new Date().toISOString();
+
+  const title = `RMP_NOTICE_GENERATION_FAILURE — case ${caseId} — ${jurisdictionCode}`;
+  const body =
+    `A Restaurant Meals Program (RMP) auto-grant notice failed to generate or ` +
+    `persist at ${timestamp}. Case: ${caseId}, Household: ${householdId}, State: ${jurisdictionCode}, ` +
+    `Qualifying basis: ${qualifyingBasis}. Reason: ${fallbackReason.slice(0, 400)}. ` +
+    `This household is RMP-eligible under 7 CFR § 278.1(m) but was not notified. ` +
+    `Manual follow-up is recommended (not legally time-sensitive — RMP is a ` +
+    `beneficial notice, not an adverse action). Dashboard: ${RMP_SUPERVISOR_DASHBOARD_PATH}`;
+
+  const dedupeWindowMinutes = Math.max(
+    1,
+    getEnv().jawn_adverse_action_alert_dedup_minutes ?? 15,
+  );
+
+  try {
+    const updateResult = await db.execute(sql`
+      UPDATE supervisor_alerts
+      SET
+        metadata = jsonb_set(
+          jsonb_set(
+            metadata,
+            '{fallbackReasons}',
+            COALESCE(metadata->'fallbackReasons', '[]'::jsonb) || ${JSON.stringify([{ timestamp, reason: fallbackReason.slice(0, 400) }])}::jsonb
+          ),
+          '{repeatCount}',
+          to_jsonb(COALESCE((metadata->>'repeatCount')::int, 1) + 1)
+        ),
+        updated_at = NOW()
+      WHERE id = (
+        SELECT id FROM supervisor_alerts
+        WHERE alert_type = 'rmp_notice_generation_failure'
+          AND status = 'open'
+          AND metadata->>'caseId' = ${String(caseId)}
+          AND created_at > NOW() - (${dedupeWindowMinutes} * INTERVAL '1 minute')
+        ORDER BY created_at DESC
+        LIMIT 1
+      )
+      RETURNING id
+    `);
+
+    const rows = updateResult.rows as { id: number }[];
+    if (rows.length > 0) {
+      log.warn('[RmpNoticeAlert] Appended repeat failure to existing alert', {
+        alertId: rows[0].id,
+        caseId,
+        householdId,
+        jurisdictionCode,
+      });
+      return;
+    }
+
+    const initialMetadata = JSON.stringify({
+      caseId,
+      householdId,
+      jurisdictionCode,
+      qualifyingBasis,
+      timestamp,
+      fallbackReason: fallbackReason.slice(0, 1000),
+      fallbackReasons: [{ timestamp, reason: fallbackReason.slice(0, 400) }],
+      repeatCount: 1,
+      dashboardPath: RMP_SUPERVISOR_DASHBOARD_PATH,
+    });
+
+    await db.execute(sql`
+      INSERT INTO supervisor_alerts
+        (case_id, alert_type, severity, title, body, statutory_citation, triggered_by, status, metadata)
+      VALUES
+        (
+          ${caseId},
+          'rmp_notice_generation_failure',
+          'warning',
+          ${title},
+          ${body},
+          '7 CFR § 278.1(m) — Restaurant Meals Program',
+          'system',
+          'open',
+          ${initialMetadata}::jsonb
+        )
+      ON CONFLICT (case_id, alert_type) WHERE status = 'open'
+      DO UPDATE SET
+        title = EXCLUDED.title,
+        body = EXCLUDED.body,
+        severity = EXCLUDED.severity,
+        metadata = EXCLUDED.metadata,
+        status = 'open',
+        updated_at = NOW()
+    `);
+
+    log.warn(
+      '[RmpNoticeAlert] Supervisor alert inserted for RMP notice failure',
+      {
+        caseId,
+        householdId,
+        jurisdictionCode,
+        qualifyingBasis,
+        timestamp,
+        fallbackReason: fallbackReason.slice(0, 200),
+      },
+    );
+  } catch (alertErr) {
+    log.error('[RmpNoticeAlert] Failed to insert supervisor alert', {
+      caseId,
+      householdId,
+      jurisdictionCode,
+      alertErr: alertErr instanceof Error ? alertErr.message : String(alertErr),
+    });
+  }
+}

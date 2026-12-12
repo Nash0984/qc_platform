@@ -1,0 +1,661 @@
+// @adr ADR-026
+// @control(NIST-800-63B/5.1.1.2): Memorized Secret Verifiers — registration and
+// password-change flows invoke checkPasswordBreached() from passwordSecurity.service.ts
+// before persisting any new password hash.  The check uses the zxcvbn bundled
+// dictionary (no external API call).  Passwords scoring below 3 are rejected.
+/**
+ * Authentication Service
+ * JAWN v9.0.0 Federal Standard
+ *
+ * Handles user registration, login, and password management using bcrypt.
+ * Implements enterprise-grade security with cost factor 12.
+ */
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
+import speakeasy from 'speakeasy';
+import QRCode from 'qrcode';
+import { db } from '../../api/db';
+import {
+  jawnIeeUserAssignments,
+  users,
+  type User,
+} from '../../shared/models/auth';
+import { eq, sql } from 'drizzle-orm';
+import {
+  BCRYPT_COST_FACTOR,
+  validatePasswordStrength,
+  checkPasswordBreached,
+} from './passwordSecurity.service';
+import { encryptionService } from '../../compliance/pii/encryption.service';
+
+const BCRYPT_COST = BCRYPT_COST_FACTOR;
+
+export interface AuthResult {
+  success: boolean;
+  user?: User;
+  error?: string;
+}
+
+export interface RegisterInput {
+  username: string;
+  email: string;
+  password: string;
+  tenantId?: string;
+  firstName?: string;
+  lastName?: string;
+}
+
+export interface LoginInput {
+  username: string;
+  password: string;
+}
+
+class AuthService {
+  /**
+   * Hash a password with bcrypt (cost 12)
+   */
+  async hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, BCRYPT_COST);
+  }
+
+  /**
+   * Verify a password against a hash
+   */
+  async verifyPassword(password: string, hash: string): Promise<boolean> {
+    if (!hash || hash === '') return false;
+    return bcrypt.compare(password, hash);
+  }
+
+  /**
+   * Register a new user
+   */
+  async register(
+    input: RegisterInput,
+    options: { mode?: 'applicant' | 'staff_requester' } = {},
+  ): Promise<AuthResult> {
+    const { username, email, password, firstName, lastName } = input;
+    const registrationMode = options.mode ?? 'applicant';
+    const tenantId = input.tenantId?.trim();
+    if (!tenantId) {
+      return {
+        success: false,
+        error: 'An active tenant is required for JAWN IEE registration',
+      };
+    }
+
+    // Validate input
+    if (!username || username.length < 3) {
+      return {
+        success: false,
+        error: 'Username must be at least 3 characters',
+      };
+    }
+    if (!email || !email.includes('@')) {
+      return { success: false, error: 'Valid email is required' };
+    }
+    const passwordValidation = validatePasswordStrength(password || '');
+    if (!passwordValidation.isValid) {
+      return {
+        success: false,
+        error:
+          passwordValidation.errors[0] ||
+          'Password does not meet security requirements',
+      };
+    }
+
+    const breachError = checkPasswordBreached(password);
+    if (breachError) {
+      return { success: false, error: breachError };
+    }
+
+    // Check if username or email already exists
+    const [existingUser] = await db
+      .select()
+      .from(users)
+      .where(eq(users.username, username))
+      .limit(1);
+
+    if (existingUser) {
+      return { success: false, error: 'Username already exists' };
+    }
+
+    const [existingEmail] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+
+    if (existingEmail) {
+      return { success: false, error: 'Email already registered' };
+    }
+
+    // Hash password and create user
+    const hashedPassword = await this.hashPassword(password);
+
+    const fullName =
+      firstName && lastName
+        ? `${firstName} ${lastName}`
+        : firstName || lastName || username;
+
+    const newUser = await db.transaction(async (tx) => {
+      const tenantResult = await tx.execute<{ id: string }>(sql`
+        SELECT id
+          FROM tenants
+         WHERE id = ${tenantId}
+           AND status = 'active'
+         FOR KEY SHARE
+      `);
+      if (tenantResult.rows.length !== 1) return null;
+
+      const [created] = await tx
+        .insert(users)
+        .values({
+          username,
+          email,
+          password: hashedPassword,
+          firstName: firstName || null,
+          lastName: lastName || null,
+          fullName,
+          role: 'applicant',
+          tenantId: null,
+          isActive: true,
+          lastLogin: new Date(),
+        })
+        .returning();
+      if (!created) throw new Error('The user identity could not be created');
+
+      if (registrationMode === 'applicant') {
+        await tx.insert(jawnIeeUserAssignments).values({
+          userId: created.id,
+          productId: 'jawn_iee',
+          tenantId,
+          role: 'applicant',
+          status: 'active',
+          requiredAal: 1,
+          assignmentSource: 'self_registration',
+          assignedBy: created.id,
+          reason: 'Self-service applicant registration',
+          evidence: { registration: 'self_service' },
+        });
+        const evidenceDigest = crypto
+          .createHash('sha256')
+          .update('{"registration":"self_service"}', 'utf8')
+          .digest('hex');
+        await tx.execute(sql`
+          INSERT INTO authority_lifecycle_events
+            (product_id, tenant_id, action, actor_id, subject_id,
+             after_state, evidence_digest)
+          VALUES
+            ('jawn_iee', ${tenantId}, 'iee_applicant_assignment_created',
+             ${created.id}, ${created.id},
+             ${JSON.stringify({
+               assignmentSource: 'self_registration',
+               role: 'applicant',
+               requiredAal: 1,
+             })}::jsonb,
+             ${evidenceDigest})
+        `);
+      } else {
+        // This row is a tenant-bound onboarding context, not an authority
+        // assignment. Operational authorization continues to require an
+        // active product-local assignment through ProductPrincipal.
+        await tx.execute(sql`
+          INSERT INTO jawn_iee_identity_contexts (user_id, product_id, tenant_id)
+          VALUES (${created.id}, 'jawn_iee', ${tenantId})
+        `);
+        const evidence = JSON.stringify({
+          registration: 'staff_requester_identity',
+          productId: 'jawn_iee',
+        });
+        const evidenceDigest = crypto
+          .createHash('sha256')
+          .update(evidence, 'utf8')
+          .digest('hex');
+        await tx.execute(sql`
+          INSERT INTO authority_lifecycle_events
+            (product_id, tenant_id, action, actor_id, subject_id,
+             after_state, evidence_digest)
+          VALUES
+            ('jawn_iee', ${tenantId}, 'iee_staff_requester_identity_created',
+             ${created.id}, ${created.id},
+             ${JSON.stringify({
+               productId: 'jawn_iee',
+               authorityGranted: false,
+             })}::jsonb,
+             ${evidenceDigest})
+        `);
+      }
+      return created;
+    });
+
+    if (!newUser) {
+      return {
+        success: false,
+        error: 'An active tenant is required for JAWN IEE registration',
+      };
+    }
+
+    // Remove password from returned user
+    const safeUser = { ...newUser, password: '' };
+    return { success: true, user: safeUser };
+  }
+
+  /**
+   * Create the first central identity without granting product authority.
+   *
+   * This is intentionally separate from self-registration. It is only called
+   * by the one-time, secret-gated legacy initial-access route. The account is
+   * deliberately tenantless and unprivileged; product authority requires a
+   * separate operator-appointed local grant.
+   */
+  async bootstrapInitialSecurityAdmin(
+    input: RegisterInput,
+  ): Promise<AuthResult> {
+    const { username, email, password, firstName, lastName } = input;
+
+    if (!username || username.length < 3) {
+      return {
+        success: false,
+        error: 'Username must be at least 3 characters',
+      };
+    }
+    if (!email || !email.includes('@')) {
+      return { success: false, error: 'Valid email is required' };
+    }
+
+    const passwordValidation = validatePasswordStrength(password || '');
+    if (!passwordValidation.isValid) {
+      return {
+        success: false,
+        error:
+          passwordValidation.errors[0] ||
+          'Password does not meet security requirements',
+      };
+    }
+    const breachError = checkPasswordBreached(password);
+    if (breachError) return { success: false, error: breachError };
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const fullName =
+      firstName && lastName
+        ? `${firstName} ${lastName}`
+        : firstName || lastName || username;
+    const hashedPassword = await this.hashPassword(password);
+
+    const created = await db.transaction(async (tx) => {
+      // The empty-table check alone is racy: two first-access requests can
+      // both observe zero rows under PostgreSQL's default READ COMMITTED
+      // isolation. A transaction-scoped advisory lock serializes this
+      // one-time bootstrap without adding a permanent sentinel row.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended('jawn_iee.initial_admin_setup', 0))`,
+      );
+      const [{ count }] = await tx
+        .select({ count: sql<number>`count(*)` })
+        .from(users);
+      if (Number(count) !== 0) return null;
+
+      const [user] = await tx
+        .insert(users)
+        .values({
+          username,
+          email: normalizedEmail,
+          password: hashedPassword,
+          firstName: firstName || null,
+          lastName: lastName || null,
+          fullName,
+          // First-access creates an identity only. Product authority can only
+          // be granted through an independently governed local appointment.
+          role: 'applicant',
+          tenantId: null,
+          isActive: true,
+          passwordChangedAt: new Date(),
+        })
+        .returning();
+      return user ?? null;
+    });
+
+    if (!created) {
+      return {
+        success: false,
+        error: 'Initial administrator setup is already closed',
+      };
+    }
+
+    return {
+      success: true,
+      user: { ...created, password: '' },
+    };
+  }
+
+  /**
+   * Authenticate a user
+   */
+  async login(input: LoginInput): Promise<AuthResult> {
+    const { username, password } = input;
+
+    if (!username || !password) {
+      return { success: false, error: 'Username and password are required' };
+    }
+
+    // Find user by username or email
+    let [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.username, username))
+      .limit(1);
+
+    // Try email if username didn't match
+    if (!user) {
+      [user] = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, username))
+        .limit(1);
+    }
+
+    if (!user) {
+      return { success: false, error: 'Invalid credentials' };
+    }
+
+    // Check if account is active
+    if (!user.isActive) {
+      return { success: false, error: 'Account is deactivated' };
+    }
+
+    // Check if account is locked
+    if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
+      return { success: false, error: 'Account is temporarily locked' };
+    }
+
+    // Verify password
+    const passwordValid = await this.verifyPassword(password, user.password);
+
+    if (!passwordValid) {
+      const attempts = parseInt(user.failedLoginAttempts || '0') + 1;
+      const updates: { failedLoginAttempts: string; lockedUntil?: Date } = {
+        failedLoginAttempts: String(attempts),
+      };
+
+      // Lock account after 5 failed attempts (30 minute lockout)
+      if (attempts >= 5) {
+        updates.lockedUntil = new Date(Date.now() + 30 * 60 * 1000);
+      }
+
+      await db.update(users).set(updates).where(eq(users.id, user.id));
+      return { success: false, error: 'Invalid credentials' };
+    }
+
+    // Successful login - reset failed attempts and update last login
+    await db
+      .update(users)
+      .set({
+        failedLoginAttempts: null,
+        lockedUntil: null,
+        lastLogin: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, user.id));
+
+    // Remove password from returned user
+    const safeUser = { ...user, password: '' };
+    return { success: true, user: safeUser };
+  }
+
+  async getUserById(id: string): Promise<User | null> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+
+    if (!user) return null;
+
+    // Remove password from returned user
+    return { ...user, password: '' };
+  }
+
+  /**
+   * Update user profile
+   */
+  async updateUser(id: string, updates: Partial<User>): Promise<User | null> {
+    // Don't allow updating sensitive fields through this method
+    const {
+      password: _password,
+      role: _role,
+      isActive: _isActive,
+      ...safeUpdates
+    } = updates as Record<string, unknown>;
+
+    const [updated] = await db
+      .update(users)
+      .set({ ...safeUpdates, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+
+    if (!updated) return null;
+    return { ...updated, password: '' };
+  }
+
+  /**
+   * Change user password
+   */
+  async changePassword(
+    id: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<AuthResult> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+
+    if (!user) {
+      return { success: false, error: 'User not found' };
+    }
+
+    // Verify current password
+    const passwordValid = await this.verifyPassword(
+      currentPassword,
+      user.password,
+    );
+    if (!passwordValid) {
+      return { success: false, error: 'Current password is incorrect' };
+    }
+
+    // Validate new password strength
+    const strengthValidation = validatePasswordStrength(newPassword || '');
+    if (!strengthValidation.isValid) {
+      return {
+        success: false,
+        error:
+          strengthValidation.errors[0] ||
+          'Password does not meet security requirements',
+      };
+    }
+
+    const breachError = checkPasswordBreached(newPassword);
+    if (breachError) {
+      return { success: false, error: breachError };
+    }
+
+    // Hash and save new password
+    const hashedPassword = await this.hashPassword(newPassword);
+    await db
+      .update(users)
+      .set({
+        password: hashedPassword,
+        passwordChangedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, id));
+
+    return { success: true };
+  }
+
+  async getWorkersByTenant(tenantId?: string): Promise<
+    Array<{
+      id: string;
+      name: string | null;
+      role: string;
+      tenantId: string | null;
+    }>
+  > {
+    // Product authority is the only source for this administrative
+    // projection. Central identity deliberately has no product role or
+    // tenant assignment after local-authority activation.
+    const tenantPredicate = tenantId
+      ? sql`AND authority.tenant_id = ${tenantId}`
+      : sql``;
+    const result = await db.execute(sql`
+      WITH authority AS (
+        SELECT
+          activated_user_id AS user_id,
+          tenant_id,
+          role
+        FROM authority_appointments
+        WHERE product_id = 'jawn_iee'
+          AND status = 'activated'
+          AND activated_user_id IS NOT NULL
+        UNION ALL
+        SELECT
+          user_id,
+          tenant_id,
+          role
+        FROM jawn_iee_user_assignments
+        WHERE product_id = 'jawn_iee'
+          AND status = 'active'
+          AND revoked_at IS NULL
+      ),
+      unambiguous_authority AS (
+        SELECT
+          user_id,
+          min(tenant_id) AS tenant_id,
+          min(role) AS role
+        FROM authority
+        GROUP BY user_id
+        HAVING count(*) = 1
+      )
+      SELECT
+        identity.id,
+        identity.full_name AS name,
+        authority.role,
+        authority.tenant_id AS "tenantId"
+      FROM users AS identity
+      INNER JOIN unambiguous_authority AS authority
+        ON authority.user_id = identity.id
+      WHERE identity.is_active = true
+        ${tenantPredicate}
+    `);
+    return result.rows as Array<{
+      id: string;
+      name: string | null;
+      role: string;
+      tenantId: string | null;
+    }>;
+  }
+
+  // ===========================================================
+  // TOTP MFA (RFC 6238 — 30-second HMAC-SHA1 tokens)
+  // Secrets are AES-256-GCM encrypted before storage.
+  // Backup codes are bcrypt-hashed; stored as comma-delimited list.
+  // ===========================================================
+
+  async enrollMfa(
+    userId: string,
+  ): Promise<{ otpauthUrl: string; qrDataUrl: string; backupCodes: string[] }> {
+    const secret = speakeasy.generateSecret({ name: 'JAWN', length: 32 });
+    const plainSecret = secret.base32;
+
+    const encrypted = await encryptionService.encryptAsync(plainSecret);
+
+    const backupCodes = Array.from({ length: 10 }, () =>
+      Array.from({ length: 8 }, () => crypto.randomInt(0, 10)).join(''),
+    );
+    const hashedBackupCodes = await Promise.all(
+      backupCodes.map((c) => bcrypt.hash(c, BCRYPT_COST)),
+    );
+
+    await db
+      .update(users)
+      .set({
+        mfaSecret: JSON.stringify(encrypted),
+        mfaEnabled: false,
+        mfaBackupCodes: JSON.stringify(hashedBackupCodes),
+        mfaMethod: 'totp',
+      })
+      .where(eq(users.id, userId));
+
+    const otpauthUrl = speakeasy.otpauthURL({
+      secret: secret.ascii,
+      label: `JAWN (${userId})`,
+      issuer: 'JAWN Federal Standard',
+      encoding: 'ascii',
+    });
+
+    const qrDataUrl = await QRCode.toDataURL(otpauthUrl);
+
+    return { otpauthUrl, qrDataUrl, backupCodes };
+  }
+
+  async verifyMfaToken(
+    userId: string,
+    token: string,
+  ): Promise<{ success: boolean; usedBackupCode?: boolean }> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!user || !user.mfaSecret) {
+      return { success: false };
+    }
+
+    const encrypted = JSON.parse(user.mfaSecret as string);
+    const plainSecret = await encryptionService.decryptAsync(encrypted);
+    if (!plainSecret) return { success: false };
+
+    const valid = speakeasy.totp.verify({
+      secret: plainSecret,
+      encoding: 'base32',
+      token,
+      window: 1,
+    });
+
+    if (valid) {
+      if (!user.mfaEnabled) {
+        await db
+          .update(users)
+          .set({ mfaEnabled: true, mfaEnrolledAt: new Date() })
+          .where(eq(users.id, userId));
+      }
+      return { success: true };
+    }
+
+    if (user.mfaBackupCodes) {
+      const raw = user.mfaBackupCodes as unknown;
+      const codes: string[] = Array.isArray(raw)
+        ? raw
+        : JSON.parse(raw as string);
+      for (let i = 0; i < codes.length; i++) {
+        const match = await bcrypt.compare(token, codes[i]);
+        if (match) {
+          const remaining = codes.filter((_, idx) => idx !== i);
+          await db
+            .update(users)
+            .set({
+              mfaBackupCodes:
+                remaining.length > 0 ? JSON.stringify(remaining) : null,
+            })
+            .where(eq(users.id, userId));
+          return { success: true, usedBackupCode: true };
+        }
+      }
+    }
+
+    return { success: false };
+  }
+}
+
+export const authService = new AuthService();

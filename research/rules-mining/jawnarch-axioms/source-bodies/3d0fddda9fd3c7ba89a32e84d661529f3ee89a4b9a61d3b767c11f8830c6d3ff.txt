@@ -1,0 +1,177 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Cross-Program QC Routes
+ * Mounted at: /api/qc/cross-program
+ *
+ * Endpoints:
+ *   GET /summary          — Program-level error rate summary (all 4 frameworks)
+ *   GET /cascade/:caseId  — Cascade interactions for a specific case
+ *   GET /cascade          — All cascade interaction definitions (no case context)
+ *   GET /perm/queue       — PERM review queue (pending Medicaid/CHIP reviews)
+ *   GET /tanf/metrics     — TANF TDP submission metrics
+ *   GET /liheap/metrics   — LIHEAP LPIWG performance indicators
+ */
+
+import { Router, Request, Response } from 'express';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { requireAuth, requireStaff } from '../middleware/auth';
+import { crossProgramQCService } from '../../documents/output/crossProgramQC.service';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const router = Router();
+router.use(attachExecutionContext);
+const log = createLogger('crossProgramQC');
+
+/** @apiDoc {"title":"List Summary","auth":"staff","description":"Returns a list of summary records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/summary',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const summary = await crossProgramQCService.getQcSummaryByProgram();
+      res.json({ success: true, data: summary });
+    } catch (err) {
+      log.error('summary_error', {
+        action: 'summary_error',
+        route: '/api/qc/cross-program/summary',
+        error: safeError(err, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch QC summary' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Cascade","auth":"staff","description":"Returns a list of cascade records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/cascade',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const interactions = await crossProgramQCService.getCascadeInteractions();
+      res.json({ success: true, data: interactions });
+    } catch (err) {
+      log.error('cascade_error', {
+        action: 'cascade_error',
+        route: '/api/qc/cross-program/cascade',
+        error: safeError(err, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch cascade definitions' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Cascade","auth":"staff","description":"Returns a single cascade record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/cascade/:caseId',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const caseId = parseInt(req.params.caseId as string, 10);
+      if (isNaN(caseId)) {
+        res.status(400).json({ success: false, error: 'Invalid caseId' });
+        return;
+      }
+      const tenantId = req.tenant?.tenant?.id;
+      if (!tenantId) {
+        res
+          .status(403)
+          .json({ success: false, error: 'Tenant context required' });
+        return;
+      }
+      const interactions = await crossProgramQCService.getCascadeInteractions(
+        caseId,
+        tenantId,
+      );
+      res.json({ success: true, caseId, data: interactions });
+    } catch (err) {
+      log.error('cascade_case_error', {
+        action: 'cascade_case_error',
+        route: '/api/qc/cross-program/cascade/:caseId',
+        error: safeError(err, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch cascade interactions for case',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Queue","auth":"staff","description":"Returns a list of queue records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/perm/queue',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const queue = await crossProgramQCService.getPermReviewQueue();
+      res.json({ success: true, count: queue.length, data: queue });
+    } catch (err) {
+      log.error('perm_queue_error', {
+        action: 'perm_queue_error',
+        route: '/api/qc/cross-program/perm/queue',
+        error: safeError(err, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch PERM review queue' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Metrics","auth":"staff","description":"Returns a list of metrics records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/tanf/metrics',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const period = req.query.period as string | undefined;
+      const metrics = await crossProgramQCService.getTanfTdpMetrics(period);
+      res.json({ success: true, data: metrics });
+    } catch (err) {
+      log.error('tanf_metrics_error', {
+        action: 'tanf_metrics_error',
+        route: '/api/qc/cross-program/tanf/metrics',
+        error: safeError(err, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch TANF TDP metrics' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Metrics","auth":"staff","description":"Returns a list of metrics records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/liheap/metrics',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const period = req.query.period as string | undefined;
+      const metrics = await crossProgramQCService.getLiheapLpiwgMetrics(period);
+      res.json({ success: true, data: metrics });
+    } catch (err) {
+      log.error('liheap_metrics_error', {
+        action: 'liheap_metrics_error',
+        route: '/api/qc/cross-program/liheap/metrics',
+        error: safeError(err, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch LIHEAP LPIWG metrics',
+      });
+    }
+  }),
+);
+
+export default router;

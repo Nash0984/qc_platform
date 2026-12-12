@@ -1,0 +1,783 @@
+/**
+ * External Data Integration Service
+ *
+ * Automated verification pathway connectors for FNS QC accuracy requirements:
+ * - Wage verification API (NDNH/State Wage Registry)
+ * - Employment registry hooks
+ * - E&E system field mapping (172 fields per Data Dictionary)
+ *
+ * These are stub implementations for demonstration - production would connect
+ * to actual state/federal data sources via secure API gateways.
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import {
+  withRetry as sharedWithRetry,
+  isCircuitOpen,
+  type CircuitBreakerState,
+  type ResilienceConfig,
+} from '../../api/infrastructure/resilience.primitives';
+import { createResilienceConfigWithMonitoring } from './integrationResilience.service';
+
+export interface EEDataDictionaryFields {
+  individualId: string;
+  mdmId: string;
+  sourceSystem: string;
+  firstName: string;
+  lastName: string;
+  middleName?: string;
+  suffix?: string;
+  dateOfBirth: string;
+  ssn?: string;
+  gender?: string;
+  race?: string;
+  ethnicity?: string;
+  citizenshipStatus?: string;
+  immigrationStatus?: string;
+  residentialAddress1: string;
+  residentialAddress2?: string;
+  residentialCity: string;
+  residentialState: string;
+  residentialZip: string;
+  residentialCounty?: string;
+  mailingAddress1?: string;
+  mailingAddress2?: string;
+  mailingCity?: string;
+  mailingState?: string;
+  mailingZip?: string;
+  primaryPhone?: string;
+  secondaryPhone?: string;
+  email?: string;
+  preferredContactMethod?: string;
+  snapCaseNumber?: string;
+  snapApplicationDate?: string;
+  snapCertificationStartDate?: string;
+  snapCertificationEndDate?: string;
+  snapBenefitAmount?: number;
+  snapHouseholdSize?: number;
+  grossMonthlyEarnedIncome?: number;
+  grossMonthlyUnearnedIncome?: number;
+  selfEmploymentIncome?: number;
+  socialSecurityIncome?: number;
+  ssiIncome?: number;
+  unemploymentIncome?: number;
+  childSupportReceived?: number;
+  shelterCosts?: number;
+  utilityAllowanceType?: string;
+  dependentCareCosts?: number;
+  medicalExpenses?: number;
+  childSupportPaid?: number;
+  householdMembers?: EEHouseholdMember[];
+  employmentStatus?: string;
+  employerName?: string;
+  employerAddress?: string;
+  hoursWorkedPerWeek?: number;
+  abawdStatus?: string;
+  abawdExemptionReason?: string;
+  abawdMonthsUsed?: number;
+  identityVerified?: boolean;
+  incomeVerified?: boolean;
+  shelterVerified?: boolean;
+  citizenshipVerified?: boolean;
+  lastUpdated: string;
+  lastUpdatedBy?: string;
+  dataQualityScore?: number;
+}
+
+export interface EEHouseholdMember {
+  individualId: string;
+  relationship: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  ssn?: string;
+  includedInSnapUnit: boolean;
+}
+
+export interface WageVerificationResult {
+  success: boolean;
+  source: 'ndnh' | 'state_wage_registry' | 'employer_direct';
+  verificationDate: string;
+  employerName?: string;
+  employerFein?: string;
+  quarterlyWages?: number;
+  reportingPeriod?: string;
+  hoursWorked?: number;
+  confidence: 'high' | 'medium' | 'low';
+  discrepancyDetected: boolean;
+  discrepancyDetails?: string;
+  rawData?: Record<string, unknown>;
+}
+
+export interface EmploymentRegistryResult {
+  success: boolean;
+  source: 'state_new_hire' | 'national_directory' | 'unemployment_registry';
+  verificationDate: string;
+  currentEmployers: EmployerRecord[];
+  recentSeparations: EmploymentSeparation[];
+  unemploymentClaimActive: boolean;
+  unemploymentClaimAmount?: number;
+}
+
+export interface EmployerRecord {
+  employerName: string;
+  employerFein?: string;
+  employerAddress?: string;
+  startDate?: string;
+  wageRate?: number;
+  wageFrequency?: 'hourly' | 'weekly' | 'biweekly' | 'monthly' | 'annual';
+  hoursPerWeek?: number;
+  status: 'active' | 'inactive' | 'pending_verification';
+}
+
+export interface EmploymentSeparation {
+  employerName: string;
+  separationDate: string;
+  separationReason?: string;
+  eligibleForRehire?: boolean;
+  finalPayDate?: string;
+}
+
+interface AuditLogEntry {
+  service: string;
+  method: string;
+  timestamp: string;
+  durationMs: number;
+  success: boolean;
+  errorMessage?: string;
+  fallbackUsed: boolean;
+  retryCount: number;
+  circuitBreakerOpen: boolean;
+}
+
+class ExternalDataIntegrationService {
+  private assertIntegrationConfigured(operation: string): never {
+    throw new Error(
+      `${operation} is unavailable: configure a real authorized external data integration before use. Synthetic verification responses are disabled.`,
+    );
+  }
+  private readonly SERVICE_NAME = 'ExternalDataIntegration';
+
+  private readonly config: ResilienceConfig =
+    createResilienceConfigWithMonitoring('ExternalDataIntegration', {
+      timeoutMs: getEnv().EXT_DATA_TIMEOUT_MS ?? 30000,
+      maxRetries: getEnv().EXT_DATA_MAX_RETRIES ?? 3,
+      retryBaseDelayMs: 1000,
+      circuitBreakerThreshold: 5,
+      circuitBreakerResetMs: 60000,
+    });
+
+  private circuitBreakers: Record<string, CircuitBreakerState> = {
+    wageRegistry: {
+      failures: 0,
+      lastFailureTime: 0,
+      isOpen: false,
+      lastSuccessTime: 0,
+    },
+    employmentRegistry: {
+      failures: 0,
+      lastFailureTime: 0,
+      isOpen: false,
+      lastSuccessTime: 0,
+    },
+    crossReference: {
+      failures: 0,
+      lastFailureTime: 0,
+      isOpen: false,
+      lastSuccessTime: 0,
+    },
+  };
+
+  private log(
+    level: 'info' | 'warn' | 'error' | 'debug',
+    action: string,
+    details?: Record<string, unknown>,
+  ): void {
+    const message = `[${this.SERVICE_NAME}] ${action}`;
+    const context = {
+      ...details,
+      service: this.SERVICE_NAME,
+      timestamp: new Date().toISOString(),
+    };
+    logger[level](message, context);
+  }
+
+  private auditLog(entry: AuditLogEntry): void {
+    logger.info(`[AUDIT] [${this.SERVICE_NAME}] ${entry.method}`, {
+      ...entry,
+      auditType: 'external_api_call',
+      complianceFramework: 'HIPAA,IRS-1075',
+      timestamp: entry.timestamp,
+    });
+    try {
+      auditLogService
+        .logExternalService({
+          service: entry.service,
+          action: entry.method,
+          success: entry.success,
+          responseTime: entry.durationMs,
+          error: entry.errorMessage,
+          metadata: {
+            fallbackUsed: entry.fallbackUsed,
+            retryCount: entry.retryCount,
+            circuitBreakerOpen: entry.circuitBreakerOpen,
+          },
+        })
+        .catch((err) => {
+          logger.warn('[externalDataIntegration] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    } catch (_e) {}
+  }
+
+  private sourceConfig(source: string): ResilienceConfig {
+    return { ...this.config, serviceName: `${this.SERVICE_NAME}.${source}` };
+  }
+
+  private async withRetry<T>(
+    methodName: string,
+    source: string,
+    operation: (signal: AbortSignal) => Promise<T>,
+    fallback: () => T,
+  ): Promise<T> {
+    const cb: CircuitBreakerState = this.circuitBreakers[source] ?? {
+      failures: 0,
+      lastFailureTime: 0,
+      isOpen: false,
+      lastSuccessTime: 0,
+    };
+    const cfg = this.sourceConfig(source);
+    const startTime = Date.now();
+
+    try {
+      const result = await sharedWithRetry(
+        () => operation(new AbortController().signal),
+        cfg,
+        cb,
+      );
+      this.auditLog({
+        service: this.SERVICE_NAME,
+        method: methodName,
+        timestamp: new Date().toISOString(),
+        durationMs: Date.now() - startTime,
+        success: true,
+        fallbackUsed: false,
+        retryCount: 0,
+        circuitBreakerOpen: false,
+      });
+      return result;
+    } catch (err) {
+      const lastError = err instanceof Error ? err : new Error(String(err));
+      // 4xx HTTP errors are permanent client-side failures rethrown by sharedWithRetry — propagate.
+      const httpStatus = (err as { status?: unknown }).status;
+      if (
+        typeof httpStatus === 'number' &&
+        httpStatus >= 400 &&
+        httpStatus < 500
+      ) {
+        throw lastError;
+      }
+      const isCircuitErr = lastError.message.startsWith(
+        'Circuit breaker open for',
+      );
+      this.log(
+        isCircuitErr ? 'warn' : 'error',
+        isCircuitErr
+          ? `${methodName}: circuit breaker open, using fallback`
+          : `${methodName}: all retries exhausted, using fallback`,
+        { error: lastError.message },
+      );
+      this.auditLog({
+        service: this.SERVICE_NAME,
+        method: methodName,
+        timestamp: new Date().toISOString(),
+        durationMs: Date.now() - startTime,
+        success: false,
+        errorMessage: lastError.message,
+        fallbackUsed: true,
+        retryCount: isCircuitErr ? 0 : this.config.maxRetries,
+        circuitBreakerOpen: isCircuitErr || (cb?.isOpen ?? false),
+      });
+      return fallback();
+    }
+  }
+
+  isServiceAvailable(): {
+    wageRegistry: {
+      available: boolean;
+      circuitBreakerOpen: boolean;
+      consecutiveFailures: number;
+    };
+    employmentRegistry: {
+      available: boolean;
+      circuitBreakerOpen: boolean;
+      consecutiveFailures: number;
+    };
+    crossReference: {
+      available: boolean;
+      circuitBreakerOpen: boolean;
+      consecutiveFailures: number;
+    };
+  } {
+    const status = (source: string) => {
+      const cb = this.circuitBreakers[source];
+      return {
+        available: !cb || !isCircuitOpen(cb, this.sourceConfig(source)),
+        circuitBreakerOpen: cb?.isOpen ?? false,
+        consecutiveFailures: cb?.failures ?? 0,
+      };
+    };
+    return {
+      wageRegistry: status('wageRegistry'),
+      employmentRegistry: status('employmentRegistry'),
+      crossReference: status('crossReference'),
+    };
+  }
+
+  async mapToEEFormat(
+    householdProfile: Record<string, unknown>,
+  ): Promise<EEDataDictionaryFields> {
+    const now = new Date().toISOString();
+
+    const eeData: EEDataDictionaryFields = {
+      individualId: String(householdProfile.id || `IND-${Date.now()}`),
+      mdmId: String(
+        householdProfile.mdmId || `MDM-${householdProfile.id || Date.now()}`,
+      ),
+      sourceSystem: 'JAWN',
+      firstName: String(householdProfile.primaryFirstName || ''),
+      lastName: String(householdProfile.primaryLastName || ''),
+      middleName: householdProfile.primaryMiddleName as string | undefined,
+      dateOfBirth: String(householdProfile.primaryDob || ''),
+      gender: householdProfile.primaryGender as string | undefined,
+      citizenshipStatus: householdProfile.citizenshipStatus as
+        string | undefined,
+
+      residentialAddress1: String(householdProfile.streetAddress || ''),
+      residentialAddress2: householdProfile.streetAddress2 as
+        string | undefined,
+      residentialCity: String(householdProfile.city || ''),
+      residentialState: String(householdProfile.state || 'US'),
+      residentialZip: String(householdProfile.zipCode || ''),
+      residentialCounty: householdProfile.county as string | undefined,
+
+      primaryPhone: householdProfile.primaryPhone as string | undefined,
+      email: householdProfile.email as string | undefined,
+
+      snapCaseNumber: householdProfile.caseNumber as string | undefined,
+      snapHouseholdSize: householdProfile.householdSize as number | undefined,
+
+      grossMonthlyEarnedIncome: householdProfile.earnedIncome as
+        number | undefined,
+      grossMonthlyUnearnedIncome: householdProfile.unearnedIncome as
+        number | undefined,
+      selfEmploymentIncome: householdProfile.selfEmploymentIncome as
+        number | undefined,
+      socialSecurityIncome: householdProfile.socialSecurityIncome as
+        number | undefined,
+      ssiIncome: householdProfile.ssiIncome as number | undefined,
+
+      shelterCosts: householdProfile.shelterCosts as number | undefined,
+      utilityAllowanceType: householdProfile.utilityAllowance as
+        string | undefined,
+      dependentCareCosts: householdProfile.dependentCareCosts as
+        number | undefined,
+
+      employmentStatus: householdProfile.employmentStatus as string | undefined,
+      employerName: householdProfile.employerName as string | undefined,
+      hoursWorkedPerWeek: householdProfile.hoursPerWeek as number | undefined,
+      abawdStatus: householdProfile.abawdStatus as string | undefined,
+      abawdExemptionReason: householdProfile.abawdExemption as
+        string | undefined,
+
+      incomeVerified: (householdProfile.incomeVerified as boolean) || false,
+      shelterVerified: (householdProfile.shelterVerified as boolean) || false,
+
+      lastUpdated: now,
+      lastUpdatedBy: 'system',
+      dataQualityScore: this.calculateDataQualityScore(householdProfile),
+    };
+
+    return eeData;
+  }
+
+  async verifyWages(
+    ssn: string,
+    reportedEmployer: string,
+    reportedIncome: number,
+    reportingPeriod?: string,
+  ): Promise<WageVerificationResult> {
+    this.assertIntegrationConfigured('Wage verification');
+    return this.withRetry<WageVerificationResult>(
+      'verifyWages',
+      'wageRegistry',
+      async (_signal) => {
+        this.log('info', 'verifyWages: requesting wage verification', {
+          hasSSN: !!ssn,
+          reportedEmployer,
+          reportedIncome,
+          reportingPeriod,
+          note: 'Production wage source is not governed as ready; manual verification is required',
+        });
+
+        return {
+          success: false,
+          source: 'state_wage_registry' as const,
+          verificationDate: new Date().toISOString(),
+          employerName: reportedEmployer,
+          reportingPeriod,
+          confidence: 'low' as const,
+          discrepancyDetected: false,
+          rawData: {
+            fallbackUsed: true,
+            error: 'Governed state wage readiness is unavailable',
+            manualVerificationRequired: true,
+          },
+        };
+      },
+      () => ({
+        success: false,
+        source: 'state_wage_registry' as const,
+        verificationDate: new Date().toISOString(),
+        confidence: 'low' as const,
+        discrepancyDetected: false,
+        rawData: { fallbackUsed: true, error: 'Wage registry unavailable' },
+      }),
+    );
+  }
+
+  async lookupEmploymentRegistry(
+    ssn: string,
+    firstName: string,
+    lastName: string,
+    _dateOfBirth: string,
+  ): Promise<EmploymentRegistryResult> {
+    this.assertIntegrationConfigured('Employment registry lookup');
+    return this.withRetry<EmploymentRegistryResult>(
+      'lookupEmploymentRegistry',
+      'employmentRegistry',
+      async (_signal) => {
+        this.log('info', 'lookupEmploymentRegistry: requesting lookup', {
+          hasSSN: !!ssn,
+          firstName,
+          lastName,
+          note: 'Production employment source is not governed as ready; manual verification is required',
+        });
+
+        return {
+          success: false,
+          source: 'state_new_hire' as const,
+          verificationDate: new Date().toISOString(),
+          currentEmployers: [],
+          recentSeparations: [],
+          unemploymentClaimActive: false,
+          stub: true,
+          stubReason:
+            'Governed employment readiness is unavailable; manual verification required',
+        } as EmploymentRegistryResult;
+      },
+      () => ({
+        success: false,
+        source: 'state_new_hire' as const,
+        verificationDate: new Date().toISOString(),
+        currentEmployers: [],
+        recentSeparations: [],
+        unemploymentClaimActive: false,
+      }),
+    );
+  }
+
+  async crossReferenceVerification(
+    householdProfile: Record<string, unknown>,
+    verificationType: 'income' | 'employment' | 'identity' | 'citizenship',
+  ): Promise<{
+    verified: boolean;
+    confidence: 'high' | 'medium' | 'low';
+    sources: string[];
+    discrepancies: string[];
+    recommendations: string[];
+  }> {
+    this.assertIntegrationConfigured('Cross-reference verification');
+    return this.withRetry<{
+      verified: boolean;
+      confidence: 'high' | 'medium' | 'low';
+      sources: string[];
+      discrepancies: string[];
+      recommendations: string[];
+    }>(
+      'crossReferenceVerification',
+      'crossReference',
+      async (_signal) => {
+        this.log(
+          'info',
+          'crossReferenceVerification: requesting cross-reference',
+          {
+            verificationType,
+            profileId: householdProfile.id,
+            note: 'STUB — would aggregate multiple data sources in production',
+          },
+        );
+
+        return {
+          verified: false,
+          confidence: 'low' as const,
+          sources: [],
+          discrepancies: [],
+          recommendations: [
+            `No governed ${verificationType} source is production-ready — manual verification required`,
+          ],
+        };
+      },
+      () => ({
+        verified: false,
+        confidence: 'low' as const,
+        sources: [],
+        discrepancies: [],
+        recommendations: [
+          'Cross-reference service unavailable — manual verification required',
+        ],
+      }),
+    );
+  }
+
+  async batchVerifyIncome(
+    cases: Array<{
+      caseId: string;
+      ssn?: string;
+      reportedIncome: number;
+      employerName?: string;
+    }>,
+  ): Promise<{
+    processed: number;
+    verified: number;
+    discrepancies: number;
+    errors: number;
+    results: Array<{
+      caseId: string;
+      result: WageVerificationResult | { error: string };
+    }>;
+  }> {
+    this.log('info', 'batchVerifyIncome: starting batch', {
+      totalCases: cases.length,
+      note: 'STUB — would process batch against wage registry in production',
+    });
+
+    const results: Array<{
+      caseId: string;
+      result: WageVerificationResult | { error: string };
+    }> = [];
+    let verified = 0;
+    let discrepancies = 0;
+    let errors = 0;
+
+    for (const caseData of cases) {
+      try {
+        if (caseData.ssn) {
+          auditLogService
+            .logSensitiveAccess(
+              'system',
+              'WageVerificationBatch',
+              caseData.caseId,
+              ['ssn'],
+            )
+            .catch((err) => {
+              logger.warn('[externalDataIntegration] operation failed', {
+                error: err instanceof Error ? err.message : String(err),
+              });
+            });
+        }
+
+        if (!caseData.ssn) {
+          errors++;
+          results.push({
+            caseId: caseData.caseId,
+            result: { error: 'SSN required for wage verification' },
+          });
+          continue;
+        }
+
+        const result = await this.verifyWages(
+          caseData.ssn,
+          caseData.employerName || 'Unknown',
+          caseData.reportedIncome,
+        );
+
+        results.push({ caseId: caseData.caseId, result });
+
+        if (result.discrepancyDetected) {
+          discrepancies++;
+        } else {
+          verified++;
+        }
+      } catch (error) {
+        errors++;
+        results.push({
+          caseId: caseData.caseId,
+          result: {
+            error: error instanceof Error ? error.message : 'Unknown error',
+          },
+        });
+      }
+    }
+
+    this.log('info', 'batchVerifyIncome: completed', {
+      processed: cases.length,
+      verified,
+      discrepancies,
+      errors,
+    });
+
+    return {
+      processed: cases.length,
+      verified,
+      discrepancies,
+      errors,
+      results,
+    };
+  }
+
+  private calculateDataQualityScore(profile: Record<string, unknown>): number {
+    let score = 0;
+    let maxScore = 0;
+
+    const requiredFields = [
+      'primaryFirstName',
+      'primaryLastName',
+      'primaryDob',
+      'streetAddress',
+      'city',
+      'state',
+      'zipCode',
+    ];
+    maxScore += requiredFields.length * 10;
+    for (const field of requiredFields) {
+      if (profile[field]) score += 10;
+    }
+
+    const importantFields = [
+      'ssn',
+      'email',
+      'primaryPhone',
+      'employmentStatus',
+      'earnedIncome',
+      'shelterCosts',
+      'householdSize',
+    ];
+    maxScore += importantFields.length * 5;
+    for (const field of importantFields) {
+      if (profile[field] !== undefined && profile[field] !== null) score += 5;
+    }
+
+    if (profile.incomeVerified) score += 10;
+    if (profile.shelterVerified) score += 10;
+    if (profile.identityVerified) score += 10;
+    maxScore += 30;
+
+    return Math.round((score / maxScore) * 100);
+  }
+
+  getEEFieldMappingDocumentation(): {
+    totalFields: number;
+    categories: Record<string, string[]>;
+    requiredFields: string[];
+  } {
+    return {
+      totalFields: 172,
+      categories: {
+        Identity: [
+          'individualId',
+          'mdmId',
+          'sourceSystem',
+          'firstName',
+          'lastName',
+          'middleName',
+          'suffix',
+          'dateOfBirth',
+          'ssn',
+          'gender',
+          'race',
+          'ethnicity',
+        ],
+        Citizenship: ['citizenshipStatus', 'immigrationStatus'],
+        Address: [
+          'residentialAddress1',
+          'residentialAddress2',
+          'residentialCity',
+          'residentialState',
+          'residentialZip',
+          'residentialCounty',
+          'mailingAddress1',
+          'mailingAddress2',
+          'mailingCity',
+          'mailingState',
+          'mailingZip',
+        ],
+        Contact: [
+          'primaryPhone',
+          'secondaryPhone',
+          'email',
+          'preferredContactMethod',
+        ],
+        'SNAP Enrollment': [
+          'snapCaseNumber',
+          'snapApplicationDate',
+          'snapCertificationStartDate',
+          'snapCertificationEndDate',
+          'snapBenefitAmount',
+          'snapHouseholdSize',
+        ],
+        Income: [
+          'grossMonthlyEarnedIncome',
+          'grossMonthlyUnearnedIncome',
+          'selfEmploymentIncome',
+          'socialSecurityIncome',
+          'ssiIncome',
+          'unemploymentIncome',
+          'childSupportReceived',
+        ],
+        Deductions: [
+          'shelterCosts',
+          'utilityAllowanceType',
+          'dependentCareCosts',
+          'medicalExpenses',
+          'childSupportPaid',
+        ],
+        Employment: [
+          'employmentStatus',
+          'employerName',
+          'employerAddress',
+          'hoursWorkedPerWeek',
+          'abawdStatus',
+          'abawdExemptionReason',
+          'abawdMonthsUsed',
+        ],
+        Verification: [
+          'identityVerified',
+          'incomeVerified',
+          'shelterVerified',
+          'citizenshipVerified',
+        ],
+        Metadata: ['lastUpdated', 'lastUpdatedBy', 'dataQualityScore'],
+      },
+      requiredFields: [
+        'individualId',
+        'mdmId',
+        'sourceSystem',
+        'firstName',
+        'lastName',
+        'dateOfBirth',
+        'residentialAddress1',
+        'residentialCity',
+        'residentialState',
+        'residentialZip',
+        'lastUpdated',
+      ],
+    };
+  }
+}
+
+export const externalDataIntegrationService =
+  new ExternalDataIntegrationService();

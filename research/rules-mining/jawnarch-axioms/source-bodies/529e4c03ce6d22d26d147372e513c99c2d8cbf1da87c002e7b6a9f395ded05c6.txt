@@ -1,0 +1,297 @@
+-- Owner-approved, read-only human conflict review for reference tables.
+-- This migration deliberately does not repair table ownership or RLS: the
+-- current 0027/live-state gap must be reconciled before this can be applied.
+SET search_path TO jawn_iee, pg_catalog;
+
+DO $$
+DECLARE
+  relation_name text;
+  relation_oid oid;
+BEGIN
+  IF to_regclass('jawn_iee.benefit_programs') IS NULL THEN
+    RAISE EXCEPTION 'Required jawn_iee.benefit_programs table is missing';
+  END IF;
+  IF to_regclass('jawn_iee.program_parameters') IS NULL THEN
+    RAISE EXCEPTION 'Required jawn_iee.program_parameters table is missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_roles
+     WHERE rolname = 'jawn_iee_reference_review_operator'
+       AND rolcanlogin
+       AND NOT rolsuper
+       AND NOT rolcreatedb
+       AND NOT rolcreaterole
+       AND NOT rolreplication
+       AND NOT rolbypassrls
+       AND NOT rolinherit
+  ) THEN
+    RAISE EXCEPTION 'Reference review operator role is missing or unsafe';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_roles
+     WHERE rolname = 'jawn_iee_reference_reviewer'
+       AND NOT rolcanlogin
+       AND NOT rolsuper
+       AND NOT rolcreatedb
+       AND NOT rolcreaterole
+       AND NOT rolreplication
+       AND NOT rolbypassrls
+       AND NOT rolinherit
+  ) THEN
+    RAISE EXCEPTION 'Reference reviewer role is missing or unsafe';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_auth_members auth_membership
+      JOIN pg_roles granted ON granted.oid = auth_membership.roleid
+      JOIN pg_roles member ON member.oid = auth_membership.member
+     WHERE granted.rolname = 'jawn_iee_reference_reviewer'
+       AND member.rolname = 'jawn_iee_reference_review_operator'
+       AND NOT auth_membership.admin_option
+       AND NOT auth_membership.inherit_option
+       AND auth_membership.set_option
+  ) THEN
+    RAISE EXCEPTION 'Reference review operator membership must be SET-only and non-admin';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+      FROM pg_auth_members auth_membership
+      JOIN pg_roles granted ON granted.oid = auth_membership.roleid
+      JOIN pg_roles member ON member.oid = auth_membership.member
+     WHERE (
+       member.rolname = 'jawn_iee_reference_review_operator'
+       AND granted.rolname <> 'jawn_iee_reference_reviewer'
+     ) OR (
+       granted.rolname = 'jawn_iee_reference_reviewer'
+       AND member.rolname <> 'jawn_iee_reference_review_operator'
+     ) OR (
+       member.rolname = 'jawn_iee_reference_reviewer'
+     ) OR (
+       granted.rolname = 'jawn_iee_reference_review_operator'
+     )
+  ) THEN
+    RAISE EXCEPTION 'Unexpected role memberships on reference review roles';
+  END IF;
+
+  FOREACH relation_name IN ARRAY ARRAY['benefit_programs', 'program_parameters']
+  LOOP
+    relation_oid := to_regclass(format('jawn_iee.%I', relation_name));
+
+    IF NOT EXISTS (
+      SELECT 1
+        FROM pg_class relation
+        JOIN pg_roles owner_role ON owner_role.oid = relation.relowner
+       WHERE relation.oid = relation_oid
+         AND relation.relkind IN ('r', 'p')
+         AND owner_role.rolname = 'jawn_iee_migrations'
+         AND relation.relrowsecurity
+         AND relation.relforcerowsecurity
+    ) THEN
+      RAISE EXCEPTION
+        'jawn_iee.% must be a jawn_iee_migrations-owned table with ENABLE and FORCE RLS; reconcile it before review access',
+        relation_name;
+    END IF;
+  END LOOP;
+
+  -- These are the only established policies on the two reference tables.
+  -- Fail closed on every other policy, including an existing reviewer policy.
+  IF EXISTS (
+    SELECT 1
+      FROM pg_policy policy
+     WHERE policy.polrelid IN (
+       'jawn_iee.benefit_programs'::regclass,
+       'jawn_iee.program_parameters'::regclass
+     )
+       AND NOT (
+         (
+           policy.polrelid = 'jawn_iee.benefit_programs'::regclass
+           AND policy.polname = 'tenant_isolation'
+         ) OR (
+           policy.polrelid = 'jawn_iee.program_parameters'::regclass
+           AND policy.polname = 'jawn_iee_program_parameters_read'
+          ) OR (
+            policy.polrelid = 'jawn_iee.program_parameters'::regclass
+            AND policy.polname = 'policy_reference_read'
+         )
+       )
+  ) THEN
+    RAISE EXCEPTION
+      'Unexpected policy on reference tables; reconcile before review access';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_policy policy
+      JOIN pg_roles runtime_role
+        ON runtime_role.rolname = 'jawn_iee_runtime'
+     WHERE policy.polrelid = 'jawn_iee.program_parameters'::regclass
+       AND policy.polname = 'jawn_iee_program_parameters_read'
+       AND (
+         NOT policy.polpermissive
+         OR policy.polcmd <> 'r'
+         OR policy.polroles <> ARRAY[runtime_role.oid]::oid[]
+       )
+  ) OR EXISTS (
+    SELECT 1
+      FROM pg_policy policy
+      JOIN pg_roles policy_role
+        ON policy_role.rolname = 'jawn_iee_policy_ref'
+     WHERE policy.polrelid = 'jawn_iee.program_parameters'::regclass
+       AND policy.polname = 'policy_reference_read'
+       AND (
+         NOT policy.polpermissive
+         OR policy.polcmd <> 'r'
+         OR policy.polroles <> ARRAY[policy_role.oid]::oid[]
+       )
+  ) OR EXISTS (
+    SELECT 1
+      FROM pg_policy policy
+     WHERE policy.polrelid = 'jawn_iee.benefit_programs'::regclass
+       AND policy.polname = 'tenant_isolation'
+       AND (
+         NOT policy.polpermissive
+         OR policy.polcmd <> '*'
+         OR policy.polroles <> ARRAY[0::oid]
+       )
+  ) THEN
+    RAISE EXCEPTION
+      'Reference table policy role/command drift; reconcile before review access';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_roles WHERE rolname = 'jawn_iee_runtime'
+  ) THEN
+    RAISE EXCEPTION 'Required jawn_iee_runtime role is missing';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_class relation
+      JOIN pg_namespace schema_namespace ON schema_namespace.oid = relation.relnamespace
+      CROSS JOIN LATERAL aclexplode(
+        COALESCE(relation.relacl, acldefault('r', relation.relowner))
+      ) table_acl
+      LEFT JOIN pg_roles grantee ON grantee.oid = table_acl.grantee
+     WHERE relation.oid IN (
+       'jawn_iee.benefit_programs'::regclass,
+       'jawn_iee.program_parameters'::regclass
+     )
+       AND schema_namespace.nspname = 'jawn_iee'
+       AND (
+         table_acl.grantee = 0
+         OR grantee.rolname IS NULL
+         OR grantee.rolname NOT IN (
+           'jawn_iee_migrations',
+           'jawn_iee_runtime',
+           'jawn_iee_reference_reviewer'
+         )
+         OR (
+           grantee.rolname = 'jawn_iee_runtime'
+           AND (
+             relation.relname <> 'program_parameters'
+             OR table_acl.privilege_type <> 'SELECT'
+              OR table_acl.is_grantable
+           )
+         )
+         OR (
+           grantee.rolname = 'jawn_iee_reference_reviewer'
+           AND (
+             table_acl.privilege_type <> 'SELECT'
+              OR table_acl.is_grantable
+           )
+         )
+       )
+  ) THEN
+    RAISE EXCEPTION
+      'Unexpected table ACL on reference tables; reconcile before review access';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_class relation
+      JOIN pg_namespace schema_namespace ON schema_namespace.oid = relation.relnamespace
+      JOIN pg_attribute attribute
+        ON attribute.attrelid = relation.oid
+       AND attribute.attnum > 0
+       AND NOT attribute.attisdropped
+      CROSS JOIN LATERAL aclexplode(attribute.attacl) column_acl
+      LEFT JOIN pg_roles owner_role ON owner_role.rolname = 'jawn_iee_migrations'
+     WHERE relation.oid IN (
+       'jawn_iee.benefit_programs'::regclass,
+       'jawn_iee.program_parameters'::regclass
+     )
+       AND schema_namespace.nspname = 'jawn_iee'
+       AND column_acl.grantee <> owner_role.oid
+  ) THEN
+    RAISE EXCEPTION
+      'Unexpected column ACL on reference tables; reconcile before review access';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_class relation
+      CROSS JOIN LATERAL aclexplode(
+        COALESCE(relation.relacl, acldefault('r', relation.relowner))
+      ) table_acl
+      JOIN pg_roles grantee ON grantee.oid = table_acl.grantee
+     WHERE relation.relkind IN ('r', 'p', 'v', 'm', 'f')
+       AND NOT (
+         relation.relnamespace = 'jawn_iee'::regnamespace
+         AND relation.relname IN ('benefit_programs', 'program_parameters')
+       )
+       AND grantee.rolname IN (
+         'jawn_iee_reference_review_operator',
+         'jawn_iee_reference_reviewer'
+       )
+  ) OR EXISTS (
+    SELECT 1
+      FROM pg_class relation
+      JOIN pg_attribute attribute
+        ON attribute.attrelid = relation.oid
+       AND attribute.attnum > 0
+       AND NOT attribute.attisdropped
+      CROSS JOIN LATERAL aclexplode(attribute.attacl) column_acl
+      JOIN pg_roles grantee ON grantee.oid = column_acl.grantee
+     WHERE relation.relkind IN ('r', 'p', 'v', 'm', 'f')
+       AND NOT (
+         relation.relnamespace = 'jawn_iee'::regnamespace
+         AND relation.relname IN ('benefit_programs', 'program_parameters')
+       )
+       AND grantee.rolname IN (
+         'jawn_iee_reference_review_operator',
+         'jawn_iee_reference_reviewer'
+       )
+  ) THEN
+    RAISE EXCEPTION
+      'Reference review roles have ACLs on unrelated tables; reconcile before review access';
+  END IF;
+END
+$$;
+
+-- Session authentication checks schema USAGE before the command switches to
+-- the reviewer role. The operator receives no table privileges itself.
+GRANT USAGE ON SCHEMA jawn_iee
+  TO jawn_iee_reference_review_operator, jawn_iee_reference_reviewer;
+
+GRANT SELECT ON TABLE jawn_iee.benefit_programs, jawn_iee.program_parameters
+  TO jawn_iee_reference_reviewer;
+
+CREATE POLICY jawn_iee_reference_reviewer_read
+  ON jawn_iee.benefit_programs
+  FOR SELECT TO jawn_iee_reference_reviewer
+  USING (
+    current_database() = 'jawn_iee'
+    AND current_setting('app.product_id', true) = 'jawn_iee'
+  );
+
+CREATE POLICY jawn_iee_reference_reviewer_read
+  ON jawn_iee.program_parameters
+  FOR SELECT TO jawn_iee_reference_reviewer
+  USING (
+    current_database() = 'jawn_iee'
+    AND current_setting('app.product_id', true) = 'jawn_iee'
+  );

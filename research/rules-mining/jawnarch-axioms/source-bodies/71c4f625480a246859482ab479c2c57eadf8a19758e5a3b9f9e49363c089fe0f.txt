@@ -1,0 +1,198 @@
+/**
+ * Benefit-side cross-enrollment analysis.
+ *
+ * VITA owns tax calculations and may send only a minimum-necessary,
+ * taxpayer-consented referral. IEE owns benefit opportunity and cliff analysis.
+ * No tax return, tax document, tax credit amount, or shared database is
+ * accepted by this route.
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { asyncHandler } from '../middleware/errorHandler';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { requireAuth, requireStaff } from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { FTI_CONSENT_PURPOSE } from '../config/ftiConsentPolicy';
+import {
+  calculateBenefitOpportunities,
+  generateBenefitThresholdSeries,
+  type BenefitScreeningInput,
+} from '../../programs/crossEnrollment/crossEnrollmentCalculator.service';
+import { resolveBenefitScreeningAuthority } from '../../programs/crossEnrollment/benefitAuthority.service';
+
+const logger = createLogger('taxCrossEnrollment');
+const router = Router();
+
+const ConsentReferralSchema = z.object({
+  contractVersion: z.literal('1.0.0'),
+  referralId: z.string().min(1).max(128),
+  consentId: z.string().min(1).max(128),
+  consentCapturedAt: z.string().datetime(),
+  purpose: z.literal(FTI_CONSENT_PURPOSE),
+  sourceProduct: z.literal('jawn_vita_efile_diy'),
+  targetProduct: z.literal('jawn_iee'),
+  taxpayerSubjectReference: z.string().min(1).max(256),
+  tenantId: z.string().min(1).max(128),
+  jurisdictionCode: z.string().min(2).max(3).optional(),
+  taxYear: z.coerce.number().int().min(2020).max(2100).optional(),
+  annualIncome: z.coerce.number().finite().min(0),
+  householdSize: z.coerce.number().int().min(1).max(50),
+  children: z.coerce.number().int().min(0).max(50).optional(),
+  adults: z.array(z.object({ age: z.coerce.number().int().min(0).max(130) })).optional(),
+  hasElderlyMember: z.boolean().optional(),
+  expiresAt: z.string().datetime(),
+});
+
+const SeriesSchema = z.object({
+  startIncome: z.coerce.number().finite().min(0).default(0),
+  endIncome: z.coerce.number().finite().min(0).default(80000),
+  step: z.coerce.number().finite().positive().default(2500),
+});
+
+const AnalyzeBodySchema = z.object({
+  referral: ConsentReferralSchema,
+  thresholdSeries: SeriesSchema.optional(),
+});
+
+export function authorizeReferral(
+  req: Request,
+  referral: z.infer<typeof ConsentReferralSchema>,
+): string | null {
+  const user = req.user;
+  if (!user) return 'Authentication required';
+  if (
+    user.role !== 'platform_admin' &&
+    user.role !== 'security_admin' &&
+    referral.tenantId !== user.tenantId
+  ) {
+    return 'Cross-tenant benefit screening is not permitted';
+  }
+  if (new Date(referral.expiresAt).getTime() <= Date.now()) {
+    return 'Consent referral has expired';
+  }
+  if (new Date(referral.consentCapturedAt).getTime() > Date.now()) {
+    return 'Consent timestamp is invalid';
+  }
+  return null;
+}
+
+async function analyzeReferral(
+  req: Request,
+  referral: z.infer<typeof ConsentReferralSchema>,
+  thresholdConfig?: z.infer<typeof SeriesSchema>,
+) {
+  const input: BenefitScreeningInput = {
+    annualIncome: referral.annualIncome,
+    householdSize: referral.householdSize,
+    children: referral.children,
+    adults: referral.adults?.map((adult) => ({ age: Number(adult.age) })),
+    hasElderlyMember: referral.hasElderlyMember,
+    jurisdictionCode: referral.jurisdictionCode,
+  };
+  const authority = await resolveBenefitScreeningAuthority(
+    referral.householdSize,
+    referral.jurisdictionCode,
+  );
+  const result = calculateBenefitOpportunities(input, authority);
+  const thresholdSeries = thresholdConfig
+    ? generateBenefitThresholdSeries(
+        {
+          householdSize: referral.householdSize,
+          children: referral.children,
+          adults: referral.adults?.map((adult) => ({ age: Number(adult.age) })),
+          hasElderlyMember: referral.hasElderlyMember,
+          jurisdictionCode: referral.jurisdictionCode,
+        },
+        authority,
+        {
+          startIncome: Number(thresholdConfig.startIncome),
+          endIncome: Number(thresholdConfig.endIncome),
+          step: Number(thresholdConfig.step),
+        },
+      )
+    : undefined;
+
+  await auditLogService.logSensitiveAccess(
+    req.user?.id || 'anonymous',
+    'benefit_cross_enrollment_screening',
+    referral.referralId,
+    ['annualIncome', 'householdSize', 'children', 'jurisdictionCode'],
+    req,
+  );
+
+  return {
+    contractVersion: referral.contractVersion,
+    referralId: referral.referralId,
+    consentId: referral.consentId,
+    purpose: referral.purpose,
+    sourceProduct: referral.sourceProduct,
+    targetProduct: referral.targetProduct,
+    opportunities: result.opportunities,
+    recommendations: result.opportunities,
+    summary: {
+      totalOpportunities: result.opportunities.length,
+      totalAnnualValue: result.totalAnnualValue,
+      householdSize: referral.householdSize,
+      incomePercentFpl: result.percentFpl,
+      taxYear: referral.taxYear ?? null,
+      unknownPrograms: result.unknownPrograms,
+    },
+    provenance: result.provenance,
+    thresholdSeries: thresholdSeries ?? null,
+    metadata: {
+      jurisdictionCode: referral.jurisdictionCode ?? null,
+      generatedAt: new Date().toISOString(),
+      authorityBoundary: 'jawn_iee_benefit_authority',
+    },
+  };
+}
+
+router.use(requireAuth);
+router.use(requireStaff);
+router.use(attachExecutionContext);
+
+/**
+ * POST /api/tax-cross-enrollment/analyze
+ *
+ * Requires an authenticated IEE staff actor and a same-tenant, unexpired,
+ * versioned VITA consent referral.
+ */
+router.post(
+  '/analyze',
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = AnalyzeBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid consented referral',
+        details: parsed.error.issues,
+      });
+    }
+
+    const authorizationError = authorizeReferral(req, parsed.data.referral);
+    if (authorizationError) {
+      return res.status(
+        authorizationError.includes('tenant') ? 403 : 422,
+      ).json({ success: false, error: authorizationError });
+    }
+
+    try {
+     return res.json(await analyzeReferral(req, parsed.data.referral, parsed.data.thresholdSeries));
+    } catch (error: unknown) {
+      logger.error('Benefit cross-enrollment analysis unavailable', {
+        referralId: parsed.data.referral.referralId,
+        error: safeError(error, 'Benefit authority unavailable'),
+      });
+      return res.status(503).json({
+        success: false,
+        error: 'Benefit authority unavailable; manual review required',
+        code: 'BENEFIT_AUTHORITY_UNAVAILABLE',
+      });
+    }
+  }),
+);
+
+export default router;

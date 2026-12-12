@@ -1,0 +1,10 @@
+SET search_path TO jawn_iee, pg_catalog;
+
+ALTER TABLE jawn_iee.program_parameters
+  ADD COLUMN IF NOT EXISTS tenant_id varchar(64)
+  REFERENCES jawn_iee.tenants(id);
+
+DROP INDEX IF EXISTS jawn_iee.program_parameters_unique_idx;
+CREATE UNIQUE INDEX program_parameters_unique_idx
+  ON jawn_iee.program_parameters
+  (program_code, parameter_key, tenant_id, jurisdiction_code, effective_date);

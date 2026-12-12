@@ -1,0 +1,164 @@
+import type { ConfirmedTaxFields } from '../../../shared/types/taxDocumentFields';
+
+interface FormalRuleMatch {
+  id: string;
+  ruleName: string;
+  z3Logic: string;
+  statutoryCitation: string;
+  status: string;
+}
+
+export type DocumentCategory =
+  | 'INCOME_VERIFICATION'
+  | 'IDENTITY'
+  | 'RESIDENCE'
+  | 'UTILITY_EXPENSE'
+  | 'MEDICAL_EXPENSE'
+  | 'DEPENDENT_CARE'
+  | 'RESOURCE_VERIFICATION'
+  | 'PROGRAM_CORRESPONDENCE'
+  | 'TAX_DOCUMENT'
+  | 'WORK_EXEMPTION'
+  | 'VOLUNTEER_SERVICE'
+  | 'TRAINING_PROGRAM'
+  | 'DISABILITY_DOCUMENTATION'
+  | 'OTHER';
+
+export const ABAWD_EXEMPTION_TYPES = {
+  DIS: {
+    code: 'DIS',
+    reason: 'Physical or Mental Disability',
+    requiredDocs: ['doctor_letter', 'disability_determination', 'ssa_award'],
+  },
+  PRE: {
+    code: 'PRE',
+    reason: 'Pregnant',
+    requiredDocs: ['medical_verification', 'doctor_letter'],
+  },
+  CAR: {
+    code: 'CAR',
+    reason: 'Caring for Incapacitated Household Member',
+    requiredDocs: ['medical_verification', 'caretaker_statement'],
+  },
+  CHI: {
+    code: 'CHI',
+    reason: 'Caring for Child Under 6',
+    requiredDocs: ['birth_certificate', 'custody_document'],
+  },
+  STU: {
+    code: 'STU',
+    reason: 'Student Enrolled Half-Time',
+    requiredDocs: ['enrollment_verification', 'school_schedule'],
+  },
+  WRK: {
+    code: 'WRK',
+    reason: 'Working 20+ Hours/Week',
+    requiredDocs: ['paystub', 'employer_statement'],
+  },
+  TRN: {
+    code: 'TRN',
+    reason: 'In Approved Training Program',
+    requiredDocs: ['training_enrollment', 'attendance_record'],
+  },
+  VOL: {
+    code: 'VOL',
+    reason: 'Volunteer 20+ Hours/Week',
+    requiredDocs: ['volunteer_log', 'organization_letter'],
+  },
+} as const;
+
+export type DocumentSubType =
+  | 'PAYSTUB'
+  | 'W2'
+  | 'TAX_RETURN'
+  | 'SSA_AWARD_LETTER'
+  | 'UNEMPLOYMENT_STATEMENT'
+  | 'SELF_EMPLOYMENT_LEDGER'
+  | 'BANK_STATEMENT'
+  | 'UTILITY_BILL'
+  | 'RENT_RECEIPT'
+  | 'LEASE_AGREEMENT'
+  | 'MORTGAGE_STATEMENT'
+  | 'PROPERTY_TAX'
+  | 'MEDICAL_BILL'
+  | 'PRESCRIPTION_RECEIPT'
+  | 'DAYCARE_INVOICE'
+  | 'SCHOOL_TUITION'
+  | 'DRIVERS_LICENSE'
+  | 'STATE_ID'
+  | 'BIRTH_CERTIFICATE'
+  | 'SOCIAL_SECURITY_CARD'
+  | 'PASSPORT'
+  | 'SNAP_NOTICE'
+  | 'MEDICAID_CARD'
+  | 'SSI_NOTICE'
+  | 'HANDWRITTEN_STATEMENT'
+  | 'GREEN_CARD'
+  | 'EAD'
+  | 'I94_ARRIVAL'
+  | 'TRIBAL_ENROLLMENT'
+  | 'DD214'
+  | 'VA_AWARD_LETTER'
+  | '1099_G'
+  | 'SSA_1099'
+  | 'IRS_TAX_TRANSCRIPT'
+  | 'CHILD_SUPPORT_ORDER'
+  | 'SECTION_8_LETTER'
+  | 'SCHEDULE_C'
+  | 'SCHEDULE_SE'
+  | 'HOUSING_AUTHORITY_LETTER'
+  | 'PROPERTY_DEED'
+  | 'WATER_ACCOUNT_STATEMENT'
+  | 'CITY_WAGE_TAX_RETURN'
+  | '1099_NEC'
+  | '1099_MISC'
+  | '1099_INT'
+  | '1099_DIV'
+  | 'UNKNOWN';
+
+export interface DocumentClassification {
+  category: DocumentCategory;
+  subType: DocumentSubType;
+  confidence: number;
+  isHandwritten: boolean;
+  isDamaged: boolean;
+  qualityScore: number;
+  qualityIssues: string[];
+  suggestedPrograms: string[];
+}
+
+export interface VerificationSatisfaction {
+  satisfiesIncomeVerification: boolean;
+  satisfiesEmploymentVerification: boolean;
+  satisfiesABAWDWorkRequirement: boolean;
+  satisfiesABAWDExemption: boolean;
+  abawdExemptionType?: keyof typeof ABAWD_EXEMPTION_TYPES;
+  abawdExemptionReason?: string;
+  satisfiesIdentity: boolean;
+  satisfiesResidence: boolean;
+  satisfiesAddressVerification: boolean;
+  satisfiesUtilityExpense: boolean;
+  satisfiesMedicalExpense: boolean;
+  satisfiesDependentCare: boolean;
+  satisfiesResourceVerification: boolean;
+  satisfiesVolunteerHours: boolean;
+  satisfiesTrainingEnrollment: boolean;
+  verificationNotes: string;
+  statutoryCitation?: string;
+  formalRuleId?: string;
+}
+
+export interface ExtractedDocumentData {
+  classification: DocumentClassification;
+  extractedFields: Partial<ConfirmedTaxFields>;
+  rawText: string;
+  verificationReady: boolean;
+  verificationType?: VerificationSatisfaction;
+  rulesEngineData?: {
+    program: string;
+    jurisdiction: string;
+    relevantFields: Record<string, unknown>;
+  };
+}
+
+export type { FormalRuleMatch };

@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { ApprovedOntologyPublication } from './ontologyPublication.service';
+import {
+  reconcileApprovedOntology,
+  replaceApprovedOntology,
+} from './ontologyLifecycle.service';
+
+const publication: ApprovedOntologyPublication = {
+  publicationKey: 'jawn_iee_ontology',
+  version: '2026.09.1',
+  sourceRevision: 'release/2026.09.1',
+  sourceDigest: 'sha256:ontology-fixture',
+  effectiveDate: new Date('2026-09-01T00:00:00.000Z'),
+  approvedBy: 'policy-operator',
+  approvedAt: new Date('2026-09-01T00:00:00.000Z'),
+  concepts: [
+    {
+      conceptId: 'fixture_income',
+      name: 'Fixture income',
+      domain: 'income',
+      conceptType: 'numeric',
+      program: 'snap',
+    },
+  ],
+  rules: [
+    {
+      ruleId: 'fixture_income_rule',
+      statutoryCitation: 'fixture',
+      hasText: 'Fixture income is bounded.',
+      domain: 'income',
+      program: 'snap',
+      appliesTo: ['fixture_income'],
+      determines: ['fixture_income_ok'],
+      hasLogic: 'fixture_income <= 100',
+    },
+  ],
+};
+
+const authorization = {
+  operatorId: 'policy-operator',
+  approvalId: 'approval-123',
+  reason: 'Approved policy publication reconciliation',
+};
+
+test('reconciles an approved publication and audits the result', async () => {
+  const events: unknown[] = [];
+  const result = await reconcileApprovedOntology(publication, authorization, {
+    importPublication: async () => ({
+      publicationId: 'publication-1',
+      concepts: 1,
+      rules: 1,
+      idempotent: false,
+    }),
+    audit: async (event) => events.push(event),
+  });
+
+  assert.deepEqual(result, {
+    publicationId: 'publication-1',
+    concepts: 1,
+    rules: 1,
+    idempotent: false,
+  });
+  assert.equal((events[0] as { outcome: string }).outcome, 'succeeded');
+});
+
+test('repeated reconciliation may be audited as idempotent', async () => {
+  const events: Array<{ idempotent?: boolean }> = [];
+  const result = await reconcileApprovedOntology(publication, authorization, {
+    importPublication: async () => ({
+      publicationId: 'publication-1',
+      concepts: 1,
+      rules: 1,
+      idempotent: true,
+    }),
+    audit: async (event) => events.push(event),
+  });
+
+  assert.equal(result.idempotent, true);
+  assert.equal(events[0]?.idempotent, true);
+});
+
+test('failed projection is audited and propagated', async () => {
+  const events: Array<{ outcome: string; error?: string }> = [];
+  await assert.rejects(
+    replaceApprovedOntology(publication, authorization, {
+      importPublication: async () => {
+        throw new Error('projection failed');
+      },
+      audit: async (event) => events.push(event),
+    }),
+    /projection failed/,
+  );
+  assert.deepEqual(events, [
+    {
+      operation: 'replace',
+      operatorId: 'policy-operator',
+      approvalId: 'approval-123',
+      publicationKey: 'jawn_iee_ontology',
+      version: '2026.09.1',
+      sourceRevision: 'release/2026.09.1',
+      sourceDigest: 'sha256:ontology-fixture',
+      outcome: 'failed',
+      error: 'projection failed',
+    },
+  ]);
+});
+
+test('replacement accepts a separately identified authorized operator', async () => {
+  const result = await replaceApprovedOntology(
+    publication,
+    { ...authorization, operatorId: 'release-operator' },
+    {
+      importPublication: async () => ({
+        publicationId: 'publication-2',
+        concepts: 1,
+        rules: 1,
+        idempotent: false,
+      }),
+      audit: async () => undefined,
+    },
+  );
+  assert.equal(result.publicationId, 'publication-2');
+});

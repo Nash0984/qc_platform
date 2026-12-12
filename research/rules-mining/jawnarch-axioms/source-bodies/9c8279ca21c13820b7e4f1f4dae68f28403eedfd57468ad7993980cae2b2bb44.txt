@@ -1,0 +1,116 @@
+import { db } from '../../api/db';
+import { perCorrectionDeadlines, perPriorityThresholds, qcVerificationStandards, perConfigurations } from '../../compliance/reporting/schema/qcPer.schema';
+import { eq, and } from 'drizzle-orm';
+import { requireExecutionContext } from './../../api/middleware/executionContext.ts';
+import type { CorrectionDeadlineConfig, PQAConfig, QCStandards } from './types';
+
+export async function getCorrectionDeadlines(): Promise<
+  Map<string, CorrectionDeadlineConfig>
+> {
+  const { tenantId } = requireExecutionContext();
+
+  const results = await db
+    .select()
+    .from(perCorrectionDeadlines)
+    .where(eq(perCorrectionDeadlines.tenantId, tenantId));
+
+  const deadlinesMap = new Map<string, CorrectionDeadlineConfig>();
+  results.forEach((row) => {
+    deadlinesMap.set(row.errorType, {
+      fns310Days: row.fns310Days,
+      cfrDays: row.cfrDays,
+      citation: row.citation,
+      description: row.description || '',
+    });
+  });
+
+  return deadlinesMap;
+}
+
+export async function getPriorityThresholds(): Promise<Record<string, number>> {
+  const { tenantId } = requireExecutionContext();
+
+  const results = await db
+    .select()
+    .from(perPriorityThresholds)
+    .where(eq(perPriorityThresholds.tenantId, tenantId));
+
+  const thresholds: Record<string, number> = {};
+  results.forEach((row) => {
+    thresholds[row.priorityLevel.toLowerCase()] = row.minScore;
+  });
+
+  // Fallback to defaults if empty
+  if (Object.keys(thresholds).length === 0) {
+    thresholds.critical = 80;
+    thresholds.high = 60;
+    thresholds.medium = 40;
+    thresholds.low = 20;
+  }
+
+  return thresholds;
+}
+
+export async function getActiveConfig(): Promise<PQAConfig> {
+  const [config] = await db
+    .select()
+    .from(perConfigurations)
+    .where(eq(perConfigurations.isActive, true))
+    .limit(1);
+  if (!config) {
+    throw new Error(
+      'PER configuration not found in database — cannot proceed without active per_configurations record',
+    );
+  }
+  return {
+    perTargetRate: config.perTargetRate * 100,
+    riskLevelCriticalMin: config.riskLevelCriticalMin,
+    riskLevelHighMin: config.riskLevelHighMin,
+    riskLevelMediumMin: config.riskLevelMediumMin,
+    riskWeightIncomeVariability: config.riskWeightIncomeVariability,
+    riskWeightHouseholdComplexity: config.riskWeightHouseholdComplexity,
+    riskWeightDocumentationCompleteness:
+      config.riskWeightDocumentationCompleteness,
+    riskWeightHistoricalErrorRate: config.riskWeightHistoricalErrorRate,
+    riskWeightVerificationMismatch: config.riskWeightVerificationMismatch,
+    riskWeightDuplicateRisk: config.riskWeightDuplicateRisk,
+    topErrorCategories: config.topErrorCategories as string[] | null,
+    statutoryCitationPrefix: config.statutoryCitationPrefix,
+    stateRegulationPrefix: config.stateRegulationPrefix,
+  };
+}
+
+export async function getQCVerificationStandards(): Promise<QCStandards> {
+  const { tenantId } = requireExecutionContext();
+
+  const [standard] = await db
+    .select()
+    .from(qcVerificationStandards)
+    .where(
+      and(
+        eq(qcVerificationStandards.tenantId, tenantId),
+        eq(qcVerificationStandards.isActive, true),
+      ),
+    )
+    .limit(1);
+
+  const data: QCStandards = {
+    dollarVarianceThreshold: standard?.dollarVarianceThreshold ?? 58,
+    incomeVarianceTolerancePercent:
+      standard?.incomeVarianceTolerancePercent ?? 25,
+    deductionVarianceTolerancePercent:
+      standard?.deductionVarianceTolerancePercent ?? 10,
+    assetVarianceTolerancePercent: standard?.assetVarianceTolerancePercent ?? 0,
+    targetPerRate: standard?.targetPerRate ?? 6,
+    warningPerRate: standard?.warningPerRate ?? 10,
+    criticalPerRate: standard?.criticalPerRate ?? 15,
+    requireRootCauseAnalysis: standard?.requireRootCauseAnalysis ?? true,
+    minCasesForTrend: standard?.minCasesForTrend ?? 10,
+    fns310Version: standard?.fns310Version ?? '2024',
+    eligibilityVerificationLevel:
+      standard?.eligibilityVerificationLevel ?? 'standard',
+    qcVerificationLevel: standard?.qcVerificationLevel ?? 'enhanced',
+  };
+
+  return data;
+}

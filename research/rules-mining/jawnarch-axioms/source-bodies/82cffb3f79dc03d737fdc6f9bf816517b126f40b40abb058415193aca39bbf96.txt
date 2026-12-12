@@ -1,0 +1,83 @@
+/**
+ * Admin Skip Decisions API
+ *
+ * Exposes background-job skip decision data for ops dashboard visibility:
+ *   GET /api/admin/z3-skip-events — DB-persisted Z3 rule skip events with
+ *     last_alerted_at timestamps so ops can see the sweep dedup in action.
+ *     ratio (in-process counters, resets on restart).
+ *
+ * Both endpoints require program_admin or higher.
+ */
+
+import { Router, Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { getDb } from '../infrastructure/database';
+import { z3RuleSkipEvents } from '../../engine/policy/schema/z3SkipEvents.schema';
+import { desc, isNull } from 'drizzle-orm';
+import { safeError } from '../utils/safeErrorMessage';
+import { createLogger } from '../shared/logger.service';
+
+const logger = createLogger('adminSkipDecisions');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('program_admin'));
+
+/**
+ * GET /api/admin/z3-skip-events
+ *
+ * Returns recent DB-persisted Z3 rule skip events, including the
+ * last_alerted_at timestamp so ops can observe the email-dedup mechanism.
+ *
+ * Query params:
+ *   limit   — max rows to return (default 50, max 200)
+ *   unacked — if "true", only return unacknowledged events
+ */
+/** @apiDoc {"title":"List Z3 Skip Events","auth":"user","description":"Returns a list of z3 skip events records in the Admin domain. No authentication required."} */
+router.get(
+  '/z3-skip-events',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    try {
+      const limit = Math.min(
+        parseInt(String(req.query.limit ?? '50'), 10) || 50,
+        200,
+      );
+      const unackedOnly = req.query.unacked === 'true';
+
+      const db = getDb();
+      const rows = await db
+        .select({
+          id: z3RuleSkipEvents.id,
+          ruleId: z3RuleSkipEvents.ruleId,
+          ruleName: z3RuleSkipEvents.ruleName,
+          reason: z3RuleSkipEvents.reason,
+          skippedAt: z3RuleSkipEvents.skippedAt,
+          acknowledgedAt: z3RuleSkipEvents.acknowledgedAt,
+          acknowledgedBy: z3RuleSkipEvents.acknowledgedBy,
+          lastAlertedAt: z3RuleSkipEvents.lastAlertedAt,
+        })
+        .from(z3RuleSkipEvents)
+        .where(
+          unackedOnly ? isNull(z3RuleSkipEvents.acknowledgedAt) : undefined,
+        )
+        .orderBy(desc(z3RuleSkipEvents.skippedAt))
+        .limit(limit);
+
+      const totalUnacked = rows.filter((r) => r.acknowledgedAt === null).length;
+
+      res.json({
+        events: rows,
+        total: rows.length,
+        totalUnacked,
+      });
+    } catch (error) {
+      logger.error('Failed to fetch Z3 skip events', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ error: 'Failed to fetch Z3 skip events' });
+    }
+  }),
+);
+
+export default router;

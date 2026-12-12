@@ -1,0 +1,755 @@
+/**
+ * Navigator Context Service
+ * ==========================
+ *
+ * Provides real-world context-aware capabilities for Community Navigators (CBO Navigators).
+ * This service defines what navigators can help with based on their organization, jurisdiction,
+ * training, and the specific needs of the clients they serve.
+ *
+ * Legal Framework:
+ * - 7 CFR 273.2(c) - Authorized representative for SNAP applications
+ * - 42 CFR 435.907 - Application assistance for Medicaid
+ * - 45 CFR 261.31 - TANF case management
+ * - State-specific energy assistance application regulations
+ * - IRS Pub 4012 - VITA volunteer standards
+ *
+ * Code for America Standards:
+ * - Human-centered design approach
+ * - Reducing administrative burden
+ * - Multi-benefit enrollment support
+ * - Plain language communication
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { organizationService } from '../../users/management/organization.service';
+
+const STATE_HEALTH_EXCHANGE: Record<string, string> = {
+  MD: 'Maryland Health Connection',
+  UT: 'healthcare.utah.gov',
+  IN: 'Healthy Indiana Plan (HIP)',
+  MI: 'Healthy Michigan Plan',
+};
+
+const STATE_DISABILITY_RIGHTS_ORG: Record<string, string> = {
+  MD: 'Disability Rights Maryland',
+  UT: 'Disability Law Center (Utah)',
+  IN: 'Indiana Disability Rights',
+  MI: 'Disability Rights Michigan',
+};
+
+const STATE_FOOD_BANK: Record<string, string> = {
+  MD: 'Maryland Food Bank',
+  UT: 'Utah Food Bank',
+  IN: 'Feeding Indiana',
+  MI: 'Food Bank Council of Michigan',
+};
+
+const STATE_ENERGY_ELIGIBILITY: Record<string, string> = {
+  MD: 'Income at or below 175% FPL for MEAP, 150% FPL for EUSP',
+};
+
+const STATE_VITA_RESOURCE: Record<string, string> = {
+  MD: 'CASH Campaign of Maryland',
+  UT: 'Utah Community Action',
+  IN: 'Indiana Community Action Association',
+  MI: 'Michigan 2-1-1',
+};
+
+function getHealthExchange(jurisdictionCode: string): string {
+  return (
+    STATE_HEALTH_EXCHANGE[jurisdictionCode] || 'Healthcare.gov Marketplace'
+  );
+}
+
+function getDisabilityRightsOrg(jurisdictionCode: string): string {
+  return (
+    STATE_DISABILITY_RIGHTS_ORG[jurisdictionCode] ||
+    'State disability rights organization'
+  );
+}
+
+function getFoodBank(jurisdictionCode: string): string {
+  return (
+    STATE_FOOD_BANK[jurisdictionCode] || 'Feeding America (state food bank)'
+  );
+}
+
+function getEnergyEligibility(jurisdictionCode: string): string {
+  return (
+    STATE_ENERGY_ELIGIBILITY[jurisdictionCode] ||
+    'Income at or below 150% FPL for energy assistance'
+  );
+}
+
+function getVitaResource(jurisdictionCode: string): string {
+  return STATE_VITA_RESOURCE[jurisdictionCode] || 'VITA Free Tax Preparation';
+}
+
+export interface NavigatorCapability {
+  capabilityCode: string;
+  capabilityName: string;
+  description: string;
+  requiredTraining?: string[];
+  legalBasis: string;
+  canPerformWithoutClient: boolean;
+  requiresClientConsent: boolean;
+  programs: string[];
+}
+
+export interface ClientNeed {
+  needCode: string;
+  needName: string;
+  description: string;
+  urgencyLevel: 'immediate' | 'urgent' | 'standard';
+  applicablePrograms: string[];
+  screeningQuestions: string[];
+  referralOptions: string[];
+}
+
+export interface ResourceReferral {
+  resourceId: string;
+  resourceName: string;
+  resourceType: 'internal' | 'external' | 'partner';
+  programs: string[];
+  contactInfo?: string;
+  eligibilityNotes?: string;
+  jurisdiction: string;
+}
+
+export interface NavigatorContext {
+  navigatorId: string;
+  organizationId: number | null;
+  organizationName: string | null;
+  organizationType: string | null;
+  capabilities: NavigatorCapability[];
+  clientNeeds: ClientNeed[];
+  availablePrograms: string[];
+  jurisdictions: string[];
+  referralResources: ResourceReferral[];
+  metrics: NavigatorMetrics;
+}
+
+export interface NavigatorMetrics {
+  clientsAssistedThisMonth: number;
+  applicationsSubmittedThisMonth: number;
+  successfulEnrollments: number;
+  averageTimeToEnrollment: number;
+  crossEnrollmentRate: number;
+}
+
+const NAVIGATOR_CAPABILITIES: NavigatorCapability[] = [
+  {
+    capabilityCode: 'ELIGIBILITY_SCREENING',
+    capabilityName: 'Eligibility Screening',
+    description:
+      'Screen clients for potential eligibility across multiple benefit programs using income, household, and circumstance data.',
+    requiredTraining: ['SNAP_BASICS', 'MEDICAID_BASICS'],
+    legalBasis: '7 CFR 273.2(c) - Screening for SNAP eligibility',
+    canPerformWithoutClient: false,
+    requiresClientConsent: true,
+    programs: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP', 'SSI'],
+  },
+  {
+    capabilityCode: 'APPLICATION_ASSISTANCE',
+    capabilityName: 'Application Assistance',
+    description:
+      'Help clients complete and submit benefit applications, ensuring all required information is provided.',
+    requiredTraining: ['APPLICATION_PROCESS', 'DOCUMENT_REQUIREMENTS'],
+    legalBasis: '42 CFR 435.907 - Application assistance',
+    canPerformWithoutClient: false,
+    requiresClientConsent: true,
+    programs: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP'],
+  },
+  {
+    capabilityCode: 'DOCUMENT_COLLECTION',
+    capabilityName: 'Document Collection',
+    description:
+      'Assist clients with gathering, scanning, and uploading required verification documents.',
+    requiredTraining: ['DOCUMENT_REQUIREMENTS', 'PII_HANDLING'],
+    legalBasis: '7 CFR 273.2(f) - Verification requirements',
+    canPerformWithoutClient: false,
+    requiresClientConsent: true,
+    programs: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP', 'VITA'],
+  },
+  {
+    capabilityCode: 'BENEFITS_CALCULATION',
+    capabilityName: 'Benefits Estimation',
+    description:
+      'Provide estimates of potential benefit amounts based on client-provided information.',
+    requiredTraining: ['SNAP_CALCULATIONS', 'INCOME_VERIFICATION'],
+    legalBasis: '7 CFR 273.10 - Determining household eligibility',
+    canPerformWithoutClient: true,
+    requiresClientConsent: false,
+    programs: ['SNAP', 'TANF', 'LIHEAP'],
+  },
+  {
+    capabilityCode: 'CROSS_ENROLLMENT',
+    capabilityName: 'Cross-Program Enrollment',
+    description:
+      'Screen clients receiving one benefit for potential eligibility in other programs (benefits cliff prevention).',
+    requiredTraining: ['MULTI_PROGRAM', 'CROSS_ENROLLMENT'],
+    legalBasis: 'Code for America - Multi-benefit enrollment best practices',
+    canPerformWithoutClient: false,
+    requiresClientConsent: true,
+    programs: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP', 'SSI', 'VITA'],
+  },
+  {
+    capabilityCode: 'RECERTIFICATION_SUPPORT',
+    capabilityName: 'Recertification Support',
+    description:
+      'Help existing beneficiaries complete recertification processes to maintain benefits.',
+    requiredTraining: ['RECERTIFICATION_PROCESS'],
+    legalBasis: '7 CFR 273.14 - Recertification',
+    canPerformWithoutClient: false,
+    requiresClientConsent: true,
+    programs: ['SNAP', 'TANF', 'MEDICAID'],
+  },
+  {
+    capabilityCode: 'EXPEDITED_SCREENING',
+    capabilityName: 'Expedited SNAP Screening',
+    description:
+      'Identify clients who may qualify for expedited (7-day) SNAP processing due to emergency circumstances.',
+    requiredTraining: ['SNAP_EXPEDITED'],
+    legalBasis: '7 CFR 273.2(i) - Expedited service',
+    canPerformWithoutClient: false,
+    requiresClientConsent: true,
+    programs: ['SNAP'],
+  },
+  {
+    capabilityCode: 'TAX_CREDIT_SCREENING',
+    capabilityName: 'Tax Credit Screening',
+    description:
+      'Screen clients for EITC, CTC, and other refundable tax credits during VITA intake.',
+    requiredTraining: ['VITA_CERTIFICATION'],
+    legalBasis: 'IRS Pub 4012 - VITA tax preparation standards',
+    canPerformWithoutClient: false,
+    requiresClientConsent: true,
+    programs: ['VITA'],
+  },
+  {
+    capabilityCode: 'REFERRAL_COORDINATION',
+    capabilityName: 'Referral Coordination',
+    description:
+      'Connect clients with community resources including food banks, housing assistance, and job training.',
+    requiredTraining: ['COMMUNITY_RESOURCES'],
+    legalBasis: 'Code for America - No wrong door approach',
+    canPerformWithoutClient: true,
+    requiresClientConsent: false,
+    programs: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP', 'SSI'],
+  },
+  {
+    capabilityCode: 'OUTREACH_EDUCATION',
+    capabilityName: 'Community Outreach & Education',
+    description:
+      'Conduct community education about available benefits and eligibility requirements.',
+    requiredTraining: ['OUTREACH_TRAINING'],
+    legalBasis: '7 CFR 272.5 - SNAP outreach',
+    canPerformWithoutClient: true,
+    requiresClientConsent: false,
+    programs: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP'],
+  },
+];
+
+function buildClientNeeds(jurisdictionCode: string): ClientNeed[] {
+  return [
+    {
+      needCode: 'FOOD_INSECURITY',
+      needName: 'Food Assistance',
+      description:
+        'Client is experiencing difficulty affording adequate food for their household.',
+      urgencyLevel: 'urgent',
+      applicablePrograms: ['SNAP'],
+      screeningQuestions: [
+        'How often in the past month did you worry about running out of food?',
+        "In the past month, did you ever not eat or skip meals because there wasn't enough money for food?",
+        "What is your household's monthly income before taxes?",
+      ],
+      referralOptions: [
+        'Local food bank',
+        'SNAP application',
+        'Community meal programs',
+      ],
+    },
+    {
+      needCode: 'UTILITY_CRISIS',
+      needName: 'Energy Assistance',
+      description:
+        'Client is facing utility disconnection or cannot afford heating/cooling costs.',
+      urgencyLevel: 'immediate',
+      applicablePrograms: ['LIHEAP'],
+      screeningQuestions: [
+        'Have you received a shut-off notice for your utilities?',
+        'What is your current utility bill amount?',
+        'What type of heating does your home use?',
+      ],
+      referralOptions: [
+        'LIHEAP application',
+        'Utility arrearage assistance',
+        'Weatherization program',
+      ],
+    },
+    {
+      needCode: 'HEALTHCARE_ACCESS',
+      needName: 'Health Coverage',
+      description:
+        'Client needs health insurance coverage for themselves or family members.',
+      urgencyLevel: 'standard',
+      applicablePrograms: ['MEDICAID'],
+      screeningQuestions: [
+        'Do you currently have health insurance?',
+        'Are there children under 19 in your household who need coverage?',
+        'Are you pregnant or planning to become pregnant?',
+      ],
+      referralOptions: [
+        'Medicaid application',
+        getHealthExchange(jurisdictionCode),
+        'CHIP enrollment',
+      ],
+    },
+    {
+      needCode: 'CASH_ASSISTANCE',
+      needName: 'Cash Assistance',
+      description:
+        'Family with children needs temporary cash assistance to meet basic needs.',
+      urgencyLevel: 'urgent',
+      applicablePrograms: ['TANF'],
+      screeningQuestions: [
+        'Do you have children under 18 living in your household?',
+        'What is your current employment status?',
+        "What is your household's total monthly income?",
+      ],
+      referralOptions: [
+        'TANF application',
+        'Employment services',
+        'Childcare assistance',
+      ],
+    },
+    {
+      needCode: 'TAX_REFUND',
+      needName: 'Tax Filing Assistance',
+      description:
+        'Client needs help filing taxes and claiming refundable credits.',
+      urgencyLevel: 'standard',
+      applicablePrograms: ['VITA'],
+      screeningQuestions: [
+        'What was your total household income last year?',
+        'Did you work at any point during the tax year?',
+        'Do you have children or dependents?',
+      ],
+      referralOptions: ['VITA tax site', 'Free File Alliance', 'EITC outreach'],
+    },
+    {
+      needCode: 'EXPEDITED_FOOD',
+      needName: 'Emergency Food Assistance',
+      description:
+        'Client has very low resources and needs immediate food assistance (7-day processing).',
+      urgencyLevel: 'immediate',
+      applicablePrograms: ['SNAP'],
+      screeningQuestions: [
+        "Is your household's gross monthly income less than $150?",
+        'Does your household have less than $100 in liquid resources?',
+        "Is your household's rent/mortgage plus utilities more than your income?",
+      ],
+      referralOptions: [
+        'Expedited SNAP application',
+        'Emergency food pantry',
+        'Community meals',
+      ],
+    },
+    {
+      needCode: 'DISABILITY_SUPPORT',
+      needName: 'Disability Benefits',
+      description:
+        'Client has a disability that prevents substantial gainful activity.',
+      urgencyLevel: 'standard',
+      applicablePrograms: ['SSI', 'MEDICAID'],
+      screeningQuestions: [
+        'Do you have a medical condition that limits your ability to work?',
+        'How long has this condition affected you?',
+        'Are you currently receiving any disability benefits?',
+      ],
+      referralOptions: [
+        'SSI application assistance',
+        getDisabilityRightsOrg(jurisdictionCode),
+        'Medicaid for disabled',
+      ],
+    },
+    {
+      needCode: 'MULTI_BENEFIT',
+      needName: 'Multiple Needs Assessment',
+      description:
+        'Client may be eligible for multiple programs and needs comprehensive screening.',
+      urgencyLevel: 'standard',
+      applicablePrograms: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP', 'SSI', 'VITA'],
+      screeningQuestions: [
+        "I'd like to check if you might qualify for several programs. Is that okay?",
+        'What is your household size?',
+        "What is your household's total monthly income?",
+        'Are there any children, elderly, or disabled household members?',
+      ],
+      referralOptions: [
+        'Multi-program application',
+        'Benefits coordination',
+        'Case management',
+      ],
+    },
+  ];
+}
+
+import { getExecutionContext } from './../../api/middleware/executionContext.ts';
+import { explicitTenantScopeId } from '../../api/middleware/explicitTenantScope';
+
+class NavigatorContextService {
+  async getNavigatorContext(
+    navigatorId: string,
+    tenantId?: string,
+    jurisdictionCode?: string,
+  ): Promise<NavigatorContext | null> {
+    const ctx = getExecutionContext();
+    const resolvedTenantId = explicitTenantScopeId(tenantId || ctx?.tenantId);
+    if (!resolvedTenantId) {
+      logger.warn('[NavigatorContext] Tenant context is required', {
+        navigatorId,
+        service: 'NavigatorContextService',
+      });
+      return null;
+    }
+    const resolvedStateCode =
+      jurisdictionCode || ctx?.jurisdictionCode || ctx?.jurisdictionId || 'US';
+
+    try {
+      const orgContext =
+        await organizationService.getOrganizationContext(navigatorId);
+
+      if (!orgContext) {
+        logger.warn('[NavigatorContext] No organization context found', {
+          navigatorId,
+          tenantId: resolvedTenantId,
+          service: 'NavigatorContextService',
+        });
+        return null;
+      }
+
+      const capabilities = NAVIGATOR_CAPABILITIES.filter((cap) =>
+        cap.programs.some((prog) =>
+          orgContext.allowedPrograms.includes(prog.toLowerCase()),
+        ),
+      );
+
+      const clientNeeds = buildClientNeeds(resolvedStateCode).filter((need) =>
+        need.applicablePrograms.some((prog) =>
+          orgContext.allowedPrograms.includes(prog.toLowerCase()),
+        ),
+      );
+
+      const referralResources = await this.getReferralResources(
+        orgContext.jurisdictions,
+        orgContext.allowedPrograms,
+        resolvedStateCode,
+      );
+
+      const metrics = await this.getNavigatorMetrics(
+        navigatorId,
+        resolvedTenantId,
+      );
+
+      const context: NavigatorContext = {
+        navigatorId,
+        organizationId: orgContext.organizationId,
+        organizationName: orgContext.organizationName,
+        organizationType: orgContext.organizationType,
+        capabilities,
+        clientNeeds,
+        availablePrograms: orgContext.allowedPrograms.map((p) =>
+          p.toUpperCase(),
+        ),
+        jurisdictions: orgContext.jurisdictions,
+        referralResources,
+        metrics,
+      };
+
+      logger.info('[NavigatorContext] Context loaded', {
+        navigatorId,
+        organizationName: orgContext.organizationName,
+        capabilityCount: capabilities.length,
+        programCount: orgContext.allowedPrograms.length,
+        service: 'NavigatorContextService',
+      });
+
+      return context;
+    } catch (error) {
+      logger.error('[NavigatorContext] Failed to load navigator context', {
+        navigatorId,
+        tenantId: resolvedTenantId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        service: 'NavigatorContextService',
+      });
+      return null;
+    }
+  }
+
+  async getCapabilitiesForProgram(
+    program: string,
+  ): Promise<NavigatorCapability[]> {
+    return NAVIGATOR_CAPABILITIES.filter((cap) =>
+      cap.programs.includes(program.toUpperCase()),
+    );
+  }
+
+  async getClientNeedsForProgram(
+    program: string,
+    jurisdictionCode: string = 'US',
+  ): Promise<ClientNeed[]> {
+    return buildClientNeeds(jurisdictionCode).filter((need) =>
+      need.applicablePrograms.includes(program.toUpperCase()),
+    );
+  }
+
+  async getAllCapabilities(): Promise<NavigatorCapability[]> {
+    return [...NAVIGATOR_CAPABILITIES];
+  }
+
+  async getAllClientNeeds(
+    jurisdictionCode: string = 'US',
+  ): Promise<ClientNeed[]> {
+    return buildClientNeeds(jurisdictionCode);
+  }
+
+  async getUrgentClientNeeds(
+    jurisdictionCode: string = 'US',
+  ): Promise<ClientNeed[]> {
+    return buildClientNeeds(jurisdictionCode).filter(
+      (need) =>
+        need.urgencyLevel === 'immediate' || need.urgencyLevel === 'urgent',
+    );
+  }
+
+  async screenClientNeeds(
+    navigatorId: string,
+    clientResponses: Record<string, unknown>,
+    jurisdictionCode: string = 'US',
+  ): Promise<{
+    identifiedNeeds: ClientNeed[];
+    recommendedPrograms: string[];
+    urgencyLevel: 'immediate' | 'urgent' | 'standard';
+    nextSteps: string[];
+  }> {
+    const allNeeds = buildClientNeeds(jurisdictionCode);
+    const identifiedNeeds: ClientNeed[] = [];
+    const recommendedPrograms = new Set<string>();
+    let highestUrgency: 'immediate' | 'urgent' | 'standard' = 'standard';
+
+    if (clientResponses.foodInsecurity || clientResponses.lowIncome) {
+      const foodNeed = allNeeds.find((n) => n.needCode === 'FOOD_INSECURITY');
+      if (foodNeed) {
+        identifiedNeeds.push(foodNeed);
+        foodNeed.applicablePrograms.forEach((p) => recommendedPrograms.add(p));
+      }
+    }
+
+    if (clientResponses.utilityShutoff || clientResponses.highUtilityBills) {
+      const utilityNeed = allNeeds.find((n) => n.needCode === 'UTILITY_CRISIS');
+      if (utilityNeed) {
+        identifiedNeeds.push(utilityNeed);
+        utilityNeed.applicablePrograms.forEach((p) =>
+          recommendedPrograms.add(p),
+        );
+        highestUrgency = 'immediate';
+      }
+    }
+
+    if (clientResponses.noHealthInsurance || clientResponses.hasChildren) {
+      const healthNeed = allNeeds.find(
+        (n) => n.needCode === 'HEALTHCARE_ACCESS',
+      );
+      if (healthNeed) {
+        identifiedNeeds.push(healthNeed);
+        healthNeed.applicablePrograms.forEach((p) =>
+          recommendedPrograms.add(p),
+        );
+      }
+    }
+
+    if (clientResponses.hasChildrenNeedsCash || clientResponses.unemployed) {
+      const cashNeed = allNeeds.find((n) => n.needCode === 'CASH_ASSISTANCE');
+      if (cashNeed) {
+        identifiedNeeds.push(cashNeed);
+        cashNeed.applicablePrograms.forEach((p) => recommendedPrograms.add(p));
+        if (highestUrgency !== 'immediate') highestUrgency = 'urgent';
+      }
+    }
+
+    if (clientResponses.veryLowIncome && clientResponses.lowResources) {
+      const expeditedNeed = allNeeds.find(
+        (n) => n.needCode === 'EXPEDITED_FOOD',
+      );
+      if (expeditedNeed) {
+        identifiedNeeds.push(expeditedNeed);
+        expeditedNeed.applicablePrograms.forEach((p) =>
+          recommendedPrograms.add(p),
+        );
+        highestUrgency = 'immediate';
+      }
+    }
+
+    if (clientResponses.needsTaxHelp || clientResponses.hasEarnedIncome) {
+      const taxNeed = allNeeds.find((n) => n.needCode === 'TAX_REFUND');
+      if (taxNeed) {
+        identifiedNeeds.push(taxNeed);
+        taxNeed.applicablePrograms.forEach((p) => recommendedPrograms.add(p));
+      }
+    }
+
+    const nextSteps = this.generateNextSteps(
+      identifiedNeeds,
+      highestUrgency,
+      jurisdictionCode,
+    );
+
+    logger.info('[NavigatorContext] Client needs screening completed', {
+      navigatorId,
+      identifiedNeedCount: identifiedNeeds.length,
+      recommendedProgramCount: recommendedPrograms.size,
+      urgencyLevel: highestUrgency,
+      service: 'NavigatorContextService',
+    });
+
+    return {
+      identifiedNeeds,
+      recommendedPrograms: Array.from(recommendedPrograms),
+      urgencyLevel: highestUrgency,
+      nextSteps,
+    };
+  }
+
+  private generateNextSteps(
+    needs: ClientNeed[],
+    urgency: string,
+    jurisdictionCode: string = 'US',
+  ): string[] {
+    const steps: string[] = [];
+
+    if (urgency === 'immediate') {
+      steps.push('PRIORITY: Address immediate crisis situation first');
+    }
+
+    needs.forEach((need) => {
+      if (need.needCode === 'UTILITY_CRISIS') {
+        steps.push(
+          'Contact utility company about shut-off notice if applicable',
+        );
+        steps.push('Complete LIHEAP application immediately');
+      }
+      if (need.needCode === 'EXPEDITED_FOOD') {
+        steps.push('Complete expedited SNAP application (7-day processing)');
+        steps.push(
+          'Refer to emergency food resources while application processes',
+        );
+      }
+      if (need.needCode === 'FOOD_INSECURITY') {
+        steps.push('Complete SNAP eligibility screening');
+        steps.push('Gather income and identity documents');
+      }
+      if (need.needCode === 'HEALTHCARE_ACCESS') {
+        steps.push('Complete Medicaid pre-screening');
+        steps.push(
+          `Check ${getHealthExchange(jurisdictionCode)} enrollment period`,
+        );
+      }
+      if (need.needCode === 'TAX_REFUND') {
+        steps.push('Schedule VITA appointment');
+        steps.push('Gather tax documents (W-2s, 1099s, ID)');
+      }
+    });
+
+    if (needs.length > 1) {
+      steps.push(
+        'Discuss comprehensive benefits enrollment to maximize assistance',
+      );
+    }
+
+    return Array.from(new Set(steps));
+  }
+
+  private async getReferralResources(
+    jurisdictions: string[],
+    programs: string[],
+    jurisdictionCode: string = 'US',
+  ): Promise<ResourceReferral[]> {
+    const resources: ResourceReferral[] = [
+      {
+        resourceId: 'food_bank',
+        resourceName: getFoodBank(jurisdictionCode),
+        resourceType: 'external',
+        programs: ['SNAP'],
+        eligibilityNotes: 'No income requirements for emergency food',
+        jurisdiction: jurisdictionCode,
+      },
+      {
+        resourceId: 'energy_local',
+        resourceName: 'Local Energy Assistance Office',
+        resourceType: 'internal',
+        programs: ['LIHEAP'],
+        eligibilityNotes: getEnergyEligibility(jurisdictionCode),
+        jurisdiction: jurisdictionCode,
+      },
+      {
+        resourceId: 'dss_local',
+        resourceName: 'Local Department of Social Services',
+        resourceType: 'internal',
+        programs: ['SNAP', 'TANF', 'MEDICAID'],
+        eligibilityNotes: 'Primary intake point for state benefits',
+        jurisdiction: jurisdictionCode,
+      },
+      {
+        resourceId: 'vita_site',
+        resourceName: 'VITA Tax Preparation Site',
+        resourceType: 'partner',
+        programs: ['VITA'],
+        eligibilityNotes: 'Income under $64,000 for free tax preparation',
+        jurisdiction: jurisdictionCode,
+      },
+      {
+        resourceId: 'vita_resource',
+        resourceName: getVitaResource(jurisdictionCode),
+        resourceType: 'partner',
+        programs: ['VITA', 'SNAP'],
+        eligibilityNotes: 'Free tax prep and benefits screening',
+        jurisdiction: jurisdictionCode,
+      },
+    ];
+
+    return resources.filter(
+      (r) =>
+        jurisdictions.some(
+          (j) => r.jurisdiction === j || r.jurisdiction === 'ALL',
+        ) && r.programs.some((p) => programs.includes(p.toLowerCase())),
+    );
+  }
+
+  private async getNavigatorMetrics(
+    _navigatorId: string,
+    _tenantId: string,
+  ): Promise<NavigatorMetrics> {
+    return {
+      clientsAssistedThisMonth: 0,
+      applicationsSubmittedThisMonth: 0,
+      successfulEnrollments: 0,
+      averageTimeToEnrollment: 0,
+      crossEnrollmentRate: 0,
+    };
+  }
+
+  getCapabilityByCode(code: string): NavigatorCapability | undefined {
+    return NAVIGATOR_CAPABILITIES.find((c) => c.capabilityCode === code);
+  }
+
+  getClientNeedByCode(
+    code: string,
+    jurisdictionCode: string = 'US',
+  ): ClientNeed | undefined {
+    return buildClientNeeds(jurisdictionCode).find((n) => n.needCode === code);
+  }
+}
+
+export const navigatorContextService = new NavigatorContextService();

@@ -1,0 +1,23 @@
+/**
+ * seedStateTaxBrackets — no-op stub.
+ *
+ * Data has been promoted to migration 20260724150006_seed_state_tax_brackets.sql.
+ * 47 idempotent rows across 10 jurisdictions (MD, UT, IN, MI, PA, VA, CA, DC, NM, NY)
+ * are applied at deploy time by the Drizzle migration runner.
+ *
+ * This stub is retained so that existing callers in seed-critical.ts and
+ * seed.ts continue to compile without modification.
+ *
+ * To add brackets or correct values for a new tax year: create a new numbered
+ * migration using WHERE NOT EXISTS (jurisdiction_code, tax_year, filing_status, bracket_order).
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedStateTaxBrackets');
+
+export async function seedStateTaxBrackets(): Promise<void> {
+  logger.info(
+    '[seedStateTaxBrackets] no-op: data managed by migration 20260724150006',
+  );
+}

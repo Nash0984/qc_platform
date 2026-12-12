@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createServer, type Server } from 'node:http';
+import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import { mock } from 'node:test';
+
+const authenticated = (req: Request, _res: Response, next: NextFunction) => {
+  req.user = {
+    id: 'benefit-params-route-test-user',
+    role: 'platform_admin',
+    tenantId: 'benefit-params-route-test-tenant',
+  } as Express.User;
+  next();
+};
+
+mock.module('../../middleware/errorHandler', {
+  namedExports: { asyncHandler: (handler: express.RequestHandler) => handler },
+});
+
+mock.module('../../middleware/auth', {
+  namedExports: { requireRole: () => authenticated },
+});
+
+mock.module('../../../shared/schema', {
+  namedExports: {
+    snapAllotments: {},
+    snapDeductions: {},
+    federalPovertyLevels: {},
+    auditLogs: {},
+    sebtProgramLimits: {},
+    programRules: {},
+  },
+});
+
+mock.module('../../../programs/snap/schema/programRules.schema', {
+  namedExports: {
+    snapAllotments: {},
+    snapDeductions: {},
+    sebtProgramLimits: {},
+    programRules: {},
+  },
+});
+
+mock.module('../../../integrations/state/schema/taxVita.schema', {
+  namedExports: { jurisdictionEitcRates: {} },
+});
+
+mock.module('../../../compliance/audit/auditLog.service', {
+  namedExports: { auditLogService: { log: async () => undefined } },
+});
+
+mock.module('../../db', {
+  namedExports: { db: {} },
+});
+
+mock.module('./admin.utils', {
+  namedExports: {
+    routeLogger: {
+      error: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    },
+  },
+});
+
+mock.module('../../db/authority/referenceReconciliation', {
+  namedExports: {
+    DIRECT_REFERENCE_WRITE_CODE: 'REFERENCE_WRITE_REQUIRES_RECONCILIATION',
+    REFERENCE_RECONCILIATION_OPERATION: 'unresolved',
+  },
+});
+
+const { default: benefitParamsCoreRouter } =
+  await import('./adminBenefitParamsCore.routes');
+
+async function startTestServer() {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/admin', authenticated, benefitParamsCoreRouter);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  return { server, baseUrl: `http://127.0.0.1:${address.port}` };
+}
+
+async function stopTestServer(server: Server) {
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+}
+
+after(() => mock.restoreAll());
+
+test('authenticated Medicaid POST and PUT requests return the retired-writer response', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const mutations = [
+      ['POST', '/api/admin/benefit-params/medicaid'],
+      ['PUT', '/api/admin/benefit-params/medicaid/parameter-1'],
+    ] as const;
+
+    for (const [method, path] of mutations) {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+
+      assert.equal(response.status, 410, `${method} ${path}`);
+      assert.deepEqual(await response.json(), {
+        success: false,
+        error:
+          'Direct Medicaid parameter writes have been retired. An approved lifecycle publisher for program parameters is unresolved.',
+        code: 'REFERENCE_WRITE_REQUIRES_RECONCILIATION',
+        workflow: 'unresolved',
+      });
+    }
+  } finally {
+    await stopTestServer(server);
+  }
+});

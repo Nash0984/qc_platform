@@ -1,0 +1,28 @@
+import type { StateAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const STATE_ENERGY_PA_LIHEAP_RULES: StateAxiom[] = [
+  {
+    id: 'fr_pa_liheap_60smi',
+    jurisdictionCode: 'pa',
+    programCode: 'LIHEAP',
+    ruleName:
+      'PA LIHEAP Income Test — 60% State Median Income (55 Pa. Code § 601.1)',
+    description:
+      'Pennsylvania Low Income Home Energy Assistance Program (LIHEAP): household gross ' +
+      'income must not exceed 60% of the CY2025 Pennsylvania State Median Income (SMI) for ' +
+      'the household size. The federal LIHEAP ceiling is 150% FPL (42 U.S.C. § 8624(b)(2)); ' +
+      'Pennsylvania has adopted the 60% SMI alternative per 55 Pa. Code § 601.1 and the PA ' +
+      'DHS LIHEAP State Plan CY2025. Pennsylvania SMI runs approximately 3% above the national ' +
+      'CCDF baseline (see server/config/smiThresholds.ts SMI_CY2025_MONTHLY_DOLLARS_PA). ' +
+      'The cross-multiplication form avoids floating-point arithmetic: ' +
+      '100 * grossIncomeCents ≤ 60 * smiMonthlyCents. Both variables are in integer cents ' +
+      '(ADR-006). Categorical eligibility applies for households receiving SSI, SNAP, or TANF. ' +
+      'Pennsylvania operates both heating and cooling LIHEAP components.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 grossIncomeCents) (* 60 smiMonthlyCents)))',
+    statutoryCitation:
+      '55 Pa. Code § 601.1; PA DHS LIHEAP State Plan CY2025; 42 U.S.C. § 8624',
+  },
+];

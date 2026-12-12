@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "plain-hall-89348094",
+    "branchId": "br-small-violet-b7zncnmm",
+    "database": "jawn_policy_reference"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/plain-hall-89348094/jawn_policy_reference-100.json",
+  "rawCaptureSha256": "5193374adb2e953d1c8c8518d63d398daa5fcb84e70ac595d8294def7898e98d",
+  "sourceObjectCount": 265,
+  "offset": 100,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "content_fragment_content_not_null",
+      "signature": "16745",
+      "definition": "NOT NULL content",
+      "definitionSha256": "1109e802b3d8557a324af05c842ad2fb676778b200b215b741f570796fb9f9b5",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "content_fragment_created_at_not_null",
+      "signature": "16746",
+      "definition": "NOT NULL created_at",
+      "definitionSha256": "2af743a020ee4a6018285c0ec6165c67ece56507fc3276ac26cc9ac85ac9e55b",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "content_fragment_fragment_key_not_null",
+      "signature": "16744",
+      "definition": "NOT NULL fragment_key",
+      "definitionSha256": "4c9e26e9b300a44fcf0f0000999078b5b1a33e0058eed626ad11ba6df2710904",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "content_fragment_pkey",
+      "signature": "16750",
+      "definition": "PRIMARY KEY (content_fragment_id)",
+      "definitionSha256": "89f30616817a422977586ea1fff3d21cf61588f3325f2607e8c7f69520051d42",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "content_fragment_publication_revision_id_fkey",
+      "signature": "16751",
+      "definition": "FOREIGN KEY (publication_revision_id) REFERENCES jawn_policy_reference.publication_revision(publication_revision_id)",
+      "definitionSha256": "3e69e9cb56c429b9fcaec2311c0f4dc17c4482cb3e430d50436d0627103ec0fe",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "content_fragment_publication_revision_id_not_null",
+      "signature": "16743",
+      "definition": "NOT NULL publication_revision_id",
+      "definitionSha256": "7b95035ac108c8b0d557702250368439221b78a9a67b5b34d4ea8bc1dee3e514",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "migration_history_applied_at_not_null",
+      "signature": "16915",
+      "definition": "NOT NULL applied_at",
+      "definitionSha256": "a366ec330a9beda4715748e878e7bf4286dee8de71c60f56ef0b9de35f1055bd",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "migration_history_migration_id_not_null",
+      "signature": "16914",
+      "definition": "NOT NULL migration_id",
+      "definitionSha256": "30ae52f6b4fd4396125fc70c0700da22a9b67c5c7188510a05f159d3b7df0be7",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "migration_history_pkey",
+      "signature": "16919",
+      "definition": "PRIMARY KEY (migration_id)",
+      "definitionSha256": "a6765841c98fe29343f8fd102aa5052be1b7864d44cfacb5e926fda11e0375df",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_approval_reference_not_null",
+      "signature": "16628",
+      "definition": "NOT NULL approval_reference",
+      "definitionSha256": "333a8ec9ae7f2d366d97acf3a710d1d0692343127b4a70b8082c076d5af81043",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_created_at_not_null",
+      "signature": "16629",
+      "definition": "NOT NULL created_at",
+      "definitionSha256": "2af743a020ee4a6018285c0ec6165c67ece56507fc3276ac26cc9ac85ac9e55b",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_independent_reviewer_principal_not_null",
+      "signature": "16626",
+      "definition": "NOT NULL independent_reviewer_principal",
+      "definitionSha256": "3f8607f6866096669d165e0fb356ba8733fb71663522c6b6dbed5bac7bec5a6b",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_created_at_not_null",
+      "signature": "16790",
+      "definition": "NOT NULL created_at",
+      "definitionSha256": "2af743a020ee4a6018285c0ec6165c67ece56507fc3276ac26cc9ac85ac9e55b",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_effective_date_not_null",
+      "signature": "16789",
+      "definition": "NOT NULL effective_date",
+      "definitionSha256": "2255ca5c577ba1ef1430338fe15593b78d9db690f7b5f0242ca782c334daaf0f",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_effective_period",
+      "signature": "16922",
+      "definition": "CHECK (expires_at IS NULL OR expires_at > effective_date)",
+      "definitionSha256": "0c52dd48d1b2d98fc10b5282afc55a63a5fc1aba9abacd2e84f35c442a8f8b26",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_key_canonical",
+      "signature": "16921",
+      "definition": "CHECK (limit_key ~ '^[a-z][a-z0-9_]{0,127}$'::text)",
+      "definitionSha256": "7991f9032e525dab403152df3d7a3e4eca2cffbfa1b37753c5747fb40d18a5b5",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_limit_key_not_null",
+      "signature": "16785",
+      "definition": "NOT NULL limit_key",
+      "definitionSha256": "178480a122664ec9d5dff7d1ba0bbcdd76e3f4ec55edc958bc832bb30ea8af45",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_limit_value_not_null",
+      "signature": "16786",
+      "definition": "NOT NULL limit_value",
+      "definitionSha256": "ef8d00f8fd19f4c2de26e740326267b5d1254f40d0e2a67cd2ce8bd5bfed1f49",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_pkey",
+      "signature": "16794",
+      "definition": "PRIMARY KEY (publication_limit_id)",
+      "definitionSha256": "8fa7b18bd81a7a41225f8bd59635d24e79a3d882809c6ec792522ffc07e6f6d4",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_program_code_canonical",
+      "signature": "16920",
+      "definition": "CHECK (program_code ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'::text)",
+      "definitionSha256": "8a97354ba7144ff639b6d3d721e43cb9196519ebe4cdb528962e993efc1c28cc",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_program_code_not_null",
+      "signature": "16787",
+      "definition": "NOT NULL program_code",
+      "definitionSha256": "f9d6b704b67011428f2a1ca10e46d673587b1d72b21b7ec506eff319d5ac9fc7",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_publication_id_fkey",
+      "signature": "16795",
+      "definition": "FOREIGN KEY (publication_id) REFERENCES jawn_policy_reference.publication(publication_id)",
+      "definitionSha256": "f77b560625b2d4ef42af5ca50a39640429ce6eabe7d5962bfd93ca5bc6c55092",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_publication_id_not_null",
+      "signature": "16783",
+      "definition": "NOT NULL publication_id",
+      "definitionSha256": "90be79672fc5cdf6922dea317273930732629427144e4ba74d8684d7110a759b",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_publication_limit_id_not_null",
+      "signature": "16782",
+      "definition": "NOT NULL publication_limit_id",
+      "definitionSha256": "6f8591f578e747ddd077f3328313e622011e9b2382a997563d0dcccbd239dfc2",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_publication_revision_id_fkey",
+      "signature": "16800",
+      "definition": "FOREIGN KEY (publication_revision_id) REFERENCES jawn_policy_reference.publication_revision(publication_revision_id)",
+      "definitionSha256": "3e69e9cb56c429b9fcaec2311c0f4dc17c4482cb3e430d50436d0627103ec0fe",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_publication_revision_id_not_null",
+      "signature": "16784",
+      "definition": "NOT NULL publication_revision_id",
+      "definitionSha256": "7b95035ac108c8b0d557702250368439221b78a9a67b5b34d4ea8bc1dee3e514",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_revision_fk",
+      "signature": "16961",
+      "definition": "FOREIGN KEY (publication_revision_id) REFERENCES jawn_policy_reference.publication_revision(publication_revision_id)",
+      "definitionSha256": "3e69e9cb56c429b9fcaec2311c0f4dc17c4482cb3e430d50436d0627103ec0fe",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit_status_not_null",
+      "signature": "16788",
+      "definition": "NOT NULL status",
+      "definitionSha256": "777d325c7cfc2c75fd337658016e00da904d9de1198da80cc973f0654a473621",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_owner_principal_not_null",
+      "signature": "16625",
+      "definition": "NOT NULL owner_principal",
+      "definitionSha256": "be27e05820b4e44fce773d389cf224732a81af117393a9ff1ca1866cb2b820d5",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_owner_separation",
+      "signature": "16933",
+      "definition": "CHECK (owner_principal <> independent_reviewer_principal)",
+      "definitionSha256": "44511b7d3b26d0a301d23e6587b524e82ccb90ee95fa1de2da1331e42568f3ba",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_pkey",
+      "signature": "16633",
+      "definition": "PRIMARY KEY (publication_id)",
+      "definitionSha256": "60aa542d0e3e3b584c5b06577a904c7eede3cdaaa97ee9e94f11bcd882338b69",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_publication_id_not_null",
+      "signature": "16621",
+      "definition": "NOT NULL publication_id",
+      "definitionSha256": "90be79672fc5cdf6922dea317273930732629427144e4ba74d8684d7110a759b",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_publisher_not_null",
+      "signature": "16622",
+      "definition": "NOT NULL publisher",
+      "definitionSha256": "4241c0bb404b3ba21ae08cc4e1f75ec88660addae7ccc0cf3aa76ffcb14b7876",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_approval_reference_not_null",
+      "signature": "16649",
+      "definition": "NOT NULL approval_reference",
+      "definitionSha256": "333a8ec9ae7f2d366d97acf3a710d1d0692343127b4a70b8082c076d5af81043",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_approval_state",
+      "signature": "16926",
+      "definition": "CHECK (status = 'approved'::text AND approved_at IS NOT NULL OR status <> 'approved'::text)",
+      "definitionSha256": "47a8408eced5c85270094fde8d55d0df4f01f9ae7a667ef585527e44ff0158f3",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_created_at_not_null",
+      "signature": "16651",
+      "definition": "NOT NULL created_at",
+      "definitionSha256": "2af743a020ee4a6018285c0ec6165c67ece56507fc3276ac26cc9ac85ac9e55b",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_digest_algorithm_not_null",
+      "signature": "16646",
+      "definition": "NOT NULL digest_algorithm",
+      "definitionSha256": "f233a262e3d91553629611e1c7f49f662adf28bc05b89d02fd83fe376f35e5fa",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_effective_date_not_null",
+      "signature": "16647",
+      "definition": "NOT NULL effective_date",
+      "definitionSha256": "2255ca5c577ba1ef1430338fe15593b78d9db690f7b5f0242ca782c334daaf0f",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_effective_period",
+      "signature": "16923",
+      "definition": "CHECK (expires_at IS NULL OR expires_at > effective_date)",
+      "definitionSha256": "0c52dd48d1b2d98fc10b5282afc55a63a5fc1aba9abacd2e84f35c442a8f8b26",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_pkey",
+      "signature": "16655",
+      "definition": "PRIMARY KEY (publication_revision_id)",
+      "definitionSha256": "cea2da7d1f1fa2eaf6bbe07f5a64040cdf9e05e7bde0eb70432e6d9564511810",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_publication_id_fkey",
+      "signature": "16656",
+      "definition": "FOREIGN KEY (publication_id) REFERENCES jawn_policy_reference.publication(publication_id)",
+      "definitionSha256": "f77b560625b2d4ef42af5ca50a39640429ce6eabe7d5962bfd93ca5bc6c55092",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_publication_id_not_null",
+      "signature": "16642",
+      "definition": "NOT NULL publication_id",
+      "definitionSha256": "90be79672fc5cdf6922dea317273930732629427144e4ba74d8684d7110a759b",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_publication_revision_id_not_null",
+      "signature": "16641",
+      "definition": "NOT NULL publication_revision_id",
+      "definitionSha256": "7b95035ac108c8b0d557702250368439221b78a9a67b5b34d4ea8bc1dee3e514",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_revision_label_not_null",
+      "signature": "16643",
+      "definition": "NOT NULL revision_label",
+      "definitionSha256": "cdfa57655db1ffa883216825e93719472ee84f3ec6e7fc5bb4dc5698a5ae7525",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_snapshot_fk",
+      "signature": "16928",
+      "definition": "FOREIGN KEY (source_snapshot_id) REFERENCES jawn_policy_reference.source_snapshot(source_snapshot_id)",
+      "definitionSha256": "c3749a4986a5151df1a9b413ddb0a2d70ae08436cb29d8ba61f65e611ebd3274",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_source_digest_sha256",
+      "signature": "16925",
+      "definition": "CHECK (source_digest_sha256 ~ '^[0-9a-f]{64}$'::text)",
+      "definitionSha256": "806fd4d2871b843b35b30efc87f99ab7e580406703329b73cd68e124dcf07d36",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_source_digest_sha256_not_null",
+      "signature": "16645",
+      "definition": "NOT NULL source_digest_sha256",
+      "definitionSha256": "16e3c9a6a165dc2354f10e81148d5c97732886f24187ce0cdc4e4c26d0519358",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_source_revision_canonical",
+      "signature": "16924",
+      "definition": "CHECK (source_revision ~ '^[0-9a-f]{40,64}$'::text)",
+      "definitionSha256": "9be6c6fbb25e43f8146f9616805fcc443b7d64054f39c8b9edab96e57a76e26e",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_source_revision_not_null",
+      "signature": "16644",
+      "definition": "NOT NULL source_revision",
+      "definitionSha256": "1bde8904de84ea3245bc0fe3a8a9b6b1f994f5e8b1398e25288ddc0367905b73",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision_status_not_null",
+      "signature": "16650",
+      "definition": "NOT NULL status",
+      "definitionSha256": "777d325c7cfc2c75fd337658016e00da904d9de1198da80cc973f0654a473621",
+      "observedAt": "2026-11-12T22:48:31.543Z",
+      "transactionSnapshot": "55297:55297:"
+    }
+  ]
+}

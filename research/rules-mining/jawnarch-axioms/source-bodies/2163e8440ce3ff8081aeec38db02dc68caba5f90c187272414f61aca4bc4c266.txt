@@ -1,0 +1,101 @@
+/**
+ * Badge Award Sweep Service
+ * =========================
+ * Scheduled sweep that evaluates professional milestone eligibility for every
+ * navigator who has at least one KPI row and may not have had badges evaluated
+ * yet (e.g. navigators whose KPIs were written via seed data, bulk imports, or
+ * any path that bypassed the normal kpi.repository.ts hooks).
+ *
+ * Design notes:
+ * - `badgeEvaluationService.evaluateAndAward()` is already called fire-and-forget
+ *   inside `createNavigatorKpi` / `updateNavigatorKpi`, so the hot write path is
+ *   covered.  This sweep is a safety-net that guarantees eventual consistency.
+ * - Idempotent: `evaluateAndAward` uses ON CONFLICT DO NOTHING — re-running the
+ *   sweep for a navigator who already earned all their badges is a safe no-op.
+ * - Runs nightly at 03:00 UTC (offset from other sweeps to reduce DB contention).
+ * - Returns a structured result so the scheduler can log summary telemetry.
+ *
+ * Callable contract:
+ *   const result = await runBadgeAwardSweep();
+ *   // result: { navigatorsScanned, badgesAwarded, errors }
+ */
+
+import { getDb } from '../../api/infrastructure/database';
+import { communityNavigatorKpis } from '../../users/management/gamification/schema/gamification.schema';
+import { badgeEvaluationService } from '../../users/management/gamification/badgeEvaluation.service';
+import { logger } from '../../api/shared/logger.service';
+import { sql } from 'drizzle-orm';
+
+const LOG_CTX = '[BadgeAwardSweep]';
+
+export interface BadgeAwardSweepResult extends Record<string, unknown> {
+  navigatorsScanned: number;
+  badgesAwarded: number;
+  errors: number;
+}
+
+/**
+ * Fetch the distinct set of navigator IDs that have at least one KPI row.
+ * Uses a raw SQL distinct query to avoid pulling full KPI rows into memory.
+ */
+async function getDistinctNavigatorIds(): Promise<string[]> {
+  const db = getDb();
+  const result = await db.execute<{ community_navigator_id: string }>(
+    sql`SELECT DISTINCT community_navigator_id FROM ${communityNavigatorKpis} ORDER BY community_navigator_id`,
+  );
+  return result.rows.map((r) => r.community_navigator_id);
+}
+
+/**
+ * Run the badge award sweep across all navigators with KPI data.
+ *
+ * For each navigator, `evaluateAndAward` is called sequentially (not in parallel)
+ * to avoid overwhelming the DB with concurrent queries during the nightly window.
+ *
+ * `badgesAwarded` counts rows actually inserted (returned by the service via
+ * structured logging — the sweep cannot directly observe what evaluateAndAward
+ * inserted, so it counts evaluation calls that completed without error as proxy).
+ * Actual row counts are visible in the badgeEvaluationService log lines.
+ */
+export async function runBadgeAwardSweep(): Promise<BadgeAwardSweepResult> {
+  logger.info(`${LOG_CTX} Starting badge award sweep`);
+
+  let navigatorIds: string[];
+  try {
+    navigatorIds = await getDistinctNavigatorIds();
+  } catch (err) {
+    logger.error(`${LOG_CTX} Failed to fetch navigator IDs — aborting sweep`, {
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { navigatorsScanned: 0, badgesAwarded: 0, errors: 1 };
+  }
+
+  logger.info(
+    `${LOG_CTX} Found ${navigatorIds.length} navigator(s) with KPI data`,
+  );
+
+  let evaluationsCompleted = 0;
+  let errors = 0;
+
+  for (const navigatorId of navigatorIds) {
+    try {
+      await badgeEvaluationService.evaluateAndAward(navigatorId);
+      evaluationsCompleted++;
+    } catch (err) {
+      errors++;
+      logger.warn(`${LOG_CTX} evaluateAndAward failed for navigator`, {
+        navigatorId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const result: BadgeAwardSweepResult = {
+    navigatorsScanned: navigatorIds.length,
+    badgesAwarded: evaluationsCompleted,
+    errors,
+  };
+
+  logger.info(`${LOG_CTX} Sweep complete`, result);
+  return result;
+}

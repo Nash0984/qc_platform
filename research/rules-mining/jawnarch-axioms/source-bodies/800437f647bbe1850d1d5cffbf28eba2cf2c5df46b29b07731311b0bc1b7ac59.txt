@@ -1,0 +1,1001 @@
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  index,
+  uniqueIndex,
+  serial,
+  uuid,
+  real,
+} from 'drizzle-orm/pg-core';
+import { relations } from 'drizzle-orm';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+import { alertSeverityEnum } from '../../../shared/schema/enums';
+
+// 2. The Shield (Notice Compliance) - NOMI/1052 tracking for procedural safeguards
+export const noticeLogs = pgTable(
+  'notice_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    caseId: integer('case_id').notNull(),
+    householdId: integer('household_id'),
+    noticeType: text('notice_type').notNull(), // 'NOMI', 'DENIAL', 'APPROVAL', 'RECERTIFICATION', etc.
+    dateGenerated: timestamp('date_generated').notNull(),
+    dateMailed: timestamp('date_mailed'),
+    status: text('status').default('SENT'), // 'DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT', 'RETURNED', 'ACKNOWLEDGED'
+    trackingNumber: text('tracking_number'),
+    pdfUrl: text('pdf_url'),
+    contentHash: text('content_hash'),
+    z3TraceId: text('z3_trace_id'),
+    generatedBy: varchar('generated_by', { length: 255 }),
+    approvedBy: varchar('approved_by', { length: 255 }),
+    approvedAt: timestamp('approved_at'),
+    deliveryMethod: text('delivery_method').default('mail'), // 'mail', 'email', 'portal'
+    metadata: jsonb('metadata'),
+    tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+    retentionCategory: varchar('retention_category', { length: 100 }),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .notNull()
+      .default(false),
+    deletedAt: timestamp('deleted_at'),
+    legalHold: boolean('legal_hold').default(false),
+    deliveryChannel: text('delivery_channel'),
+    deliveryAttemptedAt: timestamp('delivery_attempted_at'),
+    deliveryConfirmedAt: timestamp('delivery_confirmed_at'),
+    deliveryError: text('delivery_error'),
+    // BCP-47 code of the language in which this notice was actually delivered.
+    // Enables ACA § 1557 meaningful access audit reporting.
+    deliveredLanguageCode: varchar('delivered_language_code', { length: 10 }),
+    // Primary statutory citation justifying this notice (arXiv:2512.12109v2 § 2.3.5).
+    // Populated from Z3 solver's statutoryRulesEvaluated or formalRules.statutoryCitation.
+    // Makes every notice a procedurally justified document, not merely an outcome label.
+    statutoryCitation: text('statutory_citation'),
+  },
+  (table) => [
+    index('idx_notice_case').on(table.caseId),
+    index('idx_notice_household').on(table.householdId),
+    index('idx_notice_type').on(table.noticeType),
+    index('idx_notice_status').on(table.status),
+    index('idx_notice_date').on(table.dateGenerated),
+    index('idx_notice_delivery_channel').on(table.deliveryChannel),
+  ],
+);
+
+export type NoticeLog = typeof noticeLogs.$inferSelect;
+
+export type InsertNoticeLog = typeof noticeLogs.$inferInsert;
+
+export const alertRules = pgTable('alert_rules', {
+  id: varchar('id', { length: 64 })
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+  jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+    () => jurisdictions.code,
+  ),
+  name: varchar('name', { length: 255 }).notNull(),
+  description: text('description'),
+  metricType: varchar('metric_type', { length: 100 }).notNull(),
+  threshold: real('threshold').notNull(),
+  comparison: varchar('comparison', { length: 20 })
+    .notNull()
+    .default('greater_than'), // greater_than, less_than, equal_to
+  severity: alertSeverityEnum('severity').notNull().default('warning'),
+  channels: jsonb('channels').notNull().default(['in_app']), // in_app, email, sms
+  recipientUserIds: jsonb('recipient_user_ids').default([]),
+  recipientRoles: jsonb('recipient_roles').default([]),
+  cooldownMinutes: integer('cooldown_minutes').notNull().default(60),
+  enabled: boolean('enabled').notNull().default(true),
+  lastTriggered: timestamp('last_triggered'),
+  createdBy: varchar('created_by', { length: 64 }).notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+/**
+ * Alert History Table - Tracks all triggered alerts
+ */
+export const alertHistory = pgTable('alert_history', {
+  id: varchar('id')
+    .primaryKey()
+    .default(sql`(gen_random_uuid())::text`),
+  tenantId: varchar('tenant_id').references(() => tenants.id),
+  jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+    () => jurisdictions.code,
+  ),
+  alertRuleId: varchar('alert_rule_id')
+    .notNull()
+    .references(() => alertRules.id),
+  metricValue: real('metric_value').notNull(),
+  thresholdValue: real('threshold_value').notNull(),
+  severity: varchar('severity').notNull(),
+  status: varchar('status').default('new'),
+  message: text('message'),
+  acknowledgedBy: varchar('acknowledged_by'),
+  acknowledgedAt: timestamp('acknowledged_at'),
+  resolvedAt: timestamp('resolved_at'),
+  metadata: jsonb('metadata').default({}),
+  triggeredAt: timestamp('triggered_at').defaultNow(),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const alertRulesRelations = relations(alertRules, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [alertRules.tenantId],
+    references: [tenants.id],
+  }),
+  history: many(alertHistory),
+}));
+
+export const alertHistoryRelations = relations(alertHistory, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [alertHistory.tenantId],
+    references: [tenants.id],
+  }),
+  rule: one(alertRules, {
+    fields: [alertHistory.alertRuleId],
+    references: [alertRules.id],
+  }),
+}));
+
+export type AlertRule = typeof alertRules.$inferSelect;
+
+export type InsertAlertRule = typeof alertRules.$inferInsert;
+
+export type AlertHistory = typeof alertHistory.$inferSelect;
+
+export type InsertAlertHistory = typeof alertHistory.$inferInsert;
+
+/**
+ * Notifications Table - User notifications
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    userId: varchar('user_id', { length: 64 }).notNull(),
+    type: varchar('type', { length: 100 }).notNull(),
+    title: varchar('title', { length: 500 }).notNull(),
+    message: text('message'),
+    relatedEntityType: varchar('related_entity_type', { length: 100 }),
+    relatedEntityId: varchar('related_entity_id', { length: 64 }),
+    priority: varchar('priority', { length: 20 }).default('normal'),
+    actionUrl: text('action_url'),
+    metadata: jsonb('metadata').default({}),
+    isRead: boolean('is_read').default(false),
+    readAt: timestamp('read_at'),
+    caseId: varchar('case_id', { length: 64 }),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }),
+    retentionCategory: varchar('retention_category', { length: 100 }),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .notNull()
+      .default(false),
+    deletedAt: timestamp('deleted_at'),
+    legalHold: boolean('legal_hold').default(false),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_notifications_user').on(table.userId),
+    index('idx_notifications_type').on(table.type),
+    index('idx_notifications_read').on(table.isRead),
+    index('idx_notifications_created').on(table.createdAt),
+    index('idx_notifications_case').on(table.caseId),
+    index('idx_notifications_jurisdiction').on(table.jurisdictionCode),
+    // Partial expression index — dedup guard for multi-program document-completion
+    // notifications. Drizzle 0.45.x PgIndexBuilder has no .where() method, so the
+    // WHERE predicate (type = 'document_checklist_complete') is applied by the
+    // migration SQL in migrations/20260606000001_task8943_notifications_doc_complete_program_idx/.
+    index('idx_notifications_doc_complete_program').using(
+      'btree',
+      sql`(${table.metadata}->>'program')`,
+    ),
+  ],
+);
+
+export type Notification = typeof notifications.$inferSelect;
+
+export type InsertNotification = typeof notifications.$inferInsert;
+
+/**
+ * Notification Preferences Table - User notification settings
+ */
+export const notificationPreferences = pgTable(
+  'notification_preferences',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: varchar('user_id', { length: 64 }).notNull().unique(),
+    tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    emailEnabled: boolean('email_enabled').default(true),
+    smsEnabled: boolean('sms_enabled').default(false),
+    pushEnabled: boolean('push_enabled').default(true),
+    inAppEnabled: boolean('in_app_enabled').default(true),
+    policyChanges: boolean('policy_changes').default(true),
+    feedbackAlerts: boolean('feedback_alerts').default(true),
+    navigatorAlerts: boolean('navigator_alerts').default(true),
+    systemAlerts: boolean('system_alerts').default(true),
+    ruleExtractionAlerts: boolean('rule_extraction_alerts').default(true),
+    quietHoursStart: varchar('quiet_hours_start', { length: 10 }),
+    quietHoursEnd: varchar('quiet_hours_end', { length: 10 }),
+    digestFrequency: varchar('digest_frequency', { length: 20 }).default(
+      'instant',
+    ),
+    preferences: jsonb('preferences').default({}),
+    tcpaConsentTimestamp: timestamp('tcpa_consent_timestamp'),
+    tcpaConsentMethod: varchar('tcpa_consent_method', { length: 50 }),
+    tcpaConsentRevocationTimestamp: timestamp(
+      'tcpa_consent_revocation_timestamp',
+    ),
+    // BCP-47 language code for client-facing notices delivered through this channel.
+    // ACA § 1557 / Title VI — preference must be honoured in all outreach communications.
+    preferredLanguageCode: varchar('preferred_language_code', { length: 10 }),
+    // Task #754 — SMS renewal outreach / TCPA double-opt-in
+    // smsOptIn: explicit double opt-in separate from smsEnabled (which is the channel toggle).
+    // A client can have smsEnabled=true but smsOptIn=false if they haven't confirmed yet.
+    smsOptIn: boolean('sms_opt_in').default(false),
+    smsOptInConfirmedAt: timestamp('sms_opt_in_confirmed_at'),
+    // 'email' | 'sms' | 'both' | 'none'
+    preferredChannel: varchar('preferred_channel', { length: 20 }).default(
+      'email',
+    ),
+    // Task #759 — Web Push subscription (RFC 8030 / Web Push API)
+    // Stored from the PushSubscription object returned by PushManager.subscribe().
+    pushSubscriptionEndpoint: text('push_subscription_endpoint'),
+    pushSubscriptionAuth: varchar('push_subscription_auth', { length: 256 }),
+    pushSubscriptionP256dh: varchar('push_subscription_p256dh', {
+      length: 256,
+    }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [index('idx_notification_prefs_user').on(table.userId)],
+);
+
+export type NotificationPreference =
+  typeof notificationPreferences.$inferSelect;
+
+export type InsertNotificationPreference =
+  typeof notificationPreferences.$inferInsert;
+
+/**
+ * Notification Type Preferences Table (Task #294)
+ * Per-user, per-notification-type channel flags.
+ * One row per (userId, notificationType) with individual email/sms/push/inApp flags.
+ * Valid notificationType values: benefits, documents, appointments, deadlines, hearings, renewals
+ */
+export const notificationTypePreferences = pgTable(
+  'notification_type_preferences',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: varchar('user_id', { length: 64 }).notNull(),
+    notificationType: varchar('notification_type', { length: 50 }).notNull(),
+    emailEnabled: boolean('email_enabled').default(true),
+    smsEnabled: boolean('sms_enabled').default(false),
+    pushEnabled: boolean('push_enabled').default(false),
+    inAppEnabled: boolean('in_app_enabled').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_notif_type_prefs_user').on(table.userId),
+    uniqueIndex('uq_notif_type_prefs_user_type').on(
+      table.userId,
+      table.notificationType,
+    ),
+  ],
+);
+
+export type NotificationTypePreference =
+  typeof notificationTypePreferences.$inferSelect;
+
+export type InsertNotificationTypePreference =
+  typeof notificationTypePreferences.$inferInsert;
+
+/**
+ * Notification Templates Table - Reusable notification templates
+ */
+export const notificationTemplates = pgTable(
+  'notification_templates',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    code: varchar('code', { length: 100 }).notNull().unique(),
+    name: varchar('name', { length: 255 }).notNull(),
+    title: varchar('title', { length: 500 }),
+    type: varchar('type', { length: 100 }).notNull(),
+    subject: varchar('subject', { length: 500 }),
+    messageTemplate: text('message_template'),
+    bodyTemplate: text('body_template'),
+    htmlTemplate: text('html_template'),
+    smsTemplate: text('sms_template'),
+    priority: varchar('priority', { length: 20 }).default('normal'),
+    variables: jsonb('variables').default([]),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [index('idx_notification_templates_code').on(table.code)],
+);
+
+export type NotificationTemplate = typeof notificationTemplates.$inferSelect;
+
+export type InsertNotificationTemplate =
+  typeof notificationTemplates.$inferInsert;
+
+// ============================================================
+// GROUP 1: PHONE / IVR SYSTEM TABLES
+// ============================================================
+
+export const phoneSystemConfigs = pgTable(
+  'phone_system_configs',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    systemType: varchar('system_type', { length: 50 }).notNull(),
+    name: varchar('name', { length: 255 }).notNull(),
+    twilioAccountSid: text('twilio_account_sid'),
+    twilioAuthToken: text('twilio_auth_token'),
+    twilioPhoneNumber: varchar('twilio_phone_number', { length: 30 }),
+    sipDomain: varchar('sip_domain', { length: 255 }),
+    sipPort: integer('sip_port'),
+    sipUsername: varchar('sip_username', { length: 255 }),
+    sipPassword: text('sip_password'),
+    apiEndpoint: text('api_endpoint'),
+    apiKey: text('api_key'),
+    priority: integer('priority').default(0),
+    isActive: boolean('is_active').default(true),
+    config: jsonb('config'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [index('idx_phone_system_configs_tenant').on(table.tenantId)],
+);
+
+export type PhoneSystemConfig = typeof phoneSystemConfigs.$inferSelect;
+
+export type InsertPhoneSystemConfig = typeof phoneSystemConfigs.$inferInsert;
+
+export const phoneCallRecords = pgTable(
+  'phone_call_records',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    callId: varchar('call_id', { length: 255 }).notNull(),
+    systemConfigId: integer('system_config_id'),
+    fromNumber: varchar('from_number', { length: 30 }),
+    toNumber: varchar('to_number', { length: 30 }),
+    direction: varchar('direction', { length: 20 }).notNull(),
+    status: varchar('status', { length: 30 }).notNull().default('queued'),
+    duration: integer('duration'),
+    talkTime: integer('talk_time'),
+    holdTime: integer('hold_time'),
+    holdStartTime: timestamp('hold_start_time'),
+    agentId: varchar('agent_id', { length: 255 }),
+    clientId: varchar('client_id', { length: 255 }),
+    recordingUrl: text('recording_url'),
+    recordingSid: varchar('recording_sid', { length: 255 }),
+    recordingDuration: integer('recording_duration'),
+    transcription: text('transcription'),
+    consentGiven: boolean('consent_given').default(false),
+    consentTimestamp: timestamp('consent_timestamp'),
+    transferTarget: varchar('transfer_target', { length: 255 }),
+    transferType: varchar('transfer_type', { length: 30 }),
+    programAccessed: varchar('program_accessed', { length: 50 }),
+    callOutcome: varchar('call_outcome', { length: 50 }),
+    isTtyCall: boolean('is_tty_call').default(false),
+    languageSelected: varchar('language_selected', { length: 10 }),
+    tcpaDisclosureGiven: boolean('tcpa_disclosure_given').default(false),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    retentionCategory: varchar('retention_category', { length: 100 }),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .notNull()
+      .default(false),
+    deletedAt: timestamp('deleted_at'),
+    legalHold: boolean('legal_hold').default(false),
+  },
+  (table) => [
+    index('idx_phone_call_records_tenant').on(table.tenantId),
+    index('idx_phone_call_records_call_id').on(table.callId),
+    index('idx_phone_call_records_agent').on(table.agentId),
+    uniqueIndex('phone_call_records_call_id_unique').on(table.callId),
+  ],
+);
+
+export type PhoneCallRecord = typeof phoneCallRecords.$inferSelect;
+
+export type InsertPhoneCallRecord = typeof phoneCallRecords.$inferInsert;
+
+export const agentCallStatus = pgTable(
+  'agent_call_status',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    agentId: varchar('agent_id').notNull(),
+    status: text('status').notNull(),
+    currentCallId: varchar('current_call_id'),
+    callsHandledToday: integer('calls_handled_today').default(0),
+    totalTalkTimeToday: integer('total_talk_time_today').default(0),
+    averageHandleTime: integer('average_handle_time'),
+    availableSince: timestamp('available_since'),
+    lastCallEndedAt: timestamp('last_call_ended_at'),
+    nextAvailableAt: timestamp('next_available_at'),
+    assignedQueues: jsonb('assigned_queues'),
+    skills: jsonb('skills'),
+    metadata: jsonb('metadata'),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_agent_call_status_agent').on(table.agentId),
+    index('idx_agent_call_status_status').on(table.status),
+  ],
+);
+
+export type AgentCallStatus = typeof agentCallStatus.$inferSelect;
+
+export type InsertAgentCallStatus = typeof agentCallStatus.$inferInsert;
+
+export const callQueues = pgTable(
+  'call_queues',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    queueName: text('queue_name').notNull(),
+    description: text('description'),
+    maxWaitTime: integer('max_wait_time').default(1800),
+    maxQueueSize: integer('max_queue_size').default(100),
+    priorityEnabled: boolean('priority_enabled').default(false),
+    holdMusicUrl: text('hold_music_url'),
+    positionAnnouncementInterval: integer(
+      'position_announcement_interval',
+    ).default(60),
+    waitTimeAnnouncementInterval: integer(
+      'wait_time_announcement_interval',
+    ).default(120),
+    routingStrategy: text('routing_strategy').default('round_robin'),
+    overflowQueueId: varchar('overflow_queue_id'),
+    operatingHours: jsonb('operating_hours'),
+    afterHoursAction: text('after_hours_action'),
+    afterHoursTarget: text('after_hours_target'),
+    isActive: boolean('is_active').notNull().default(true),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+  },
+  (table) => [index('idx_call_queues_tenant').on(table.tenantId)],
+);
+
+export type CallQueue = typeof callQueues.$inferSelect;
+
+export type InsertCallQueue = typeof callQueues.$inferInsert;
+
+export const callQueueEntries = pgTable(
+  'call_queue_entries',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    queueId: varchar('queue_id').notNull(),
+    callRecordId: varchar('call_record_id').notNull(),
+    position: integer('position').notNull(),
+    priority: integer('priority').default(0),
+    joinedAt: timestamp('joined_at').notNull().defaultNow(),
+    abandonedAt: timestamp('abandoned_at'),
+    answeredAt: timestamp('answered_at'),
+    estimatedWaitTime: integer('estimated_wait_time'),
+    actualWaitTime: integer('actual_wait_time'),
+    status: text('status').notNull(),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_call_queue_entries_queue').on(table.queueId),
+    index('idx_call_queue_entries_status').on(table.status),
+  ],
+);
+
+export type CallQueueEntry = typeof callQueueEntries.$inferSelect;
+
+export type InsertCallQueueEntry = typeof callQueueEntries.$inferInsert;
+
+export const callRecordingConsents = pgTable('call_recording_consents', {
+  id: varchar('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  callRecordId: varchar('call_record_id').notNull(),
+  consentType: text('consent_type').notNull(),
+  consentGiven: boolean('consent_given').notNull().default(false),
+  consentTimestamp: timestamp('consent_timestamp').notNull().defaultNow(),
+  consentMethod: text('consent_method'),
+  consentText: text('consent_text'),
+  dtmfResponse: text('dtmf_response'),
+  jurisdictionCode: text('jurisdiction_code'),
+  requiresTwoPartyConsent: boolean('requires_two_party_consent').default(false),
+  metadata: jsonb('metadata'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at')
+    .defaultNow()
+    .$onUpdateFn(() => new Date()),
+});
+
+export type CallRecordingConsent = typeof callRecordingConsents.$inferSelect;
+
+export type InsertCallRecordingConsent =
+  typeof callRecordingConsents.$inferInsert;
+
+export const ivrMenus = pgTable(
+  'ivr_menus',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    menuName: varchar('menu_name', { length: 255 }).notNull(),
+    greetingText: text('greeting_text'),
+    greetingAudioUrl: text('greeting_audio_url'),
+    voiceName: varchar('voice_name', { length: 50 }).default('Polly.Joanna'),
+    language: varchar('language', { length: 10 }).default('en-US'),
+    maxDigits: integer('max_digits').default(1),
+    timeout: integer('timeout').default(5),
+    maxRetries: integer('max_retries').default(3),
+    inputType: varchar('input_type', { length: 20 }).default('dtmf'),
+    speechModel: varchar('speech_model', { length: 50 }),
+    intentKeywords: jsonb('intent_keywords'),
+    ttyNumber: varchar('tty_number', { length: 20 }),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [index('idx_ivr_menus_tenant').on(table.tenantId)],
+);
+
+export type IvrMenu = typeof ivrMenus.$inferSelect;
+
+export type InsertIvrMenu = typeof ivrMenus.$inferInsert;
+
+export const ivrMenuOptions = pgTable(
+  'ivr_menu_options',
+  {
+    id: serial('id').primaryKey(),
+    menuId: varchar('menu_id', { length: 255 }).notNull(),
+    dtmfKey: varchar('dtmf_key', { length: 5 }).notNull(),
+    label: varchar('label', { length: 255 }).notNull(),
+    promptText: text('prompt_text').notNull(),
+    actionType: varchar('action_type', { length: 30 }).notNull(),
+    actionTarget: varchar('action_target', { length: 255 }),
+    priority: integer('priority').default(0),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [index('idx_ivr_menu_options_menu').on(table.menuId)],
+);
+
+export type IvrMenuOption = typeof ivrMenuOptions.$inferSelect;
+
+export type InsertIvrMenuOption = typeof ivrMenuOptions.$inferInsert;
+
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    googleCalendarEventId: text('google_calendar_event_id'),
+    title: text('title').notNull(),
+    description: text('description'),
+    appointmentType: text('appointment_type').default('vita_intake').notNull(),
+    status: text('status').default('scheduled').notNull(),
+    navigatorId: varchar('navigator_id'),
+    clientId: varchar('client_id'),
+    startTime: timestamp('start_time').notNull(),
+    endTime: timestamp('end_time').notNull(),
+    timeZone: text('time_zone').default('America/New_York').notNull(),
+    duration: integer('duration').default(60).notNull(),
+    locationType: text('location_type').default('virtual').notNull(),
+    locationDetails: text('location_details'),
+    location: text('location'),
+    vitaSessionId: varchar('vita_session_id'),
+    taxYear: integer('tax_year'),
+    preparerCertificationRequired: text('preparer_certification_required'),
+    reminderSent: boolean('reminder_sent').default(false).notNull(),
+    reminderSentAt: timestamp('reminder_sent_at'),
+    confirmationSent: boolean('confirmation_sent').default(false).notNull(),
+    confirmationSentAt: timestamp('confirmation_sent_at'),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    metadata: jsonb('metadata'),
+    notes: text('notes'),
+    cancellationReason: text('cancellation_reason'),
+    cancelledAt: timestamp('cancelled_at'),
+    cancelledBy: varchar('cancelled_by'),
+    createdBy: varchar('created_by'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    retentionCategory: text('retention_category'),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .default(false)
+      .notNull(),
+    deletionApprovedBy: varchar('deletion_approved_by'),
+    deletionApprovedAt: timestamp('deletion_approved_at'),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    legalHold: boolean('legal_hold').default(false),
+    filedAt: timestamp('filed_at'),
+    submittedAt: timestamp('submitted_at'),
+    serviceDate: timestamp('service_date'),
+    deletedAt: timestamp('deleted_at'),
+    // Interpreter services (ACA § 1557 meaningful access; 7 CFR § 273.15(h)).
+    interpreterLanguageCode: varchar('interpreter_language_code', {
+      length: 10,
+    }),
+    interpreterNeeded: boolean('interpreter_needed').default(false),
+    // Direct FK to the cases table for reliable, index-able missed-appointment queries.
+    // Nullable — not all appointments are case-related (e.g. VITA intake, navigator
+    // scheduling). When set, takes precedence over clientId for appointment lookups.
+    // FK constraint is enforced at the DB level in the migration; cross-domain Drizzle
+    // reference is omitted to avoid a circular import through shared/schema.ts barrel.
+    caseId: integer('case_id'),
+  },
+  (table) => [
+    index('idx_appointments_navigator').on(table.navigatorId),
+    index('idx_appointments_start_time').on(table.startTime),
+    index('idx_appointments_tenant').on(table.tenantId),
+    index('idx_appointments_case_id').on(table.caseId),
+  ],
+);
+
+export type Appointment = typeof appointments.$inferSelect;
+
+export type InsertAppointment = typeof appointments.$inferInsert;
+
+// =============================================================================
+// CLIENT INTERACTION SESSIONS — navigator touchpoint log (communications domain)
+//
+// Purpose: records discrete in-person or virtual touchpoints between a navigator
+// and a client (applicant), used for Title VI compliance reporting and pathway
+// progression tracking. Kept separate from all intake session variants because:
+//   • Different module: this table belongs to the communications/outreach
+//     domain, not the intake/eligibility domain. It tracks what happened during
+//     a navigator meeting, not the state of an in-progress application.
+//   • clientCaseId → navigatorId relationship is the entity key (not userId):
+//     the "session" here is a eligibility worker interaction, not an applicant self-
+//     service session. Merging into intakeSessions would corrupt the RBAC model.
+//   • pathwayStage / pathwayTransitionedAt track a client's progression through
+//     the self-sufficiency pathway — a CQI/gamification concept that has no
+//     equivalent in any intake session table.
+//   • topicsDiscussed, documentsReceived/Verified, actionItems are workflow
+//     columns specific to case coordination; intake sessions have none of these.
+//   • exportedToEe / exportBatchId track batch export to the Eligibility Engine
+//     for Title VI aggregate reporting — a communications-domain concern.
+//   • retentionCategory / GDPR columns are present for data-retention compliance
+//     but with a communications-specific retention schedule.
+//   • sessionType here means "type of navigator interaction" (e.g. phone, in-
+//     person, video), NOT "type of benefit program intake" — semantically
+//     incompatible with all other session_type usages in the intake domain.
+//   • Data retention: server/domain/complianceAndAudit/dataRetention.service.ts
+// Column overlap with unifiedIntakeSessions: <25% — far below 60% threshold.
+// =============================================================================
+export const clientInteractionSessions = pgTable(
+  'client_interaction_sessions',
+  {
+    id: varchar('id', { length: 255 }).primaryKey(),
+    clientCaseId: varchar('client_case_id', { length: 255 }),
+    navigatorId: varchar('navigator_id', { length: 255 }),
+    sessionType: text('session_type'),
+    interactionDate: timestamp('interaction_date'),
+    durationMinutes: integer('duration_minutes'),
+    location: text('location'),
+    topicsDiscussed: jsonb('topics_discussed'),
+    documentsReceived: jsonb('documents_received'),
+    documentsVerified: jsonb('documents_verified'),
+    actionItems: jsonb('action_items'),
+    notes: text('notes'),
+    outcomeStatus: text('outcome_status'),
+    exportedToEe: boolean('exported_to_ee'),
+    exportedAt: timestamp('exported_at'),
+    exportBatchId: varchar('export_batch_id', { length: 255 }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    pathwayStage: text('pathway_stage'),
+    previousPathwayStage: text('previous_pathway_stage'),
+    pathwayTransitionedAt: timestamp('pathway_transitioned_at'),
+    pathwayNotes: text('pathway_notes'),
+    retentionCategory: text('retention_category'),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion'),
+    deletionApprovedBy: varchar('deletion_approved_by', { length: 255 }),
+    deletionApprovedAt: timestamp('deletion_approved_at'),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    legalHold: boolean('legal_hold'),
+    filedAt: timestamp('filed_at'),
+    submittedAt: timestamp('submitted_at'),
+    serviceDate: timestamp('service_date'),
+    deletedAt: timestamp('deleted_at'),
+  },
+  (table) => [
+    index('client_interaction_sessions_client_case_id_idx').on(
+      table.clientCaseId,
+    ),
+    index('client_interaction_sessions_navigator_id_idx').on(table.navigatorId),
+    index('client_interaction_sessions_session_type_idx').on(table.sessionType),
+    index('client_interaction_sessions_outcome_status_idx').on(
+      table.outcomeStatus,
+    ),
+    index('client_interaction_sessions_created_at_idx').on(table.createdAt),
+  ],
+);
+
+export const noticeTemplates = pgTable('notice_templates', {
+  id: varchar('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  noticeType: text('notice_type').notNull(),
+  noticeCode: text('notice_code'),
+  plainLanguageTitle: text('plain_language_title').notNull(),
+  whatItMeans: text('what_it_means').notNull(),
+  whatToDoNext: text('what_to_do_next'),
+  importantDeadlines: jsonb('important_deadlines'),
+  appealRights: text('appeal_rights'),
+  keywords: text('keywords').array(),
+  exampleText: text('example_text'),
+  sortOrder: integer('sort_order').default(0),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+export const noticeTemplateSections = pgTable(
+  'notice_template_sections',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    templateId: varchar('template_id', { length: 64 }).notNull(),
+    sectionKey: varchar('section_key', { length: 50 }).notNull(),
+    sectionOrder: integer('section_order').default(0),
+    sectionTitle: text('section_title'),
+    sectionContent: text('section_content').notNull(),
+    isRequired: boolean('is_required').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('notice_template_sections_template_id_section_key_key').on(
+      table.templateId,
+      table.sectionKey,
+    ),
+  ],
+);
+
+export const noticeContentConfig = pgTable(
+  'notice_content_config',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 10 }),
+    configKey: varchar('config_key', { length: 100 }).notNull(),
+    configValue: text('config_value').notNull(),
+    configType: varchar('config_type', { length: 50 }).default('text'),
+    languageCode: varchar('language_code', { length: 10 }).default('en'),
+    description: text('description'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    uniqueIndex(
+      'notice_content_config_tenant_id_config_key_language_code_key',
+    ).on(table.tenantId, table.configKey, table.languageCode),
+  ],
+);
+
+export const noticeGenerationLog = pgTable('notice_generation_log', {
+  id: varchar('id', { length: 64 })
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  tenantId: varchar('tenant_id', { length: 10 }),
+  caseId: varchar('case_id', { length: 64 }),
+  clientCaseId: varchar('client_case_id', { length: 64 }),
+  noticeType: varchar('notice_type', { length: 50 }).notNull(),
+  noticeTemplateId: varchar('notice_template_id', { length: 64 }),
+  languageCode: varchar('language_code', { length: 10 }).default('en'),
+  generationDate: timestamp('generation_date').defaultNow(),
+  generatedBy: varchar('generated_by', { length: 64 }),
+  deliveryMethod: varchar('delivery_method', { length: 50 }),
+  deliveryStatus: varchar('delivery_status', { length: 50 }).default('pending'),
+  deliveryDate: timestamp('delivery_date'),
+  traceId: varchar('trace_id', { length: 64 }),
+  z3ProofId: varchar('z3_proof_id', { length: 64 }),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const noticeLanguages = pgTable(
+  'notice_languages',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 64 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    languageCode: varchar('language_code', { length: 10 }).notNull(),
+    languageName: varchar('language_name', { length: 50 }).notNull(),
+    isRequired: boolean('is_required').notNull().default(false),
+    displayOrder: integer('display_order').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_notice_language_tenant_code').on(
+      table.tenantId,
+      table.languageCode,
+    ),
+  ],
+);
+
+/**
+ * Renewal Reminders Sent — Task #754
+ * Deduplication table: one row per (case, milestone) prevents re-sending the same
+ * 30/14/7/3-day reminder if the sweep runs again before the client recertifies.
+ */
+export const renewalRemindersSent = pgTable(
+  'renewal_reminders_sent',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    caseId: integer('case_id').notNull(),
+    userId: varchar('user_id', { length: 64 }).notNull(),
+    milestone: integer('milestone').notNull(), // 30 | 14 | 7 | 3 days
+    channel: varchar('channel', { length: 20 }).notNull(), // 'sms' | 'email'
+    sentAt: timestamp('sent_at').notNull().defaultNow(),
+    twilioSid: varchar('twilio_sid', { length: 64 }),
+    tenantId: varchar('tenant_id', { length: 64 }),
+  },
+  (table) => [
+    uniqueIndex('uq_renewal_reminder_case_milestone').on(
+      table.caseId,
+      table.milestone,
+    ),
+    index('idx_renewal_reminders_case').on(table.caseId),
+    index('idx_renewal_reminders_user').on(table.userId),
+  ],
+);
+
+export type RenewalReminderSent = typeof renewalRemindersSent.$inferSelect;
+export type InsertRenewalReminderSent =
+  typeof renewalRemindersSent.$inferInsert;
+
+/**
+ * Public Notice Templates — jurisdiction-aware plain-language notice explainer content.
+ * Replaces the hardcoded Maryland-only array in publicDocuments.routes.ts.
+ * Filtered by jurisdiction_code (state-specific rows take precedence; 'US' is the fallback set).
+ * Covers 11 supported JAWN jurisdictions: US, MD, UT, IN, MI, PA, PHL, VA, CA, DC, NM.
+ */
+export const publicNoticeTemplates = pgTable(
+  'public_notice_templates',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }).notNull(),
+    noticeType: varchar('notice_type', { length: 50 }).notNull(),
+    noticeCode: varchar('notice_code', { length: 50 }),
+    plainLanguageTitle: text('plain_language_title').notNull(),
+    whatItMeans: text('what_it_means').notNull(),
+    whatToDoNext: text('what_to_do_next'),
+    importantDeadlines: jsonb('important_deadlines'),
+    appealRights: text('appeal_rights'),
+    appealHotline: varchar('appeal_hotline', { length: 30 }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_public_notice_templates_jurisdiction').on(
+      table.jurisdictionCode,
+    ),
+    index('idx_public_notice_templates_type').on(table.noticeType),
+    index('idx_public_notice_templates_active').on(table.isActive),
+    uniqueIndex('uq_public_notice_templates_jurisdiction_type').on(
+      table.jurisdictionCode,
+      table.noticeType,
+    ),
+  ],
+);
+
+export type PublicNoticeTemplate = typeof publicNoticeTemplates.$inferSelect;
+export type InsertPublicNoticeTemplate =
+  typeof publicNoticeTemplates.$inferInsert;
+
+export const policyChanges = pgTable('policy_changes', {
+  id: varchar('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  benefitProgramId: varchar('benefit_program_id').notNull(),
+  changeTitle: text('change_title').notNull(),
+  changeType: text('change_type').notNull(),
+  changeCategory: text('change_category').notNull(),
+  severity: text('severity').notNull().default('medium'),
+  summary: text('summary').notNull(),
+  technicalDescription: text('technical_description'),
+  impactAnalysis: text('impact_analysis'),
+  effectiveDate: timestamp('effective_date').notNull(),
+  affectedRuleTables: text('affected_rule_tables').array(),
+  ruleChangeIds: text('rule_change_ids').array(),
+  documentVersionId: varchar('document_version_id'),
+  changesDiff: jsonb('changes_diff'),
+  beforeSnapshot: jsonb('before_snapshot'),
+  afterSnapshot: jsonb('after_snapshot'),
+  status: text('status').notNull().default('pending'),
+  reviewedBy: varchar('reviewed_by'),
+  reviewedAt: timestamp('reviewed_at'),
+  publishedAt: timestamp('published_at'),
+  notificationsSent: boolean('notifications_sent').notNull().default(false),
+  createdBy: varchar('created_by'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});

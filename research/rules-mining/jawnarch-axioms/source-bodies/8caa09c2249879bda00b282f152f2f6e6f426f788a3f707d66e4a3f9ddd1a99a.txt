@@ -1,0 +1,99 @@
+import type { Request, Response, NextFunction, RequestHandler } from 'express';
+
+const BENEFIT_FIELDS_TO_ZERO = [
+  'monthlyBenefit',
+  'benefitCents',
+  'estimatedCredit',
+  'monthlyBenefitAmount',
+  'eitc',
+  'ctc',
+  'summerBenefit',
+  'maxAllotment',
+  'totalMonthlyBenefits',
+  'totalAnnualBenefits',
+  'annualBenefit',
+  'monthlyValue',
+  'annualValue',
+  'estimatedAnnualBenefit',
+  'caYctcCents',
+  'jurisdictionEitc',
+] as const;
+
+function zeroRecord(record: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...record };
+  for (const field of BENEFIT_FIELDS_TO_ZERO) {
+    if (field in out) out[field] = 0;
+  }
+  if (
+    'summary' in out &&
+    out['summary'] &&
+    typeof out['summary'] === 'object'
+  ) {
+    const summary = { ...(out['summary'] as Record<string, unknown>) };
+    for (const field of BENEFIT_FIELDS_TO_ZERO) {
+      if (field in summary) summary[field] = 0;
+    }
+    out['summary'] = summary;
+  }
+  if ('programs' in out && Array.isArray(out['programs'])) {
+    out['programs'] = (out['programs'] as unknown[]).map((p) =>
+      p && typeof p === 'object' ? zeroRecord(p as Record<string, unknown>) : p,
+    );
+  }
+  if ('results' in out && Array.isArray(out['results'])) {
+    out['results'] = (out['results'] as unknown[]).map((r) =>
+      r && typeof r === 'object' ? zeroRecord(r as Record<string, unknown>) : r,
+    );
+  }
+  return out;
+}
+
+function zeroBody(body: unknown): unknown {
+  if (!body || typeof body !== 'object') return body;
+  if (Array.isArray(body)) {
+    return body.map((item) =>
+      item && typeof item === 'object'
+        ? zeroRecord(item as Record<string, unknown>)
+        : item,
+    );
+  }
+  const data = body as Record<string, unknown>;
+  const zeroed = zeroRecord(data);
+  if (
+    'data' in zeroed &&
+    zeroed['data'] &&
+    typeof zeroed['data'] === 'object'
+  ) {
+    zeroed['data'] = Array.isArray(zeroed['data'])
+      ? (zeroed['data'] as unknown[]).map((item) =>
+          item && typeof item === 'object'
+            ? zeroRecord(item as Record<string, unknown>)
+            : item,
+        )
+      : zeroRecord(zeroed['data'] as Record<string, unknown>);
+  }
+  return zeroed;
+}
+
+export function internalAccountSanitizer(): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const isInternalAccount =
+      (req.user as { userType?: string } | undefined)?.userType === 'internal';
+    if (!isInternalAccount) {
+      next();
+      return;
+    }
+
+    const originalJson = res.json.bind(res);
+    res.json = function internalSanitizedJson(body: unknown): Response {
+      const sanitized = zeroBody(body);
+      const withStub =
+        sanitized && typeof sanitized === 'object' && !Array.isArray(sanitized)
+          ? { ...(sanitized as Record<string, unknown>), stubMode: true }
+          : sanitized;
+      return originalJson(withStub);
+    };
+
+    next();
+  };
+}

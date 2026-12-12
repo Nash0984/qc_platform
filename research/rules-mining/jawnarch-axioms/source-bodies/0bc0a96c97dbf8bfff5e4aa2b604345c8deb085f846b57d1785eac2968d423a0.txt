@@ -1,0 +1,67 @@
+{
+  "exercise": "isolated-database-restore",
+  "startedAt": "2026-08-15T16:19:23.475Z",
+  "sourceDatabase": "heliumdb",
+  "exerciseDatabase": "jawn_restore_exercise_1786810763475",
+  "sourceCounts": {
+    "cases": 7,
+    "case_state_transitions": 0,
+    "audit_logs": 40,
+    "audit_logs_archive": 13,
+    "eligibility_determinations": 0,
+    "households": 1
+  },
+  "lastLegallySignificantWrite": {
+    "last_audit": "2026-08-15T16:19:13.199Z",
+    "last_transition": null
+  },
+  "backupDurationMs": 772,
+  "rpo": {
+    "definition": "Maximum data loss = writes after backup start. For scheduled backups the bound is the backup interval; this exercise measures the on-demand window.",
+    "backupStartedAt": "2026-08-15T16:19:23.586Z",
+    "auditRowsWrittenDuringDump": 0,
+    "transitionRowsWrittenDuringDump": 0
+  },
+  "freshCluster": {
+    "dataDir": "/tmp/restore-exercise-1786810763475/fresh-cluster",
+    "superuser": "restore_exercise_admin"
+  },
+  "preRestoreRoleProvisioning": [
+    "restore_exercise_admin",
+    "jawn_iee_app",
+    "jawn_lifecycle_authority",
+    "jawn_lifecycle_invoker",
+    "jawn_service",
+    "jawn_test_unprivileged",
+    "postgres"
+  ],
+  "restoreDurationMs": 22685,
+  "verification": {
+    "restoredCounts": {
+      "cases": 7,
+      "case_state_transitions": 0,
+      "audit_logs": 40,
+      "audit_logs_archive": 13,
+      "eligibility_determinations": 0,
+      "households": 1
+    },
+    "rowCountsConsistent": true,
+    "immutabilityTriggersRestored": [
+      "trg_audit_logs_append_only",
+      "trg_case_status_authority",
+      "trg_case_transitions_append_only"
+    ],
+    "immutabilityTriggersOk": true,
+    "restoredDbRejectsAuditDelete": true,
+    "authorityBoundaryRestored": true,
+    "restoredDbRejectsRawStatusUpdate": true,
+    "replayInconsistentCases": 0
+  },
+  "rto": {
+    "definition": "Wall-clock time from restore decision to verified usable database (dump + create + restore + verification).",
+    "totalMs": 98389,
+    "totalHuman": "98.4s"
+  },
+  "result": "PASS",
+  "completedAt": "2026-08-15T16:21:01.975Z"
+}

@@ -1,0 +1,369 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFEarnedIncomeDisregardFlatCentsFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+  loadWicAdjunctPrograms,
+} from '../jurisdictionRulesEngines.shared';
+import { getTanfLimitsFromParams } from '../../tanfLimitLookup.service';
+
+export class MichiganRulesEngine {
+  /**
+   * NOTE: benefit guardrail cross-validation is performed at the HybridGateway level.
+   * All eligibility determinations routed through hybridGateway.verifyEligibility() are automatically
+   * cross-validated. Direct callers of this engine should route through the gateway for guardrail protection.
+   */
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    const snapData = await loadSNAPDataBundle(
+      'MI',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+      input.asOfDate,
+    );
+
+    breakdown.push(`Michigan Food Assistance Program (FAP) Eligibility`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(`Data source: ${snapData.dataSource}`);
+
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('MI');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+
+    breakdown.push(
+      `Gross income limit (200% FPL - BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (100% FPL): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 200% FPL`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome - standardDeduction - earnedIncomeDeduction;
+      const halfIncome = Math.floor(incomeAfterDeductions / 2);
+      const excessShelter = Math.max(0, input.shelterCosts - halfIncome);
+      const shelterCap =
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap;
+      shelterDeduction = Math.min(excessShelter, shelterCap);
+    }
+
+    const totalDeductions =
+      standardDeduction + earnedIncomeDeduction + shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+
+    breakdown.push(`Total deductions: $${(totalDeductions / 100).toFixed(2)}`);
+    breakdown.push(`Net income: $${(netIncome / 100).toFixed(2)}`);
+
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const maxAllotment = snapData.maxAllotment;
+      monthlyBenefit = Math.max(
+        0,
+        maxAllotment -
+          Math.floor(netIncome * snapData.netIncomeAllotmentRate),
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'MI',
+      stateProgramName: 'Michigan Food Assistance Program (FAP)',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Michigan FAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: 0,
+        shelter: shelterDeduction,
+        medical: 0,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'Mich Admin Code R 400.3101',
+          title: 'Michigan FAP',
+          description: 'Michigan uses BBCE with 200% FPL gross income limit',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  /**
+   * NOTE: benefit guardrail cross-validation is performed at the HybridGateway level.
+   * All eligibility determinations routed through hybridGateway.verifyEligibility() are automatically
+   * cross-validated. Direct callers of this engine should route through the gateway for guardrail protection.
+   */
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Michigan Family Independence Program (FIP) Eligibility`);
+
+    // Migrated from tanf_income_limits to program_parameters (Task #11800)
+    const miLimits = await getTanfLimitsFromParams('MI', input.householdSize);
+    if (!miLimits || miLimits.paymentStandard == null) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No active TANF income limit row found for jurisdictionCode=MI householdSize=${input.householdSize}. ` +
+          `Seed program_parameters (TANF). (Mich Admin Code R 400.1101) — manualReviewRequired`,
+      );
+    }
+    const maxBenefit = miLimits.paymentStandard;
+    if (miLimits.maxGrossIncome == null) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: tanf_income_limits row for jurisdictionCode=MI householdSize=${input.householdSize} ` +
+          `has null maxGrossIncome. Seed the column. (Mich Admin Code R 400.1101) — manualReviewRequired`,
+      );
+    }
+    const incomeLimit = miLimits.maxGrossIncome;
+
+    breakdown.push(
+      `Maximum benefit: $${(maxBenefit / 100).toFixed(2)} (DB: tanf_income_limits jurisdictionCode=MI)`,
+    );
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}`);
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`TANF requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible: boolean = incomePassed && hasChildren;
+
+    let monthlyBenefit = 0;
+    // Earned income disregard: gross% of earned + flat amount (DB-driven, ADR-010; Mich Admin Code R 400.1101)
+    const miEidGrossPct =
+      await loadTANFEarnedIncomeDisregardGrossPctFromDB('MI');
+    const miEidFlatCents =
+      await loadTANFEarnedIncomeDisregardFlatCentsFromDB('MI');
+    if (isEligible) {
+      const countableIncome = Math.max(
+        0,
+        input.grossMonthlyIncome -
+          Math.floor(input.earnedIncome * (miEidGrossPct / 100)) -
+          miEidFlatCents,
+      );
+      monthlyBenefit = Math.max(0, maxBenefit - countableIncome);
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'MI',
+      stateProgramName: 'Michigan Family Independence Program (FIP)',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Michigan FIP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'Mich Admin Code R 400.1101',
+          title: 'Michigan FIP',
+          description: '60-month lifetime limit',
+        },
+      ],
+    };
+  }
+
+  /**
+   * NOTE: benefit guardrail cross-validation is performed at the HybridGateway level.
+   * All eligibility determinations routed through hybridGateway.verifyEligibility() are automatically
+   * cross-validated. Direct callers of this engine should route through the gateway for guardrail protection.
+   */
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Michigan Medicaid (Healthy Michigan Plan) Eligibility`);
+
+    let incomeLimit: number;
+    let category: string;
+
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('MI'),
+        )) * 100;
+      category = 'Pregnant Women';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('MI'),
+        )) * 100;
+      category = 'Children (MIChild)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('MI'),
+        )) * 100;
+      category = 'Healthy Michigan Plan';
+    }
+
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}/month`);
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`MAGI income: $${(magiIncome / 100).toFixed(2)}`);
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const isEligible = incomePassed;
+
+    return {
+      isEligible,
+      program: 'MEDICAID',
+      jurisdictionCode: 'MI',
+      stateProgramName: 'Healthy Michigan Plan',
+      reason: isEligible ? `Eligible for ${category}` : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'Mich Admin Code R 400.1301',
+          title: 'Michigan Medicaid',
+          description: 'Healthy Michigan Plan expansion',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // MI WIC — FULL determination: income test (≤185% FPL per 7 CFR 246.7(d)(1)) +
+    // adjunct eligibility via loadWicAdjunctPrograms('MI') — federal baseline only (SNAP/TANF/Medicaid).
+    // MIChild (Title XXI / separate CHIP, up to 212% FPL) is NOT a standalone WIC adjunct qualifier
+    // per Michigan WIC Income Eligibility Guidelines 2025-2026 (michigan.gov/mdhhs) and USDA FNS
+    // WIC Policy Memorandum #99-06; standard Medicaid already qualifies via medicaidEnrolled.
+    // Categorical requirement (7 CFR 246.7(b)) + food package assignment (7 CFR 246.10) +
+    // monthly benefit estimate. Z3 axiom: fr_fed_wic_income_185.
+    // FULL determination — Defect #157 CLOSED for WIC (Task #5704, May 2026).
+    const wicAdjunctPrograms = await loadWicAdjunctPrograms('MI');
+    return calculateWICEligibility({
+      ...input,
+      jurisdictionCode: 'MI',
+      wicAdjunctPrograms,
+    });
+  }
+
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'MI' });
+  }
+
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'MI' });
+  }
+
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'MI' });
+  }
+
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateLIHEAPEligibility({ ...input, jurisdictionCode: 'MI' });
+  }
+}
+
+export const michiganRulesEngine = new MichiganRulesEngine();

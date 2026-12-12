@@ -1,0 +1,412 @@
+import { db } from '../../api/db';
+import type { ProgramCode } from '../../shared/schema/programs';
+import { eq, and, desc } from 'drizzle-orm';
+import {
+  cases,
+  eligibilityDeterminations,
+} from '../determinations/schema/eligibility.schema';
+import {
+  fairHearingRequests,
+  adverseActionNotices,
+} from '../determinations/schema/fairHearing.schema';
+import { hearingProgramConfig } from '../determinations/schema/hearingRoleConfig.schema';
+import { fairHearingService } from '../../communications/notices/fairHearing.service';
+import {
+  requestTransition,
+  CaseStatus,
+} from '../determinations/models/CaseLifecycleModel';
+import {
+  caseLifecycleService,
+  findEventForTransition,
+} from '../determinations/caseLifecycle.service';
+import { logger } from '../../api/shared/logger.service';
+import {
+  FEDERAL_APPEAL_WINDOW_DAYS,
+  FEDERAL_AID_PAID_PENDING_DAYS,
+  computeUtcDayDiff,
+} from './fairHearingBase.service';
+
+// ── Program-to-statutory-citation map ────────────────────────────────────────
+// Each federal program has its own CFR fair-hearing citation. SNAP is 7 CFR § 273.15;
+// Medicaid is 42 CFR § 431.244; TANF is 45 CFR § 205.10. Unknown programs fall back
+// to the SNAP citation because SNAP is the most common federal program processed here.
+const PROGRAM_STATUTORY_CITATIONS: Record<string, string> = {
+  snap: '7 CFR § 273.15',
+  medicaid: '42 CFR § 431.244',
+  tanf: '45 CFR § 205.10',
+  liheap: '42 U.S.C. § 8625',
+  ohep: '42 U.S.C. § 8625',
+  wic: '7 CFR § 246.9',
+  ssi: '20 CFR § 416.1400',
+};
+
+/**
+ * Look up the hearing program config row for this (tenant, jurisdiction, program) triple.
+ *
+ * Returns the config row if found, or null if no row exists (caller should fall back
+ * to federal statutory defaults).
+ *
+ * The `jurisdictionCode` lookup key is derived from the `tenantId` when not explicitly
+ * provided: for single-jurisdiction tenants (e.g. 'phl' → 'PHL') the tenant ID uppercased
+ * is the jurisdiction code. Multi-jurisdiction tenants should always pass an explicit
+ * `jurisdictionCode` in the `AppealRequest`.
+ */
+async function lookupHearingConfig(
+  tenantId: string,
+  jurisdictionCode: string,
+  programCode: string,
+): Promise<typeof hearingProgramConfig.$inferSelect | null> {
+  const [row] = await db
+    .select()
+    .from(hearingProgramConfig)
+    .where(
+      and(
+        eq(hearingProgramConfig.tenantId, tenantId),
+        eq(hearingProgramConfig.jurisdictionCode, jurisdictionCode),
+        eq(
+          hearingProgramConfig.programCode,
+          programCode.toLowerCase() as ProgramCode,
+        ),
+        eq(hearingProgramConfig.isActive, true),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+// Statutory authority: 7 CFR § 273.15
+
+export class NoticeNotFoundError extends Error {
+  readonly code = 'NOTICE_NOT_FOUND';
+  constructor(noticeId: string, caseId: number) {
+    super(
+      `Adverse action notice '${noticeId}' not found for case ${caseId}. ` +
+        `Per 7 CFR § 273.15, appeals must reference a valid issued notice.`,
+    );
+    this.name = 'NoticeNotFoundError';
+  }
+}
+
+export class DuplicateAppealError extends Error {
+  readonly code = 'DUPLICATE_APPEAL';
+  constructor(noticeId: string) {
+    super(`A hearing request for notice '${noticeId}' is already on file.`);
+    this.name = 'DuplicateAppealError';
+  }
+}
+
+export class AppealWindowExpiredError extends Error {
+  readonly code = 'APPEAL_WINDOW_EXPIRED';
+  constructor(noticeId: string, daysSinceNotice: number) {
+    super(
+      `Appeal for notice '${noticeId}' is time-barred: ${daysSinceNotice} days have elapsed ` +
+        `since notice issuance, exceeding the 90-day window under 7 CFR § 273.15(i). ` +
+        `No further appeal may be accepted for this notice.`,
+    );
+    this.name = 'AppealWindowExpiredError';
+  }
+}
+
+export interface AppealRequest {
+  caseId: number;
+  noticeId: string;
+  /** Submission timestamp. Must be set server-side — never sourced from client input. */
+  submittedAt: Date;
+  requestedBy: string;
+  programCode: ProgramCode;
+  /**
+   * The tenant context for this appeal. Required for hearing_program_config lookup so
+   * the correct jurisdiction-specific statutory window is applied.
+   */
+  tenantId: string;
+  /**
+   * Jurisdiction code for the hearing config lookup (e.g. 'PHL', 'MD', 'PA').
+   * Defaults to `tenantId.toUpperCase()` when omitted, which is correct for
+   * single-jurisdiction tenants. Multi-jurisdiction tenants must pass this explicitly.
+   */
+  jurisdictionCode?: string;
+}
+
+export interface AidPaidPendingResult {
+  docketId: string | null;
+  isWithinWindow: boolean;
+  priorBenefitAmountCents: number;
+  hearingRequestId: number;
+  statutoryCitation: string;
+  daysSinceNotice: number;
+}
+
+/**
+ * computeUtcDayDiff — UTC-normalized day difference.
+ *
+ * Re-exported from fairHearingBase.service.ts for backward compatibility.
+ * The single canonical implementation lives in fairHearingBase.service.ts.
+ * All callers should import from that module; this re-export exists only so
+ * that existing imports from aidPaidPending.service.ts continue to compile.
+ */
+export { computeUtcDayDiff };
+
+/**
+ * Resolves the prior benefit amount in integer cents.
+ *
+ * Source priority:
+ *   1. eligibilityDeterminations.rulesEngineResult JSONB (latest row by createdAt)
+ *      Keys checked: approvedMonthlyBenefit, monthlyBenefitAmount, benefitAmount
+ *   2. cases.benefitAmount (decimal, columnar fallback)
+ *
+ * Note: eligibilityDeterminations has no dedicated benefitAmount column in the current
+ * schema (verified: server/domain/caseManagement/schema/eligibility.schema.ts).
+ */
+async function resolvePriorBenefitCents(caseId: number): Promise<number> {
+  const [latestDetermination] = await db
+    .select({ rulesEngineResult: eligibilityDeterminations.rulesEngineResult })
+    .from(eligibilityDeterminations)
+    .where(eq(eligibilityDeterminations.caseId, caseId))
+    .orderBy(desc(eligibilityDeterminations.createdAt))
+    .limit(1);
+
+  if (latestDetermination?.rulesEngineResult) {
+    const result = latestDetermination.rulesEngineResult as Record<
+      string,
+      unknown
+    >;
+    const jsonBenefit =
+      result['approvedMonthlyBenefit'] ??
+      result['monthlyBenefitAmount'] ??
+      result['benefitAmount'];
+    if (typeof jsonBenefit === 'number' && jsonBenefit >= 0) {
+      return Math.round(jsonBenefit * 100);
+    }
+  }
+
+  const [caseRow] = await db
+    .select({ benefitAmount: cases.benefitAmount })
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1);
+
+  return Math.round(Number(caseRow?.benefitAmount ?? 0) * 100);
+}
+
+/**
+ * applyFsmCaseTransition — Single FSM-mediated case status change utility.
+ * ALL case status writes in this service MUST go through this function.
+ * Calls requestTransition() for validation before the db.update() write.
+ * Throws InvalidCaseTransitionError if the transition is invalid (from → to).
+ */
+async function applyFsmCaseTransition(
+  fromStatus: CaseStatus,
+  toState: CaseStatus,
+  caseId: number,
+  ctx: { actorId: string; actorRole: string; reason?: string },
+): Promise<void> {
+  // Validate the transition via the legacy FSM guard (throws InvalidCaseTransitionError
+  // on invalid pairs — 7 CFR § 273.15 Aid Paid Pending statutory guardrail).
+  requestTransition(fromStatus, toState, { ...ctx, caseId });
+  // Route the status write through the CaseLifecycleModel-backed lifecycle service
+  // so it validates
+  // the machine event, bumps lifecycle_version, and emits an audit log entry.
+  const machineEvent = findEventForTransition(fromStatus, toState);
+  if (!machineEvent) {
+    throw new Error(
+      `[AidPaidPending] No governed lifecycle event maps ${fromStatus} → ${toState}. ` +
+        `Add and approve the missing transition in CaseLifecycleModel.ts before using this pair.`,
+    );
+  }
+  const [tenantRow] = await db
+    .select({ tenantId: cases.tenantId })
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1);
+  await caseLifecycleService.transition(
+    caseId,
+    { type: machineEvent },
+    {
+      ...ctx,
+      tenantId: tenantRow?.tenantId ?? null,
+    },
+  );
+}
+
+/**
+ * Core statutory window evaluation and appeal record creation.
+ *
+ * 1. Looks up hearing_program_config by (tenantId, jurisdictionCode, programCode) to determine
+ *    the applicable appeal window. Falls back to FEDERAL_APPEAL_WINDOW_DAYS (90) when no row
+ *    is found, ensuring federal programs without a jurisdiction override get the correct window.
+ * 2. Looks up adverse_action_notices by (noticeId, caseId) — throws NoticeNotFoundError if missing.
+ *    adverse_action_notices is populated by generateAdverseActionNotice() at notice generation time.
+ * 3. Throws DuplicateAppealError if a request for this noticeId already exists.
+ * 4. Window check: isWithinWindow = (daysSinceNotice <= 10) — 7 CFR § 273.15 Aid Paid Pending.
+ *    daysSinceNotice = computeUtcDayDiff(persistedNotice.issuedAt, submittedAt).
+ *    issuedAt is the canonical anchor set server-side at notice generation time.
+ *    submittedAt is always new Date() from the route handler — never client-supplied.
+ *    appealDeadline (jurisdiction-specific window) is logged for audit; does NOT gate Aid Paid Pending.
+ * 5. FSM pre-validation: requestTransition(currentStatus, "hearing_requested", ctx) is ALWAYS
+ *    called before any case status write — both in-window and out-of-window paths.
+ *    Throws InvalidCaseTransitionError (→ HTTP 409) if the transition is not reachable.
+ * 6. In-window: requestTransition() pre-validates, then openHearingDocket() writes the DB + freeze.
+ *    No bare db.update(cases) is permitted on any path.
+ * 7. Outside-window: applyFsmCaseTransition() wraps requestTransition() + db.update atomically.
+ * 8. Inserts fair_hearing_requests row with the program-specific statutory citation.
+ */
+export async function evaluateAidPaidPending(
+  req: AppealRequest,
+): Promise<AidPaidPendingResult> {
+  const jurisdictionCode = req.jurisdictionCode ?? req.tenantId.toUpperCase();
+
+  // Look up jurisdiction × program config. A config row overrides the federal window for this
+  // jurisdiction (e.g. PHL city programs use 30 days per Home Rule Charter § 8-407). Federal
+  // programs without a seeded row fall back to FEDERAL_APPEAL_WINDOW_DAYS (90 days).
+  const hearingConfig = await lookupHearingConfig(
+    req.tenantId,
+    jurisdictionCode,
+    req.programCode,
+  );
+  const appealWindowDays =
+    hearingConfig?.statutoryWindowDays ?? FEDERAL_APPEAL_WINDOW_DAYS;
+
+  // Derive the program-specific statutory citation for the audit record.
+  const STATUTORY_CITATION =
+    PROGRAM_STATUTORY_CITATIONS[req.programCode.toLowerCase()] ??
+    '7 CFR § 273.15';
+
+  logger.debug('[AidPaidPending] Resolved hearing config', {
+    tenantId: req.tenantId,
+    jurisdictionCode,
+    programCode: req.programCode,
+    appealWindowDays,
+    configRowFound: hearingConfig !== null,
+    statutoryCitation: STATUTORY_CITATION,
+  });
+
+  const [persistedNotice] = await db
+    .select()
+    .from(adverseActionNotices)
+    .where(
+      and(
+        eq(adverseActionNotices.id, req.noticeId),
+        eq(adverseActionNotices.caseId, req.caseId),
+      ),
+    )
+    .limit(1);
+
+  if (!persistedNotice) {
+    throw new NoticeNotFoundError(req.noticeId, req.caseId);
+  }
+
+  const [existingRequest] = await db
+    .select({ id: fairHearingRequests.id })
+    .from(fairHearingRequests)
+    .where(
+      and(
+        eq(fairHearingRequests.noticeId, req.noticeId),
+        eq(fairHearingRequests.caseId, req.caseId),
+      ),
+    )
+    .limit(1);
+
+  if (existingRequest) {
+    throw new DuplicateAppealError(req.noticeId);
+  }
+
+  // Appeal window: jurisdiction × program specific, resolved from hearing_program_config.
+  // Falls back to FEDERAL_APPEAL_WINDOW_DAYS (90) when no config row exists for this triple.
+  // issuedAt is the canonical anchor set server-side at notice generation time.
+  // req.submittedAt is always new Date() from the route handler — never client-supplied.
+  // FEDERAL_AID_PAID_PENDING_DAYS and FEDERAL_APPEAL_WINDOW_DAYS are canonical in
+  // fairHearingBase.service.ts — edit that file to change the federal statutory defaults.
+  const daysSinceNotice = computeUtcDayDiff(
+    persistedNotice.issuedAt,
+    req.submittedAt,
+  );
+
+  // Time-bar gate: appeals filed beyond the jurisdiction-specific window are rejected.
+  // This gate must be enforced BEFORE any FSM transition or DB write.
+  if (daysSinceNotice > appealWindowDays) {
+    throw new AppealWindowExpiredError(req.noticeId, daysSinceNotice);
+  }
+
+  const isWithinWindow = daysSinceNotice <= FEDERAL_AID_PAID_PENDING_DAYS;
+
+  const [caseRow] = await db
+    .select({ status: cases.status })
+    .from(cases)
+    .where(eq(cases.id, req.caseId))
+    .limit(1);
+
+  if (!caseRow) throw new Error(`Case ${req.caseId} not found.`);
+
+  const transitionCtx = {
+    actorId: req.requestedBy,
+    actorRole: 'citizen',
+    reason: `Fair hearing appeal — ${STATUTORY_CITATION}`,
+  };
+
+  const priorBenefitAmountCents = await resolvePriorBenefitCents(req.caseId);
+
+  let docketId: string | null = null;
+
+  if (isWithinWindow) {
+    // Mandatory FSM pre-validation: requestTransition() must be called before any case status write.
+    // Throws InvalidCaseTransitionError (409) if hearing_requested is not reachable from current state.
+    // openHearingDocket() then performs the actual DB write with benefit freeze.
+    requestTransition(caseRow.status as CaseStatus, 'hearing_requested', {
+      ...transitionCtx,
+      caseId: req.caseId,
+    });
+    const freeze = await fairHearingService.openHearingDocket(
+      req.caseId,
+      req.requestedBy,
+    );
+    docketId = freeze.docketId;
+  } else {
+    // Out-of-window: applyFsmCaseTransition() wraps requestTransition() + db.update atomically.
+    await applyFsmCaseTransition(
+      caseRow.status as CaseStatus,
+      'hearing_requested',
+      req.caseId,
+      transitionCtx,
+    );
+  }
+
+  logger.info('[AidPaidPending] Appeal evaluated', {
+    caseId: req.caseId,
+    isWithinWindow,
+    daysSinceNotice,
+    appealWindowDays,
+    jurisdictionCode,
+    programCode: req.programCode,
+    configRowFound: hearingConfig !== null,
+    appealDeadline: persistedNotice.appealDeadline.toISOString(),
+    submittedAt: req.submittedAt.toISOString(),
+    priorBenefitAmountCents,
+    docketId,
+  });
+
+  const [inserted] = await db
+    .insert(fairHearingRequests)
+    .values({
+      caseId: req.caseId,
+      noticeId: req.noticeId,
+      docketId: docketId ?? undefined,
+      status: 'PENDING',
+      priorBenefitAmountCents,
+      isWithinWindow,
+      appealDeadline: persistedNotice.appealDeadline,
+      requestDate: req.submittedAt,
+      requestedBy: req.requestedBy,
+      programCode: req.programCode,
+      statutoryCitation: STATUTORY_CITATION,
+    })
+    .returning({ id: fairHearingRequests.id });
+
+  return {
+    docketId,
+    isWithinWindow,
+    priorBenefitAmountCents,
+    hearingRequestId: inserted.id,
+    statutoryCitation: STATUTORY_CITATION,
+    daysSinceNotice,
+  };
+}

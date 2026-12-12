@@ -1,0 +1,58 @@
+Official text of selected sections of 89 Ill. Adm. Code 121 (Supplemental Nutrition Assistance Program), Title 89 Social Services, Chapter IV Department of Human Services, Subchapter b Assistance Programs.
+Published by the Illinois General Assembly, Joint Committee on Administrative Rules: https://www.ilga.gov/commission/jcar/admincode/089/
+Retrieved 2026-10-12 through TinyFish fetch (the shell could not verify the ilga.gov certificate chain). Sections: 121.60, 121.61, 121.63, 121.64. The gross income standards table in 121.61(b) did not render in the fetch and is not included. Sections 121.57, 121.76, 121.120 and 121.125 returned not found at the same address pattern.
+
+=== Section 121.60 Net Monthly Income Eligibility Standards ===
+Source: https://www.ilga.gov/commission/jcar/admincode/089/089001210D00600R.html
+a) Households that are not categorically eligible whose net monthly income does not exceed the maximum monthly income standards shall be assigned SNAP benefits based on the net monthly SNAP income.
+b) The maximum net monthly income standards are:
+Household Size | Amount
+1 | $ 1,305
+2 | 1,763
+3 | 2,221
+4 | 2,680
+5 | 3,138
+6 | 3,596
+7 | 4,055
+8 | 4,513
+Each additional member | 459
+Derived from Office of Management and Budget non-farm income poverty guidelines.
+(Source: Amended at 50 Ill. Reg. 4155, effective February 24, 2026)
+
+=== Section 121.61 Gross Monthly Income Eligibility Standards (subsection a) ===
+Source: https://www.ilga.gov/commission/jcar/admincode/089/089001210D00610R.html
+a) Gross Monthly Income Eligibility Standards
+1) The gross income standards of eligibility shall be 130 percent of the nonfarm income poverty guidelines prescribed by the Office of Management and Budget (see 7 CFR 273.9(a)(1)) for all households except categorical households as defined in Section 121.76. Households that do not contain an elderly, blind or disabled person shall be considered categorically eligible if the household's gross income is at or below 165% of the nonfarm income poverty guidelines. Elderly, blind or disabled households shall be considered categorically eligible if the household's gross income is at or below 200% of the nonfarm income poverty guidelines. Households containing a member who is elderly, blind or disabled that are not categorically eligible will be exempt from this gross income check (see also 7 CFR 273.9(c)), but must meet the net income standards in Section 121.60.
+(Source: Amended at 50 Ill. Reg. 4155, effective February 24, 2026)
+
+=== Section 121.63 Deductions from Monthly Income ===
+Source: https://www.ilga.gov/commission/jcar/admincode/089/089001210D00630R.html
+b) Earned Income Deduction. Eighty percent of total gross earned income is considered. See Sections 121.40 through 121.54 for a description of earned income.
+c) Standard Deduction. The standard deduction for a household size of one through three persons is $205. The standard deduction for a household size of four persons is $219. The standard deduction for a household size of five persons is $257. For households of six or more persons, the standard deduction is $295. Due to the Standard Medical Deduction Demonstration Project, the standard deduction will be adjusted as explained in subsection (i).
+e) Shelter Costs Deduction
+1) The shelter deduction is the amount of shelter costs that exceeds 50% of the household's total income after the allowable deductions in subsections (b), (c), and (d) have been made. The shelter deduction shall not exceed $744.
+2) If the household contains a member who is elderly or disabled, as defined at 7 CFR 271.2 (2013) and Section 121.61, there is no limit on the amount of the excess shelter deduction.
+f) Homeless Shelter Deduction
+The standard homeless shelter deduction is $199 a month for households in which all members are homeless individuals but are not receiving free shelter throughout the month. A homeless household with qualifying shelter expenses may choose to use the standard homeless shelter deduction (in lieu of the shelter deduction as described in subsection (e)), as a deduction from net income in determining SNAP eligibility and allotments. A homeless household receiving the standard homeless shelter deduction may not have its shelter expenses considered as part of the shelter deduction or the standard utility allowances. A homeless household may choose to claim actual costs under the shelter deduction instead of claiming the standard homeless shelter deduction if actual costs are higher and verified.
+g) Utility Costs
+1) Utility costs include: A) the cost of heating and cooking fuel, air conditioning, electricity, water, sewerage, garbage and trash collection; B) basic service fee for one telephone (including tax on the basic fee) of $67; and C) fees charged by the utility provider for initial installation.
+3) A standard must be used if the household is billed for utilities. Federal regulations require an annual review of the State's utility standards and approval of the utility standard amounts by Food and Nutrition Service (FNS). See subsection (e)(4) for households that claim utility expenses for an unoccupied home. Households that are billed for heating or air conditioning, or both, or heating, air conditioning and electricity, must use the air conditioning/heating standard allowance of $546. Those households that are not billed for air conditioning or heating but are billed for at least two other utilities must use the limited utility standard allowance of $457. Those households that are not billed for air conditioning or heating but are billed for a single utility, other than telephone, must use the single utility standard allowance of $78. If only a separately-billed telephone expense is claimed, the basic telephone standard allowance of $67 per month will be allowed. Households living in rental housing who are billed on a regular basis by a landlord for costs for utilities must use the appropriate standard.
+h) Excess Medical Deduction. A deduction for excess medical expenses shall be allowed for households which contain an elderly or disabled member as defined at 7 CFR 271.2 (2013) and Section 121.61. When a qualifying household member incurs medical expenses that are over $35 per month, the household will be given a standard medical deduction if the expenses will not be reimbursed by insurance or a third party. The standard medical deduction is a result of a demonstration project authorized by USDA FNS. The standard medical deduction is $450 a month for residents of Group Homes and $150 a month for all other eligible households. Households whose medical expenses exceed $485 and $185 a month, respectively, may opt to claim actual documented medical expenses in lieu of the standard medical deduction and the amount over $35 will be allowed as a deduction. To ensure federal costs do not increase, the standard deduction in subsection (c) will be reduced by $4 per month for all SNAP households.
+(Source: Amended at 50 Ill. Reg. 4155, effective February 24, 2026)
+
+=== Section 121.64 Supplemental Nutrition Assistance Program (SNAP) Benefit Amount ===
+Source: https://www.ilga.gov/commission/jcar/admincode/089/089001210D00640R.html
+a) The monthly Supplemental Nutrition Assistance Program (SNAP) benefit amount is determined by subtracting 30% of the adjusted net monthly income from the maximum monthly SNAP benefit amount.
+b) Maximum Monthly SNAP Benefit Amount:
+Household Size | Amount
+1 | $298
+2 | $546
+3 | $785
+4 | $994
+5 | $1,183
+6 | $1,421
+7 | $1,571
+8 | $1,789
+Each additional member | $218
+c) All one and two-person households will receive a minimum monthly food stamp benefit amount of $24.
+(Source: Amended at 50 Ill. Reg. 4155, effective February 24, 2026)

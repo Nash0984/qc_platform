@@ -1,0 +1,575 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Phone / IVR Routes — Twilio State Machine Handlers
+ *
+ * #201 (FCC 47 CFR Part 64.604): TTY/TRS — "dial 7-1-1" announced in Step 1 greeting
+ * #202 (42 CFR 435.905): Language selection is Step 1 (first interactive gather)
+ * #203 (TCPA — 15 two-party consent states): Recording consent is Step 2
+ *
+ * IVR State Machine:
+ *   INBOUND → generateIVRTwiML (Step 1: greeting + lang select)
+ *             → /language-select (Step 2: recording consent)
+ *               → /recording-consent (Step 3: program menu)
+ *                 → /ivr-input (existing: handle selection)
+ */
+
+import { Router, Request, Response } from 'express';
+import { createRequire } from 'module';
+import { logger } from '../shared/logger.service';
+import { asRecord } from '../utils/typeUtils';
+import { getIvrMenuForTenant } from '../infrastructure/publicContent.service';
+import { TwilioVoiceAdapter } from '../../communications/channels/twilioVoiceAdapter.service';
+import { setPhoneSystemBroadcastFn } from '../../communications/channels/phoneSystemAdapter.service';
+import { getWebSocketService } from '../../communications/notifications/websocket.service';
+import {
+  getAppBaseUrl,
+  getApplicantLinkBaseUrl,
+} from '../utils/appUrl';
+import { validateTwilioSignature } from '../middleware/twilioWebhook';
+import { databaseDrivenLimitsService } from '../../programs/medicaid/databaseDrivenLimits.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { getProgramParameterPercent } from '../../engine/policy/programParameter.service';
+import { explicitTenantScopeId } from '../middleware/explicitTenantScope';
+import {
+  getFederalPovertyGuidelineScope,
+  getFederalPovertyLevel,
+  getFederalSnapPolicyScope,
+  getFederalSnapMaximumAllotment,
+  getFederalSnapScalarAmount,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+
+// Wire the phone-system broadcast function from the infrastructure (communications) layer.
+// Runs once at module load — safe because getWebSocketService() returns null until the WS
+// server is initialised, and _broadcastFn is null-safe inside phoneSystemAdapter.service.ts.
+setPhoneSystemBroadcastFn((payload) => {
+  const ws = getWebSocketService();
+  if (ws) ws.broadcast(payload as Parameters<typeof ws.broadcast>[0]);
+});
+
+const _require = createRequire(import.meta.url);
+
+function getTwilioLib() {
+  return _require('twilio');
+}
+
+// --- Lightweight TwiML helpers (used when the twilio SDK is not installed) ---
+// Avoids a hard runtime dependency for simple XML generation.
+
+function escapeXml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function buildSmsResponse(text: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${escapeXml(text)}</Message></Response>`;
+}
+
+function buildVoiceSayHangup(
+  text: string,
+  voice = 'Polly.Joanna',
+  lang = 'en-US',
+): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="${voice}" language="${lang}">${escapeXml(text)}</Say><Hangup/></Response>`;
+}
+
+export const phoneRouter = Router();
+
+function buildAdapter(tenantId: string): TwilioVoiceAdapter {
+  return new TwilioVoiceAdapter({}, tenantId);
+}
+
+function tenantIdFromReq(req: Request, res: Response): string | undefined {
+  const sessionTenantId = asRecord(req.session).tenantId as string | undefined;
+  const tenantId = explicitTenantScopeId(sessionTenantId);
+  if (!tenantId) {
+    res
+      .type('text/xml')
+      .send(generateErrorTwiML('Tenant context is required for this call.'));
+    return undefined;
+  }
+  return tenantId;
+}
+
+function generateErrorTwiML(message: string): string {
+  return buildVoiceSayHangup(message);
+}
+
+/**
+ * Step 1 entry point — redirects inbound calls into the IVR state machine.
+ * POST /api/phone/twilio/ivr-menu
+ * Twilio calls this when a call arrives.
+ */
+/** @apiDoc {"title":"Create Ivr Menu","auth":"none","description":"Creates a new ivr menu record. No authentication required."} */
+phoneRouter.post(
+  '/ivr-menu',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const menuId = req.query.menuId as string;
+      const retry = parseInt((req.query.retry as string) || '0', 10);
+      const tenantId = tenantIdFromReq(req, res);
+      if (!tenantId) return;
+
+      if (!menuId) {
+        res.type('text/xml').send(generateErrorTwiML('Menu ID is required.'));
+        return;
+      }
+
+      const adapter = buildAdapter(tenantId);
+      const twiml = await adapter.generateIVRTwiML(menuId, retry);
+      auditLogService
+        .log({
+          userId: 'system',
+          action: 'PHONE_IVR_MENU_SERVED',
+          resource: 'phone_ivr_session',
+          details: { menuId, tenantId },
+        })
+        .catch((err) => {
+          logger.warn('[phone] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.type('text/xml').send(twiml);
+    } catch (err) {
+      logger.error('IVR menu error', {
+        error: err instanceof Error ? err.message : err,
+      });
+      res
+        .type('text/xml')
+        .send(generateErrorTwiML('An error occurred. Please call back later.'));
+    }
+  }),
+);
+
+/**
+ * Step 2 — Language selection handler.
+ * #202 (42 CFR 435.905): Receives the caller's language choice (1=en-US, 2=es-US)
+ * and returns recording-consent TwiML in the selected language.
+ * POST /api/phone/twilio/language-select
+ */
+/** @apiDoc {"title":"Create Language Select","auth":"none","description":"Creates a new language select record. No authentication required."} */
+phoneRouter.post(
+  '/language-select',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const menuId = req.query.menuId as string;
+      const retry = parseInt((req.query.retry as string) || '0', 10);
+      const tenantId = tenantIdFromReq(req, res);
+      if (!tenantId) return;
+      const digit = (req.body?.Digits as string) || '';
+
+      const langMap: Record<string, string> = { '1': 'en-US', '2': 'es-US' };
+      const lang = langMap[digit] || 'en-US';
+
+      const VoiceResponse = getTwilioLib().twiml.VoiceResponse;
+      const response = new VoiceResponse();
+
+      const voiceName = lang.startsWith('es') ? 'Polly.Lupe' : 'Polly.Joanna';
+      const baseUrl = getAppBaseUrl();
+
+      if (!langMap[digit] && digit) {
+        response.say(
+          { voice: 'Polly.Joanna', language: 'en-US' },
+          'Invalid selection. For English, press 1. Para español, presione 2.',
+        );
+        response.redirect(
+          `${baseUrl}/api/phone/twilio/language-select?menuId=${menuId}&retry=${retry}`,
+        );
+        res.type('text/xml').send(response.toString());
+        return;
+      }
+
+      logger.info('IVR language selected', { menuId, lang, tenantId });
+
+      const menu = menuId ? await getIvrMenuForTenant(tenantId) : null;
+
+      const maxRetries = menu?.maxRetries || 3;
+
+      const recordingConsentGather = response.gather({
+        numDigits: 1,
+        timeout: 7,
+        action: `${baseUrl}/api/phone/twilio/recording-consent?menuId=${menuId}&lang=${lang}&retry=0`,
+        method: 'POST',
+      });
+
+      if (lang.startsWith('es')) {
+        recordingConsentGather.say(
+          { voice: voiceName, language: lang },
+          'Esta llamada puede ser grabada para control de calidad y capacitación. ' +
+            'Presione 1 para continuar con grabación, o presione 2 para continuar sin grabación.',
+        );
+      } else {
+        recordingConsentGather.say(
+          { voice: voiceName, language: lang },
+          'This call may be recorded for quality assurance and training purposes. ' +
+            'Press 1 to continue with recording, or press 2 to continue without recording.',
+        );
+      }
+
+      if (retry < maxRetries) {
+        response.redirect(
+          `${baseUrl}/api/phone/twilio/language-select?menuId=${menuId}&retry=${retry + 1}`,
+        );
+      } else {
+        const noInputText = lang.startsWith('es')
+          ? 'No recibimos su selección. Por favor llame de nuevo.'
+          : 'We did not receive your selection. Please call back later.';
+        response.say({ voice: voiceName, language: lang }, noInputText);
+        response.hangup();
+      }
+
+      res.type('text/xml').send(response.toString());
+    } catch (err) {
+      logger.error('Language select error', {
+        error: err instanceof Error ? err.message : err,
+      });
+      res
+        .type('text/xml')
+        .send(generateErrorTwiML('An error occurred. Please call back later.'));
+    }
+  }),
+);
+
+/**
+ * Step 3 — Recording consent handler.
+ * #203 (TCPA): Receives caller consent (1=consent, 2=no-consent).
+ * If digit=2, sets consentDeclined=true — NO <Record> verb may be used for this call.
+ * Returns the program-menu TwiML (Step 4 — handled by ivr-input).
+ * POST /api/phone/twilio/recording-consent
+ */
+/** @apiDoc {"title":"Create Recording Consent","auth":"none","description":"Creates a new recording consent record. No authentication required."} */
+phoneRouter.post(
+  '/recording-consent',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const menuId = req.query.menuId as string;
+      const lang = (req.query.lang as string) || 'en-US';
+      const retry = parseInt((req.query.retry as string) || '0', 10);
+      const tenantId = tenantIdFromReq(req, res);
+      if (!tenantId) return;
+      const digit = (req.body?.Digits as string) || '';
+
+      const consentGiven = digit === '1';
+      const consentDeclined = digit === '2';
+
+      if (!consentGiven && !consentDeclined && digit) {
+        const VoiceResponse = getTwilioLib().twiml.VoiceResponse;
+        const response = new VoiceResponse();
+        const voiceName = lang.startsWith('es') ? 'Polly.Lupe' : 'Polly.Joanna';
+        const promptText = lang.startsWith('es')
+          ? 'Selección inválida. Presione 1 para continuar con grabación, o 2 para continuar sin grabación.'
+          : 'Invalid selection. Press 1 to continue with recording, or 2 to continue without recording.';
+        response.say({ voice: voiceName, language: lang }, promptText);
+        const baseUrl = getAppBaseUrl();
+        response.redirect(
+          `${baseUrl}/api/phone/twilio/recording-consent?menuId=${menuId}&lang=${lang}&retry=${retry}`,
+        );
+        res.type('text/xml').send(response.toString());
+        return;
+      }
+
+      logger.info('IVR recording consent', {
+        menuId,
+        lang,
+        tenantId,
+        consentGiven,
+        consentDeclined,
+        tcpaNote: consentDeclined
+          ? 'TCPA: caller declined recording — NO <Record> verb for this session'
+          : 'TCPA: caller consented to recording',
+      });
+
+      const adapter = buildAdapter(tenantId);
+      const twiml = await adapter.generateProgramMenuTwiML(menuId, lang, retry);
+      res.type('text/xml').send(twiml);
+    } catch (err) {
+      logger.error('Recording consent error', {
+        error: err instanceof Error ? err.message : err,
+      });
+      res
+        .type('text/xml')
+        .send(generateErrorTwiML('An error occurred. Please call back later.'));
+    }
+  }),
+);
+
+/**
+ * Step 4 — IVR input (program selection) handler.
+ * POST /api/phone/twilio/ivr-input
+ */
+/** @apiDoc {"title":"Create Ivr Input","auth":"none","description":"Creates a new ivr input record. No authentication required."} */
+phoneRouter.post(
+  '/ivr-input',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const menuId = req.query.menuId as string;
+      const _lang = (req.query.lang as string) || 'en-US';
+      const tenantId = tenantIdFromReq(req, res);
+      if (!tenantId) return;
+      const digit = (req.body?.Digits as string) || '';
+
+      if (!menuId) {
+        res.type('text/xml').send(generateErrorTwiML('Menu ID is required.'));
+        return;
+      }
+
+      const adapter = buildAdapter(tenantId);
+      const twiml = await adapter.handleIVRInput(menuId, digit);
+      res.type('text/xml').send(twiml);
+    } catch (err) {
+      logger.error('IVR input error', {
+        error: err instanceof Error ? err.message : err,
+      });
+      res
+        .type('text/xml')
+        .send(generateErrorTwiML('An error occurred. Please call back later.'));
+    }
+  }),
+);
+
+/**
+ * POST /api/phone/twilio/intake-sms
+ * T019 — Twilio Intake SMS Pipeline
+ *
+ * Receives inbound SMS from Twilio when a resident texts their household info.
+ * Parses income + household size from free-text body.
+ * Runs lightweight screener eligibility logic.
+ * Replies with TwiML MessagingResponse containing eligibility summary.
+ *
+ * Expected SMS formats:
+ *   "3 people, $2000/month income, Louisiana"
+ *   "household: 4, income: 1500, TX"
+ *   "APPLY" → returns application link
+ *
+ * SMS reply format:
+ *   "Based on your info: SNAP ~$X/mo, Medicaid eligible, TANF ineligible.
+ *    Reply APPLY to start your full application."
+ */
+/** @apiDoc {"title":"Create Intake Sm","auth":"none","description":"Creates a new intake sms record. No authentication required."} */
+phoneRouter.post(
+  '/intake-sms',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const body: string = (req.body?.Body as string) || '';
+      const from: string = (req.body?.From as string) || 'unknown';
+      const mediaUrl: string | undefined = req.body?.MediaUrl0 as
+        string | undefined;
+      const mediaContentType: string | undefined = req.body
+        ?.MediaContentType0 as string | undefined;
+
+      logger.info('[IntakeSMS] Incoming', {
+        from,
+        body: body.substring(0, 80),
+        hasMMS: !!mediaUrl,
+        mediaContentType,
+      });
+
+      if (body.trim().toUpperCase() === 'APPLY') {
+        // Throws AppUrlNotConfiguredError when APP_URL is unset; the catch
+        // below logs it and sends the reply that carries no web address.
+        const applyUrl = `${getApplicantLinkBaseUrl()}/apply`;
+        res
+          .type('text/xml')
+          .send(
+            buildSmsResponse(
+              `To start your full application, visit: ${applyUrl}\n` +
+                'You can apply for SNAP, Medicaid, TANF, and LIHEAP in one place.',
+            ),
+          );
+        return;
+      }
+
+      if (mediaUrl) {
+        logger.info('[IntakeSMS] MMS document received', {
+          from,
+          mediaUrl,
+          mediaContentType,
+        });
+        res
+          .type('text/xml')
+          .send(
+            buildSmsResponse(
+              'Got your document — thank you! A eligibility worker will review it and add it to your case file. ' +
+                'To follow up, call 1-800-JAWN-BEN (Mon–Fri, 8am–5pm) and reference your phone number.',
+            ),
+          );
+        return;
+      }
+
+      const parsed = parseIntakeSMS(body);
+      const summary = await computeIntakeSummaryFromDB(parsed);
+      res.type('text/xml').send(buildSmsResponse(summary));
+    } catch (err) {
+      logger.error('[IntakeSMS] Error', {
+        error: err instanceof Error ? err.message : err,
+      });
+      res
+        .type('text/xml')
+        .send(
+          buildSmsResponse(
+            'We could not process your message. Please try again, or reply APPLY for the link to apply online.',
+          ),
+        );
+    }
+  }),
+);
+
+interface IntakeSMSParsed {
+  householdSize: number;
+  monthlyIncomeDollars: number;
+  jurisdictionCode: string;
+  medicaidCategoryCode?: string;
+}
+
+function parseIntakeSMS(body: string): IntakeSMSParsed {
+  const sizeMatch =
+    body.match(/(\d+)\s*(?:people|person|household|members?|adults?)/i) ||
+    body.match(/household[:\s]+(\d+)/i) ||
+    body.match(/^(\d+)\b/);
+  const incomeMatch =
+    body.match(/\$?([\d,]+)\s*(?:\/\s*mo(?:nth)?|per month|monthly|mo)/i) ||
+    body.match(/income[:\s]+\$?([\d,]+)/i);
+  const stateMatch = body.match(
+    /\b(US|LA|TX|CA|NY|FL|GA|OH|PA|IL|MI|NC|NJ|VA|WA|AZ|CO|TN|IN|MO|MD|WI|MN|MA|AL|SC|KY|OR|OK|CT|UT|NV|AR|MS|KS|NM|NE|WV|ID|HI|ME|NH|RI|MT|DE|SD|ND|AK|DC|VT|WY)\b/i,
+  );
+  const medicaidCategoryMatch = body.match(
+    /\b(?:medicaid|coverage)\s+(?:category|group)[:\s]+([a-z0-9_-]+)/i,
+  );
+
+  const householdSize = Math.max(
+    1,
+    Math.min(15, parseInt(sizeMatch?.[1] ?? '1', 10) || 1),
+  );
+  const monthlyIncomeDollars = Math.min(
+    99999,
+    parseInt((incomeMatch?.[1] ?? '0').replace(/,/g, ''), 10) || 0,
+  );
+  const jurisdictionCode = stateMatch?.[1]?.toUpperCase();
+  if (!jurisdictionCode) {
+    throw new Error(
+      'MANUAL_REVIEW_REQUIRED: intake message must include a state or federal jurisdiction.',
+    );
+  }
+
+  return {
+    householdSize,
+    monthlyIncomeDollars,
+    jurisdictionCode,
+    medicaidCategoryCode: medicaidCategoryMatch?.[1],
+  };
+}
+
+async function computeIntakeSummaryFromDB({
+  householdSize,
+  monthlyIncomeDollars,
+  jurisdictionCode,
+  medicaidCategoryCode,
+}: IntakeSMSParsed): Promise<string> {
+  const asOfDate = new Date().toISOString().slice(0, 10);
+  const fplScope = getFederalPovertyGuidelineScope(jurisdictionCode);
+  if (!fplScope) {
+    throw new ManualReviewRequiredError(
+      {
+        key: 'fpl.annual.household_guideline',
+        jurisdictionCode,
+        asOfDate,
+      },
+      'missing',
+    );
+  }
+  const fplMonthly =
+    getFederalPovertyLevel(householdSize, fplScope, asOfDate) / 12;
+  const snapMaxDollars = getFederalSnapMaximumAllotment(
+    householdSize,
+    getFederalSnapPolicyScope(jurisdictionCode),
+    asOfDate,
+  );
+  const snapIncomeLimits =
+    await databaseDrivenLimitsService.getSNAPIncomeLimits(
+      householdSize,
+      jurisdictionCode,
+      asOfDate,
+    );
+  const snapNetAllotmentPercent = getFederalSnapScalarAmount(
+    'snap.net_income_allotment_percent',
+    'US',
+    asOfDate,
+  );
+
+  const fpl = fplMonthly;
+  const snapMax = snapMaxDollars;
+
+  // ADR-002: LIHEAP income limit loaded from program_parameters (LIHEAP / income_limit_fpl_pct).
+  // 42 U.S.C. § 8624(b)(2) federal floor is 150% FPL; states may set lower thresholds.
+  const liheapFplPct = await getProgramParameterPercent(
+    'LIHEAP',
+    'income_limit_fpl_pct',
+    jurisdictionCode,
+  );
+  const liheapFplMultiplier = liheapFplPct / 100;
+
+  const snapEligible =
+    monthlyIncomeDollars <= snapIncomeLimits.grossMonthlyLimit;
+  const snapEstimate = snapEligible
+    ? Math.max(
+        0,
+        Math.round(
+          snapMax - monthlyIncomeDollars * (snapNetAllotmentPercent / 100),
+        ),
+      )
+    : 0;
+  let medicaidSummary =
+    'Medicaid: manual review required (coverage group not supplied)';
+  if (medicaidCategoryCode) {
+    try {
+      const medicaidLimits =
+        await databaseDrivenLimitsService.getMedicaidIncomeLimits(
+          medicaidCategoryCode,
+          householdSize,
+          jurisdictionCode,
+        );
+      const medicaidEligible =
+        monthlyIncomeDollars <= medicaidLimits.monthlyIncomeLimit;
+      medicaidSummary =
+        `Medicaid: ${medicaidEligible ? 'likely eligible' : 'may not qualify'}`;
+    } catch (error) {
+      if (!(error instanceof ManualReviewRequiredError)) throw error;
+      medicaidSummary =
+        'Medicaid: manual review required (no single effective policy value)';
+    }
+  }
+  const tanfFplPercent = await getProgramParameterPercent(
+    'TANF',
+    'income_limit_fpl_pct',
+    jurisdictionCode,
+  );
+  const tanfEligible =
+    monthlyIncomeDollars <= fpl * (tanfFplPercent / 100) &&
+    householdSize >= 1;
+  const liheapEligible = monthlyIncomeDollars <= fpl * liheapFplMultiplier;
+
+  const parts: string[] = [];
+  if (snapEligible) parts.push(`SNAP: ~$${snapEstimate}/mo`);
+  else parts.push('SNAP: may not qualify');
+  parts.push(medicaidSummary);
+  parts.push(`TANF: ${tanfEligible ? 'likely eligible' : 'may not qualify'}`);
+  parts.push(
+    `LIHEAP: ${liheapEligible ? 'likely eligible' : 'may not qualify'}`,
+  );
+
+  return (
+    `Based on ${householdSize}-person household, $${monthlyIncomeDollars}/mo (${jurisdictionCode}):\n` +
+    parts.join(', ') +
+    '.\n' +
+    'This is an estimate only — not a determination. Reply APPLY to start your full application.'
+  );
+}

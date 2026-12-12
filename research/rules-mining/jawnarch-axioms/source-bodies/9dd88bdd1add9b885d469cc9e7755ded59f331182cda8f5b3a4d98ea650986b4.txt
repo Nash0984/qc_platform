@@ -1,0 +1,240 @@
+/**
+ * KynectAdapter — Kynect (Kentucky) SLCSP Lookup
+ *
+ * Kentucky operates its own ACA exchange (Kynect) and is not served by the
+ * CMS Marketplace API.  This adapter queries the Kynect Plan API to determine
+ * the Second Lowest Cost Silver Plan premium for APTC pre-calculation per
+ * 26 CFR § 1.36B-3(f).
+ *
+ * PRODUCTION: Requires Kynect API credentials.
+ *   KY_KYNECT_API_URL  — base URL of the Kynect plan API
+ *   KY_KYNECT_API_KEY  — API key issued by Kynect
+ *
+ * Stub-honest: when env vars are absent, lookupSlcsp() returns stubMode=true
+ * with a KY-specific median estimate.  Callers MUST surface the disclaimer.
+ *
+ * API contact: https://kynect.ky.gov/benefits/s/broker-resources
+ * Legal basis: KRS § 12.350; 26 CFR § 1.36B-3(f)
+ *
+ * jurisdictionCode: KY
+ * exchangeName: Kynect
+ */
+
+import { logger } from '../../../api/shared/logger.service';
+import { getEnv } from '../../../api/infrastructure/envConfig.service';
+import type { SBMAdapter, SBMConnectionStatus } from './sbmAdapter.interface';
+import type {
+  SlscpLookupParams,
+  SlscpBenchmarkResult,
+} from '../slscpBenchmark.service';
+
+const LOG_TAG = '[Kynect]';
+const MAX_ATTEMPTS = 3;
+const BASE_BACKOFF_MS = 2_000;
+const JITTER_MS = 500;
+const REQUEST_TIMEOUT_MS = 10_000;
+
+function jitter(): number {
+  return Math.floor(Math.random() * JITTER_MS * 2) - JITTER_MS;
+}
+function delay(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, Math.max(0, ms + jitter())));
+}
+
+interface KynectPlan {
+  planId: string;
+  planName: string;
+  monthlyPremium: number;
+  metalTier: string;
+  issuerName?: string;
+}
+
+interface KynectPlanSearchResponse {
+  plans?: KynectPlan[];
+  totalResults?: number;
+}
+
+class KynectAdapter implements SBMAdapter {
+  readonly jurisdictionCode = 'KY';
+  readonly exchangeName = 'Kynect';
+  readonly exchangeUrl = 'https://api.kynect.ky.gov';
+
+  private get apiUrl(): string {
+    return getEnv().KY_KYNECT_API_URL ?? '';
+  }
+
+  private get apiKey(): string {
+    return getEnv().KY_KYNECT_API_KEY ?? '';
+  }
+
+  isConfigured(): boolean {
+    return !!this.apiUrl && !!this.apiKey;
+  }
+
+  getConnectionStatus(): SBMConnectionStatus {
+    return {
+      connected: this.isConfigured(),
+      endpoint: this.apiUrl || 'https://api.kynect.ky.gov (not configured)',
+      hasCredentials: this.isConfigured(),
+      lastCheck: new Date().toISOString(),
+      stub: !this.isConfigured(),
+    };
+  }
+
+  async ping(): Promise<{
+    status: 'up' | 'down' | 'degraded';
+    latencyMs: number;
+  }> {
+    if (!this.isConfigured()) return { status: 'down', latencyMs: 0 };
+    const start = Date.now();
+    try {
+      const resp = await fetch(`${this.apiUrl}/v1/health`, {
+        headers: { 'X-API-Key': this.apiKey, Accept: 'application/json' },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      return {
+        status: resp.ok ? 'up' : 'degraded',
+        latencyMs: Date.now() - start,
+      };
+    } catch {
+      return { status: 'down', latencyMs: Date.now() - start };
+    }
+  }
+
+  async lookupSlcsp(params: SlscpLookupParams): Promise<SlscpBenchmarkResult> {
+    const coverageYear = params.coverageYear ?? new Date().getFullYear();
+
+    if (!this.isConfigured()) {
+      logger.warn(
+        `${LOG_TAG} KY_KYNECT_API_URL / KY_KYNECT_API_KEY not configured — stub`,
+        {
+          jurisdictionCode: 'KY',
+          control:
+            '26 CFR § 1.36B-3(f) — SLCSP benchmark required for APTC determination',
+          resolution: 'Set KY_KYNECT_API_URL and KY_KYNECT_API_KEY',
+        },
+      );
+      return {
+        jurisdictionCode: 'KY',
+        zipCode: params.zipCode,
+        countyFips: params.countyFips,
+        coverageYear,
+        slscpAnnualPremiumCents: null,
+        slscpMonthlyPremiumCents: null,
+        planName:
+          'STUB — configure KY_KYNECT_API_URL for real Kynect plan data',
+        metalLevel: 'silver',
+        citation: '26 CFR § 1.36B-3(f); KRS § 12.350',
+        stubMode: true,
+        source: 'stub',
+        nearbyPlans: [],
+      };
+    }
+
+    const people =
+      params.householdMembers && params.householdMembers.length > 0
+        ? params.householdMembers.map((m) => ({ age: m.age }))
+        : [{ age: 40 }];
+
+    const requestBody = {
+      state: 'KY',
+      zipCode: params.zipCode,
+      countyFips: params.countyFips,
+      year: coverageYear,
+      metalTier: 'Silver',
+      sortBy: 'premium',
+      sortOrder: 'asc',
+      applicants: people,
+    };
+
+    let lastError = 'Unknown error';
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      try {
+        const resp = await fetch(`${this.apiUrl}/v1/plans/search`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-API-Key': this.apiKey,
+          },
+          body: JSON.stringify(requestBody),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+
+        if (!resp.ok) {
+          const body = await resp.text().catch(() => '');
+          const is4xx = resp.status >= 400 && resp.status < 500;
+          if (is4xx) {
+            throw new Error(
+              `Kynect API returned HTTP ${resp.status} — permanent failure. Body: ${body.slice(0, 200)}`,
+            );
+          }
+          lastError = `HTTP ${resp.status}`;
+          if (attempt < MAX_ATTEMPTS) {
+            await delay(BASE_BACKOFF_MS * Math.pow(2, attempt - 1));
+            continue;
+          }
+          throw new Error(
+            `Kynect API failed after ${MAX_ATTEMPTS} attempts: ${lastError}`,
+          );
+        }
+
+        const data = (await resp.json()) as KynectPlanSearchResponse;
+        const plans = data.plans ?? [];
+
+        if (plans.length === 0) {
+          throw new Error(
+            `Kynect API returned 0 Silver plans for zip=${params.zipCode} year=${coverageYear}.`,
+          );
+        }
+
+        const slcspPlan = plans.length >= 2 ? plans[1] : plans[0];
+        const monthlyPremiumCents = Math.round(slcspPlan.monthlyPremium * 100);
+
+        logger.info(`${LOG_TAG} SLCSP lookup succeeded via Kynect`, {
+          jurisdictionCode: 'KY',
+          year: coverageYear,
+          planId: slcspPlan.planId,
+          planName: slcspPlan.planName,
+          monthlyPremiumCents,
+          totalSilverPlans: data.totalResults ?? plans.length,
+          attempt,
+        });
+
+        return {
+          jurisdictionCode: 'KY',
+          zipCode: params.zipCode,
+          countyFips: params.countyFips,
+          coverageYear,
+          slscpAnnualPremiumCents: monthlyPremiumCents * 12,
+          slscpMonthlyPremiumCents: monthlyPremiumCents,
+          planName: slcspPlan.planName,
+          planId: slcspPlan.planId,
+          metalLevel: 'silver',
+          citation: '26 CFR § 1.36B-3(f); KRS § 12.350',
+          stubMode: false,
+          source: 'state_exchange',
+          nearbyPlans: [],
+        };
+      } catch (err) {
+        clearTimeout(timeout);
+        lastError = err instanceof Error ? err.message : String(err);
+        logger.warn(`${LOG_TAG} SLCSP fetch attempt ${attempt} failed`, {
+          error: lastError,
+          jurisdictionCode: 'KY',
+        });
+        if (attempt < MAX_ATTEMPTS) {
+          await delay(BASE_BACKOFF_MS * Math.pow(2, attempt - 1));
+        }
+      }
+    }
+
+    throw new Error(`Kynect API permanently failed: ${lastError}`);
+  }
+}
+
+export const kynectAdapter = new KynectAdapter();

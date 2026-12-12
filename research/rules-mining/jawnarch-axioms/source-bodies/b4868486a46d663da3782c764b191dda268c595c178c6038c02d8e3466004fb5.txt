@@ -1,0 +1,431 @@
+/**
+ * Digital Twin Service
+ * ====================
+ *
+ * Orchestration facade — coordinates `JurisdictionConfigService` and
+ * `PolicyImpactSimulator` to provide the unified `digitalTwinService` singleton
+ * that all existing callers depend on. No call-site changes are required.
+ *
+ * Responsibilities kept here:
+ * - executeEligibility()          — Neuro-symbolic hybrid gateway invocation
+ * - executeCrossEnrollmentScreening()
+ * - getRoleProgramAccess()
+ * - getStatus()
+ *
+ * Extracted to sub-services (Task #802):
+ * - JurisdictionConfigService     → jurisdictions/configuration/jurisdictionConfig.service.ts
+ * - PolicyImpactSimulator         → engine/policy/simulation/policyImpactSimulator.service.ts
+ *
+ * Architecture Layers:
+ * 1. Neural Layer (Gemini) - Fact extraction from documents/conversations
+ * 2. Symbolic Layer (Z3 SMT Solver) - Deterministic eligibility decisions
+ * 3. Rules-as-Code Layer - Bridges legal statutes to logic
+ *
+ * Compliance:
+ * - FNS 7 CFR 272.1 - SNAP administration
+ * - CMS 42 CFR 431 - Medicaid administration
+ * - IRS Pub 1075 - Tax information security
+ * - NIST 800-53 - Federal security controls
+ * - MD DoIT AI Policy - State AI governance
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { eligibilityEngineFacade } from './eligibilityEngine/facade';
+import { rosettaStoneMapper } from './rosettaStone.service';
+import { generateSecureId } from '../../api/utils/secureId';
+import {
+  roleProgramAccessService,
+  type RoleProgramMapping,
+} from '../../quality-control/review/roleProgramAccess.service';
+import {
+  benefitsCrossEnrollmentService,
+  type TaxFilingData,
+  type CrossEnrollmentAnalysis,
+} from '../../cases/applications/benefitsCrossEnrollment.service';
+import { DigitalTwinEligibilityRequest } from '../../shared/interfaces/eligibility';
+import { jurisdictionConfigService } from '../../jurisdictions/configuration/jurisdictionConfig.service';
+import { policyImpactSimulatorService } from '../policy/simulation/policyImpactSimulator.service';
+
+// Re-export all public types so existing importers don't break.
+export type {
+  DigitalTwinConfig,
+  PlatformModule,
+} from '../../jurisdictions/configuration/jurisdictionConfig.service';
+export type { PolicySimulation } from '../policy/simulation/policyImpactSimulator.service';
+
+export type EligibilityRequest = DigitalTwinEligibilityRequest;
+
+export interface HouseholdFacts {
+  householdSize: number;
+  grossMonthlyIncome: number;
+  netMonthlyIncome?: number;
+  assets?: number;
+  hasElderly?: boolean;
+  hasDisabled?: boolean;
+  dependentChildren?: number;
+  citizenshipStatus?: string;
+  residencyState?: string;
+  county?: string;
+  additionalFactors?: Record<string, unknown>;
+}
+
+export interface EligibilityResult {
+  eligible: boolean;
+  program: string;
+  jurisdictionCode: string;
+  determination: {
+    status: 'APPROVED' | 'DENIED' | 'PENDING_VERIFICATION' | 'PENDING_REVIEW';
+    reason: string;
+    factors: string[];
+    violations?: string[];
+  };
+  benefitAmount?: {
+    monthly: number;
+    annual: number;
+    effectiveDate: string;
+    expirationDate: string;
+  };
+  auditTrail: {
+    traceId: string;
+    z3ProofId?: string;
+    timestamp: string;
+    rulesVersion: string;
+    engine: 'z3' | 'gemini' | 'hybrid';
+  };
+  crossEnrollmentOpportunities?: string[];
+  mdmABox?: Record<string, string>;
+}
+
+// Re-import types needed internally by this file after the re-export block above.
+import type {
+  DigitalTwinConfig,
+  PlatformModule,
+} from '../../jurisdictions/configuration/jurisdictionConfig.service';
+import type { PolicySimulation } from '../policy/simulation/policyImpactSimulator.service';
+
+// @feature(eligibility/digitalTwin): Synthetic caseload twin for what-if policy simulations using neuro-symbolic hybrid gateway
+class DigitalTwinService {
+  // ── Config delegation ──────────────────────────────────────────────────────
+
+  async getConfig(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<DigitalTwinConfig> {
+    return jurisdictionConfigService.getConfig(tenantId, jurisdictionCode);
+  }
+
+  async isModuleEnabled(
+    tenantId: string,
+    jurisdictionCode: string,
+    module: PlatformModule,
+  ): Promise<boolean> {
+    return jurisdictionConfigService.isModuleEnabled(
+      tenantId,
+      jurisdictionCode,
+      module,
+    );
+  }
+
+  async isProgramEnabled(
+    tenantId: string,
+    jurisdictionCode: string,
+    program: string,
+  ): Promise<boolean> {
+    return jurisdictionConfigService.isProgramEnabled(
+      tenantId,
+      jurisdictionCode,
+      program,
+    );
+  }
+
+  async getEnabledPrograms(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<string[]> {
+    return jurisdictionConfigService.getEnabledPrograms(
+      tenantId,
+      jurisdictionCode,
+    );
+  }
+
+  async getEnabledModules(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<PlatformModule[]> {
+    return jurisdictionConfigService.getEnabledModules(
+      tenantId,
+      jurisdictionCode,
+    );
+  }
+
+  // ── Simulation delegation ──────────────────────────────────────────────────
+
+  async createPolicySimulation(
+    tenantId: string,
+    jurisdictionCode: string,
+    policyChange: PolicySimulation['policyChange'],
+  ): Promise<PolicySimulation> {
+    return policyImpactSimulatorService.createPolicySimulation(
+      tenantId,
+      jurisdictionCode,
+      policyChange,
+    );
+  }
+
+  // ── Eligibility execution (stays here — uses hybrid gateway directly) ──────
+
+  async executeEligibility(
+    request: EligibilityRequest,
+  ): Promise<EligibilityResult> {
+    const traceId = generateSecureId('dt-elig');
+    const config = await jurisdictionConfigService.getConfig(
+      request.requesterId,
+      request.jurisdictionCode,
+    );
+
+    logger.info('[DigitalTwin] Executing eligibility determination', {
+      traceId,
+      program: request.program,
+      jurisdictionCode: request.jurisdictionCode,
+      operationType: request.operationType,
+      service: 'DigitalTwin',
+    });
+
+    if (!config.enabledPrograms.includes(request.program.toUpperCase())) {
+      throw new Error(
+        `Program ${request.program} is not enabled for this jurisdiction`,
+      );
+    }
+
+    if (!config.enabledModules.includes('eligibility_engine')) {
+      throw new Error(
+        'Eligibility engine is not enabled for this jurisdiction',
+      );
+    }
+
+    try {
+      const _dtFacadeResult = await eligibilityEngineFacade.adjudicate({
+        caseId: String(request.caseId || traceId),
+        jurisdictionCode: request.jurisdictionCode,
+        programCode: request.program,
+        householdFacts: {
+          householdSize: request.householdFacts.householdSize,
+          grossMonthlyIncomeCents: Math.floor(
+            (request.householdFacts.grossMonthlyIncome || 0) * 100,
+          ),
+          netMonthlyIncomeCents: Math.floor(
+            (request.householdFacts.netMonthlyIncome || 0) * 100,
+          ),
+          countableResourcesCents: Math.floor(
+            (request.householdFacts.assets || 0) * 100,
+          ),
+          hasElderlyMember: request.householdFacts.hasElderly,
+          hasDisabledMember: request.householdFacts.hasDisabled,
+          hasDependent: (request.householdFacts.dependentChildren || 0) > 0,
+          citizenshipStatus: request.householdFacts.citizenshipStatus,
+          stateOfResidence: request.householdFacts.residencyState,
+        },
+      });
+      if (_dtFacadeResult.contract === 'adjudication_failure') {
+        throw new Error(
+          `Eligibility engine circuit breaker tripped: ${_dtFacadeResult.reason}`,
+        );
+      }
+      const gatewayResult = _dtFacadeResult.gatewayResult;
+
+      const crossEnrollment = config.enabledModules.includes('cross_enrollment')
+        ? roleProgramAccessService.getCrossEnrollmentPrograms(
+            request.program,
+            request.jurisdictionCode,
+          )
+        : [];
+
+      const isEligible = gatewayResult.decision.determination === 'eligible';
+      const needsReview =
+        gatewayResult.decision.determination === 'needs_review';
+
+      const satisfiedRuleNames =
+        gatewayResult.rulesAsCodeContext.formalRulesUsed.map((r) => r.ruleName);
+      const explanation =
+        gatewayResult.grade6Explanation ||
+        gatewayResult.rulesAsCodeContext.formalRulesUsed
+          .map((r) => r.ruleName)
+          .join(', ');
+
+      const mdmABox = rosettaStoneMapper.toMdmABox({
+        ...request.householdFacts,
+        program: request.program,
+        jurisdictionCode: request.jurisdictionCode,
+        caseId: request.caseId,
+      });
+
+      const eligibilityResult = {
+        eligible: isEligible,
+        program: request.program,
+        jurisdictionCode: request.jurisdictionCode,
+        determination: {
+          status: (isEligible
+            ? 'APPROVED'
+            : needsReview
+              ? 'PENDING_VERIFICATION'
+              : 'DENIED') as
+            'APPROVED' | 'DENIED' | 'PENDING_VERIFICATION' | 'PENDING_REVIEW',
+          reason: explanation,
+          factors: satisfiedRuleNames,
+          violations: gatewayResult.auditTrail.unsatCore || [],
+        },
+        benefitAmount: undefined,
+        auditTrail: {
+          traceId,
+          z3ProofId: gatewayResult.auditTrail.solverRunId,
+          timestamp: gatewayResult.timestamp,
+          rulesVersion: '2025.01',
+          engine: 'hybrid' as const,
+        },
+        crossEnrollmentOpportunities: crossEnrollment.map((p) => p.programCode),
+        mdmABox,
+      };
+
+      try {
+        await auditLogService.log({
+          action: 'DIGITAL_TWIN_SIMULATION',
+          resource: 'digital_twin',
+          resourceId: traceId,
+          details: {
+            jurisdictionCode: request.jurisdictionCode,
+            program: request.program,
+            simulationType: 'eligibility_determination',
+            result: eligibilityResult.determination.status,
+            eligible: isEligible,
+          },
+        });
+      } catch (_e) {
+        logger.warn('[DigitalTwin] Audit log write failed silently', {
+          traceId,
+          jurisdictionCode: request.jurisdictionCode,
+          program: request.program,
+          error: _e instanceof Error ? _e.message : String(_e),
+        });
+      }
+
+      return eligibilityResult;
+    } catch (error) {
+      logger.error('[DigitalTwin] Eligibility execution failed', {
+        traceId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        service: 'DigitalTwin',
+      });
+      throw error;
+    }
+  }
+
+  async executeCrossEnrollmentScreening(
+    taxData: TaxFilingData,
+    tenantId: string,
+  ): Promise<CrossEnrollmentAnalysis> {
+    const config = await jurisdictionConfigService.getConfig(
+      tenantId,
+      taxData.jurisdictionCode,
+    );
+
+    if (!config.enabledModules.includes('cross_enrollment')) {
+      throw new Error(
+        'Cross-enrollment module is not enabled for this jurisdiction',
+      );
+    }
+
+    return benefitsCrossEnrollmentService.screenForBenefits(taxData);
+  }
+
+  async getRoleProgramAccess(
+    roleKey: string,
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<RoleProgramMapping | null> {
+    const config = await jurisdictionConfigService.getConfig(
+      tenantId,
+      jurisdictionCode,
+    );
+    const roleAccess =
+      roleProgramAccessService.getProgramAccessForRole(roleKey);
+
+    if (!roleAccess) return null;
+
+    const filteredAccess: RoleProgramMapping = {
+      ...roleAccess,
+      programAccess: roleAccess.programAccess.filter((pa) =>
+        config.enabledPrograms.includes(pa.programCode),
+      ),
+    };
+
+    return filteredAccess;
+  }
+
+  async getStatus(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<{
+    active: boolean;
+    config: DigitalTwinConfig;
+    modules: {
+      name: string;
+      enabled: boolean;
+      status: 'active' | 'inactive' | 'degraded';
+    }[];
+  }> {
+    const config = await jurisdictionConfigService.getConfig(
+      tenantId,
+      jurisdictionCode,
+    );
+    const allModules: PlatformModule[] = [
+      'eligibility_engine',
+      'document_classification',
+      'risk_analytics',
+      'compliance_monitor',
+      'training_analytics',
+      'quality_control',
+      'policy_authoring',
+      'cross_enrollment',
+      'e_signature',
+      'notification_engine',
+    ];
+
+    return {
+      active: true,
+      config,
+      modules: allModules.map((m) => ({
+        name: m,
+        enabled: config.enabledModules.includes(m),
+        status: config.enabledModules.includes(m) ? 'active' : 'inactive',
+      })),
+    };
+  }
+
+  private calculateExpirationDate(program: string): string {
+    const now = new Date();
+    let months = 12;
+
+    switch (program.toUpperCase()) {
+      case 'SNAP':
+        months = 12;
+        break;
+      case 'TANF':
+        months = 6;
+        break;
+      case 'MEDICAID':
+        months = 12;
+        break;
+      case 'LIHEAP':
+        months = 12;
+        break;
+      default:
+        months = 12;
+    }
+
+    now.setMonth(now.getMonth() + months);
+    return now.toISOString().split('T')[0];
+  }
+}
+
+export const digitalTwinService = new DigitalTwinService();

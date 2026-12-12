@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "plain-shape-21011866",
+    "branchId": "br-damp-bread-b8cdrjkt",
+    "database": "jawn_qc"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/coherent/plain-shape-21011866/jawn_qc-6ac7d68db2b38a2618d534977cb3e193e8414ee9bf54292e18aab154aa2ea367.json",
+  "rawCaptureSha256": "6ac7d68db2b38a2618d534977cb3e193e8414ee9bf54292e18aab154aa2ea367",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "captureConsistency": "single_statement_snapshot",
+  "completeDatabaseInspection": false,
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. One read-only statement snapshot.",
+  "objects": []
+}

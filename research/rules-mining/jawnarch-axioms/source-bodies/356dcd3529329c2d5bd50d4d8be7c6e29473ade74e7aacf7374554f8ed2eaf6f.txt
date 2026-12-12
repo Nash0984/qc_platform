@@ -1,0 +1,144 @@
+/**
+ * seedChiHearingProgramConfig — hearing_program_config entries for CHI/COOK programs
+ *
+ * Task #11183 — Wire Chicago fair hearing configuration so CHI programs can
+ * generate OAH-admissible proof artifacts.
+ *
+ * Inserts hearing_program_config rows for the Chicago (CHI) jurisdiction
+ * and all 7 CHI_* / COOK_* program codes so that case_status_transitions
+ * (the CaseLifecycleModel FSM) recognizes these programs as valid fair
+ * hearing participants and the system can generate OAH-admissible proof
+ * artifacts for each determination.
+ *
+ * Chicago/Cook County programs follow Illinois municipal administrative
+ * hearing law, NOT federal CFR tracks:
+ *   - Appeal window: 35 days (Cook County Administrative Hearing Division
+ *     under MCC § 2-14-100 — longer than both the federal SNAP 10-day
+ *     window (7 CFR § 273.15(c)(1)) and PHL 30-day window; intentionally
+ *     NOT conflated with either).
+ *   - Hearing officer: may schedule, mark held, and issue preliminary
+ *     recommendations. Final decision authority rests with the relevant
+ *     City department or Cook County Assessor hearing officer.
+ *   - Separate decider required: true (APA § 554 separation principle,
+ *     adopted under Illinois Administrative Procedure Act (5 ILCS 100/)
+ *     and MCC § 2-14-100).
+ *   - max_continuances: 2 (city/county hearing dockets are smaller than
+ *     federal SNAP hearing dockets; 3 is the SNAP federal default).
+ *   - alj_can_schedule: false — OAH Administrative Law Judges decide but
+ *     do not schedule in the CHI/Cook administrative model.
+ *
+ * Programs covered:
+ *   CHI_UBR                — MCC § 11-12-565; City of Chicago Ord. O2019-4604
+ *   CHI_CITYKEY            — MCC § 2-8-130; City of Chicago Ord. O2019-2819
+ *   CHI_EMERGENCY_AID      — MCC § 2-200-010 (DFSS enabling ordinance)
+ *   COOK_HOMEOWNER_EXEMPTION — 35 ILCS 200/15-175
+ *   COOK_SENIOR_EXEMPTION    — 35 ILCS 200/15-170
+ *   COOK_SENIOR_FREEZE       — 35 ILCS 200/15-172
+ *   COOK_DISABILITY_EXEMPTION — 35 ILCS 200/15-168
+ *
+ * Idempotent via ON CONFLICT (tenant_id, jurisdiction_code, program_code) DO UPDATE SET
+ * all non-key columns including created_by.
+ *
+ * Run standalone: npx tsx api/db/seeds/seedChiHearingProgramConfig.ts
+ */
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+// Canonical tenant ID = jurisdiction code (lowercase) per seed-jurisdiction-tenants.ts
+const CHI_TENANT_ID = 'chi';
+// Jurisdiction code stored uppercase to match FK target in `jurisdictions`
+const CHI_JURISDICTION_CODE = 'CHI';
+
+/**
+ * All CHI_* / COOK_* program codes seeded by Task #10877 (seedChicagoPrograms.ts).
+ * See shared/schema/enums.ts programEnum for authoritative list.
+ */
+const CHI_PROGRAMS = [
+  'CHI_UBR',
+  'CHI_CITYKEY',
+  'CHI_EMERGENCY_AID',
+  'COOK_HOMEOWNER_EXEMPTION',
+  'COOK_SENIOR_EXEMPTION',
+  'COOK_SENIOR_FREEZE',
+  'COOK_DISABILITY_EXEMPTION',
+] as const;
+
+export async function seedChiHearingProgramConfig(): Promise<void> {
+  const tenantCheck = await db.execute(
+    sql`SELECT id FROM tenants WHERE id = ${CHI_TENANT_ID} LIMIT 1`,
+  );
+  if (tenantCheck.rows.length === 0) {
+    logger.warn(
+      '[seedChiHearingProgramConfig] CHI tenant not found; skipping seed',
+      {
+        tenantId: CHI_TENANT_ID,
+      },
+    );
+    return;
+  }
+
+  const jurCheck = await db.execute(
+    sql`SELECT code FROM jurisdictions WHERE code = ${CHI_JURISDICTION_CODE} LIMIT 1`,
+  );
+  if (jurCheck.rows.length === 0) {
+    logger.warn(
+      '[seedChiHearingProgramConfig] CHI jurisdiction not found; skipping seed',
+      {
+        jurisdictionCode: CHI_JURISDICTION_CODE,
+      },
+    );
+    return;
+  }
+
+  let inserted = 0;
+  let skipped = 0;
+
+  for (const program of CHI_PROGRAMS) {
+    const result = await db.execute(sql`
+      INSERT INTO hearing_program_config
+        (tenant_id, jurisdiction_code, program_code,
+         hearing_officer_can_schedule, hearing_officer_can_mark_held,
+         hearing_officer_can_issue_preliminary,
+         alj_can_schedule, alj_can_decide,
+         require_separate_decider,
+         statutory_window_days,
+         max_continuances,
+         is_active,
+         created_by)
+      VALUES
+        (${CHI_TENANT_ID}, ${CHI_JURISDICTION_CODE}, ${program},
+         true, true,
+         true,
+         false, true,
+         true,
+         35,
+         2,
+         true,
+         'system:seed:task-11183')
+      ON CONFLICT (tenant_id, jurisdiction_code, program_code) DO UPDATE SET
+    hearing_officer_can_schedule         = EXCLUDED.hearing_officer_can_schedule,
+    hearing_officer_can_mark_held        = EXCLUDED.hearing_officer_can_mark_held,
+    hearing_officer_can_issue_preliminary = EXCLUDED.hearing_officer_can_issue_preliminary,
+    alj_can_schedule                     = EXCLUDED.alj_can_schedule,
+    alj_can_decide                       = EXCLUDED.alj_can_decide,
+    require_separate_decider             = EXCLUDED.require_separate_decider,
+    statutory_window_days                = EXCLUDED.statutory_window_days,
+    max_continuances                     = EXCLUDED.max_continuances,
+    is_active                            = EXCLUDED.is_active,
+    created_by                           = EXCLUDED.created_by
+    `);
+
+    const rows = result.rowCount ?? 0;
+    if (rows > 0) {
+      inserted++;
+    } else {
+      skipped++;
+    }
+  }
+
+  logger.info(
+    `[seedChiHearingProgramConfig] CHI × ${CHI_PROGRAMS.length} city/county programs — ` +
+      `inserted: ${inserted}, skipped (already exist): ${skipped}`,
+  );
+}

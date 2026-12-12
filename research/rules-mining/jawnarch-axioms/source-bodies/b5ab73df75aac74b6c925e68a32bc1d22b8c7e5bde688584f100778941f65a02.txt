@@ -1,0 +1,1247 @@
+// @control(45CFR/265.3): Generates ACF-199 TANF federal data report with PII-redacted aggregate statistics
+/**
+ * TANF Federal Reporting Service — ACF-199 and ACF-196R Extract Generation
+ *
+ * 45 CFR § 265   — TANF reporting requirements
+ * 45 CFR § 265.3 — Quarterly data reports (ACF-199 TDRS submission)
+ * 45 CFR § 265.9 — Expenditure reports (ACF-196R)
+ * 42 U.S.C. § 611 — TANF accountability and information
+ *
+ * This service is the authoritative extract generator for TANF federal reporting.
+ * Every extract generation is appended to the cryptographic audit ledger.
+ *
+ * ACF-199 field mapping follows the TANF Data Reporting System (TDRS) specification
+ * published by ACF's Office of Family Assistance (OFA):
+ *   https://www.acf.hhs.gov/ofa/resource/tanf-data-reporting-system
+ *
+ * Monetary values: all integers stored in cents. CSV export divides by 100.
+ */
+
+import { db } from '../../api/db';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { tanfTdpSubmissions } from './schema/crossProgramQC.schema';
+import type { ProgramType } from '../../shared/schema/enums';
+import {
+  tanfFederalExtractRuns,
+  tanfAcf199Records,
+  tanfAcf196rRecords,
+  tanfSubmissionLog,
+  type InsertTanfAcf199Record,
+  type InsertTanfAcf196rRecord,
+  type TanfFederalExtractRun,
+  type TanfSubmissionLog,
+  type InsertTanfSubmissionLog,
+} from './schema/tanfFederalReporting.schema';
+import { auditLogService } from '../audit/auditLog.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { eq, and, gte, lte, sql, desc, count, avg, sum } from 'drizzle-orm';
+
+const logger = createLogger('tanfFederalReporting.service');
+
+export type ReportingQuarter = 'Q1' | 'Q2' | 'Q3' | 'Q4';
+
+export interface ExtractOptions {
+  jurisdictionCode: string;
+  fiscalYear: number;
+  quarter: ReportingQuarter;
+  generatedByUserId?: string;
+  generatedByUsername?: string;
+  format?: 'csv' | 'fixed-width';
+}
+
+interface QuarterDateRange {
+  start: Date;
+  end: Date;
+}
+
+function getQuarterDateRange(
+  fiscalYear: number,
+  quarter: ReportingQuarter,
+): QuarterDateRange {
+  const quarterMonths: Record<
+    ReportingQuarter,
+    { startMonth: number; startYear: number }
+  > = {
+    Q1: { startMonth: 10, startYear: fiscalYear - 1 },
+    Q2: { startMonth: 1, startYear: fiscalYear },
+    Q3: { startMonth: 4, startYear: fiscalYear },
+    Q4: { startMonth: 7, startYear: fiscalYear },
+  };
+  const { startMonth, startYear } = quarterMonths[quarter];
+  const start = new Date(startYear, startMonth - 1, 1);
+  const end = new Date(startYear, startMonth + 2, 0, 23, 59, 59, 999);
+  return { start, end };
+}
+
+function formatReportingQuarter(
+  fiscalYear: number,
+  quarter: ReportingQuarter,
+): string {
+  return `${fiscalYear}${quarter}`;
+}
+
+function stateCodeFromJurisdiction(jurisdictionCode: string): string {
+  const map: Record<string, string> = {
+    PHL: 'PA',
+    US: 'US',
+  };
+  return map[jurisdictionCode] ?? jurisdictionCode.slice(0, 2).toUpperCase();
+}
+
+/**
+ * Build CSV content from an array of header+row data.
+ * Values containing commas or newlines are quoted per RFC 4180.
+ */
+function toCsv(
+  headers: string[],
+  rows: (string | number | boolean | null | undefined)[][],
+): string {
+  const escape = (v: string | number | boolean | null | undefined): string => {
+    if (v === null || v === undefined) return '';
+    const s = String(v);
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  };
+  const lines = [
+    headers.map(escape).join(','),
+    ...rows.map((r) => r.map(escape).join(',')),
+  ];
+  return lines.join('\r\n');
+}
+
+/**
+ * ACF-199 TDRS fixed-width field specification.
+ *
+ * Column positions follow the ACF Office of Family Assistance (OFA) TANF Data Reporting
+ * System (TDRS) transmission file layout for Section 1 (active families, record type T1)
+ * and Section 2 (closed-case families, record type T2).
+ *
+ * Source: ACF OFA Data Reporting Guide — TANF Data Report fixed-width layout
+ *         https://www.acf.hhs.gov/ofa/resource/tanf-data-reporting-system
+ *
+ * Columns are 1-based. Every record is exactly TDRS_RECORD_LENGTH characters followed
+ * by CRLF. Monetary values are stored as integer cents (zero-padded). Indicator fields
+ * use '1'/'0'. All text fields are right-padded with spaces.
+ */
+
+export const TDRS_RECORD_LENGTH = 123;
+
+/** Right-pad (or left-pad) a value to an exact fixed-width column. */
+function padField(
+  val: string | number | null | undefined,
+  len: number,
+  mode: 'left' | 'right' = 'right',
+): string {
+  const s = val == null ? '' : String(val);
+  if (s.length >= len) return s.slice(0, len);
+  const padding = ' '.repeat(len - s.length);
+  return mode === 'left' ? padding + s : s + padding;
+}
+
+/** Zero-pad a non-negative integer to an exact fixed-width column. */
+function zeroPadField(val: number | null | undefined, len: number): string {
+  const n = val == null ? 0 : Math.max(0, Math.round(Number(val)));
+  return String(n).padStart(len, '0').slice(0, len);
+}
+
+/** ACF family-type code: 1 = single_parent, 2 = two_parent, 3 = child_only, 9 = other. */
+function familyTypeCode(ft: string | null | undefined): string {
+  switch (ft) {
+    case 'single_parent':
+      return '1';
+    case 'two_parent':
+      return '2';
+    case 'child_only':
+      return '3';
+    default:
+      return '9';
+  }
+}
+
+/**
+ * ACF-199 TDRS fixed-width column layout.
+ *
+ * The layout is declared once, here, and the writer is derived from it. Encoding
+ * the column positions implicitly in a hand-ordered array of string expressions
+ * made it impossible to assert that a record matches the published spec, which
+ * is how a duplicated column silently shifted every field after it.
+ *
+ * `start` is 1-based and computed from the preceding field widths, so a width
+ * change cannot leave a stale offset behind.
+ */
+const TDRS_ACF199_LAYOUT: ReadonlyArray<{
+  name: string;
+  length: number;
+  value: (r: InsertTanfAcf199Record) => string;
+}> = [
+  {
+    name: 'RECORD_TYPE',
+    length: 2,
+    value: (r) =>
+      padField(!r.section || r.section === 'section1_active' ? 'T1' : 'T2', 2),
+  },
+  // Federal ACF contract field — the 2-character state, not the JAWN jurisdiction.
+  { name: 'STATE_CODE', length: 2, value: (r) => padField(r.stateCode, 2) },
+  {
+    name: 'REPORTING_QUARTER',
+    length: 6,
+    value: (r) => padField(String(r.reportingQuarter ?? '').slice(0, 6), 6),
+  },
+  { name: 'STRATUM', length: 2, value: (r) => zeroPadField(r.stratum, 2) },
+  { name: 'FAMILY_ID', length: 20, value: (r) => padField(r.familyId, 20) },
+  {
+    name: 'FAMILY_TYPE',
+    length: 1,
+    value: (r) => familyTypeCode(r.familyType),
+  },
+  {
+    name: 'HOUSEHOLD_SIZE',
+    length: 2,
+    value: (r) => zeroPadField(r.householdSize, 2),
+  },
+  {
+    name: 'ADULT_COUNT',
+    length: 2,
+    value: (r) => zeroPadField(r.adultCount, 2),
+  },
+  {
+    name: 'CHILD_COUNT',
+    length: 2,
+    value: (r) => zeroPadField(r.childCount, 2),
+  },
+  {
+    name: 'CHILDREN_UNDER_18',
+    length: 2,
+    value: (r) => zeroPadField(r.childrenUnder18, 2),
+  },
+  {
+    name: 'COUNTABLE_MONTHS',
+    length: 3,
+    value: (r) => zeroPadField(r.countableMonths, 3),
+  },
+  {
+    name: 'MONTHS_IN_CURRENT_EPISODE',
+    length: 3,
+    value: (r) => zeroPadField(r.monthsInCurrentEpisode, 3),
+  },
+  {
+    name: 'BENEFIT_AMOUNT_MONTHLY',
+    length: 7,
+    value: (r) => zeroPadField(r.benefitAmountMonthlyCents, 7),
+  },
+  {
+    name: 'EARNINGS_MONTHLY',
+    length: 7,
+    value: (r) => zeroPadField(r.earningsMonthlyCents, 7),
+  },
+  {
+    name: 'UNEARNED_INCOME_MONTHLY',
+    length: 7,
+    value: (r) => zeroPadField(r.unearnedIncomeMonthlyCents, 7),
+  },
+  {
+    name: 'WORK_PARTICIPATION_ACTIVITY_CODE',
+    length: 3,
+    value: (r) => padField(r.workParticipationActivityCode, 3),
+  },
+  {
+    // Weekly work hours are tenths-encoded: 30 hours -> '0300', 20.5 -> '0205'.
+    name: 'WORK_PARTICIPATION_HOURS_WEEKLY',
+    length: 4,
+    value: (r) =>
+      zeroPadField(
+        r.workParticipationHoursWeekly != null
+          ? Math.round(Number(r.workParticipationHoursWeekly) * 10)
+          : 0,
+        4,
+      ),
+  },
+  {
+    name: 'HOURS_WORKED_WEEKLY',
+    length: 4,
+    value: (r) => zeroPadField(r.hoursWorkedWeekly, 4),
+  },
+  {
+    name: 'GOOD_CAUSE_EXEMPTION',
+    length: 1,
+    value: (r) => (r.goodCauseExemption ? '1' : '0'),
+  },
+  {
+    name: 'EMPLOYMENT_STATUS',
+    length: 10,
+    value: (r) => padField(r.employmentStatus, 10),
+  },
+  {
+    name: 'FAMILY_VIOLENCE_INDICATOR',
+    length: 1,
+    value: (r) => (r.familyViolenceIndicator ? '1' : '0'),
+  },
+  {
+    name: 'RECEIVES_SUBSIDIZED_HOUSING',
+    length: 1,
+    value: (r) => (r.receivesSubsidizedHousing ? '1' : '0'),
+  },
+  {
+    name: 'RECEIVES_SUBSIDIZED_CHILD_CARE',
+    length: 1,
+    value: (r) => (r.receivesSubsidizedChildCare ? '1' : '0'),
+  },
+  {
+    name: 'CLOSURE_REASON',
+    length: 20,
+    value: (r) => padField(r.closureReason, 20),
+  },
+  // JAWN jurisdiction identity (may be sub-state, e.g. 'PHL').
+  {
+    name: 'JURISDICTION_CODE',
+    length: 10,
+    value: (r) => padField(r.jurisdictionCode, 10),
+  },
+];
+
+/**
+ * ACF-199 field table with resolved 1-based column positions, derived from
+ * TDRS_ACF199_LAYOUT. Exported so the layout can be asserted against the
+ * published ACF spec rather than trusted.
+ */
+export const TDRS_ACF199_FIELDS: ReadonlyArray<{
+  name: string;
+  start: number;
+  length: number;
+}> = TDRS_ACF199_LAYOUT.reduce<
+  Array<{ name: string; start: number; length: number }>
+>((acc, field) => {
+  const previous = acc[acc.length - 1];
+  const start = previous ? previous.start + previous.length : 1;
+  acc.push({ name: field.name, start, length: field.length });
+  return acc;
+}, []);
+
+/**
+ * ACF-199 CSV headers per TDRS field specification.
+ * Order follows the published TANF Data Report (Section 1 / Section 2) layout.
+ */
+const ACF199_CSV_HEADERS = [
+  'RECORD_TYPE',
+  'FISCAL_YEAR',
+  'REPORTING_QUARTER',
+  'SECTION',
+  'JURISDICTION_CODE',
+  'STATE_CODE',
+  'FAMILY_ID',
+  'STRATUM',
+  'FAMILY_TYPE',
+  'HOUSEHOLD_SIZE',
+  'ADULT_COUNT',
+  'CHILD_COUNT',
+  'CHILDREN_UNDER_18',
+  'COUNTABLE_MONTHS',
+  'MONTHS_IN_CURRENT_EPISODE',
+  'BENEFIT_AMOUNT_MONTHLY',
+  'EARNINGS_MONTHLY',
+  'UNEARNED_INCOME_MONTHLY',
+  'WORK_PARTICIPATION_ACTIVITY_CODE',
+  'WORK_PARTICIPATION_HOURS_WEEKLY',
+  'HOURS_WORKED_WEEKLY',
+  'GOOD_CAUSE_EXEMPTION',
+  'EMPLOYMENT_STATUS',
+  'FAMILY_VIOLENCE_INDICATOR',
+  'RECEIVES_SUBSIDIZED_HOUSING',
+  'RECEIVES_SUBSIDIZED_CHILD_CARE',
+  'CLOSURE_REASON',
+  'STATUTORY_CITATION',
+] as const;
+
+/**
+ * ACF-196R CSV headers per TANF Quarterly Financial Report specification.
+ */
+const ACF196R_CSV_HEADERS = [
+  'RECORD_TYPE',
+  'FISCAL_YEAR',
+  'REPORTING_QUARTER',
+  'JURISDICTION_CODE',
+  'STATE_CODE',
+  'QUARTER_START_DATE',
+  'QUARTER_END_DATE',
+  'TOTAL_FAMILIES_SERVED',
+  'TOTAL_FAMILIES_ACTIVE_EOM',
+  'TOTAL_FAMILIES_OPENED',
+  'TOTAL_FAMILIES_CLOSED',
+  'TOTAL_BENEFIT_EXPENDITURES',
+  'TOTAL_ADMIN_EXPENDITURES',
+  'TOTAL_CHILD_CARE_EXPENDITURES',
+  'TOTAL_OTHER_SERVICES',
+  'AVG_MONTHLY_BENEFIT',
+  'AVG_COUNTABLE_MONTHS',
+  'WORK_PARTICIPATION_RATE_PCT',
+  'TWO_PARENT_WORK_RATE_PCT',
+  'STATUTORY_CITATION',
+] as const;
+
+/**
+ * Compute the TANF work participation rate (45 CFR § 261.22 / § 261.31).
+ *
+ * Qualifying criterion: adult recipient in an active family who worked >= 30 hours/week
+ * without a good-cause exemption (45 CFR § 261.31(a)).
+ * Rate = qualifying adults / total adults in active families.
+ * Returns null when no active families exist (avoids division-by-zero).
+ */
+function computeWorkParticipationRate(
+  activeRows: Array<{
+    hoursWorkedWeekly?: number | string | null;
+    goodCauseExemption?: boolean | null;
+  }>,
+): number | null {
+  if (activeRows.length === 0) return null;
+  const qualifying = activeRows.filter(
+    (r) =>
+      !r.goodCauseExemption &&
+      r.hoursWorkedWeekly !== null &&
+      r.hoursWorkedWeekly !== undefined &&
+      Number(r.hoursWorkedWeekly) >= 30,
+  );
+  return Math.round((qualifying.length / activeRows.length) * 10000) / 100;
+}
+
+export class TanfFederalReportingService {
+  /**
+   * Generate an ACF-199 quarterly data extract.
+   *
+   * Pulls TANF case data for the specified jurisdiction and quarter from:
+   *   1. tanf_tdp_submissions (primary — explicit federal reporting records)
+   *   2. cases + households (supplementary — fills gaps when TDP records are absent)
+   *
+   * Section 1 = active families (approved, sanctioned) at quarter-end
+   * Section 2 = families whose cases closed during the quarter
+   *
+   * Computes work participation rate (45 CFR § 261.22) and returns a non-blocking
+   * warning when the rate is below the federal 50% threshold.
+   *
+   * Audit: appends to audit_logs with action=ACF_EXTRACT_GENERATED (45 CFR § 265.3)
+   *
+   * Returns: { runId, recordCount, csvContent, workParticipationRatePct, workParticipationWarning }
+   */
+  async generateAcf199Extract(opts: ExtractOptions): Promise<{
+    runId: number;
+    recordCount: number;
+    csvContent: string;
+    workParticipationRatePct: number | null;
+    workParticipationWarning: boolean;
+  }> {
+    const {
+      jurisdictionCode: rawJurisdictionCode,
+      fiscalYear,
+      quarter,
+      generatedByUserId,
+      generatedByUsername,
+    } = opts;
+    const qr = formatReportingQuarter(fiscalYear, quarter);
+    // Two distinct identifiers, both required. `jurisdictionCode` is the JAWN
+    // jurisdiction ('PHL'); `stateCode` is the 2-character state ACF requires on
+    // the federal record ('PA'). Collapsing them loses sub-state identity.
+    const jurisdictionCode = rawJurisdictionCode;
+    const stateCode = stateCodeFromJurisdiction(rawJurisdictionCode);
+    const dateRange = getQuarterDateRange(fiscalYear, quarter);
+
+    logger.info('[TanfFederalReporting] Starting ACF-199 extract generation', {
+      jurisdictionCode,
+      fiscalYear,
+      quarter,
+      qr,
+    });
+
+    const [runRow] = await db
+      .insert(tanfFederalExtractRuns)
+      .values({
+        extractType: 'acf199',
+        jurisdictionCode,
+        fiscalYear,
+        reportingQuarter: qr,
+        status: 'generating',
+        fileFormat: opts.format ?? 'csv',
+        generatedByUserId: generatedByUserId ?? null,
+        generatedByUsername: generatedByUsername ?? null,
+        statutoryCitation: '45 CFR § 265.3',
+      })
+      .returning();
+
+    const runId = runRow.id;
+
+    try {
+      const acf199Rows: InsertTanfAcf199Record[] = [];
+
+      const tdpRows = await db
+        .select()
+        .from(tanfTdpSubmissions)
+        .where(eq(tanfTdpSubmissions.reportingQuarter, qr));
+
+      const caseRows = await db
+        .select({
+          id: cases.id,
+          householdId: cases.householdId,
+          program: cases.program,
+          status: cases.status,
+          benefitAmount: cases.benefitAmount,
+          householdSize: cases.householdSize,
+          jurisdictionCode: cases.jurisdictionCode,
+          submittedAt: cases.submittedAt,
+          determinationDate: cases.determinationDate,
+          expirationDate: cases.expirationDate,
+          certificationStartDate: cases.certificationStartDate,
+          certificationEndDate: cases.certificationEndDate,
+          applicationData: cases.applicationData,
+          createdAt: cases.createdAt,
+          updatedAt: cases.updatedAt,
+        })
+        .from(cases)
+        .where(
+          and(
+            eq(cases.program, 'TANF' as ProgramType),
+            jurisdictionCode !== 'US'
+              ? eq(cases.jurisdictionCode, jurisdictionCode)
+              : sql`1=1`,
+          ),
+        )
+        .orderBy(desc(cases.createdAt))
+        .limit(10000);
+
+      const tdpFamilyIds = new Set(tdpRows.map((r) => r.familyId));
+
+      for (const tdp of tdpRows) {
+        const section = tdp.closureReason
+          ? 'section2_closed'
+          : 'section1_active';
+        acf199Rows.push({
+          runId,
+          section,
+          jurisdictionCode,
+          stateCode,
+          reportingYear: fiscalYear,
+          reportingQuarter: qr,
+          caseId: tdp.caseId ?? null,
+          familyId: tdp.familyId,
+          stratum: tdp.stratum,
+          familyType: tdp.familyType,
+          householdSize: tdp.householdSize,
+          adultCount: tdp.adultCount,
+          childCount: tdp.childCount,
+          childrenUnder18: tdp.childCount,
+          countableMonths: tdp.countableMonths ?? 0,
+          monthsInCurrentEpisode: tdp.countableMonths ?? 0,
+          benefitAmountMonthlyCents: tdp.benefitAmountMonthly ?? null,
+          earningsMonthlyCents: tdp.earningsMonthly ?? null,
+          unearnedIncomeMonthlyCents: null,
+          childCareSubsidyCents: tdp.childCareSubsidy ?? null,
+          workParticipationActivityCode: tdp.workParticipationActivity ?? null,
+          workParticipationHoursWeekly: tdp.workParticipationHours
+            ? String(tdp.workParticipationHours)
+            : null,
+          hoursWorkedWeekly: tdp.hoursWorkedWeekly ?? null,
+          goodCauseExemption: tdp.goodCauseExemption ?? false,
+          employmentStatus: tdp.employmentStatus ?? null,
+          closureReason: tdp.closureReason ?? null,
+          familyViolenceIndicator: false,
+          receivesSubsidizedHousing: false,
+          receivesSubsidizedChildCare: false,
+          statutoryCitation: '45 CFR § 265.3',
+        });
+      }
+
+      for (const c of caseRows) {
+        const familyId = `CASE-${c.id}`;
+        if (tdpFamilyIds.has(familyId)) continue;
+
+        const isClosed = c.status === 'closed' || c.status === 'denied';
+        const section = isClosed ? 'section2_closed' : 'section1_active';
+
+        const benefitCents = c.benefitAmount
+          ? Math.round(Number(c.benefitAmount) * 100)
+          : null;
+
+        const appData = (c.applicationData ?? {}) as Record<string, unknown>;
+
+        acf199Rows.push({
+          runId,
+          section,
+          jurisdictionCode,
+          stateCode,
+          reportingYear: fiscalYear,
+          reportingQuarter: qr,
+          caseId: c.id,
+          familyId,
+          stratum: 1,
+          familyType: (appData['householdType'] as string) ?? 'single_parent',
+          householdSize: c.householdSize ?? 1,
+          adultCount: 1,
+          childCount:
+            (c.householdSize ?? 1) > 1 ? (c.householdSize ?? 1) - 1 : 0,
+          childrenUnder18:
+            (c.householdSize ?? 1) > 1 ? (c.householdSize ?? 1) - 1 : 0,
+          countableMonths: (appData['monthsReceived'] as number) ?? 0,
+          monthsInCurrentEpisode:
+            (appData['continuousMonthsReceived'] as number) ?? 0,
+          benefitAmountMonthlyCents: benefitCents,
+          earningsMonthlyCents: null,
+          unearnedIncomeMonthlyCents: null,
+          childCareSubsidyCents: null,
+          workParticipationActivityCode: null,
+          workParticipationHoursWeekly: null,
+          hoursWorkedWeekly: (appData['currentWorkHours'] as number) ?? null,
+          goodCauseExemption: false,
+          employmentStatus: (appData['employmentStatus'] as string) ?? null,
+          closureReason: isClosed ? 'case_closed' : null,
+          familyViolenceIndicator: false,
+          receivesSubsidizedHousing: false,
+          receivesSubsidizedChildCare: false,
+          statutoryCitation: '45 CFR § 265.3',
+        });
+      }
+
+      if (acf199Rows.length > 0) {
+        const chunkSize = 500;
+        for (let i = 0; i < acf199Rows.length; i += chunkSize) {
+          await db
+            .insert(tanfAcf199Records)
+            .values(acf199Rows.slice(i, i + chunkSize));
+        }
+      }
+
+      const recordCount = acf199Rows.length;
+
+      await db
+        .update(tanfFederalExtractRuns)
+        .set({
+          status: 'complete',
+          recordCount,
+          generatedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(tanfFederalExtractRuns.id, runId));
+
+      await auditLogService.log({
+        userId: generatedByUserId,
+        action: 'ACF_EXTRACT_GENERATED',
+        resource: 'tanf_federal_reporting',
+        resourceId: String(runId),
+        details: {
+          extractType: 'acf199',
+          jurisdictionCode,
+          fiscalYear,
+          quarter,
+          reportingQuarter: qr,
+          recordCount,
+          dateRangeStart: dateRange.start.toISOString(),
+          dateRangeEnd: dateRange.end.toISOString(),
+          statutoryCitation: '45 CFR § 265.3',
+          cfr: '45 CFR Part 265',
+          statute: '42 U.S.C. § 611',
+        },
+        complianceFramework: '45 CFR § 265.3 — TANF Quarterly Data Report',
+        sensitiveDataAccessed: true,
+      });
+
+      const csvContent = this._buildAcf199Csv(
+        acf199Rows as InsertTanfAcf199Record[],
+      );
+
+      const activeSection1 = acf199Rows.filter(
+        (r) => r.section === 'section1_active',
+      );
+      const workParticipationRatePct =
+        computeWorkParticipationRate(activeSection1);
+      const workParticipationWarning =
+        workParticipationRatePct !== null && workParticipationRatePct < 50;
+
+      logger.info(
+        '[TanfFederalReporting] ACF-199 extract generation complete',
+        {
+          runId,
+          recordCount,
+          jurisdictionCode,
+          quarter: qr,
+          workParticipationRatePct,
+          workParticipationWarning,
+        },
+      );
+
+      return {
+        runId,
+        recordCount,
+        csvContent,
+        workParticipationRatePct,
+        workParticipationWarning,
+      };
+    } catch (err) {
+      await db
+        .update(tanfFederalExtractRuns)
+        .set({
+          status: 'failed',
+          errorMessage: err instanceof Error ? err.message : String(err),
+          updatedAt: new Date(),
+        })
+        .where(eq(tanfFederalExtractRuns.id, runId));
+      logger.error('[TanfFederalReporting] ACF-199 extract generation failed', {
+        runId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Generate an ACF-196R quarterly expenditure summary.
+   *
+   * Aggregates benefit expenditure data across all TANF cases for the jurisdiction
+   * and quarter. One output row per jurisdiction × quarter.
+   *
+   * Computes work participation rate (45 CFR § 261.22) and stores it in
+   * tanf_acf196r_records.workParticipationRatePct. Returns a non-blocking warning
+   * when the rate is below the federal 50% threshold.
+   *
+   * Audit: appends to audit_logs with action=ACF_EXTRACT_GENERATED (45 CFR § 265.9)
+   */
+  async generateAcf196rExtract(opts: ExtractOptions): Promise<{
+    runId: number;
+    csvContent: string;
+    workParticipationRatePct: number | null;
+    workParticipationWarning: boolean;
+  }> {
+    const {
+      jurisdictionCode: rawJurisdictionCode,
+      fiscalYear,
+      quarter,
+      generatedByUserId,
+      generatedByUsername,
+    } = opts;
+    const qr = formatReportingQuarter(fiscalYear, quarter);
+    // See generateAcf199 — jurisdiction identity and the federal 2-character
+    // state code are separate fields on the ACF record.
+    const jurisdictionCode = rawJurisdictionCode;
+    const stateCode = stateCodeFromJurisdiction(rawJurisdictionCode);
+    const dateRange = getQuarterDateRange(fiscalYear, quarter);
+
+    logger.info('[TanfFederalReporting] Starting ACF-196R extract generation', {
+      jurisdictionCode,
+      fiscalYear,
+      quarter,
+    });
+
+    const [runRow] = await db
+      .insert(tanfFederalExtractRuns)
+      .values({
+        extractType: 'acf196r',
+        jurisdictionCode,
+        fiscalYear,
+        reportingQuarter: qr,
+        status: 'generating',
+        generatedByUserId: generatedByUserId ?? null,
+        generatedByUsername: generatedByUsername ?? null,
+        statutoryCitation: '45 CFR § 265.9',
+      })
+      .returning();
+
+    const runId = runRow.id;
+
+    try {
+      const tdpAgg = await db
+        .select({
+          totalFamilies: count(tanfTdpSubmissions.id),
+          totalBenefitCents: sum(tanfTdpSubmissions.benefitAmountMonthly),
+          totalChildCareCents: sum(tanfTdpSubmissions.childCareSubsidy),
+          avgBenefitCents: avg(tanfTdpSubmissions.benefitAmountMonthly),
+          avgCountableMonths: avg(tanfTdpSubmissions.countableMonths),
+        })
+        .from(tanfTdpSubmissions)
+        .where(eq(tanfTdpSubmissions.reportingQuarter, qr));
+
+      const caseAgg = await db
+        .select({
+          totalActive: count(cases.id),
+          totalBenefitAmount: sum(cases.benefitAmount),
+        })
+        .from(cases)
+        .where(
+          and(
+            eq(cases.program, 'TANF' as ProgramType),
+            gte(cases.createdAt, dateRange.start),
+            lte(cases.createdAt, dateRange.end),
+          ),
+        );
+
+      const closedCaseCount = await db
+        .select({ cnt: count(cases.id) })
+        .from(cases)
+        .where(
+          and(
+            eq(cases.program, 'TANF' as ProgramType),
+            eq(cases.status, 'closed'),
+            gte(cases.updatedAt, dateRange.start),
+            lte(cases.updatedAt, dateRange.end),
+          ),
+        );
+
+      const tdpRow = tdpAgg[0];
+      const caseRow = caseAgg[0];
+
+      const totalFamiliesServed =
+        Number(tdpRow?.totalFamilies ?? 0) + Number(caseRow?.totalActive ?? 0);
+      const totalBenefitCents =
+        Number(tdpRow?.totalBenefitCents ?? 0) +
+        Math.round(Number(caseRow?.totalBenefitAmount ?? 0) * 100);
+      const totalChildCareCents = Number(tdpRow?.totalChildCareCents ?? 0);
+      const avgBenefitCents =
+        totalFamiliesServed > 0
+          ? Math.round(totalBenefitCents / totalFamiliesServed)
+          : 0;
+      const avgCountableMonths = Number(tdpRow?.avgCountableMonths ?? 0);
+
+      const wprTdpRows = await db
+        .select({
+          hoursWorkedWeekly: tanfTdpSubmissions.hoursWorkedWeekly,
+          goodCauseExemption: tanfTdpSubmissions.goodCauseExemption,
+          closureReason: tanfTdpSubmissions.closureReason,
+        })
+        .from(tanfTdpSubmissions)
+        .where(eq(tanfTdpSubmissions.reportingQuarter, qr));
+
+      const wprCaseRows = await db
+        .select({
+          status: cases.status,
+          applicationData: cases.applicationData,
+        })
+        .from(cases)
+        .where(
+          and(
+            eq(cases.program, 'TANF' as ProgramType),
+            jurisdictionCode !== 'US'
+              ? eq(cases.jurisdictionCode, jurisdictionCode)
+              : sql`1=1`,
+          ),
+        );
+
+      const tdpActiveForWpr = wprTdpRows.filter((r) => !r.closureReason);
+      const caseActiveForWpr = wprCaseRows
+        .filter((r) => r.status !== 'closed' && r.status !== 'denied')
+        .map((r) => {
+          const appData = (r.applicationData ?? {}) as Record<string, unknown>;
+          return {
+            hoursWorkedWeekly:
+              (appData['currentWorkHours'] as number | undefined) ?? null,
+            goodCauseExemption: false,
+          };
+        });
+      const allActiveForWpr = [
+        ...tdpActiveForWpr.map((r) => ({
+          hoursWorkedWeekly: r.hoursWorkedWeekly,
+          goodCauseExemption: r.goodCauseExemption ?? false,
+        })),
+        ...caseActiveForWpr,
+      ];
+      const workParticipationRatePct =
+        computeWorkParticipationRate(allActiveForWpr);
+      const workParticipationWarning =
+        workParticipationRatePct !== null && workParticipationRatePct < 50;
+
+      const row196r: InsertTanfAcf196rRecord = {
+        runId,
+        jurisdictionCode,
+        stateCode,
+        fiscalYear,
+        reportingQuarter: qr,
+        quarterStartDate: dateRange.start,
+        quarterEndDate: dateRange.end,
+        totalFamiliesServed,
+        totalFamiliesActiveEom: totalFamiliesServed,
+        totalFamiliesOpenedDuringQuarter: Number(caseRow?.totalActive ?? 0),
+        totalFamiliesClosedDuringQuarter: Number(closedCaseCount[0]?.cnt ?? 0),
+        totalBenefitExpendituresCents: totalBenefitCents,
+        totalAdminExpendituresCents: 0,
+        totalChildCareExpendituresCents: totalChildCareCents,
+        totalTransportationCents: 0,
+        totalOtherServicesCents: 0,
+        avgMonthlyBenefitCents: avgBenefitCents,
+        medianMonthlyBenefitCents: null,
+        avgCountableMonths: String(avgCountableMonths.toFixed(2)),
+        workParticipationRatePct:
+          workParticipationRatePct !== null
+            ? String(workParticipationRatePct)
+            : null,
+        twoParentWorkRatePct: null,
+        statutoryCitation: '45 CFR § 265.9',
+      };
+
+      await db.insert(tanfAcf196rRecords).values(row196r);
+
+      await db
+        .update(tanfFederalExtractRuns)
+        .set({
+          status: 'complete',
+          recordCount: 1,
+          generatedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(tanfFederalExtractRuns.id, runId));
+
+      await auditLogService.log({
+        userId: generatedByUserId,
+        action: 'ACF_EXTRACT_GENERATED',
+        resource: 'tanf_federal_reporting',
+        resourceId: String(runId),
+        details: {
+          extractType: 'acf196r',
+          jurisdictionCode,
+          fiscalYear,
+          quarter,
+          reportingQuarter: qr,
+          totalFamiliesServed,
+          totalBenefitCents,
+          dateRangeStart: dateRange.start.toISOString(),
+          dateRangeEnd: dateRange.end.toISOString(),
+          statutoryCitation: '45 CFR § 265.9',
+          cfr: '45 CFR Part 265',
+          statute: '42 U.S.C. § 611',
+        },
+        complianceFramework:
+          '45 CFR § 265.9 — TANF Quarterly Expenditure Report',
+        sensitiveDataAccessed: true,
+      });
+
+      const csvContent = this._buildAcf196rCsv([row196r]);
+
+      logger.info(
+        '[TanfFederalReporting] ACF-196R extract generation complete',
+        {
+          runId,
+          jurisdictionCode,
+          quarter: qr,
+          totalFamiliesServed,
+          workParticipationRatePct,
+          workParticipationWarning,
+        },
+      );
+
+      return {
+        runId,
+        csvContent,
+        workParticipationRatePct,
+        workParticipationWarning,
+      };
+    } catch (err) {
+      await db
+        .update(tanfFederalExtractRuns)
+        .set({
+          status: 'failed',
+          errorMessage: err instanceof Error ? err.message : String(err),
+          updatedAt: new Date(),
+        })
+        .where(eq(tanfFederalExtractRuns.id, runId));
+      logger.error(
+        '[TanfFederalReporting] ACF-196R extract generation failed',
+        {
+          runId,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+      throw err;
+    }
+  }
+
+  /** List recent extract runs, optionally filtered by type and jurisdiction. */
+  async listExtractRuns(opts: {
+    extractType?: 'acf199' | 'acf196r';
+    jurisdictionCode?: string;
+    limit?: number;
+  }): Promise<TanfFederalExtractRun[]> {
+    const conditions = [];
+    if (opts.extractType)
+      conditions.push(eq(tanfFederalExtractRuns.extractType, opts.extractType));
+    if (opts.jurisdictionCode)
+      conditions.push(
+        eq(tanfFederalExtractRuns.jurisdictionCode, opts.jurisdictionCode),
+      );
+
+    return db
+      .select()
+      .from(tanfFederalExtractRuns)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(tanfFederalExtractRuns.createdAt))
+      .limit(opts.limit ?? 50);
+  }
+
+  /**
+   * Download ACF-199 extract by regenerating from stored records for a given run.
+   *
+   * Routes to fixed-width (.dat) builder when the run was created with
+   * format='fixed-width', otherwise returns CSV. Callers use the returned
+   * `format` string to set the correct Content-Disposition extension.
+   */
+  async downloadAcf199Csv(
+    runId: number,
+  ): Promise<{ content: string; format: string }> {
+    const [run] = await db
+      .select({ fileFormat: tanfFederalExtractRuns.fileFormat })
+      .from(tanfFederalExtractRuns)
+      .where(eq(tanfFederalExtractRuns.id, runId))
+      .limit(1);
+
+    const fileFormat = run?.fileFormat ?? 'csv';
+
+    const rows = await db
+      .select()
+      .from(tanfAcf199Records)
+      .where(eq(tanfAcf199Records.runId, runId))
+      .orderBy(tanfAcf199Records.familyId);
+
+    if (fileFormat === 'fixed-width') {
+      return {
+        content: this._buildAcf199FixedWidth(rows),
+        format: 'fixed-width',
+      };
+    }
+    return { content: this._buildAcf199Csv(rows), format: 'csv' };
+  }
+
+  /** Download ACF-196R CSV by regenerating from stored record for a given run. */
+  async downloadAcf196rCsv(runId: number): Promise<string> {
+    const rows = await db
+      .select()
+      .from(tanfAcf196rRecords)
+      .where(eq(tanfAcf196rRecords.runId, runId));
+    return this._buildAcf196rCsv(rows);
+  }
+
+  /**
+   * Build ACF-199 TDRS fixed-width content from stored records.
+   *
+   * Each record is exactly TDRS_RECORD_LENGTH (123) characters wide, terminated by CRLF.
+   * Field positions are defined in TDRS_ACF199_FIELDS (1-based, per ACF OFA spec).
+   *
+   * Family-type codes:
+   *   1 = single_parent  2 = two_parent  3 = child_only  9 = other/unknown
+   *
+   * Monetary values: integer cents, zero-padded to field width.
+   * Weekly work hours: tenths-encoded (30 hours → '0300'; 20.5 hours → '0205').
+   * Indicator flags: '1' = yes, '0' = no.
+   */
+  _buildAcf199FixedWidth(rows: InsertTanfAcf199Record[]): string {
+    const lines = rows.map((r) => {
+      // Derived from the single declared layout, so column positions cannot
+      // drift away from TDRS_ACF199_FIELDS.
+      const line = TDRS_ACF199_LAYOUT.map((field) =>
+        field.value(r).slice(0, field.length),
+      ).join('');
+      if (line.length !== TDRS_RECORD_LENGTH) {
+        logger.warn(
+          '[TanfFederalReporting] Fixed-width record length mismatch',
+          {
+            familyId: r.familyId,
+            expected: TDRS_RECORD_LENGTH,
+            actual: line.length,
+          },
+        );
+      }
+      return line;
+    });
+
+    return lines.join('\r\n');
+  }
+
+  /**
+   * Record a submission event for an extract run.
+   *
+   * Called when a program director has filed (or attempted to file) an extract
+   * with HHS/ACF's TDRS system. Creates an entry in tanf_submission_log and
+   * appends to the cryptographic audit ledger.
+   *
+   * 45 CFR § 265.3 / 45 CFR § 265.9 — quarterly filing obligations.
+   */
+  async recordSubmission(opts: {
+    runId: number;
+    submissionMethod: InsertTanfSubmissionLog['submissionMethod'];
+    hhsConfirmationNumber?: string;
+    submissionStatus: InsertTanfSubmissionLog['submissionStatus'];
+    submittedByUserId?: string;
+    submittedByUsername?: string;
+    notes?: string;
+  }): Promise<TanfSubmissionLog> {
+    const {
+      runId,
+      submissionMethod,
+      hhsConfirmationNumber,
+      submissionStatus,
+      submittedByUserId,
+      submittedByUsername,
+      notes,
+    } = opts;
+
+    const run = await db
+      .select({
+        id: tanfFederalExtractRuns.id,
+        extractType: tanfFederalExtractRuns.extractType,
+        jurisdictionCode: tanfFederalExtractRuns.jurisdictionCode,
+        fiscalYear: tanfFederalExtractRuns.fiscalYear,
+        reportingQuarter: tanfFederalExtractRuns.reportingQuarter,
+      })
+      .from(tanfFederalExtractRuns)
+      .where(eq(tanfFederalExtractRuns.id, runId))
+      .limit(1);
+
+    if (run.length === 0) {
+      throw new Error(`Extract run #${runId} not found`);
+    }
+
+    const [row] = await db
+      .insert(tanfSubmissionLog)
+      .values({
+        runId,
+        submittedAt: new Date(),
+        submissionMethod: submissionMethod ?? 'manual_upload',
+        hhsConfirmationNumber: hhsConfirmationNumber ?? null,
+        submissionStatus: submissionStatus ?? 'pending',
+        submittedByUserId: submittedByUserId ?? null,
+        submittedByUsername: submittedByUsername ?? null,
+        notes: notes ?? null,
+        statutoryCitation:
+          run[0].extractType === 'acf196r'
+            ? '45 CFR § 265.9'
+            : '45 CFR § 265.3',
+        updatedAt: new Date(),
+      })
+      .returning();
+
+    await auditLogService.log({
+      userId: submittedByUserId,
+      action: 'TANF_SUBMISSION_RECORDED',
+      resource: 'tanf_submission_log',
+      resourceId: String(row.id),
+      details: {
+        runId,
+        extractType: run[0].extractType,
+        jurisdictionCode: run[0].jurisdictionCode,
+        fiscalYear: run[0].fiscalYear,
+        reportingQuarter: run[0].reportingQuarter,
+        submissionMethod,
+        submissionStatus,
+        hhsConfirmationNumber: hhsConfirmationNumber ?? null,
+        cfr: '45 CFR Part 265',
+        statute: '42 U.S.C. § 611',
+      },
+      complianceFramework: '45 CFR § 265 — TANF Federal Submission Tracking',
+      sensitiveDataAccessed: false,
+    });
+
+    logger.info('[TanfFederalReporting] Submission recorded', {
+      submissionId: row.id,
+      runId,
+      submissionStatus,
+      hhsConfirmationNumber,
+    });
+
+    return row;
+  }
+
+  /**
+   * List submission log entries for a specific extract run (or all runs).
+   *
+   * Returns entries ordered newest-first.
+   */
+  async listSubmissions(opts: {
+    runId?: number;
+    limit?: number;
+  }): Promise<TanfSubmissionLog[]> {
+    const conditions = [];
+    if (opts.runId != null)
+      conditions.push(eq(tanfSubmissionLog.runId, opts.runId));
+
+    return db
+      .select()
+      .from(tanfSubmissionLog)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(tanfSubmissionLog.submittedAt))
+      .limit(opts.limit ?? 100);
+  }
+
+  private _buildAcf199Csv(rows: InsertTanfAcf199Record[]): string {
+    const dataRows = rows.map((r) => [
+      'ACF199',
+      r.reportingYear,
+      r.reportingQuarter,
+      r.section ?? 'section1_active',
+      r.jurisdictionCode,
+      r.stateCode,
+      r.familyId,
+      r.stratum ?? 1,
+      r.familyType,
+      r.householdSize,
+      r.adultCount,
+      r.childCount,
+      r.childrenUnder18 ?? 0,
+      r.countableMonths ?? 0,
+      r.monthsInCurrentEpisode ?? 0,
+      r.benefitAmountMonthlyCents != null
+        ? (r.benefitAmountMonthlyCents / 100).toFixed(2)
+        : '',
+      r.earningsMonthlyCents != null
+        ? (r.earningsMonthlyCents / 100).toFixed(2)
+        : '',
+      r.unearnedIncomeMonthlyCents != null
+        ? (r.unearnedIncomeMonthlyCents / 100).toFixed(2)
+        : '',
+      r.workParticipationActivityCode ?? '',
+      r.workParticipationHoursWeekly ?? '',
+      r.hoursWorkedWeekly ?? '',
+      r.goodCauseExemption ? 'Y' : 'N',
+      r.employmentStatus ?? '',
+      r.familyViolenceIndicator ? 'Y' : 'N',
+      r.receivesSubsidizedHousing ? 'Y' : 'N',
+      r.receivesSubsidizedChildCare ? 'Y' : 'N',
+      r.closureReason ?? '',
+      r.statutoryCitation ?? '45 CFR § 265.3',
+    ]);
+    return toCsv([...ACF199_CSV_HEADERS], dataRows);
+  }
+
+  private _buildAcf196rCsv(rows: InsertTanfAcf196rRecord[]): string {
+    const dataRows = rows.map((r) => [
+      'ACF196R',
+      r.fiscalYear,
+      r.reportingQuarter,
+      r.jurisdictionCode,
+      r.stateCode,
+      r.quarterStartDate instanceof Date
+        ? r.quarterStartDate.toISOString().slice(0, 10)
+        : (r.quarterStartDate ?? ''),
+      r.quarterEndDate instanceof Date
+        ? r.quarterEndDate.toISOString().slice(0, 10)
+        : (r.quarterEndDate ?? ''),
+      r.totalFamiliesServed ?? 0,
+      r.totalFamiliesActiveEom ?? 0,
+      r.totalFamiliesOpenedDuringQuarter ?? 0,
+      r.totalFamiliesClosedDuringQuarter ?? 0,
+      r.totalBenefitExpendituresCents != null
+        ? (r.totalBenefitExpendituresCents / 100).toFixed(2)
+        : '0.00',
+      r.totalAdminExpendituresCents != null
+        ? (r.totalAdminExpendituresCents / 100).toFixed(2)
+        : '0.00',
+      r.totalChildCareExpendituresCents != null
+        ? (r.totalChildCareExpendituresCents / 100).toFixed(2)
+        : '0.00',
+      r.totalOtherServicesCents != null
+        ? (r.totalOtherServicesCents / 100).toFixed(2)
+        : '0.00',
+      r.avgMonthlyBenefitCents != null
+        ? (r.avgMonthlyBenefitCents / 100).toFixed(2)
+        : '',
+      r.avgCountableMonths ?? '',
+      r.workParticipationRatePct ?? '',
+      r.twoParentWorkRatePct ?? '',
+      r.statutoryCitation ?? '45 CFR § 265.9',
+    ]);
+    return toCsv([...ACF196R_CSV_HEADERS], dataRows);
+  }
+}
+
+export const tanfFederalReportingService = new TanfFederalReportingService();

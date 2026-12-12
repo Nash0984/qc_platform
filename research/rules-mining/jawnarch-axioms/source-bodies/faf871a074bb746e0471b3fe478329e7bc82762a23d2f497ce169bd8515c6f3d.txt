@@ -1,0 +1,481 @@
+/**
+ * EBT Theft Claim Routes — GAP-EBT-003
+ * =====================================
+ * Statutory authority: 7 CFR 274.6; Consolidated Appropriations Act 2023 §3;
+ *                      FNS SP 08-2023 (State agency intake guidance)
+ *
+ * Two routers exported:
+ *
+ *   ebtTheftClaimCaseRouter  — mounted at /api/cases
+ *     POST /:caseId/ebt-theft-claim         — file a new theft report
+ *     GET  /:caseId/ebt-theft-claims        — list all claims for a case
+ *
+ *   ebtTheftClaimRouter      — mounted at /api/ebt-theft-claims
+ *     GET  /                  — supervisor dashboard: open claims with deadlines
+ *     PATCH /:claimId/approve — approve + set 10-business-day replacement deadline
+ *     PATCH /:claimId/deny    — deny with mandatory documented reason
+ *     PATCH /:claimId/replace — mark replacement as issued (EBT processor stub)
+ *
+ * Role guards:
+ *   Filing:    applicant, eligibility_worker, qc_reviewer, supervisor, program_admin,
+ *              jurisdiction_admin (self-filing is a legal right)
+ *   Approval:  requireMinimumRole('supervisor') — hierarchical guard
+ *   Dashboard: requireMinimumRole('supervisor')
+ *
+ * requireAuth is enforced at mount point in server/routes.ts.
+ */
+
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireRole, requireMinimumRole } from '../middleware/auth';
+import { logger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { caseDataService } from '../../cases/determinations/caseData.service';
+import {
+  fileClaim,
+  approveClaim,
+  denyClaim,
+  markReplaced,
+  getOpenClaimsForDashboard,
+  getCaseTheftClaims,
+  EbtClaimNotFoundError,
+  EbtClaimAlreadyResolvedError,
+} from '../../cases/determinations/ebtTheftClaim.service';
+
+const LOG = '[EbtTheftClaim]';
+
+// ── Validation schemas ────────────────────────────────────────────────────────
+
+const FileClaimBody = z.object({
+  theftType: z.enum(['skimming', 'account_compromise', 'card_stolen']),
+  dateRangeStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
+  dateRangeEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
+  claimedAmountCents: z
+    .number()
+    .int()
+    .positive('Amount must be a positive integer in cents (ADR-006)'),
+  notes: z.string().max(2_000).optional().nullable(),
+});
+
+const ApproveClaimBody = z.object({
+  notes: z.string().max(2_000).optional().nullable(),
+});
+
+const DenyClaimBody = z.object({
+  denialReason: z
+    .string()
+    .min(10, 'Denial reason must be at least 10 characters for audit trail')
+    .max(2_000),
+});
+
+// ── Case-scoped router ────────────────────────────────────────────────────────
+
+export const ebtTheftClaimCaseRouter = Router();
+
+/**
+ * POST /api/cases/:caseId/ebt-theft-claim
+ *
+ * File a new EBT theft report against a case.
+ * Open to applicants (self-filing right under 7 CFR 274.6(a)) and all staff.
+ */
+/** @apiDoc {"title":"Create Ebt Theft Claim","auth":"role-restricted","description":"Creates a new ebt theft claim record. Requires appropriate role."} */
+ebtTheftClaimCaseRouter.post(
+  '/:caseId/ebt-theft-claim',
+  requireRole(
+    'applicant',
+    'eligibility_worker',
+    'qc_reviewer',
+    'qc_supervisor',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+  ),
+  asyncHandler(async (req, res): Promise<unknown> => {
+    const caseId = parseInt(req.params.caseId as string, 10);
+    if (isNaN(caseId) || caseId <= 0) {
+      return res.status(400).json({
+        error: 'INVALID_CASE_ID',
+        detail: 'caseId must be a positive integer',
+      });
+    }
+
+    // IDOR guard: applicants may only file against their own cases (7 CFR 274.6(a)).
+    // Staff roles (eligibility_worker+) may file against any case.
+    const userRole = req.user?.role ?? 'applicant';
+    const isStaff = [
+      'eligibility_worker',
+      'qc_reviewer',
+      'qc_supervisor',
+      'supervisor',
+      'program_admin',
+      'jurisdiction_admin',
+    ].includes(userRole);
+
+    if (!isStaff) {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
+      const userHouseholds =
+        await caseDataService.getHouseholdsByPrimaryUserId(userId);
+      if (userHouseholds.length > 0) {
+        const userCases = await caseDataService.getCasesByHouseholdIds(
+          userHouseholds.map((h) => h.id),
+        );
+        const owned = userCases.some((c) => c.id === caseId);
+        if (!owned) {
+          return res.status(403).json({ error: 'FORBIDDEN' });
+        }
+      } else {
+        return res.status(403).json({ error: 'FORBIDDEN' });
+      }
+    }
+
+    const parsed = FileClaimBody.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'INVALID_REQUEST', detail: parsed.error.flatten() });
+    }
+
+    const {
+      theftType,
+      dateRangeStart,
+      dateRangeEnd,
+      claimedAmountCents,
+      notes,
+    } = parsed.data;
+
+    if (dateRangeStart > dateRangeEnd) {
+      return res.status(400).json({
+        error: 'INVALID_DATE_RANGE',
+        detail: 'dateRangeStart must be on or before dateRangeEnd',
+      });
+    }
+
+    try {
+      const claim = await fileClaim({
+        caseId,
+        tenantId: req.user?.tenantId ?? null,
+        reportedById: req.user?.id ?? 'unknown',
+        theftType,
+        dateRangeStart,
+        dateRangeEnd,
+        claimedAmountCents,
+        notes,
+        req,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: String(req.user?.id ?? ''),
+          action: 'EBT_THEFT_CLAIM_FILED',
+          resource: 'ebt_theft_claim',
+          resourceId: String(claim.id),
+          details: { caseId, theftType, claimedAmountCents },
+          req,
+        });
+      } catch (_ae) {}
+
+      return res.status(201).json({
+        success: true,
+        claim,
+        message:
+          'EBT theft claim filed. A supervisor will review within 24 hours per 7 CFR 274.6(c).',
+        statutoryCitation: '7 CFR 274.6; CAA 2023 §3',
+      });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to file EBT theft claim');
+      logger.error(`${LOG} POST /:caseId/ebt-theft-claim failed`, {
+        error: msg,
+        caseId,
+      });
+      if (err instanceof Error && err.message.includes('not found')) {
+        return res.status(404).json({ error: 'CASE_NOT_FOUND', detail: msg });
+      }
+      return res.status(500).json({ error: 'EBT_CLAIM_FAILED', detail: msg });
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:caseId/ebt-theft-claims
+ *
+ * List all theft claims for a case.
+ * Applicants may only view claims for cases they own (IDOR guard).
+ * Staff (eligibility_worker+) may view any case's claims.
+ */
+/** @apiDoc {"title":"Get Ebt Theft Claim","auth":"min_role:applicant","description":"Returns a single ebt theft claims record by the provided identifier. Requires minimum applicant role."} */
+ebtTheftClaimCaseRouter.get(
+  '/:caseId/ebt-theft-claims',
+  requireMinimumRole('applicant'),
+  asyncHandler(async (req, res) => {
+    const caseId = parseInt(req.params.caseId as string, 10);
+    if (isNaN(caseId) || caseId <= 0) {
+      return res.status(400).json({ error: 'INVALID_CASE_ID' });
+    }
+
+    const userRole = req.user?.role ?? 'applicant';
+    const isStaff = [
+      'eligibility_worker',
+      'qc_reviewer',
+      'qc_supervisor',
+      'supervisor',
+      'program_admin',
+      'jurisdiction_admin',
+    ].includes(userRole);
+
+    if (!isStaff) {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
+      const userHouseholds =
+        await caseDataService.getHouseholdsByPrimaryUserId(userId);
+      if (userHouseholds.length > 0) {
+        const userCases = await caseDataService.getCasesByHouseholdIds(
+          userHouseholds.map((h) => h.id),
+        );
+        const owned = userCases.some((c) => c.id === caseId);
+        if (!owned) {
+          return res.status(403).json({ error: 'FORBIDDEN' });
+        }
+      } else {
+        return res.status(403).json({ error: 'FORBIDDEN' });
+      }
+    }
+
+    try {
+      const claims = await getCaseTheftClaims(caseId);
+      return res.json({ success: true, total: claims.length, claims });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to fetch EBT theft claims');
+      logger.error(`${LOG} GET /:caseId/ebt-theft-claims failed`, {
+        error: msg,
+      });
+      return res
+        .status(500)
+        .json({ error: 'EBT_CLAIMS_FETCH_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ── Claim-level router ────────────────────────────────────────────────────────
+
+export const ebtTheftClaimRouter = Router();
+
+/**
+ * GET /api/ebt-theft-claims
+ *
+ * Supervisor dashboard view — open claims sorted by urgency with days-remaining
+ * countdown. Filters to the requesting user's tenant.
+ */
+/** @apiDoc {"title":"List ","auth":"min_role:supervisor","description":"Returns a list of ebttheftclaim records in the Case Management domain. Requires minimum supervisor role."} */
+ebtTheftClaimRouter.get(
+  '/',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    try {
+      const tenantId = req.user?.tenantId ?? null;
+      const claims = await getOpenClaimsForDashboard(tenantId);
+      return res.json({
+        success: true,
+        total: claims.length,
+        claims,
+        statutoryCitation:
+          '7 CFR 274.6(b) — 10 federal business days from verified claim',
+      });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to fetch EBT theft claims dashboard');
+      logger.error(`${LOG} GET / dashboard failed`, { error: msg });
+      return res
+        .status(500)
+        .json({ error: 'EBT_DASHBOARD_FAILED', detail: msg });
+    }
+  }),
+);
+
+/**
+ * PATCH /api/ebt-theft-claims/:claimId/approve
+ *
+ * Approve a claim and set the 10-business-day replacement deadline.
+ * Supervisor+ only.
+ */
+/** @apiDoc {"title":"Update Approve","auth":"min_role:supervisor","description":"Partially updates the approve record identified by the path parameter. Requires minimum supervisor role.","requestShape":{"notes":"required"}} */
+ebtTheftClaimRouter.patch(
+  '/:claimId/approve',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const claimId = req.params.claimId as string;
+    if (!claimId) return res.status(400).json({ error: 'MISSING_CLAIM_ID' });
+
+    const parsed = ApproveClaimBody.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'INVALID_REQUEST', detail: parsed.error.flatten() });
+    }
+
+    try {
+      const updated = await approveClaim({
+        claimId,
+        approvedById: req.user?.id ?? 'unknown',
+        notes: parsed.data.notes,
+        req,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: String(req.user?.id ?? ''),
+          action: 'EBT_THEFT_CLAIM_APPROVED',
+          resource: 'ebt_theft_claim',
+          resourceId: String(claimId),
+          details: { replacementDeadline: updated.replacementDeadline },
+          req,
+        });
+      } catch (_ae) {}
+
+      return res.json({
+        success: true,
+        claim: updated,
+        message: `Claim approved. Replacement deadline: ${updated.replacementDeadline?.toISOString()?.slice(0, 10)}. Issuer notified per 7 CFR 274.6(b).`,
+        statutoryCitation: '7 CFR 274.6(b); CAA 2023 §3',
+      });
+    } catch (err) {
+      if (err instanceof EbtClaimNotFoundError) {
+        return res.status(404).json({
+          error: 'CLAIM_NOT_FOUND',
+          detail: safeError(err, 'Claim not found'),
+        });
+      }
+      if (err instanceof EbtClaimAlreadyResolvedError) {
+        return res.status(409).json({
+          error: 'CLAIM_ALREADY_RESOLVED',
+          detail: safeError(err, 'Claim already resolved'),
+        });
+      }
+      const msg = safeError(err, 'Failed to approve EBT theft claim');
+      logger.error(`${LOG} PATCH /:claimId/approve failed`, {
+        error: msg,
+        claimId,
+      });
+      return res.status(500).json({ error: 'EBT_APPROVE_FAILED', detail: msg });
+    }
+  }),
+);
+
+/**
+ * PATCH /api/ebt-theft-claims/:claimId/deny
+ *
+ * Deny a claim. Documented denial reason is mandatory for audit/due-process.
+ * Supervisor+ only.
+ */
+/** @apiDoc {"title":"Update Deny","auth":"min_role:supervisor","description":"Partially updates the deny record identified by the path parameter. Requires minimum supervisor role.","requestShape":{"denialReason":"required"}} */
+ebtTheftClaimRouter.patch(
+  '/:claimId/deny',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const claimId = req.params.claimId as string;
+    if (!claimId) return res.status(400).json({ error: 'MISSING_CLAIM_ID' });
+
+    const parsed = DenyClaimBody.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'INVALID_REQUEST', detail: parsed.error.flatten() });
+    }
+
+    try {
+      const updated = await denyClaim({
+        claimId,
+        deniedById: req.user?.id ?? 'unknown',
+        denialReason: parsed.data.denialReason,
+        req,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: String(req.user?.id ?? ''),
+          action: 'EBT_THEFT_CLAIM_DENIED',
+          resource: 'ebt_theft_claim',
+          resourceId: String(claimId),
+          details: { denialReason: parsed.data.denialReason },
+          req,
+        });
+      } catch (_ae) {}
+
+      return res.json({
+        success: true,
+        claim: updated,
+        message:
+          'Claim denied. Applicant must be notified of denial, grounds, and appeal rights (7 CFR 273.15).',
+      });
+    } catch (err) {
+      if (err instanceof EbtClaimNotFoundError) {
+        return res.status(404).json({
+          error: 'CLAIM_NOT_FOUND',
+          detail: safeError(err, 'Claim not found'),
+        });
+      }
+      if (err instanceof EbtClaimAlreadyResolvedError) {
+        return res.status(409).json({
+          error: 'CLAIM_ALREADY_RESOLVED',
+          detail: safeError(err, 'Claim already resolved'),
+        });
+      }
+      const msg = safeError(err, 'Failed to deny EBT theft claim');
+      logger.error(`${LOG} PATCH /:claimId/deny failed`, {
+        error: msg,
+        claimId,
+      });
+      return res.status(500).json({ error: 'EBT_DENY_FAILED', detail: msg });
+    }
+  }),
+);
+
+/**
+ * PATCH /api/ebt-theft-claims/:claimId/replace
+ *
+ * Confirm EBT replacement was issued (EBT processor stub).
+ * Actual card reissuance requires EBT processor partner adapter integration.
+ * Supervisor+ only.
+ */
+/** @apiDoc {"title":"Update Replace","auth":"min_role:supervisor","description":"Partially updates the replace record identified by the path parameter. Requires minimum supervisor role."} */
+ebtTheftClaimRouter.patch(
+  '/:claimId/replace',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const claimId = req.params.claimId as string;
+    if (!claimId) return res.status(400).json({ error: 'MISSING_CLAIM_ID' });
+
+    try {
+      const result = await markReplaced(
+        claimId,
+        req.user?.id ?? 'unknown',
+        req,
+      );
+      const { adapterResult, ...claim } = result;
+
+      return res.json({
+        success: true,
+        claim,
+        adapterResult,
+        message: adapterResult.queued
+          ? `EBT card replacement queued with processor. Estimated delivery: ${adapterResult.estimatedDays ?? 5} business days per 7 CFR 274.6(b).`
+          : `EBT card replacement submitted to processor (ref: ${adapterResult.processorRef ?? 'pending'}). Estimated delivery: ${adapterResult.estimatedDays ?? 5} business days per 7 CFR 274.6(b).`,
+        statutoryCitation: '7 CFR 274.6(b); CAA 2023 §3',
+      });
+    } catch (err) {
+      if (err instanceof EbtClaimNotFoundError) {
+        return res.status(404).json({
+          error: 'CLAIM_NOT_FOUND',
+          detail: safeError(err, 'Claim not found'),
+        });
+      }
+      const msg = safeError(err, 'Failed to request EBT card replacement');
+      logger.error(`${LOG} PATCH /:claimId/replace failed`, {
+        error: msg,
+        claimId,
+      });
+      return res.status(500).json({ error: 'EBT_REPLACE_FAILED', detail: msg });
+    }
+  }),
+);

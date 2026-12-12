@@ -1,0 +1,1113 @@
+// @control(7CFR/273.15): Validates case assertions before adverse-action determination is finalized
+/**
+ * Case Assertion Service — ABox (Assertion Box) Implementation
+ * JAWN v9.0.0 Federal Standard
+ *
+ * This service implements the ABox layer of the three-layer thesis architecture,
+ * responsible for creating logical assertions representing individual case facts.
+ *
+ * The ABox encodes:
+ * - Individual case facts: income, household size, assets, employment status, etc.
+ * - Assertions as logical predicates: formal expressions matching TBox terms
+ * - Verification status: whether assertions are verified against source documents
+ * - Extraction methods: how facts were derived (direct mapping, calculation, LLM, etc.)
+ *
+ * ABox assertions support jurisdiction-aware (jurisdictionCode) and program-aware filtering
+ * to handle varying data requirements across states and benefit programs.
+ *
+ * The ABox performs semantic matching against the legal ontology (TBox) to map
+ * household data fields to formal predicates before Z3 verification.
+ *
+ * Works with:
+ * - legalOntology.service.ts (TBox): formal rules and concepts
+ * - z3Solver.service.ts (SMT Solver): verification engine
+ */
+import { db } from '../../api/db';
+import { caseAssertions, ontologyTerms, CaseAssertion } from '../../engine/policy/schema/policy.schema';
+import { cases } from './schema/eligibility.schema';
+import { households } from './schema/household.schema';
+import { dataProvenance } from '../../compliance/reporting/schema/compliance.schema';
+import { eq, and, sql, desc } from 'drizzle-orm';
+import { legalOntologyService } from '../../engine/policy/ontologies/legalOntology.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const _clientCases = cases;
+const _householdProfiles = households;
+
+export type AssertionType = 'fact' | 'claim' | 'explanation_derived';
+export type ExtractionMethod =
+  | 'direct_mapping'
+  | 'llm_extraction'
+  | 'calculation'
+  | 'document_verification'
+  | 'state_config'
+  /**
+   * Data sourced from an external agency data match (e.g. CSEA, FDSH, SSA).
+   * Used when predicate values originate from a federal/state cross-match
+   * rather than user input, document OCR, or internal calculation.
+   */
+  | 'external_match';
+
+interface CaseFactInput {
+  predicateName: string;
+  predicateValue: string | number | boolean;
+  predicateOperator?: '=' | '<' | '>' | '<=' | '>=' | '!=' | 'in';
+  comparisonValue?: string;
+  sourceField: string;
+  assertionType?: AssertionType;
+  extractionMethod?: ExtractionMethod;
+  z3Assertion?: string;
+}
+
+interface HouseholdData {
+  grossMonthlyIncome?: number;
+  netMonthlyIncome?: number;
+  householdSize?: number;
+  countableResources?: number;
+  hasElderlyMember?: boolean;
+  hasDisabledMember?: boolean;
+  isResident?: boolean;
+  stateOfResidence?: string;
+  citizenshipStatus?: string;
+  employmentHours?: number;
+  isABAWD?: boolean;
+  hasDependent?: boolean;
+  dependentAge?: number;
+  isStudent?: boolean;
+  studentWorkHours?: number;
+  earnedIncome?: number;
+  shelterCosts?: number;
+  dependentCareCosts?: number;
+  medicalCosts?: number;
+  childSupportPaid?: number;
+  // TANF predicates (Z3.Int sort — integer cents)
+  tanfTimeLimitMonths?: number;
+  // Medicaid predicates (Z3.Int sort — integer cents)
+  adjustedGrossIncomeCents?: number;
+  medicaidFPLCategory?: number;
+  // LIHEAP predicates (Z3.Int sort — integer cents)
+  homeEnergyCostsCents?: number;
+  utilityAllowanceCents?: number;
+  adjustedGrossIncome?: number;
+  investmentIncome?: number;
+  filingStatus?: string;
+  numberOfQualifyingChildren?: number;
+  numberOfOtherDependents?: number;
+  areaMedianIncome?: number;
+  isPregnant?: boolean;
+  isBreastfeeding?: boolean;
+  isPostpartum?: boolean;
+  isInfant?: boolean;
+  childAge?: number;
+  isNutritionalRisk?: boolean;
+  isCompetentProfessionalAuth?: boolean;
+  isNewAdmission?: boolean;
+  hasHomeEnergyCostResponsibility?: boolean;
+  receivesSNAP?: boolean;
+  receivesMedicaid?: boolean;
+  receivesTANF?: boolean;
+  receivesSSI?: boolean;
+  parentActivityStatus?: string;
+  isCouple?: boolean;
+  isSponsoredImmigrant?: boolean;
+  netCountableIncome?: number;
+  familyAssets?: number;
+  isBlind?: boolean;
+  age?: number;
+  /**
+   * Annual MAGI income in integer cents, computed per 42 CFR § 435.603 and
+   * 26 U.S.C. § 36B(d)(2). Maps to Z3 predicate `magiIncome` for axiom
+   * fr_fed_medicaid_magi_138 (138% FPL ACA expansion threshold + 5% disregard).
+   * Must be passed for MEDICAID program pathways — do NOT pass grossMonthlyIncome
+   * for MAGI determinations (7 CFR 273.10 integer-cents mandate applies).
+   */
+  magiIncomeCents?: number;
+}
+
+function alignPredicateToConcept(predicateName: string): string {
+  const normalized = predicateName.toLowerCase();
+  const conceptMap: Record<string, string> = {
+    income: 'gross_income',
+    grossmonthlyincome: 'gross_income',
+    netmonthlyincome: 'net_income',
+    earnedincome: 'earned_income',
+    earned: 'earned_income',
+    unearnedIncome: 'unearned_income',
+    unearned: 'unearned_income',
+    size: 'household_size',
+    hh_size: 'household_size',
+    householdsize: 'household_size',
+    resources: 'countable_resources',
+    assets: 'countable_resources',
+    countableresources: 'countable_resources',
+    familyassets: 'countable_resources',
+    stateofresidence: 'residency_state',
+    isresident: 'residency_state',
+    citizenshipstatus: 'citizenship_status',
+  };
+  return conceptMap[normalized] ?? predicateName;
+}
+
+class CaseAssertionService {
+  async createAssertion(
+    caseId: number,
+    jurisdictionCode: string,
+    programCode: string,
+    fact: CaseFactInput,
+    householdProfileId?: number,
+    tenantId?: string,
+    documentId?: string,
+    traceId?: string,
+  ): Promise<CaseAssertion> {
+    const ontologyTerm = await this.findMatchingOntologyTerm(
+      fact.predicateName,
+      jurisdictionCode,
+      programCode,
+    );
+
+    const z3Assertion = this.generateZ3Assertion(fact);
+    const alignedConceptId = alignPredicateToConcept(fact.predicateName);
+
+    const [assertion] = await db
+      .insert(caseAssertions)
+      .values({
+        caseId,
+        householdProfileId,
+        jurisdictionCode: jurisdictionCode,
+        programCode,
+        assertionType: fact.assertionType || 'fact',
+        ontologyTermId: ontologyTerm?.id,
+        predicateName: fact.predicateName,
+        predicateValue: String(fact.predicateValue),
+        predicateOperator: fact.predicateOperator || '=',
+        comparisonValue: fact.comparisonValue,
+        z3Assertion,
+        sourceField: fact.sourceField,
+        sourceValue: String(fact.predicateValue),
+        sourceReference: documentId || null,
+        extractionMethod: fact.extractionMethod || 'direct_mapping',
+        isVerified: false,
+        tenantId,
+      })
+      .returning();
+
+    try {
+      const provenanceSource =
+        fact.extractionMethod === 'llm_extraction'
+          ? ('ai_extracted' as const)
+          : fact.extractionMethod === 'calculation'
+            ? ('system_calculated' as const)
+            : ('user_entered' as const);
+
+      await db.insert(dataProvenance).values({
+        caseId,
+        fieldPath: alignedConceptId,
+        fieldValue: {
+          value: String(fact.predicateValue),
+          operator: fact.predicateOperator || '=',
+        },
+        source: provenanceSource,
+        extractedFromDocumentId: documentId || null,
+        z3ProofId: traceId || null,
+        isCurrentVersion: true,
+        // data_provenance.state_code was NOT renamed in the caseAssertions
+        // jurisdiction_code migration (Task #11802). The data_provenance table
+        // is a generic provenance ledger shared across many record types; its
+        // column naming is intentionally stable and unrelated to the
+        // case_assertions rename.  Do not change this field name here.
+        jurisdictionCode,
+        programType: programCode,
+      });
+    } catch (_e) {}
+
+    try {
+      await auditLogService.log({
+        action: 'CASE_ASSERTION',
+        resource: 'case_assertion',
+        resourceId: String(assertion.id),
+        details: {
+          caseId,
+          assertionType: fact.assertionType || 'fact',
+          verificationStatus: 'unverified',
+          predicateName: fact.predicateName,
+          alignedConceptId,
+          documentId: documentId || null,
+          programCode,
+          jurisdictionCode,
+        },
+      });
+    } catch (_e) {}
+
+    return assertion;
+  }
+
+  async createAssertionsFromHousehold(
+    caseId: number,
+    jurisdictionCode: string,
+    programCode: string,
+    household: HouseholdData,
+    householdProfileId?: number,
+    tenantId?: string,
+  ): Promise<CaseAssertion[]> {
+    const facts: CaseFactInput[] = [];
+
+    // T018: Load state-specific rules config before Z3 assertions are constructed.
+    // Uses DB-backed SUA/BBCE/FPL values with 10-min cache + federal fail-closed fallback.
+    const { getJurisdictionRulesConfig } =
+      await import('../../engine/policy/adapters/jurisdictionRulesConfig.service');
+    const stateRules = await getJurisdictionRulesConfig(jurisdictionCode);
+
+    // Inject state-level SUA as default when household doesn't supply a specific utility allowance
+    if (
+      household.utilityAllowanceCents === undefined &&
+      stateRules.suaHeatingCoolingCents > 0
+    ) {
+      household = {
+        ...household,
+        utilityAllowanceCents: stateRules.suaHeatingCoolingCents,
+      };
+    }
+
+    // BBCE categorical eligibility flag from state config
+    if (stateRules.bbceEnabled) {
+      facts.push({
+        predicateName: 'BBCEEnabled',
+        predicateValue: 1,
+        predicateOperator: '=',
+        sourceField: 'jurisdictionRulesConfig.bbceEnabled',
+        extractionMethod: 'state_config',
+      });
+    }
+
+    if (household.grossMonthlyIncome !== undefined) {
+      facts.push({
+        predicateName: 'GrossMonthlyIncome',
+        predicateValue: household.grossMonthlyIncome,
+        predicateOperator: '=',
+        sourceField: 'grossMonthlyIncome',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.netMonthlyIncome !== undefined) {
+      facts.push({
+        predicateName: 'NetMonthlyIncome',
+        predicateValue: household.netMonthlyIncome,
+        predicateOperator: '=',
+        sourceField: 'netMonthlyIncome',
+        extractionMethod: 'calculation',
+      });
+    }
+
+    if (household.householdSize !== undefined) {
+      facts.push({
+        predicateName: 'HouseholdSize',
+        predicateValue: household.householdSize,
+        predicateOperator: '=',
+        sourceField: 'householdSize',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.countableResources !== undefined) {
+      facts.push({
+        predicateName: 'CountableResources',
+        predicateValue: household.countableResources,
+        predicateOperator: '=',
+        sourceField: 'countableResources',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.hasElderlyMember !== undefined) {
+      facts.push({
+        predicateName: 'HasElderlyMember',
+        predicateValue: household.hasElderlyMember,
+        predicateOperator: '=',
+        sourceField: 'hasElderlyMember',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.hasDisabledMember !== undefined) {
+      facts.push({
+        predicateName: 'HasDisabledMember',
+        predicateValue: household.hasDisabledMember,
+        predicateOperator: '=',
+        sourceField: 'hasDisabledMember',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.isResident !== undefined) {
+      facts.push({
+        predicateName: 'IsResident',
+        predicateValue: household.isResident,
+        predicateOperator: '=',
+        sourceField: 'isResident',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.stateOfResidence) {
+      facts.push({
+        predicateName: 'StateOfResidence',
+        predicateValue: household.stateOfResidence,
+        predicateOperator: '=',
+        sourceField: 'stateOfResidence',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.citizenshipStatus) {
+      facts.push({
+        predicateName: 'CitizenshipStatus',
+        predicateValue: household.citizenshipStatus,
+        predicateOperator: '=',
+        sourceField: 'citizenshipStatus',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.employmentHours !== undefined) {
+      facts.push({
+        predicateName: 'EmploymentHours',
+        predicateValue: household.employmentHours,
+        predicateOperator: '=',
+        sourceField: 'employmentHours',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.isABAWD !== undefined) {
+      facts.push({
+        predicateName: 'IsABAWD',
+        predicateValue: household.isABAWD,
+        predicateOperator: '=',
+        sourceField: 'isABAWD',
+        extractionMethod: 'calculation',
+      });
+    }
+
+    if (household.hasDependent !== undefined) {
+      facts.push({
+        predicateName: 'HasDependent',
+        predicateValue: household.hasDependent,
+        predicateOperator: '=',
+        sourceField: 'hasDependent',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.dependentAge !== undefined) {
+      facts.push({
+        predicateName: 'DependentAge',
+        predicateValue: household.dependentAge,
+        predicateOperator: '=',
+        sourceField: 'dependentAge',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.isStudent !== undefined) {
+      facts.push({
+        predicateName: 'IsStudent',
+        predicateValue: household.isStudent,
+        predicateOperator: '=',
+        sourceField: 'isStudent',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.studentWorkHours !== undefined) {
+      facts.push({
+        predicateName: 'StudentWorkHours',
+        predicateValue: household.studentWorkHours,
+        predicateOperator: '=',
+        sourceField: 'studentWorkHours',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.earnedIncome !== undefined) {
+      facts.push({
+        predicateName: 'EarnedIncome',
+        predicateValue: household.earnedIncome,
+        predicateOperator: '=',
+        sourceField: 'earnedIncome',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.shelterCosts !== undefined) {
+      facts.push({
+        predicateName: 'ShelterCosts',
+        predicateValue: household.shelterCosts,
+        predicateOperator: '=',
+        sourceField: 'shelterCosts',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.dependentCareCosts !== undefined) {
+      facts.push({
+        predicateName: 'DependentCareCosts',
+        predicateValue: household.dependentCareCosts,
+        predicateOperator: '=',
+        sourceField: 'dependentCareCosts',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.medicalCosts !== undefined) {
+      facts.push({
+        predicateName: 'MedicalCosts',
+        predicateValue: household.medicalCosts,
+        predicateOperator: '=',
+        sourceField: 'medicalCosts',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    if (household.childSupportPaid !== undefined) {
+      facts.push({
+        predicateName: 'ChildSupportPaid',
+        predicateValue: household.childSupportPaid,
+        predicateOperator: '=',
+        sourceField: 'childSupportPaid',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    // Annual MAGI income per 42 CFR § 435.603 + 26 U.S.C. § 36B(d)(2).
+    // Maps to Z3 predicate `magiIncome` for axiom fr_fed_medicaid_magi_138.
+    // Required for MEDICAID MAGI pathway determinations — distinct from GrossMonthlyIncome.
+    if (household.magiIncomeCents !== undefined) {
+      facts.push({
+        predicateName: 'magiIncome',
+        predicateValue: String(household.magiIncomeCents),
+        predicateOperator: '=',
+        sourceField: 'magiIncomeCents',
+        extractionMethod: 'calculation',
+      });
+    }
+
+    const assertions: CaseAssertion[] = [];
+    for (const fact of facts) {
+      const assertion = await this.createAssertion(
+        caseId,
+        jurisdictionCode,
+        programCode,
+        fact,
+        householdProfileId,
+        tenantId,
+      );
+      assertions.push(assertion);
+    }
+
+    return assertions;
+  }
+
+  buildInMemoryAssertions(
+    caseId: number,
+    jurisdictionCode: string,
+    programCode: string,
+    household: HouseholdData,
+  ): CaseFactInput[] {
+    const facts: CaseFactInput[] = [];
+
+    if (household.grossMonthlyIncome !== undefined) {
+      facts.push({
+        predicateName: 'GrossMonthlyIncome',
+        predicateValue: household.grossMonthlyIncome,
+        predicateOperator: '=',
+        sourceField: 'grossMonthlyIncome',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.netMonthlyIncome !== undefined) {
+      facts.push({
+        predicateName: 'NetMonthlyIncome',
+        predicateValue: household.netMonthlyIncome,
+        predicateOperator: '=',
+        sourceField: 'netMonthlyIncome',
+        extractionMethod: 'calculation',
+      });
+    }
+    if (household.householdSize !== undefined) {
+      facts.push({
+        predicateName: 'HouseholdSize',
+        predicateValue: household.householdSize,
+        predicateOperator: '=',
+        sourceField: 'householdSize',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.countableResources !== undefined) {
+      facts.push({
+        predicateName: 'CountableResources',
+        predicateValue: household.countableResources,
+        predicateOperator: '=',
+        sourceField: 'countableResources',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.hasElderlyMember !== undefined) {
+      facts.push({
+        predicateName: 'HasElderlyMember',
+        predicateValue: household.hasElderlyMember,
+        predicateOperator: '=',
+        sourceField: 'hasElderlyMember',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.hasDisabledMember !== undefined) {
+      facts.push({
+        predicateName: 'HasDisabledMember',
+        predicateValue: household.hasDisabledMember,
+        predicateOperator: '=',
+        sourceField: 'hasDisabledMember',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.isResident !== undefined) {
+      facts.push({
+        predicateName: 'IsResident',
+        predicateValue: household.isResident,
+        predicateOperator: '=',
+        sourceField: 'isResident',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.stateOfResidence) {
+      facts.push({
+        predicateName: 'StateOfResidence',
+        predicateValue: household.stateOfResidence,
+        predicateOperator: '=',
+        sourceField: 'stateOfResidence',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.citizenshipStatus) {
+      facts.push({
+        predicateName: 'CitizenshipStatus',
+        predicateValue: household.citizenshipStatus,
+        predicateOperator: '=',
+        sourceField: 'citizenshipStatus',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.employmentHours !== undefined) {
+      facts.push({
+        predicateName: 'EmploymentHours',
+        predicateValue: household.employmentHours,
+        predicateOperator: '=',
+        sourceField: 'employmentHours',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.isABAWD !== undefined) {
+      facts.push({
+        predicateName: 'IsABAWD',
+        predicateValue: household.isABAWD,
+        predicateOperator: '=',
+        sourceField: 'isABAWD',
+        extractionMethod: 'calculation',
+      });
+    }
+    if (household.hasDependent !== undefined) {
+      facts.push({
+        predicateName: 'HasDependent',
+        predicateValue: household.hasDependent,
+        predicateOperator: '=',
+        sourceField: 'hasDependent',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.isStudent !== undefined) {
+      facts.push({
+        predicateName: 'IsStudent',
+        predicateValue: household.isStudent,
+        predicateOperator: '=',
+        sourceField: 'isStudent',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.earnedIncome !== undefined) {
+      facts.push({
+        predicateName: 'EarnedIncome',
+        predicateValue: household.earnedIncome,
+        predicateOperator: '=',
+        sourceField: 'earnedIncome',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.shelterCosts !== undefined) {
+      facts.push({
+        predicateName: 'ShelterCosts',
+        predicateValue: household.shelterCosts,
+        predicateOperator: '=',
+        sourceField: 'shelterCosts',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.dependentCareCosts !== undefined) {
+      facts.push({
+        predicateName: 'DependentCareCosts',
+        predicateValue: household.dependentCareCosts,
+        predicateOperator: '=',
+        sourceField: 'dependentCareCosts',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.medicalCosts !== undefined) {
+      facts.push({
+        predicateName: 'MedicalCosts',
+        predicateValue: household.medicalCosts,
+        predicateOperator: '=',
+        sourceField: 'medicalCosts',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.childSupportPaid !== undefined) {
+      facts.push({
+        predicateName: 'ChildSupportPaid',
+        predicateValue: household.childSupportPaid,
+        predicateOperator: '=',
+        sourceField: 'childSupportPaid',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    // =========================================================================
+    // MULTI-PROGRAM Z3.Int PREDICATES — All numeric values are INTEGER CENTS.
+    // Never use Z3.Real sort for benefit calculations. Floating-point arithmetic
+    // is prohibited per 7 CFR 273.10 and JAWN ADR-008.
+    // =========================================================================
+
+    // TANF-specific predicates
+    if (household.tanfTimeLimitMonths !== undefined) {
+      facts.push({
+        predicateName: 'TANFTimeLimitMonths',
+        predicateValue: household.tanfTimeLimitMonths,
+        predicateOperator: '=',
+        sourceField: 'tanfTimeLimitMonths',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.familyAssets !== undefined) {
+      facts.push({
+        predicateName: 'FamilyAssets',
+        predicateValue: household.familyAssets,
+        predicateOperator: '=',
+        sourceField: 'familyAssets',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    // Medicaid-specific predicates
+    if (household.adjustedGrossIncomeCents !== undefined) {
+      facts.push({
+        predicateName: 'AdjustedGrossIncomeCents',
+        predicateValue: household.adjustedGrossIncomeCents,
+        predicateOperator: '=',
+        sourceField: 'adjustedGrossIncomeCents',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.medicaidFPLCategory !== undefined) {
+      facts.push({
+        predicateName: 'MedicaidFPLCategory',
+        predicateValue: household.medicaidFPLCategory,
+        predicateOperator: '=',
+        sourceField: 'medicaidFPLCategory',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    // Annual MAGI income (integer cents) per 42 CFR § 435.603 + 26 U.S.C. § 36B(d)(2).
+    // Predicate name `magiIncome` maps to Z3 axiom fr_fed_medicaid_magi_138.
+    // MUST be used for MEDICAID MAGI pathways — not GrossMonthlyIncome.
+    if (household.magiIncomeCents !== undefined) {
+      facts.push({
+        predicateName: 'magiIncome',
+        predicateValue: String(household.magiIncomeCents),
+        predicateOperator: '=',
+        sourceField: 'magiIncomeCents',
+        extractionMethod: 'calculation',
+      });
+    }
+
+    // LIHEAP-specific predicates
+    if (household.homeEnergyCostsCents !== undefined) {
+      facts.push({
+        predicateName: 'HomeEnergyCostsCents',
+        predicateValue: household.homeEnergyCostsCents,
+        predicateOperator: '=',
+        sourceField: 'homeEnergyCostsCents',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+    if (household.utilityAllowanceCents !== undefined) {
+      facts.push({
+        predicateName: 'UtilityAllowanceCents',
+        predicateValue: household.utilityAllowanceCents,
+        predicateOperator: '=',
+        sourceField: 'utilityAllowanceCents',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    // EarnedIncomeCents alias — identical to EarnedIncome but explicitly signals integer cents to Z3
+    if (household.earnedIncome !== undefined) {
+      facts.push({
+        predicateName: 'EarnedIncomeCents',
+        predicateValue: household.earnedIncome,
+        predicateOperator: '=',
+        sourceField: 'earnedIncome',
+        extractionMethod: 'direct_mapping',
+      });
+    }
+
+    return facts.map((f) => ({
+      ...f,
+      z3Assertion: this.generateZ3Assertion(f),
+    }));
+  }
+
+  private async findMatchingOntologyTerm(
+    predicateName: string,
+    jurisdictionCode: string,
+    programCode: string,
+  ): Promise<{ id: string; termName: string; similarity: number } | null> {
+    const searchQuery = this.predicateToNaturalLanguage(predicateName);
+
+    try {
+      const results = await legalOntologyService.findSimilarTerms(
+        searchQuery,
+        jurisdictionCode,
+        programCode,
+        0.7,
+        5,
+      );
+
+      if (results.length > 0) {
+        return {
+          id: results[0].term.id,
+          termName: results[0].term.termName,
+          similarity: results[0].similarity,
+        };
+      }
+
+      const directMatch = await db
+        .select({ id: ontologyTerms.id, termName: ontologyTerms.termName })
+        .from(ontologyTerms)
+        .where(
+          and(
+            eq(ontologyTerms.jurisdictionCode, jurisdictionCode),
+            eq(ontologyTerms.programCode, programCode),
+            sql`LOWER(${ontologyTerms.termName}) LIKE ${`%${predicateName.toLowerCase()}%`}`,
+          ),
+        )
+        .limit(1);
+
+      if (directMatch.length > 0) {
+        return { ...directMatch[0], similarity: 0.6 };
+      }
+
+      return null;
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  private predicateToNaturalLanguage(predicate: string): string {
+    const words = predicate
+      .replace(/([A-Z])/g, ' $1')
+      .toLowerCase()
+      .trim()
+      .split(/\s+/);
+
+    const contextMap: Record<string, string> = {
+      grossmonthlyincome: 'gross monthly income for SNAP eligibility',
+      netmonthlyincome: 'net monthly income after deductions',
+      householdsize: 'number of household members',
+      countableresources: 'countable liquid resources and assets',
+      haselderlymember: 'household with member aged 60 or older',
+      hasdisabledmember: 'household with disabled member',
+      isresident: 'state residency requirement',
+      stateofresidence: 'state where applicant resides',
+      citizenshipstatus: 'citizenship or immigration status',
+      employmenthours: 'hours of employment per month',
+      isabawd: 'able-bodied adult without dependents status',
+      hasdependent: 'household has dependent children',
+      dependentage: 'age of youngest dependent child',
+      isstudent: 'enrolled in higher education',
+      studentworkhours: 'student work hours per week',
+      earnedincome: 'earned income from employment',
+      sheltercosts: 'shelter and housing costs',
+      dependentcarecosts: 'dependent care expenses',
+      medicalcosts: 'medical expenses for elderly or disabled',
+      childsupportpaid: 'child support payments made',
+    };
+
+    const key = predicate.toLowerCase();
+    if (contextMap[key]) return contextMap[key];
+
+    return words.join(' ');
+  }
+
+  private generateZ3Assertion(fact: CaseFactInput): string {
+    const {
+      predicateName,
+      predicateValue,
+      predicateOperator,
+      comparisonValue,
+    } = fact;
+
+    const varName =
+      predicateName.charAt(0).toLowerCase() + predicateName.slice(1);
+
+    if (
+      typeof predicateValue === 'boolean' ||
+      predicateValue === 'true' ||
+      predicateValue === 'false'
+    ) {
+      const boolVal =
+        typeof predicateValue === 'boolean'
+          ? predicateValue
+          : predicateValue === 'true';
+      return `(= ${varName} ${boolVal ? 'true' : 'false'})`;
+    }
+
+    if (typeof predicateValue === 'number' || !isNaN(Number(predicateValue))) {
+      const numVal =
+        typeof predicateValue === 'number'
+          ? predicateValue
+          : Number(predicateValue);
+      if (predicateOperator && comparisonValue && predicateOperator !== '=') {
+        const op = this.z3Operator(predicateOperator);
+        return `(${op} ${varName} ${comparisonValue})`;
+      }
+      return `(= ${varName} ${numVal})`;
+    }
+
+    if (typeof predicateValue === 'string') {
+      const escapedValue = predicateValue.replace(/"/g, '\\"');
+      if (predicateOperator === 'in' && comparisonValue) {
+        const values = comparisonValue.split(',').map((v) => v.trim());
+        if (values.length === 1) {
+          return `(= ${varName} "${values[0].replace(/"/g, '\\"')}")`;
+        }
+        const orClauses = values
+          .map((v) => `(= ${varName} "${v.replace(/"/g, '\\"')}")`)
+          .join(' ');
+        return `(or ${orClauses})`;
+      }
+      return `(= ${varName} "${escapedValue}")`;
+    }
+
+    return `(= ${varName} ${String(predicateValue)})`;
+  }
+
+  private z3Operator(op: string): string {
+    const mapping: Record<string, string> = {
+      '=': '=',
+      '<': '<',
+      '>': '>',
+      '<=': '<=',
+      '>=': '>=',
+      '!=': 'distinct',
+    };
+    return mapping[op] || '=';
+  }
+
+  async getAssertionsForCase(caseId: number): Promise<CaseAssertion[]> {
+    return db
+      .select()
+      .from(caseAssertions)
+      .where(eq(caseAssertions.caseId, caseId))
+      .orderBy(desc(caseAssertions.createdAt));
+  }
+
+  async getAssertionsForProgram(
+    caseId: number,
+    jurisdictionCode: string,
+    programCode: string,
+  ): Promise<CaseAssertion[]> {
+    return db
+      .select()
+      .from(caseAssertions)
+      .where(
+        and(
+          eq(caseAssertions.caseId, caseId),
+          eq(caseAssertions.jurisdictionCode, jurisdictionCode),
+          eq(caseAssertions.programCode, programCode),
+        ),
+      )
+      .orderBy(desc(caseAssertions.createdAt));
+  }
+
+  async verifyAssertion(
+    assertionId: number,
+    verificationDocumentId?: string,
+  ): Promise<CaseAssertion | null> {
+    const [updated] = await db
+      .update(caseAssertions)
+      .set({
+        isVerified: true,
+        verifiedBy: verificationDocumentId,
+        verifiedAt: new Date(),
+      })
+      .where(eq(caseAssertions.id, assertionId))
+      .returning();
+
+    try {
+      await auditLogService.log({
+        action: 'CASE_ASSERTION',
+        resource: 'case_assertion',
+        resourceId: String(assertionId),
+        details: {
+          caseId: updated?.caseId,
+          assertionType: updated?.assertionType || 'unknown',
+          verificationStatus: updated ? 'verified' : 'not_found',
+          verificationDocumentId,
+        },
+      });
+    } catch (_e) {}
+
+    return updated || null;
+  }
+
+  async deleteAssertionsForCase(caseId: number): Promise<number> {
+    const result = await db
+      .delete(caseAssertions)
+      .where(eq(caseAssertions.caseId, caseId));
+
+    return result.rowCount || 0;
+  }
+
+  async getAssertionStats(): Promise<{
+    totalAssertions: number;
+    verifiedAssertions: number;
+    byType: Record<string, number>;
+    byProgram: Record<string, number>;
+    byExtractionMethod: Record<string, number>;
+  }> {
+    const [total] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(caseAssertions);
+
+    const [verified] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(caseAssertions)
+      .where(eq(caseAssertions.isVerified, true));
+
+    const typeStats = await db
+      .select({
+        type: caseAssertions.assertionType,
+        count: sql<number>`count(*)`,
+      })
+      .from(caseAssertions)
+      .groupBy(caseAssertions.assertionType);
+
+    const programStats = await db
+      .select({
+        program: caseAssertions.programCode,
+        count: sql<number>`count(*)`,
+      })
+      .from(caseAssertions)
+      .groupBy(caseAssertions.programCode);
+
+    const methodStats = await db
+      .select({
+        method: caseAssertions.extractionMethod,
+        count: sql<number>`count(*)`,
+      })
+      .from(caseAssertions)
+      .groupBy(caseAssertions.extractionMethod);
+
+    const byType: Record<string, number> = {};
+    for (const s of typeStats) {
+      if (s.type) byType[s.type] = Number(s.count);
+    }
+
+    const byProgram: Record<string, number> = {};
+    for (const s of programStats) {
+      if (s.program) byProgram[s.program] = Number(s.count);
+    }
+
+    const byExtractionMethod: Record<string, number> = {};
+    for (const s of methodStats) {
+      if (s.method) byExtractionMethod[s.method] = Number(s.count);
+    }
+
+    return {
+      totalAssertions: Number(total.count),
+      verifiedAssertions: Number(verified.count),
+      byType,
+      byProgram,
+      byExtractionMethod,
+    };
+  }
+
+  async generateZ3AssertionBlock(
+    caseId: string,
+    programCode: string,
+  ): Promise<string> {
+    const assertions = await this.getAssertionsForCase(parseInt(caseId, 10));
+    const programAssertions = assertions.filter(
+      (a) => a.programCode === programCode,
+    );
+
+    if (programAssertions.length === 0) {
+      return '; No assertions found for this case/program';
+    }
+
+    const lines: string[] = [
+      `; Case Assertions for Case ${caseId}`,
+      `; Program: ${programCode}`,
+      `; Generated: ${new Date().toISOString()}`,
+      '',
+    ];
+
+    const declaredVars = new Set<string>();
+
+    for (const assertion of programAssertions) {
+      const varName =
+        assertion.predicateName.charAt(0).toLowerCase() +
+        assertion.predicateName.slice(1);
+
+      if (!declaredVars.has(varName)) {
+        const type = this.inferZ3Type(assertion.predicateValue);
+        lines.push(`(declare-const ${varName} ${type})`);
+        declaredVars.add(varName);
+      }
+    }
+
+    lines.push('');
+    lines.push('; Assertions');
+
+    for (const assertion of programAssertions) {
+      if (assertion.z3Assertion) {
+        lines.push(
+          `(assert ${assertion.z3Assertion}) ; ${assertion.predicateName}`,
+        );
+      }
+    }
+
+    return lines.join('\n');
+  }
+
+  private inferZ3Type(value: string | null): string {
+    if (!value) return 'Bool';
+
+    if (value === 'true' || value === 'false') return 'Bool';
+    if (!isNaN(Number(value))) {
+      if (value.includes('.')) return 'Real';
+      return 'Int';
+    }
+    return 'String';
+  }
+}
+
+export const caseAssertionService = new CaseAssertionService();

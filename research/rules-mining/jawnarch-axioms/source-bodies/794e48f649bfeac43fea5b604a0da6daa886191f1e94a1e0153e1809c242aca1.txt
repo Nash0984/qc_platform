@@ -1,0 +1,147 @@
+/**
+ * EITC/CTC pre-filing screening constants — Earned Income Tax Credit and Child Tax Credit.
+ *
+ * ─── CRITICAL DISTINCTION: TAX-FILING-GATED CREDITS, NOT ADMINISTERED BENEFITS ───
+ *
+ * EITC and CTC are Internal Revenue Code tax credits, not administered benefit programs.
+ * Unlike SNAP, Medicaid, TANF, or LIHEAP — which are dispensed by a government agency
+ * and for which JAWN can both screen AND support enrollment — EITC and CTC exist only
+ * as line items on a FILED federal tax return:
+ *
+ *   EITC  →  Form 1040 + Schedule EIC  (IRC § 32)
+ *   CTC   →  Form 1040 + Schedule 8812 (IRC § 24)
+ *
+ * A household cannot "enroll" in EITC or CTC through JAWN. JAWN's role is:
+ *
+ *   1. PRE-FILING SCREENING — determine whether a household likely qualifies
+ *      (income and family-size gates) and estimate the credit amount.
+ *   2. VITA REFERRAL — if the estimated credit exceeds the min_referral_credit_cents
+ *      threshold (see EITC_REFERRAL_PARAMS in seedProgramParameters.ts), generate
+ *      a referral to a VITA site for free filing assistance (IRC § 7526A).
+ *
+ * The actual credit is determined by the IRS when the household files its return.
+ * JAWN's calculated amounts are estimates — they drive referral priority and
+ * eligibility worker outreach, not benefit disbursement.
+ *
+ * See also:
+ *   calculateEITCEligibility()  — screening estimate function (jawnBenefitCalculationEngine)
+ *   calculateCTCEligibility()   — screening estimate function (jawnBenefitCalculationEngine)
+ *   crossEnrollmentEngine.service.ts — where VITA referrals are generated
+ *   EITC_REFERRAL_PARAMS in seedProgramParameters.ts — $200 referral threshold (ADR-028)
+ *
+ * Corresponding program_parameters seeds are in:
+ *   api/db/authority/sources/seedProgramParameters.ts  (program_code TAX_CTC; keys:
+ *     ctc_amount_per_child_cents, ctc_phaseout_start_single_cents,
+ *     ctc_phaseout_start_joint_cents, ctc_phaseout_rate_cents_per_1k_dollars)
+ *
+ * Full per-(filing status, qualifying children) EITC parameter tables are in:
+ *   api/config/eitcLimits.ts — EITC_TY2025_ROWS, EITC_TY2025_AGI_CEILINGS,
+ *                              EITC_TY2025_CONFORMANCE_TIERS
+ *
+ * Statutory basis:
+ *   IRC § 32                  — Earned Income Tax Credit
+ *   IRC § 24                  — Child Tax Credit
+ *   IRC § 7526A               — VITA grant program (free filing assistance)
+ *   IRS Rev. Proc. 2024-61    — TY2025 EITC inflation adjustments
+ *   IRS Rev. Proc. 2024-40    — TY2025 tax year parameters (superseded for §3.10 by 2024-61)
+ *   26 U.S.C. § 24(b)(1)     — CTC phaseout rule
+ */
+
+// ── TY2025 EITC simplified income-limit and max-credit lookup tables ─────────
+//
+// These Record<number, number> tables are keyed by qualifying-child count (0–3+).
+// They are used by DEFAULT_CREDIT_PARAMS in jawnBenefitCalculationEngine.service.ts
+// for rapid pre-filing income-gate screening. The single-filer AGI ceiling values
+// come from IRS Rev. Proc. 2024-40 § 3.10 (HOH = single).
+//
+// PURPOSE: screening estimates that drive VITA referral decisions only.
+//          These are NOT enrollment gates and NOT IRS-authoritative credit amounts.
+//
+// Full per-(filingStatus, qualifyingChildren) tables with MFJ values are in:
+//   api/config/eitcLimits.ts → EITC_TY2025_ROWS / EITC_TY2025_CONFORMANCE_TIERS
+//
+// IRC § 32(b)(2)(B); IRS Rev. Proc. 2024-40 § 3.10; IRS Rev. Proc. 2024-61 § 3.10.
+
+/**
+ * TY2025 EITC AGI ceiling for single/HOH filers, keyed by qualifying-child count.
+ * 0 children: $19,104 | 1 child: $50,434 | 2 children: $57,310 | 3+ children: $61,555
+ *
+ * Used for pre-filing income-gate screening only. The household must actually file
+ * Form 1040 + Schedule EIC for the credit to be realized (IRC § 32).
+ *
+ * IRS Rev. Proc. 2024-40 § 3.10 (single/HOH phase-out end values).
+ * IRC § 32(b)(2)(B).
+ */
+export const EITC_TY2025_INCOME_LIMITS: Record<number, number> = {
+  0: 19104,
+  1: 50434,
+  2: 57310,
+  3: 61555,
+};
+
+/**
+ * TY2025 EITC maximum credit in dollars, keyed by qualifying-child count.
+ * 0 children: $649 | 1 child: $4,328 | 2 children: $7,152 | 3+ children: $8,050
+ *
+ * Used to estimate credit amounts for VITA referral prioritization only. These are
+ * not IRS-authoritative amounts — they are pre-filing estimates. The actual credit
+ * is determined by the IRS when Form 1040 + Schedule EIC is filed.
+ *
+ * IRS Rev. Proc. 2024-61 § 3.10 (3+ children reflects the updated 2024-61 value).
+ * IRC § 32(b)(1).
+ */
+export const EITC_TY2025_MAX_CREDITS: Record<number, number> = {
+  0: 649,
+  1: 4328,
+  2: 7152,
+  3: 8050,
+};
+
+// ── TY2025 Child Tax Credit (CTC) phaseout parameters ───────────────────────
+//
+// CTC is a federal income tax credit. It is accessible ONLY through federal tax
+// filing (Form 1040 + Schedule 8812). These constants drive pre-filing screening
+// estimates used for VITA referral decisions — they are not enrollment parameters.
+//
+// The CTC amount is $2,000 per qualifying child under age 17. The credit phases
+// out at $50 per $1,000 of AGI above the threshold: $200,000 for single filers
+// and $400,000 for married filing jointly.
+//
+// IRC § 24(a) — amount per qualifying child
+// IRC § 24(b)(1) — phaseout rule and rate
+// IRC § 24(b)(1)(A) — MFJ phaseout start ($400,000)
+// IRC § 24(b)(1)(B) — single/HOH phaseout start ($200,000)
+// IRC § 7526A — VITA grant program (referral pathway to access the credit)
+// IRS Rev. Proc. 2024-61 § 3.8
+
+/**
+ * TY2025 Child Tax Credit amount per qualifying child under age 17: $2,000.
+ *
+ * Used in pre-filing screening estimates for VITA referral purposes. The household
+ * must file Form 1040 + Schedule 8812 for the credit to be realized. JAWN does not
+ * disburse this credit — the IRS does upon filing.
+ *
+ * IRC § 24(a); IRS Rev. Proc. 2024-61 § 3.8.
+ */
+export const CTC_TY2025_AMOUNT_PER_CHILD_DOLLARS = 2000;
+
+/**
+ * TY2025 CTC phaseout start for single/head-of-household filers: $200,000 AGI.
+ * The credit reduces by $50 for each $1,000 of AGI above this threshold.
+ * Used in pre-filing screening estimates only. IRC § 24(b)(1)(B); IRS Rev. Proc. 2024-61 § 3.8.
+ */
+export const CTC_TY2025_PHASEOUT_START_SINGLE_DOLLARS = 200000;
+
+/**
+ * TY2025 CTC phaseout start for married filing jointly: $400,000 AGI.
+ * The credit reduces by $50 for each $1,000 of AGI above this threshold.
+ * Used in pre-filing screening estimates only. IRC § 24(b)(1)(A); IRS Rev. Proc. 2024-61 § 3.8.
+ */
+export const CTC_TY2025_PHASEOUT_START_JOINT_DOLLARS = 400000;
+
+/**
+ * TY2025 CTC phaseout rate: $50 reduction per $1,000 of AGI above threshold.
+ * Applied after subtracting phaseout start from AGI and dividing by $1,000.
+ * Used in pre-filing screening estimates only. IRC § 24(b)(1); IRS Rev. Proc. 2024-61 § 3.8.
+ */
+export const CTC_TY2025_PHASEOUT_RATE_DOLLARS_PER_1K = 50;

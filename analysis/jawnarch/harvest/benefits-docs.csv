@@ -1,0 +1,256 @@
+id,title,issuer,issuer_type,doc_date,program,repo,first_commit,first_commit_date,first_path,copies,in_main,note
+D001,Public Law 119-21,U.S. Congress (GPO PLAW),federal law,2025-07-04,SNAP; Medicaid,jawnmono1,53fc468e6,2026-01-21,LB/PLAW-119publ21_1768665007838.pdf,2,N,"Sec. 10102 and Sec. 71119 read for findings"
+D002,SNAP QC Review Handbook 310 (Oct 2024 through QC PM 25-01),USDA FNS,federal guidance,2024-10,SNAP QC,jawnmono1,53fc468e6,2026-01-21,LB/snap-qc-handbook310-fy25-102924_(1)_1768964698840.pdf,13,N,first page read
+D003,FNS Handbook 310,USDA FNS,federal guidance,n/d,SNAP QC,jawnmono1,53fc468e6,2026-01-21,LB/FNS310Handbook_1768848262674.pdf,4,N,also AA/FNS_Handbook_310_1768975917814.pdf fa24f5709 (3 copies)
+D004,SNAP QC English (Who are QC reviewers),USDA FNS (fn),federal guidance,n/d,SNAP QC,jawnmono1,e5a921a14,2026-01-28,AA/SNAP-QC-English_1769629692758.pdf,1,N,
+D005,Introduction to the SNAP Model Notice Toolkit,USDA FNS,federal guidance,n/d,SNAP notices,jawnmono1,23ead2429,2026-02-10,AA/SNAP-Model-Notice-Toolkit-Introduction_1770759383576.pdf,2,N,first page read
+D006,CMS Issues Initial Guidance on Work Reporting Requirements,State Health and Value Strategies (web capture of CMS guidance),guidance summary,n/d,Medicaid work req,jawnmono1,62399a6dc,2026-01-27,AA/CMS_Issues_Initial_Guidance_on_Work_Reporting_Requirements_1769507802498.pdf,1,N,first page read
+D007,FNS annotated work requirement,FNS (fn; renamed docs/references/templates/FNS_Annotated_Work_Requirement.docx),guidance template,2025-10-16,SNAP ABAWD,jawnmono1,62399a6dc,2026-01-27,AA/20251016_FNS_annotated_work_requirement_vF_1769508620435.docx,3,N,
+D008,Template call center FAQs,FNS (fn),guidance template,2025-10-16,SNAP work req,jawnmono1,62399a6dc,2026-01-27,AA/20251016_Template_call_center_FAQs_vF_1769508620341.docx,3,N,
+D009,Template flyer for community organizations,FNS (fn),guidance template,2025-10-16,SNAP work req,jawnmono1,62399a6dc,2026-01-27,AA/20251016_Template_flyer_for_community_organizations_vF_1769508620412.docx,3,N,
+D010,Eligibility flowchart,FNS (fn),guidance template,2025-10-22,SNAP work req,jawnmono1,62399a6dc,2026-01-27,AA/20251022_Eligibility_flowchart_vF_1769508620397.docx,3,N,
+D011,Template flyer to new populations,FNS (fn),guidance template,2025-10-27,SNAP work req,jawnmono1,62399a6dc,2026-01-27,AA/20251027_Template_flyer_to_new_populations_vUpdated_1769508620368.docx,3,N,
+D012,Template website text,FNS (fn),guidance template,2025-10-27,SNAP work req,jawnmono1,62399a6dc,2026-01-27,AA/20251027_Template_website_text_vUpdated_1769508620456.docx,3,N,
+D013,Template flyer meeting work requirements,FNS (fn),guidance template,2025-10-31,SNAP work req,jawnmono1,62399a6dc,2026-01-27,AA/20251031_Template_flyer_meeting_work_requirements_vF_1769508620383.docx,3,N,
+D014,Template flyer to new populations (Spanish),FNS (fn),guidance template,2025-11-05,SNAP work req,jawnmono1,62399a6dc,2026-01-27,AA/20251105_Template_flyer_to_new_populations_vSpanish_1769508620352.docx,3,N,
+D015,QC 1-pager,n/d,guidance,2026-01-07,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/20260107_QC_1-pager_vF_1769505686853.pptx,1,N,
+D016,QC primer for program staff,n/d,guidance,2026-01-07,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/20260107_QC_primer_for_program_staff_vFinal_1769505686887.docx,1,N,
+D017,FFY 2022 SNAP Active Errors (Payment Accuracy Rate),USDA FNS data (fn),federal data,FFY2022,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/FFY_2022_SNAP_Active_Errors_(Payment_Accuracy_Rate)_1769505629856.xlsx,1,N,
+D018,FFY 2022 SNAP CAPER (Negative),USDA FNS data (fn),federal data,FFY2022,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/_FFY_2022_SNAP_CAPER_(Negative)_1769505629829.xlsx,1,N,
+D019,FFY 2023 SNAP CAPER Report (Closed and Denied),USDA FNS data (fn),federal data,FFY2023,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/FFY_2023_SNAP_CAPER_Report_(Closed_and_Denied_cases)__1769505706741.xlsx,1,N,
+D020,FFY 2023 SNAP Payment Error Report (Active),USDA FNS data (fn),federal data,FFY2023,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/FFY_2023_SNAP_Payment_Error_Report_(Active_cases)_1769505706773.xlsx,1,N,
+D021,FFY 2024 SNAP Active Error Report,USDA FNS data (fn),federal data,FFY2024,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/FFY_2024_-_SNAP_Active_Error_Report_(Payment_Error_Rate)_1769505659437.xlsx,4,N,includes Copy_of_ and FFY_2024_SNAP_ variants
+D022,FFY 2024 SNAP CAPER Report,USDA FNS data (fn),federal data,FFY2024,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/FFY_2024_-_SNAP_CAPER_Report(Closed_Denied)__1769505659411.xlsx,1,N,
+D023,FFY 2025 SNAP Active Error Report,USDA FNS data (fn),federal data,FFY2025,SNAP QC,jawnmono1,62399a6dc,2026-01-27,AA/FFY_2025_SNAP_Active_Error_Report_(Payment_Error_Rate)_1769505595791.xlsx,2,N,includes Copy_of_ variant
+D024,SNAP Application Recertification Requirement,n/d (data elements worksheet),guidance worksheet,n/d,SNAP,jawnmono1,129ec2efe,2026-01-29,AA/SNAP_Application_Recertification_Requirement__1769707566446.pdf,3,N,xlsx at 2ed37ddd9
+D025,SNAP Payment Accuracy: Effective Practices Promising Initiatives and Helpful Resources,n/d (not on page 1),practice guide,2025-10-20,SNAP,jawnmono1,62399a6dc,2026-01-27,AA/SNAP-Payment-Accuracy-Effective-Practices-Promising-Initiative_1769508620301.pdf,3,N,first page read
+D026,Top 10 Suggestions for State Advocacy Regarding H.R. 1 Changes to Medicaid Eligibility for Immigrants,"DeBriere, Heard, Grusin, Lutaba",advocacy guidance,2025-12-10,Medicaid immigrants,jawnmono1,62399a6dc,2026-01-27,AA/Top-10_Suggestions-for-State-Advocacy-Re-HR1-Changes-to-Immigr_1769507802431.pdf,4,N,first page read
+D027,Implementing Benefits Eligibility + Enrollment Systems: Key Context,web publication (Digitizing Policy + Rules as Code series),research,n/d,IEE,jawnmono1,62399a6dc,2026-01-27,AA/Implementing_Benefits_Eligibility_-_Enrollment_Systems-_Key_Co_1769507802484.pdf,1,N,first page read
+D028,ETSA Performance Work Statement draft,federal agency (IDIQ PWS; agency not named on page 1),procurement,n/d,IEE,jawnmono1,62399a6dc,2026-01-27,AA/ETSA_PWS_Draft_Mark_Up_1769505766099.pdf,1,N,
+D029,MN MES modernization strategy summary,Minnesota (fn),State document,n/d,Medicaid MES,jawnmono1,62399a6dc,2026-01-27,AA/mn-mes-modernization-strategy-summary_tcm1053-700627-1_1769507802514.pdf,1,N,no text layer
+D030,State and Local Governments: First Steps Toward Complying with (title truncated),n/d (web capture),guidance,n/d,accessibility,jawnmono1,62399a6dc,2026-01-27,AA/State_and_Local_Governments__First_Steps_Toward_Complying_with_1769508620521.mht,3,N,
+D031,USWDS inclusive design patterns,GSA USWDS (fn),federal standard,n/d,accessibility,jawnmono1,62399a6dc,2026-01-27,AA/USWDS-inclusive-design-patterns_1769508620327.pdf,3,N,
+D032,User Experience Playbook (Office of Information Technology),State OIT (fn; State not named),State guidance,n/d,design,jawnmono1,62399a6dc,2026-01-27,AA/User_Experience_Playbook___Office_of_Information_Technology_1769508620560.mht,3,N,
+D033,A Field Guide to Fix Government Forms,The Lab @ DC (DC Government),local guidance,n/d,forms,jawnmono1,62399a6dc,2026-01-27,AA/AFieldGuidetoFixGovernmentForms_TheLab_1769508620489.pdf,3,N,first page read
+D034,Plain Language Process Guide,n/d,guide,n/d,notices,jawnmono1,62399a6dc,2026-01-27,AA/Plain-Language-Process-Guide-Printable_(1)_1769508858741.pdf,5,N,
+D035,2025 State Chief Data Officer Survey,n/d,research,2025-10,data,jawnmono1,62399a6dc,2026-01-27,AA/State_CDO_Survey_2025_1769507802452.pdf,4,N,first page read
+D036,Racial and Ethnic Differences in Experiencing Administrative Burdens (Research Brief 25-55),Center for Social Development (CSD),research,2025-11,SNAP; Medicaid,jawnmono1,62399a6dc,2026-01-27,AA/Racial-and-Ethnic-Differences-in-Experiencing-Administrative-B_1769508620591.pdf,3,N,first page read
+D037,The Experience of Administrative Burdens in SNAP and Medicaid (Policy Report 25-52),Center for Social Development (CSD),research,2025-11,SNAP; Medicaid,jawnmono1,62399a6dc,2026-01-27,AA/The-Experience-of-Administrative-Burdens-in-SNAP-and-Medicaid__1769508620618.pdf,6,N,first page read
+D038,Reducing Payment Error Rates for SNAP,Code for America,research,n/d,SNAP,jawnmono1,62399a6dc,2026-01-27,AA/Reducing_Payment_Error_Rates_for_SNAP_\342\200\224_Code_for_America_1769507802467.pdf,2,N,
+D039,Families and Workers Fund FIA Churn and Redetermination,Families and Workers Fund (fn),research,n/d,renewals,jawnmono1,62399a6dc,2026-01-27,AA/Families_Workers_Fund_-_FIA_-_Churn_&_Redetermination_1769506711596.docx,1,N,
+D040,Local Control Discretion and Administrative Burden: SNAP Interview Waivers,"Heflin and Fannin, American Review of Public Administration",peer-reviewed,2023,SNAP interview,jawnmono1,30f02f86a,2026-01-28,AA/10.1177_02750740231186423_1769562192374.pdf,1,N,first page read
+D041,Can reducing administrative burden (Applied Economic Perspectives and Policy),Fannin,peer-reviewed,2025,SNAP,jawnmono1,30f02f86a,2026-01-28,AA/Applied_Eco_Perspectives_Pol_-_2025_-_Fannin_-_Can_reducing_ad_1769562192389.pdf,1,N,
+D042,Paperwork Burdens Cost One in Eight Working-Age SNAP Recipients (web),"Gupta, Waxman, Karpman (fn)",research,2025-09,SNAP,jawnmono1,30f02f86a,2026-01-28,AA/Paperwork_Burdens_Cost_One_in_Eight_Working-Age_SNAP_Recipient_1769562292237.mht,1,N,
+D043,Paperwork Burdens Cost One in Eight Working-Age SNAP Recipients (PDF),"Gupta, Waxman, Karpman",research,2025-09,SNAP,jawnmono1,30f02f86a,2026-01-28,AA/SNAP-Experiences-Summary_1769562334913.pdf,1,N,first page read
+D044,Administrative Burden in Medicaid and SNAP During and After COVID-19,PolicyLab (fn),research,2024-07,SNAP; Medicaid,jawnmono1,30f02f86a,2026-01-28,AA/PolicyLab_Medicaid-Brief_July17_1769562275395.pdf,1,N,"renamed PolicyLab_Medicaid_Brief_2017.pdf (82e9d5cf9); content says JULY 2024"
+D045,Reducing Administrative Burden,ideas42,research,n/d,benefits,jawnmono1,30f02f86a,2026-01-28,AA/Reducing_Administrative_Burden___ideas42_1769562192358.mht,1,N,
+D046,SNAP Work Requirements Administrative Burden and Procedural Denials (WP 34698),"NBER (Cook, Cox, East)",research,n/d,SNAP ABAWD,jawnmono1,30f02f86a,2026-01-28,AA/w34698_1769562192346.pdf,1,N,first page read
+D047,Blueprinting SNAP Work Requirements,Code for America,research,n/d (uploaded 2025-10-19),SNAP ABAWD,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/Blueprinting SNAP Work Requirements \342\200\224 Code for America_1760839750091.pdf,2,N,
+D048,Blueprinting Medicaid Work Requirements,Code for America,research,n/d,Medicaid work req,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/Blueprinting Medicaid Work Requirements \342\200\224 Code for America (1)_1760839732177.pdf,2,N,
+D049,Medicaid Work Requirements Service Blueprint 11x17,Code for America,research,n/d,Medicaid work req,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/Medicaid-Work-Requirements-Service-Blueprint-\342\200\223-Code-for-America-11x17-1_1760839741122.pdf,2,N,
+D050,Helping States Respond to the New Medicaid Rules,Code for America,research,n/d,Medicaid,jawnarch,a9a8b60fc,2026-08-21,AA/Helping_States_Respond_to_the_New_Medicaid_Rules_\342\200\224_Code_for_Am_1787346142303.mht,1,N,
+D051,Caseworker Empowerment Toolkit,Nava Labs,research,n/d,case management,jawnarch,3d8a71e56,2026-08-21,AA/Caseworker_Empowerment_Toolkit___Nava_Labs_1787344054296.mht,3,N,
+D052,Promising Practices in SNAP PER Reduction: Data-Driven Preauth,n/d,research,n/d (uploaded 2026-06-04),SNAP,jawnarch,762b442b6,2026-07-16,AA/Promising_Practices_in_SNAP_PER_Reduction__Data-Driven_Preauth_1780586551316.mht,1,N,
+D053,Propel SNAP Eval 25 Illustrative Eval Cases,Propel,vendor data,n/d,SNAP,jawnmono1,23ead2429,2026-02-10,AA/SNAP_Eval_-_25_Illustrative_Eval_Cases_(Propel)_-_Shared_Publ_1770759649244.xlsx,1,N,
+D055,E&E Data Field Summary or Guide,n/d (eligibility and enrollment data guide),State data guide,n/d (uploaded 2025-10-10),IEE,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/E&E Data Field Summary or Guide_1760056714283.pdf,10,N,
+D056,E&E Data Dictionary,n/d,State data dictionary,n/d,IEE,jawnmono1,53fc468e6,2026-01-21,LB/E&E_Data_Dictionary_1766641351364.docx,12,N,pdf at fa24f5709
+D057,FY2025 SNAP PTIG Clarification Questions - Maryland DHS,USDA FNS to Maryland DHS,State letter,FY2025,SNAP,jawnmono1,5af9525be,2026-01-30,AA/FY2025_SNAP_CALARIFICATION_QUESTIONS_-_MARYLAND_DHS.docx_1769786257839.pdf,1,N,first page read
+D058,PTIG Questions and Answers,Maryland DHS / owner (inferred),grant response,n/d,SNAP,jawnmono1,5af9525be,2026-01-30,AA/PTIG_-_Questions_and_Answers_1769786250067.pdf,1,N,first page read
+D059,FY2025 SNAP Process and Technology Improvement Grant application,Maryland DHS (owner draft),grant application,FY2025,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/FY2025_SNAP_Process_and_Technology_Improvement_Grant_(PTIG)_Ap_1768205499695.pdf,24,N,docx variant 2 copies
+D060,FY2025 SNAP PTIG Application Draft (Final Polished),Maryland DHS (owner draft),grant application,FY2025,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/FY2025 SNAP PTIG Application Draft (Final Polished..._1760450077384.pdf,6,N,
+D063,MS22 Benefits Access Director position description,Maryland DBM Office of Personnel Services and Benefits,State document,n/d,administration,jawnmono1,53fc468e6,2026-01-21,LB/MS22_Benefits_Access_Director_(1)_1768185215443.pdf,4,N,first page read
+D064,Maryland SNAP Payment Error Rate History FY2011-2024,owner compilation of FNS rates,research table,n/d,SNAP QC,jawnmono1,53fc468e6,2026-01-21,LB/Maryland_SNAP_Payment_Error_Rate_(PER)_History_1768042615594.pdf,2,N,first page read
+D065,Maryland Benefits Platform Master Technical Report and Strategic Action Plan,owner (inferred),JAWN research,n/d (uploaded 2025-10-10),IEE,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/Maryland Benefits Platform_ Master Technical Report and Strategic Action Plan_1760056714246.pdf,2,N,
+D066,Master Due Diligence Report and Gap Analysis (MD),owner (inferred),JAWN research,n/d,IEE,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/Master Due Diligence Report & Gap Analysis_ The MD.._1760056714271.pdf,2,N,
+D067,Verification: Modernizing Public Benefits in Maryland,owner (inferred),JAWN research,n/d,SNAP TCA Medicaid,jawnmono1,53fc468e6,2026-01-21,LB/Verification_Modernizing_Public_Benefits_in_Maryland-_An_Analy_1768811743974.pdf,3,N,first page read
+D068,Strategic AI Portfolio Review of MD DHS,owner (inferred),JAWN research,n/d,administration,jawnmono1,2ed37ddd9,2026-01-30,AA/Strategic_AI_Portfolio_Review__Status_and_Synthesis_of_MD_DHS_1769789625789.docx,1,N,
+D069,OBA SNAP State Verification Policy Categorization (c. 2023-25),owner (OBA),JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/OBA_-_SNAP_State_Verification_Policy_Categorization_(c._2023-2_1768811743954.pdf,3,N,first page read
+D070,OBA PER Reduction Task Force AV Key Technology Component,owner (OBA),grant,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/OBA_-_PER_Reduction_Task_Force_-_AV_-_Key_Technology_Component_1768204645409.pdf,10,N,
+D071,Manoli PER-AV proposal narrative,owner / Manoli (fn),grant,2025-10-14 (fn 101425),SNAP,jawnmono1,53fc468e6,2026-01-21,LB/Manoli_PER-AV_proposal_narrative_101425_(1)_1768043408650.pdf,22,N,
+D072,Proposal to Arnold Ventures: A Partnership for SNAP Program Integrity,owner,grant,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/Proposal_to_Arnold_Ventures-_A_Partnership_for_SNAP_Program_In_1768824982312.pdf,2,N,
+D073,PTIG and PBIF Powers Combined,owner,grant,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/PTIG_&_PBIF_Powers_Combined__1768205499721.pdf,22,N,
+D074,Grant Proposal PBIF,owner,grant,n/d,benefits,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/Grant Proposal PBIF (5)_1760839251604.pdf,14,N,includes docx variants 4a082d61d
+D075,OBA PBIF Proposal,owner (OBA),grant,n/d,benefits,jawnmono1,4a082d61d,2026-01-28,AA/OBA_-_PBIF_Proposal_1769580554614.docx,2,N,
+D076,OBA 2Day Copy of Grant Proposal PBIF,owner (OBA),grant,n/d,benefits,jawnmono1,4a082d61d,2026-01-28,AA/OBA_2Day_-_Copy_of_Grant_Proposal_PBIF_1769580554502.docx,2,N,
+D077,PBIF MD AI Assist Tool project roadmap (shared draft),owner,grant,n/d,benefits,jawnmono1,4a082d61d,2026-01-28,AA/[Shared_Draft]_Project_Roadmap, PBIF_MD_AI_Assist_Tool_(2)_1769580554551.docx,2,N,includes OBA_-_PBIF_of_-Shared_Draft variant
+D078,PBIF MD AI Assist Tool Proposal,owner,grant,n/d,benefits,jawnmono1,2ed37ddd9,2026-01-30,AA/1._PBIF_MD_AI_Assist_Tool_Proposal_1769789928337.docx,2,N,pdf copy same commit
+D079,PBIF Technical presentation,owner,grant,n/d,benefits,jawnmono1,2ed37ddd9,2026-01-30,AA/PBIF_Technical_1769789928337.pptx,1,N,
+D080,USDR Scope of Work,U.S. Digital Response (fn),partner document,n/d,benefits,jawnmono1,4a082d61d,2026-01-28,AA/USDR_-_Scope_of_Work__1769580554659.pdf,1,N,
+D081,USDR Data Needs Request,U.S. Digital Response (fn),partner document,n/d,benefits,jawnmono1,2ed37ddd9,2026-01-30,AA/USDR-DataNeedsRequestDocument_1769787087205.pdf,1,N,
+D082,JAWN paper arXiv 2512.12109v2,owner,JAWN research,n/d,rules as code,jawnmono1,53fc468e6,2026-01-21,LB/JAWN_PAPER_2512.12109v2_(1)_1768143942843.pdf,48,N,most-duplicated file
+D083,Thesis: Hybrid Intelligence for SNAP Payment Error Reduction,owner,JAWN research,n/d,SNAP QC,jawnmono1,5af9525be,2026-01-30,AA/THESIS__HYBRID_INTELLIGENCE_FOR_SNAP_PAYMENT_ERROR_REDUCTION_(_1769786280386.pdf,1,N,
+D084,AI-Powered Predictive Error Reduction System technical strategy,owner,JAWN research,n/d,SNAP QC,jawnmono1,53fc468e6,2026-01-21,LB/AI-Powered_Predictive_Error_Reduction_System:_Technical_&_Stra_1768043562770.pdf,14,N,includes Copy_of_ variant
+D085,Life Event Error Prevention Bots technical specification,owner,JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/Life_Event_Error_Prevention_Bots__Technical_Specification_1768043027579.pdf,4,N,
+D086,Comprehensive Project Handoff: Benefit Navigator,owner,JAWN research,n/d,benefits,jawnmono1,53fc468e6,2026-01-21,LB/Comprehensive_Project_Handoff-_Benefit_Navigator_J..._1768147910830.pdf,2,N,
+D087,The Navigator's Digital Toolkit,owner,JAWN research,n/d,navigator,jawnmono1,53fc468e6,2026-01-21,LB/The_Navigator's_Digital_Toolkit-_A_Granular_Implem..._(2)_1768147910852.pdf,2,N,
+D088,Expanded Corpus of Official Documentation for the Living Policy Manual (as of 2025-10-25),owner,JAWN research (State manual link list),2025-10-25,all programs,jawnmono1,53fc468e6,2026-01-21,LB/Expanded_Corpus_of_Official_Documentation_(Multi-S..._(1)_1768811744032.pdf,20,N,first page read
+D089,Expanded Corpus of Official Documentation Part 2,owner,JAWN research,n/d,all programs,jawnmono1,53fc468e6,2026-01-21,LB/Expanded_Corpus_of_Official_Documentation_(Part_2-..._(1)_1768812767594.pdf,20,N,
+D090,The Complete Corpus of Official Documentation (Addendum),owner,JAWN research,n/d,all programs,jawnmono1,53fc468e6,2026-01-21,LB/The_Complete_Corpus_of_Official_Documentation_(Add..._(4)_1768811744014.pdf,70,N,
+D091,The Complete Corpus of Official Documentation (Multi),owner,JAWN research,n/d,all programs,jawnmono1,53fc468e6,2026-01-21,LB/The_Complete_Corpus_of_Official_Documentation_(Mul..._(1)_1768812767634.pdf,16,N,
+D092,Complete 50-State SNAP Policy Corpus Batch 1 of 5,owner,JAWN research (links to State SNAP manuals),n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/The_Complete_50-State-_SNAP_Policy_Corpus_(Batch_1_of_5)_(1)_1768861333915.pdf,2,N,first page read (AL DHR Family Assistance Manual)
+D093,Complete 50-State SNAP Policy Corpus Batch 2 of 5,owner,JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/_The_Complete_50-State-_SNAP_Policy_Corpus_(Batch_2_of_5)_(1)_1768861253767.pdf,2,N,
+D094,Complete 50-State SNAP Policy Corpus Batch 3 of 5,owner,JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/The_Complete_50-State-_SNAP_Policy_Corpus_(Batch_3_of_5)_(1)_1768861333934.pdf,2,N,
+D095,Complete 50-State SNAP Policy Corpus Batch 4 of 5,owner,JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/The_Complete_50-State-_SNAP_Policy_Corpus_(Batch_4_of_5)_(1)_1768812767662.pdf,12,N,
+D096,Complete 50-State SNAP Policy Corpus Batch 5 of 5,owner,JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/The_Complete_50-State-_SNAP_Policy_Corpus_(Batch_5_of_5)_(1)_1768861333956.pdf,2,N,
+D097,Complete 50-State SNAP Policy Corpus Addendum,owner,JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/The_Complete_50-State-_SNAP_Policy_Corpus_(Addendu..._(1)_1768861333899.pdf,2,N,
+D098,Master Compendium: SNAP Policy Administration and Performance,owner,JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/Master_Compendium-_SNAP_Policy,_Administration,_and_Performanc_1768042615629.pdf,2,N,
+D099,Policy-PER Correlation Analysis,owner,JAWN research,n/d,SNAP QC,jawnmono1,53fc468e6,2026-01-21,LB/Policy-PER_Correlation_Analysis_(1)_1768042615694.pdf,2,N,
+D100,SNAP Administrative Performance Metrics in Context,owner,JAWN research,n/d,SNAP,jawnmono1,53fc468e6,2026-01-21,LB/SNAP_Administrative_Performance_Metrics_in_the_Context_(1)_1768042615675.pdf,2,N,
+D101,SNAP PER Longitudinal Analysis FY2011-2024,owner,JAWN research,n/d,SNAP QC,jawnmono1,53fc468e6,2026-01-21,LB/SNAP_PER_Longitudinal_Analysis_Grouped_FY2011_2024..._(1)_1768042615648.pdf,2,N,
+D102,Master SNAP Data Compendium: PER and Verification Strictness,owner,JAWN research,n/d (uploaded 2026-05-27),SNAP,jawnarch,762b442b6,2026-07-16,AA/Master_SNAP_Data_Compendium__PER_and_Verification_Strictness_(_1779915522864.pdf,2,N,
+D103,SNAP Verification Claims Forensic Audit,owner,JAWN research,n/d,SNAP,jawnarch,762b442b6,2026-07-16,AA/SNAP_Verification_Claims_Forensic_Audit__Validation_and_Requir_1779915120285.pdf,2,N,
+D104,State SNAP Policy Access vs Verification,owner,JAWN research,n/d,SNAP,jawnarch,762b442b6,2026-07-16,AA/State_SNAP_Policy_Access_vs._Verification_(1)_1779915120246.pdf,2,N,
+D105,The SNAP Verification Paradox,owner,JAWN research,n/d,SNAP,jawnarch,762b442b6,2026-07-16,AA/The_SNAP_Verification_Paradox_1779915120337.pdf,1,N,
+D106,Verification: State Best Practices for Public Benefits,owner,JAWN research,n/d,verification,jawnarch,762b442b6,2026-07-16,AA/Verification_-_State_Best_Practices_for_Public_Benefits_1779915120202.pdf,1,N,
+D107,Verification Ingestion: Mailroom Backend Core,owner,JAWN design,n/d,documents,jawnarch,762b442b6,2026-07-16,AA/Verification_Ingestion-_Mailroom_Backend_Core_1779915522842.pdf,3,N,
+D108,Strategic Research Playbook PER Reduction,owner,JAWN research,n/d,SNAP QC,jawnarch,762b442b6,2026-07-16,AA/Strategic_Research_Playbook_PER_Reduction.md_1779915665026.pdf,2,N,
+D109,JAWN PER Data Integration and Architecture,owner,JAWN design,n/d (uploaded 2026-05-04),SNAP QC,jawnarch,762b442b6,2026-07-16,AA/JAWN_Payment_Error_Rate_(PER)_Data_Integration_and_Architectur_1777927886355.pdf,1,N,
+D110,JAWN PER mitigation system walkthrough,owner,JAWN design,n/d,SNAP QC,jawnarch,762b442b6,2026-07-16,AA/JAWN_Payment_Error_Rate_(PER)_mitigation_system_walkthrough__1777927886385.pdf,1,N,
+D111,HIGH LEVEL GOOD JAWN TEXT,owner,JAWN design,n/d,platform,jawnarch,762b442b6,2026-07-16,AA/HIGH_LEVEL_GOOD_JAWN_TEXT_1777927886411.pdf,1,N,
+D112,JAWN Platform Scope in Plain English,owner,JAWN design,n/d (uploaded 2026-08-22),platform,jawnarch,3eaf2086f,2026-08-22,AA/JAWN_PLATFORM_SCOPE_PLAIN_ENGLISH_1787408387671.pdf,1,N,
+D113,JAWN Rules and Methods Structured (379 sheets),owner,JAWN rules workbook,2026-09-16,rules as code,jawnarch,44c33cbb8,2026-09-16,AA/JAWN_Rules_and_Methods_Structured_2026-09-16_379sheets_1789578886768.xlsx,1,N,
+D114,JAWN Strategic Framework v2.0,owner,JAWN design,n/d,platform,jawnmono1,fa24f5709,2026-01-21,AA/JAWN_Strategic_Framework_v2.0_1768976477081.pdf,2,N,
+D115,JAWN Product Context v2.4,owner,JAWN design,n/d,platform,jawnmono1,ec886268f,2026-01-21,AA/JAWN_Product_Context_v2.4_1768981079072.docx,2,N,
+D116,JAWN Shadow System Specification v2.4,owner,JAWN design,n/d,platform,jawnmono1,ec886268f,2026-01-21,AA/JAWN_Shadow_System_Specification_v2.4_1768981079073.docx,2,N,
+D117,JAWN Tech Stack v2.4,owner,JAWN design,n/d,platform,jawnmono1,ec886268f,2026-01-21,AA/JAWN_Tech_Stack_v2.4_1768981079073.docx,2,N,
+D118,JAWN conductor context alignment 1-4,owner,JAWN design,n/d,platform,jawnmono1,821fa7588,2026-01-21,AA/Jawn_replit_conductor_context_alignment_document_1-4_1768992522467.pdf,2,N,
+D119,Your Guide to Practical Experience Blueprinting,n/d,guide,n/d,service design,jawnmono1,62399a6dc,2026-01-27,AA/._Your_Guide_to_Practical_Experience_Blueprinting_1769505803244.pdf,1,N,
+D120,IRS Publication 1075 (FTI safeguards),IRS,federal security standard,n/d,IEVS FTI,jawnmono1,6b8fb7a71,2026-05-18,p1075.pdf,4,N,also docs/compliance/references/p1075.pdf
+D121,NIST SP 800-63-4,NIST,federal identity standard,n/d,auth,jawnmono1,03ac4a2bb,2026-05-25,docs/compliance/references/nist_800_63_4.html,2,N,
+D122,JAWN TV07-TV10 Verification Matrix,owner,JAWN evidence,n/d,verification,jawnmono1,156707057,2026-05-29,docs/research/deliverables/JAWN-TV07-TV10-Verification-Matrix.xlsx,2,N,
+D123,Integrated benefits rules authority research report,owner,JAWN research,2025-07-23,rules as code,jawnarch,a9a8b60fc,2026-08-21,RS/00_research_report_integrated_benefits_rules_authority.md,1,Y,
+D124,FNS SNAP Advanced Automation Guidance (revised),USDA FNS,federal guidance,2025-02-24,SNAP,jawnarch,a9a8b60fc,2026-08-21,RS/01_fns_snap_automation_guidance_2025.md,1,Y,header Publisher/Date
+D125,Principles for automated decision systems,National Health Law Program (NHeLP),advocacy guidance,2023-05-05,Medicaid,jawnarch,a9a8b60fc,2026-08-21,RS/02_nhelp_principles_automated_decision_systems_2023.md,1,Y,
+D126,Humans in the loop,Center for Democracy and Technology,research,2025-09-22,benefits AI,jawnarch,a9a8b60fc,2026-08-21,RS/03_cdt_humans_in_loop_2025.md,1,Y,
+D127,USDA AI framework for public benefits,USDA (via Digital Government Hub),federal guidance,2024-04-29,SNAP,jawnarch,a9a8b60fc,2026-08-21,RS/04_usda_ai_framework_benefits_2024.md,1,Y,
+D128,45 CFR 205.50 safeguarding information,HHS (via Cornell LII),regulation,current 2025,TANF,jawnarch,a9a8b60fc,2026-08-21,RS/05_45cfr_205_50_safeguarding_information.md,1,Y,
+D129,45 CFR 98.21 CCDF eligibility determination,HHS ACF (via Cornell LII),regulation,current 2025,CCDF,jawnarch,a9a8b60fc,2026-08-21,RS/06_45cfr_98_21_ccdf_eligibility_determination.md,1,Y,
+D130,Medicaid State Plan Amendments,CMS,federal guidance,current 2025,Medicaid,jawnarch,a9a8b60fc,2026-08-21,RS/07_medicaid_state_plan_amendments.md,1,Y,
+D131,7 CFR 273.15 SNAP fair hearings,USDA (via Cornell LII),regulation,current 2025,SNAP hearings,jawnarch,a9a8b60fc,2026-08-21,RS/08_7cfr_273_15_snap_fair_hearings.md,1,Y,
+D132,7 CFR 272.2 SNAP State plan,USDA (via Cornell LII),regulation,current 2025,SNAP,jawnarch,a9a8b60fc,2026-08-21,RS/09_7cfr_272_2_snap_state_plan.md,1,Y,
+D133,IES State practices,Beeck Center (Georgetown),research,2025-02-26,IEE,jawnarch,a9a8b60fc,2026-08-21,RS/10_beeck_center_ies_state_practices.md,1,Y,
+D134,CCDF federal eligibility requirements,ACF Office of Child Care,federal guidance,2025-02-26,CCDF,jawnarch,a9a8b60fc,2026-08-21,RS/11_ccdf_acf_federal_eligibility_requirements.md,1,Y,
+D135,Medicaid No Wrong Door administrative claiming,CMS,federal guidance,current 2025,Medicaid,jawnarch,a9a8b60fc,2026-08-21,RS/12_medicaid_no_wrong_door_administrative_claiming.md,1,Y,
+D136,Section 508 accessibility requirements,GSA Section508.gov,federal standard,current 2025,accessibility,jawnarch,a9a8b60fc,2026-08-21,RS/14_section508_accessibility_requirements.md,1,Y,
+D137,No Wrong Door multi-program coordination,ACL (HHS),federal guidance,current 2025,benefits,jawnarch,a9a8b60fc,2026-08-21,RS/15_acl_no_wrong_door_multi_program_coordination.md,1,Y,
+D138,Code for America safety net blueprint,Code for America (fn),research,n/d,benefits,jawnarch,a9a8b60fc,2026-08-21,RS/codeforamerica-safety-net-blueprint.md,1,Y,
+D140,Software ecosystem landscape,owner (connected drive),JAWN research,n/d,platform,jawnarch,f1f3e32c8,2026-09-01,RS/connected-drive/jawn-software-ecosystem-landscape.txt,1,Y,
+D141,JAWN theory verification,owner (connected drive),JAWN research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/connected-drive/jawn-theory-verification.pdf,1,Y,
+D142,Open source gap map,owner (connected drive),JAWN research,n/d,platform,jawnarch,f1f3e32c8,2026-09-01,RS/connected-drive/open-source-gap-map.txt,1,Y,
+D143,Rules as code manifest,owner (connected drive),JAWN research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/connected-drive/rules-as-code-manifest.pdf,2,Y,
+D144,Blawx CEUR 2022 search evidence,Blawx / CEUR (fn),research,2022,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/blawx-ceur-2022-search-evidence.md,1,Y,
+D145,Catala official,Catala project (fn),open source reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/catala-official-webfetch.md,1,Y,
+D146,Catala POPL 2021,POPL 2021 (fn),peer-reviewed,2021,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/catala-popl-2021-search-evidence.md,1,Y,
+D147,LegalRuleML OASIS standard,OASIS (fn),standard,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/legalruleml-oasis-standard-search-evidence.md,1,Y,
+D148,OpenFisca official,OpenFisca (fn),open source reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/openfisca-official-webfetch.md,1,Y,
+D150,Formal law research brief,owner,JAWN research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/research-brief.md,1,Y,
+D151,Rules as code and the rule of law 2024,n/d (fn),research,2024,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/rules-as-code-rule-of-law-2024-search-evidence.md,1,Y,
+D152,Rules computation politics,n/d (fn),research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/formal-law/rules-computation-politics-search-evidence.md,1,Y,
+D153,CSLaw SMT oracles,n/d (fn),research,n/d,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/jawn-novelty/cslaw-smt-oracles.pdf,2,Y,
+D154,JAWN novelty assessment,owner,JAWN research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/jawn-novelty/jawn-novelty-assessment.md,1,Y,
+D155,LawVM primary,LawVM (fn),open source reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/jawn-novelty/lawvm-primary.md,1,Y,
+D156,OpenFisca primary,OpenFisca (fn),open source reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/jawn-novelty/openfisca-primary.md,1,Y,
+D157,Novelty search snippets,owner,JAWN research,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/jawn-novelty/search-snippets.md,1,Y,
+D158,Automated welfare (Bennett Currie Podoletz) snippets,"Bennett, Currie, Podoletz (fn)",research,n/d,benefits AI,jawnarch,f1f3e32c8,2026-09-01,RS/legal-accountability/bennett-currie-podoletz-automated-welfare-snippets.md,1,Y,
+D159,Technological due process (Citron) snippets,Citron (fn),research,n/d,due process,jawnarch,f1f3e32c8,2026-09-01,RS/legal-accountability/citron-technological-due-process-snippets.md,1,Y,
+D160,NIST AI RMF snippets,NIST (fn),federal framework,n/d,AI,jawnarch,f1f3e32c8,2026-09-01,RS/legal-accountability/nist-ai-rmf-snippets.md,1,Y,
+D161,Georgia Canopy ruleset as data,Georgia (fn),State reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/public-benefits-verification/01_georgia_canopy_ruleset_as_data.md,1,Y,
+D162,Digital Government Hub benefit rules as code,Digital Government Hub,research,2022,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/public-benefits-verification/02_digital_government_hub_benefit_rules_as_code.md,1,Y,
+D163,Automated welfare (Bennett Currie Podoletz),"Bennett, Currie, Podoletz (fn)",research,n/d,benefits AI,jawnarch,f1f3e32c8,2026-09-01,RS/public-benefits-verification/03_bennett_currie_podoletz_automated_welfare.md,1,Y,
+D164,Catala law to code primary,Catala (fn),open source reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/public-benefits-verification/04_catala_law_to_code_primary.md,1,Y,
+D165,OpenFisca rules as code primary,OpenFisca (fn),open source reference,n/d,rules as code,jawnarch,f1f3e32c8,2026-09-01,RS/public-benefits-verification/05_openfisca_rules_as_code_primary.md,1,Y,
+D166,Z3 guide SMT basics,Z3 project (fn),technical reference,n/d,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/public-benefits-verification/06_z3_guide_smt_basics.md,1,Y,
+D167,Z3 primary README,Z3 project (fn),technical reference,n/d,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/public-benefits-verification/06_z3_primary_readme.md,1,Y,
+D168,Benefit eligibility rules snippets,n/d,research,n/d,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/z3-proof/benefit-eligibility-rules-snippets.md,1,Y,
+D169,Boehme Weber fast proof reconstruction snippets,Boehme and Weber (fn),research,n/d,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/z3-proof/boehme-weber-fast-proof-reconstruction-snippets.md,1,Y,
+D170,Z3 proof findings,owner,JAWN research,n/d,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/z3-proof/findings.md,1,Y,
+D171,Programming Z3 snippets,n/d (fn),technical reference,n/d,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/z3-proof/programming-z3-snippets.md,1,Y,
+D172,SMT-LIB standard v2.7 snippets,SMT-LIB (fn),standard,n/d,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/z3-proof/smt-lib-standard-v2.7-snippets.md,1,Y,
+D173,Z3 models documentation snippet,Z3 project,technical reference,accessed 2026-07-24,Z3,jawnarch,f1f3e32c8,2026-09-01,RS/z3-proof/z3-models-documentation-search-snippet.md,1,Y,
+D174,ACF State systems interoperability,ACF (fn),federal guidance,n/d,IEE,jawnarch,886939340,2026-09-15,RS/acf-state-systems-interoperability.md,1,Y,
+D175,Benefit system requirements,n/d,research,n/d,IEE,jawnarch,886939340,2026-09-15,RS/benefit-system-requirements.md,1,Y,
+D176,CMS MES module compliance,CMS (fn),federal guidance,n/d,Medicaid MES,jawnarch,886939340,2026-09-15,RS/cms-mes-module-compliance.md,1,Y,
+D177,HIPAA administrative safeguards (eCFR),HHS (fn),regulation,n/d,privacy,jawnarch,886939340,2026-09-15,RS/ecfr-hipaa-administrative-safeguards.md,1,Y,
+D178,Medicaid confidentiality (eCFR),CMS (fn),regulation,n/d,Medicaid privacy,jawnarch,886939340,2026-09-15,RS/ecfr-medicaid-confidentiality.md,1,Y,
+D179,Illinois IES external partners,Illinois (fn),State document,n/d,IEE,jawnarch,886939340,2026-09-15,RS/illinois-ies-external-partners.md,1,Y,
+D180,USDA FNS SNAP data sharing 2025,USDA FNS (fn),federal guidance,2025,SNAP data,jawnarch,886939340,2026-09-15,RS/usda-fns-snap-data-sharing-2025.md,1,Y,
+D181,USDA SNAP PII safeguards,USDA (fn),federal guidance,n/d,SNAP privacy,jawnarch,886939340,2026-09-15,RS/usda-snap-pii-safeguards.md,1,Y,
+D182,CMS MITA framework,CMS (fn),federal framework,n/d,Medicaid MITA,jawnarch,aacf56692,2026-09-15,RS/cms-mita-framework.md,1,Y,
+D183,CMS MITA,CMS (fn),federal framework,n/d,Medicaid MITA,jawnarch,aacf56692,2026-09-15,RS/cms-mita.md,1,Y,
+D184,HIPAA technical safeguards (eCFR),HHS (fn),regulation,n/d,privacy,jawnarch,aacf56692,2026-09-15,RS/ecfr-hipaa-technical-safeguards.md,1,Y,
+D185,Medicaid purpose limitation (eCFR),CMS (fn),regulation,n/d,Medicaid privacy,jawnarch,aacf56692,2026-09-15,RS/ecfr-medicaid-purpose-limitation.md,1,Y,
+D186,IBM Curam integrated case management,IBM (fn),vendor reference,n/d,case management,jawnarch,aacf56692,2026-09-15,RS/ibm-curam-integrated-case-management.md,1,Y,
+D187,New Jersey IES customer questions,New Jersey (fn),State document,n/d,IEE,jawnarch,aacf56692,2026-09-15,RS/new-jersey-ies-customer-questions.md,1,Y,
+D188,Salesforce government case management,Salesforce (fn),vendor reference,n/d,case management,jawnarch,aacf56692,2026-09-15,RS/salesforce-government-case-management.md,1,Y,
+D189,Vermont IES RFP,Vermont (fn),State procurement,n/d,IEE,jawnarch,aacf56692,2026-09-15,RS/vermont-ies-rfp.md,1,Y,
+D190,FNS Handbook 310 current,USDA FNS,federal guidance,retrieved 2026-09-15,SNAP QC,jawnarch,326b19484,2026-09-15,RS/fns-handbook-310-current.md,1,Y,
+D191,7 CFR 272.6 civil rights,USDA (eCFR),regulation,retrieved 2026-09-20,SNAP,jawnarch,8a620f9e1,2026-09-20,RS/7cfr272_6_civil_rights.md,1,Y,
+D192,7 CFR 275.10 sample selection,USDA (eCFR),regulation,retrieved 2026-09-20,SNAP QC,jawnarch,8a620f9e1,2026-09-20,RS/7cfr275_10_sample_selection.md,1,Y,
+D193,7 CFR 275.11 review procedures,USDA (eCFR),regulation,retrieved 2026-09-20,SNAP QC,jawnarch,8a620f9e1,2026-09-20,RS/7cfr275_11_review_procedures.md,1,Y,
+D194,7 CFR 275.12 error rates,USDA (eCFR),regulation,retrieved 2026-09-20,SNAP QC,jawnarch,8a620f9e1,2026-09-20,RS/7cfr275_12_error_rates.md,1,Y,
+D195,7 CFR 275.23 corrective action,USDA (eCFR),regulation,retrieved 2026-09-20,SNAP QC,jawnarch,8a620f9e1,2026-09-20,RS/7cfr275_23_corrective_action.md,1,Y,
+D196,Conformal prediction gentle introduction,Angelopoulos and Bates,research,2021,ML,jawnarch,8a620f9e1,2026-09-20,RS/angelopoulos-bates-conformal-prediction-2021.pdf,2,Y,txt copy
+D197,Barber Candes Ramdas Tibshirani 2021,"Barber, Candes, Ramdas, Tibshirani",research,2021,ML,jawnarch,8a620f9e1,2026-09-20,RS/barber-candes-ramdas-tibshirani-2021.html,1,Y,
+D198,7 CFR 272.1 (eCFR),USDA,regulation,n/d,SNAP,jawnarch,8a620f9e1,2026-09-20,RS/current-ml-governance/ecfr-7-cfr-272-1.md,1,Y,
+D199,7 CFR 272.4 (eCFR),USDA,regulation,n/d,SNAP,jawnarch,8a620f9e1,2026-09-20,RS/current-ml-governance/ecfr-7-cfr-272-4.md,1,Y,
+D200,FNS Handbook 310 (ML governance copy),USDA FNS,federal guidance,n/d,SNAP QC,jawnarch,8a620f9e1,2026-09-20,RS/current-ml-governance/fns-handbook-310.md,1,Y,
+D201,HHS language access,HHS (fn),federal guidance,n/d,multilingual,jawnarch,8a620f9e1,2026-09-20,RS/current-ml-governance/hhs-language-access.md,1,Y,
+D202,OMB M-25-21,OMB,federal guidance,n/d,AI,jawnarch,8a620f9e1,2026-09-20,RS/current-ml-governance/omb-m-25-21.md,1,Y,
+D203,NIST AI RMF 1.0,NIST,federal framework,n/d,AI,jawnarch,8a620f9e1,2026-09-20,RS/nist-ai-rmf-1.0.pdf,2,Y,txt copy
+D204,Conformal prediction under covariate shift,Tibshirani et al.,research,2019,ML,jawnarch,8a620f9e1,2026-09-20,RS/tibshirani-et-al-conformal-covariate-shift-2019.pdf,2,Y,txt copy
+D205,Section 508 ICT standards,U.S. Access Board,federal standard,n/d,accessibility,jawnarch,8a620f9e1,2026-09-20,RS/us-access-board-section-508-ict.html,1,Y,
+D206,Automatic encodability of regulation,n/d (fn),research,2024-03-12,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/automatic-encodability-regulation.md,1,Y,
+D207,Computational law study (VUB),VUB (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/computational-law-study-vub.md,1,Y,
+D208,Explainability of legal coding,n/d (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/explainability-legal-coding.md,1,Y,
+D209,Huggins encoding legislation,Huggins (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/huggins-encoding-legislation.md,1,Y,
+D210,Huggins legal coding challenges,Huggins (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/huggins-legal-coding-challenges.md,1,Y,
+D211,Legal coding process (CEUR),CEUR (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/legal-coding-process-ceur.md,1,Y,
+D212,Legal requirements translation,n/d (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/legal-requirements-translation.md,1,Y,
+D213,LegalRuleML rules and norms,OASIS (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/legalruleml-rules-norms.md,1,Y,
+D214,Mowbray representing rules,Mowbray (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/mowbray-representing-rules.md,1,Y,
+D215,Mowbray rule of law,Mowbray (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/mowbray-rule-of-law.md,1,Y,
+D216,Witt encoding legislation,Witt (fn),research,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-academic/witt-encoding-legislation-pdf.md,1,Y,
+D217,Australia AI ethics framework,Australian Government (fn),foreign government,n/d,AI,jawnarch,2c16383f1,2026-09-24,RS/rac-governance/australia-ai-ethics-framework.md,1,Y,
+D218,EU AI Act overview,EU (fn),foreign law summary,n/d,AI,jawnarch,2c16383f1,2026-09-24,RS/rac-governance/eu-ai-act-overview.md,1,Y,
+D219,NIST AI RMF (governance),NIST,federal framework,n/d,AI,jawnarch,2c16383f1,2026-09-24,RS/rac-governance/nist-ai-rmf.md,1,Y,
+D220,OECD Cracking the Code (governance),OECD,intergovernmental,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-governance/oecd-cracking-the-code.md,1,Y,
+D221,UK ATRS guidance,UK Government (fn),foreign government,n/d,AI transparency,jawnarch,2c16383f1,2026-09-24,RS/rac-governance/uk-atrs-guidance.md,1,Y,
+D222,UK ATRS news,UK Government (fn),foreign government,n/d,AI transparency,jawnarch,2c16383f1,2026-09-24,RS/rac-governance/uk-atrs-news.md,1,Y,
+D223,UN disability convention,United Nations (fn),treaty,n/d,accessibility,jawnarch,2c16383f1,2026-09-24,RS/rac-governance/un-disability-convention.md,1,Y,
+D224,Australian Taxation Office rules as code POC,ATO (fn),foreign government,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-government/au-ato-poc.md,1,Y,
+D225,ATO working group,ATO (fn),foreign government,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-government/au-ato-working-group.md,1,Y,
+D226,GovCMS rules as code announcement,Australian Government (fn),foreign government,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-government/au-govcms-announcement.md,1,Y,
+D227,EU rules as code practice,EU (fn),foreign government,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-government/eu-rac-practice.md,1,Y,
+D228,NZ Better Rules resources,New Zealand Government (fn),foreign government,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-government/nz-better-rules-resources.md,1,Y,
+D229,NZ discovery report,New Zealand Government (fn),foreign government,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-government/nz-discovery-report.md,1,Y,
+D230,OECD Cracking the Code (page),OECD,intergovernmental,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/01-oecd-cracking-the-code.html,1,Y,
+D231,OPSI Cracking the Code,OECD OPSI,intergovernmental,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/02-opsi-cracking-the-code.html,1,Y,
+D232,OECD publication record,OECD,intergovernmental,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/03-oecd-publication-record.html,1,Y,
+D233,Cracking the Code report (text),OECD,intergovernmental,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/04-cracking-the-code-report.pdf.md,1,Y,
+D234,About rules as code attachment,OECD,intergovernmental,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/06-about-rules-as-code-attachment.pdf.md,1,Y,
+D235,OECD digital government framework (page),OECD,intergovernmental,n/d,digital government,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/08-oecd-digital-government-framework.html,1,Y,
+D236,OECD digital government framework (text),OECD,intergovernmental,n/d,digital government,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/09-oecd-digital-government-framework.pdf.md,1,Y,
+D237,OECD digital government recommendation (page),OECD,intergovernmental,n/d,digital government,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/10-oecd-digital-government-recommendation.html,1,Y,
+D238,OECD regulatory policy recommendation (page),OECD,intergovernmental,n/d,regulation,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/11-oecd-regulatory-policy-recommendation.html,1,Y,
+D239,OECD E-Leaders handbook,OECD,intergovernmental,n/d,digital government,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/12-oecd-e-leaders-handbook.html,1,Y,
+D240,OECD digital government recommendation (text),OECD,intergovernmental,n/d,digital government,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/13-oecd-digital-government-recommendation.pdf.md,1,Y,
+D241,OECD regulatory policy recommendation (text),OECD,intergovernmental,n/d,regulation,jawnarch,2c16383f1,2026-09-24,RS/rac-oecd/14-oecd-regulatory-policy-recommendation.pdf.md,1,Y,
+D242,OMG DMN 1.5,OMG,standard,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/01-omg-dmn-1-5.md,1,Y,
+D243,OASIS LegalRuleML Core 1,OASIS,standard,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/02-oasis-legalruleml-core-1.md,1,Y,
+D244,OpenFisca documentation,OpenFisca,open source reference,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/03-openfisca-documentation.md,1,Y,
+D245,New Zealand Better Rules,New Zealand Government,foreign government,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/04-new-zealand-better-rules.md,1,Y,
+D246,Australia GovCMS rules as code,Australian Government,foreign government,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/05-australia-govcms-rac.md,1,Y,
+D247,OECD Cracking the Code (technical),OECD,intergovernmental,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/06-oecd-cracking-the-code.md,1,Y,
+D248,Catala official (technical),Catala,open source reference,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/07-catala-official.md,1,Y,
+D249,Blawx documentation,Blawx,open source reference,n/d,rules as code,jawnarch,2c16383f1,2026-09-24,RS/rac-technical/08-blawx-documentation.md,1,Y,
+D251,Research sources index,owner,index,n/d,all,jawnarch,a9a8b60fc,2026-08-21,RS/INDEX.md,2,Y,README at c42cc35d1
+D252,Cited court case Goldberg v. Kelly 397 U.S. 254,U.S. Supreme Court,court case (cited only),1970 per citation,due process,jawnarch,n/a,n/a,IEE/integrations/federal/ievsCrossMatch.adapter.ts (38 citing lines in main),0,Y,no case document committed
+D253,Cited court case Atkins v. Parker 472 U.S. 115,U.S. Supreme Court,court case (cited only),1985 per citation,notices,jawnarch,n/a,n/a,1 citing line in main,0,Y,no case document committed
+D254,Maryland Brand Guidelines Sheet,State of Maryland (fn),State document,n/d (uploaded 2025-09-14),branding,jawnmono1,53fc468e6,2026-01-21,LB/reference_docs/Maryland_Brand_Guidelines_Sheet_1757879061959.pdf,2,N,non-policy; kept for completeness
+D255,JAWN QC Sidecar current functionalities and file tree,owner,JAWN design,n/d,QC overlap,jawnarch,762b442b6,2026-07-16,AA/JAWN_QC_Sidecar-_Current_Functionalities_and_File_Tree_1777927886449.pdf,1,N,QC agent scope
+=====END=====
+
+Notes on the CSVs:
+- benefits-docs.csv has 255 rows. They cover 283 unique benefits documents because rows D021 and D023 merge variants and some rows note paired copies. Two more rows are court cases cited only in code.
+- 60 unique documents were excluded as tax, VITA or tooling: RS/S1-S18, RS/01-16 dash series, irs-*, direct-file, cfa-*, the TaxSlayer, CCH and TaxCalcBench files, fsa-resources, a resume, git-status PDFs, the masin log, database inventories and a print spool PDF.
+- About 60 mono `docs/references/*` files are renamed copies of the AA files listed above (82e9d5cf9, 2026-02-09), so they have no rows of their own.

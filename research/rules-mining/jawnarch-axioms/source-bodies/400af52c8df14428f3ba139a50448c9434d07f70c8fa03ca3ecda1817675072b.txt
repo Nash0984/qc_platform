@@ -1,0 +1,25 @@
+import type { StateAxiomSeed } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const GA_WA_CO_NJ_DE_MA_NC_TN_AZ_NC_TANF_RULES: StateAxiomSeed[] = [
+  {
+    id: 'fr_nc_tanf_24_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'nc',
+    programCode: 'nc_tanf',
+    ruleName:
+      'North Carolina Work First — 24-Month State Time Limit (NCGS § 108A-27.7)',
+    description:
+      'North Carolina Work First Family Assistance (TANF) imposes a 24-month state time limit ' +
+      'on receipt of TANF-funded assistance within any 60-month period. ' +
+      'Federal 60-month lifetime limit (42 USC 608(a)(7)) also applies. ' +
+      'Countable Work First months tracked in NC FAST (NC DHHS eligibility system). ' +
+      'NC expanded Medicaid under ACA effective October 2023.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= workFirstNcCountableMonths 24))',
+    statutoryCitation:
+      'NCGS § 108A-27.7; 10A NCAC 71W .0501; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+];

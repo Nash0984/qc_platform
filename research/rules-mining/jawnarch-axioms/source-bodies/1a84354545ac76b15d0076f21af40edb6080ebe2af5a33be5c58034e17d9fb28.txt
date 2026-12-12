@@ -1,0 +1,399 @@
+/**
+ * engine/policy/terminology/jargonGlossaryData.ts
+ *
+ * Pure-data module: the canonical list of program_jargon_glossary entries.
+ *
+ * This file has NO database imports so it can be consumed safely by:
+ *   1. programJargonGlossary.seed.ts  — which inserts rows into the DB
+ *
+ * This is a repository wording record used for controlled ingestion; runtime
+ * authority requires populated approved database records and a current policy
+ * snapshot through the terminology authority contract.
+ */
+
+export interface FormalGlossarySourceEntry {
+  federalProgram: string;
+  jurisdictionCode?: string;
+  localTerm: string;
+  officialName: string;
+  commonAbbreviation?: string;
+  description?: string;
+}
+
+export const JARGON_ENTRIES: FormalGlossarySourceEntry[] = [
+  // SNAP entries
+  {
+    federalProgram: 'snap',
+    localTerm: 'adjudication',
+    officialName: 'Benefit Adjudication',
+    description:
+      'The formal process by which an agency reviews an application and makes an eligibility determination. Plain-language: "decision-making process". Source: 7 CFR 273.2; 42 CFR 435.912.',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'allotment',
+    officialName: 'SNAP Monthly Benefit Amount',
+    commonAbbreviation: 'allotment',
+    description:
+      'The monthly benefit amount issued to a SNAP household. Formula: max_allotment minus (0.30 × net_income). Plain-language: "benefit amount". Source: 7 CFR 273.10(e).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'assistance unit',
+    officialName: 'Assistance Unit',
+    commonAbbreviation: 'AU',
+    description:
+      'The group of people whose income and resources are counted together for SNAP eligibility. Plain-language: "household". Source: 7 CFR 273.1.',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'ABAWD',
+    officialName: 'Able-Bodied Adult Without Dependents',
+    commonAbbreviation: 'ABAWD',
+    description:
+      'SNAP work requirement category. Age range 18–64 as of OBBBA (P.L. 119-21 §10102, eff. July 2025). Source: 7 CFR 273.24.',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'BBCE',
+    officialName: 'Broad-Based Categorical Eligibility',
+    commonAbbreviation: 'BBCE',
+    description:
+      'SNAP waiver allowing expanded eligibility for households receiving a TANF-funded service. Plain-language: "automatic eligibility based on receiving another benefit". Source: 7 CFR 273.2(j).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'certification period',
+    officialName: 'Certification Period',
+    description:
+      'The time period for which a household is certified as eligible for SNAP benefits. Plain-language: "the time period your benefits are approved for". Source: 7 CFR 273.10(f).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'recertification',
+    officialName: 'Recertification',
+    description:
+      'The process by which a household reapplies at the end of a certification period. Plain-language: "renewal" or "renew your benefits". Source: 7 CFR 273.10(f).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'standard utility allowance',
+    officialName: 'Standard Utility Allowance',
+    commonAbbreviation: 'SUA',
+    description:
+      'A standardized deduction for utility costs used in net income calculation. Source: 7 CFR 273.9(d)(6).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'categorical eligibility',
+    officialName: 'Categorical Eligibility',
+    description:
+      'Automatic SNAP eligibility for households already receiving SSI or TANF. Plain-language: "automatic eligibility based on receiving another benefit". Source: 7 CFR 273.2(j).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'expedited processing',
+    officialName: 'Expedited SNAP Processing',
+    description:
+      'Emergency fast-track processing — benefits issued within 7 days for qualifying households. Source: 7 CFR 273.2(i).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'issuance',
+    officialName: 'Benefit Issuance',
+    description:
+      'The disbursement of SNAP benefits to the EBT account. Plain-language: "payment". Source: 7 CFR 273.10.',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'adverse action',
+    officialName: 'Adverse Action',
+    description:
+      'A decision to reduce, deny, or terminate SNAP benefits. Triggers due-process notice requirements. Source: 7 CFR 273.13.',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'payment error rate',
+    officialName: 'Payment Error Rate',
+    commonAbbreviation: 'PER',
+    description:
+      'SNAP quality control metric measuring incorrect payment amounts. Source: 7 CFR 275.11; FNS Handbook 310.',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'corrective action plan',
+    officialName: 'Corrective Action Plan',
+    commonAbbreviation: 'CAP',
+    description:
+      'A state-level plan required when SNAP error rates exceed federal thresholds. Source: 7 CFR 275.17 (CAPER).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'CAPER',
+    officialName: 'Corrective Action Plan Error Rate',
+    commonAbbreviation: 'CAPER',
+    description:
+      'FNS APT reporting metric for SNAP corrective action plan error rates. Source: 7 CFR 275.',
+  },
+
+  // Medicaid entries
+  {
+    federalProgram: 'medicaid',
+    localTerm: 'MAGI',
+    officialName: 'Modified Adjusted Gross Income',
+    commonAbbreviation: 'MAGI',
+    description:
+      'Income calculation method for Medicaid eligibility under the ACA. Source: 42 CFR 435.603.',
+  },
+  {
+    federalProgram: 'medicaid',
+    localTerm: 'ex parte renewal',
+    officialName: 'Ex Parte Renewal',
+    description:
+      'Automatic Medicaid renewal where the agency verifies eligibility without requiring new documentation from the beneficiary. Six conditions required. Source: 42 CFR 435.916.',
+  },
+  {
+    federalProgram: 'medicaid',
+    localTerm: 'redetermination',
+    officialName: 'Redetermination',
+    description:
+      'A change-of-circumstance triggered review of Medicaid eligibility. Plain-language: "review". Source: 42 CFR 435.916.',
+  },
+  {
+    federalProgram: 'medicaid',
+    localTerm: 'MCO',
+    officialName: 'Managed Care Organization',
+    commonAbbreviation: 'MCO',
+    description:
+      'A Medicaid managed care contractor that delivers benefits through a capitated model. Source: 42 CFR 438.',
+  },
+
+  // TANF entries
+  {
+    federalProgram: 'tanf',
+    localTerm: 'FVO',
+    officialName: 'Family Violence Option',
+    commonAbbreviation: 'FVO',
+    description:
+      'TANF waiver exempting domestic violence survivors from time limits and work requirements. Source: 42 USC § 608(a)(7)(C).',
+  },
+  {
+    federalProgram: 'tanf',
+    localTerm: 'work participation rate',
+    officialName: 'Work Participation Rate',
+    commonAbbreviation: 'WPR',
+    description:
+      'Federal performance metric measuring the percentage of TANF families meeting work activity requirements. Source: 45 CFR 261.',
+  },
+  {
+    federalProgram: 'tanf',
+    localTerm: 'sanction',
+    officialName: 'TANF Sanction',
+    description:
+      'Reduction of TANF benefits for failure to comply with work requirements. Plain-language: "reduction in your benefits for not meeting requirements". Source: 45 CFR 261.16.',
+  },
+
+  // LIHEAP entries
+  {
+    federalProgram: 'liheap',
+    localTerm: 'energy burden',
+    officialName: 'Energy Burden',
+    description:
+      'The percentage of household income spent on home energy costs. Used to prioritize LIHEAP assistance. Source: 42 USC 8622.',
+  },
+  {
+    federalProgram: 'liheap',
+    localTerm: 'crisis assistance',
+    officialName: 'LIHEAP Crisis Assistance',
+    description:
+      'Emergency LIHEAP benefit for households facing immediate energy crisis (disconnection or dangerous heating/cooling conditions). Source: 42 USC 8622.',
+  },
+
+  // WIC entries
+  {
+    federalProgram: 'wic',
+    localTerm: 'adjunctive eligibility',
+    officialName: 'Adjunctive Eligibility',
+    description:
+      'Automatic WIC income eligibility for households already receiving SNAP, Medicaid, or TANF. Source: 7 CFR 246.7(d).',
+  },
+  {
+    federalProgram: 'wic',
+    localTerm: 'WIC foods',
+    officialName: 'WIC-Approved Foods',
+    description:
+      'The specific list of foods covered by WIC benefits, varying by state food package. Source: 7 CFR 246.10.',
+  },
+
+  // EITC entries
+  {
+    federalProgram: 'eitc',
+    localTerm: 'earned income',
+    officialName: 'Earned Income',
+    description:
+      'Wages, salaries, tips, and net self-employment income that qualify for EITC. Does not include investment income. Source: IRC § 32; IRS Pub 596.',
+  },
+  {
+    federalProgram: 'eitc',
+    localTerm: 'qualifying child',
+    officialName: 'Qualifying Child (EITC)',
+    description:
+      'A child meeting age, relationship, and residency tests for EITC purposes. Source: IRC § 32(c)(3); IRS Pub 596.',
+  },
+  {
+    federalProgram: 'eitc',
+    localTerm: 'ACTC',
+    officialName: 'Additional Child Tax Credit',
+    commonAbbreviation: 'ACTC',
+    description:
+      'Refundable portion of the Child Tax Credit. Source: IRC § 24(d); IRS Pub 972.',
+  },
+
+  // CTC entries
+  {
+    federalProgram: 'ctc',
+    localTerm: 'qualifying child',
+    officialName: 'Qualifying Child (CTC)',
+    description:
+      'A child meeting age (under 17), relationship, and dependency tests for the Child Tax Credit. Source: IRC § 24(c).',
+  },
+
+  // VITA entries
+  {
+    federalProgram: 'tax_credits',
+    localTerm: 'SoD',
+    officialName: 'Separation of Duties',
+    commonAbbreviation: 'SoD',
+    description:
+      'VITA requirement that the preparer and quality reviewer be different people for the same return. Source: IRS Pub 5101.',
+  },
+  {
+    federalProgram: 'tax_credits',
+    localTerm: 'EFIN',
+    officialName: 'Electronic Filing Identification Number',
+    commonAbbreviation: 'EFIN',
+    description:
+      'IRS-assigned number for authorized e-file providers. Source: IRS Pub 3112.',
+  },
+  {
+    federalProgram: 'tax_credits',
+    localTerm: 'ETIN',
+    officialName: 'Electronic Transmitter Identification Number',
+    commonAbbreviation: 'ETIN',
+    description:
+      'IRS-assigned number for authorized e-file transmitters. Source: IRS Pub 3112.',
+  },
+  {
+    federalProgram: 'tax_credits',
+    localTerm: 'MeF',
+    officialName: 'Modernized e-File',
+    commonAbbreviation: 'MeF',
+    description:
+      'IRS electronic filing system. JAWN submits via SOAP 1.1 / TLS 1.2+. Source: IRS MeF specification.',
+  },
+
+  // Section 8 / HCV entries
+  {
+    federalProgram: 'section8',
+    localTerm: 'payment standard',
+    officialName: 'Payment Standard',
+    description:
+      'The maximum subsidy an HCV participant can receive, set by the Public Housing Authority at 90–110% of Fair Market Rent. Source: 24 CFR 982.503.',
+  },
+  {
+    federalProgram: 'section8',
+    localTerm: 'HAP contract',
+    officialName: 'Housing Assistance Payments Contract',
+    commonAbbreviation: 'HAP',
+    description:
+      'Contract between the PHA and the landlord establishing the terms of the housing assistance payment. Source: 24 CFR 982.451.',
+  },
+  {
+    federalProgram: 'section8',
+    localTerm: 'rent burden',
+    officialName: 'Rent Burden',
+    description:
+      'The percentage of household income spent on rent. HCV goal: limit to 30% of adjusted income. Source: 24 CFR 982.',
+  },
+
+  // CCDF entries
+  {
+    federalProgram: 'ccdf',
+    localTerm: 'eligible child',
+    officialName: 'Eligible Child (CCDF)',
+    description:
+      'A child under age 13 whose family meets income and work/training requirements for child care assistance. Source: 45 CFR 98.20.',
+  },
+  {
+    federalProgram: 'ccdf',
+    localTerm: 'tiered reimbursement',
+    officialName: 'Tiered Reimbursement',
+    description:
+      'Higher payment rates for child care providers meeting quality standards (QRIS). Source: 45 CFR 98.44.',
+  },
+
+  // SSI entries
+  {
+    federalProgram: 'ssi',
+    localTerm: 'ISM',
+    officialName: 'In-Kind Support and Maintenance',
+    commonAbbreviation: 'ISM',
+    description:
+      'Food or shelter received from another person; counted as income for SSI. Source: SSA POMS SI 01120.',
+  },
+  {
+    federalProgram: 'ssi',
+    localTerm: 'deeming',
+    officialName: 'Deeming (SSI)',
+    description:
+      "The process of counting a portion of a parent's or spouse's income/resources toward the SSI applicant. Source: SSA POMS SI 01320.",
+  },
+  {
+    federalProgram: 'ssi',
+    localTerm: 'countable income',
+    officialName: 'Countable Income (SSI)',
+    description:
+      'Income remaining after all SSI exclusions are applied; used to calculate the SSI benefit. Source: SSA POMS SI 01110.',
+  },
+
+  // Income concepts — used in intake form and eligibility notices
+  {
+    federalProgram: 'snap',
+    localTerm: 'gross income',
+    officialName: 'Gross Income',
+    description:
+      'Total household income before any deductions are applied. SNAP gross income limit is 130% of the federal poverty level. Source: 7 CFR 273.9(a).',
+  },
+  {
+    federalProgram: 'snap',
+    localTerm: 'net income',
+    officialName: 'Net Income',
+    description:
+      'Household income after allowable deductions (earned income deduction, shelter deduction, etc.). Used to calculate the SNAP benefit amount. Source: 7 CFR 273.9(d).',
+  },
+
+  // Due process — fair hearing rights
+  {
+    federalProgram: 'snap',
+    localTerm: 'due process',
+    officialName: 'Due Process (Fair Hearing Rights)',
+    description:
+      'The right to proper notice and a fair hearing before benefits are reduced or terminated. Source: 7 CFR 273.15; Goldberg v. Kelly, 397 U.S. 254 (1970).',
+  },
+
+  // Fair hearing / due process
+  {
+    federalProgram: 'snap',
+    localTerm: 'notice of adverse action',
+    officialName: 'Notice of Adverse Action',
+    description:
+      'Written notice required before reducing, suspending, or terminating SNAP benefits. Plain-language: "letter telling you about a change to your benefits". Source: 7 CFR 273.13(a).',
+  },
+  {
+    federalProgram: 'medicaid',
+    localTerm: 'continued benefits',
+    officialName: 'Continued Benefits During Fair Hearing',
+    description:
+      "A Medicaid beneficiary's right to continue receiving benefits while an appeal is pending. Source: 42 CFR 431.231.",
+  },
+];

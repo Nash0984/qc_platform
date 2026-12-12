@@ -1,0 +1,398 @@
+/**
+ * Z3 Skip Counter — Task #2209 / Task #2221
+ * ==========================================
+ * In-process counter and bounded event log for Z3 rules that are silently
+ * skipped because their z3Logic string does not match any recognised SMT-LIB
+ * parser branch in `buildRuleConstraint()`.
+ *
+ * A single skipped rule means an eligibility constraint was NOT evaluated by
+ * the formal solver.  In production this is an operator-visible defect that
+ * must be actioned before incorrect determinations reach applicants.
+ *
+ * Operator visibility is provided through three channels:
+ *
+ *   1. GET /api/admin/z3-status (platform_admin+) — exposes both session
+ *      (in-process) and persistent (DB) skip counts in the Z3 health response.
+ *
+ *   2. Slack — a structured alert fires to SLACK_OPS_WEBHOOK_URL (falling back
+ *      to SLACK_WEBHOOK_URL) when the skip count exceeds zero.  Alerts are
+ *      rate-limited to one per ALERT_COOLDOWN_MS to prevent flood.
+ *
+ *   3. DB persistence — every skip event is written to `z3_rule_skip_events`
+ *      asynchronously (fire-and-forget, never blocks the solver) so the full
+ *      history survives server restarts and deployments.
+ *
+ * Statutory relevance:
+ *   NIST SP 800-53 AU-2 / AU-12 — all security-relevant events must be
+ *   observable.  A skipped eligibility rule is an audit-relevant defect.
+ *   7 CFR 273.2(f) — SNAP determinations must be based on all required criteria;
+ *   skipped formal rules may omit a mandatory constraint.
+ *
+ * Implementation notes:
+ *   - In-process counter resets on server restart; DB record persists forever.
+ *   - Event log is bounded to MAX_RECENT_SKIPS to avoid unbounded memory growth.
+ *   - Slack alert and DB write are fire-and-forget; failures are swallowed so
+ *     callers are never interrupted.
+ *   - `getEnv()` is used for Slack webhook URLs so lint rules are satisfied and
+ *     strict env validation is respected.
+ */
+
+import { createLogger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { eq, isNull, count, sql } from 'drizzle-orm';
+
+const log = createLogger('z3SkipCounter');
+
+/** Maximum number of skip events retained in the in-process log. */
+const MAX_RECENT_SKIPS = 50;
+
+/** Minimum ms between Slack alert sends (prevents alert flood). */
+const ALERT_COOLDOWN_MS = 60 * 60 * 1000;
+
+export interface Z3SkipEvent {
+  ruleId: string;
+  ruleName: string;
+  /** First 200 chars of z3Logic — avoids storing arbitrarily large strings. */
+  z3LogicSnippet: string;
+  reason: 'unrecognised_pattern' | 'parse_error';
+  skippedAt: string;
+}
+
+export interface Z3SkipStats {
+  /** Total skips recorded since last server restart. */
+  sessionSkipCount: number;
+  /** Timestamp of the first skip in this session, or null if none. */
+  firstSkipAt: string | null;
+  /** Timestamp of the most recent skip, or null if none. */
+  lastSkipAt: string | null;
+  /** Up to MAX_RECENT_SKIPS most-recent skip events. */
+  recentSkips: Z3SkipEvent[];
+}
+
+export interface Z3PersistentSkipStats {
+  /** Total skip events recorded in the DB (all time). */
+  totalSkipCount: number;
+  /** Total skip events not yet acknowledged by an operator. */
+  unacknowledgedCount: number;
+  /** Timestamp of the oldest unacknowledged skip event, or null if none. */
+  oldestUnacknowledgedAt: string | null;
+}
+
+// ── Module-level state ───────────────────────────────────────────────────────
+
+let sessionSkipCount = 0;
+let firstSkipAt: string | null = null;
+let lastSkipAt: string | null = null;
+const recentSkips: Z3SkipEvent[] = [];
+let lastAlertAt = 0;
+
+// ── Slack alert ──────────────────────────────────────────────────────────────
+
+function buildSlackPayload(event: Z3SkipEvent, totalSkips: number): object {
+  return {
+    blocks: [
+      {
+        type: 'header',
+        text: {
+          type: 'plain_text',
+          text: ':warning: JAWN — Z3 Formal Rule Skipped in Solver',
+          emoji: true,
+        },
+      },
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text:
+            `*A formal eligibility rule was skipped by the Z3 solver.*\n` +
+            `This means a mandatory constraint was NOT evaluated. ` +
+            `Incorrect benefit determinations may result if left unresolved.\n\n` +
+            `*Total skips this session:* ${totalSkips}`,
+        },
+      },
+      {
+        type: 'section',
+        fields: [
+          { type: 'mrkdwn', text: `*Rule ID:*\n${event.ruleId}` },
+          { type: 'mrkdwn', text: `*Rule Name:*\n${event.ruleName}` },
+          { type: 'mrkdwn', text: `*Reason:*\n${event.reason}` },
+          { type: 'mrkdwn', text: `*Skipped At (UTC):*\n${event.skippedAt}` },
+        ],
+      },
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: `*z3Logic (snippet):*\n\`\`\`${event.z3LogicSnippet}\`\`\``,
+        },
+      },
+      {
+        type: 'context',
+        elements: [
+          {
+            type: 'mrkdwn',
+            text:
+              'Review via: Command Center → Admin → Z3 Status (`GET /api/admin/z3-status`). ' +
+              'Fix the z3Logic pattern in the affected formal_rules row or add a new parser branch in `buildRuleConstraint()`.',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Fire-and-forget Slack alert.  Swallows all errors so callers are never
+ * interrupted.  Rate-limited to one alert per ALERT_COOLDOWN_MS.
+ */
+async function sendSlackAlert(
+  event: Z3SkipEvent,
+  totalSkips: number,
+): Promise<void> {
+  const now = Date.now();
+  if (now - lastAlertAt < ALERT_COOLDOWN_MS) {
+    log.info(
+      '[z3SkipCounter] Slack alert suppressed — within cooldown window',
+      {
+        nextAlertAfterMs: ALERT_COOLDOWN_MS - (now - lastAlertAt),
+      },
+    );
+    return;
+  }
+
+  let webhookUrl: string | undefined;
+  try {
+    const env = getEnv();
+    webhookUrl =
+      env.SLACK_OPS_WEBHOOK_URL ?? env.SLACK_WEBHOOK_URL ?? undefined;
+  } catch {
+    return;
+  }
+
+  if (!webhookUrl) {
+    log.info(
+      '[z3SkipCounter] No SLACK_OPS_WEBHOOK_URL or SLACK_WEBHOOK_URL — Slack alert skipped',
+    );
+    return;
+  }
+
+  lastAlertAt = now;
+
+  try {
+    const response = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildSlackPayload(event, totalSkips)),
+    });
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      log.warn('[z3SkipCounter] Slack webhook returned non-OK status', {
+        status: response.status,
+        body,
+      });
+    } else {
+      log.info('[z3SkipCounter] Slack alert sent for skipped Z3 rule', {
+        ruleId: event.ruleId,
+        totalSkips,
+      });
+    }
+  } catch (err) {
+    log.warn('[z3SkipCounter] Slack webhook request failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/**
+ * Fire-and-forget DB persistence.  Swallows all errors so callers are never
+ * interrupted on the critical eligibility path.
+ *
+ * Uses a lazy/dynamic import of `db` and `z3RuleSkipEvents` so this module
+ * can be loaded in unit-test environments that have no DATABASE_URL without
+ * crashing at import time.
+ */
+async function persistSkipEvent(event: Z3SkipEvent): Promise<void> {
+  try {
+    const [{ db }, { z3RuleSkipEvents }] = await Promise.all([
+      import('../../api/db'),
+      import('../policy/schema/z3SkipEvents.schema'),
+    ]);
+    await db.insert(z3RuleSkipEvents).values({
+      ruleId: event.ruleId,
+      ruleName: event.ruleName,
+      z3LogicSnippet: event.z3LogicSnippet,
+      reason: event.reason,
+      skippedAt: new Date(event.skippedAt),
+    });
+    log.info('[z3SkipCounter] Skip event persisted to DB', {
+      ruleId: event.ruleId,
+    });
+  } catch (err) {
+    log.error(
+      '[z3SkipCounter] Failed to persist skip event to DB — in-process log still updated',
+      {
+        ruleId: event.ruleId,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+  }
+}
+
+// ── Public API ───────────────────────────────────────────────────────────────
+
+/**
+ * Record a skipped Z3 rule.
+ *
+ * Called from `runRealZ3Solver()` in z3Solver.service.ts whenever
+ * `buildRuleConstraint()` returns null (unrecognised pattern) or throws
+ * (parse error).
+ *
+ * Fires a Slack alert on the first occurrence (and then at most once per
+ * ALERT_COOLDOWN_MS thereafter).  The alert and DB write are fire-and-forget —
+ * they never throw or block on the critical eligibility path.
+ *
+ * @param ruleId   Formal rule database ID.
+ * @param ruleName Human-readable rule name.
+ * @param z3Logic  Raw z3Logic string (truncated to 200 chars for storage).
+ * @param reason   'unrecognised_pattern' | 'parse_error'
+ */
+export function recordSkippedRule(
+  ruleId: string,
+  ruleName: string,
+  z3Logic: string,
+  reason: Z3SkipEvent['reason'],
+): void {
+  const skippedAt = new Date().toISOString();
+  sessionSkipCount++;
+  if (!firstSkipAt) firstSkipAt = skippedAt;
+  lastSkipAt = skippedAt;
+
+  const event: Z3SkipEvent = {
+    ruleId,
+    ruleName,
+    z3LogicSnippet: z3Logic.slice(0, 200),
+    reason,
+    skippedAt,
+  };
+
+  recentSkips.push(event);
+  if (recentSkips.length > MAX_RECENT_SKIPS) {
+    recentSkips.shift();
+  }
+
+  log.error(
+    '[z3SkipCounter] Z3 formal rule skipped — operator action required before next solver run',
+    {
+      ruleId,
+      ruleName,
+      reason,
+      sessionSkipCount,
+      skippedAt,
+    },
+  );
+
+  persistSkipEvent(event).catch((err) => {
+    log.warn('[z3SkipCounter] operation failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
+  sendSlackAlert(event, sessionSkipCount).catch((err) => {
+    log.warn('[z3SkipCounter] operation failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
+}
+
+/**
+ * Return the current in-process skip statistics.  Used by `GET /api/admin/z3-status`.
+ */
+export function getSkipStats(): Z3SkipStats {
+  return {
+    sessionSkipCount,
+    firstSkipAt,
+    lastSkipAt,
+    recentSkips: [...recentSkips],
+  };
+}
+
+/**
+ * Query the DB for persistent skip statistics.
+ * Returns total count, unacknowledged count, and oldest unacknowledged timestamp.
+ * Used by `GET /api/admin/z3-status` to surface cross-restart history.
+ *
+ * Uses lazy/dynamic imports so this module can be loaded without DATABASE_URL
+ * in unit-test environments.
+ */
+export async function getPersistentSkipStats(): Promise<Z3PersistentSkipStats> {
+  const [{ db }, { z3RuleSkipEvents }] = await Promise.all([
+    import('../../api/db'),
+    import('../policy/schema/z3SkipEvents.schema'),
+  ]);
+
+  const [totalResult, unackResult] = await Promise.all([
+    db.select({ total: count() }).from(z3RuleSkipEvents),
+    db
+      .select({
+        unacknowledged: count(),
+        oldestAt: sql<string | null>`MIN(${z3RuleSkipEvents.skippedAt})`,
+      })
+      .from(z3RuleSkipEvents)
+      .where(isNull(z3RuleSkipEvents.acknowledgedAt)),
+  ]);
+
+  return {
+    totalSkipCount: totalResult[0]?.total ?? 0,
+    unacknowledgedCount: unackResult[0]?.unacknowledged ?? 0,
+    oldestUnacknowledgedAt: unackResult[0]?.oldestAt ?? null,
+  };
+}
+
+/**
+ * Acknowledge (resolve) a single skip event by ID.
+ * Returns null if the row does not exist.
+ * Used by `PATCH /api/admin/z3-skip-events/:id/acknowledge`.
+ *
+ * Uses lazy/dynamic imports so this module can be loaded without DATABASE_URL
+ * in unit-test environments.
+ */
+export async function acknowledgeSkipEvent(
+  id: number,
+  acknowledgedBy: string,
+): Promise<{
+  id: number;
+  acknowledgedAt: string;
+  acknowledgedBy: string;
+} | null> {
+  const [{ db }, { z3RuleSkipEvents }] = await Promise.all([
+    import('../../api/db'),
+    import('../policy/schema/z3SkipEvents.schema'),
+  ]);
+
+  const now = new Date();
+  const rows = await db
+    .update(z3RuleSkipEvents)
+    .set({ acknowledgedAt: now, acknowledgedBy })
+    .where(eq(z3RuleSkipEvents.id, id))
+    .returning({ id: z3RuleSkipEvents.id });
+
+  if (rows.length === 0) return null;
+
+  return {
+    id: rows[0].id,
+    acknowledgedAt: now.toISOString(),
+    acknowledgedBy,
+  };
+}
+
+/**
+ * Reset all in-process skip state.  Intended for testing only.
+ * @internal
+ */
+export function _resetSkipStats(): void {
+  sessionSkipCount = 0;
+  firstSkipAt = null;
+  lastSkipAt = null;
+  recentSkips.length = 0;
+  lastAlertAt = 0;
+}

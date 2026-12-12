@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+
+const imageRequests: Array<{ base64: string; prompt: string; mimeType: string }> = [];
+const textRequests: string[] = [];
+const extractionLogs: Array<Record<string, unknown>> = [];
+let definition = 'Current income threshold from the selected ontology.';
+
+const logger = {
+  debug() {},
+  info() {},
+  warn() {},
+  error() {},
+};
+
+mock.module('../api/shared/logger.service', {
+  namedExports: { logger, createLogger: () => logger },
+});
+mock.module('../api/infrastructure/aiProvider.service', {
+  namedExports: {
+    getConfiguredTextModel: () => 'independent-test-model',
+    getTextProvider: () => ({
+      async generateText(prompt: string) {
+        textRequests.push(prompt);
+        return 'And(GrossIncome <= IncomeThreshold)';
+      },
+      async analyzeImage(base64: string, prompt: string, mimeType: string) {
+        imageRequests.push({ base64, prompt, mimeType });
+        return JSON.stringify({
+          fields: { wages: 42000, employerName: 'Example Employer' },
+          confidence: 0.9,
+          warnings: [],
+        });
+      },
+    }),
+  },
+});
+mock.module('../cases/determinations/aiOrchestrator.service', {
+  namedExports: {
+    aiOrchestrator: {
+      async generateText(prompt: string) {
+        textRequests.push(prompt);
+        return 'And(GrossIncome <= IncomeThreshold)';
+      },
+    },
+  },
+});
+mock.module('../api/db', {
+  namedExports: {
+    db: {
+      insert: () => ({
+        async values(value: Record<string, unknown>) {
+          extractionLogs.push(value);
+        },
+      }),
+    },
+  },
+});
+mock.module('./policy/embeddings/policyEmbeddingRefresh.service', {
+  namedExports: {
+    embedFormalRuleById: async () => {},
+    embedRuleFragmentById: async () => {},
+  },
+});
+mock.module('./policy/ontologies/legalOntology.service', {
+  namedExports: {
+    legalOntologyService: {
+      async findSimilarTerms() {
+        return [{
+          term: {
+            termName: 'income threshold',
+            canonicalName: 'IncomeThreshold',
+            definition,
+          },
+          similarity: 0.95,
+        }];
+      },
+      async getTermsByProgram() {
+        return [];
+      },
+    },
+  },
+});
+
+const { taxDocumentExtractionService } = await import('./neural/taxDocumentExtraction.service');
+const { ruleExtractionService } = await import('./z3/ruleExtraction.service');
+
+test('tax extraction sends the full form reference through the configured image provider on every request', async () => {
+  imageRequests.length = 0;
+  const first = await taxDocumentExtractionService.extractTaxDocument('first-image', 'w2', 2025);
+  const second = await taxDocumentExtractionService.extractTaxDocument('second-image', 'w2', 2026);
+
+  assert.equal(first.extractedFields.wages, '42000');
+  assert.equal(second.metadata.confidence, 0.9);
+  assert.equal(imageRequests.length, 2);
+  assert.equal(imageRequests[0]?.base64, 'first-image');
+  assert.equal(imageRequests[1]?.base64, 'second-image');
+  assert.match(imageRequests[0]!.prompt, /BOX-BY-BOX FIELD DEFINITIONS/);
+  assert.match(imageRequests[1]!.prompt, /BOX-BY-BOX FIELD DEFINITIONS/);
+  assert.match(imageRequests[0]!.prompt, /tax year 2025/);
+  assert.match(imageRequests[1]!.prompt, /tax year 2026/);
+  assert.equal(imageRequests[0]?.mimeType, 'image/jpeg');
+});
+
+test('rule extraction sends current ontology content and records the configured model without a provider-specific API', async () => {
+  textRequests.length = 0;
+  extractionLogs.length = 0;
+  const clause = 'Gross income must be below the income threshold.';
+  definition = 'First stored threshold definition.';
+  const first = await ruleExtractionService.extractRuleFromText(clause, 'MD', 'SNAP', 'income');
+  definition = 'Updated stored threshold definition.';
+  const second = await ruleExtractionService.extractRuleFromText(clause, 'MD', 'SNAP', 'income');
+
+  assert.equal(first.success, true);
+  assert.equal(second.success, true);
+  assert.equal(textRequests.length, 2);
+  assert.match(textRequests[0]!, /First stored threshold definition/);
+  assert.match(textRequests[1]!, /Updated stored threshold definition/);
+  assert.ok(textRequests.every((prompt) => prompt.includes(clause)));
+  assert.ok(textRequests.every((prompt) => prompt.includes('FORMALIZATION RULES')));
+  assert.equal(extractionLogs.length, 2);
+  assert.ok(extractionLogs.every((row) => row.extractionModel === 'independent-test-model'));
+  assert.equal(extractionLogs[1]?.prompt, textRequests[1]);
+});

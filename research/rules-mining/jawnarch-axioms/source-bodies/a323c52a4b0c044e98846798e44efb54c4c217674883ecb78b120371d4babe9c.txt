@@ -1,0 +1,547 @@
+import { Router, type Request, type Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+import { db } from '../db';
+import { sql, inArray, isNull, and } from 'drizzle-orm';
+import { z } from 'zod';
+import { opsSettings } from '../../users/auth/schema/platform.schema';
+import { safeError } from '../utils/safeErrorMessage';
+import {
+  OPS_SETTINGS_REGISTRY,
+  type OpsSetting,
+} from '../infrastructure/config/opsSettingsRegistry.data.ts';
+
+const logger = createLogger('adminDbConfig');
+const router = Router();
+
+router.use(requireAuth);
+
+// ─── RLS Policy Viewer ─────────────────────────────────────────────────────
+// platform_admin only — read-only
+
+router.get(
+  '/db/rls-policies',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await db.execute<{
+        schemaname: string;
+        tablename: string;
+        policyname: string;
+        permissive: string;
+        roles: string;
+        cmd: string;
+        qual: string | null;
+      }>(sql`
+        SELECT schemaname, tablename, policyname, permissive, roles, cmd, qual
+        FROM pg_policies
+        ORDER BY tablename, policyname
+      `);
+
+      const policies = (result.rows ?? []).map((r) => ({
+        schema: r.schemaname,
+        table: r.tablename,
+        policy: r.policyname,
+        permissive: r.permissive,
+        roles: r.roles,
+        command: r.cmd,
+        usingClause: r.qual,
+      }));
+
+      res.json({ policies });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to query RLS policies');
+      logger.error('[adminDbConfig] GET /db/rls-policies failed', {
+        error: msg,
+      });
+      res.status(500).json({ error: 'RLS_QUERY_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ─── Tenant Isolation Status Board ──────────────────────────────────────────
+// platform_admin only — read-only
+
+router.get(
+  '/db/tenant-isolation',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const tablesResult = await db.execute<{
+        relname: string;
+        relrowsecurity: boolean;
+        relforcerowsecurity: boolean;
+      }>(sql`
+        SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relkind = 'r'
+          AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+        ORDER BY c.relname
+      `);
+
+      const tables = tablesResult.rows ?? [];
+
+      const columnsResult = await db.execute<{
+        table_name: string;
+      }>(sql`
+        SELECT table_name
+        FROM information_schema.columns
+        WHERE column_name = 'tenant_id'
+          AND table_schema = 'public'
+        ORDER BY table_name
+      `);
+
+      const tenantIdTables = new Set(
+        (columnsResult.rows ?? []).map((r) => r.table_name),
+      );
+
+      const status = tables.map((t) => {
+        const hasTenantId = tenantIdTables.has(t.relname);
+        const rlsEnabled = t.relrowsecurity;
+        const rlsForced = t.relforcerowsecurity;
+
+        let state: 'green' | 'yellow' | 'red' | 'grey';
+        if (rlsEnabled && rlsForced) {
+          state = 'green';
+        } else if (rlsEnabled && !rlsForced) {
+          state = 'yellow';
+        } else if (hasTenantId && !rlsEnabled) {
+          state = 'red';
+        } else {
+          state = 'grey';
+        }
+
+        return {
+          table: t.relname,
+          rlsEnabled,
+          rlsForced,
+          hasTenantId,
+          state,
+        };
+      });
+
+      const summary = {
+        green: status.filter((s) => s.state === 'green').length,
+        yellow: status.filter((s) => s.state === 'yellow').length,
+        red: status.filter((s) => s.state === 'red').length,
+        grey: status.filter((s) => s.state === 'grey').length,
+      };
+
+      res.json({ status, summary });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to query tenant isolation status');
+      logger.error('[adminDbConfig] GET /db/tenant-isolation failed', {
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'TENANT_ISOLATION_QUERY_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ─── Connection Pool Status ────────────────────────────────────────────────
+// platform_admin only — read-only
+//
+// Requires the pg_monitor role on the DB user (see migration 0057 and
+// Database operators provision pg_monitor explicitly before using this route).
+
+router.get(
+  '/db/pool-status',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      // Query 1: per-state connection counts + longest query per state
+      const stateResult = await db.execute<{
+        state: string | null;
+        cnt: string;
+        max_query_ms: string | null;
+      }>(sql`
+        SELECT
+          state,
+          count(*)::text                                            AS cnt,
+          max(
+            CASE
+              WHEN query_start IS NOT NULL
+              THEN extract(epoch FROM (now() - query_start)) * 1000
+              ELSE NULL
+            END
+          )::text                                                   AS max_query_ms
+        FROM pg_stat_activity
+        WHERE datname = current_database()
+          AND pid != pg_backend_pid()
+        GROUP BY state
+      `);
+
+      // Query 2: top wait events (connections currently blocked)
+      const waitResult = await db.execute<{
+        event_type: string;
+        event: string;
+        cnt: string;
+      }>(sql`
+        SELECT
+          coalesce(wait_event_type, 'None') AS event_type,
+          coalesce(wait_event, 'None')      AS event,
+          count(*)::text                    AS cnt
+        FROM pg_stat_activity
+        WHERE datname = current_database()
+          AND pid != pg_backend_pid()
+          AND wait_event IS NOT NULL
+        GROUP BY wait_event_type, wait_event
+        ORDER BY cnt DESC
+        LIMIT 10
+      `);
+
+      // Query 3: configured connection ceiling
+      const maxResult = await db.execute<{ max_connections: string }>(
+        sql`SHOW max_connections`,
+      );
+      const maxConnections = Number(
+        (maxResult.rows ?? [])[0]?.max_connections ?? 100,
+      );
+
+      // Build byState summary
+      const byState = {
+        idle: 0,
+        active: 0,
+        idleInTransaction: 0,
+        waiting: 0,
+        other: 0,
+      };
+
+      let longestQueryMs: number | null = null;
+      let total = 0;
+
+      for (const row of stateResult.rows ?? []) {
+        const cnt = Number(row.cnt);
+        total += cnt;
+
+        const maxMs =
+          row.max_query_ms != null ? Number(row.max_query_ms) : null;
+        if (
+          maxMs != null &&
+          (longestQueryMs === null || maxMs > longestQueryMs)
+        ) {
+          longestQueryMs = Math.round(maxMs);
+        }
+
+        switch (row.state) {
+          case 'idle':
+            byState.idle += cnt;
+            break;
+          case 'active':
+            byState.active += cnt;
+            break;
+          case 'idle in transaction':
+          case 'idle in transaction (aborted)':
+            byState.idleInTransaction += cnt;
+            break;
+          default:
+            byState.other += cnt;
+        }
+      }
+
+      // Connections that have a wait_event are a subset of active; surface separately
+      byState.waiting = (waitResult.rows ?? []).reduce(
+        (sum, r) => sum + Number(r.cnt),
+        0,
+      );
+
+      const waitEvents = (waitResult.rows ?? []).map((r) => ({
+        eventType: r.event_type,
+        event: r.event,
+        count: Number(r.cnt),
+      }));
+
+      const utilization =
+        maxConnections > 0 ? Math.round((total / maxConnections) * 100) : 0;
+      const alert = utilization > 80;
+
+      res.json({
+        byState,
+        waitEvents,
+        longestQueryMs,
+        sampledAt: new Date().toISOString(),
+        total,
+        maxConnections,
+        utilization,
+        alert,
+      });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to query pool status');
+      logger.error('[adminDbConfig] GET /db/pool-status failed', {
+        error: msg,
+      });
+      res.status(500).json({ error: 'POOL_STATUS_QUERY_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ─── Ops Settings (Admin-scoped) ────────────────────────────────────────────
+// platform_admin only
+
+function computeWarning(
+  entry: OpsSetting,
+  value: number | boolean | string,
+): string | undefined {
+  if (typeof value !== 'number') return undefined;
+  if (entry.warnAbove !== undefined && value > entry.warnAbove) {
+    return (
+      entry.warnMessage ??
+      `${entry.displayName} is set above the recommended threshold of ${entry.warnAbove}.`
+    );
+  }
+  if (entry.warnBelow !== undefined && value < entry.warnBelow) {
+    return (
+      entry.warnMessage ??
+      `${entry.displayName} is set below the recommended threshold of ${entry.warnBelow}.`
+    );
+  }
+  return undefined;
+}
+
+/** Resolve current value for an ops setting from env or registry default (DB checked first by caller) */
+function resolveOpsValue(entry: OpsSetting): {
+  currentValue: number | boolean | string;
+  source: 'env' | 'default';
+} {
+  const envVal = process.env[entry.envVar];
+  if (envVal !== undefined) {
+    if (entry.type === 'boolean') {
+      return {
+        currentValue: envVal === '1' || envVal === 'true',
+        source: 'env',
+      };
+    } else if (entry.type === 'number') {
+      const n = Number(envVal);
+      return {
+        currentValue: Number.isFinite(n) ? n : entry.defaultValue,
+        source: 'env',
+      };
+    }
+    return { currentValue: envVal, source: 'env' };
+  }
+  return { currentValue: entry.defaultValue, source: 'default' };
+}
+
+router.get(
+  '/ops-settings',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const opsKeys = OPS_SETTINGS_REGISTRY.map((s) => s.key);
+
+      const rows = await db
+        .select({
+          key: opsSettings.key,
+          value: opsSettings.value,
+          updatedAt: opsSettings.updatedAt,
+          updatedBy: opsSettings.updatedBy,
+        })
+        .from(opsSettings)
+        .where(
+          and(inArray(opsSettings.key, opsKeys), isNull(opsSettings.tenantId)),
+        );
+
+      const dbMap = new Map<
+        string,
+        { value: unknown; updatedAt: string | null; updatedBy: string | null }
+      >();
+      for (const row of rows) {
+        dbMap.set(row.key, {
+          value: row.value,
+          updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
+          updatedBy: row.updatedBy ?? null,
+        });
+      }
+
+      const settings = OPS_SETTINGS_REGISTRY.map((s) => {
+        const dbEntry = dbMap.get(s.key);
+        let currentValue: number | boolean | string;
+        let source: 'db' | 'env' | 'default';
+        let updatedAt: string | null = null;
+        let lastModifiedBy: string | null = null;
+
+        if (dbEntry !== undefined) {
+          const raw = dbEntry.value;
+          if (s.type === 'boolean') {
+            currentValue = raw === true || raw === 'true' || raw === 1;
+          } else if (s.type === 'number') {
+            const n = typeof raw === 'number' ? raw : Number(raw);
+            currentValue = Number.isFinite(n) ? n : s.defaultValue;
+          } else {
+            currentValue = raw != null ? String(raw) : String(s.defaultValue);
+          }
+          source = 'db';
+          updatedAt = dbEntry.updatedAt;
+          lastModifiedBy = dbEntry.updatedBy;
+        } else {
+          const resolved = resolveOpsValue(s);
+          currentValue = resolved.currentValue;
+          source = resolved.source;
+        }
+
+        const warning = computeWarning(s, currentValue);
+
+        return {
+          category: s.category,
+          key: s.key,
+          displayName: s.displayName,
+          description: s.description,
+          envVar: s.envVar,
+          type: s.type,
+          defaultValue: s.defaultValue,
+          currentValue,
+          source,
+          updatedAt,
+          lastModifiedBy,
+          ...(s.min !== undefined ? { min: s.min } : {}),
+          ...(s.max !== undefined ? { max: s.max } : {}),
+          ...(s.options ? { options: s.options } : {}),
+          ...(warning !== undefined ? { warning } : {}),
+        };
+      });
+
+      res.json({ settings });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to read ops settings');
+      logger.error('[adminDbConfig] GET /ops-settings failed', { error: msg });
+      res.status(500).json({ error: 'OPS_SETTINGS_QUERY_FAILED', detail: msg });
+    }
+  }),
+);
+
+const PatchOpsSettingBody = z.object({
+  value: z.union([z.number(), z.boolean(), z.string()]),
+});
+
+router.patch(
+  '/ops-settings/:key',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const key = String(req.params.key);
+    const parsed = PatchOpsSettingBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const { value } = parsed.data;
+    const modifiedBy = (req.user as { id?: string } | undefined)?.id ?? null;
+
+    const registryEntry = OPS_SETTINGS_REGISTRY.find((s) => s.key === key);
+    if (!registryEntry) {
+      res
+        .status(404)
+        .json({ success: false, error: `No registered setting: ${key}` });
+      return;
+    }
+
+    if (registryEntry.type === 'number') {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        res
+          .status(400)
+          .json({ success: false, error: 'Value must be a finite number' });
+        return;
+      }
+      if (
+        registryEntry.min !== undefined &&
+        (value as number) < registryEntry.min
+      ) {
+        res.status(400).json({
+          success: false,
+          error: `Value must be >= ${registryEntry.min}`,
+        });
+        return;
+      }
+      if (
+        registryEntry.max !== undefined &&
+        (value as number) > registryEntry.max
+      ) {
+        res.status(400).json({
+          success: false,
+          error: `Value must be <= ${registryEntry.max}`,
+        });
+        return;
+      }
+    } else if (registryEntry.type === 'boolean' && typeof value !== 'boolean') {
+      res
+        .status(400)
+        .json({ success: false, error: 'Value must be a boolean' });
+      return;
+    }
+
+    const jsonValue = JSON.stringify(value);
+
+    try {
+      await db.execute(sql`
+        INSERT INTO ops_settings (key, value, updated_by, tenant_id)
+        VALUES (${key}, ${jsonValue}::jsonb, ${modifiedBy}, NULL)
+        ON CONFLICT (key) DO UPDATE
+          SET value      = EXCLUDED.value,
+              updated_by = EXCLUDED.updated_by,
+              updated_at = NOW()
+      `);
+
+      auditLogService
+        .log({
+          userId: modifiedBy ?? 'system',
+          action: 'DB_CONFIG_MUTATION',
+          resource: 'ops_settings',
+          resourceId: key,
+          details: {
+            category: registryEntry.category,
+            key,
+            value,
+            setting: registryEntry.displayName,
+          },
+          success: true,
+        })
+        .catch((err: unknown) => {
+          logger.warn('Audit log write failed for ops setting update', {
+            error: safeError(err, 'audit log write failed'),
+          });
+        });
+
+      logger.info('Ops setting updated', {
+        category: registryEntry.category,
+        key,
+        value,
+        modifiedBy,
+      });
+
+      const warning = computeWarning(registryEntry, value);
+      const responseBody: Record<string, unknown> = {
+        success: true,
+        category: registryEntry.category,
+        key,
+        value,
+        message: `${registryEntry.displayName} updated`,
+      };
+      if (warning !== undefined) {
+        responseBody.warning = warning;
+      }
+
+      res.json(responseBody);
+    } catch (err) {
+      const msg = safeError(err, 'Failed to update ops setting');
+      logger.error('[adminDbConfig] PATCH /ops-settings/:key failed', {
+        error: msg,
+        key,
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to update operational setting',
+      });
+    }
+  }),
+);
+
+export default router;

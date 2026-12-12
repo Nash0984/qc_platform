@@ -1,0 +1,217 @@
+/**
+ * Seed: community_navigator_kpis
+ *
+ * Inserts representative KPI rows for dev/demo purposes so the supervisor
+ * TeamKpiDashboard is never empty out of the box.
+ *
+ * - Queries real users with community_navigator or municipal_navigator roles
+ *   so FK constraints pass and KPI rows are attributed to the correct role.
+ * - Falls back to eligibility_worker role only if zero navigator-role users
+ *   exist in the environment, with a logged warning explaining why.
+ * - Falls back further to any active user if no eligibility_workers exist,
+ *   ensuring deterministic seeding in all environments.
+ * - Rows are inserted for both "monthly" and "all_time" period types.
+ * - Idempotent: skips any row whose (navigatorId, periodType, periodStart)
+ *   triple already exists (matched by the nav_period_idx composite index).
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+interface KpiValues {
+  casesClosed: number;
+  casesApproved: number;
+  casesDenied: number;
+  totalBenefitsSecured: number;
+  avgCaseCompletionTime: number;
+  crossEnrollmentsIdentified: number;
+  documentsVerified: number;
+  successRate: number;
+  performanceScore: number;
+  countyId: string;
+}
+
+const KPI_PROFILES: KpiValues[] = [
+  {
+    casesClosed: 42,
+    casesApproved: 36,
+    casesDenied: 6,
+    totalBenefitsSecured: 84200,
+    avgCaseCompletionTime: 2.4,
+    crossEnrollmentsIdentified: 8,
+    documentsVerified: 130,
+    successRate: 85.7,
+    performanceScore: 88.0,
+    countyId: 'county-baltimore',
+  },
+  {
+    casesClosed: 38,
+    casesApproved: 31,
+    casesDenied: 7,
+    totalBenefitsSecured: 71500,
+    avgCaseCompletionTime: 3.1,
+    crossEnrollmentsIdentified: 5,
+    documentsVerified: 112,
+    successRate: 81.6,
+    performanceScore: 80.5,
+    countyId: 'county-baltimore',
+  },
+  {
+    casesClosed: 55,
+    casesApproved: 49,
+    casesDenied: 6,
+    totalBenefitsSecured: 103000,
+    avgCaseCompletionTime: 1.9,
+    crossEnrollmentsIdentified: 14,
+    documentsVerified: 178,
+    successRate: 89.1,
+    performanceScore: 93.2,
+    countyId: 'county-montgomery',
+  },
+  {
+    casesClosed: 29,
+    casesApproved: 22,
+    casesDenied: 7,
+    totalBenefitsSecured: 44800,
+    avgCaseCompletionTime: 4.0,
+    crossEnrollmentsIdentified: 3,
+    documentsVerified: 88,
+    successRate: 75.9,
+    performanceScore: 72.0,
+    countyId: 'county-montgomery',
+  },
+  {
+    casesClosed: 47,
+    casesApproved: 41,
+    casesDenied: 6,
+    totalBenefitsSecured: 91300,
+    avgCaseCompletionTime: 2.7,
+    crossEnrollmentsIdentified: 10,
+    documentsVerified: 145,
+    successRate: 87.2,
+    performanceScore: 85.5,
+    countyId: 'county-prince-georges',
+  },
+];
+
+function buildPeriodBounds(periodType: 'monthly' | 'all_time'): {
+  periodStart: Date;
+  periodEnd: Date;
+} {
+  const now = new Date();
+  if (periodType === 'monthly') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    return { periodStart: start, periodEnd: end };
+  }
+  return {
+    periodStart: new Date('2024-01-01'),
+    periodEnd: new Date('2099-12-31'),
+  };
+}
+
+export async function seedNavigatorKpis(): Promise<void> {
+  const db = getDb();
+
+  // Primary: target navigator-role users so KPI rows are attributed correctly.
+  let navigators = await db.execute<{ id: string }>(
+    sql`SELECT id FROM users WHERE role IN ('community_navigator', 'municipal_navigator') ORDER BY created_at ASC LIMIT 5`,
+  );
+
+  if (navigators.rows.length === 0) {
+    // Fallback 1: eligibility_worker — only used when no navigator accounts have
+    // been seeded yet (e.g. minimal CI environments). Log a warning so operators
+    // know the attribution is approximate.
+    logger.warn(
+      '[seedNavigatorKpis] No community_navigator or municipal_navigator users found — falling back to eligibility_worker role. KPI rows will be attributed to eligibility_worker users. Re-seed after adding navigator accounts for correct attribution.',
+    );
+    navigators = await db.execute<{ id: string }>(
+      sql`SELECT id FROM users WHERE role = 'eligibility_worker' ORDER BY created_at ASC LIMIT 5`,
+    );
+  }
+
+  if (navigators.rows.length === 0) {
+    // Fallback 2: any active user — last resort to ensure seeding never silently
+    // no-ops in environments with minimal user data.
+    logger.warn(
+      '[seedNavigatorKpis] No eligibility_worker users found either — falling back to any active user',
+    );
+    navigators = await db.execute<{ id: string }>(
+      sql`SELECT id FROM users WHERE is_active = true ORDER BY created_at ASC LIMIT 5`,
+    );
+  }
+
+  const navigatorIds: string[] = navigators.rows.map((r) => r.id as string);
+
+  if (navigatorIds.length === 0) {
+    logger.warn('[seedNavigatorKpis] No users found in DB — skipping KPI seed');
+    return;
+  }
+
+  const PERIOD_TYPES: Array<'monthly' | 'all_time'> = ['monthly', 'all_time'];
+  let inserted = 0;
+  let skipped = 0;
+
+  for (const periodType of PERIOD_TYPES) {
+    const { periodStart, periodEnd } = buildPeriodBounds(periodType);
+
+    for (let i = 0; i < navigatorIds.length; i++) {
+      const navigatorId = navigatorIds[i];
+      const profile = KPI_PROFILES[i % KPI_PROFILES.length];
+
+      const existing = await db.execute<{ id: string }>(
+        sql`SELECT id FROM community_navigator_kpis
+            WHERE community_navigator_id = ${navigatorId}
+              AND period_type = ${periodType}
+              AND period_start = ${periodStart}
+            LIMIT 1`,
+      );
+
+      if (existing.rows.length > 0) {
+        skipped++;
+        continue;
+      }
+
+      await db.execute(
+        sql`INSERT INTO community_navigator_kpis (
+              community_navigator_id, county_id, period_type, period_start, period_end,
+              cases_closed, cases_approved, cases_denied,
+              total_benefits_secured, avg_benefit_per_case, high_value_cases,
+              success_rate, avg_response_time, avg_case_completion_time,
+              documents_processed, documents_verified, avg_document_quality,
+              cross_enrollments_identified, ai_recommendations_accepted,
+              performance_score,
+              warm_handoffs_sent, handoffs_accepted, enrollments_resulting,
+              mobile_sessions_completed
+            ) VALUES (
+              ${navigatorId}, ${profile.countyId}, ${periodType},
+              ${periodStart}, ${periodEnd},
+              ${profile.casesClosed}, ${profile.casesApproved}, ${profile.casesDenied},
+              ${profile.totalBenefitsSecured},
+              ${Math.round((profile.totalBenefitsSecured / profile.casesClosed) * 100) / 100},
+              ${Math.floor(profile.casesClosed * 0.12)},
+              ${profile.successRate},
+              ${Math.round(profile.avgCaseCompletionTime * 0.4 * 10) / 10},
+              ${profile.avgCaseCompletionTime},
+              ${profile.documentsVerified + 10},
+              ${profile.documentsVerified},
+              4.2,
+              ${profile.crossEnrollmentsIdentified},
+              ${Math.floor(profile.casesClosed * 0.6)},
+              ${profile.performanceScore},
+              ${Math.floor(profile.casesClosed * 0.35)},
+              ${Math.floor(profile.casesClosed * 0.28)},
+              ${Math.floor(profile.casesClosed * 0.2)},
+              ${Math.floor(profile.casesClosed * 0.55)}
+            )`,
+      );
+
+      inserted++;
+    }
+  }
+
+  logger.info(
+    `[seedNavigatorKpis] Done — inserted ${inserted} rows, skipped ${skipped} existing.`,
+  );
+}

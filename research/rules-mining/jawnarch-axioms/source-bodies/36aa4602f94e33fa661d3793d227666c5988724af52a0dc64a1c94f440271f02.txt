@@ -1,0 +1,266 @@
+/**
+ * PII-safe work-requirement response type.
+ *
+ * This file is the canonical home for:
+ *   - WorkRequirementStatus — the full status shape from the ABAWD service
+ *   - MedicaidWorkHoursStatus — §4001 Medicaid engagement status
+ *   - SafeWorkStatus — the compile-time allowlist of fields that routes may
+ *     forward to HTTP clients (PII-safe projection)
+ *
+ * Layering rule: shared/ must not import from backend domains (cases/, api/,
+ * engine/, etc.). These types live here so portal components and backend routes
+ * can both reference them without creating circular or cross-layer imports.
+ *
+ * Two-direction enforcement for SafeWorkStatus
+ * ─────────────────────────────────────────────
+ * Direction 1 — Set → type:
+ *   WORK_STATUS_SAFE_FIELDS in workRequirement.routes.ts is typed as
+ *   ReadonlySet<keyof SafeWorkStatus>.  Any string added to that Set that
+ *   is not a key of SafeWorkStatus produces a TypeScript error.
+ *
+ * Direction 2 — WorkRequirementStatus → SafeWorkStatus (exhaustiveness):
+ *   _assertAllWorkRequirementFieldsClassified (below) asserts that every
+ *   field on WorkRequirementStatus is either present in SafeWorkStatus or
+ *   explicitly listed in _PiiExcludedFields.  Adding a new field to
+ *   WorkRequirementStatus without updating one of those two sets causes a
+ *   TypeScript error at the assertion line.
+ *
+ * Regulatory basis: IRS Pub 1075 §9.3.16.6 / 7 CFR 273.2(f)(8)(i).
+ */
+
+// ── SNAP ABAWD exemption categories (7 CFR 273.24) ───────────────────────────
+
+// As amended by P.L. 119-21 (H.R.1) and 7 U.S.C. 2015(o) (citation to verify):
+// the veteran, homeless and former-foster-youth exemptions were removed and the
+// Indian/Urban Indian/California Indian exemption was added.
+export enum ExemptionType {
+  MEDICALLY_FRAIL = 'medically_frail',
+  PARENT_UNDER_14 = 'parent_under_14', // Dependent child under 14 per P.L. 119-21 (was under 18)
+  // Indian, Urban Indian or California Indian per the Indian Health Care
+  // Improvement Act definitions. Stored code stays 'aian' so existing rows match.
+  AIAN = 'aian',
+  PREGNANT = 'pregnant',
+  CARETAKER_INCAPACITATED = 'caretaker_incapacitated',
+  WORKING_80_HOURS = 'working_80_hours',
+  ENROLLED_EDUCATION = 'enrolled_education',
+  RECEIVING_UNEMPLOYMENT = 'receiving_unemployment',
+  PARTICIPATING_DRUG_TREATMENT = 'participating_drug_treatment',
+}
+
+/**
+ * ABAWD exemption codes removed by P.L. 119-21 (citation to verify). Rows written
+ * before the change may still hold these values; they must never grant an exemption.
+ */
+export const REMOVED_ABAWD_EXEMPTION_TYPES: readonly string[] = [
+  'veteran',
+  'homeless',
+  'foster_care_youth',
+];
+
+export function isRemovedAbawdExemption(
+  exemptionType: string | null | undefined,
+): boolean {
+  return (
+    exemptionType != null && REMOVED_ABAWD_EXEMPTION_TYPES.includes(exemptionType)
+  );
+}
+
+export enum ComplianceStatus {
+  COMPLIANT = 'compliant',
+  AT_RISK = 'at_risk',
+  NON_COMPLIANT = 'non_compliant',
+  EXEMPT = 'exempt',
+  PENDING_VERIFICATION = 'pending_verification',
+}
+
+/** Employment & Training program summary (7 CFR 273.7). */
+export interface EtProgramSummary {
+  id: string;
+  program_name: string;
+  provider_org_name: string;
+  qualifying_activity_code: string;
+  geographic_coverage: string | null;
+  contact_url: string | null;
+}
+
+// ── Full ABAWD/SNAP work-requirement status ───────────────────────────────────
+
+export interface WorkRequirementStatus {
+  clientCaseId: string;
+  isSubjectToWorkRequirement: boolean;
+  exemptionType: ExemptionType | null;
+  exemptionExpirationDate: Date | null;
+  currentMonthHours: number;
+  averageMonthlyHours: number;
+  monthsUsedInPeriod: number;
+  timeLimitExpirationDate: Date | null;
+  currentMonthlyIncome: number;
+  incomeThreshold: number;
+  isAboveIncomeThreshold: boolean;
+  complianceStatus: ComplianceStatus;
+  sanctionLevel: number;
+  daysTillMedicaidDeadline: number | null;
+  recommendations: string[];
+  recommendedPrograms?: EtProgramSummary[];
+  atRiskMessage?: string;
+  /** Whether a live SWICA wage cross-match confirmed the work-hour threshold (7 CFR 273.24(b)(2)). */
+  swicaWageRecordFound: boolean;
+  /** Total hours found in the SWICA wage records, or null if no cross-match was performed. */
+  swicaVerifiedHours: number | null;
+  /** True when the SWICA adapter is operating in stub mode (no live credentials). */
+  swicaStubMode: boolean;
+}
+
+// ── Medicaid §4001 community-engagement status ────────────────────────────────
+
+/**
+ * Categorical exemptions from the Medicaid community-engagement 80-hour/month
+ * requirement. Per 42 U.S.C. §1396o-1(b) as amended and 42 CFR 440.315, and
+ * P.L. 119-21 Sec. 71119 (Social Security Act 1902(xx)(3) and (9)) (citation to
+ * verify). Under-19 and 65-and-older individuals are handled by the age band,
+ * not by a category.
+ */
+export enum MedicaidExemptionCategory {
+  /** Pregnant or postpartum individual. */
+  PREGNANT = 'pregnant',
+  /** Certified physical or mental disability (SSI/SSDI-linked or state-certified). */
+  DISABILITY_VERIFIED = 'disability_verified',
+  /** Enrolled full-time in an accredited educational institution. */
+  FULL_TIME_STUDENT = 'full_time_student',
+  /**
+   * @deprecated Narrower than the statute. Kept so stored records and API callers
+   * using this value keep working (a child under 6 is within "13 years of age and
+   * under"). Use CARETAKER_CHILD_13_OR_UNDER for new records.
+   */
+  CARETAKER_CHILD_UNDER_6 = 'caretaker_child_under_6',
+  /** Parent or caretaker of a dependent child 13 years of age and under (SSA 1902(xx)(3)). */
+  CARETAKER_CHILD_13_OR_UNDER = 'caretaker_child_13_or_under',
+  /** Parent or caretaker of a disabled individual (SSA 1902(xx)(3)). */
+  CARETAKER_DISABLED_INDIVIDUAL = 'caretaker_disabled_individual',
+  /** Certified medically frail per 42 CFR 440.315. */
+  MEDICALLY_FRAIL = 'medically_frail',
+  /** Indian, Urban Indian or California Indian (Indian Health Care Improvement Act definitions). */
+  INDIAN = 'indian',
+  /** Veteran with a disability rated total under 38 U.S.C. 1155. */
+  VETERAN_TOTAL_DISABILITY = 'veteran_total_disability',
+  /** Complying with SNAP or TANF work requirements. */
+  SNAP_TANF_WORK_COMPLIANT = 'snap_tanf_work_compliant',
+  /** Participating in a substance use disorder treatment program. */
+  SUBSTANCE_USE_TREATMENT = 'substance_use_treatment',
+  /** Entitled to or enrolled in Medicare. */
+  MEDICARE_ENROLLED = 'medicare_enrolled',
+  /** Recently released from a public institution (look-back period to verify). */
+  RECENTLY_RELEASED_INMATE = 'recently_released_inmate',
+}
+
+export interface MedicaidWorkHoursStatus {
+  /** Whether the individual falls in the 19–64 subject population. */
+  isSubjectToRequirement: boolean;
+  /** Whether any §4001 exemption applies. */
+  isExempt: boolean;
+  /** Active exemption categories (empty when not exempt). */
+  activeExemptions: MedicaidExemptionCategory[];
+  /** Hours completed this month (0 when not subject or exempt). */
+  currentMonthHours: number;
+  /** Required hours (80) or 0 when not subject / exempt. */
+  requiredMonthlyHours: number;
+  /** True when hours ≥ 80 or when exempt / not subject. */
+  isCompliant: boolean;
+  /** Hours still needed to reach compliance (0 when compliant). */
+  hoursDeficit: number;
+  /** True when the §4001 effective date (2027-01-01) has been reached. */
+  requirementInEffect: boolean;
+  /** Statutory citation for audit trail. */
+  statutoryCitation: string;
+  /** Human-readable status message for eligibility worker UI. */
+  statusMessage: string;
+  /** True for the 55–64 age cohort — previously exempt from SNAP ABAWD pre-H.R.1. */
+  isFormerAbawdAgeExemptCohort: boolean;
+}
+
+// ── PII-safe HTTP projection ──────────────────────────────────────────────────
+
+/**
+ * The PII-safe projection of WorkRequirementStatus that routes may send to clients.
+ *
+ * Base fields: a Pick from WorkRequirementStatus restricted to the declared allowlist.
+ * Overlay fields: a Partial Pick from MedicaidWorkHoursStatus for the §4001 staff route.
+ *
+ * To expose a new field in a work-requirement response:
+ *   1. Confirm it is non-PII.
+ *   2. Add it to SafeWorkStatus here (Pick union below).
+ *   3. Add it to WORK_STATUS_SAFE_FIELDS in workRequirement.routes.ts.
+ * Steps 2 and 3 must both be done — omitting either causes a compiler error.
+ *
+ * If the new field IS PII and must NOT be exposed, add its key to _PiiExcludedFields
+ * instead of SafeWorkStatus.  That satisfies the exhaustiveness assertion without
+ * exposing the field.
+ */
+export type SafeWorkStatus = Pick<
+  WorkRequirementStatus,
+  | 'clientCaseId'
+  | 'isSubjectToWorkRequirement'
+  | 'exemptionType'
+  | 'exemptionExpirationDate'
+  | 'currentMonthHours'
+  | 'averageMonthlyHours'
+  | 'monthsUsedInPeriod'
+  | 'timeLimitExpirationDate'
+  | 'currentMonthlyIncome'
+  | 'incomeThreshold'
+  | 'isAboveIncomeThreshold'
+  | 'complianceStatus'
+  | 'sanctionLevel'
+  | 'daysTillMedicaidDeadline'
+  | 'recommendations'
+  | 'recommendedPrograms'
+  | 'atRiskMessage'
+  | 'swicaWageRecordFound'
+  | 'swicaVerifiedHours'
+  | 'swicaStubMode'
+> &
+  // Medicaid §4001 overlay fields merged by the staff route /client/:clientCaseId/status.
+  // These are Partial because they are absent on the applicant self-service route.
+  Partial<
+    Pick<
+      MedicaidWorkHoursStatus,
+      | 'requiredMonthlyHours'
+      | 'hoursDeficit'
+      | 'isFormerAbawdAgeExemptCohort'
+      | 'isExempt'
+      | 'isSubjectToRequirement'
+      | 'requirementInEffect'
+    >
+  >;
+
+/**
+ * Fields on WorkRequirementStatus that are intentionally excluded from SafeWorkStatus
+ * because they are PII or otherwise must never appear in an HTTP response.
+ *
+ * Currently empty: WorkRequirementStatus carries no PII fields by design — SSN is
+ * passed as a call-site parameter, never stored in the status object.
+ *
+ * If a future developer adds a PII field to WorkRequirementStatus, add its key here
+ * rather than to SafeWorkStatus so the exhaustiveness assertion below remains satisfied.
+ */
+type _PiiExcludedFields = never;
+
+/**
+ * Exhaustiveness assertion — Direction 2.
+ *
+ * Resolves to `true` when every key of WorkRequirementStatus is accounted for in
+ * SafeWorkStatus or _PiiExcludedFields.  Resolves to `never` (compile error) when
+ * any key is missing from both.
+ *
+ * Error message: "Type 'true' is not assignable to type 'never'" — means a field
+ * was added to WorkRequirementStatus without being added to SafeWorkStatus (if safe)
+ * or _PiiExcludedFields (if PII).
+ */
+type _UnclassifiedFields = Exclude<
+  keyof WorkRequirementStatus,
+  keyof SafeWorkStatus | _PiiExcludedFields
+>;
+// This const assignment errors at compile time when _UnclassifiedFields is not never.
+const _assertAllWorkRequirementFieldsClassified: _UnclassifiedFields extends never
+  ? true
+  : never = true;

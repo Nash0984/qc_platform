@@ -1,0 +1,50 @@
+export interface BaseEligibilityRequest {
+  caseId?: number;
+  program: string;
+  householdSize?: number;
+  monthlyIncome?: number;
+}
+
+export interface NeuroSymbolicEligibilityRequest {
+  caseId: number;
+  program: 'snap' | 'medicaid' | 'tanf' | 'liheap' | 'tax_credits' | 'ssi';
+  householdData: {
+    householdSize: number;
+    monthlyIncome: number;
+    assets?: number;
+    members?: Array<{
+      age?: number;
+      isDisabled?: boolean;
+      isElderly?: boolean;
+      employmentStatus?: string;
+      citizenshipStatus?: string;
+    }>;
+    address?: {
+      state: string;
+      county?: string;
+    };
+  };
+  userId: string;
+}
+
+export interface DigitalTwinEligibilityRequest {
+  caseId?: number;
+  householdFacts: {
+    householdSize: number;
+    grossMonthlyIncome: number;
+    netMonthlyIncome?: number;
+    assets?: number;
+    hasElderly?: boolean;
+    hasDisabled?: boolean;
+    dependentChildren?: number;
+    citizenshipStatus?: string;
+    residencyState?: string;
+    county?: string;
+    additionalFactors?: Record<string, unknown>;
+  };
+  program: string;
+  operationType: string;
+  jurisdictionCode: string;
+  requesterId: string;
+  requesterRole: string;
+}

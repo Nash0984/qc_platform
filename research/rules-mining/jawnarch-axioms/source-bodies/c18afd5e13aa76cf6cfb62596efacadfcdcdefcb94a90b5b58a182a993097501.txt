@@ -1,0 +1,475 @@
+import { asyncHandler } from '../../middleware/errorHandler';
+import { Router } from 'express';
+import { adminService } from '../../admin/admin.service';
+import {
+  requireAuth,
+  requireAdmin,
+  requirePermission,
+  requireAAL,
+} from '../../middleware/auth';
+import { USER_ROLES } from '../../../shared/schema/userRoles';
+import { ROLE_LEVEL } from '../../../shared/schema/enums';
+
+import {
+  getPermissionsForRole,
+  PERMISSIONS,
+  PERMISSION_CATEGORIES,
+} from '../../../shared/permissions';
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import {
+  hasProductPrincipal,
+  type ProductAuthorizedUser,
+} from '../../middleware/productPrincipal';
+
+import { safeError } from '../../utils/safeErrorMessage';
+import { logger } from '../../shared/logger.service';
+import {
+  AdminStatusPatchSchema,
+  AdminDesignationPatchSchema,
+  routeLogger,
+} from './admin.utils';
+
+const router = Router();
+/**
+ *   "title": "List All Users",
+ *   "auth": "admin",
+ *   "description": "Returns a paginated list of all platform users. Supports page and limit query params (max 500 per page). Optionally accepts cursor (last seen user id) for cursor-based pagination which adds nextCursor to the response. Requires admin:users permission."
+ * }
+ */
+router.get(
+  '/users',
+  requirePermission('admin:users'),
+  asyncHandler(async (req, res) => {
+    try {
+      // Tenant scope always comes from the product-local appointment projected
+      // by the admin router; central users.tenant_id is not an authority source.
+      const requestingTenantId = req.user?.tenantId ?? undefined;
+
+      const cursor =
+        typeof req.query.cursor === 'string' && req.query.cursor.trim()
+          ? req.query.cursor.trim()
+          : undefined;
+
+      if (cursor !== undefined) {
+        const limit = Math.min(
+          Math.max(1, parseInt(req.query.limit as string) || 100),
+          500,
+        );
+        const rows = await adminService.getUsersWithCursor(
+          limit + 1,
+          cursor,
+          requestingTenantId,
+        );
+        const hasMore = rows.length > limit;
+        const data = rows.slice(0, limit);
+        return res.json({
+          data,
+          limit,
+          nextCursor: hasMore ? (data[data.length - 1]?.id ?? null) : null,
+        });
+      }
+
+      const page = parseInt(req.query.page as string) || 1;
+      const pageSize = Math.min(
+        parseInt(req.query.limit as string) || 100,
+        500,
+      ); // Max 500 per page
+      const offset = (page - 1) * pageSize;
+
+      const { totalResult, allUsers, counts } =
+        await adminService.getUsersWithCount(
+          pageSize,
+          offset,
+          requestingTenantId,
+        );
+      const total = Number(totalResult[0]?.count || 0);
+
+      // Always include nextCursor so clients can bootstrap cursor-based pagination from
+      // any offset page (nextCursor = last seen user id on this page, null if last page).
+      const hasMore = offset + pageSize < total;
+      const nextCursorId =
+        hasMore && allUsers.length > 0
+          ? (allUsers[allUsers.length - 1]?.id ?? null)
+          : null;
+
+      res.json({
+        data: allUsers,
+        pagination: {
+          page,
+          pageSize,
+          total,
+          totalPages: Math.ceil(total / pageSize),
+        },
+        // Consolidated user-count breakdown (Task #10483) — the admin dashboard
+        // and admin settings summary read this instead of deriving counts from
+        // the (possibly truncated) paginated `data` array.
+        counts,
+        nextCursor: nextCursorId,
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching users', {
+        action: 'fetchUsers',
+        route: '/api/admin/users',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to fetch users' });
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Get User by ID",
+ *   "auth": "admin",
+ *   "description": "Returns a single user record by ID with sensitive fields (password hash, MFA secret) stripped. Requires admin:users permission."
+ * }
+ */
+router.get(
+  '/users/:id',
+  requirePermission('admin:users'),
+  asyncHandler(async (req, res) => {
+    try {
+      const targetId = req.params.id as string;
+      const user = await adminService.getUserById(targetId);
+
+      if (!user) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'User not found' });
+      }
+
+      const { password: _password, mfaSecret: _mfaSecret, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (error) {
+      routeLogger.error('Error fetching user', {
+        action: 'fetchUser',
+        route: '/api/admin/users/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to fetch user' });
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Retired Central Role Update",
+ *   "auth": "admin",
+ *   "description": "Central users.role no longer grants JAWN IEE permissions. Use operator-appointed product-local authority onboarding.",
+ *   "requestShape": {
+ *     "role": "string (required, valid role name)"
+ *   }
+ * }
+ */
+router.patch(
+  '/users/:id/role',
+  requirePermission('admin:roles'),
+  requireAAL(3),
+  (_req, res) =>
+    res.status(410).json({
+      success: false,
+      error:
+        'Central role assignment is retired. Use operator-appointed JAWN IEE authority onboarding.',
+    }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Update User Active Status",
+ *   "auth": "admin",
+ *   "description": "Activates or deactivates a user account. Deactivated users cannot log in. Requires admin:users permission.",
+ *   "requestShape": {
+ *     "isActive": "boolean (required)"
+ *   }
+ * }
+ */
+router.patch(
+  '/users/:id/status',
+  requirePermission('admin:users'),
+  asyncHandler(async (req, res) => {
+    const _statusParsed = AdminStatusPatchSchema.safeParse(req.body);
+    if (!_statusParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _statusParsed.error.issues,
+      });
+    try {
+      const { isActive } = req.body;
+      const targetUserId = req.params.id as string;
+
+      if (typeof isActive !== 'boolean') {
+        return res
+          .status(400)
+          .json({ success: false, error: 'isActive must be a boolean' });
+      }
+
+      const updatedUser = await adminService.updateUserStatus(
+        targetUserId,
+        isActive,
+      );
+
+      if (!updatedUser) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'User not found' });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'USER_STATUS_CHANGE',
+          resource: 'user',
+          resourceId: targetUserId,
+          details: { isActive, targetUsername: updatedUser.username },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        message: isActive ? 'User activated' : 'User deactivated',
+        user: {
+          id: updatedUser.id,
+          username: updatedUser.username,
+          isActive: updatedUser.isActive,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Error updating user status', {
+        action: 'updateUserStatus',
+        route: '/api/admin/users/:id/status',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update user status' });
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Update User Designation",
+ *   "auth": "admin",
+ *   "description": "Grants or revokes qcCertified / eligibilityCertified designation flags for a staff user. Designations allow specific individuals to access QC and eligibility tooling independent of base role (7 CFR § 275.11). Requires admin:users permission. Audit-logged on every change.",
+ *   "requestShape": {
+ *     "qcCertified": "boolean (optional)",
+ *     "eligibilityCertified": "boolean (optional)"
+ *   }
+ * }
+ */
+router.patch(
+  '/users/:id/designation',
+  requirePermission('admin:users'),
+  asyncHandler(async (req, res) => {
+    const parsed = AdminDesignationPatchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+    try {
+      const targetUserId = req.params.id as string;
+      const patch = parsed.data;
+
+      const targetUser = await adminService.getUserById(targetUserId);
+      if (!targetUser) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'User not found' });
+      }
+
+      const updatedUser = await adminService.updateUserDesignation(
+        targetUserId,
+        patch,
+      );
+      if (!updatedUser) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'User not found' });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'USER_DESIGNATION_CHANGE',
+          resource: 'user',
+          resourceId: targetUserId,
+          details: {
+            actorId: req.user?.id,
+            actorUsername: req.user?.username,
+            targetUsername: targetUser.username,
+            changes: patch,
+            previousValues: {
+              qcCertified:
+                patch.qcCertified !== undefined
+                  ? targetUser.qcCertified
+                  : undefined,
+              eligibilityCertified:
+                patch.eligibilityCertified !== undefined
+                  ? targetUser.eligibilityCertified
+                  : undefined,
+            },
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        message: 'Designation updated successfully',
+        user: {
+          id: updatedUser.id,
+          username: updatedUser.username,
+          qcCertified: updatedUser.qcCertified,
+          eligibilityCertified: updatedUser.eligibilityCertified,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Error updating user designation', {
+        action: 'updateUserDesignation',
+        route: '/api/admin/users/:id/designation',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update user designation' });
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Retired Central Tenant Reassignment",
+ *   "auth": "admin",
+ *   "description": "Central users.tenant_id no longer defines JAWN IEE authorization scope. Tenant scope is set by product-local authority appointments.",
+ *   "requestShape": {
+ *     "tenantId": "string (required, must be an active tenant id)"
+ *   }
+ * }
+ */
+router.patch(
+  '/users/:id/tenant',
+  requirePermission('admin:users'),
+  (_req, res) =>
+    res.status(410).json({
+      success: false,
+      error:
+        'Central tenant reassignment is retired. Tenant scope is set by product-local authority appointments.',
+    }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "List Roles",
+ *   "auth": "admin",
+ *   "description": "Returns all platform roles with their numeric level, associated permissions, and permission count. Used to populate role management UI."
+ * }
+ */
+router.get(
+  '/roles',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    try {
+      const roles = USER_ROLES.map((role) => ({
+        name: role,
+        level: ROLE_LEVEL[role],
+        permissions: getPermissionsForRole(role),
+        permissionCount: getPermissionsForRole(role).length,
+      }));
+
+      res.json(roles);
+    } catch (error) {
+      routeLogger.error('Error fetching roles', {
+        action: 'fetchRoles',
+        route: '/api/admin/roles',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to fetch roles' });
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "List All Permissions",
+ *   "auth": "admin",
+ *   "description": "Returns the complete permissions catalog including all permission keys, category groupings, and total count. Used to build the permissions management matrix."
+ * }
+ */
+router.get(
+  '/permissions',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    try {
+      res.json({
+        permissions: PERMISSIONS,
+        categories: PERMISSION_CATEGORIES,
+        totalCount: Object.keys(PERMISSIONS).length,
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching permissions', {
+        action: 'fetchPermissions',
+        route: '/api/admin/permissions',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch permissions' });
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "My Permissions",
+ *   "auth": "user",
+ *   "description": "Returns the authenticated user's current role, numeric role level, and full list of permissions derived from that role. Used by the frontend to conditionally render UI elements."
+ * }
+ */
+router.get(
+  '/my-permissions',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    try {
+      const user = req.user as ProductAuthorizedUser;
+      if (!user || !hasProductPrincipal(user)) {
+        return res.status(403).json({
+          success: false,
+          error: 'An active JAWN IEE assignment or appointment is required',
+        });
+      }
+      const principal = user.productAuthorization;
+      const effectiveRole = principal.role;
+      const permissions = getPermissionsForRole(effectiveRole);
+
+      res.json({
+        role: effectiveRole,
+        tenantId: principal.tenantId,
+        roleLevel: ROLE_LEVEL[effectiveRole as keyof typeof ROLE_LEVEL] ?? 0,
+        permissions,
+        permissionCount: permissions.length,
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching user permissions', {
+        action: 'fetchMyPermissions',
+        route: '/api/admin/my-permissions',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch permissions' });
+    }
+  }),
+);
+
+export default router;

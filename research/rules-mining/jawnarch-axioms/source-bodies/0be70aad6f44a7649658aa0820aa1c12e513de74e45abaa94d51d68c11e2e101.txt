@@ -1,0 +1,534 @@
+/**
+ * QC CalcSheet PDF Service
+ * JAWN v8.0 Federal Standard
+ *
+ * Generates Quality Control Computation Sheet PDFs in FNS 5-column format
+ * per 7 CFR 275 and FNS 310 requirements.
+ *
+ * Legal Citations: 7 CFR 275.11, FNS 310
+ */
+
+import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
+import { logger } from '../../api/shared/logger.service';
+
+export interface QCCalcSheetPdfData {
+  caseId: string;
+  reviewNumber: string;
+  sampleMonth: string;
+  hohName: string;
+  householdSize: number;
+  tenantId: string;
+  stateName: string;
+  incomeEntries: Array<{
+    memberName: string;
+    source: string;
+    agencyMonth: number | null;
+    sampleMonth: number | null;
+    priorMonth1: number | null;
+    priorMonth2: number | null;
+    priorMonth3: number | null;
+    agencyCorrect: number | null;
+  }>;
+  totals: {
+    agency: number;
+    sample: number;
+    prior1: number;
+    prior2: number;
+    prior3: number;
+    agencyCorrect: number;
+  };
+  fplLimits: {
+    limit130: number;
+    limit200: number;
+  };
+  arithmetic: {
+    line32_thriftyFoodPlan: number;
+    line33_thirtyPercentNet: number;
+    line34_benefitAmount: number;
+    finalAllotment: number;
+  };
+  warnings: string[];
+}
+
+class QCCalcSheetPdfService {
+  async generateCalcSheetPdf(data: QCCalcSheetPdfData): Promise<Uint8Array> {
+    try {
+      const pdfDoc = await PDFDocument.create();
+      const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+      const page1 = pdfDoc.addPage([792, 612]);
+      this.drawHeader(page1, helvetica, helveticaBold, data);
+      this.drawCaseInfo(page1, helvetica, helveticaBold, data);
+      this.drawIncomeTable(page1, helvetica, helveticaBold, data);
+      this.drawFPLLimits(page1, helvetica, helveticaBold, data);
+
+      const page2 = pdfDoc.addPage([792, 612]);
+      this.drawArithmeticComputation(page2, helvetica, helveticaBold, data);
+      this.drawWarnings(page2, helvetica, helveticaBold, data);
+      this.drawFooter(page2, helvetica, data);
+
+      const pdfBytes = await pdfDoc.save();
+      logger.info('QC CalcSheet PDF generated', {
+        caseId: data.caseId,
+        reviewNumber: data.reviewNumber,
+      });
+      return pdfBytes;
+    } catch (error) {
+      logger.error('Failed to generate QC CalcSheet PDF', {
+        error,
+        caseId: data.caseId,
+      });
+      throw error;
+    }
+  }
+
+  private drawHeader(
+    page: PDFPage,
+    font: PDFFont,
+    boldFont: PDFFont,
+    data: QCCalcSheetPdfData,
+  ): void {
+    const { width, height } = page.getSize();
+
+    page.drawRectangle({
+      x: 0,
+      y: height - 50,
+      width,
+      height: 50,
+      color: rgb(0.0, 0.3, 0.4),
+    });
+
+    page.drawText(`${data.stateName} DEPARTMENT OF HUMAN SERVICES`, {
+      x: 50,
+      y: height - 30,
+      size: 14,
+      font: boldFont,
+      color: rgb(1, 1, 1),
+    });
+
+    page.drawText('QUALITY CONTROL COMPUTATION SHEET', {
+      x: 50,
+      y: height - 45,
+      size: 10,
+      font,
+      color: rgb(1, 1, 1),
+    });
+
+    page.drawText(`Generated: ${new Date().toLocaleDateString()}`, {
+      x: width - 180,
+      y: height - 30,
+      size: 9,
+      font,
+      color: rgb(1, 1, 1),
+    });
+
+    page.drawText(`Review #: ${data.reviewNumber}`, {
+      x: width - 180,
+      y: height - 45,
+      size: 9,
+      font,
+      color: rgb(1, 1, 1),
+    });
+  }
+
+  private drawCaseInfo(
+    page: PDFPage,
+    font: PDFFont,
+    boldFont: PDFFont,
+    data: QCCalcSheetPdfData,
+  ): void {
+    const { height } = page.getSize();
+    const startY = height - 80;
+
+    page.drawText('Case Information', {
+      x: 50,
+      y: startY,
+      size: 11,
+      font: boldFont,
+    });
+
+    const infoItems = [
+      ['Case ID:', data.caseId],
+      ['Sample Month:', data.sampleMonth],
+      ['HOH:', data.hohName],
+      ['HH Size:', data.householdSize.toString()],
+    ];
+
+    let xPos = 50;
+    infoItems.forEach(([label, value]) => {
+      page.drawText(label, {
+        x: xPos,
+        y: startY - 20,
+        size: 9,
+        font: boldFont,
+      });
+      page.drawText(value, { x: xPos + 75, y: startY - 20, size: 9, font });
+      xPos += 170;
+    });
+  }
+
+  private drawIncomeTable(
+    page: PDFPage,
+    font: PDFFont,
+    boldFont: PDFFont,
+    data: QCCalcSheetPdfData,
+  ): void {
+    const { height } = page.getSize();
+    const startY = height - 130;
+    const rowHeight = 18;
+    const colWidths = [130, 100, 70, 80, 70, 70, 70, 80];
+    const headers = [
+      'MEMBER',
+      'SOURCE',
+      'Agcy Mo',
+      'Sample Mo',
+      '1st Prior',
+      '2nd Prior',
+      '3rd Prior',
+      'Agcy Corr',
+    ];
+
+    page.drawText('Earned Income - Member Level', {
+      x: 50,
+      y: startY,
+      size: 11,
+      font: boldFont,
+    });
+
+    page.drawRectangle({
+      x: 50,
+      y: startY - rowHeight - 5,
+      width: colWidths.reduce((a, b) => a + b, 0),
+      height: rowHeight,
+      color: rgb(0.9, 0.85, 0.7),
+    });
+
+    let xPos = 55;
+    headers.forEach((header, i) => {
+      page.drawText(header, {
+        x: xPos,
+        y: startY - rowHeight,
+        size: 8,
+        font: boldFont,
+      });
+      xPos += colWidths[i];
+    });
+
+    let yPos = startY - rowHeight - 5;
+    data.incomeEntries.forEach((entry, idx) => {
+      yPos -= rowHeight;
+      if (idx % 2 === 0) {
+        page.drawRectangle({
+          x: 50,
+          y: yPos - 3,
+          width: colWidths.reduce((a, b) => a + b, 0),
+          height: rowHeight,
+          color: rgb(0.95, 0.95, 0.95),
+        });
+      }
+
+      xPos = 55;
+      const values = [
+        entry.memberName || '',
+        entry.source || '',
+        entry.agencyMonth !== null ? `$${entry.agencyMonth.toFixed(2)}` : '',
+        entry.sampleMonth !== null ? `$${entry.sampleMonth.toFixed(2)}` : '',
+        entry.priorMonth1 !== null ? `$${entry.priorMonth1.toFixed(2)}` : '',
+        entry.priorMonth2 !== null ? `$${entry.priorMonth2.toFixed(2)}` : '',
+        entry.priorMonth3 !== null ? `$${entry.priorMonth3.toFixed(2)}` : '',
+        entry.agencyCorrect !== null
+          ? `$${entry.agencyCorrect.toFixed(2)}`
+          : '',
+      ];
+
+      values.forEach((val, i) => {
+        page.drawText(val.substring(0, 15), {
+          x: xPos,
+          y: yPos,
+          size: 8,
+          font,
+        });
+        xPos += colWidths[i];
+      });
+    });
+
+    yPos -= rowHeight + 5;
+    page.drawRectangle({
+      x: 50,
+      y: yPos - 3,
+      width: colWidths.reduce((a, b) => a + b, 0),
+      height: rowHeight,
+      color: rgb(0.85, 0.9, 0.85),
+    });
+
+    xPos = 55;
+    const totals = [
+      'TOTALS:',
+      '',
+      `$${data.totals.agency.toFixed(2)}`,
+      `$${data.totals.sample.toFixed(2)}`,
+      `$${data.totals.prior1.toFixed(2)}`,
+      `$${data.totals.prior2.toFixed(2)}`,
+      `$${data.totals.prior3.toFixed(2)}`,
+      `$${data.totals.agencyCorrect.toFixed(2)}`,
+    ];
+
+    totals.forEach((val, i) => {
+      page.drawText(val, { x: xPos, y: yPos, size: 8, font: boldFont });
+      xPos += colWidths[i];
+    });
+  }
+
+  private drawFPLLimits(
+    page: PDFPage,
+    font: PDFFont,
+    boldFont: PDFFont,
+    data: QCCalcSheetPdfData,
+  ): void {
+    const { height } = page.getSize();
+    const startY = height - 320;
+
+    page.drawText('FPL Income Limits (FFY 2026)', {
+      x: 50,
+      y: startY,
+      size: 11,
+      font: boldFont,
+    });
+    page.drawText(`Household Size ${data.householdSize}:`, {
+      x: 50,
+      y: startY - 20,
+      size: 9,
+      font: boldFont,
+    });
+    page.drawText(
+      `130% FPL (Gross Limit): $${data.fplLimits.limit130.toLocaleString()}`,
+      {
+        x: 170,
+        y: startY - 20,
+        size: 9,
+        font,
+      },
+    );
+    page.drawText(
+      `200% FPL (Broad-Based Cat-El): $${data.fplLimits.limit200.toLocaleString()}`,
+      {
+        x: 380,
+        y: startY - 20,
+        size: 9,
+        font,
+      },
+    );
+
+    const exceeds130 = data.totals.sample > data.fplLimits.limit130;
+    if (exceeds130) {
+      page.drawText('⚠ GROSS INCOME EXCEEDS 130% FPL LIMIT', {
+        x: 50,
+        y: startY - 40,
+        size: 10,
+        font: boldFont,
+        color: rgb(0.8, 0.2, 0.2),
+      });
+    }
+  }
+
+  private drawArithmeticComputation(
+    page: PDFPage,
+    font: PDFFont,
+    boldFont: PDFFont,
+    data: QCCalcSheetPdfData,
+  ): void {
+    const { width, height } = page.getSize();
+
+    page.drawRectangle({
+      x: 0,
+      y: height - 50,
+      width,
+      height: 50,
+      color: rgb(0.0, 0.3, 0.4),
+    });
+
+    page.drawText('520 - ARITHMETIC COMPUTATION (Lines 32-34)', {
+      x: 50,
+      y: height - 35,
+      size: 14,
+      font: boldFont,
+      color: rgb(1, 1, 1),
+    });
+
+    const startY = height - 100;
+    const boxWidth = 200;
+    const boxHeight = 80;
+    const boxSpacing = 30;
+
+    const boxes = [
+      {
+        label: 'Line 32: Thrifty Food Plan',
+        value: data.arithmetic.line32_thriftyFoodPlan,
+        color: rgb(0.85, 0.9, 1),
+      },
+      {
+        label: 'Line 33: 30% of Net Income',
+        value: data.arithmetic.line33_thirtyPercentNet,
+        color: rgb(1, 0.95, 0.85),
+      },
+      {
+        label: 'Line 34: Benefit Amount',
+        value: data.arithmetic.line34_benefitAmount,
+        color: rgb(0.85, 1, 0.85),
+      },
+    ];
+
+    let xPos = 80;
+    boxes.forEach((box) => {
+      page.drawRectangle({
+        x: xPos,
+        y: startY - boxHeight,
+        width: boxWidth,
+        height: boxHeight,
+        color: box.color,
+        borderColor: rgb(0.5, 0.5, 0.5),
+        borderWidth: 1,
+      });
+
+      page.drawText(box.label, {
+        x: xPos + 10,
+        y: startY - 20,
+        size: 10,
+        font: boldFont,
+      });
+
+      page.drawText(`$${box.value.toFixed(2)}`, {
+        x: xPos + 10,
+        y: startY - 55,
+        size: 24,
+        font: boldFont,
+      });
+
+      xPos += boxWidth + boxSpacing;
+    });
+
+    page.drawRectangle({
+      x: 80,
+      y: startY - boxHeight - 80,
+      width: 630,
+      height: 50,
+      color: rgb(0.9, 0.9, 0.9),
+      borderColor: rgb(0, 0.3, 0.4),
+      borderWidth: 2,
+    });
+
+    page.drawText('FINAL SNAP ALLOTMENT:', {
+      x: 100,
+      y: startY - boxHeight - 50,
+      size: 14,
+      font: boldFont,
+    });
+
+    page.drawText(`$${data.arithmetic.finalAllotment.toFixed(2)}`, {
+      x: 500,
+      y: startY - boxHeight - 55,
+      size: 28,
+      font: boldFont,
+      color: rgb(0, 0.4, 0.2),
+    });
+
+    page.drawText(
+      'Legal Citation: 7 CFR 273.10(e) - The allotment for households of a given size',
+      {
+        x: 80,
+        y: startY - boxHeight - 120,
+        size: 9,
+        font,
+      },
+    );
+    page.drawText(
+      "shall be the maximum allotment minus 30% of the household's net monthly income.",
+      {
+        x: 80,
+        y: startY - boxHeight - 135,
+        size: 9,
+        font,
+      },
+    );
+  }
+
+  private drawWarnings(
+    page: PDFPage,
+    font: PDFFont,
+    boldFont: PDFFont,
+    data: QCCalcSheetPdfData,
+  ): void {
+    if (data.warnings.length === 0) return;
+
+    const { height } = page.getSize();
+    const startY = height - 350;
+
+    page.drawText('Warnings & Alerts', {
+      x: 80,
+      y: startY,
+      size: 11,
+      font: boldFont,
+      color: rgb(0.8, 0.2, 0.2),
+    });
+
+    let yPos = startY - 20;
+    data.warnings.forEach((warning) => {
+      page.drawText(`• ${warning}`, {
+        x: 90,
+        y: yPos,
+        size: 9,
+        font,
+        color: rgb(0.5, 0.2, 0.2),
+      });
+      yPos -= 15;
+    });
+  }
+
+  private drawFooter(
+    page: PDFPage,
+    font: PDFFont,
+    data: QCCalcSheetPdfData,
+  ): void {
+    const { width } = page.getSize();
+
+    page.drawLine({
+      start: { x: 50, y: 60 },
+      end: { x: width - 50, y: 60 },
+      thickness: 1,
+      color: rgb(0.7, 0.7, 0.7),
+    });
+
+    page.drawText(
+      `${data.stateName} Department of Human Services - Quality Control Division`,
+      {
+        x: 50,
+        y: 45,
+        size: 8,
+        font,
+        color: rgb(0.5, 0.5, 0.5),
+      },
+    );
+
+    page.drawText(
+      `Review #${data.reviewNumber} | Case #${data.caseId} | Sample Month: ${data.sampleMonth}`,
+      {
+        x: 50,
+        y: 30,
+        size: 8,
+        font,
+        color: rgb(0.5, 0.5, 0.5),
+      },
+    );
+
+    page.drawText(`Compliance: 7 CFR 275, FNS 310`, {
+      x: width - 200,
+      y: 45,
+      size: 8,
+      font,
+      color: rgb(0.5, 0.5, 0.5),
+    });
+  }
+}
+
+export const qcCalcSheetPdfService = new QCCalcSheetPdfService();

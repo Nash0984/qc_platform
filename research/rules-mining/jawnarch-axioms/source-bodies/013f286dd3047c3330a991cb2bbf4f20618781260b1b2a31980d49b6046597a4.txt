@@ -1,0 +1,128 @@
+// @control(7CFR/273.2-j): Oregon SNAP broad-based categorical eligibility (BBCE) — gross income limit raised to 185% FPL, asset test eliminated, per OAR 461-135-0570 and 7 CFR 273.2(j)
+// @control(42CFR/435.912): Oregon Medicaid (Oregon Health Plan / OHP) — ACA expansion state; adults 138% FPL under ORS 414.025 and 42 CFR 435.912
+// @control(42USC/608a7): Oregon TANF (Oregon Works) — 60-month federal lifetime limit (ORS 412.006; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Oregon jurisdiction record scopes all eligibility workers to OR cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/OR.ts
+ *
+ * Oregon — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Oregon ODHS (Department of Human Services) administers SNAP, TANF (Oregon Works /
+ *   TANF Cash), and child welfare through Self-Sufficiency Programme (SSP) offices in
+ *   each of Oregon's 36 counties. Oregon OHA (Oregon Health Authority) administers
+ *   Oregon Health Plan (OHP/Medicaid) and CHIP through Coordinated Care Organizations (CCOs).
+ *   LIHEAP is administered through Oregon Community Action Partnership and county agencies.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — OregonRulesEngine):
+ *   SNAP     — BBCE at 185% FPL; asset test eliminated (OAR 461-135-0570; 7 CFR 273.2(j))
+ *   TANF     — Oregon Works / TANF Cash; 60-month federal limit (ORS 412.006; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — OHP; ACA expansion; adults 138% FPL (ORS 414.025; ACA § 2001; 42 U.S.C. § 1396a)
+ *              Children <19: 300% FPL (CHIP); Pregnant: 185% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Employment Related Day Care (ERDC); income ceiling per OR state plan (45 CFR 98.20)
+ *   LIHEAP   — Oregon Energy Assistance administered through ODHS/Oregon CAP network
+ */
+
+/** Base JurisdictionRecord for Oregon — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_OR',
+  code: 'OR',
+  name: 'Oregon',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Oregon SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * Oregon holds a statewide BBCE waiver raising the gross income test to 185% FPL
+ * and eliminating the asset test. Net income test (100% FPL) still applies.
+ *
+ * Citation: OAR 461-135-0570; 7 CFR 273.2(j).
+ */
+export const OR_SNAP_OVERRIDES = {
+  bbceEnabled: true,
+  /** Gross income limit as a FPL percentage multiplier. */
+  grossIncomeLimitFplPct: 185,
+  /** Net income limit remains standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test waived under BBCE. */
+  assetTestWaived: true,
+  citations: ['OAR 461-135-0570', '7 CFR 273.2(j)'],
+} as const;
+
+/**
+ * Oregon TANF (Oregon Works) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: OregonRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Oregon applies the full federal 60-month limit. Oregon Works provides cash assistance
+ * and employment support through ODHS Self-Sufficiency Programme offices.
+ *
+ * Citation: ORS 412.006; 42 U.S.C. § 608(a)(7).
+ */
+export const OR_TANF_OVERRIDES = {
+  programName: 'Oregon Works / TANF Cash',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months (federal 60-month; Oregon applies full federal limit). */
+  lifetimeMonthLimit: 60,
+  citations: ['ORS 412.006', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Oregon Medicaid (Oregon Health Plan) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: OregonRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Oregon is an ACA expansion state. OHP covers adults 19–64 at or below 138% FPL through
+ * Coordinated Care Organizations (CCOs). Oregon also operates OHP for adults above 138%
+ * FPL up to 200% FPL through a Section 1115 waiver component.
+ *
+ * Citations: ORS 414.025; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const OR_MEDICAID_OVERRIDES = {
+  programName: 'Oregon Health Plan (OHP)',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (CHIP). */
+  childrenFplPct: 300,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 185,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['ORS 414.025', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * Oregon LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: OregonRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Oregon LIHEAP is administered through ODHS and the Oregon Community Action Partnership
+ * network.
+ *
+ * Citation: 42 U.S.C. § 8624; Oregon LIHEAP State Plan.
+ */
+export const OR_LIHEAP_OVERRIDES = {
+  programName: 'Oregon Energy Assistance / LIHEAP',
+  administeredBy: 'Oregon ODHS / Oregon Community Action Partnership',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'Oregon LIHEAP State Plan'],
+} as const;

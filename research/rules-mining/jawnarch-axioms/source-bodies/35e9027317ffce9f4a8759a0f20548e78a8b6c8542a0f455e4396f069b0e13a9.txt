@@ -1,0 +1,48 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openApiSpec } from '../routes/apiDocs.routes';
+
+const CONTRACT_DIR = dirname(fileURLToPath(import.meta.url));
+const REPOSITORY_ROOT = resolve(CONTRACT_DIR, '../../../../..');
+const OUTPUT_PATH = resolve(CONTRACT_DIR, 'openapi.json');
+const SHARED_SPEC_PATH = resolve(REPOSITORY_ROOT, 'lib/api-spec/openapi.yaml');
+const serialized = `${JSON.stringify(openApiSpec, null, 2)}\n`;
+
+function verifySharedHealthContract(): void {
+  const sharedSpec = readFileSync(SHARED_SPEC_PATH, 'utf8');
+  const sharedHealthOperation =
+    /servers:\s*[\s\S]*?-\s+url:\s*\/api\b[\s\S]*?paths:\s*[\s\S]*?\/health:\s*[\s\S]*?operationId:\s*healthCheck\b/.test(
+      sharedSpec,
+    );
+  const runtimeHealthOperation =
+    openApiSpec.paths?.['/api/health']?.get?.operationId;
+
+  if (!sharedHealthOperation) {
+    throw new Error(
+      'The shared API specification must continue to define GET /api/health as healthCheck.',
+    );
+  }
+  if (runtimeHealthOperation !== 'healthCheck') {
+    throw new Error(
+      'The runtime API specification must continue to define GET /api/health as healthCheck.',
+    );
+  }
+}
+
+verifySharedHealthContract();
+
+if (process.argv.includes('--check')) {
+  const checkedIn = readFileSync(OUTPUT_PATH, 'utf8');
+  if (checkedIn !== serialized) {
+    throw new Error(
+      'Runtime OpenAPI snapshot is stale. Run "pnpm --filter @workspace/jawn_iee run generate:openapi".',
+    );
+  }
+  console.log(
+    'Runtime OpenAPI snapshot and shared health operation are current.',
+  );
+} else {
+  writeFileSync(OUTPUT_PATH, serialized, 'utf8');
+  console.log(`Wrote ${OUTPUT_PATH}`);
+}

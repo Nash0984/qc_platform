@@ -1,0 +1,35 @@
+// @control(7CFR/273.2-j): Nevada SNAP BBCE — gross income limit raised to 200% FPL under statewide BBCE waiver, asset test eliminated (NAC 422A.540; 7 CFR 273.2(j))
+// @control(42CFR/435.912): Nevada Medicaid — ACA expansion state; adults 138% FPL under Nevada Medicaid managed care (NRS § 422.270; 42 U.S.C. § 1396a)
+// @control(NIST-800-53/AC-4): Nevada jurisdiction record scopes eligibility workers to NV cases only; tenant isolation enforced at case-management layer
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/NV.ts
+ *
+ * Nevada — State jurisdiction configuration record.
+ *
+ * Administrative context:
+ *   Nevada DHHS (Department of Health and Human Services) / Division of Welfare and
+ *   Supportive Services (DWSS) administers SNAP, TANF (TANF/POWER), and Medicaid
+ *   (Nevada Medicaid managed care).
+ *
+ * Key state-specific rules:
+ *   SNAP     — BBCE at 200% FPL; asset test eliminated (NAC 422A.540; 7 CFR 273.2(j))
+ *   TANF     — TANF/Nevada POWER; 60-month federal limit (NRS § 422.3965)
+ *   MEDICAID — ACA expansion state; adults 138% FPL; managed care (NRS § 422.270)
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   LIHEAP   — LIHEAP/HEAT; 60% SMI (NRS § 702.040)
+ *
+ * Z3 axioms are defined in engine/z3/jurisdictionRules/nv.rules.ts (Task #9482).
+ * NV is promoted to SUPPORTED_STATES as of Task #9482.
+ */
+
+export const record: JurisdictionRecord = {
+  id: 'jur_NV',
+  code: 'NV',
+  name: 'Nevada',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};

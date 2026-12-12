@@ -1,0 +1,29 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_DE_LIHEAP_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_de_liheap_60smi',
+    tenantId: 'us',
+    jurisdictionCode: 'de',
+    programCode: 'LIHEAP',
+    ruleName:
+      'DE LIHEAP Income Test — 60% State Median Income (DE DHSS DSS LIHEAP State Plan CY2025)',
+    description:
+      'Delaware Home Energy Assistance Program (LIHEAP): household gross monthly income must ' +
+      'not exceed 60% of the CY2025 Delaware State Median Income (SMI) for the household size. ' +
+      'Delaware DHSS DSS adopted the 60% SMI alternative per DE DHSS DSS LIHEAP State Plan ' +
+      'CY2025, consistent with 42 U.S.C. § 8624(b)(2). Both heating and cooling components ' +
+      'available; relatively small program due to state size. The Z3 cross-multiply pattern ' +
+      'avoids floating-point arithmetic (ADR-006): ' +
+      '100 × monthlyGrossIncome ≤ 60 × smiMonthlyCents. ' +
+      'smiMonthlyCents is injected at runtime by DerivedAssertionProvider. ' +
+      'Promoted from L1 → FULL by Task #6294.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 monthlyGrossIncome) (* 60 smiMonthlyCents)))',
+    statutoryCitation:
+      'DE DHSS DSS LIHEAP State Plan CY2025; 42 U.S.C. § 8624(b)(2)',
+    effectiveDate: FY2026,
+  },
+];

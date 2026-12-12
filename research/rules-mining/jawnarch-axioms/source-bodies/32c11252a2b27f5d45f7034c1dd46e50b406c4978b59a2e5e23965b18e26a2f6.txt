@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import type {FiscalYearConfig} from './federalBenefitTables';
+import {getFiscalYearConfig} from './federalBenefitTables';
+import {
+  getTanfIncomeLimitFplPercent,
+  getTanfMaxBenefit,
+} from '../../programs/tanf/tanfBenefitConfig.service';
+
+function createTanfConfig(
+  overrides: Partial<FiscalYearConfig['tanf']> = {},
+  jurisdictionCode = 'md',
+): FiscalYearConfig {
+  return {
+    fiscalYear: 'DATABASE_CURRENT',
+    effectiveDate: '2025-10-01',
+    asOfDate: '2025-10-01',
+    jurisdictionCode,
+    fpl: {baseAmounts: [], additionalPerson: 0},
+    snap: {
+      maxAllotments: [],
+      additionalPersonAllotment: 0,
+      standardDeductions: [],
+      earnedIncomeDeductionRate: 0,
+      shelterDeductionCap: 0,
+      medicalDeductionThreshold: 0,
+      minimumBenefit: 0,
+      grossIncomeLimit: 0,
+      netIncomeLimit: 0,
+      assetLimitStandard: 0,
+      assetLimitElderlyDisabled: 0,
+    },
+    medicaid: {expansionFPLPercent: 0},
+    ssi: {
+      federalBenefitRate: 0,
+      federalBenefitRateCouple: 0,
+      assetLimitIndividual: 0,
+      assetLimitCouple: 0,
+    },
+    tanf: {
+      fplIncomePercent: 0.4,
+      maxBenefits: {1: 200, 2: 300, 3: 0},
+      parameterSource: 'program_parameters',
+      ...overrides,
+    },
+  };
+}
+
+test('TANF resolves only the requested jurisdiction and household size', () => {
+  const config = createTanfConfig();
+  assert.equal(getTanfIncomeLimitFplPercent('MD', config), 0.4);
+  assert.equal(getTanfMaxBenefit(2, 'MD', config), 300);
+});
+
+test('TANF preserves an explicitly parameterized zero', () => {
+  assert.equal(getTanfMaxBenefit(3, 'md', createTanfConfig()), 0);
+});
+
+test('TANF does not clamp an unconfigured household size to the largest row', () => {
+  assert.throws(
+    () => getTanfMaxBenefit(4, 'md', createTanfConfig()),
+    ManualReviewRequiredError,
+  );
+});
+
+test('TANF does not accept unscoped or non-parameter fiscal-year defaults', () => {
+  const config = createTanfConfig({parameterSource: undefined});
+  assert.throws(
+    () => getTanfIncomeLimitFplPercent('md', config),
+    ManualReviewRequiredError,
+  );
+});
+
+test('TANF does not reuse a parameter set from a different jurisdiction', () => {
+  assert.throws(
+    () => getTanfMaxBenefit(2, 'dc', createTanfConfig()),
+    ManualReviewRequiredError,
+  );
+});
+
+test('fiscal-year configuration does not substitute a current table for missing history', () => {
+  assert.throws(
+    () => getFiscalYearConfig(undefined, 'md', '2020-01-01'),
+    ManualReviewRequiredError,
+  );
+});

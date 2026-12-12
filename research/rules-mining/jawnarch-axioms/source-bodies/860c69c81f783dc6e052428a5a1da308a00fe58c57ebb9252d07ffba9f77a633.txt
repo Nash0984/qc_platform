@@ -1,0 +1,52 @@
+import {
+  pgTable,
+  varchar,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  index,
+} from 'drizzle-orm/pg-core';
+
+/**
+ * life_events — Employer-reported life events that may trigger eligibility re-evaluation.
+ *
+ * Populated via:
+ *   (a) Inbound employer webhook: POST /api/integrations/life-events
+ *   (b) Propel partner push feed: POST /api/partners/propel/webhook/life-events
+ *   (c) Synthetic test events generated via the external-data-sources API
+ *
+ * When no MOU endpoint is configured the life event monitor falls back gracefully —
+ * methods return empty arrays (same as the previous stub) but events written via
+ * webhook are persisted here and surfaced in stats.
+ *
+ * High-impact event types that trigger eligibility re-evaluation:
+ *   employment_start | employment_end | income_change | address_change
+ *
+ * @regulatory 7 CFR 273.12 — SNAP reporting of changes
+ * @regulatory 42 CFR 435.916 — Medicaid renewal / change-reporting requirements
+ */
+export const lifeEvents = pgTable(
+  'life_events',
+  {
+    id: varchar('id', { length: 64 }).primaryKey(),
+    eventType: varchar('event_type', { length: 64 }).notNull(),
+    individualId: varchar('individual_id', { length: 128 }),
+    caseId: integer('case_id'),
+    source: varchar('source', { length: 64 }).notNull().default('unknown'),
+    processed: boolean('processed').notNull().default(false),
+    priority: varchar('priority', { length: 20 }).notNull().default('normal'),
+    payload: jsonb('payload'),
+    processedAt: timestamp('processed_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    idxIndividual: index('life_events_individual_id_idx').on(t.individualId),
+    idxProcessed: index('life_events_processed_idx').on(t.processed),
+    idxCreatedAt: index('life_events_created_at_idx').on(t.createdAt),
+    idxPriority: index('life_events_priority_idx').on(t.priority),
+  }),
+);
+
+export type LifeEvent = typeof lifeEvents.$inferSelect;
+export type NewLifeEvent = typeof lifeEvents.$inferInsert;

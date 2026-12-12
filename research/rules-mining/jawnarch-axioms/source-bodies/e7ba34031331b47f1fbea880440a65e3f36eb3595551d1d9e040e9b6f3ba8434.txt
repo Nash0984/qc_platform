@@ -1,0 +1,495 @@
+/**
+ * Dashboard Configuration Service
+ * ================================
+ *
+ * Config-driven dashboard context mapping based on user roles.
+ * Returns appropriate dashboard title, subtitle, icon, and available actions
+ * based on the user's role and tenant context.
+ *
+ * This service eliminates hardcoded dashboard titles and enables dynamic,
+ * role-appropriate UI rendering.
+ */
+
+import { logger } from '../shared/logger.service';
+
+export interface DashboardContext {
+  roleKey: string;
+  dashboardTitle: string;
+  dashboardSubtitle: string;
+  iconKey: string;
+  welcomeTemplate: string;
+  availableModules: string[];
+  primaryActions: DashboardAction[];
+  analyticsModules: AnalyticsModule[];
+}
+
+export interface DashboardAction {
+  actionKey: string;
+  label: string;
+  iconKey: string;
+  href: string;
+  variant: 'primary' | 'secondary' | 'warning' | 'success';
+  requiredPermission?: string;
+}
+
+export interface AnalyticsModule {
+  moduleKey: string;
+  label: string;
+  iconKey: string;
+  href: string;
+  borderColor: string;
+  description: string;
+}
+
+const DASHBOARD_CONFIGS: DashboardContext[] = [
+  {
+    roleKey: 'applicant',
+    dashboardTitle: 'My Benefits Portal',
+    dashboardSubtitle: 'Track your applications and manage your benefits',
+    iconKey: 'User',
+    welcomeTemplate: 'Welcome back, {{firstName}}',
+    availableModules: ['applications', 'documents', 'messages', 'status'],
+    primaryActions: [
+      {
+        actionKey: 'apply',
+        label: 'Apply for Benefits',
+        iconKey: 'Plus',
+        href: '/apply',
+        variant: 'primary',
+      },
+      {
+        actionKey: 'status',
+        label: 'Check Status',
+        iconKey: 'Search',
+        href: '/status',
+        variant: 'secondary',
+      },
+      {
+        actionKey: 'documents',
+        label: 'Upload Documents',
+        iconKey: 'Upload',
+        href: '/documents',
+        variant: 'secondary',
+      },
+    ],
+    analyticsModules: [],
+  },
+  {
+    roleKey: 'community_navigator',
+    dashboardTitle: 'Navigator Dashboard',
+    dashboardSubtitle: 'Help community members access benefits',
+    iconKey: 'Compass',
+    welcomeTemplate: 'Welcome, Navigator {{firstName}}',
+    availableModules: ['clients', 'screenings', 'referrals', 'outreach'],
+    primaryActions: [
+      {
+        actionKey: 'screen',
+        label: 'New Screening',
+        iconKey: 'ClipboardCheck',
+        href: '/eligibility',
+        variant: 'primary',
+      },
+      {
+        actionKey: 'clients',
+        label: 'My Clients',
+        iconKey: 'Users',
+        href: '/navigator/clients',
+        variant: 'secondary',
+      },
+    ],
+    analyticsModules: [],
+  },
+  {
+    roleKey: 'eligibility_worker',
+    dashboardTitle: 'Worker Dashboard',
+    dashboardSubtitle: 'Process applications and manage cases',
+    iconKey: 'LayoutDashboard',
+    welcomeTemplate:
+      'Welcome, {{firstName}}. You have {{caseCount}} cases requiring attention.',
+    availableModules: [
+      'cases',
+      'hitl_review',
+      'documents',
+      'eligibility',
+      'policy',
+    ],
+    primaryActions: [
+      {
+        actionKey: 'queue',
+        label: 'Full Queue',
+        iconKey: 'LayoutDashboard',
+        href: '/eligibility-worker',
+        variant: 'secondary',
+      },
+      {
+        actionKey: 'hitl',
+        label: 'HITL Review',
+        iconKey: 'ClipboardCheck',
+        href: '/review-queue',
+        variant: 'warning',
+      },
+      {
+        actionKey: 'documents',
+        label: 'Documents',
+        iconKey: 'Eye',
+        href: '/document-review',
+        variant: 'secondary',
+      },
+      {
+        actionKey: 'eligibility',
+        label: 'Eligibility',
+        iconKey: 'CheckCircle',
+        href: '/eligibility',
+        variant: 'secondary',
+      },
+    ],
+    analyticsModules: [],
+  },
+  {
+    roleKey: 'qc_reviewer',
+    dashboardTitle: 'Quality Control Dashboard',
+    dashboardSubtitle: 'Review cases for accuracy and compliance',
+    iconKey: 'Shield',
+    welcomeTemplate: 'Welcome, QC Reviewer {{firstName}}',
+    availableModules: [
+      'qc_queue',
+      'error_tracking',
+      'per_dashboard',
+      'compliance',
+    ],
+    primaryActions: [
+      {
+        actionKey: 'qc_queue',
+        label: 'QC Queue',
+        iconKey: 'ClipboardCheck',
+        href: '/qc',
+        variant: 'primary',
+      },
+      {
+        actionKey: 'per',
+        label: 'PER Dashboard',
+        iconKey: 'AlertTriangle',
+        href: '/per-dashboard',
+        variant: 'warning',
+      },
+    ],
+    analyticsModules: [
+      {
+        moduleKey: 'error_rates',
+        label: 'Error Rates',
+        iconKey: 'AlertTriangle',
+        href: '/per-dashboard',
+        borderColor: 'red',
+        description: 'Track payment error rates',
+      },
+    ],
+  },
+  {
+    roleKey: 'supervisor',
+    dashboardTitle: 'Supervisor Dashboard',
+    dashboardSubtitle: 'Monitor team performance and case quality',
+    iconKey: 'Users',
+    welcomeTemplate: 'Welcome, Supervisor {{firstName}}',
+    availableModules: [
+      'team',
+      'analytics',
+      'risk',
+      'compliance',
+      'training',
+      'cases',
+    ],
+    primaryActions: [
+      {
+        actionKey: 'team',
+        label: 'Team Performance',
+        iconKey: 'Users',
+        href: '/supervisor',
+        variant: 'primary',
+      },
+      {
+        actionKey: 'analytics',
+        label: 'Analytics',
+        iconKey: 'BarChart',
+        href: '/analytics',
+        variant: 'secondary',
+      },
+    ],
+    analyticsModules: [
+      {
+        moduleKey: 'risk',
+        label: 'Risk Analytics',
+        iconKey: 'Radar',
+        href: '/radar',
+        borderColor: 'blue',
+        description: 'Case Risk Scoring',
+      },
+      {
+        moduleKey: 'compliance',
+        label: 'Compliance Monitor',
+        iconKey: 'Shield',
+        href: '/shield',
+        borderColor: 'green',
+        description: 'Notice Validation',
+      },
+      {
+        moduleKey: 'training',
+        label: 'Training Analytics',
+        iconKey: 'GraduationCap',
+        href: '/training',
+        borderColor: 'purple',
+        description: 'Error Trends',
+      },
+    ],
+  },
+  {
+    roleKey: 'program_admin',
+    dashboardTitle: 'Program Administration',
+    dashboardSubtitle: 'Manage program policies and configuration',
+    iconKey: 'Settings',
+    welcomeTemplate: 'Welcome, Program Administrator {{firstName}}',
+    availableModules: [
+      'policy',
+      'fns_options',
+      'state_config',
+      'reports',
+      'analytics',
+    ],
+    primaryActions: [
+      {
+        actionKey: 'policy',
+        label: 'Policy Authoring',
+        iconKey: 'FileText',
+        href: '/policy-authoring',
+        variant: 'primary',
+      },
+      {
+        actionKey: 'fns',
+        label: 'FNS Options',
+        iconKey: 'Building',
+        href: '/admin/fns-state-options',
+        variant: 'secondary',
+      },
+    ],
+    analyticsModules: [
+      {
+        moduleKey: 'risk',
+        label: 'Risk Analytics',
+        iconKey: 'Radar',
+        href: '/radar',
+        borderColor: 'blue',
+        description: 'Case Risk Scoring',
+      },
+      {
+        moduleKey: 'compliance',
+        label: 'Compliance Monitor',
+        iconKey: 'Shield',
+        href: '/shield',
+        borderColor: 'green',
+        description: 'Notice Validation',
+      },
+      {
+        moduleKey: 'training',
+        label: 'Training Analytics',
+        iconKey: 'GraduationCap',
+        href: '/training',
+        borderColor: 'purple',
+        description: 'Error Trends',
+      },
+    ],
+  },
+  {
+    roleKey: 'platform_admin',
+    dashboardTitle: 'Platform Administration',
+    dashboardSubtitle: 'Full platform access and system configuration',
+    iconKey: 'Settings',
+    welcomeTemplate: 'Welcome, Platform Administrator {{firstName}}',
+    availableModules: ['all'],
+    primaryActions: [
+      {
+        actionKey: 'master',
+        label: 'Master Control',
+        iconKey: 'Sliders',
+        href: '/master',
+        variant: 'primary',
+      },
+      {
+        actionKey: 'security',
+        label: 'Security',
+        iconKey: 'Lock',
+        href: '/security',
+        variant: 'warning',
+      },
+      {
+        actionKey: 'users',
+        label: 'User Management',
+        iconKey: 'Users',
+        href: '/admin/users',
+        variant: 'secondary',
+      },
+    ],
+    analyticsModules: [
+      {
+        moduleKey: 'risk',
+        label: 'Risk Analytics',
+        iconKey: 'Radar',
+        href: '/radar',
+        borderColor: 'blue',
+        description: 'Case Risk Scoring',
+      },
+      {
+        moduleKey: 'compliance',
+        label: 'Compliance Monitor',
+        iconKey: 'Shield',
+        href: '/shield',
+        borderColor: 'green',
+        description: 'Notice Validation',
+      },
+      {
+        moduleKey: 'training',
+        label: 'Training Analytics',
+        iconKey: 'GraduationCap',
+        href: '/training',
+        borderColor: 'purple',
+        description: 'Error Trends',
+      },
+    ],
+  },
+];
+
+class DashboardConfigService {
+  /**
+   * Get dashboard context for a specific role
+   */
+  getDashboardContext(roleKey: string): DashboardContext | null {
+    const config = DASHBOARD_CONFIGS.find((c) => c.roleKey === roleKey);
+
+    if (!config) {
+      logger.warn('[DashboardConfig] No configuration found for role', {
+        roleKey,
+      });
+      return null;
+    }
+
+    return config;
+  }
+
+  /**
+   * Get all dashboard configurations (for admin/debugging)
+   */
+  getAllConfigurations(): DashboardContext[] {
+    return DASHBOARD_CONFIGS;
+  }
+
+  /**
+   * Render welcome message with template variables
+   */
+  renderWelcomeMessage(
+    roleKey: string,
+    variables: { firstName?: string; caseCount?: number; email?: string },
+  ): string {
+    const config = this.getDashboardContext(roleKey);
+    if (!config) {
+      return `Welcome, ${variables.firstName || variables.email || 'User'}`;
+    }
+
+    let message = config.welcomeTemplate;
+    message = message.replace(
+      '{{firstName}}',
+      variables.firstName || variables.email || 'User',
+    );
+    message = message.replace(
+      '{{caseCount}}',
+      String(variables.caseCount || 0),
+    );
+
+    return message;
+  }
+
+  /**
+   * Get operation types available for eligibility analysis
+   * Config-driven for applications, recertifications, mid-cycle checks, etc.
+   */
+  getEligibilityOperationTypes(): EligibilityOperationType[] {
+    return ELIGIBILITY_OPERATION_TYPES;
+  }
+}
+
+/**
+ * Eligibility operation types - config-driven for various case types
+ */
+export interface EligibilityOperationType {
+  operationKey: string;
+  label: string;
+  description: string;
+  buttonLabel: string;
+  iconKey: string;
+  variant: 'default' | 'warning' | 'success';
+  requiresDocuments: boolean;
+  allowedPrograms: string[];
+}
+
+const ELIGIBILITY_OPERATION_TYPES: EligibilityOperationType[] = [
+  {
+    operationKey: 'initial_application',
+    label: 'Initial Application',
+    description: 'First-time eligibility determination for new applicants',
+    buttonLabel: 'Analyze Application',
+    iconKey: 'FileText',
+    variant: 'default',
+    requiresDocuments: true,
+    allowedPrograms: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP', 'SSI'],
+  },
+  {
+    operationKey: 'recertification',
+    label: 'Recertification',
+    description: 'Periodic eligibility review for existing recipients',
+    buttonLabel: 'Run Recertification',
+    iconKey: 'RefreshCw',
+    variant: 'warning',
+    requiresDocuments: true,
+    allowedPrograms: ['SNAP', 'TANF', 'MEDICAID', 'LIHEAP'],
+  },
+  {
+    operationKey: 'mid_cycle_review',
+    label: 'Mid-Cycle Review',
+    description: 'Review triggered by reported changes or discrepancies',
+    buttonLabel: 'Run Mid-Cycle Check',
+    iconKey: 'AlertTriangle',
+    variant: 'warning',
+    requiresDocuments: false,
+    allowedPrograms: ['SNAP', 'TANF', 'MEDICAID'],
+  },
+  {
+    operationKey: 'ex_parte_renewal',
+    label: 'Ex Parte Renewal',
+    description: 'Automatic renewal using existing data sources',
+    buttonLabel: 'Attempt Ex Parte',
+    iconKey: 'Zap',
+    variant: 'success',
+    requiresDocuments: false,
+    allowedPrograms: ['MEDICAID', 'SNAP'],
+  },
+  {
+    operationKey: 'expedited_screening',
+    label: 'Expedited Screening',
+    description: 'Quick screening for expedited SNAP benefits',
+    buttonLabel: 'Run Expedited Check',
+    iconKey: 'FastForward',
+    variant: 'warning',
+    requiresDocuments: false,
+    allowedPrograms: ['SNAP'],
+  },
+  {
+    operationKey: 'abawd_assessment',
+    label: 'ABAWD Assessment',
+    description:
+      'Work requirement assessment for Able-Bodied Adults Without Dependents',
+    buttonLabel: 'Run ABAWD Check',
+    iconKey: 'Briefcase',
+    variant: 'default',
+    requiresDocuments: false,
+    allowedPrograms: ['SNAP'],
+  },
+];
+
+export const dashboardConfigService = new DashboardConfigService();

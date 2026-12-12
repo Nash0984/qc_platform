@@ -1,0 +1,9 @@
+/** CA/TX/FL/OH/PA rule sources; database publication uses Rules as Code. */
+export { CA_AXIOMS } from '../authority/sources/axiomData/ca.rules';
+export { TX_AXIOMS } from '../authority/sources/axiomData/tx.rules';
+export { FL_AXIOMS } from '../authority/sources/axiomData/fl.rules';
+export { OH_AXIOMS } from '../authority/sources/axiomData/oh.rules';
+export { PA_AXIOMS } from '../authority/sources/axiomData/pa.rules';
+
+/** Historical incorrect Ohio rule, retained as an exclusion for source review. */
+export const RETIRED_OH_AXIOM_IDS = ['fr_oh_snap_gross_130fpl'] as const;

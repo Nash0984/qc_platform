@@ -1,0 +1,65 @@
+/**
+ * seedGaWaCoNjDeMaNcTnAzTanfIncomeLimits — Task #6287
+ *
+ * Seeds FY2026 TANF payment-standard rows for the 9 new state jurisdictions
+ * promoted to full Layer 2–4 eligibility coverage in Task #6234:
+ *
+ *   GA  — Georgia Works (OCGA § 49-4-183, DFCS Policy Manual Appendix A, MT 82)
+ *   WA  — Washington WorkFirst (WAC 388-478-0020, WSR 23-23-054)
+ *   CO  — Colorado Works (9 CCR 2503-6, CO DB101)
+ *   NJ  — New Jersey WorkFirst NJ (N.J.A.C. 10:90-3.3 Schedule II)
+ *   DE  — Delaware TANF (DHSS DSS TANF Policy Manual / State Plan FY2023-2026)
+ *   MA  — Massachusetts TAFDC (106 CMR 704.410, DTA Table of Need and Payment Standards)
+ *   NC  — North Carolina Work First (NCGS § 108A-27, NCDHHS Work First table)
+ *   TN  — Tennessee Families First (Tenn. Code Ann. § 71-3-124, TDHS allotments PDF)
+ *   AZ  — Arizona EMPOWER (A.R.S. § 46-292, AZ DES / az.db101.org)
+ *
+ * All FY2026 payment standards were verified against official state agency
+ * publications and are stored in seedStateTanfBenefitAmounts.ts (Task #6210).
+ * This file is the pipeline entry point that ensures those rows are present
+ * in tanf_income_limits before any TANF eligibility call is made.
+ *
+ * Without these rows every calculateTANFEligibility() call for the 9 states
+ * throws DATABASE_CONFIG_ERROR and falls back to the ADR-010 fail-closed path,
+ * meaning real household TANF calculations never execute.
+ *
+ * Idempotency: seedStateTanfBenefitAmounts() uses a WHERE NOT EXISTS guard on
+ * (jurisdiction_code, household_size, effective_date). Re-running is always safe.
+ *
+ * To run standalone:
+ *   npx tsx server/db/seeds/seedGaWaCoNjDeMaNcTnAzTanfIncomeLimits.ts
+ */
+
+import { seedStateTanfBenefitAmounts } from './seedStateTanfBenefitAmounts';
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedGaWaCoNjDeMaNcTnAzTanfIncomeLimits');
+
+const TARGET_STATES = [
+  'GA',
+  'WA',
+  'CO',
+  'NJ',
+  'DE',
+  'MA',
+  'NC',
+  'TN',
+  'AZ',
+] as const;
+
+/**
+ * Ensures FY2026 tanf_income_limits rows exist for GA, WA, CO, NJ, DE, MA, NC, TN, AZ.
+ *
+ * Delegates to seedStateTanfBenefitAmounts() which owns the verified data for all
+ * 24 JAWN jurisdictions (including these 9). All rows are idempotent.
+ */
+export async function seedGaWaCoNjDeMaNcTnAzTanfIncomeLimits(): Promise<void> {
+  logger.info(
+    `[seedGaWaCoNjDeMaNcTnAzTanfIncomeLimits] Seeding FY2026 TANF income limits for ` +
+      `${TARGET_STATES.join(', ')} — delegating to seedStateTanfBenefitAmounts (Task #6287)`,
+  );
+  await seedStateTanfBenefitAmounts();
+  logger.info(
+    `[seedGaWaCoNjDeMaNcTnAzTanfIncomeLimits] Done — tanf_income_limits rows present for all 9 states`,
+  );
+}

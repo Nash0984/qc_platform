@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "dawn-mud-07166457",
+    "branchId": "br-silent-brook-b8k421yf",
+    "database": "jawn_north_star"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/coherent/dawn-mud-07166457/jawn_north_star-ca8b1a7b73e4d18efa536cb0ddd3c34ea79c2d73d07afcbd11c6c76424826363.json",
+  "rawCaptureSha256": "ca8b1a7b73e4d18efa536cb0ddd3c34ea79c2d73d07afcbd11c6c76424826363",
+  "sourceObjectCount": 33,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "captureConsistency": "single_statement_snapshot",
+  "completeDatabaseInspection": false,
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. One read-only statement snapshot.",
+  "objects": [
+    {
+      "object_kind": "column_default",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions.created_at",
+      "signature": "16576",
+      "definition": "clock_timestamp()",
+      "definitionSha256": "4b1d66350efe3913ebc4851cda50bbd44dd30a5f59bafb1c24c2edec4301816e",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events.published_at",
+      "signature": "16595",
+      "definition": "clock_timestamp()",
+      "definitionSha256": "4b1d66350efe3913ebc4851cda50bbd44dd30a5f59bafb1c24c2edec4301816e",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_head.singleton",
+      "signature": "16613",
+      "definition": "true",
+      "definitionSha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_created_at_not_null",
+      "signature": "16584",
+      "definition": "NOT NULL created_at",
+      "definitionSha256": "2af743a020ee4a6018285c0ec6165c67ece56507fc3276ac26cc9ac85ac9e55b",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_digest_check",
+      "signature": "16577",
+      "definition": "CHECK (digest ~ '^[a-f0-9]{64}$'::text)",
+      "definitionSha256": "5bcf4c1885aade0a77832d059f2735172988b59ce963afd0a4b556ea0f954205",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_digest_key",
+      "signature": "16590",
+      "definition": "UNIQUE (digest)",
+      "definitionSha256": "5f622af8cc9e6a8b5f270d9f5f5a5a27a328df450338235b11425b7f0c377bbf",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_digest_not_null",
+      "signature": "16581",
+      "definition": "NOT NULL digest",
+      "definitionSha256": "9cb5678c24afcc8bad25e296800befd0c58baf0745fb1abdeb88a47392c0229e",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_document_check",
+      "signature": "16578",
+      "definition": "CHECK (jsonb_typeof(document) = 'object'::text AND (document ->> 'schemaVersion'::text) = '1'::text)",
+      "definitionSha256": "3abf2eac820013934202c67198c844bb38a0cdfdc4a7eb1c63f86ac450195582",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_document_not_null",
+      "signature": "16582",
+      "definition": "NOT NULL document",
+      "definitionSha256": "6fe9ca23136fdd6158e44a19895137926af5ce692e1d50a072042b723b483321",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_id_not_null",
+      "signature": "16580",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_pkey",
+      "signature": "16588",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_source_reference_check",
+      "signature": "16579",
+      "definition": "CHECK (length(source_reference) >= 1 AND length(source_reference) <= 500)",
+      "definitionSha256": "c1bc72a89b4fc42cf7c176aba9b61b3aba018925adc3e13fb3a41875372734f4",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_source_reference_not_null",
+      "signature": "16583",
+      "definition": "NOT NULL source_reference",
+      "definitionSha256": "26f850cd4df7f8dc95afaa5c07e56f6c678e954aeb62a471d6f32954f65d2b3b",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events_id_not_null",
+      "signature": "16597",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events_pkey",
+      "signature": "16604",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events_published_at_not_null",
+      "signature": "16599",
+      "definition": "NOT NULL published_at",
+      "definitionSha256": "9f29bce912988307f6f4aae0c7770326d57adebbd3183b380d1b468e3dd3398d",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events_purpose_check",
+      "signature": "16596",
+      "definition": "CHECK (purpose = 'working_direction_not_approval'::text)",
+      "definitionSha256": "7f44dffa98ee83710f74125fe0abd49c2d9a8436f5ff8acd49be86e2b3202106",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events_purpose_not_null",
+      "signature": "16600",
+      "definition": "NOT NULL purpose",
+      "definitionSha256": "9afb8812f20e282633f716f9662ab64a83f95ab15dfdf69e26052d67a1528b5b",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events_revision_id_fkey",
+      "signature": "16605",
+      "definition": "FOREIGN KEY (revision_id) REFERENCES jawn_north_star.model_revisions(id)",
+      "definitionSha256": "9cfb6e6e761582966cae68f7c34ca49d412f325992ca4e3623cd7299aa971adb",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events_revision_id_not_null",
+      "signature": "16598",
+      "definition": "NOT NULL revision_id",
+      "definitionSha256": "26ac50ca544a3c9f15fbbac61db5c0b628726541bfa9cc60c2847afe23c53274",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_head_pkey",
+      "signature": "16618",
+      "definition": "PRIMARY KEY (singleton)",
+      "definitionSha256": "d004b3efcdc4a0108ecbe83c93408f63eebecc563529a3941a4c59667835f25b",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_head_publication_id_fkey",
+      "signature": "16619",
+      "definition": "FOREIGN KEY (publication_id) REFERENCES jawn_north_star.publication_events(id)",
+      "definitionSha256": "e93e65ea57cc6326cab3c2f6e2798bee1741452d613298d9de70a33620254bf9",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_head_publication_id_not_null",
+      "signature": "16616",
+      "definition": "NOT NULL publication_id",
+      "definitionSha256": "90be79672fc5cdf6922dea317273930732629427144e4ba74d8684d7110a759b",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_head_singleton_check",
+      "signature": "16614",
+      "definition": "CHECK (singleton)",
+      "definitionSha256": "0a780c77dfabbc15def3d17957997d352de196c1233a0d25fccc97a40d2d6f41",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_head_singleton_not_null",
+      "signature": "16615",
+      "definition": "NOT NULL singleton",
+      "definitionSha256": "130a2500acd375ac0c5182b6bc4179054abff47f3f3c39890164a24dfa3f27ac",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_digest_key",
+      "signature": "16589",
+      "definition": "CREATE UNIQUE INDEX model_revisions_digest_key ON jawn_north_star.model_revisions USING btree (digest)",
+      "definitionSha256": "89984963947ebc6f5a3d7412a14181bf779c667521da2ef1898de85c1e621313",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "jawn_north_star",
+      "object_name": "model_revisions_pkey",
+      "signature": "16587",
+      "definition": "CREATE UNIQUE INDEX model_revisions_pkey ON jawn_north_star.model_revisions USING btree (id)",
+      "definitionSha256": "bcb23c8d0ae345d774fe2e1c9d210c37a7eb35335adfb4bb881cec49d0cdf53a",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_events_pkey",
+      "signature": "16603",
+      "definition": "CREATE UNIQUE INDEX publication_events_pkey ON jawn_north_star.publication_events USING btree (id)",
+      "definitionSha256": "3d2476ef0007a4301d0b6db55a4571d707fcfae69b4d16fd1a32c89f80af7aa1",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "jawn_north_star",
+      "object_name": "publication_head_pkey",
+      "signature": "16617",
+      "definition": "CREATE UNIQUE INDEX publication_head_pkey ON jawn_north_star.publication_head USING btree (singleton)",
+      "definitionSha256": "73e30624984b161fd9838efc85468d0ad21464fe5649aa07f0a06aa5feb4a1e6",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "jawn_north_star",
+      "object_name": "reject_history_changes",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION jawn_north_star.reject_history_changes()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\n    BEGIN RAISE EXCEPTION 'North Star revision and publication history is append-only'; END\n    $function$\n",
+      "definitionSha256": "e9dd73520d41d327f77f539fb73556800a013b5b82bb86261e63dc967ad4b73f",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "jawn_north_star",
+      "object_name": "publications_append_only",
+      "signature": "16626",
+      "definition": "CREATE TRIGGER publications_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON jawn_north_star.publication_events FOR EACH STATEMENT EXECUTE FUNCTION jawn_north_star.reject_history_changes()",
+      "definitionSha256": "8421d9175011661d6d4397db87ac6ed6f5ff5e18ed1f5e074d9d50a0a6ce3a8c",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "jawn_north_star",
+      "object_name": "revisions_append_only",
+      "signature": "16625",
+      "definition": "CREATE TRIGGER revisions_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON jawn_north_star.model_revisions FOR EACH STATEMENT EXECUTE FUNCTION jawn_north_star.reject_history_changes()",
+      "definitionSha256": "9ac16dab7e95f70c171f6305f19da45a539841c5514573ac738205082a7ea437",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    },
+    {
+      "object_kind": "view",
+      "schema_name": "jawn_north_star",
+      "object_name": "published_model",
+      "signature": "16627",
+      "definition": " SELECT r.id AS revision_id,\n    r.digest,\n    r.document,\n    r.source_reference,\n    e.published_at\n   FROM jawn_north_star.publication_head h\n     JOIN jawn_north_star.publication_events e ON e.id = h.publication_id\n     JOIN jawn_north_star.model_revisions r ON r.id = e.revision_id\n  WHERE h.singleton;",
+      "definitionSha256": "0bab70a8a4033e7c876ceedf1aeef11bae45c85929e7f4d0fa17dc13e029cae7",
+      "observedAt": "2026-11-13T00:30:22.537Z",
+      "transactionSnapshot": "14340:14340:"
+    }
+  ]
+}

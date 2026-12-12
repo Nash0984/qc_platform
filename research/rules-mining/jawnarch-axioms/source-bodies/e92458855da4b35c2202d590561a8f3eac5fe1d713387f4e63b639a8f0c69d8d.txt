@@ -1,0 +1,440 @@
+/**
+ * ACA Marketplace Plans Service — Full Plan Browsing with APTC Pre-computation
+ * =============================================================================
+ * Provides paginated access to the full CMS Marketplace plan catalogue across
+ * all metal levels (Bronze, Silver, Gold, Platinum).  After-credit prices are
+ * pre-computed using the household's APTC estimate so applicants can immediately
+ * compare their net cost before enrolling on HealthCare.gov.
+ *
+ * Distinct from slscpBenchmark.service.ts which returns only Silver plans for
+ * the SLCSP benchmark calculation.  This service is purpose-built for the
+ * "Browse all plans" flow and supports:
+ *   • Optional metal level filter
+ *   • Server-side pagination (page/limit)
+ *   • APTC pre-computation so each plan shows an after-credit monthly price
+ *   • Stub-honest pattern when SLCSP_API_URL is not configured
+ *
+ * Legal basis:
+ *   42 CFR § 155.310(b)  — APTC estimate before marketplace transfer
+ *   45 CFR § 155.350     — Eligibility notice must include APTC amount
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { calculateAptc } from './aptcCalculator.service';
+import { lookupSlscpBenchmark } from './slscpBenchmark.service';
+
+const LOG_TAG = '[AcaMarketplacePlans]';
+const REQUEST_TIMEOUT_MS = 12_000;
+const MAX_ATTEMPTS = 3;
+const BASE_BACKOFF_MS = 2_000;
+const JITTER_MS = 500;
+
+export type MetalLevel =
+  'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Catastrophic';
+
+export interface AcaMarketplacePlan {
+  planId: string;
+  name: string;
+  metalLevel: MetalLevel;
+  monthlyPremiumCents: number;
+  afterCreditMonthlyCents: number;
+  issuer?: string;
+  planType?: string;
+  deductibleCents?: number;
+  oopMaxCents?: number;
+  healthcareGovUrl: string;
+}
+
+export interface AcaPlansSearchParams {
+  jurisdictionCode: string;
+  zipCode?: string;
+  countyFips?: string;
+  metalLevel?: MetalLevel;
+  page: number;
+  limit: number;
+  annualHouseholdIncomeCents: number;
+  householdSize: number;
+  coverageYear?: number;
+}
+
+export interface AcaPlansSearchResult {
+  plans: AcaMarketplacePlan[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  estimatedMonthlyAptcCents: number;
+  aptcAvailable: boolean;
+  stubMode: boolean;
+  jurisdictionCode: string;
+  coverageYear: number;
+}
+
+function jitter(): number {
+  return Math.floor(Math.random() * JITTER_MS * 2) - JITTER_MS;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, Math.max(0, ms + jitter())));
+}
+
+async function resolveCountyFips(
+  apiUrl: string,
+  apiKey: string,
+  zipCode: string,
+): Promise<string | undefined> {
+  const url = `${apiUrl}/api/v1/counties/by/zip/${encodeURIComponent(zipCode)}?apikey=${encodeURIComponent(apiKey)}`;
+  try {
+    const resp = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!resp.ok) return undefined;
+    const data = (await resp.json()) as { counties?: Array<{ fips: string }> };
+    return data.counties?.[0]?.fips;
+  } catch {
+    return undefined;
+  }
+}
+
+interface CmsMarketplacePlan {
+  id: string;
+  name: string;
+  premium: number;
+  metal_level?: string;
+  issuer?: { name?: string };
+  type?: string;
+  deductibles?: Array<{ amount?: number; type?: string }>;
+  moops?: Array<{ amount?: number; type?: string }>;
+}
+
+interface PlanSearchResponse {
+  plans?: CmsMarketplacePlan[];
+  total?: number;
+}
+
+function mapMetalLevel(raw: string | undefined): MetalLevel {
+  const normalized = (raw ?? '').toLowerCase();
+  if (normalized === 'bronze') return 'Bronze';
+  if (normalized === 'gold') return 'Gold';
+  if (normalized === 'platinum') return 'Platinum';
+  if (normalized === 'catastrophic') return 'Catastrophic';
+  return 'Silver';
+}
+
+async function fetchPlansFromApi(
+  apiUrl: string,
+  apiKey: string,
+  params: AcaPlansSearchParams,
+  monthlyAptcCents: number,
+): Promise<AcaPlansSearchResult> {
+  const coverageYear = params.coverageYear ?? new Date().getFullYear();
+
+  let countyFips = params.countyFips;
+  if (!countyFips && params.zipCode) {
+    countyFips = await resolveCountyFips(apiUrl, apiKey, params.zipCode);
+  }
+
+  const searchUrl = `${apiUrl}/api/v1/plans/search?apikey=${encodeURIComponent(apiKey)}`;
+
+  const metalFilter = params.metalLevel ? [params.metalLevel] : undefined;
+
+  const requestBody: Record<string, unknown> = {
+    household: {
+      income: Math.round(params.annualHouseholdIncomeCents / 100),
+      people: [
+        { age: 40, aptc_eligible: true, uses_tobacco: false, gender: 'Male' },
+      ],
+    },
+    market: 'Individual',
+    place: {
+      state: params.jurisdictionCode,
+      ...(params.zipCode ? { zipcode: params.zipCode } : {}),
+      ...(countyFips ? { countyfips: countyFips } : {}),
+    },
+    year: coverageYear,
+    order: 'asc',
+    sort: 'premium',
+    ...(metalFilter ? { filter: { metal_levels: metalFilter } } : {}),
+  };
+
+  let lastError = 'Unknown error';
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+    try {
+      const resp = await fetch(searchUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (!resp.ok) {
+        const body = await resp.text().catch(() => '');
+        if (resp.status >= 400 && resp.status < 500) {
+          throw new Error(
+            `CMS Marketplace API returned HTTP ${resp.status}: ${body.slice(0, 200)}`,
+          );
+        }
+        lastError = `HTTP ${resp.status}`;
+        if (attempt < MAX_ATTEMPTS) {
+          await delay(BASE_BACKOFF_MS * Math.pow(2, attempt - 1));
+          continue;
+        }
+        throw new Error(
+          `CMS Marketplace API failed after ${MAX_ATTEMPTS} attempts: ${lastError}`,
+        );
+      }
+
+      const data = (await resp.json()) as PlanSearchResponse;
+      const allPlans = data.plans ?? [];
+      const total = data.total ?? allPlans.length;
+
+      const offset = (params.page - 1) * params.limit;
+      const pagePlans = allPlans.slice(offset, offset + params.limit);
+
+      const mapped: AcaMarketplacePlan[] = pagePlans.map((p) => {
+        const premiumCents = Math.round(p.premium * 100);
+        const deductible = p.deductibles?.find(
+          (d) => d.type === 'Combined Medical and Drug EHB Deductible',
+        );
+        const oop = p.moops?.find(
+          (m) => m.type === 'Maximum Out of Pocket Payment EHB',
+        );
+
+        return {
+          planId: p.id,
+          name: p.name,
+          metalLevel: mapMetalLevel(p.metal_level),
+          monthlyPremiumCents: premiumCents,
+          afterCreditMonthlyCents: Math.max(0, premiumCents - monthlyAptcCents),
+          issuer: p.issuer?.name,
+          planType: p.type,
+          deductibleCents:
+            deductible?.amount != null
+              ? Math.round(deductible.amount * 100)
+              : undefined,
+          oopMaxCents:
+            oop?.amount != null ? Math.round(oop.amount * 100) : undefined,
+          healthcareGovUrl: `https://www.healthcare.gov/see-plans/#/plan/details/${encodeURIComponent(p.id)}`,
+        };
+      });
+
+      logger.info(`${LOG_TAG} Plan search succeeded`, {
+        jurisdictionCode: params.jurisdictionCode,
+        metalLevel: params.metalLevel ?? 'all',
+        page: params.page,
+        limit: params.limit,
+        total,
+        returned: mapped.length,
+        coverageYear,
+        attempt,
+      });
+
+      return {
+        plans: mapped,
+        total,
+        page: params.page,
+        limit: params.limit,
+        totalPages: Math.ceil(total / params.limit),
+        estimatedMonthlyAptcCents: monthlyAptcCents,
+        aptcAvailable: monthlyAptcCents > 0,
+        stubMode: false,
+        jurisdictionCode: params.jurisdictionCode,
+        coverageYear,
+      };
+    } catch (err) {
+      clearTimeout(timeout);
+      const msg = err instanceof Error ? err.message : String(err);
+      // 4xx errors from the CMS API are client-side (bad request/auth) and
+      // are not transient — rethrow immediately without consuming retry budget.
+      if (msg.startsWith('CMS Marketplace API returned HTTP ')) {
+        throw err;
+      }
+      lastError = msg;
+      logger.warn(`${LOG_TAG} Plan search attempt ${attempt} failed`, {
+        error: lastError,
+        jurisdictionCode: params.jurisdictionCode,
+      });
+      if (attempt < MAX_ATTEMPTS) {
+        await delay(BASE_BACKOFF_MS * Math.pow(2, attempt - 1));
+      }
+    }
+  }
+
+  throw new Error(
+    `CMS Marketplace plan search permanently failed: ${lastError}`,
+  );
+}
+
+const STUB_PLANS: Omit<AcaMarketplacePlan, 'afterCreditMonthlyCents'>[] = [
+  {
+    planId: 'STUB-BRZ-001',
+    name: 'Illustrative Bronze Plan A',
+    metalLevel: 'Bronze',
+    monthlyPremiumCents: 28500,
+    planType: 'HMO',
+    healthcareGovUrl: 'https://www.healthcare.gov',
+  },
+  {
+    planId: 'STUB-BRZ-002',
+    name: 'Illustrative Bronze Plan B',
+    metalLevel: 'Bronze',
+    monthlyPremiumCents: 31200,
+    planType: 'PPO',
+    healthcareGovUrl: 'https://www.healthcare.gov',
+  },
+  {
+    planId: 'STUB-SLV-001',
+    name: 'Illustrative Silver Plan A',
+    metalLevel: 'Silver',
+    monthlyPremiumCents: 41200,
+    planType: 'HMO',
+    healthcareGovUrl: 'https://www.healthcare.gov',
+  },
+  {
+    planId: 'STUB-SLV-002',
+    name: 'Illustrative Silver Plan B',
+    metalLevel: 'Silver',
+    monthlyPremiumCents: 45200,
+    planType: 'PPO',
+    healthcareGovUrl: 'https://www.healthcare.gov',
+  },
+  {
+    planId: 'STUB-SLV-003',
+    name: 'Illustrative Silver Plan C',
+    metalLevel: 'Silver',
+    monthlyPremiumCents: 49800,
+    planType: 'HMO',
+    healthcareGovUrl: 'https://www.healthcare.gov',
+  },
+  {
+    planId: 'STUB-GLD-001',
+    name: 'Illustrative Gold Plan A',
+    metalLevel: 'Gold',
+    monthlyPremiumCents: 56100,
+    planType: 'HMO',
+    healthcareGovUrl: 'https://www.healthcare.gov',
+  },
+  {
+    planId: 'STUB-GLD-002',
+    name: 'Illustrative Gold Plan B',
+    metalLevel: 'Gold',
+    monthlyPremiumCents: 61400,
+    planType: 'PPO',
+    healthcareGovUrl: 'https://www.healthcare.gov',
+  },
+  {
+    planId: 'STUB-PLT-001',
+    name: 'Illustrative Platinum Plan A',
+    metalLevel: 'Platinum',
+    monthlyPremiumCents: 74300,
+    planType: 'HMO',
+    healthcareGovUrl: 'https://www.healthcare.gov',
+  },
+];
+
+function buildStubResult(
+  params: AcaPlansSearchParams,
+  monthlyAptcCents: number,
+): AcaPlansSearchResult {
+  const filtered = params.metalLevel
+    ? STUB_PLANS.filter((p) => p.metalLevel === params.metalLevel)
+    : STUB_PLANS;
+
+  const total = filtered.length;
+  const offset = (params.page - 1) * params.limit;
+  const page = filtered.slice(offset, offset + params.limit);
+
+  const plans: AcaMarketplacePlan[] = page.map((p) => ({
+    ...p,
+    afterCreditMonthlyCents: Math.max(
+      0,
+      p.monthlyPremiumCents - monthlyAptcCents,
+    ),
+  }));
+
+  return {
+    plans,
+    total,
+    page: params.page,
+    limit: params.limit,
+    totalPages: Math.ceil(total / params.limit),
+    estimatedMonthlyAptcCents: monthlyAptcCents,
+    aptcAvailable: monthlyAptcCents > 0,
+    stubMode: true,
+    jurisdictionCode: params.jurisdictionCode,
+    coverageYear: params.coverageYear ?? new Date().getFullYear(),
+  };
+}
+
+/**
+ * Search the ACA Marketplace for plans across all (or a specific) metal level
+ * with APTC pre-computed so after-credit prices are immediately visible.
+ *
+ * APTC is derived from the same lookupSlscpBenchmark call used by the APTC
+ * estimate panel, ensuring consistent after-credit prices across all plan
+ * surfaces shown to the same household.
+ *
+ * Stub-honest: when SLCSP_API_URL is not configured, both the SLCSP lookup and
+ * the plan search return stub data with stubMode=true.
+ */
+export async function searchAcaMarketplacePlans(
+  params: AcaPlansSearchParams,
+): Promise<AcaPlansSearchResult> {
+  const coverageYear = params.coverageYear ?? new Date().getFullYear();
+
+  // Derive APTC using the real SLCSP benchmark for this household's state/ZIP.
+  // This ensures after-credit prices match what the APTC estimate panel shows.
+  const slscpResult = await lookupSlscpBenchmark({
+    jurisdictionCode: params.jurisdictionCode,
+    zipCode: params.zipCode,
+    coverageYear,
+  });
+
+  const slscpMonthly = slscpResult.slscpMonthlyPremiumCents;
+  const aptcResult =
+    slscpMonthly !== null
+      ? calculateAptc(
+          {
+            annualHouseholdIncomeCents: params.annualHouseholdIncomeCents,
+            householdSize: params.householdSize,
+            jurisdictionCode: params.jurisdictionCode,
+            slscpMonthlyPremiumCents: slscpMonthly,
+            coverageYear,
+          },
+          slscpResult.stubMode,
+        )
+      : null;
+
+  const monthlyAptcCents = aptcResult?.aptcAvailable
+    ? aptcResult.estimatedMonthlyAptcCents
+    : 0;
+
+  if (slscpResult.stubMode) {
+    logger.warn(
+      `${LOG_TAG} SLCSP_API_URL not configured — returning stub plan list`,
+      {
+        jurisdictionCode: params.jurisdictionCode,
+      },
+    );
+    return buildStubResult(params, monthlyAptcCents);
+  }
+
+  const { SLCSP_API_URL, ACA_EXCHANGE_API_KEY } = getEnv();
+  const apiKey = ACA_EXCHANGE_API_KEY ?? '';
+  return fetchPlansFromApi(
+    SLCSP_API_URL!,
+    apiKey,
+    { ...params, coverageYear },
+    monthlyAptcCents,
+  );
+}

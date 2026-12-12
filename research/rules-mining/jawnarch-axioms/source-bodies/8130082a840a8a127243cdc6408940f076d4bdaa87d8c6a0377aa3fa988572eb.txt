@@ -1,0 +1,43 @@
+/**
+ * Public Screener Stats — no authentication required.
+ * Returns the total count of completed screener sessions as a social-proof signal
+ * for the national portal home page. No PII — aggregate count only.
+ *
+ * GET /api/screener/stats
+ * Response: { totalChecks: number, generatedAt: string }
+ */
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { db } from '../db';
+import { screenerSessions } from '../../cases/determinations/schema/eligibility.schema';
+import { sql } from 'drizzle-orm';
+
+const router = Router();
+
+interface ScreenerStatsPayload {
+  totalChecks: number;
+  generatedAt: string;
+}
+
+/** @apiDoc {"title":"List ","auth":"none","description":"Returns a list of publicscreener records in the Public domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    const result = await db
+      .select({ count: sql<number>`cast(count(*) as integer)` })
+      .from(screenerSessions);
+
+    const totalChecks = result[0]?.count ?? 0;
+
+    const payload: ScreenerStatsPayload = {
+      totalChecks,
+      generatedAt: new Date().toISOString(),
+    };
+
+    res.set('Cache-Control', 'no-store');
+    res.json(payload);
+  }),
+);
+
+export default router;

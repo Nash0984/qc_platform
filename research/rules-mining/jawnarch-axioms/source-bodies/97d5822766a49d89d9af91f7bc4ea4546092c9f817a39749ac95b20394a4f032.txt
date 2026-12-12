@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Request } from 'express';
+import { AuditLogService, type AuditLogOptions } from './auditLog.service';
+
+test('error audits preserve the authenticated request tenant and await persistence', async () => {
+  const service = new AuditLogService();
+  let received: AuditLogOptions | undefined;
+  service.log = async (options: AuditLogOptions) => {
+    received = options;
+  };
+
+  const req = {
+    user: { id: 'user-1', tenantId: 'tenant-real' },
+  } as Request;
+
+  await service.logError({
+    message: 'Access denied',
+    statusCode: 403,
+    method: 'GET',
+    path: '/api/cases/1',
+    userId: 'user-1',
+    req,
+    tenantId: 'tenant-real',
+  });
+
+  assert.equal(received?.tenantId, 'tenant-real');
+  assert.equal(received?.req, req);
+  assert.equal(received?.waitForPersistence, true);
+  assert.equal(received?.throwOnPersistenceFailure, true);
+  assert.equal(received?.success, false);
+});

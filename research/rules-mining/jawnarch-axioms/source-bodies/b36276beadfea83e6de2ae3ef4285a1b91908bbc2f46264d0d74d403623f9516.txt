@@ -1,0 +1,159 @@
+/**
+ * Audit script: Embedding model consistency check
+ *
+ * Queries the three vector tables (formal_rules, rule_fragments, document_chunks)
+ * for mixed embedding_model values.  A DB with rows from different model spaces
+ * in the same column produces silently wrong cosine-distance rankings.
+ *
+ * Usage — audit only (read-only):
+ *   npx tsx api/db/seeds/auditEmbeddingModels.ts
+ *
+ * Usage — nullify minority-model rows so they are re-embedded on next seed run:
+ *   NULLIFY=1 npx tsx api/db/seeds/auditEmbeddingModels.ts
+ *
+ * Output:
+ *   - Per-table model distribution (model name → count)
+ *   - CLEAN or MIXED status per table
+ *   - If NULLIFY=1: rows with non-dominant model are set embedding=NULL,
+ *     embedding_model=NULL, embedded_at=NULL and will be picked up by the
+ *     next governed policy embedding backfill.
+ *
+ * Exit codes:
+ *   0  — all tables are CLEAN (single model or no embedded rows)
+ *   1  — at least one table is MIXED (and NULLIFY was not requested)
+ *   0  — all mixed rows were successfully nullified (when NULLIFY=1)
+ */
+import pg from 'pg';
+import {
+  buildConnectionString,
+  buildSslOption,
+  isDeployedRuntime,
+  resolveSslMode,
+} from '../../dbConnectionHelpers';
+
+const { Pool } = pg;
+
+const DB_URL = process.env.DATABASE_URL;
+if (!DB_URL) {
+  console.error('DATABASE_URL must be set');
+  process.exit(1);
+}
+const NULLIFY = process.env.NULLIFY === '1';
+const sslMode = resolveSslMode(process.env.DB_SSL_MODE, DB_URL, {
+  isDeployed: isDeployedRuntime(),
+});
+
+const localPool = new Pool({
+  connectionString: buildConnectionString(DB_URL, sslMode),
+  max: 2,
+  ssl: buildSslOption(sslMode),
+});
+
+interface ModelCount {
+  embedding_model: string | null;
+  n: string;
+}
+
+async function auditTable(table: string): Promise<boolean> {
+  const res = await localPool.query<ModelCount>(
+    `SELECT embedding_model, COUNT(*) AS n
+     FROM ${table}
+     GROUP BY embedding_model
+     ORDER BY n DESC`,
+  );
+
+  const rows = res.rows;
+  const totalRows = rows.reduce((sum, r) => sum + parseInt(r.n, 10), 0);
+  const embeddedRows = rows.filter((r) => r.embedding_model !== null);
+
+  console.log(`\n=== ${table} (${totalRows} total rows) ===`);
+
+  if (embeddedRows.length === 0) {
+    console.log('  No embedded rows — nothing to check.');
+    return true;
+  }
+
+  for (const r of rows) {
+    const pct = ((parseInt(r.n, 10) / totalRows) * 100).toFixed(1);
+    const label = r.embedding_model ?? '(NULL — not yet embedded)';
+    console.log(`  ${label}: ${r.n} rows (${pct}%)`);
+  }
+
+  if (embeddedRows.length === 1) {
+    console.log(
+      `  STATUS: CLEAN ✓ — all embedded rows use model "${embeddedRows[0].embedding_model}"`,
+    );
+    return true;
+  }
+
+  console.log('  STATUS: MIXED ✗ — multiple embedding models detected!');
+  console.log(
+    '  Cosine-distance rankings across these rows will be silently incorrect.',
+  );
+
+  if (!NULLIFY) {
+    console.log(
+      `  To fix: set NULLIFY=1 and re-run this script, then re-seed with a single model.`,
+    );
+    return false;
+  }
+
+  // Nullify minority-model rows (all except the dominant model)
+  const dominantModel = embeddedRows[0].embedding_model!;
+  console.log(
+    `  NULLIFY=1 — nullifying all rows where embedding_model != '${dominantModel}'`,
+  );
+
+  const nullifyRes = await localPool.query(
+    `UPDATE ${table}
+     SET embedding = NULL,
+         embedding_model = NULL,
+         embedded_at = NULL
+     WHERE embedding_model IS NOT NULL
+       AND embedding_model != $1`,
+    [dominantModel],
+  );
+  console.log(
+    `  Nullified ${nullifyRes.rowCount} rows — they will be re-embedded on next seed run.`,
+  );
+  return true;
+}
+
+async function main(): Promise<void> {
+  const tables = ['formal_rules', 'rule_fragments', 'document_chunks'];
+
+  console.log('JAWN — Embedding Model Consistency Audit');
+  console.log(
+    `Mode: ${NULLIFY ? 'NULLIFY minority rows' : 'read-only inspection'}`,
+  );
+  console.log(`Database: ${DB_URL!.replace(/:[^@]+@/, ':***@')}`);
+
+  let allClean = true;
+  try {
+    for (const table of tables) {
+      const clean = await auditTable(table);
+      if (!clean) allClean = false;
+    }
+
+    console.log('\n─────────────────────────────────────────────');
+    if (allClean) {
+      console.log('RESULT: All tables are consistent. No action needed.');
+    } else {
+      console.log(
+        'RESULT: Mixed models detected. Re-run with NULLIFY=1 to fix, then re-seed.',
+      );
+      console.log(
+        '  After nullifying, re-seed all three tables with:\n' +
+          '    pnpm db:policy-embeddings:backfill -- --table=formal_rules\n' +
+          '    pnpm db:policy-embeddings:backfill -- --table=rule_fragments\n' +
+          '    pnpm db:policy-embeddings:backfill -- --table=document_chunks',
+      );
+    }
+  } finally {
+    try {
+      await localPool.end();
+    } finally {
+      process.exit(allClean ? 0 : 1);
+    }
+  }
+}

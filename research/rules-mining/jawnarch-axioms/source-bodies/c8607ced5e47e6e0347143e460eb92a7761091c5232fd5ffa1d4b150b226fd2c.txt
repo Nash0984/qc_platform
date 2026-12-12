@@ -1,0 +1,1533 @@
+/**
+ * Churn Model Retraining Service
+ *
+ * Reads labeled outcomes from prediction_history, fits updated logistic
+ * regression coefficients via mini-batch gradient descent, and stages the
+ * results in churn_retraining_history pending supervisor approval (ML-007).
+ *
+ * Key properties:
+ *  - Minimum sample guard (default ≥100 per model type, configurable via
+ *    admin_config_settings category='ml' key='churn_min_labeled_outcomes')
+ *  - Coefficient warm-start from current hardcoded priors (faster convergence)
+ *  - L2 regularisation (λ=0.01) to prevent sparse-data overfitting
+ *  - NEW (ML-007): fitted weights are staged with approval_status='pending'
+ *    and NOT applied until a supervisor explicitly approves the run via
+ *    approveRetrainingRun(). Only after approval are ml_models updated and
+ *    the in-process weight store reset.
+ *  - Full transparency: every run is logged + returns a RetrainingResult struct
+ *
+ * Feature transforms reproduce the exact transforms applied in churnPrediction
+ * so the trained coefficients are semantically aligned with the prediction path.
+ */
+
+import { db } from '../../api/db';
+import { sql, eq, and, desc } from 'drizzle-orm';
+import {
+  mlModels,
+  churnRetrainingHistory,
+  modelPerformanceMetrics,
+} from './schema/mlPlatform.schema';
+import { adminConfigSettings } from '../../users/auth/schema/platform.schema';
+import { createLogger } from '../../api/shared/logger.service';
+import {
+  DISENROLLMENT_COEFFS_DEFAULT,
+  RECIDIVISM_COEFFS_DEFAULT,
+  resetWeightStore,
+} from './churnPrediction.service';
+import { alertService } from '../../communications/notifications/alert.service';
+
+const logger = createLogger('churnRetraining');
+
+const SERVICE_TAG = '[ChurnRetraining]';
+
+/** Minimum labeled outcomes required before fitting (platform default). */
+export const DEFAULT_MIN_LABELED_OUTCOMES = 100;
+
+/** Minimum AUC-ROC a fitted model must achieve — runs below this floor are auto-rejected. */
+export const DEFAULT_MIN_AUC_ROC = 0.55;
+
+/**
+ * Number of consecutive auto-rejected runs that must appear in history before
+ * an escalation alert is raised. Configurable via admin_config_settings
+ * (category='ml', key='churn_consecutive_rejection_threshold').
+ */
+export const DEFAULT_CONSECUTIVE_REJECTION_THRESHOLD = 3;
+
+/**
+ * Minimum F1 score a fitted model must achieve — runs below this floor are auto-rejected.
+ * Defaults to 0.0 (disabled) so that admins opt-in by raising it via admin_config_settings.
+ */
+export const DEFAULT_MIN_F1 = 0.0;
+
+/** Gradient-descent hyper-parameters. */
+const LEARNING_RATE = 0.1;
+const EPOCHS = 800;
+const L2_LAMBDA = 0.01;
+
+// ── Types ──────────────────────────────────────────────────────────────────
+
+interface ModelRetrainingResult {
+  modelName: string;
+  labeledCount: number;
+  fitted: boolean;
+  skippedReason?: string;
+  coefficients?: Record<string, number>;
+  trainAccuracy?: number;
+  logLoss?: number;
+  iterations: number;
+  trainSize?: number;
+  holdoutSize?: number;
+  holdoutAccuracy?: number;
+  aucRoc?: number;
+  precision?: number;
+  recall?: number;
+  f1Score?: number;
+  /** True when the fit succeeded but one or more quality thresholds were not met. */
+  autoRejected?: boolean;
+  /** Human-readable description of which thresholds were violated. */
+  autoRejectionReason?: string;
+}
+
+export type ApprovalStatus =
+  'pending' | 'approved' | 'rejected' | 'auto_rejected';
+
+interface RetrainingResult {
+  triggeredAt: string;
+  triggeredBy: 'scheduler' | 'manual';
+  minLabeledOutcomes: number;
+  disenrollment: ModelRetrainingResult;
+  recidivism: ModelRetrainingResult;
+  /** True only after a supervisor approves. False immediately after fitting. */
+  weightStoreReset: boolean;
+  /**
+   * True when at least one model was fitted and coefficients are staged
+   * pending supervisor approval (ML-007).
+   */
+  requiresSupervisorApproval: boolean;
+  /** DB id of the churn_retraining_history row for this run (available after persist). */
+  historyId?: number;
+}
+
+interface RetrainingHistoryEntry {
+  id: number;
+  triggeredAt: string;
+  triggeredBy: string;
+  minLabeledOutcomes: number;
+  disenrollmentFitted: boolean;
+  disenrollmentAccuracy: number | null;
+  disenrollmentLogLoss: number | null;
+  disenrollmentLabeledCount: number;
+  disenrollmentSkippedReason: string | null;
+  recidivismFitted: boolean;
+  recidivismAccuracy: number | null;
+  recidivismLogLoss: number | null;
+  recidivismLabeledCount: number;
+  recidivismSkippedReason: string | null;
+  weightStoreReset: boolean;
+  approvalStatus: ApprovalStatus | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectedBy: string | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  stagedDisenrollmentCoefficients: Record<string, number> | null;
+  stagedRecidivismCoefficients: Record<string, number> | null;
+}
+
+// ── Numerics ───────────────────────────────────────────────────────────────
+
+function sigmoid(z: number): number {
+  return 1 / (1 + Math.exp(-Math.max(-500, Math.min(500, z))));
+}
+
+/**
+ * Mini-batch gradient descent logistic regression with L2 regularisation.
+ * X rows must include a leading 1.0 for the intercept term.
+ * Returns weight vector aligned with X columns.
+ *
+ * Throws if initWeights.length !== X[0].length — a mismatch means the feature
+ * extraction and coefficient arrays are out of sync, which would produce NaN
+ * gradients and invalid trained weights.
+ */
+function gradientDescent(
+  X: number[][],
+  y: number[],
+  initWeights: number[],
+  learningRate = LEARNING_RATE,
+  epochs = EPOCHS,
+  l2Lambda = L2_LAMBDA,
+): { weights: number[]; finalLogLoss: number } {
+  const n = X.length;
+  const nFeatures = X[0].length;
+
+  if (initWeights.length !== nFeatures) {
+    throw new Error(
+      `[gradientDescent] Dimension mismatch: initWeights has ${initWeights.length} entries but feature vectors have ${nFeatures} columns. Feature extraction and coefficient arrays must be aligned.`,
+    );
+  }
+
+  const weights = [...initWeights];
+
+  let finalLogLoss = 0;
+
+  for (let epoch = 0; epoch < epochs; epoch++) {
+    const gradients = new Array<number>(nFeatures).fill(0);
+    let epochLoss = 0;
+
+    for (let i = 0; i < n; i++) {
+      const z = weights.reduce((s, w, j) => s + w * X[i][j], 0);
+      const pred = sigmoid(z);
+      const error = pred - y[i];
+      for (let j = 0; j < nFeatures; j++) {
+        gradients[j] += error * X[i][j];
+      }
+      const yClamped = Math.max(1e-15, Math.min(1 - 1e-15, pred));
+      epochLoss -=
+        y[i] * Math.log(yClamped) + (1 - y[i]) * Math.log(1 - yClamped);
+    }
+
+    for (let j = 0; j < nFeatures; j++) {
+      const l2 = j === 0 ? 0 : l2Lambda * weights[j]; // no regularisation on intercept
+      weights[j] -= (learningRate / n) * (gradients[j] + l2 * n);
+    }
+
+    finalLogLoss = epochLoss / n;
+  }
+
+  return { weights, finalLogLoss };
+}
+
+function computeAccuracy(
+  X: number[][],
+  y: number[],
+  weights: number[],
+): number {
+  let correct = 0;
+  for (let i = 0; i < X.length; i++) {
+    const z = weights.reduce((s, w, j) => s + w * X[i][j], 0);
+    const pred = sigmoid(z) >= 0.5 ? 1 : 0;
+    if (pred === y[i]) correct++;
+  }
+  return correct / X.length;
+}
+
+/**
+ * Computes AUC-ROC using the trapezoidal rule.
+ * scores and labels must be the same length.
+ * Returns 0.5 when there are no positive or no negative examples (degenerate).
+ *
+ * Exported for unit testing — not part of the public service API.
+ */
+export function computeAucRoc(scores: number[], labels: number[]): number {
+  const totalPos = labels.reduce((s, l) => s + l, 0);
+  const totalNeg = labels.length - totalPos;
+  if (totalPos === 0 || totalNeg === 0) return 0.5;
+
+  const pairs = scores.map((s, i) => [s, labels[i]] as [number, number]);
+  pairs.sort((a, b) => b[0] - a[0]);
+
+  let auc = 0;
+  let tp = 0;
+  let fp = 0;
+  let prevTpr = 0;
+  let prevFpr = 0;
+
+  for (const [, label] of pairs) {
+    if (label === 1) tp++;
+    else fp++;
+    const tpr = tp / totalPos;
+    const fpr = fp / totalNeg;
+    auc += ((fpr - prevFpr) * (tpr + prevTpr)) / 2;
+    prevTpr = tpr;
+    prevFpr = fpr;
+  }
+
+  return auc;
+}
+
+/**
+ * Computes Precision, Recall, and F1 at threshold 0.5 on a feature matrix.
+ *
+ * Exported for unit testing — not part of the public service API.
+ */
+export function computePrecisionRecallF1(
+  X: number[][],
+  y: number[],
+  weights: number[],
+): { precision: number; recall: number; f1: number; holdoutAccuracy: number } {
+  let tp = 0;
+  let fp = 0;
+  let fn = 0;
+  let correct = 0;
+
+  for (let i = 0; i < X.length; i++) {
+    const z = weights.reduce((s, w, j) => s + w * X[i][j], 0);
+    const pred = sigmoid(z) >= 0.5 ? 1 : 0;
+    if (pred === 1 && y[i] === 1) tp++;
+    else if (pred === 1 && y[i] === 0) fp++;
+    else if (pred === 0 && y[i] === 1) fn++;
+    if (pred === y[i]) correct++;
+  }
+
+  const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
+  const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
+  const f1 =
+    precision + recall > 0
+      ? (2 * precision * recall) / (precision + recall)
+      : 0;
+  const holdoutAccuracy = X.length > 0 ? correct / X.length : 0;
+
+  return { precision, recall, f1, holdoutAccuracy };
+}
+
+// ── Feature extraction ─────────────────────────────────────────────────────
+
+type RawDisenrollmentFeatures = {
+  daysUntilCertExpiry?: number;
+  incomeVolatility?: number;
+  missedAppointments?: number;
+  benefitVariancePct?: number;
+  householdInstability?: number;
+  priorDenials?: number;
+  timesRenewed?: number;
+  // Burden features logged by predictDisenrollment() into prediction_history.features.
+  // Default to 0 for samples recorded before the burden-bridge integration.
+  burdenScore?: number;
+  documentsRequired?: number;
+  contactsMade?: number;
+  eligibilityUncertaintyScore?: number;
+  documentInsufficiencyRate?: number;
+};
+
+type RawRecidivismFeatures = {
+  daysSinceDenial?: number;
+  incomeBelowLimit?: number;
+  priorApprovals?: number;
+  hasChildren?: boolean | number;
+  householdSize?: number;
+  priorDenials?: number;
+};
+
+/** Applies the exact same transforms used in predictDisenrollment().
+ *  Column order matches DISENROLLMENT_COEFFS key order (intercept first).
+ *  14 features: intercept, daysUntilCertExpiry_norm, incomeVolatility,
+ *  priorRenewalCount_inv, missedAppointments, benefitVariancePct,
+ *  householdInstability, priorDenialsCount, riskScore_norm,
+ *  burdenScore, documentsRequired, contactsMade,
+ *  eligibilityUncertaintyScore, documentInsufficiencyRate */
+function extractDisenrollmentVector(raw: RawDisenrollmentFeatures): number[] {
+  const daysUntilCertExpiry = Number(raw.daysUntilCertExpiry ?? 365);
+  const incomeVolatility = Number(raw.incomeVolatility ?? 0);
+  const missedAppointments = Number(raw.missedAppointments ?? 0);
+  const benefitVariancePct = Number(raw.benefitVariancePct ?? 0);
+  const householdInstability = Number(raw.householdInstability ?? 0);
+  const priorDenials = Number(raw.priorDenials ?? 0);
+  const timesRenewed = Number(raw.timesRenewed ?? 0);
+
+  const certExpiryNorm = 1 - Math.min(1, daysUntilCertExpiry / 365);
+  const missedApptNorm = Math.min(1, missedAppointments / 5);
+  const riskScore_norm = Math.min(
+    1,
+    0.4 * certExpiryNorm +
+      0.3 * Math.min(1, incomeVolatility) +
+      0.3 * missedApptNorm,
+  );
+
+  // Burden features — default to 0 for samples recorded before the bridge integration.
+  const burdenScore = Math.min(1, Number(raw.burdenScore ?? 0));
+  const documentsRequired = Math.min(1, Number(raw.documentsRequired ?? 0));
+  const contactsMade = Math.min(1, Number(raw.contactsMade ?? 0));
+  const eligibilityUncertaintyScore = Math.min(
+    1,
+    Number(raw.eligibilityUncertaintyScore ?? 0),
+  );
+  const documentInsufficiencyRate = Math.min(
+    1,
+    Math.max(0, Number(raw.documentInsufficiencyRate ?? 0)),
+  );
+
+  return [
+    1.0, // intercept
+    certExpiryNorm, // daysUntilCertExpiry_norm
+    Math.min(1, incomeVolatility), // incomeVolatility
+    1 / (1 + timesRenewed), // priorRenewalCount_inv
+    missedApptNorm, // missedAppointments (capped at 5)
+    Math.min(1, benefitVariancePct), // benefitVariancePct
+    householdInstability, // householdInstability
+    Math.min(1, priorDenials / 3), // priorDenialsCount
+    riskScore_norm, // 0.4*certExpiryNorm + 0.3*incomeVolatility + 0.3*missedApptNorm
+    burdenScore, // burdenScore (total_burden_score / 10, capped)
+    documentsRequired, // documentsRequired (docs_required / 20, capped)
+    contactsMade, // contactsMade (contacts_made / 10, capped)
+    eligibilityUncertaintyScore, // eligibilityUncertaintyScore
+    documentInsufficiencyRate, // documentInsufficiencyRate ((req-sub)/req, capped)
+  ];
+}
+
+/** Applies the exact same transforms used in predictRecidivism(). */
+function extractRecidivismVector(raw: RawRecidivismFeatures): number[] {
+  const daysSinceDenial = Number(raw.daysSinceDenial ?? 90);
+  const incomeBelowLimit = Number(raw.incomeBelowLimit ?? 0);
+  const priorApprovals = Number(raw.priorApprovals ?? 0);
+  const hasChildren = raw.hasChildren ? 1 : 0;
+  const householdSize = Number(raw.householdSize ?? 1);
+  const priorDenials = Number(raw.priorDenials ?? 0);
+
+  return [
+    1.0, // intercept
+    Math.min(1, incomeBelowLimit), // incomeBelowLimit_norm
+    Math.min(1, priorApprovals / 3), // priorApprovalHistory
+    daysSinceDenial < 30 ? 1 : daysSinceDenial < 90 ? 0.5 : 0, // recentDenial
+    1 / (1 + daysSinceDenial / 90), // timeSinceLastEnrollment_inv
+    Math.min(1, (householdSize - 1) / 5), // householdSize_norm
+    hasChildren, // hasChildren
+    Math.min(1, priorDenials / 5), // priorDenialsCount_inv
+  ];
+}
+
+// ── Config helpers ─────────────────────────────────────────────────────────
+
+/** Reads the configurable minimum-sample threshold from admin_config_settings.
+ *  Falls back to DEFAULT_MIN_LABELED_OUTCOMES when not set. */
+export async function getMinLabeledOutcomes(): Promise<number> {
+  try {
+    const rows = await db
+      .select({ settingValue: adminConfigSettings.settingValue })
+      .from(adminConfigSettings)
+      .where(
+        and(
+          eq(adminConfigSettings.category, 'ml'),
+          eq(adminConfigSettings.settingKey, 'churn_min_labeled_outcomes'),
+          eq(adminConfigSettings.isActive, true),
+        ),
+      )
+      .limit(1);
+
+    if (rows.length > 0 && rows[0].settingValue !== null) {
+      const val = Number(rows[0].settingValue);
+      // Enforce hard floor: never allow the threshold to drop below the
+      // platform minimum of DEFAULT_MIN_LABELED_OUTCOMES (100). A DB value
+      // below this floor is silently clamped — this prevents sparse-data fits
+      // that would produce statistically unreliable coefficients.
+      if (Number.isFinite(val) && val > 0)
+        return Math.max(DEFAULT_MIN_LABELED_OUTCOMES, val);
+    }
+  } catch (err) {
+    logger.warn(
+      `${SERVICE_TAG} Could not read min_labeled_outcomes from DB — using default`,
+      {
+        error: String(err),
+      },
+    );
+  }
+  return DEFAULT_MIN_LABELED_OUTCOMES;
+}
+
+/** Reads the configurable minimum AUC-ROC threshold from admin_config_settings.
+ *  Falls back to DEFAULT_MIN_AUC_ROC when not set. */
+export async function getMinAucRoc(): Promise<number> {
+  try {
+    const rows = await db
+      .select({ settingValue: adminConfigSettings.settingValue })
+      .from(adminConfigSettings)
+      .where(
+        and(
+          eq(adminConfigSettings.category, 'ml'),
+          eq(adminConfigSettings.settingKey, 'churn_min_auc_roc'),
+          eq(adminConfigSettings.isActive, true),
+        ),
+      )
+      .limit(1);
+
+    if (rows.length > 0 && rows[0].settingValue !== null) {
+      const val = Number(rows[0].settingValue);
+      if (Number.isFinite(val) && val >= 0 && val <= 1) return val;
+    }
+  } catch (err) {
+    logger.warn(
+      `${SERVICE_TAG} Could not read churn_min_auc_roc from DB — using default`,
+      {
+        error: String(err),
+      },
+    );
+  }
+  return DEFAULT_MIN_AUC_ROC;
+}
+
+/** Reads the configurable minimum F1 threshold from admin_config_settings.
+ *  Falls back to DEFAULT_MIN_F1 when not set. */
+export async function getMinF1(): Promise<number> {
+  try {
+    const rows = await db
+      .select({ settingValue: adminConfigSettings.settingValue })
+      .from(adminConfigSettings)
+      .where(
+        and(
+          eq(adminConfigSettings.category, 'ml'),
+          eq(adminConfigSettings.settingKey, 'churn_min_f1'),
+          eq(adminConfigSettings.isActive, true),
+        ),
+      )
+      .limit(1);
+
+    if (rows.length > 0 && rows[0].settingValue !== null) {
+      const val = Number(rows[0].settingValue);
+      if (Number.isFinite(val) && val >= 0 && val <= 1) return val;
+    }
+  } catch (err) {
+    logger.warn(
+      `${SERVICE_TAG} Could not read churn_min_f1 from DB — using default`,
+      {
+        error: String(err),
+      },
+    );
+  }
+  return DEFAULT_MIN_F1;
+}
+
+/** Upserts the minimum AUC-ROC threshold into admin_config_settings. */
+export async function setMinAucRoc(
+  value: number,
+  modifiedBy: string,
+): Promise<void> {
+  const existing = await db
+    .select({ id: adminConfigSettings.id })
+    .from(adminConfigSettings)
+    .where(
+      and(
+        eq(adminConfigSettings.category, 'ml'),
+        eq(adminConfigSettings.settingKey, 'churn_min_auc_roc'),
+      ),
+    )
+    .limit(1);
+
+  if (existing.length > 0) {
+    await db
+      .update(adminConfigSettings)
+      .set({
+        settingValue: JSON.parse(String(value)) as Record<string, unknown>,
+        lastModifiedBy: modifiedBy,
+        updatedAt: new Date(),
+      })
+      .where(eq(adminConfigSettings.id, existing[0].id));
+  } else {
+    await db.insert(adminConfigSettings).values({
+      category: 'ml',
+      settingKey: 'churn_min_auc_roc',
+      settingValue: JSON.parse(String(value)) as Record<string, unknown>,
+      settingType: 'number',
+      displayName: 'Churn Model Minimum AUC-ROC',
+      description:
+        'Minimum AUC-ROC a fitted churn model must achieve on the holdout set before it is staged for supervisor approval. Models falling below this floor are automatically rejected. Range: 0.0–1.0.',
+      isRequired: false,
+      isActive: true,
+      lastModifiedBy: modifiedBy,
+    });
+  }
+}
+
+/** Upserts the minimum F1 threshold into admin_config_settings. */
+export async function setMinF1(
+  value: number,
+  modifiedBy: string,
+): Promise<void> {
+  const existing = await db
+    .select({ id: adminConfigSettings.id })
+    .from(adminConfigSettings)
+    .where(
+      and(
+        eq(adminConfigSettings.category, 'ml'),
+        eq(adminConfigSettings.settingKey, 'churn_min_f1'),
+      ),
+    )
+    .limit(1);
+
+  if (existing.length > 0) {
+    await db
+      .update(adminConfigSettings)
+      .set({
+        settingValue: JSON.parse(String(value)) as Record<string, unknown>,
+        lastModifiedBy: modifiedBy,
+        updatedAt: new Date(),
+      })
+      .where(eq(adminConfigSettings.id, existing[0].id));
+  } else {
+    await db.insert(adminConfigSettings).values({
+      category: 'ml',
+      settingKey: 'churn_min_f1',
+      settingValue: JSON.parse(String(value)) as Record<string, unknown>,
+      settingType: 'number',
+      displayName: 'Churn Model Minimum F1 Score',
+      description:
+        'Minimum F1 score a fitted churn model must achieve on the holdout set before it is staged for supervisor approval. Defaults to 0.0 (disabled). Raise this to require balanced precision/recall. Range: 0.0–1.0.',
+      isRequired: false,
+      isActive: true,
+      lastModifiedBy: modifiedBy,
+    });
+  }
+}
+/** Reads the configurable consecutive-rejection escalation threshold from admin_config_settings.
+ *  Falls back to DEFAULT_CONSECUTIVE_REJECTION_THRESHOLD when not set. */
+export async function getConsecutiveRejectionThreshold(): Promise<number> {
+  try {
+    const rows = await db
+      .select({ settingValue: adminConfigSettings.settingValue })
+      .from(adminConfigSettings)
+      .where(
+        and(
+          eq(adminConfigSettings.category, 'ml'),
+          eq(
+            adminConfigSettings.settingKey,
+            'churn_consecutive_rejection_threshold',
+          ),
+          eq(adminConfigSettings.isActive, true),
+        ),
+      )
+      .limit(1);
+
+    if (rows.length > 0 && rows[0].settingValue !== null) {
+      const val = Number(rows[0].settingValue);
+      if (Number.isFinite(val) && val >= 1) return Math.floor(val);
+    }
+  } catch (err) {
+    logger.warn(
+      `${SERVICE_TAG} Could not read churn_consecutive_rejection_threshold from DB — using default`,
+      { error: String(err) },
+    );
+  }
+  return DEFAULT_CONSECUTIVE_REJECTION_THRESHOLD;
+}
+
+/**
+ * Queries the N most recent rows in churn_retraining_history and returns
+ * whether ALL of them have approval_status = 'auto_rejected'.
+ *
+ * Exported for unit testing — not part of the public service API.
+ */
+export async function detectConsecutiveAutoRejections(
+  threshold: number,
+): Promise<{
+  triggered: boolean;
+  consecutiveCount: number;
+}> {
+  const recentRows = await db
+    .select({ approvalStatus: churnRetrainingHistory.approvalStatus })
+    .from(churnRetrainingHistory)
+    .orderBy(desc(churnRetrainingHistory.triggeredAt))
+    .limit(threshold);
+
+  const consecutiveCount = recentRows.filter(
+    (r) => r.approvalStatus === 'auto_rejected',
+  ).length;
+  const triggered =
+    recentRows.length >= threshold && consecutiveCount === recentRows.length;
+
+  return { triggered, consecutiveCount };
+}
+
+/** Upserts the minimum-sample threshold into admin_config_settings. */
+export async function setMinLabeledOutcomes(
+  value: number,
+  modifiedBy: string,
+): Promise<void> {
+  const existing = await db
+    .select({ id: adminConfigSettings.id })
+    .from(adminConfigSettings)
+    .where(
+      and(
+        eq(adminConfigSettings.category, 'ml'),
+        eq(adminConfigSettings.settingKey, 'churn_min_labeled_outcomes'),
+      ),
+    )
+    .limit(1);
+
+  if (existing.length > 0) {
+    await db
+      .update(adminConfigSettings)
+      .set({
+        // settingValue is jsonb; a bare number is valid JSON — cast via JSON.parse is clean
+        settingValue: JSON.parse(String(value)) as Record<string, unknown>,
+        lastModifiedBy: modifiedBy,
+        updatedAt: new Date(),
+      })
+      .where(eq(adminConfigSettings.id, existing[0].id));
+  } else {
+    await db.insert(adminConfigSettings).values({
+      category: 'ml',
+      settingKey: 'churn_min_labeled_outcomes',
+      // settingValue is jsonb; a bare number is valid JSON — cast via JSON.parse is clean
+      settingValue: JSON.parse(String(value)) as Record<string, unknown>,
+      settingType: 'number',
+      displayName: 'Churn Model Minimum Labeled Outcomes',
+      description:
+        'Minimum number of labeled outcome rows required in prediction_history before the churn retraining job will fit new coefficients. Raising this increases statistical quality; lowering it allows earlier retraining on smaller datasets.',
+      isRequired: false,
+      isActive: true,
+      lastModifiedBy: modifiedBy,
+    });
+  }
+}
+
+// ── Core retraining logic ──────────────────────────────────────────────────
+
+/**
+ * Fits a logistic regression model on the labeled outcomes for the given
+ * prediction type. Returns the fitted coefficients WITHOUT writing to ml_models.
+ * The caller (retrainChurnModels) stages them as 'pending' or 'auto_rejected'
+ * depending on whether quality thresholds are met.
+ */
+async function fitModel(
+  predictionType: 'disenrollment_risk' | 'recidivism_risk',
+  modelName: 'churn_disenrollment_v1' | 'churn_recidivism_v1',
+  minLabeledOutcomes: number,
+  minAucRoc: number,
+  minF1: number,
+): Promise<ModelRetrainingResult> {
+  const countResult = await db.execute(sql`
+    SELECT COUNT(*)::int AS cnt
+    FROM prediction_history
+    WHERE prediction_type = ${predictionType}
+      AND actual_outcome IS NOT NULL
+  `);
+  const labeledCount = Number(
+    (countResult.rows[0] as { cnt?: number | string } | undefined)?.cnt ?? 0,
+  );
+
+  if (labeledCount < minLabeledOutcomes) {
+    return {
+      modelName,
+      labeledCount,
+      fitted: false,
+      skippedReason: `Insufficient labeled outcomes: ${labeledCount} < ${minLabeledOutcomes} required`,
+      iterations: 0,
+    };
+  }
+
+  const rows = await db.execute(sql`
+    SELECT entity_id, features, actual_outcome
+    FROM prediction_history
+    WHERE prediction_type  = ${predictionType}
+      AND actual_outcome   IS NOT NULL
+      AND features         IS NOT NULL
+    ORDER BY created_at DESC
+    LIMIT 5000
+  `);
+
+  const samples = rows.rows as Array<{
+    entity_id: string;
+    features: Record<string, unknown>;
+    actual_outcome: Record<string, unknown>;
+  }>;
+
+  if (samples.length < minLabeledOutcomes) {
+    return {
+      modelName,
+      labeledCount,
+      fitted: false,
+      skippedReason: `Only ${samples.length} rows had non-null features; need ≥${minLabeledOutcomes}`,
+      iterations: 0,
+    };
+  }
+
+  // Historical disenrollment rows may lack missedAppointments in their stored
+  // features (written before the DB-sourced count was captured). Detect those
+  // rows and re-query the live DB in a single batch so the model trains on real
+  // data rather than the implicit zero default from extractDisenrollmentVector.
+  if (predictionType === 'disenrollment_risk') {
+    const staleIds = samples
+      .filter((s) => s.features.missedAppointments == null)
+      .map((s) => s.entity_id);
+
+    if (staleIds.length > 0) {
+      logger.info(
+        `${SERVICE_TAG} Re-querying missedAppointments for ${staleIds.length} historical rows lacking the field`,
+      );
+      try {
+        const countByCaseId = new Map<string, number>();
+
+        // Primary source: case_events rows with missed-appointment event types.
+        const eventsResult = await db.execute(sql`
+          SELECT case_id::text AS entity_id, COUNT(*)::int AS missed_count
+          FROM case_events
+          WHERE case_id::text = ANY(${staleIds})
+            AND event_type IN (
+              'appointment_missed',
+              'appointment_no_show',
+              'missed_appointment',
+              'no_show'
+            )
+          GROUP BY case_id
+        `);
+        for (const row of eventsResult.rows as Array<{
+          entity_id: string;
+          missed_count: number | string;
+        }>) {
+          countByCaseId.set(row.entity_id, Number(row.missed_count));
+        }
+
+        // Secondary source: appointments with no-show status linked via cases.client_identifier.
+        const apptResult = await db.execute(sql`
+          SELECT c.id::text AS entity_id, COUNT(*)::int AS missed_count
+          FROM appointments a
+          JOIN cases c ON c.client_identifier = a.client_id
+          WHERE c.id::text = ANY(${staleIds})
+            AND a.status IN ('no_show', 'missed', 'cancelled_no_show')
+            AND a.deleted_at IS NULL
+          GROUP BY c.id
+        `);
+        for (const row of apptResult.rows as Array<{
+          entity_id: string;
+          missed_count: number | string;
+        }>) {
+          const prev = countByCaseId.get(row.entity_id) ?? 0;
+          countByCaseId.set(row.entity_id, prev + Number(row.missed_count));
+        }
+
+        // Patch features on stale samples so extractDisenrollmentVector receives
+        // the real DB-sourced count instead of the zero ?? fallback.
+        for (const s of samples) {
+          if (s.features.missedAppointments == null) {
+            s.features = {
+              ...s.features,
+              missedAppointments: countByCaseId.get(s.entity_id) ?? 0,
+            };
+          }
+        }
+
+        logger.info(
+          `${SERVICE_TAG} missedAppointments backfilled for ${staleIds.length} stale samples (${countByCaseId.size} had non-zero counts)`,
+        );
+      } catch (err) {
+        logger.warn(
+          `${SERVICE_TAG} Failed to re-query missedAppointments for stale rows — those samples will use 0 as fallback`,
+          { error: String(err) },
+        );
+      }
+    }
+  }
+
+  const X: number[][] = [];
+  const y: number[] = [];
+
+  for (const s of samples) {
+    const label = s.actual_outcome?.occurred === true ? 1 : 0;
+    const vec =
+      predictionType === 'disenrollment_risk'
+        ? extractDisenrollmentVector(s.features as RawDisenrollmentFeatures)
+        : extractRecidivismVector(s.features as RawRecidivismFeatures);
+    X.push(vec);
+    y.push(label);
+  }
+
+  // 80/20 train/holdout split — deterministic: first 80% train, last 20% holdout.
+  const splitIdx = Math.floor(X.length * 0.8);
+  const Xtrain = X.slice(0, splitIdx);
+  const ytrain = y.slice(0, splitIdx);
+  const Xholdout = X.slice(splitIdx);
+  const yholdout = y.slice(splitIdx);
+
+  const initCoeffs =
+    predictionType === 'disenrollment_risk'
+      ? Object.values(DISENROLLMENT_COEFFS_DEFAULT)
+      : Object.values(RECIDIVISM_COEFFS_DEFAULT);
+
+  const { weights, finalLogLoss } = gradientDescent(Xtrain, ytrain, initCoeffs);
+  const trainAccuracy = computeAccuracy(Xtrain, ytrain, weights);
+
+  // Guard: reject the fit if any weight or metric is non-finite (NaN/Infinity).
+  const invalidWeights = weights.filter((w) => !Number.isFinite(w));
+  if (
+    invalidWeights.length > 0 ||
+    !Number.isFinite(trainAccuracy) ||
+    !Number.isFinite(finalLogLoss)
+  ) {
+    const msg = `${SERVICE_TAG} Trained weights for ${modelName} contain non-finite values — aborting staging to prevent corrupt parameters`;
+    logger.error(msg, {
+      invalidWeightCount: invalidWeights.length,
+      trainAccuracy,
+      finalLogLoss,
+    });
+    return {
+      modelName,
+      labeledCount,
+      fitted: false,
+      skippedReason: `Non-finite weights after gradient descent (${invalidWeights.length} invalid). Numeric instability detected — model not persisted.`,
+      iterations: EPOCHS,
+    };
+  }
+
+  // Compute hold-out metrics on the withheld 20%.
+  const holdoutScores = Xholdout.map((row) => {
+    const z = weights.reduce((s, w, j) => s + w * row[j], 0);
+    return sigmoid(z);
+  });
+  const aucRoc = computeAucRoc(holdoutScores, yholdout);
+  const { precision, recall, f1, holdoutAccuracy } = computePrecisionRecallF1(
+    Xholdout,
+    yholdout,
+    weights,
+  );
+
+  const coeffKeys =
+    predictionType === 'disenrollment_risk'
+      ? Object.keys(DISENROLLMENT_COEFFS_DEFAULT)
+      : Object.keys(RECIDIVISM_COEFFS_DEFAULT);
+
+  const fittedCoefficients: Record<string, number> = {};
+  coeffKeys.forEach((k, i) => {
+    fittedCoefficients[k] = weights[i];
+  });
+
+  // Quality-gate: auto-reject if metrics fall below configurable thresholds.
+  const violations: string[] = [];
+  if (aucRoc < minAucRoc) {
+    violations.push(`AUC-ROC=${aucRoc.toFixed(4)} < floor=${minAucRoc}`);
+  }
+  if (f1 < minF1) {
+    violations.push(`F1=${f1.toFixed(4)} < floor=${minF1}`);
+  }
+
+  if (violations.length > 0) {
+    const reason = violations.join('; ');
+    logger.warn(
+      `${SERVICE_TAG} Quality gate failed for ${modelName} — auto-rejecting: ${reason}`,
+    );
+    return {
+      modelName,
+      labeledCount,
+      fitted: true,
+      coefficients: fittedCoefficients,
+      trainAccuracy,
+      logLoss: finalLogLoss,
+      iterations: EPOCHS,
+      trainSize: Xtrain.length,
+      holdoutSize: Xholdout.length,
+      holdoutAccuracy,
+      aucRoc,
+      precision,
+      recall,
+      f1Score: f1,
+      autoRejected: true,
+      autoRejectionReason: reason,
+    };
+  }
+
+  logger.info(
+    `${SERVICE_TAG} Fitted ${modelName}: trainN=${Xtrain.length} holdoutN=${Xholdout.length}, ` +
+      `trainAccuracy=${(trainAccuracy * 100).toFixed(1)}%, holdoutAccuracy=${(holdoutAccuracy * 100).toFixed(1)}%, ` +
+      `AUC-ROC=${aucRoc.toFixed(4)}, precision=${precision.toFixed(4)}, recall=${recall.toFixed(4)}, ` +
+      `F1=${f1.toFixed(4)}, logLoss=${finalLogLoss.toFixed(4)} — STAGED pending supervisor approval`,
+  );
+
+  return {
+    modelName,
+    labeledCount,
+    fitted: true,
+    coefficients: fittedCoefficients,
+    trainAccuracy,
+    logLoss: finalLogLoss,
+    iterations: EPOCHS,
+    trainSize: Xtrain.length,
+    holdoutSize: Xholdout.length,
+    holdoutAccuracy,
+    aucRoc,
+    precision,
+    recall,
+    f1Score: f1,
+  };
+}
+
+/**
+ * Promotes staged coefficients to ml_models and resets the in-process weight
+ * store. Called by approveRetrainingRun() — not directly after fitting.
+ */
+async function promoteStagedCoefficients(
+  modelName: 'churn_disenrollment_v1' | 'churn_recidivism_v1',
+  predictionType: 'disenrollment_risk' | 'recidivism_risk',
+  coefficients: Record<string, number>,
+  trainAccuracy: number,
+): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO ml_models
+      (name, type, target, version, parameters, accuracy, last_trained_at,
+       is_active, created_at, updated_at)
+    VALUES
+      (${modelName}, 'logistic_regression', ${predictionType},
+       ${'v1.0.0'}, ${JSON.stringify(coefficients)}::jsonb,
+       ${trainAccuracy}, NOW(), true, NOW(), NOW())
+    ON CONFLICT (name)
+    DO UPDATE SET
+      parameters      = EXCLUDED.parameters,
+      accuracy        = EXCLUDED.accuracy,
+      last_trained_at = NOW(),
+      updated_at      = NOW()
+  `);
+}
+
+// ── Public API ─────────────────────────────────────────────────────────────
+
+/**
+ * Main entry point — called by the smart scheduler (weekly) or the
+ * on-demand endpoint (program_admin+).
+ *
+ * ML-007: Fitted weights are staged as 'pending_approval' in
+ * churn_retraining_history. They are NOT applied to ml_models or the
+ * in-process weight store until a supervisor calls approveRetrainingRun().
+ */
+export async function retrainChurnModels(
+  triggeredBy: 'scheduler' | 'manual' = 'scheduler',
+): Promise<RetrainingResult> {
+  const triggeredAt = new Date().toISOString();
+  logger.info(`${SERVICE_TAG} Retraining started — triggeredBy=${triggeredBy}`);
+
+  const [minLabeledOutcomes, minAucRoc, minF1, consecutiveThreshold] =
+    await Promise.all([
+      getMinLabeledOutcomes(),
+      getMinAucRoc(),
+      getMinF1(),
+      getConsecutiveRejectionThreshold(),
+    ]);
+
+  const [disenrollment, recidivism] = await Promise.all([
+    fitModel(
+      'disenrollment_risk',
+      'churn_disenrollment_v1',
+      minLabeledOutcomes,
+      minAucRoc,
+      minF1,
+    ),
+    fitModel(
+      'recidivism_risk',
+      'churn_recidivism_v1',
+      minLabeledOutcomes,
+      minAucRoc,
+      minF1,
+    ),
+  ]);
+
+  const anyFitted = disenrollment.fitted || recidivism.fitted;
+  const anyAutoRejected =
+    (disenrollment.fitted && !!disenrollment.autoRejected) ||
+    (recidivism.fitted && !!recidivism.autoRejected);
+
+  // Consecutive-rejection escalation check (ML-008):
+  // If the current run would be auto-rejected, inspect recent history. When the
+  // previous N runs (consecutiveThreshold) were ALL auto_rejected, this run
+  // extends the streak to N+1 — raise an ERROR-level alert so operators act.
+  if (anyAutoRejected) {
+    try {
+      const { triggered, consecutiveCount } =
+        await detectConsecutiveAutoRejections(consecutiveThreshold);
+      if (triggered) {
+        logger.error(
+          `${SERVICE_TAG} ESCALATION: ${consecutiveCount} consecutive auto-rejected retraining ` +
+            `runs detected (threshold=${consecutiveThreshold}). Persistent model quality ` +
+            `degradation requires immediate supervisor review. No model weights have been ` +
+            `promoted. Investigate data drift or label quality in prediction_history.`,
+          {
+            alert: 'consecutive_auto_rejection_escalation',
+            consecutiveCount,
+            threshold: consecutiveThreshold,
+            triggeredBy,
+            disenrollmentAutoRejectionReason:
+              disenrollment.autoRejectionReason ?? null,
+            recidivismAutoRejectionReason:
+              recidivism.autoRejectionReason ?? null,
+          },
+        );
+      }
+    } catch (err) {
+      logger.warn(
+        `${SERVICE_TAG} Could not check consecutive auto-rejection history — skipping escalation check`,
+        { error: String(err) },
+      );
+    }
+  }
+
+  const result: RetrainingResult = {
+    triggeredAt,
+    triggeredBy,
+    minLabeledOutcomes,
+    disenrollment,
+    recidivism,
+    weightStoreReset: false,
+    requiresSupervisorApproval: anyFitted && !anyAutoRejected,
+  };
+
+  logger.info(`${SERVICE_TAG} Retraining complete`, {
+    disenrollmentFitted: disenrollment.fitted,
+    recidivismFitted: recidivism.fitted,
+    requiresSupervisorApproval: anyFitted,
+  });
+
+  // Persist to history — non-blocking: a write failure must not surface to the caller
+  persistRetrainingHistory(result)
+    .then((historyId) => {
+      result.historyId = historyId;
+    })
+    .catch((err) => {
+      logger.error(`${SERVICE_TAG} Failed to persist retraining history`, {
+        error: String(err),
+      });
+    });
+
+  return result;
+}
+
+/**
+ * Appends one row to churn_retraining_history for the completed run.
+ * When any model is fitted, approval_status is 'pending' and staged
+ * coefficients are stored. Returns the new row id.
+ */
+async function persistRetrainingHistory(
+  result: RetrainingResult,
+): Promise<number> {
+  const anyFitted = result.disenrollment.fitted || result.recidivism.fitted;
+  const anyAutoRejected =
+    (result.disenrollment.fitted && !!result.disenrollment.autoRejected) ||
+    (result.recidivism.fitted && !!result.recidivism.autoRejected);
+
+  let approvalStatus: ApprovalStatus | null = null;
+  if (anyFitted) {
+    approvalStatus = anyAutoRejected ? 'auto_rejected' : 'pending';
+  }
+
+  // When auto-rejected, append the rejection reason to the skipped-reason field so
+  // it surfaces in the history UI without requiring schema changes.
+  const disenrollmentSkippedReason =
+    result.disenrollment.skippedReason ??
+    (result.disenrollment.autoRejectionReason
+      ? `Auto-rejected: ${result.disenrollment.autoRejectionReason}`
+      : null);
+  const recidivismSkippedReason =
+    result.recidivism.skippedReason ??
+    (result.recidivism.autoRejectionReason
+      ? `Auto-rejected: ${result.recidivism.autoRejectionReason}`
+      : null);
+
+  const inserted = await db
+    .insert(churnRetrainingHistory)
+    .values({
+      triggeredAt: new Date(result.triggeredAt),
+      triggeredBy: result.triggeredBy,
+      minLabeledOutcomes: result.minLabeledOutcomes,
+      disenrollmentFitted: result.disenrollment.fitted,
+      disenrollmentAccuracy: result.disenrollment.trainAccuracy ?? null,
+      disenrollmentLogLoss: result.disenrollment.logLoss ?? null,
+      disenrollmentLabeledCount: result.disenrollment.labeledCount,
+      disenrollmentSkippedReason,
+      recidivismFitted: result.recidivism.fitted,
+      recidivismAccuracy: result.recidivism.trainAccuracy ?? null,
+      recidivismLogLoss: result.recidivism.logLoss ?? null,
+      recidivismLabeledCount: result.recidivism.labeledCount,
+      recidivismSkippedReason,
+      weightStoreReset: false,
+      approvalStatus,
+      stagedDisenrollmentCoefficients: result.disenrollment.fitted
+        ? (result.disenrollment.coefficients as Record<string, unknown>)
+        : null,
+      stagedRecidivismCoefficients: result.recidivism.fitted
+        ? (result.recidivism.coefficients as Record<string, unknown>)
+        : null,
+    })
+    .returning({ id: churnRetrainingHistory.id });
+
+  const historyId = inserted[0]?.id ?? 0;
+
+  // Write performance metrics for any fitted model, linked to this history row.
+  const metricsWrites: Promise<void>[] = [];
+  if (result.disenrollment.fitted) {
+    metricsWrites.push(
+      writePerformanceMetrics(result.disenrollment, historyId),
+    );
+  }
+  if (result.recidivism.fitted) {
+    metricsWrites.push(writePerformanceMetrics(result.recidivism, historyId));
+  }
+  await Promise.all(metricsWrites);
+
+  // Proactive supervisor alert: if this run was auto-rejected, notify supervisors
+  // and program admins immediately so they do not have to discover the failure by
+  // checking the retraining history panel (ML-007 governance requirement).
+  if (anyAutoRejected) {
+    const rejectedModels: string[] = [];
+    const violationLines: string[] = [];
+
+    if (result.disenrollment.fitted && result.disenrollment.autoRejected) {
+      rejectedModels.push('churn_disenrollment_v1');
+      if (result.disenrollment.autoRejectionReason) {
+        violationLines.push(
+          `  • churn_disenrollment_v1: ${result.disenrollment.autoRejectionReason}`,
+        );
+      }
+    }
+    if (result.recidivism.fitted && result.recidivism.autoRejected) {
+      rejectedModels.push('churn_recidivism_v1');
+      if (result.recidivism.autoRejectionReason) {
+        violationLines.push(
+          `  • churn_recidivism_v1: ${result.recidivism.autoRejectionReason}`,
+        );
+      }
+    }
+
+    const modelList = rejectedModels.join(', ');
+    const violationDetail =
+      violationLines.length > 0 ? ' ' + violationLines.join(' ') : '';
+    const humanMessage =
+      `Churn model retraining run #${historyId} was auto-rejected because one or more ` +
+      `models fell below quality thresholds. Rejected: ${modelList}.${violationDetail} ` +
+      `Review the retraining history panel for full metric details and take corrective action.`;
+
+    const alertDetails: Record<string, unknown> = {
+      message: humanMessage,
+      historyId,
+      rejectedModels,
+      disenrollmentAucRoc: result.disenrollment.aucRoc ?? null,
+      disenrollmentF1: result.disenrollment.f1Score ?? null,
+      recidivismAucRoc: result.recidivism.aucRoc ?? null,
+      recidivismF1: result.recidivism.f1Score ?? null,
+      triggeredBy: result.triggeredBy,
+      triggeredAt: result.triggeredAt,
+    };
+
+    const SUPERVISOR_ROLES = ['supervisor', 'program_admin'] as const;
+    await Promise.all(
+      SUPERVISOR_ROLES.map((role) =>
+        alertService
+          .notifyRole(role, 'ML_MODEL_AUTO_REJECTED', alertDetails)
+          .catch((err) =>
+            logger.error(
+              `${SERVICE_TAG} Failed to send auto-rejection alert to role=${role}`,
+              {
+                error: String(err),
+              },
+            ),
+          ),
+      ),
+    );
+
+    logger.warn(
+      `${SERVICE_TAG} Auto-rejection supervisor alert dispatched for run #${historyId}` +
+        ` — rejected models: ${modelList}`,
+      alertDetails,
+    );
+  }
+
+  return historyId;
+}
+
+/**
+ * Inserts one row into model_performance_metrics for a successfully fitted model.
+ * Linked to the churn_retraining_history row via retraining_history_id.
+ * Called from persistRetrainingHistory — once per fitted model per run.
+ */
+async function writePerformanceMetrics(
+  result: ModelRetrainingResult,
+  retrainingHistoryId: number,
+): Promise<void> {
+  await db.insert(modelPerformanceMetrics).values({
+    modelName: result.modelName,
+    modelVersion: 'v1.0.0',
+    retrainingHistoryId: retrainingHistoryId > 0 ? retrainingHistoryId : null,
+    labeledCount: result.labeledCount,
+    trainSize: result.trainSize ?? 0,
+    holdoutSize: result.holdoutSize ?? 0,
+    trainAccuracy: result.trainAccuracy ?? null,
+    holdoutAccuracy: result.holdoutAccuracy ?? null,
+    aucRoc: result.aucRoc ?? null,
+    precision: result.precision ?? null,
+    recall: result.recall ?? null,
+    f1Score: result.f1Score ?? null,
+    logLoss: result.logLoss ?? null,
+    computedAt: new Date(),
+  });
+  logger.info(
+    `${SERVICE_TAG} Wrote performance metrics for ${result.modelName}: ` +
+      `AUC-ROC=${(result.aucRoc ?? 0).toFixed(4)}, precision=${(result.precision ?? 0).toFixed(4)}, ` +
+      `recall=${(result.recall ?? 0).toFixed(4)}, holdoutN=${result.holdoutSize ?? 0}`,
+  );
+}
+
+/**
+ * Promotes staged weights to ml_models and resets the in-process weight store.
+ * Marks the history row as 'approved'.
+ *
+ * Only works on runs with approval_status='pending'. Throws if the row is
+ * not found, already approved/rejected, or has no staged coefficients.
+ */
+export async function approveRetrainingRun(
+  historyId: number,
+  approvedBy: string,
+): Promise<{ disenrollmentPromoted: boolean; recidivismPromoted: boolean }> {
+  const rows = await db
+    .select()
+    .from(churnRetrainingHistory)
+    .where(eq(churnRetrainingHistory.id, historyId))
+    .limit(1);
+
+  if (rows.length === 0) {
+    throw new Error(`Retraining run #${historyId} not found`);
+  }
+
+  const run = rows[0];
+
+  if (run.approvalStatus !== 'pending') {
+    throw new Error(
+      `Retraining run #${historyId} is not pending approval (status: ${run.approvalStatus ?? 'null'})`,
+    );
+  }
+
+  let disenrollmentPromoted = false;
+  let recidivismPromoted = false;
+
+  if (run.disenrollmentFitted && run.stagedDisenrollmentCoefficients) {
+    await promoteStagedCoefficients(
+      'churn_disenrollment_v1',
+      'disenrollment_risk',
+      run.stagedDisenrollmentCoefficients as Record<string, number>,
+      run.disenrollmentAccuracy ?? 0,
+    );
+    disenrollmentPromoted = true;
+  }
+
+  if (run.recidivismFitted && run.stagedRecidivismCoefficients) {
+    await promoteStagedCoefficients(
+      'churn_recidivism_v1',
+      'recidivism_risk',
+      run.stagedRecidivismCoefficients as Record<string, number>,
+      run.recidivismAccuracy ?? 0,
+    );
+    recidivismPromoted = true;
+  }
+
+  if (disenrollmentPromoted || recidivismPromoted) {
+    resetWeightStore();
+    logger.info(
+      `${SERVICE_TAG} Weight store reset — approved run #${historyId}, next predictions use updated coefficients`,
+    );
+  }
+
+  await db
+    .update(churnRetrainingHistory)
+    .set({
+      approvalStatus: 'approved',
+      approvedBy,
+      approvedAt: new Date(),
+      weightStoreReset: disenrollmentPromoted || recidivismPromoted,
+    })
+    .where(eq(churnRetrainingHistory.id, historyId));
+
+  logger.info(`${SERVICE_TAG} Run #${historyId} approved by ${approvedBy}`, {
+    disenrollmentPromoted,
+    recidivismPromoted,
+  });
+
+  return { disenrollmentPromoted, recidivismPromoted };
+}
+
+/**
+ * Marks a pending retraining run as rejected. Staged coefficients are retained
+ * in the history row for audit purposes but never promoted to ml_models.
+ */
+export async function rejectRetrainingRun(
+  historyId: number,
+  rejectedBy: string,
+  reason: string,
+): Promise<void> {
+  const rows = await db
+    .select({
+      id: churnRetrainingHistory.id,
+      approvalStatus: churnRetrainingHistory.approvalStatus,
+    })
+    .from(churnRetrainingHistory)
+    .where(eq(churnRetrainingHistory.id, historyId))
+    .limit(1);
+
+  if (rows.length === 0) {
+    throw new Error(`Retraining run #${historyId} not found`);
+  }
+
+  if (rows[0].approvalStatus !== 'pending') {
+    throw new Error(
+      `Retraining run #${historyId} is not pending approval (status: ${rows[0].approvalStatus ?? 'null'})`,
+    );
+  }
+
+  await db
+    .update(churnRetrainingHistory)
+    .set({
+      approvalStatus: 'rejected',
+      rejectedBy,
+      rejectedAt: new Date(),
+      rejectionReason: reason,
+    })
+    .where(eq(churnRetrainingHistory.id, historyId));
+
+  logger.info(
+    `${SERVICE_TAG} Run #${historyId} rejected by ${rejectedBy}: ${reason}`,
+  );
+}
+
+/**
+ * Returns all retraining runs with approval_status='pending', newest first.
+ * Used by the supervisor dashboard to show runs awaiting review.
+ */
+export async function getPendingApprovals(): Promise<RetrainingHistoryEntry[]> {
+  const rows = await db
+    .select()
+    .from(churnRetrainingHistory)
+    .where(eq(churnRetrainingHistory.approvalStatus, 'pending'))
+    .orderBy(desc(churnRetrainingHistory.triggeredAt));
+
+  return rows.map(mapHistoryRow);
+}
+
+/**
+ * Returns the most recent N retraining runs, newest first.
+ * Used by the history endpoint and the ChurnRetrainingPanel trend chart.
+ */
+export async function getRetrainingHistory(
+  limit = 50,
+): Promise<RetrainingHistoryEntry[]> {
+  const rows = await db
+    .select()
+    .from(churnRetrainingHistory)
+    .orderBy(desc(churnRetrainingHistory.triggeredAt))
+    .limit(limit);
+
+  return rows.map(mapHistoryRow);
+}
+
+function mapHistoryRow(
+  r: typeof churnRetrainingHistory.$inferSelect,
+): RetrainingHistoryEntry {
+  return {
+    id: r.id,
+    triggeredAt: r.triggeredAt.toISOString(),
+    triggeredBy: r.triggeredBy,
+    minLabeledOutcomes: r.minLabeledOutcomes,
+    disenrollmentFitted: r.disenrollmentFitted,
+    disenrollmentAccuracy: r.disenrollmentAccuracy ?? null,
+    disenrollmentLogLoss: r.disenrollmentLogLoss ?? null,
+    disenrollmentLabeledCount: r.disenrollmentLabeledCount,
+    disenrollmentSkippedReason: r.disenrollmentSkippedReason ?? null,
+    recidivismFitted: r.recidivismFitted,
+    recidivismAccuracy: r.recidivismAccuracy ?? null,
+    recidivismLogLoss: r.recidivismLogLoss ?? null,
+    recidivismLabeledCount: r.recidivismLabeledCount,
+    recidivismSkippedReason: r.recidivismSkippedReason ?? null,
+    weightStoreReset: r.weightStoreReset,
+    approvalStatus: (r.approvalStatus as ApprovalStatus | null) ?? null,
+    approvedBy: r.approvedBy ?? null,
+    approvedAt: r.approvedAt ? r.approvedAt.toISOString() : null,
+    rejectedBy: r.rejectedBy ?? null,
+    rejectedAt: r.rejectedAt ? r.rejectedAt.toISOString() : null,
+    rejectionReason: r.rejectionReason ?? null,
+    stagedDisenrollmentCoefficients: r.stagedDisenrollmentCoefficients
+      ? (r.stagedDisenrollmentCoefficients as Record<string, number>)
+      : null,
+    stagedRecidivismCoefficients: r.stagedRecidivismCoefficients
+      ? (r.stagedRecidivismCoefficients as Record<string, number>)
+      : null,
+  };
+}
+
+/**
+ * Returns a transparency snapshot for the status endpoint:
+ * labeled counts, last trained timestamps, current config.
+ */
+export async function getRetrainingStatus(): Promise<{
+  minLabeledOutcomes: number;
+  minAucRoc: number;
+  minF1: number;
+  disenrollment: {
+    labeledCount: number;
+    lastTrainedAt: string | null;
+    accuracy: number | null;
+    parameters: Record<string, number> | null;
+  };
+  recidivism: {
+    labeledCount: number;
+    lastTrainedAt: string | null;
+    accuracy: number | null;
+    parameters: Record<string, number> | null;
+  };
+  scheduledCron: string;
+  pendingApprovalCount: number;
+}> {
+  const [minLabeledOutcomes, minAucRoc, minF1] = await Promise.all([
+    getMinLabeledOutcomes(),
+    getMinAucRoc(),
+    getMinF1(),
+  ]);
+
+  const [disModel, recModel, disCounts, recCounts, schedRow, pendingCount] =
+    await Promise.all([
+      db.query.mlModels.findFirst({
+        where: eq(mlModels.name, 'churn_disenrollment_v1'),
+      }),
+      db.query.mlModels.findFirst({
+        where: eq(mlModels.name, 'churn_recidivism_v1'),
+      }),
+      db.execute(sql`
+      SELECT COUNT(*)::int AS cnt
+      FROM prediction_history
+      WHERE prediction_type = 'disenrollment_risk' AND actual_outcome IS NOT NULL
+    `),
+      db.execute(sql`
+      SELECT COUNT(*)::int AS cnt
+      FROM prediction_history
+      WHERE prediction_type = 'recidivism_risk' AND actual_outcome IS NOT NULL
+    `),
+      db.execute(sql`
+      SELECT cron_expression FROM scheduler_configs
+      WHERE source_name = 'churn_model_retrain' LIMIT 1
+    `),
+      db.execute(sql`
+      SELECT COUNT(*)::int AS cnt
+      FROM churn_retraining_history
+      WHERE approval_status = 'pending'
+    `),
+    ]);
+
+  const disLabeledCount = Number(
+    (disCounts.rows[0] as { cnt?: number | string } | undefined)?.cnt ?? 0,
+  );
+  const recLabeledCount = Number(
+    (recCounts.rows[0] as { cnt?: number | string } | undefined)?.cnt ?? 0,
+  );
+  const scheduledCron =
+    (schedRow.rows[0] as { cron_expression?: string } | undefined)
+      ?.cron_expression ?? '0 3 * * 0';
+  const pendingApprovalCount = Number(
+    (pendingCount.rows[0] as { cnt?: number | string } | undefined)?.cnt ?? 0,
+  );
+
+  return {
+    minLabeledOutcomes,
+    minAucRoc,
+    minF1,
+    scheduledCron,
+    pendingApprovalCount,
+    disenrollment: {
+      labeledCount: disLabeledCount,
+      lastTrainedAt: disModel?.lastTrainedAt
+        ? disModel.lastTrainedAt.toISOString()
+        : null,
+      accuracy: disModel?.accuracy ?? null,
+      parameters: disModel?.parameters
+        ? (disModel.parameters as Record<string, number>)
+        : null,
+    },
+    recidivism: {
+      labeledCount: recLabeledCount,
+      lastTrainedAt: recModel?.lastTrainedAt
+        ? recModel.lastTrainedAt.toISOString()
+        : null,
+      accuracy: recModel?.accuracy ?? null,
+      parameters: recModel?.parameters
+        ? (recModel.parameters as Record<string, number>)
+        : null,
+    },
+  };
+}

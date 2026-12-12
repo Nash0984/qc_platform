@@ -1,0 +1,240 @@
+/**
+ * Community Referrals Routes — task-5925
+ * ========================================
+ * REST endpoints for the community_referrals table, surfaced to eligibility workers
+ * on the cross-enrollment panel.
+ *
+ * POST /api/community-referrals          — log a one-click referral
+ * GET  /api/community-referrals/:caseId  — list referrals for a case
+ * PATCH /api/community-referrals/:id/outcome — update referral outcome
+ * POST /api/community-referrals/hsds-sync — trigger on-demand HSDS data sync (admin)
+ *
+ * Legal basis: 42 U.S.C. § 1320b-15 — referral duty to other programs
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { requireUserTenantScope } from '../middleware/explicitTenantScope';
+import { asyncHandler } from '../middleware/errorHandler';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../shared/logger.service';
+import { hsdsIngestionService } from '../../integrations/state/hsdsIngestion.service';
+import {
+  createReferral,
+  getReferralStats,
+  getCaseReferrals,
+  updateReferralOutcome,
+} from '../../community/navigator/communityReferrals.service';
+
+const router = Router();
+
+const LogReferralSchema = z.object({
+  caseId: z.string().min(1),
+  partnerId: z.string().min(1),
+  programType: z.string().min(1),
+  hsdsSource: z
+    .enum(['findhelp', 'open211', 'manual', 'stub'])
+    .optional()
+    .default('manual'),
+  notes: z.string().optional(),
+});
+
+const UpdateOutcomeSchema = z.object({
+  outcome: z.enum([
+    'pending',
+    'contacted',
+    'enrolled',
+    'declined',
+    'unable_to_reach',
+  ]),
+  notes: z.string().optional(),
+});
+
+const HsdsSyncSchema = z.object({
+  programs: z.array(z.string()).optional(),
+  zipCodes: z.array(z.string()).optional(),
+});
+
+router.use(requireAuth);
+
+/** @apiDoc {"title":"Log Community Referral","auth":"min_role:eligibility_worker","description":"Creates a community referral record for a cross-enrollment match.","requestShape":{"caseId":"required","partnerId":"required","programType":"required","hsdsSource":"required","notes":"required"}} */
+router.post(
+  '/',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = LogReferralSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+      return;
+    }
+
+    const { caseId, partnerId, programType, hsdsSource, notes } = parsed.data;
+    const referredBy =
+      (req.user as { id?: string } | undefined)?.id ?? 'system';
+    const tenantId = (req as { tenantId?: string }).tenantId ?? null;
+
+    try {
+      const referralId = await createReferral({
+        caseId,
+        partnerId,
+        programType,
+        referredBy,
+        hsdsSource,
+        notes: notes ?? null,
+        tenantId,
+      });
+
+      auditLogService
+        .log({
+          action: 'community_referral_logged',
+          resource: 'community_referrals',
+          resourceId: referralId ?? caseId,
+          userId: referredBy,
+          details: { caseId, partnerId, programType, hsdsSource },
+          success: true,
+        })
+        .catch((err) =>
+          logger.warn('[CommunityReferrals] Audit log failed', { err }),
+        );
+
+      res.status(201).json({ success: true, referralId });
+    } catch (err) {
+      logger.error('[CommunityReferrals] Failed to log referral', {
+        caseId,
+        partnerId,
+        error: String(err),
+      });
+      res.status(500).json({ success: false, error: 'Failed to log referral' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Referral Outcome Stats","auth":"min_role:supervisor","description":"Aggregate referral analytics scoped to the caller's tenant. Accepts optional ?from=&to= ISO date filters."} */
+router.get(
+  '/stats',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantId = (req as { tenantId?: string }).tenantId ?? null;
+    const from = typeof req.query.from === 'string' ? req.query.from : null;
+    const to = typeof req.query.to === 'string' ? req.query.to : null;
+
+    const stats = await getReferralStats({ tenantId, from, to });
+    res.json({
+      success: true,
+      filters: { from, to, tenantId },
+      byOutcome: stats.byOutcome,
+      topPartners: stats.topPartners,
+      byProgramType: stats.byProgramType,
+    });
+  }),
+);
+
+/** @apiDoc {"title":"Get Case Referrals","auth":"min_role:eligibility_worker","description":"Returns all community referrals for a case, joined with partner details."} */
+router.get(
+  '/:caseId',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const caseId = req.params.caseId as string;
+
+    const tenantId = (req as { tenantId?: string }).tenantId ?? null;
+
+    const referrals = await getCaseReferrals(caseId, tenantId);
+    res.json({ success: true, caseId, referrals });
+  }),
+);
+
+/** @apiDoc {"title":"Update Referral Outcome","auth":"min_role:eligibility_worker","description":"Updates the outcome of a logged community referral.","requestShape":{"outcome":"required","notes":"required"}} */
+router.patch(
+  '/:id/outcome',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = UpdateOutcomeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+      return;
+    }
+
+    const { outcome, notes } = parsed.data;
+    const referralId = req.params.id as string;
+    const userId = (req.user as { id?: string } | undefined)?.id ?? 'system';
+    const tenantId = (req as { tenantId?: string }).tenantId ?? null;
+
+    const updated = await updateReferralOutcome({
+      referralId,
+      outcome,
+      notes: notes ?? null,
+      tenantId,
+    });
+
+    if (!updated) {
+      res.status(404).json({
+        success: false,
+        error: 'Referral not found or not accessible',
+      });
+      return;
+    }
+
+    auditLogService
+      .log({
+        action: 'community_referral_outcome_updated',
+        resource: 'community_referrals',
+        resourceId: String(referralId),
+        userId,
+        details: { outcome },
+        success: true,
+      })
+      .catch((err) => {
+        logger.warn(
+          '[CommunityReferrals] Audit log (outcome update) failed silently',
+          {
+            referralId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+        );
+      });
+
+    res.json({ success: true, referralId, outcome });
+  }),
+);
+
+/** @apiDoc {"title":"Trigger HSDS Sync","auth":"min_role:supervisor","description":"Triggers an on-demand HSDS data ingestion from the 211 network.","requestShape":{"programs":"required","zipCodes":"required"}} */
+router.post(
+  '/hsds-sync',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = HsdsSyncSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+      return;
+    }
+
+    const tenantId = requireUserTenantScope(req, res);
+    if (!tenantId) return;
+    const triggeredBy =
+      (req.user as { id?: string } | undefined)?.id ?? 'admin';
+
+    const result = await hsdsIngestionService.runSync({
+      programs: parsed.data.programs,
+      zipCodes: parsed.data.zipCodes ?? [],
+      tenantId,
+      triggeredBy,
+    });
+
+    res.json({ success: result.status !== 'failed', data: result });
+  }),
+);
+
+export default router;

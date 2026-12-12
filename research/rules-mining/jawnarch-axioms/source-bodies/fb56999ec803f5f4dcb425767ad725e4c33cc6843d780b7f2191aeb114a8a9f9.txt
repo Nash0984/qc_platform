@@ -1,0 +1,245 @@
+/**
+ * SSA Death Master File (DMF) Adapter — GAP-ARC-105
+ *
+ * Provides ghost-member integrity checks against the Social Security Administration's
+ * Death Master File (SSA DMF / Limited Access DMF) for household composition
+ * verification prior to eligibility determination.
+ *
+ * Live mode requires FDSH DMFBA API credentials (CMS MARx or FNS IEVS access).
+ * Until those credentials are provisioned and GHOST_MEMBER_LIVE=true is set,
+ * this adapter returns STUB_MODE — the determination is NOT blocked, but the
+ * audit trail explicitly records the lack of live verification.
+ *
+ * @regulatory 7 CFR 273.2(f)(8) — Household composition verification
+ * @regulatory 42 U.S.C. § 1320b-15 — SSA DMF access authority
+ * @regulatory 5 U.S.C. § 552a(b) — Privacy Act data sharing constraints
+ *
+ * Activation: Set GHOST_MEMBER_LIVE=true in .env AND ensure FDSH endpoint
+ * credentials are available.
+ */
+
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { logger } from '../../api/shared/logger.service';
+import { getIntegrationProductionGate } from '../../governance/integrationReadiness/service';
+
+export type GhostMemberCheckStatus =
+  'NO_MATCH' | 'DECEASED_MATCH' | 'STUB_MODE';
+
+/**
+ * SSA_DMF_RESPONSE_CODES — canonical status code map for ICD §2.12 sync check.
+ *
+ * Every key here must have a corresponding row in ICD §2.12 SSA DMF Response
+ * Codes, and every code in that ICD table must appear as a key here.
+ * scripts/check-icd-error-codes.ts enforces this bidirectional invariant.
+ */
+export const SSA_DMF_RESPONSE_CODES: Record<GhostMemberCheckStatus, string> = {
+  NO_MATCH:
+    'All queried household members are alive per SSA Death Master File.',
+  DECEASED_MATCH:
+    'One or more household members matched a deceased record in the SSA DMF; case routed to HITL for household composition review.',
+  STUB_MODE:
+    'Live DMF query not performed; GHOST_MEMBER_LIVE=false or FDSH credentials (FDSH_BASE_URL / FDSH_API_KEY) absent. Stub recorded in audit proof; determination not blocked.',
+};
+
+export interface GhostMemberCheckResult {
+  status: GhostMemberCheckStatus;
+  checkedMemberCount: number;
+  deceasedMemberIndices: number[];
+  isStub: boolean;
+  stubReason?: string;
+}
+
+interface FdshDmfRequest {
+  householdId: string;
+  members: Array<{
+    firstName: string;
+    lastName: string;
+    ssn?: string;
+    dateOfBirth?: string;
+  }>;
+}
+
+/**
+ * SSA DMF Adapter.
+ *
+ * When GHOST_MEMBER_LIVE=false (default): returns STUB_MODE — no HTTP call is made.
+ * When GHOST_MEMBER_LIVE=true: attempts live FDSH DMFBA query; falls back to STUB_MODE
+ * on connectivity failure with an explicit error log.
+ *
+ * STUB_MODE is NOT equivalent to NO_MATCH. The calling code (assertGhostMemberClear)
+ * must record isStub=true in the audit proof record so auditors can distinguish
+ * "verified live" from "not checked".
+ */
+class SSADmfService {
+  /**
+   * Check household members against the SSA Death Master File.
+   *
+   * @param householdId — used for audit logging only; not sent to FDSH
+   * @param memberCount — number of members in the household (used for stub reporting)
+   * @param request — optional structured member data for live mode
+   */
+  async checkHousehold(
+    householdId: string,
+    memberCount: number,
+    request?: FdshDmfRequest,
+  ): Promise<GhostMemberCheckResult> {
+    const env = getEnv();
+    const isLive = env.GHOST_MEMBER_LIVE === 'true';
+    const readiness = await getIntegrationProductionGate({
+      sourceId: 'ssi_verification',
+      product: 'jawn_iee',
+      capability: 'death_match',
+    });
+    if (!readiness.allowed) {
+      return {
+        status: 'STUB_MODE',
+        checkedMemberCount: memberCount,
+        deceasedMemberIndices: [],
+        isStub: true,
+        stubReason: `governed-readiness-blocked: ${readiness.reason}`,
+      };
+    }
+
+    if (!isLive) {
+      logger.info(
+        '[SSADmfService] GHOST_MEMBER_LIVE=false — returning STUB_MODE (no DMF query). ' +
+          'Set GHOST_MEMBER_LIVE=true and provision FDSH credentials to enable live mode. ' +
+          '(required SSA DMF agreement)',
+        { householdId, memberCount },
+      );
+      return {
+        status: 'STUB_MODE',
+        checkedMemberCount: memberCount,
+        deceasedMemberIndices: [],
+        isStub: true,
+        stubReason:
+          'GHOST_MEMBER_LIVE not enabled; FDSH DMFBA credentials not provisioned',
+      };
+    }
+
+    return this.queryFdshDmf(householdId, memberCount, request);
+  }
+
+  /**
+   * Live FDSH DMFBA query path.
+   * Only reached when GHOST_MEMBER_LIVE=true.
+   * Falls back to STUB_MODE on any connectivity or auth failure.
+   */
+  private async queryFdshDmf(
+    householdId: string,
+    memberCount: number,
+    request?: FdshDmfRequest,
+  ): Promise<GhostMemberCheckResult> {
+    const env = getEnv();
+    const fdshBaseUrl = env.FDSH_BASE_URL;
+    const fdshApiKey = env.FDSH_API_KEY;
+
+    if (!fdshBaseUrl || !fdshApiKey) {
+      logger.error(
+        '[SSADmfService] GHOST_MEMBER_LIVE=true but FDSH_BASE_URL or FDSH_API_KEY not set. ' +
+          'Falling back to STUB_MODE. Configure credentials to enable live DMF queries. ' +
+          '(required SSA DMF agreement)',
+        { householdId },
+      );
+      return {
+        status: 'STUB_MODE',
+        checkedMemberCount: memberCount,
+        deceasedMemberIndices: [],
+        isStub: true,
+        stubReason:
+          'GHOST_MEMBER_LIVE=true but FDSH_BASE_URL/FDSH_API_KEY not configured',
+      };
+    }
+
+    if (!request || request.members.length === 0) {
+      logger.warn(
+        '[SSADmfService] Live mode requested but no member data provided — STUB_MODE',
+        {
+          householdId,
+        },
+      );
+      return {
+        status: 'STUB_MODE',
+        checkedMemberCount: memberCount,
+        deceasedMemberIndices: [],
+        isStub: true,
+        stubReason: 'No member PII provided for FDSH query',
+      };
+    }
+
+    try {
+      const url = `${fdshBaseUrl}/fdsh/dmfba/v1`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${fdshApiKey}`,
+          'X-Application-ID': 'JAWN-BENEFIT-PLATFORM',
+        },
+        body: JSON.stringify({
+          householdReference: householdId,
+          members: request.members,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      if (!resp.ok) {
+        logger.error(
+          '[SSADmfService] FDSH DMFBA returned non-OK status — STUB_MODE fallback',
+          {
+            householdId,
+            status: resp.status,
+          },
+        );
+        return {
+          status: 'STUB_MODE',
+          checkedMemberCount: memberCount,
+          deceasedMemberIndices: [],
+          isStub: true,
+          stubReason: `FDSH HTTP ${resp.status}`,
+        };
+      }
+
+      const data = (await resp.json()) as {
+        deceasedIndices?: number[];
+        allLive?: boolean;
+      };
+
+      const deceasedIndices = data.deceasedIndices ?? [];
+      const status: GhostMemberCheckStatus =
+        deceasedIndices.length > 0 ? 'DECEASED_MATCH' : 'NO_MATCH';
+
+      logger.info('[SSADmfService] FDSH DMF live query complete', {
+        householdId,
+        checkedMemberCount: request.members.length,
+        deceasedCount: deceasedIndices.length,
+        status,
+      });
+
+      return {
+        status,
+        checkedMemberCount: request.members.length,
+        deceasedMemberIndices: deceasedIndices,
+        isStub: false,
+      };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      logger.error(
+        '[SSADmfService] FDSH DMF live query failed — STUB_MODE fallback',
+        {
+          householdId,
+          error: msg,
+        },
+      );
+      return {
+        status: 'STUB_MODE',
+        checkedMemberCount: memberCount,
+        deceasedMemberIndices: [],
+        isStub: true,
+        stubReason: `FDSH connectivity failure: ${msg}`,
+      };
+    }
+  }
+}
+
+export const ssaDmfService = new SSADmfService();

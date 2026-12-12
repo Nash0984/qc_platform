@@ -1,0 +1,82 @@
+import { nanoid } from 'nanoid';
+import type {
+  DocumentVerificationPort,
+  DocumentField,
+  VerificationRule,
+  DocumentVerificationResult,
+} from '../DocumentVerificationPort';
+import { createLogger } from '../../../../api/shared/logger.service';
+
+const log = createLogger('DocumentVisionAdapter');
+
+export class DocumentVisionAdapter implements DocumentVerificationPort {
+  async verifyDocumentAssertions(
+    extractedFields: DocumentField[],
+    programCode: string,
+    verificationRules: VerificationRule[],
+  ): Promise<DocumentVerificationResult> {
+    const traceId = nanoid();
+    const documentId = nanoid();
+    const failedRules: string[] = [];
+    const z3Lines: string[] = [
+      `; DocumentVisionAdapter — programCode: ${programCode}`,
+      `; traceId: ${traceId}`,
+    ];
+
+    try {
+      for (const rule of verificationRules) {
+        const field = extractedFields.find(
+          (f) => f.fieldName === rule.fieldName,
+        );
+        const fieldPresent = field !== undefined && field.confidence >= 0.5;
+
+        z3Lines.push(`; rule ${rule.ruleId}: ${rule.constraint}`);
+        z3Lines.push(`(assert ${rule.z3Expression})`);
+
+        if (rule.required && !fieldPresent) {
+          failedRules.push(rule.ruleId);
+          log.warn('Required verification rule failed', {
+            ruleId: rule.ruleId,
+            fieldName: rule.fieldName,
+            programCode,
+            traceId,
+          });
+        }
+      }
+
+      const passed = failedRules.length === 0;
+
+      log.info('Document verification complete', {
+        documentId,
+        programCode,
+        passed,
+        failedRules,
+        traceId,
+      });
+
+      return {
+        documentId,
+        passed,
+        failedRules,
+        z3ProofTrace: z3Lines.join('\n'),
+        traceId,
+        verifiedAt: new Date(),
+      };
+    } catch (error) {
+      log.error('Document verification error', {
+        error: error instanceof Error ? error.message : String(error),
+        traceId,
+      });
+      return {
+        documentId,
+        passed: false,
+        failedRules: verificationRules.map((r) => r.ruleId),
+        z3ProofTrace: '; verification error\n' + z3Lines.join('\n'),
+        traceId,
+        verifiedAt: new Date(),
+      };
+    }
+  }
+}
+
+export const documentVisionAdapter = new DocumentVisionAdapter();

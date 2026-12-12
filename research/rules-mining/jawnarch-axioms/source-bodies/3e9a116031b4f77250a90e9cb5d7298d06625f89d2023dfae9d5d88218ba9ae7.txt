@@ -1,0 +1,18 @@
+/**
+ * Normalise an Express query-param value to a plain string.
+ *
+ * `req.query[key]` is typed as `string | string[] | ParsedQs | ParsedQs[] | undefined`
+ * because Express parses query-string arrays and nested objects.  Use this helper
+ * instead of `req.query.foo as string` to avoid unsafe type assertions.
+ *
+ * Behaviour:
+ *  - `undefined`         → `''`
+ *  - `string`            → the string as-is
+ *  - `string[]`          → the first element, or `''`
+ *  - object (ParsedQs)   → `''` (nested objects are not scalar strings)
+ */
+export function queryStr(val: unknown): string {
+  if (typeof val === 'string') return val;
+  if (Array.isArray(val) && typeof val[0] === 'string') return val[0];
+  return '';
+}

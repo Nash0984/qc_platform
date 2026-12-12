@@ -1,0 +1,12 @@
+export interface ScreenerCreditParams {
+  eitc: {
+    maxCredits: Record<number, number>;
+    incomeLimits: Record<number, number>;
+  };
+  ctc: {
+    amountPerChild: number;
+    phaseoutStartSingle: number;
+    phaseoutStartJoint: number;
+    phaseoutRate: number;
+  };
+}

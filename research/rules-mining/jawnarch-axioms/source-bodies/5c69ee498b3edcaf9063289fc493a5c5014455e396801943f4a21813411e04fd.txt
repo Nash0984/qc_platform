@@ -1,0 +1,161 @@
+/**
+ * seedReferralPartners.ts — seed referral_partners table
+ *
+ * Provides example rows for legal aid, LITC, and SNAP E&T partners across
+ * multiple tenants so the feature works tenant-agnostically from day one.
+ *
+ * These are illustrative seeds. Actual org details (URLs, phones, emails)
+ * are configured by tenant admins via the admin panel — not hardcoded.
+ *
+ * Service type taxonomy:
+ *   tax_representation   — IRS/Tax Court disputes; LITC-eligible (26 U.S.C. § 7526)
+ *   benefits_appeal      — SNAP/Medicaid/TANF fair hearing representation
+ *   employment_training  — SNAP E&T provider (7 CFR 273.7 qualifying activity)
+ *   legal_consultation   — General intake / brief advice
+ *   document_prep        — Form completion, document assembly
+ *
+ * org_type values: litc | legal_aid | cbo | et_provider | other
+ */
+
+import { db } from '../../db';
+import { referralPartners } from '../../../cases/determinations/schema/referralPartners.schema';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+
+const log = createLogger('seedReferralPartners');
+
+interface SeedPartner {
+  tenantId: string;
+  jurisdictionCode: string;
+  orgName: string;
+  orgType: string;
+  serviceTypes: string[];
+  programCodes: string[];
+  docassembleUrl: string | null;
+  intakePhone: string | null;
+  intakeEmail: string | null;
+  intakeUrl: string | null;
+  languagesServed: string[];
+}
+
+const SEED_PARTNERS: SeedPartner[] = [
+  // Pennsylvania — legal aid (benefits appeal + SNAP)
+  {
+    tenantId: 'PA',
+    jurisdictionCode: 'pa',
+    orgName: 'Community Legal Services',
+    orgType: 'legal_aid',
+    serviceTypes: [
+      'benefits_appeal',
+      'tax_representation',
+      'legal_consultation',
+      'document_prep',
+    ],
+    programCodes: ['SNAP', 'MEDICAID', 'TANF', 'EITC', 'CTC'],
+    docassembleUrl: null,
+    intakePhone: '215-981-3700',
+    intakeEmail: 'intake@clsphila.org',
+    intakeUrl: 'https://clsphila.org/get-legal-help',
+    languagesServed: ['en', 'es'],
+  },
+  {
+    tenantId: 'PA',
+    jurisdictionCode: 'pa',
+    orgName: 'Philadelphia Legal Assistance',
+    orgType: 'legal_aid',
+    serviceTypes: ['benefits_appeal', 'legal_consultation'],
+    programCodes: ['SNAP', 'MEDICAID'],
+    docassembleUrl: null,
+    intakePhone: '215-981-3800',
+    intakeEmail: null,
+    intakeUrl: 'https://philalegal.org/get-help',
+    languagesServed: ['en', 'es', 'zh'],
+  },
+  // Pennsylvania — SNAP E&T provider
+  {
+    tenantId: 'PA',
+    jurisdictionCode: 'pa',
+    orgName: 'PA CareerLink',
+    orgType: 'et_provider',
+    serviceTypes: ['employment_training'],
+    programCodes: ['SNAP'],
+    docassembleUrl: null,
+    intakePhone: '888-313-7284',
+    intakeEmail: null,
+    intakeUrl: 'https://www.pacareerlink.pa.gov',
+    languagesServed: ['en', 'es'],
+  },
+  // Maryland — legal aid
+  {
+    tenantId: 'MD',
+    jurisdictionCode: 'md',
+    orgName: 'Maryland Legal Aid',
+    orgType: 'legal_aid',
+    serviceTypes: [
+      'benefits_appeal',
+      'tax_representation',
+      'legal_consultation',
+    ],
+    programCodes: ['SNAP', 'MEDICAID', 'TANF', 'EITC'],
+    docassembleUrl: null,
+    intakePhone: '410-539-5340',
+    intakeEmail: null,
+    intakeUrl: 'https://mdlab.org/get-help',
+    languagesServed: ['en', 'es', 'am'],
+  },
+  // New York — legal aid
+  {
+    tenantId: 'NY',
+    jurisdictionCode: 'NY',
+    orgName: 'Legal Aid Society of New York',
+    orgType: 'legal_aid',
+    serviceTypes: ['benefits_appeal', 'legal_consultation', 'document_prep'],
+    programCodes: ['SNAP', 'MEDICAID', 'TANF'],
+    docassembleUrl: null,
+    intakePhone: '212-577-3300',
+    intakeEmail: null,
+    intakeUrl: 'https://legalaidnyc.org/get-help',
+    languagesServed: ['en', 'es', 'zh', 'ht'],
+  },
+];
+
+export async function seedReferralPartners(): Promise<void> {
+  log.info('[seedReferralPartners] Starting referral_partners seed');
+
+  let inserted = 0;
+  let skipped = 0;
+
+  for (const partner of SEED_PARTNERS) {
+    const existing = await db.execute(
+      sql`SELECT id FROM referral_partners
+          WHERE tenant_id = ${partner.tenantId}
+            AND org_name = ${partner.orgName}
+          LIMIT 1`,
+    );
+
+    if (existing.rows.length > 0) {
+      skipped++;
+      continue;
+    }
+
+    await db.insert(referralPartners).values({
+      tenantId: partner.tenantId,
+      jurisdictionCode: partner.jurisdictionCode,
+      orgName: partner.orgName,
+      orgType: partner.orgType,
+      serviceTypes: partner.serviceTypes,
+      programCodes: partner.programCodes,
+      docassembleUrl: partner.docassembleUrl,
+      intakePhone: partner.intakePhone,
+      intakeEmail: partner.intakeEmail,
+      intakeUrl: partner.intakeUrl,
+      languagesServed: partner.languagesServed,
+      active: true,
+    });
+    inserted++;
+  }
+
+  log.info(
+    `[seedReferralPartners] Done — inserted: ${inserted}, skipped: ${skipped}`,
+  );
+}

@@ -1,0 +1,160 @@
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {getMedicaidIncomeLimitFPLPercent} from '../../programs/snap/snapBenefitConfig.service';
+import type {PolicyAsOf} from '../policy/policyAsOf';
+
+type MedicaidCoverageGroup = 'adult' | 'children' | 'pregnant';
+
+interface MedicaidIncomeRule {
+  ruleName: string;
+  z3Logic: string | null;
+  jurisdictionCode?: string | null;
+  resolvedFplPolicyExpressions?: readonly string[];
+}
+
+export type MedicaidParameterResolver = (
+  jurisdictionCode: string,
+  coverageGroup: MedicaidCoverageGroup,
+  asOf: PolicyAsOf,
+) => Promise<number>;
+
+const INCOME_MULTIPLIER = /(\(\s*\*\s*)\d+(\s+magiIncome\s*\))/i;
+const FPL_MULTIPLIER = /(\(\s*\*\s*)\d+(\s+federalPovertyLevel\s*\))/i;
+const FPL_COMPARISON =
+  /\(assert\s+\(<=\s+\(\*\s*\d+\s+magiIncome\)\s+\(\*\s*\d+\s+federalPovertyLevel\)\)\)/gi;
+
+function coverageGroupForRule(
+  ruleName: string,
+  jurisdictionCode: string,
+  asOfDate: string,
+): MedicaidCoverageGroup {
+  if (/pregnan|maternity/i.test(ruleName)) return 'pregnant';
+  if (/child|pediatric|under[_ -]?19/i.test(ruleName)) return 'children';
+  if (/adult|expansion|parent|magi/i.test(ruleName)) return 'adult';
+  throw new ManualReviewRequiredError(
+    {key: 'MEDICAID.income_limit_coverage_group', jurisdictionCode, asOfDate},
+    'missing',
+  );
+}
+
+function replaceThresholdMultiplier(
+  z3Logic: string,
+  thresholdMultiplier: number,
+  jurisdictionCode: string,
+  asOfDate: string,
+): string {
+  const incomeMatch = z3Logic.match(INCOME_MULTIPLIER);
+  const fplMatch = z3Logic.match(FPL_MULTIPLIER);
+  if (!incomeMatch || !fplMatch) {
+    throw new Error(
+      'Medicaid MAGI rule did not match the supported FPL comparison form.',
+    );
+  }
+
+  const decimal = /^(\d+)(?:\.(\d+))?$/.exec(String(thresholdMultiplier));
+  if (!decimal) {
+    throw new ManualReviewRequiredError(
+      {key: 'MEDICAID.income_limit_fpl_pct', jurisdictionCode, asOfDate},
+      'invalid',
+    );
+  }
+  const fraction = decimal[2] ?? '';
+  const decimalPlaces = Math.max(2, fraction.length);
+  const incomeMultiplier = 10 ** decimalPlaces;
+  const fplMultiplier = Number(
+    `${decimal[1]}${fraction.padEnd(decimalPlaces, '0')}`,
+  );
+  if (
+    !Number.isSafeInteger(incomeMultiplier) ||
+    !Number.isSafeInteger(fplMultiplier)
+  ) {
+    throw new ManualReviewRequiredError(
+      {key: 'MEDICAID.income_limit_fpl_pct', jurisdictionCode, asOfDate},
+      'invalid',
+    );
+  }
+
+  return z3Logic
+    .replace(
+      INCOME_MULTIPLIER,
+      (_match, prefix: string, suffix: string) =>
+        `${prefix}${incomeMultiplier}${suffix}`,
+    )
+    .replace(
+      FPL_MULTIPLIER,
+      (_match, prefix: string, suffix: string) =>
+        `${prefix}${fplMultiplier}${suffix}`,
+    );
+}
+
+export async function resolveMedicaidIncomeZ3Parameters<
+  Rule extends MedicaidIncomeRule,
+>(
+  rules: readonly Rule[],
+  jurisdictionCode: string,
+  asOfDate: string,
+  parameterResolver: MedicaidParameterResolver = getMedicaidIncomeLimitFPLPercent,
+): Promise<Array<Rule & {resolvedFplPolicyExpressions?: readonly string[]}>> {
+  const parameterCache = new Map<string, Promise<number>>();
+  const policyAsOf: PolicyAsOf = {asOfDate, timeZone: 'UTC'};
+
+  const resolveRule = async (rule: Rule) => {
+    // Pathways is resolved by the benefit binder's distinct program key.
+    if (/pathways/i.test(rule.ruleName)) return rule;
+    const z3Logic = rule.z3Logic;
+    if (!z3Logic || !new RegExp(FPL_COMPARISON.source, 'i').test(z3Logic)) {
+      return rule;
+    }
+
+    const coverageGroup = coverageGroupForRule(
+      rule.ruleName,
+      jurisdictionCode,
+      asOfDate,
+    );
+    const parameterJurisdiction = (
+      rule.jurisdictionCode?.trim() || jurisdictionCode
+    ).toLowerCase();
+    const parameterCacheKey = `${parameterJurisdiction}:${coverageGroup}`;
+    let parameter = parameterCache.get(parameterCacheKey);
+    if (!parameter) {
+      parameter = parameterResolver(
+        parameterJurisdiction,
+        coverageGroup,
+        policyAsOf,
+      );
+      parameterCache.set(parameterCacheKey, parameter);
+    }
+    const thresholdMultiplier = await parameter;
+    if (!Number.isFinite(thresholdMultiplier) || thresholdMultiplier <= 0) {
+      throw new ManualReviewRequiredError(
+        {
+          key: `MEDICAID.${coverageGroup}_income_limit_fpl_pct`,
+          jurisdictionCode: parameterJurisdiction,
+          asOfDate,
+        },
+        'missing',
+      );
+    }
+
+    const resolvedExpressions = [...(rule.resolvedFplPolicyExpressions ?? [])];
+    const resolvedLogic = z3Logic.replace(FPL_COMPARISON, expression => {
+      const resolved = replaceThresholdMultiplier(
+        expression,
+        thresholdMultiplier,
+        parameterJurisdiction,
+        asOfDate,
+      );
+      resolvedExpressions.push(resolved);
+      return resolved;
+    });
+    return {
+      ...rule,
+      z3Logic: resolvedLogic,
+      resolvedFplPolicyExpressions: resolvedExpressions,
+    };
+  };
+  const resolvedRules: Array<
+    Rule & {resolvedFplPolicyExpressions?: readonly string[]}
+  > = [];
+  for (const rule of rules) resolvedRules.push(await resolveRule(rule));
+  return resolvedRules;
+}

@@ -1,0 +1,152 @@
+import { db } from '../../api/db';
+import { and, eq } from 'drizzle-orm';
+import type { ProgramCode } from '../../shared/schema/programs';
+import { fairHearingContent } from '../determinations/schema/eligibility.schema';
+import {
+  evaluateAidPaidPending,
+  AppealRequest,
+  AidPaidPendingResult,
+} from './aidPaidPending.service';
+import { logger } from '../../api/shared/logger.service';
+import { FairHearingBaseService } from './fairHearingBase.service';
+import { explicitTenantScopeId } from '../../api/middleware/explicitTenantScope';
+
+// Statutory authority: 7 CFR § 273.15, 42 CFR § 431.206
+
+export interface AppealSubmissionInput {
+  caseId: number;
+  noticeId: string;
+  requestedBy: string;
+  programCode: string;
+  tenantId?: string;
+  jurisdictionCode?: string;
+}
+
+export interface AppealSubmissionResult {
+  hearingRequestId: number;
+  docketId: string | null;
+  isWithinWindow: boolean;
+  priorBenefitAmountCents: number;
+  daysSinceNotice: number;
+  message: string;
+}
+
+export class FairHearingConfigurationError extends Error {
+  readonly code = 'FAIR_HEARING_NOT_CONFIGURED';
+  constructor(programCode: string) {
+    super(`Fair hearing content is not configured for program ${programCode}.`);
+    this.name = 'FairHearingConfigurationError';
+  }
+}
+
+export class InvalidAppealError extends Error {
+  readonly code = 'INVALID_APPEAL';
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidAppealError';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// FairHearingIntakeService — federal track (extends base, uses federal defaults)
+// ---------------------------------------------------------------------------
+
+/**
+ * FairHearingIntakeService
+ *
+ * Federal fair hearing intake for general/federal programs (7 CFR § 273.15,
+ * 42 CFR § 431.206).  Uses all federal defaults from FairHearingBaseService:
+ *   - 90-day appeal window
+ *   - 10-day Aid Paid Pending window
+ *   - 15-day advance notice period
+ *   - Aid Paid Pending applicable
+ *
+ * Jurisdiction-specific logic: delegates DB-backed window evaluation to
+ * aidPaidPending.service which reads adverse_action_notices and applies
+ * the federal statutory gate.
+ *
+ * SINGLE EDIT POINT: to change any federal statutory window, edit
+ * fairHearingBase.service.ts — the constants propagate automatically.
+ */
+export class FairHearingIntakeService extends FairHearingBaseService {
+  readonly statutoryCitation = '7 CFR § 273.15 — Aid Paid Pending';
+}
+
+export const fairHearingIntakeService = new FairHearingIntakeService();
+
+// ---------------------------------------------------------------------------
+// Backward-compatible function export — delegates to aidPaidPending.service
+// ---------------------------------------------------------------------------
+
+/**
+ * submitAppeal — Validates fair hearing configuration is active, then
+ * delegates to aidPaidPending.service. The submission timestamp is always
+ * set server-side (new Date()) — no date is accepted from client input.
+ * Window determination is made against adverseActionNotices.appealDeadline.
+ */
+export async function submitAppeal(
+  input: AppealSubmissionInput,
+): Promise<AppealSubmissionResult> {
+  if (!input.noticeId || input.noticeId.trim() === '') {
+    throw new InvalidAppealError(
+      'A valid noticeId is required to submit a fair hearing appeal.',
+    );
+  }
+  const tenantId = explicitTenantScopeId(input.tenantId);
+  if (!tenantId) {
+    throw new InvalidAppealError(
+      'Tenant context is required to submit a fair hearing appeal.',
+    );
+  }
+
+  const [activeContent] = await db
+    .select({ id: fairHearingContent.id })
+    .from(fairHearingContent)
+    .where(
+      and(
+        eq(fairHearingContent.isActive, true),
+        eq(fairHearingContent.languageCode, 'en'),
+      ),
+    )
+    .limit(1);
+
+  if (!activeContent) {
+    throw new FairHearingConfigurationError(input.programCode);
+  }
+
+  // submittedAt is always server-side — never client-supplied.
+  const submittedAt = new Date();
+
+  const appealRequest: AppealRequest = {
+    caseId: input.caseId,
+    noticeId: input.noticeId,
+    submittedAt,
+    requestedBy: input.requestedBy,
+    programCode: input.programCode as ProgramCode,
+    tenantId,
+    jurisdictionCode: input.jurisdictionCode,
+  };
+
+  const result: AidPaidPendingResult =
+    await evaluateAidPaidPending(appealRequest);
+
+  const message = result.isWithinWindow
+    ? `Appeal accepted before appeal deadline (${result.daysSinceNotice} days since notice). Aid Paid Pending freeze active — benefits continue at prior level per 7 CFR § 273.15.`
+    : `Appeal accepted after appeal deadline (${result.daysSinceNotice} days since notice). Hearing will proceed per 7 CFR § 273.15 without benefit freeze.`;
+
+  logger.info('[FairHearingIntake] Appeal submitted', {
+    caseId: input.caseId,
+    hearingRequestId: result.hearingRequestId,
+    isWithinWindow: result.isWithinWindow,
+    submittedAt: submittedAt.toISOString(),
+  });
+
+  return {
+    hearingRequestId: result.hearingRequestId,
+    docketId: result.docketId,
+    isWithinWindow: result.isWithinWindow,
+    priorBenefitAmountCents: result.priorBenefitAmountCents,
+    daysSinceNotice: result.daysSinceNotice,
+    message,
+  };
+}

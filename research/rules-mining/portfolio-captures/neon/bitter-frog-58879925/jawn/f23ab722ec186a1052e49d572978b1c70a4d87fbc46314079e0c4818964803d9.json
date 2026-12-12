@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "bitter-frog-58879925",
+    "branchId": "br-snowy-scene-b427x31r",
+    "database": "jawn"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/bitter-frog-58879925/jawn-450.json",
+  "rawCaptureSha256": "f23ab722ec186a1052e49d572978b1c70a4d87fbc46314079e0c4818964803d9",
+  "sourceObjectCount": 472,
+  "offset": 450,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "tstz_dist",
+      "signature": "timestamp with time zone, timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION public.tstz_dist(timestamp with time zone, timestamp with time zone)\n RETURNS interval\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$tstz_dist$function$\n",
+      "definitionSha256": "d0706b0cf1349beb1ae3cdb339b3c63d9d99d73abd27591cae7cc48dc5b769f0",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "app",
+      "object_name": "audit_log.tenant_isolation",
+      "signature": "tenant_isolation",
+      "definition": "{\"roles\": [\"jawn_app\"], \"using\": \"(tenant_id = app.current_tenant())\", \"command\": \"ALL\", \"withCheck\": \"(tenant_id = app.current_tenant())\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "b5e621cf1d1cc001d1672968e459ea6b97b4383b98d1c88a295b33b3b5145c74",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "app",
+      "object_name": "cases.tenant_isolation",
+      "signature": "tenant_isolation",
+      "definition": "{\"roles\": [\"jawn_app\"], \"using\": \"(tenant_id = app.current_tenant())\", \"command\": \"ALL\", \"withCheck\": \"(tenant_id = app.current_tenant())\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "b5e621cf1d1cc001d1672968e459ea6b97b4383b98d1c88a295b33b3b5145c74",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "app",
+      "object_name": "determinations.tenant_isolation",
+      "signature": "tenant_isolation",
+      "definition": "{\"roles\": [\"jawn_app\"], \"using\": \"(tenant_id = app.current_tenant())\", \"command\": \"ALL\", \"withCheck\": \"(tenant_id = app.current_tenant())\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "b5e621cf1d1cc001d1672968e459ea6b97b4383b98d1c88a295b33b3b5145c74",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "app",
+      "object_name": "households.tenant_isolation",
+      "signature": "tenant_isolation",
+      "definition": "{\"roles\": [\"jawn_app\"], \"using\": \"(tenant_id = app.current_tenant())\", \"command\": \"ALL\", \"withCheck\": \"(tenant_id = app.current_tenant())\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "b5e621cf1d1cc001d1672968e459ea6b97b4383b98d1c88a295b33b3b5145c74",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "app",
+      "object_name": "notices.tenant_isolation",
+      "signature": "tenant_isolation",
+      "definition": "{\"roles\": [\"jawn_app\"], \"using\": \"(tenant_id = app.current_tenant())\", \"command\": \"ALL\", \"withCheck\": \"(tenant_id = app.current_tenant())\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "b5e621cf1d1cc001d1672968e459ea6b97b4383b98d1c88a295b33b3b5145c74",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "app",
+      "object_name": "tenants.tenant_self",
+      "signature": "tenant_self",
+      "definition": "{\"roles\": [\"jawn_app\"], \"using\": \"(id = app.current_tenant())\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "425c7567954c5073462261d6865f9df4374e723f2b446822ad56203f0db618f5",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "app",
+      "object_name": "audit_chain",
+      "signature": "24791",
+      "definition": "CREATE TRIGGER audit_chain BEFORE INSERT ON app.audit_log FOR EACH ROW EXECUTE FUNCTION app.audit_before_insert()",
+      "definitionSha256": "5a1e0661e745e326ecfe6ca1f90a15b8a24fa023fd6f07c09d8295391de51af5",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "app",
+      "object_name": "audit_no_change",
+      "signature": "24792",
+      "definition": "CREATE TRIGGER audit_no_change BEFORE DELETE OR UPDATE ON app.audit_log FOR EACH ROW EXECUTE FUNCTION app.audit_immutable()",
+      "definitionSha256": "61d318f0fead1c1ad77e272bb7f27d0fa958deac003518d33983e01aaa4fb648",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "app",
+      "object_name": "audit_no_truncate",
+      "signature": "24793",
+      "definition": "CREATE TRIGGER audit_no_truncate BEFORE TRUNCATE ON app.audit_log FOR EACH STATEMENT EXECUTE FUNCTION app.audit_immutable()",
+      "definitionSha256": "b348d8eed31560535313504ac093b94711957e4f947953b3ef65d5ecd14265f4",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "app",
+      "object_name": "determinations_no_change",
+      "signature": "32981",
+      "definition": "CREATE TRIGGER determinations_no_change BEFORE DELETE OR UPDATE ON app.determinations FOR EACH ROW EXECUTE FUNCTION app.deny_mutation()",
+      "definitionSha256": "3109de377c47b1c7372e2c97ccab38011e29207d25b2d26fe26018d3524a5217",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "app",
+      "object_name": "determinations_no_truncate",
+      "signature": "32982",
+      "definition": "CREATE TRIGGER determinations_no_truncate BEFORE TRUNCATE ON app.determinations FOR EACH STATEMENT EXECUTE FUNCTION app.deny_mutation()",
+      "definitionSha256": "b659a87a057a29d8641a7932b310cffff5b6bfea3e402cfe41a52f0746c21f8b",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "app",
+      "object_name": "notices_no_change",
+      "signature": "32983",
+      "definition": "CREATE TRIGGER notices_no_change BEFORE DELETE OR UPDATE ON app.notices FOR EACH ROW EXECUTE FUNCTION app.deny_mutation()",
+      "definitionSha256": "3d9ab9b79387f14b9545efdad467b73663e2e53ea184b9731a9f1a5e7c72f74b",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "app",
+      "object_name": "notices_no_truncate",
+      "signature": "32984",
+      "definition": "CREATE TRIGGER notices_no_truncate BEFORE TRUNCATE ON app.notices FOR EACH STATEMENT EXECUTE FUNCTION app.deny_mutation()",
+      "definitionSha256": "74e46a235131b4c7cc02fbb03795797b3e5def7ff7bfd88b23b87114bfc9d16f",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "policy",
+      "object_name": "concepts_history",
+      "signature": "32895",
+      "definition": "CREATE TRIGGER concepts_history AFTER INSERT OR DELETE OR UPDATE ON policy.concepts FOR EACH ROW EXECUTE FUNCTION policy.log_reference_change()",
+      "definitionSha256": "c1a22c930daed02068ee38677b138d23be635da0eb60dc544c8fa20a7858ed0f",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "policy",
+      "object_name": "param_sets_history",
+      "signature": "32899",
+      "definition": "CREATE TRIGGER param_sets_history AFTER INSERT OR DELETE OR UPDATE ON policy.param_sets FOR EACH ROW EXECUTE FUNCTION policy.log_reference_change()",
+      "definitionSha256": "5d0184cd7ff7ac86b7d064dc0666f6a1765a68b96bea5c83fd96f571a4c24159",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "policy",
+      "object_name": "parameter_values_history",
+      "signature": "32897",
+      "definition": "CREATE TRIGGER parameter_values_history AFTER INSERT OR DELETE OR UPDATE ON policy.parameter_values FOR EACH ROW EXECUTE FUNCTION policy.log_reference_change()",
+      "definitionSha256": "65b43b2cc250e6193489a62d0860b99620fdf6ca4cee675e3d133313809a13c3",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "policy",
+      "object_name": "parameters_history",
+      "signature": "32896",
+      "definition": "CREATE TRIGGER parameters_history AFTER INSERT OR DELETE OR UPDATE ON policy.parameters FOR EACH ROW EXECUTE FUNCTION policy.log_reference_change()",
+      "definitionSha256": "f25bcf31d216be309796bff4221e9935d0001ab2df54fbc0dfdc5d64caaff403",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "policy",
+      "object_name": "reference_history_no_change",
+      "signature": "32900",
+      "definition": "CREATE TRIGGER reference_history_no_change BEFORE DELETE OR UPDATE ON policy.reference_history FOR EACH ROW EXECUTE FUNCTION policy.deny_mutation()",
+      "definitionSha256": "0039775d0de6973402c3afbc64e9d8b959c5646627f2694b125c5534b4c81995",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "policy",
+      "object_name": "reference_history_no_truncate",
+      "signature": "32901",
+      "definition": "CREATE TRIGGER reference_history_no_truncate BEFORE TRUNCATE ON policy.reference_history FOR EACH STATEMENT EXECUTE FUNCTION policy.deny_mutation()",
+      "definitionSha256": "c77f9eb35cb1f922122e68664d644efbc1c1aa15efa2b5b110b1a74e7fb6ea4d",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "policy",
+      "object_name": "rules_history",
+      "signature": "32894",
+      "definition": "CREATE TRIGGER rules_history AFTER INSERT OR DELETE OR UPDATE ON policy.rules FOR EACH ROW EXECUTE FUNCTION policy.log_reference_change()",
+      "definitionSha256": "9c49194662fc43cd689177919749832a0489f308c13e639cef931ddf775f38b1",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "policy",
+      "object_name": "sources_history",
+      "signature": "32898",
+      "definition": "CREATE TRIGGER sources_history AFTER INSERT OR DELETE OR UPDATE ON policy.sources FOR EACH ROW EXECUTE FUNCTION policy.log_reference_change()",
+      "definitionSha256": "c70ed7fabc8024227c347902297437e6222d1ef5b3db86c03028ac2b6282eddc",
+      "observedAt": "2026-11-12T22:56:47.119Z",
+      "transactionSnapshot": "47105:47105:"
+    }
+  ]
+}

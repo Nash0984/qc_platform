@@ -1,0 +1,226 @@
+/**
+ * CCDF Eligibility Route
+ * ======================
+ * POST /api/eligibility/ccdf
+ *
+ * Task #6261 — Wire the CCDF engine into the eligibility worker eligibility dashboard
+ *
+ * Calls evaluateCcdfEligibility() and returns the structured CcdfEligibilityResult,
+ * including:
+ *   - isEligible / priority / approvedActivity
+ *   - Monthly copay (cents) and weekly copay (cents)
+ *   - Provider tier and effective market rate
+ *   - Continuous-eligibility window dates (45 CFR § 98.21)
+ *   - Full breakdown and CFR citations
+ *
+ * Auth: eligibility_worker or higher (matches existing /api/eligibility routes).
+ * HIPAA: § 164.312(b) audit logging included for PHI income data access.
+ */
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { evaluateCcdfEligibility } from '../../engine/policy/rulesEngines/ccdfRulesEngine.service';
+import { caseDataService } from '../../cases/determinations/caseData.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../shared/logger.service';
+import { regulationReference } from '../../engine/policy/regulationReference.service';
+import {
+  getCcdfIncomeLimit,
+  getCcdfCopayTiers,
+  getCcdfProviderMarketRateCents,
+} from '../../programs/ccdf/ccdfLookup.service';
+import { currentPolicyAsOf } from '../../engine/policy/policyAsOf';
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('eligibility_worker'));
+
+const CcdfRequestSchema = z.object({
+  caseId: z.coerce.number().int().positive(),
+  jurisdictionCode: z.string().length(2),
+  householdSize: z.coerce.number().int().min(1).max(20),
+  grossMonthlyIncomeCents: z.coerce.number().int().min(0),
+  isEmployed: z.boolean(),
+  isInTraining: z.boolean(),
+  isJobSeeking: z.boolean(),
+  specialNeedsChild: z.boolean(),
+  tanfEnrolled: z.boolean(),
+  providerType: z
+    .enum([
+      'licensed_center',
+      'licensed_family',
+      'license_exempt',
+      'relative_inhome',
+    ]),
+  childrenAges: z.array(z.number().int().min(0).max(21)).min(1).max(15),
+});
+
+/**
+ * POST /api/eligibility/ccdf
+ *
+ * Run a real-time CCDF eligibility determination for a case.
+ * Case facts are required in the request. Income and eligibility policy values
+ * are resolved from approved, effective records for the exact jurisdiction.
+ *
+ * @apiDoc {"title":"Determine CCDF Eligibility","auth":"role:eligibility_worker+","description":"Runs a CCDF eligibility calculation using exact-jurisdiction, approved, effective policy records. Missing policy data returns manual review.","requestShape":{"caseId":"required","jurisdictionCode":"required 2-char state code","householdSize":"required integer","grossMonthlyIncomeCents":"required income in cents","isEmployed":"required boolean","isInTraining":"required boolean","isJobSeeking":"required boolean","specialNeedsChild":"required boolean","tanfEnrolled":"required boolean","providerType":"required provider type","childrenAges":"required child ages in years"}}
+ */
+router.post(
+  '/ccdf',
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = CcdfRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+
+    const {
+      caseId,
+      jurisdictionCode,
+      householdSize,
+      grossMonthlyIncomeCents,
+      isEmployed,
+      isInTraining,
+      isJobSeeking,
+      specialNeedsChild,
+      tanfEnrolled,
+      providerType,
+      childrenAges,
+    } = parsed.data;
+    const policyJurisdictionCode = jurisdictionCode.trim().toUpperCase();
+
+    const userId = String(
+      (req.user as { id?: unknown } | undefined)?.id ?? 'unknown',
+    );
+
+    await auditLogService
+      .logSensitiveAccess(
+        userId,
+        'case',
+        String(caseId),
+        ['income', 'householdSize'],
+        req,
+      )
+      .catch((auditErr) => {
+        logger.warn(
+          'CCDF route: audit log write failed — HIPAA § 164.312(b) audit gap',
+          {
+            caseId,
+            userId,
+            err: String(auditErr),
+          },
+        );
+      });
+
+    const caseRecord = await caseDataService.getCaseWithHousehold(caseId);
+    if (!caseRecord) {
+      return res.status(404).json({ success: false, error: 'Case not found' });
+    }
+
+    const asOf = currentPolicyAsOf('UTC');
+    try {
+      const [smiResult, incomeLimitCents, copayTiers, marketRateCents] =
+        await Promise.all([
+          regulationReference.getSMIThreshold(
+            policyJurisdictionCode,
+            householdSize,
+            asOf.asOfDate,
+          ),
+          getCcdfIncomeLimit(policyJurisdictionCode, householdSize, asOf),
+          getCcdfCopayTiers(policyJurisdictionCode, asOf),
+          getCcdfProviderMarketRateCents(
+            policyJurisdictionCode,
+            providerType,
+            asOf,
+          ),
+        ]);
+      const det = evaluateCcdfEligibility({
+        jurisdictionCode: policyJurisdictionCode,
+        asOfDate: asOf.asOfDate,
+        householdSize,
+        grossMonthlyIncomeCents,
+        childrenAges,
+        isEmployed,
+        isInTraining,
+        isJobSeeking,
+        specialNeedsChild,
+        tanfEnrolled,
+        providerType,
+        incomeLimitCents,
+        smi100MonthlyCents: smiResult.monthlyAmountCents,
+        copayTiers,
+        marketRateCents,
+      });
+
+      const weeklyCopayCents = Math.round(det.copayCents / 4.33);
+
+      const today = new Date();
+      const windowStart = today.toISOString().split('T')[0];
+      const windowEnd = new Date(today.getTime() + 365 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split('T')[0];
+
+      logger.info('CCDF eligibility determination complete', {
+        caseId,
+        jurisdictionCode: policyJurisdictionCode,
+        isEligible: det.isEligible,
+        priority: det.priority,
+      });
+
+      return res.json({
+        success: true,
+        caseId,
+        jurisdictionCode: policyJurisdictionCode,
+        isEligible: det.isEligible,
+        priority: det.priority,
+        approvedActivity: det.approvedActivity,
+        incomeTestBypassed: det.incomeTestBypassed,
+        activityTestPassed: det.activityTestPassed,
+        childAgeTestPassed: det.childAgeTestPassed,
+        providerType: det.providerType,
+        monthlyCopayCents: det.copayCents,
+        weeklyCopayCents,
+        subsidyCents: det.subsidyCents,
+        marketRateCents: det.marketRateCents,
+        effectiveMarketRateCents: det.effectiveMarketRateCents,
+        copayRatePercent: det.copayRatePercent,
+        continuousEligibilityWindowStart: windowStart,
+        continuousEligibilityWindowEnd: windowEnd,
+        ineligibilityReasons: det.ineligibilityReasons,
+        breakdown: det.breakdown,
+        citations: det.citations,
+        determinedAt: today.toISOString(),
+      });
+    } catch (err) {
+      logger.error('CCDF determination failed', {
+        caseId,
+        jurisdictionCode: policyJurisdictionCode,
+        err: String(err),
+      });
+      if (
+        err instanceof Error &&
+        (err.message.includes('MANUAL_REVIEW_REQUIRED') ||
+          err.message.includes('manualReviewRequired') ||
+          'code' in err &&
+            err.code === 'DATABASE_CONFIG_ERROR')
+      ) {
+        return res.status(422).json({
+          success: false,
+          error: 'Manual review required; approved policy data is unavailable.',
+          code: 'MANUAL_REVIEW_REQUIRED',
+        });
+      }
+      return res.status(500).json({
+        success: false,
+        error: 'CCDF determination failed',
+        code: 'CCDF_ENGINE_ERROR',
+      });
+    }
+  }),
+);
+
+export default router;

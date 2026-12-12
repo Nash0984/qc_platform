@@ -1,0 +1,126 @@
+import { Router, Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { publicRateLimiter } from '../middleware/enhancedRateLimiting';
+import { requireAuth } from '../middleware/auth';
+import { denyUnreviewedSavedSessionAccess } from '../middleware/savedSessionAccess';
+import { getDb } from '../infrastructure/database';
+import { unifiedIntakeSessions } from '../../users/auth/schema/platform.schema';
+import { eq, and, ne, isNull, gt, desc } from 'drizzle-orm';
+import crypto from 'crypto';
+import { hashSessionToken } from '../utils/sessionTokenHash';
+
+const router = Router();
+
+/**
+ * POST /api/unified-intake/save-progress
+ * Saved-session writes are paused until ownership and recovery authorization are reviewed.
+ * @apiDoc { "title": "Save Intake Progress", "auth": "unavailable", "description": "Saved-session writes are paused until ownership and recovery authorization are reviewed." }
+ */
+router.post(
+  '/save-progress',
+  denyUnreviewedSavedSessionAccess,
+);
+
+/**
+ * POST /api/unified-intake/resume
+ * Saved-session recovery is paused pending authorization review.
+ * @apiDoc {"title":"Resume Intake","auth":"unavailable","description":"Saved-session recovery is paused until ownership and recovery authorization are reviewed."}
+ */
+router.post(
+  '/resume',
+  publicRateLimiter,
+  denyUnreviewedSavedSessionAccess,
+);
+
+/**
+ * POST /api/unified-intake/lookup
+ * Saved-profile lookup is paused pending authorization review.
+ * @apiDoc { "title": "Lookup Returning Applicant", "auth": "unavailable", "description": "Saved-profile lookup is paused until ownership and recovery authorization are reviewed." }
+ */
+router.post(
+  '/lookup',
+  publicRateLimiter,
+  denyUnreviewedSavedSessionAccess,
+);
+
+/**
+ * GET /api/unified-intake/session
+ * Returns the authenticated user's most-recent incomplete draft session so the
+ * MyBenefits page can surface a "Continue your draft" resume card.
+ * @apiDoc { "title": "Get Active Intake Session", "auth": "user", "description": "Returns the authenticated user's most-recent non-submitted, non-expired intake session. Used by the MyBenefits dashboard to surface a 'Continue your draft' card. Returns null when no active draft exists." }
+ *
+ * Only rows where submissionStatus is NOT 'submitted' or 'routed', the session
+ * has not been deleted, and has not expired are eligible.
+ */
+router.get(
+  '/session',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const db = getDb();
+    const now = new Date();
+
+    const rows = await db
+      .select({
+        id: unifiedIntakeSessions.id,
+        currentStep: unifiedIntakeSessions.currentStep,
+        selectedPrograms: unifiedIntakeSessions.selectedPrograms,
+        submissionStatus: unifiedIntakeSessions.submissionStatus,
+        updatedAt: unifiedIntakeSessions.updatedAt,
+      })
+      .from(unifiedIntakeSessions)
+      .where(
+        and(
+          eq(unifiedIntakeSessions.userId, userId),
+          ne(unifiedIntakeSessions.submissionStatus, 'submitted'),
+          ne(unifiedIntakeSessions.submissionStatus, 'routed'),
+          isNull(unifiedIntakeSessions.deletedAt),
+          gt(unifiedIntakeSessions.expiresAt, now),
+        ),
+      )
+      .orderBy(desc(unifiedIntakeSessions.updatedAt))
+      .limit(1);
+
+    if (rows.length === 0) {
+      return res.json({ session: null });
+    }
+
+    const session = rows[0];
+    const sessionToken = crypto.randomBytes(32).toString('hex');
+    await db
+      .update(unifiedIntakeSessions)
+      .set({
+        sessionTokenHash: hashSessionToken(sessionToken),
+        updatedAt: new Date(),
+      })
+      .where(eq(unifiedIntakeSessions.id, session.id));
+    return res.json({
+      session: {
+        sessionToken,
+        currentStep: session.currentStep,
+        selectedPrograms: Array.isArray(session.selectedPrograms)
+          ? session.selectedPrograms
+          : [],
+        submissionStatus: session.submissionStatus,
+        updatedAt: session.updatedAt,
+      },
+    });
+  }),
+);
+
+/**
+ * POST /api/unified-intake/mark-submitted
+ * Called by the frontend after all fan-out calls settle to advance the session
+ * FSM from draft → submitted → routed.
+ * @apiDoc { "title": "Mark Intake Session Submitted", "auth": "unavailable", "description": "Saved-session updates are paused until ownership and recovery authorization are reviewed." }
+ */
+router.post(
+  '/mark-submitted',
+  denyUnreviewedSavedSessionAccess,
+);
+
+export default router;

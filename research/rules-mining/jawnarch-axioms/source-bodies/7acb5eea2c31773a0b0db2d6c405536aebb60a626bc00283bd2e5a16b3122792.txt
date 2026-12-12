@@ -1,0 +1,317 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+/**
+ * TANF Federal Reporting Schema — ACF-199 and ACF-196R
+ *
+ * 45 CFR § 265 — Reporting requirements for TANF programs
+ * 45 CFR § 265.3 — Quarterly data reports (Section 1 Active Families; Section 2 Closed Cases)
+ * 45 CFR § 265.9 — Expenditure reports (ACF-196R)
+ *
+ * These tables track:
+ *   1. tanf_acf199_records — per-family extract rows produced for ACF-199 quarterly submission
+ *      (Section 1: Active Families; Section 2: Closed-Case Families)
+ *   2. tanf_acf196r_records — aggregate quarterly expenditure summary rows for ACF-196R
+ *   3. tanf_federal_extract_runs — audit trail for every ACF extract generation event
+ */
+
+import {
+  pgTable,
+  serial,
+  varchar,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  text,
+  decimal,
+  index,
+} from 'drizzle-orm/pg-core';
+import { STATUTORY_CITATIONS } from '../../../shared/citations/cfrCitationConstants';
+import { jawnIeeSchema } from '../../../shared/schema/jawnIeeSchema';
+
+export const acfExtractTypeEnum = jawnIeeSchema.enum('acf_extract_type', [
+  'acf199',
+  'acf196r',
+]);
+
+export const tanfSubmissionMethodEnum = jawnIeeSchema.enum('tanf_submission_method', [
+  'manual_upload',
+  'api',
+  'sftp',
+  'email',
+  'other',
+]);
+
+export const tanfSubmissionStatusEnum = jawnIeeSchema.enum('tanf_submission_status', [
+  'pending',
+  'accepted',
+  'rejected',
+  'under_review',
+]);
+
+export const acfExtractStatusEnum = jawnIeeSchema.enum('acf_extract_status', [
+  'pending',
+  'generating',
+  'complete',
+  'failed',
+]);
+
+export const acf199SectionEnum = jawnIeeSchema.enum('acf199_section', [
+  'section1_active',
+  'section2_closed',
+]);
+
+/**
+ * tanf_federal_extract_runs — one row per extract generation event
+ * Each run links to 1..N tanf_acf199_records or a single tanf_acf196r_records row.
+ * The cryptographic audit trail is kept in audit_logs (action: ACF_EXTRACT_GENERATED).
+ */
+export const tanfFederalExtractRuns = pgTable(
+  'tanf_federal_extract_runs',
+  {
+    id: serial('id').primaryKey(),
+    extractType: acfExtractTypeEnum('extract_type').notNull(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }).notNull(),
+    fiscalYear: integer('fiscal_year').notNull(),
+    reportingQuarter: varchar('reporting_quarter', { length: 7 }).notNull(),
+    status: acfExtractStatusEnum('status').notNull().default('pending'),
+    recordCount: integer('record_count').default(0),
+    generatedByUserId: varchar('generated_by_user_id', { length: 255 }),
+    generatedByUsername: varchar('generated_by_username', { length: 255 }),
+    generatedAt: timestamp('generated_at'),
+    fileFormat: varchar('file_format', { length: 16 }).default('csv'),
+    auditLogId: varchar('audit_log_id', { length: 255 }),
+    statutoryCitation: varchar('statutory_citation', { length: 128 }).default(
+      STATUTORY_CITATIONS.TANF_EXTRACT_QUARTERLY,
+    ),
+    errorMessage: text('error_message'),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_tanf_extract_runs_jurisdiction').on(table.jurisdictionCode),
+    index('idx_tanf_extract_runs_type_quarter').on(
+      table.extractType,
+      table.fiscalYear,
+      table.reportingQuarter,
+    ),
+    index('idx_tanf_extract_runs_status').on(table.status),
+  ],
+);
+
+/**
+ * tanf_acf199_records — ACF-199 TDRS field-spec records, one per assistance unit
+ *
+ * Fields map to the TANF Data Reporting System (TDRS) ACF-199 specification:
+ *   Section 1 (Active Families) and Section 2 (Closed-Case Families)
+ * All monetary values in integer cents. Work hours as weekly average.
+ * Statutory basis: 45 CFR § 265.3(a)–(b).
+ */
+export const tanfAcf199Records = pgTable(
+  'tanf_acf199_records',
+  {
+    id: serial('id').primaryKey(),
+    runId: integer('run_id').notNull(),
+    section: acf199SectionEnum('section').notNull().default('section1_active'),
+
+    // JAWN jurisdiction identity (may be sub-state, e.g. 'PHL').
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }).notNull(),
+    // Federal ACF contract field: the 2-character state the jurisdiction reports
+    // under ('PHL' -> 'PA'). Distinct from jurisdictionCode and required by the
+    // TDRS layout, so it cannot be derived away at write time.
+    stateCode: varchar('state_code', { length: 2 }).notNull(),
+    reportingYear: integer('reporting_year').notNull(),
+    reportingQuarter: varchar('reporting_quarter', { length: 7 }).notNull(),
+
+    caseId: integer('case_id'),
+    familyId: varchar('family_id', { length: 64 }).notNull(),
+    stratum: integer('stratum').default(1),
+
+    familyType: varchar('family_type', { length: 16 })
+      .notNull()
+      .default('two_parent'),
+    householdSize: integer('household_size').notNull().default(1),
+    adultCount: integer('adult_count').notNull().default(1),
+    childCount: integer('child_count').notNull().default(0),
+    childrenUnder18: integer('children_under_18').default(0),
+
+    countableMonths: integer('countable_months').default(0),
+    monthsInCurrentEpisode: integer('months_in_current_episode').default(0),
+
+    benefitAmountMonthlyCents: integer('benefit_amount_monthly_cents'),
+    earningsMonthlyCents: integer('earnings_monthly_cents'),
+    unearnedIncomeMonthlyCents: integer('unearned_income_monthly_cents'),
+    childCareSubsidyCents: integer('child_care_subsidy_cents'),
+
+    workParticipationActivityCode: varchar('work_participation_activity_code', {
+      length: 8,
+    }),
+    workParticipationHoursWeekly: decimal('work_participation_hours_weekly', {
+      precision: 5,
+      scale: 2,
+    }),
+    hoursWorkedWeekly: integer('hours_worked_weekly'),
+    goodCauseExemption: boolean('good_cause_exemption').default(false),
+    employmentStatus: varchar('employment_status', { length: 32 }),
+
+    closureReason: varchar('closure_reason', { length: 64 }),
+    closureDate: timestamp('closure_date'),
+
+    familyViolenceIndicator: boolean('family_violence_indicator').default(
+      false,
+    ),
+    receivesSubsidizedHousing: boolean('receives_subsidized_housing').default(
+      false,
+    ),
+    receivesSubsidizedChildCare: boolean(
+      'receives_subsidized_child_care',
+    ).default(false),
+
+    headOfHouseholdAge: integer('head_of_household_age'),
+    headOfHouseholdHasDisability: boolean(
+      'head_of_household_has_disability',
+    ).default(false),
+    headOfHouseholdCitizenshipStatus: varchar(
+      'head_of_household_citizenship_status',
+      {
+        length: 32,
+      },
+    ),
+
+    statutoryCitation: varchar('statutory_citation', { length: 128 }).default(
+      STATUTORY_CITATIONS.TANF_EXTRACT_QUARTERLY,
+    ),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_acf199_run').on(table.runId),
+    index('idx_acf199_jurisdiction_quarter').on(
+      table.jurisdictionCode,
+      table.reportingYear,
+      table.reportingQuarter,
+    ),
+    index('idx_acf199_case').on(table.caseId),
+  ],
+);
+
+/**
+ * tanf_acf196r_records — ACF-196R TANF Quarterly Financial Report
+ *
+ * Aggregate expenditure data per 45 CFR § 265.9 and the ACF-196R form spec.
+ * One row per jurisdiction × fiscal year × quarter.
+ * All monetary values in integer cents.
+ */
+export const tanfAcf196rRecords = pgTable(
+  'tanf_acf196r_records',
+  {
+    id: serial('id').primaryKey(),
+    runId: integer('run_id').notNull(),
+
+    // JAWN jurisdiction identity (may be sub-state, e.g. 'PHL').
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }).notNull(),
+    // Federal ACF contract field: the 2-character state the jurisdiction reports
+    // under ('PHL' -> 'PA'). Distinct from jurisdictionCode and required by the
+    // ACF-196R layout.
+    stateCode: varchar('state_code', { length: 2 }).notNull(),
+    fiscalYear: integer('fiscal_year').notNull(),
+    reportingQuarter: varchar('reporting_quarter', { length: 7 }).notNull(),
+    quarterStartDate: timestamp('quarter_start_date'),
+    quarterEndDate: timestamp('quarter_end_date'),
+
+    totalFamiliesServed: integer('total_families_served').default(0),
+    totalFamiliesActiveEom: integer('total_families_active_eom').default(0),
+    totalFamiliesClosedDuringQuarter: integer(
+      'total_families_closed_during_quarter',
+    ).default(0),
+    totalFamiliesOpenedDuringQuarter: integer(
+      'total_families_opened_during_quarter',
+    ).default(0),
+
+    totalBenefitExpendituresCents: integer(
+      'total_benefit_expenditures_cents',
+    ).default(0),
+    totalAdminExpendituresCents: integer(
+      'total_admin_expenditures_cents',
+    ).default(0),
+    totalChildCareExpendituresCents: integer(
+      'total_child_care_expenditures_cents',
+    ).default(0),
+    totalTransportationCents: integer('total_transportation_cents').default(0),
+    totalOtherServicesCents: integer('total_other_services_cents').default(0),
+
+    avgMonthlyBenefitCents: integer('avg_monthly_benefit_cents'),
+    medianMonthlyBenefitCents: integer('median_monthly_benefit_cents'),
+    avgCountableMonths: decimal('avg_countable_months', {
+      precision: 5,
+      scale: 2,
+    }),
+
+    workParticipationRatePct: decimal('work_participation_rate_pct', {
+      precision: 5,
+      scale: 2,
+    }),
+    twoParentWorkRatePct: decimal('two_parent_work_rate_pct', {
+      precision: 5,
+      scale: 2,
+    }),
+
+    statutoryCitation: varchar('statutory_citation', { length: 128 }).default(
+      STATUTORY_CITATIONS.TANF_FINANCIAL_REPORTING,
+    ),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_acf196r_run').on(table.runId),
+    index('idx_acf196r_jurisdiction_quarter').on(
+      table.jurisdictionCode,
+      table.fiscalYear,
+      table.reportingQuarter,
+    ),
+  ],
+);
+
+/**
+ * tanf_submission_log — one row per submission event to HHS/ACF TDRS
+ *
+ * Tracks when an extract file was actually filed with the federal system,
+ * the method used, the HHS confirmation number returned, and the resulting
+ * acceptance status. Supports compliance management for state program directors.
+ *
+ * Statutory basis: 45 CFR § 265.3 / 45 CFR § 265.9 — quarterly filing obligations.
+ */
+export const tanfSubmissionLog = pgTable(
+  'tanf_submission_log',
+  {
+    id: serial('id').primaryKey(),
+    runId: integer('run_id').notNull(),
+    submittedAt: timestamp('submitted_at').notNull().defaultNow(),
+    submissionMethod: tanfSubmissionMethodEnum('submission_method')
+      .notNull()
+      .default('manual_upload'),
+    hhsConfirmationNumber: varchar('hhs_confirmation_number', { length: 128 }),
+    submissionStatus: tanfSubmissionStatusEnum('submission_status')
+      .notNull()
+      .default('pending'),
+    submittedByUserId: varchar('submitted_by_user_id', { length: 255 }),
+    submittedByUsername: varchar('submitted_by_username', { length: 255 }),
+    notes: text('notes'),
+    statutoryCitation: varchar('statutory_citation', { length: 128 }).default(
+      STATUTORY_CITATIONS.TANF_DATA_REPORTING,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_tanf_submission_log_run_id').on(table.runId),
+    index('idx_tanf_submission_log_status').on(table.submissionStatus),
+    index('idx_tanf_submission_log_submitted_at').on(table.submittedAt),
+  ],
+);
+
+export type TanfFederalExtractRun = typeof tanfFederalExtractRuns.$inferSelect;
+export type InsertTanfAcf199Record = typeof tanfAcf199Records.$inferInsert;
+export type InsertTanfAcf196rRecord = typeof tanfAcf196rRecords.$inferInsert;
+export type TanfSubmissionLog = typeof tanfSubmissionLog.$inferSelect;
+export type InsertTanfSubmissionLog = typeof tanfSubmissionLog.$inferInsert;

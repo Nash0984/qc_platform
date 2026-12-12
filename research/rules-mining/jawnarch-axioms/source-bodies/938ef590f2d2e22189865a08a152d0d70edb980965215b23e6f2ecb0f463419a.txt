@@ -1,0 +1,369 @@
+import { getFPL } from '../jurisdictionRulesEngines.shared';
+import { IllinoisRulesEngine } from './il.rulesEngine';
+import {
+  resolveEligibilityParameter,
+  resolveEligibilityParameterPercent,
+} from '../../programParameter.service';
+
+// ============================================================
+// Chicago / Cook County (CHI) Rules Engine — Task #11094
+// Extends IllinoisRulesEngine for IL state/federal programs.
+// Adds city-funded program eligibility for 7 CHI/COOK programs:
+//   CHI_UBR, CHI_CITYKEY, CHI_EMERGENCY_AID (City of Chicago)
+//   COOK_HOMEOWNER_EXEMPTION, COOK_SENIOR_EXEMPTION,
+//   COOK_SENIOR_FREEZE, COOK_DISABILITY_EXEMPTION (Cook County)
+//
+// All monetary comparisons use integer cents only (ADR-006).
+// FPL lookups: DB-backed, fail-closed (ADR-010).
+// ============================================================
+
+export type ChiCityProgram =
+  | 'chi_ubr'
+  | 'chi_citykey'
+  | 'chi_emergency_aid'
+  | 'cook_homeowner_exemption'
+  | 'cook_senior_exemption'
+  | 'cook_senior_freeze'
+  | 'cook_disability_exemption';
+
+export interface ChiCityProgramInput {
+  /** Household size for FPL lookup. */
+  householdSize: number;
+  /** Gross annual household income in cents (ADR-006). */
+  grossAnnualIncomeCents: number;
+  /**
+   * Annual FPL in cents for the applicable household size and fiscal year.
+   * If omitted, computed from the live DB (ADR-010 fail-closed).
+   */
+  fplAnnualCents?: number;
+  /** Applicant is a current City of Chicago resident. */
+  isChicagoResident?: boolean;
+  /** Applicant is the City of Chicago water/sewer account holder or co-applicant. */
+  hasWaterSewerAccount?: boolean;
+  /** Applicant's age in years. */
+  age?: number;
+  /** For CHI_CITYKEY: a parent/guardian has provided notarized consent (required under age 14). */
+  guardianConsentPresent?: boolean;
+  /** Applicant has documentation of a qualifying acute crisis (eviction notice, shutoff, etc.). */
+  hasDocumentedEmergency?: boolean;
+  /** Property is the applicant's primary residence as of January 1 of the tax year. */
+  isPrimaryResidence?: boolean;
+  /** Property is owner-occupied by the applicant. */
+  isOwnerOccupied?: boolean;
+  /**
+   * Number of consecutive years the applicant has owned and occupied the property
+   * as a primary residence. Required for COOK_SENIOR_FREEZE (≥ 1 year required).
+   */
+  yearsAtResidence?: number;
+  /** Applicant has documentation of a qualifying disability (35 ILCS 200/15-168). */
+  hasDisabilityDocumentation?: boolean;
+}
+
+export interface ChiCityProgramResult {
+  program: ChiCityProgram;
+  isEligible: boolean;
+  programName: string;
+  reason: string;
+  ineligibilityReasons?: string[];
+  citedCriteria?: string[];
+}
+
+/** Minimum age for COOK_SENIOR_EXEMPTION and COOK_SENIOR_FREEZE (35 ILCS 200/15-170, 15-172). */
+const COOK_SENIOR_AGE_MIN = 65;
+
+/** Minimum age for CHI_CITYKEY without guardian consent (MCC § 2-8-130). */
+const CHI_CITYKEY_MIN_AGE_NO_CONSENT = 14;
+
+export class ChicagoRulesEngine extends IllinoisRulesEngine {
+  /**
+   * Evaluate eligibility for one of the 7 CHI/COOK city-funded programs.
+   *
+   * CHI programs — City of Chicago:
+   *   CHI_UBR: Utility Billing Relief — income ≤ 400% FPL, Chicago resident, water/sewer account
+   *             (MCC § 11-12-565; City of Chicago Ord. O2019-4604)
+   *   CHI_CITYKEY: City of Chicago municipal ID — resident, age ≥ 14 or guardian consent
+   *             (MCC § 2-8-130; City of Chicago Ord. O2019-2819)
+   *   CHI_EMERGENCY_AID: DFSS Emergency Assistance — income ≤ 200% FPL, documented acute crisis
+   *             (MCC § 2-200-010)
+   *
+   * COOK programs — Cook County Assessor:
+   *   COOK_HOMEOWNER_EXEMPTION: owner-occupied primary residence; reduces EAV by $10,000
+   *             (35 ILCS 200/15-175)
+   *   COOK_SENIOR_EXEMPTION: age ≥ 65, primary residence; reduces EAV by $8,000
+   *             (35 ILCS 200/15-170)
+   *   COOK_SENIOR_FREEZE: age ≥ 65, primary residence ≥ 1 year, income ≤ $65,000; freezes EAV
+   *             (35 ILCS 200/15-172)
+   *   COOK_DISABILITY_EXEMPTION: owner-occupied primary residence, disability documentation;
+   *             reduces EAV by $2,000 (35 ILCS 200/15-168)
+   *
+   * All monetary comparisons use integer cents (ADR-006).
+   * FPL is DB-backed and fail-closed (ADR-010).
+   */
+  async calculateCityProgramEligibility(
+    program: ChiCityProgram,
+    input: ChiCityProgramInput,
+  ): Promise<ChiCityProgramResult> {
+    const ineligible = (
+      reason: string,
+      reasons?: string[],
+    ): ChiCityProgramResult => ({
+      program,
+      isEligible: false,
+      programName: chiProgramName(program),
+      reason,
+      ineligibilityReasons: reasons ?? [reason],
+    });
+
+    const eligible = (
+      reason: string,
+      citedCriteria?: string[],
+    ): ChiCityProgramResult => ({
+      program,
+      isEligible: true,
+      programName: chiProgramName(program),
+      reason,
+      citedCriteria,
+    });
+
+    const annualFplCents =
+      input.fplAnnualCents ??
+      Math.floor(
+        (await getFPL(input.householdSize, new Date().getFullYear())) * 100,
+      );
+
+    switch (program) {
+      case 'chi_ubr': {
+        // MCC § 11-12-565: City of Chicago Utility Billing Relief
+        // Eligibility: Chicago resident + account holder + income ≤ 400% FPL annual
+        const ubrFplPct = await resolveEligibilityParameterPercent(
+          'CHI_UBR',
+          'income_fpl_percent_limit',
+          'chi',
+          'MCC § 11-12-565(b)(2)',
+        );
+        const limit400PctCents = Math.floor((annualFplCents * ubrFplPct) / 100);
+        const reasons: string[] = [];
+        if (!input.isChicagoResident)
+          reasons.push(
+            'Must be a current City of Chicago resident (MCC § 11-12-565(b)(1))',
+          );
+        if (!input.hasWaterSewerAccount)
+          reasons.push(
+            'Must be the Chicago water/sewer account holder or co-applicant (MCC § 11-12-565(b)(3))',
+          );
+        if ((input.grossAnnualIncomeCents ?? 0) > limit400PctCents)
+          reasons.push(
+            'Household income must be at or below 400% of the Federal Poverty Level (MCC § 11-12-565(b)(2))',
+          );
+        if (reasons.length > 0) return ineligible(reasons[0], reasons);
+        return eligible(
+          'Meets UBR residency, account-holder, and income requirements (MCC § 11-12-565)',
+          ['MCC § 11-12-565', 'City of Chicago Ord. O2019-4604'],
+        );
+      }
+
+      case 'chi_citykey': {
+        // MCC § 2-8-130: Chicago CityKey municipal identification card
+        // Eligibility: Chicago resident, age ≥ 14 (or guardian consent if under 14)
+        if (!input.isChicagoResident)
+          return ineligible(
+            'Must be a current City of Chicago resident (MCC § 2-8-130(b)(1))',
+            [
+              'Must be a current City of Chicago resident (MCC § 2-8-130(b)(1))',
+            ],
+          );
+        if (
+          (input.age ?? CHI_CITYKEY_MIN_AGE_NO_CONSENT) <
+            CHI_CITYKEY_MIN_AGE_NO_CONSENT &&
+          !input.guardianConsentPresent
+        )
+          return ineligible(
+            'Guardian consent is required for applicants under age 14 (MCC § 2-8-130(c)(2))',
+            [
+              'Guardian consent is required for applicants under age 14 (MCC § 2-8-130(c)(2))',
+            ],
+          );
+        return eligible(
+          'Meets CityKey residency requirement — available to all Chicago residents (MCC § 2-8-130)',
+          ['MCC § 2-8-130', 'City of Chicago Ord. O2019-2819'],
+        );
+      }
+
+      case 'chi_emergency_aid': {
+        // MCC § 2-200-010: DFSS Emergency Assistance (acute crisis fund)
+        // Eligibility: Chicago resident + income ≤ 200% FPL + documented emergency
+        const aidFplPct = await resolveEligibilityParameterPercent(
+          'CHI_EMERGENCY_AID',
+          'income_fpl_percent_limit',
+          'chi',
+          'MCC § 2-200-010',
+        );
+        const limit200PctCents = Math.floor((annualFplCents * aidFplPct) / 100);
+        const reasons: string[] = [];
+        if (!input.isChicagoResident)
+          reasons.push(
+            'Must be a current City of Chicago resident (MCC § 2-200-010(a))',
+          );
+        if ((input.grossAnnualIncomeCents ?? 0) > limit200PctCents)
+          reasons.push(
+            'Household income must be at or below 200% of the Federal Poverty Level (MCC § 2-200-010(b))',
+          );
+        if (!input.hasDocumentedEmergency)
+          reasons.push(
+            'Must document an acute crisis — eviction notice, utility shutoff, or unmet basic needs (MCC § 2-200-010(c))',
+          );
+        if (reasons.length > 0) return ineligible(reasons[0], reasons);
+        return eligible(
+          'Meets DFSS Emergency Assistance residency, income, and documented-crisis requirements (MCC § 2-200-010)',
+          ['MCC § 2-200-010'],
+        );
+      }
+
+      case 'cook_homeowner_exemption': {
+        // 35 ILCS 200/15-175: Cook County Homeowner Exemption
+        // Eligibility: owner-occupied primary residence as of January 1 of the tax year.
+        // No income test; reduces assessed EAV by $10,000.
+        const reasons: string[] = [];
+        if (!input.isOwnerOccupied)
+          reasons.push(
+            'Property must be owner-occupied by the applicant (35 ILCS 200/15-175(a))',
+          );
+        if (!input.isPrimaryResidence)
+          reasons.push(
+            'Property must be the primary residence as of January 1 of the tax year (35 ILCS 200/15-175(b))',
+          );
+        if (reasons.length > 0) return ineligible(reasons[0], reasons);
+        return eligible(
+          'Meets Cook County Homeowner Exemption owner-occupancy requirements — EAV reduced by $10,000 (35 ILCS 200/15-175)',
+          ['35 ILCS 200/15-175'],
+        );
+      }
+
+      case 'cook_senior_exemption': {
+        // 35 ILCS 200/15-170: Cook County Senior Exemption
+        // Eligibility: age ≥ 65, primary residence in Cook County, income ≤ $65,000.
+        // Reduces assessed EAV by $8,000.
+        // Income cap per 35 ILCS 200/15-170(c) encoded as program_parameters row
+        // COOK_SENIOR_EXEMPTION/income_limit_annual_dollars (ADR-010 fail-closed).
+        const seniorExemptionIncomeParam = await resolveEligibilityParameter(
+          'COOK_SENIOR_EXEMPTION',
+          'income_limit_annual_dollars',
+          'chi',
+          '35 ILCS 200/15-170(c)',
+        );
+        if (seniorExemptionIncomeParam.valueCents == null) {
+          throw new Error(
+            'DATABASE_CONFIG_ERROR: COOK_SENIOR_EXEMPTION/income_limit_annual_dollars row found but valueCents is null. ' +
+              'Seed program_parameters with a non-null value_cents for this key. ' +
+              '(35 ILCS 200/15-170(c)) — ADR-010 fail-closed — manualReviewRequired',
+          );
+        }
+        const seniorExemptionIncomeLimitCents =
+          seniorExemptionIncomeParam.valueCents;
+        const reasons: string[] = [];
+        if ((input.age ?? 0) < COOK_SENIOR_AGE_MIN)
+          reasons.push(
+            `Must be age ${COOK_SENIOR_AGE_MIN} or older (35 ILCS 200/15-170(a))`,
+          );
+        if (!input.isPrimaryResidence)
+          reasons.push(
+            'Property must be primary residence in Cook County (35 ILCS 200/15-170(b))',
+          );
+        if (
+          (input.grossAnnualIncomeCents ?? 0) > seniorExemptionIncomeLimitCents
+        )
+          reasons.push(
+            `Household income must be at or below $${Math.round(seniorExemptionIncomeLimitCents / 100).toLocaleString('en-US')} annually (35 ILCS 200/15-170(c))`,
+          );
+        if (reasons.length > 0) return ineligible(reasons[0], reasons);
+        return eligible(
+          'Meets Cook County Senior Exemption age, primary-residence, and income requirements — EAV reduced by $8,000 (35 ILCS 200/15-170)',
+          ['35 ILCS 200/15-170'],
+        );
+      }
+
+      case 'cook_senior_freeze': {
+        // 35 ILCS 200/15-172: Cook County Senior Freeze Exemption
+        // Eligibility: age ≥ 65, primary residence ≥ 1 consecutive year, income ≤ $65,000.
+        // No FPL test — income cap is a fixed statutory dollar amount backed by program_parameters
+        // (ADR-010 fail-closed; ADR-088 §B.5-a).
+        const freezeIncomeParam = await resolveEligibilityParameter(
+          'COOK_SENIOR_FREEZE',
+          'income_limit_annual_dollars',
+          'chi',
+          '35 ILCS 200/15-172(d)',
+        );
+        if (freezeIncomeParam.valueCents == null) {
+          throw new Error(
+            'DATABASE_CONFIG_ERROR: COOK_SENIOR_FREEZE/income_limit_annual_dollars row found but valueCents is null. ' +
+              'Seed program_parameters with a non-null value_cents for this key. ' +
+              '(35 ILCS 200/15-172(d)) — ADR-010 fail-closed — manualReviewRequired',
+          );
+        }
+        const freezeIncomeLimitCents = freezeIncomeParam.valueCents;
+        const reasons: string[] = [];
+        if ((input.age ?? 0) < COOK_SENIOR_AGE_MIN)
+          reasons.push(
+            `Must be age ${COOK_SENIOR_AGE_MIN} or older (35 ILCS 200/15-172(a))`,
+          );
+        if (!input.isPrimaryResidence)
+          reasons.push(
+            'Property must be primary residence in Cook County (35 ILCS 200/15-172(b))',
+          );
+        if ((input.yearsAtResidence ?? 0) < 1)
+          reasons.push(
+            'Must have owned and occupied the property as primary residence for at least 1 year (35 ILCS 200/15-172(c))',
+          );
+        if ((input.grossAnnualIncomeCents ?? 0) > freezeIncomeLimitCents)
+          reasons.push(
+            `Household income must be at or below $${Math.round(freezeIncomeLimitCents / 100).toLocaleString('en-US')} annually (35 ILCS 200/15-172(d))`,
+          );
+        if (reasons.length > 0) return ineligible(reasons[0], reasons);
+        return eligible(
+          'Meets Cook County Senior Freeze age, residency, tenure, and income requirements — EAV frozen (35 ILCS 200/15-172)',
+          ['35 ILCS 200/15-172'],
+        );
+      }
+
+      case 'cook_disability_exemption': {
+        // 35 ILCS 200/15-168: Cook County Person with Disabilities Exemption
+        // Eligibility: owner-occupied primary residence + disability documentation.
+        // No income test; reduces assessed EAV by $2,000.
+        const reasons: string[] = [];
+        if (!input.isOwnerOccupied)
+          reasons.push(
+            'Property must be owner-occupied by the applicant (35 ILCS 200/15-168(a))',
+          );
+        if (!input.isPrimaryResidence)
+          reasons.push(
+            'Property must be primary residence in Cook County (35 ILCS 200/15-168(b))',
+          );
+        if (!input.hasDisabilityDocumentation)
+          reasons.push(
+            'Must provide qualifying disability documentation to the Cook County Assessor (35 ILCS 200/15-168(c))',
+          );
+        if (reasons.length > 0) return ineligible(reasons[0], reasons);
+        return eligible(
+          'Meets Cook County Person with Disabilities Exemption owner-occupancy and documentation requirements — EAV reduced by $2,000 (35 ILCS 200/15-168)',
+          ['35 ILCS 200/15-168'],
+        );
+      }
+    }
+  }
+}
+
+/** Display name lookup for CHI/COOK programs. */
+function chiProgramName(program: ChiCityProgram): string {
+  const names: Record<ChiCityProgram, string> = {
+    chi_ubr: 'Chicago Utility Billing Relief (UBR)',
+    chi_citykey: 'Chicago CityKey',
+    chi_emergency_aid: 'DFSS Emergency Assistance',
+    cook_homeowner_exemption: 'Cook County Homeowner Exemption',
+    cook_senior_exemption: 'Cook County Senior Exemption',
+    cook_senior_freeze: 'Cook County Senior Freeze Exemption',
+    cook_disability_exemption: 'Cook County Person with Disabilities Exemption',
+  };
+  return names[program];
+}
+
+export const chicagoRulesEngine = new ChicagoRulesEngine();

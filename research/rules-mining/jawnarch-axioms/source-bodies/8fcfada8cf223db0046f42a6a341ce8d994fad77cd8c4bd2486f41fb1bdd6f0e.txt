@@ -1,0 +1,11 @@
+ALTER TABLE jawn_iee.standard_utility_allowances
+  ADD COLUMN approved_by varchar(64),
+  ADD COLUMN approved_at timestamp,
+  ADD CONSTRAINT standard_utility_allowance_approval_complete
+    CHECK (
+      (approved_by IS NULL AND approved_at IS NULL)
+      OR
+      (approved_by IS NOT NULL
+       AND length(btrim(approved_by)) > 0
+       AND approved_at IS NOT NULL)
+    );

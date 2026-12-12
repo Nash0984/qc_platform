@@ -1,0 +1,1131 @@
+/**
+ * SNAP Benefit Configuration Service
+ * ====================================
+ * DB-backed loader for SNAP allotments, deductions, and thresholds.
+ * Replaces hardcoded fiscal-year values in calculation engines.
+ *
+ * Source tables:
+ *   - snap_allotments: max/min monthly benefits by household size (values in CENTS)
+ *   - snap_deductions: shelter cap, earned income rate, medical threshold, standard deductions
+ *
+ */
+
+import { getDb } from '../../api/infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { getMedicaidLimitsFromParams } from '../../engine/policy/medicaidLimitLookup.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { isDbConnectivityError } from '../../api/shared/dbConnectivityError';
+import type { FiscalYearConfig } from '../../api/config/federalBenefitTables';
+import {
+  currentPolicyAsOf,
+  validatePolicyAsOf,
+  type PolicyAsOf,
+} from '../../engine/policy/policyAsOf';
+
+const logger = createLogger('snapBenefitConfig.service');
+
+/**
+ * Thrown when the DB returned a result but no valid configuration row was found.
+ * Missing rows and database-unavailability both require operator action.
+ * Binding SNAP execution never substitutes a historical fiscal-year value.
+ */
+function configError(param: string): Error {
+  const err = new Error(
+    `DATABASE_CONFIG_ERROR: no valid ${param} in DB — run seedFederalBenefitParams to populate`,
+  );
+  Object.assign(err, { code: 'DATABASE_CONFIG_ERROR' });
+  return err;
+}
+
+function unavailableConfigError(param: string, cause: unknown): Error {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  const err = new Error(
+    `DATABASE_UNAVAILABLE: ${param} DB unreachable — manualReviewRequired. Cause: ${message}`,
+  );
+  Object.assign(err, { code: 'DATABASE_UNAVAILABLE' });
+  return err;
+}
+
+/**
+ * Returns the max SNAP monthly allotment for a given household size, in DOLLARS.
+ * For household sizes > 8, reads the size-8 DB row and adds
+ * (householdSize - 8) × getSnapAdditionalPersonAllotment() per 7 CFR 273.10(e).
+ * Database connectivity failures are fail-closed.
+ */
+export async function getSnapMaxAllotment(
+  householdSize: number,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+  const clampedSize = Math.max(householdSize, 1);
+  // For sizes > 8 we query the size-8 row and derive. This ensures admin edits
+  // to the size-8 allotment propagate correctly to larger households.
+  const lookupSize = Math.min(clampedSize, 8);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT max_monthly_benefit
+      FROM snap_allotments
+      WHERE household_size = ${lookupSize}
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const cents = parseInt(String(row.max_monthly_benefit || '0'), 10);
+      if (cents > 0) {
+        let totalCents = cents;
+        if (clampedSize > 8) {
+          // Additional-person allotment in CENTS per 7 CFR 273.10(e).
+          const additionalPersonCents =
+            await getSnapAdditionalPersonAllotment(policyClock);
+          totalCents = cents + (clampedSize - 8) * additionalPersonCents;
+        }
+        const dollars = Math.round(totalCents / 100);
+        return dollars;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError(
+      `snap_allotments:household_size=${lookupSize}`,
+      err,
+    );
+  }
+  throw configError(`snap_allotments:household_size=${lookupSize}`);
+}
+
+/**
+ * Returns the SNAP excess shelter deduction cap in DOLLARS.
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.9(d)(6)(ii)
+ */
+export async function getSnapShelterCap(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT max_amount
+      FROM snap_deductions
+      WHERE deduction_type = 'shelter'
+        AND calculation_type = 'capped'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const cents = parseInt(String(row.max_amount || '0'), 10);
+      if (cents > 0) {
+        const dollars = Math.round(cents / 100);
+        return dollars;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_deductions:shelter', err);
+  }
+  throw configError('snap_deductions:shelter');
+}
+
+/**
+ * Returns the SNAP earned income deduction rate as a decimal (e.g., 0.20 for 20%).
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.9(d)(2)
+ */
+export async function getSnapEarnedIncomeRate(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT percentage
+      FROM snap_deductions
+      WHERE deduction_type = 'earned_income'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const pct = parseInt(String(row.percentage || '0'), 10);
+      if (pct > 0) {
+        return pct / 100;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_deductions:earned_income', err);
+  }
+  throw configError('snap_deductions:earned_income');
+}
+
+/**
+ * Returns the SNAP additional-person allotment increment in CENTS (e.g. 22000 = $220/person).
+ * Reads snap_deductions deduction_type='additional_person_allotment', amount column (cents).
+ * Used for household sizes > 8. Database connectivity failures are fail-closed.
+ * 7 CFR 273.10(e)
+ */
+export async function getSnapAdditionalPersonAllotment(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT amount
+      FROM snap_deductions
+      WHERE deduction_type = 'additional_person_allotment'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const amt = parseInt(String(row.amount || '0'), 10);
+      if (amt > 0) return amt;
+    }
+    throw configError(
+      'additional_person_allotment: no active snap_deductions row found — run seedFederalBenefitParams or add via Admin > Benefit Parameters',
+    );
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError(
+      'snap_deductions:additional_person_allotment',
+      err,
+    );
+  }
+}
+
+/**
+ * Returns the SNAP medical expense deduction threshold in DOLLARS.
+ * Expenses above this threshold are deductible for elderly/disabled households.
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.9(d)(3)
+ */
+export async function getSnapMedicalThreshold(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT min_amount
+      FROM snap_deductions
+      WHERE deduction_type = 'medical'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const cents = parseInt(String(row.min_amount || '0'), 10);
+      if (cents > 0) {
+        const dollars = Math.round(cents / 100);
+        return dollars;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_deductions:medical', err);
+  }
+  throw configError('snap_deductions:medical');
+}
+
+/**
+ * Returns the SNAP minimum monthly benefit in DOLLARS.
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.10(e)(2)
+ */
+export async function getSnapMinimumBenefit(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT min_monthly_benefit
+      FROM snap_allotments
+      WHERE household_size = 1
+        AND is_active = true
+        AND min_monthly_benefit IS NOT NULL
+        AND min_monthly_benefit > 0
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const cents = parseInt(String(row.min_monthly_benefit || '0'), 10);
+      if (cents > 0) {
+        return Math.round(cents / 100);
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_allotments:min_monthly_benefit', err);
+  }
+  throw configError('snap_allotments:min_monthly_benefit');
+}
+
+/**
+ * Returns SNAP standard deductions by household size as Record<householdSize, dollars>.
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.9(d)(1)
+ */
+export async function getSnapStandardDeductions(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<{ maxHouseholdSize: number; amount: number }[]> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT amount, conditions
+      FROM snap_deductions
+      WHERE deduction_type = 'standard'
+        AND calculation_type = 'fixed'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC, amount ASC
+    `);
+
+    if (result.rows.length >= 4) {
+      const deductionMap: Record<number, number> = {};
+      for (const raw of result.rows as Array<Record<string, unknown>>) {
+        const cents = parseInt(String(raw.amount || '0'), 10);
+        if (cents <= 0) continue;
+        const dollars = Math.round(cents / 100);
+        let conds: Record<string, unknown> = {};
+        try {
+          conds =
+            typeof raw.conditions === 'string'
+              ? JSON.parse(raw.conditions)
+              : ((raw.conditions as Record<string, unknown>) ?? {});
+        } catch {
+          conds = {};
+        }
+
+        const maxSize =
+          (conds['householdSizeMax'] as number) ??
+          (conds['household_size_max'] as number) ??
+          (conds['householdSize'] as number) ??
+          (conds['household_size'] as number) ??
+          null;
+
+        const minSize =
+          (conds['householdSizeMin'] as number) ??
+          (conds['household_size_min'] as number) ??
+          (conds['householdSize'] as number) ??
+          null;
+
+        if (maxSize !== null && !deductionMap[maxSize]) {
+          deductionMap[maxSize] = dollars;
+        } else if (minSize !== null && minSize >= 6 && !deductionMap[99]) {
+          deductionMap[99] = dollars;
+        }
+      }
+
+      if (Object.keys(deductionMap).length >= 3) {
+        return Object.entries(deductionMap)
+          .map(([k, v]) => ({
+            maxHouseholdSize: parseInt(k, 10),
+            amount: v,
+          }))
+          .sort((a, b) => a.maxHouseholdSize - b.maxHouseholdSize);
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_deductions:standard', err);
+  }
+  throw configError('snap_deductions:standard');
+}
+
+/**
+ * Returns the SNAP Standard Utility Allowance for a given state in CENTS.
+ * Queries standard_utility_allowances for allowance_type='sua' with full temporal guard.
+ * DB-first, fail-closed (ADR-010, Task #5365): throws DATABASE_UNAVAILABLE if the DB
+ * is unreachable. No static fallback — Tier B pattern retired.
+ * 7 CFR 273.9(d)(6)(iii)
+ */
+export async function getSUAAmountCents(
+  jurisdictionCode: string,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT amount_cents
+      FROM standard_utility_allowances
+      WHERE allowance_type = 'sua'
+        AND is_active = true
+        AND (jurisdiction_id = ${jurisdictionCode.toUpperCase()} OR jurisdiction_id IS NULL)
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY
+        CASE WHEN jurisdiction_id = ${jurisdictionCode.toUpperCase()} THEN 0 ELSE 1 END,
+        effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const cents = parseInt(String(row.amount_cents || '0'), 10);
+      if (cents > 0) {
+        return cents;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    const dbErr = new Error(
+      `DATABASE_UNAVAILABLE: standard_utility_allowances DB unreachable for jurisdictionCode=${jurisdictionCode.toUpperCase()} — manualReviewRequired. ` +
+        `Upstream cause: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    Object.assign(dbErr, { code: 'DATABASE_UNAVAILABLE' });
+    throw dbErr;
+  }
+  throw configError(`standard_utility_allowances:SUA:${jurisdictionCode}`);
+}
+
+/**
+ * Returns the SNAP gross income limit as a FPL decimal multiplier (e.g. 1.30).
+ * Reads snap_deductions deduction_type='gross_income_test', percentage column (bps ÷ 100).
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.9(a)(1)
+ */
+export async function getSnapGrossIncomeLimit(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT percentage
+      FROM snap_deductions
+      WHERE deduction_type = 'gross_income_test'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const bps = parseInt(String(row.percentage || '0'), 10);
+      if (bps > 0) {
+        return bps / 100;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_deductions:gross_income_test', err);
+  }
+  throw configError('snap_deductions:gross_income_test');
+}
+
+/**
+ * Returns the SNAP net income limit as a FPL decimal multiplier (e.g. 1.00).
+ * Reads snap_deductions deduction_type='net_income_test', percentage column (bps ÷ 100).
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.9(a)(2)
+ */
+export async function getSnapNetIncomeLimit(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT percentage
+      FROM snap_deductions
+      WHERE deduction_type = 'net_income_test'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const bps = parseInt(String(row.percentage || '0'), 10);
+      if (bps > 0) {
+        return bps / 100;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_deductions:net_income_test', err);
+  }
+  throw configError('snap_deductions:net_income_test');
+}
+
+/**
+ * Returns the SNAP standard resource limit in DOLLARS (e.g. 3000).
+ * Reads snap_deductions deduction_type='resource_limit_standard', max_amount (cents ÷ 100).
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.8(b)(1)
+ */
+export async function getSnapAssetLimitStandard(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT max_amount
+      FROM snap_deductions
+      WHERE deduction_type = 'resource_limit_standard'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const cents = parseInt(String(row.max_amount || '0'), 10);
+      if (cents > 0) {
+        return Math.round(cents / 100);
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError(
+      'snap_deductions:resource_limit_standard',
+      err,
+    );
+  }
+  throw configError('snap_deductions:resource_limit_standard');
+}
+
+/**
+ * Returns the SNAP elderly/disabled resource limit in DOLLARS (e.g. 4500).
+ * Reads snap_deductions deduction_type='resource_limit_elderly', max_amount (cents ÷ 100).
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.8(b)(2)
+ */
+export async function getSnapAssetLimitElderlyDisabled(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT max_amount
+      FROM snap_deductions
+      WHERE deduction_type = 'resource_limit_elderly'
+        AND is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+      ORDER BY effective_date DESC
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const cents = parseInt(String(row.max_amount || '0'), 10);
+      if (cents > 0) {
+        return Math.round(cents / 100);
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_deductions:resource_limit_elderly', err);
+  }
+  throw configError('snap_deductions:resource_limit_elderly');
+}
+
+/**
+ * Returns all 8 household-size SNAP max allotments plus additional-person amount in a single DB round-trip.
+ * Values are in DOLLARS (DB stores cents; divided by 100).
+ * Database connectivity failures are fail-closed.
+ * 7 CFR 273.10(e)(1)
+ */
+export async function getSnapMaxAllotmentsAll(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number[]> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT DISTINCT ON (household_size) household_size, max_monthly_benefit
+      FROM snap_allotments
+      WHERE is_active = true
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (end_date IS NULL OR end_date > ${policyClock.asOfDate})
+        AND (end_date IS NULL OR end_date > effective_date)
+        AND household_size BETWEEN 1 AND 8
+      ORDER BY household_size ASC, effective_date DESC
+    `);
+
+    if (result.rows.length === 8) {
+      const allotments: number[] = [];
+      for (const raw of result.rows as Array<Record<string, unknown>>) {
+        const cents = parseInt(String(raw.max_monthly_benefit || '0'), 10);
+        if (cents <= 0)
+          throw configError(
+            `snap_allotments:household_size=${allotments.length + 1}`,
+          );
+        allotments.push(Math.round(cents / 100));
+      }
+      return allotments;
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('snap_allotments:bulk(1-8)', err);
+  }
+  throw configError('snap_allotments:bulk(1-8)');
+}
+
+/**
+ * Returns the federal Medicaid expansion income limit as a FPL decimal (e.g. 1.38).
+ * Reads medicaid_income_limits where category='expansion', is_active=true.
+ * percent_of_fpl is stored as integer (138 = 138% FPL); divides by 100 → 1.38 multiplier.
+ * Database connectivity failures are fail-closed.
+ * 42 CFR § 435.119
+ */
+export async function getMedicaidExpansionFPLPercent(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    // Federal expansion baseline: 42 CFR § 435.119 = 138% FPL.
+    // Reads program_parameters via getMedicaidLimitsFromParams (medicaid_income_limits dropped).
+    const limits = await getMedicaidLimitsFromParams(
+      'expansion',
+      1,
+      policyClock,
+    );
+    if (limits && limits.percentOfFPL > 0) {
+      return limits.percentOfFPL / 100;
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('program_parameters:medicaid_expansion', err);
+  }
+  throw configError('program_parameters:medicaid_expansion');
+}
+
+/**
+ * Returns the federal TANF income limit as a fraction of FPL (e.g. 0.50).
+ * Reads program_rules WHERE rule_key='tanf.fpl_income_pct'; value is JSONB {bps: N}, decimal = N/100.
+ * Database connectivity failures are fail-closed.
+ * 45 CFR § 260
+ */
+export async function getTanfFPLIncomePercent(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT value
+      FROM program_rules
+      WHERE rule_key = 'tanf.fpl_income_pct'
+        AND is_active = true
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const raw = row.value;
+      const parsed =
+        typeof raw === 'string'
+          ? JSON.parse(raw)
+          : (raw as Record<string, unknown>);
+      const bps = parseInt(String(parsed?.bps ?? '0'), 10);
+      if (bps > 0) {
+        return bps / 100;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('program_rules:tanf.fpl_income_pct', err);
+  }
+  throw configError('program_rules:tanf.fpl_income_pct');
+}
+
+/**
+ * Returns the SSI income-test multiplier vs the Federal Benefit Rate (e.g. 1.5).
+ * Reads program_rules WHERE rule_key='ssi.income_multiplier'; value is JSONB {bps: N}, decimal = N/100.
+ * Database connectivity failures are fail-closed.
+ * 20 CFR § 416.1100
+ */
+export async function getSSIIncomeMultiplier(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT value
+      FROM program_rules
+      WHERE rule_key = 'ssi.income_multiplier'
+        AND is_active = true
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const raw = row.value;
+      const parsed =
+        typeof raw === 'string'
+          ? JSON.parse(raw)
+          : (raw as Record<string, unknown>);
+      const bps = parseInt(String(parsed?.bps ?? '0'), 10);
+      if (bps > 0) {
+        return bps / 100;
+      }
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw unavailableConfigError('program_rules:ssi.income_multiplier', err);
+  }
+  throw configError('program_rules:ssi.income_multiplier');
+}
+
+/**
+ * Internal helper: fetch SSI FBR and resource limits from ssi_program_limits (tenantId='US').
+ * Selects the most-recent active fiscal year at or before the current calendar year so
+ * The newest effective row for the current calendar year is authoritative.
+ * Returns values in DOLLARS to match FiscalYearConfig.ssi shape.
+ * 20 CFR § 416.410 (FBR), 20 CFR § 416.1205 (resource limits)
+ */
+async function fetchSSILimitsFromDB(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<FiscalYearConfig['ssi']> {
+  const policyClock = validatePolicyAsOf(asOf);
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT limit_type, individual_amount, couple_amount
+      FROM ssi_program_limits
+      WHERE tenant_id = 'US'
+        AND fiscal_year = (
+          SELECT MAX(fiscal_year)
+          FROM ssi_program_limits
+          WHERE tenant_id = 'US'
+            AND is_active = true
+            AND fiscal_year <= EXTRACT(YEAR FROM ${policyClock.asOfDate}::date)::int
+        )
+        AND is_active = true
+    `);
+
+    const limitsMap = new Map<
+      string,
+      { individual_amount: number; couple_amount: number | null }
+    >();
+    for (const raw of result.rows as Array<Record<string, unknown>>) {
+      const lt = String(raw.limit_type);
+      limitsMap.set(lt, {
+        individual_amount: parseInt(String(raw.individual_amount || '0'), 10),
+        couple_amount:
+          raw.couple_amount != null
+            ? parseInt(String(raw.couple_amount), 10)
+            : null,
+      });
+    }
+
+    const fbr = limitsMap.get('federal_benefit_rate');
+    const resource = limitsMap.get('resource_limit');
+    const _generalExcl = limitsMap.get('general_income_exclusion');
+
+    if (fbr && resource) {
+      return {
+        federalBenefitRate: Math.round(fbr.individual_amount / 100),
+        federalBenefitRateCouple: Math.round((fbr.couple_amount ?? 0) / 100),
+        assetLimitIndividual: Math.round(resource.individual_amount / 100),
+        assetLimitCouple: Math.round((resource.couple_amount ?? 0) / 100),
+        incomeMultiplier: await getSSIIncomeMultiplier(policyClock),
+      };
+    }
+  } catch (err) {
+    throw unavailableConfigError('ssi_program_limits', err);
+  }
+  throw configError('ssi_program_limits');
+}
+
+/**
+ * Internal helper: fetch federal TANF max benefits from program_parameters (jurisdiction_code IS NULL = federal baseline).
+ * Returns a Record<householdSize, dollars>.
+ * 45 CFR § 260 (TANF block grant)
+ */
+async function fetchTanfMaxBenefitsFromDB(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<Record<number, number>> {
+  const policyClock = validatePolicyAsOf(asOf);
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT
+        CAST(SUBSTRING(parameter_key FROM 'tanf_payment_standard_(\d+)person') AS INT) AS household_size,
+        value_cents AS payment_standard
+      FROM program_parameters
+      WHERE program_code = 'TANF'
+        AND parameter_key LIKE 'tanf_payment_standard_%person'
+        AND jurisdiction_code IS NULL
+        AND status = 'approved'
+        AND effective_date <= ${policyClock.asOfDate}
+        AND (expires_at IS NULL OR expires_at > ${policyClock.asOfDate})
+        AND (expires_at IS NULL OR expires_at > effective_date)
+      ORDER BY household_size ASC
+    `);
+
+    if (result.rows.length >= 4) {
+      const benefits: Record<number, number> = {};
+      for (const raw of result.rows as Array<Record<string, unknown>>) {
+        const sz = parseInt(String(raw.household_size || '0'), 10);
+        const cents = parseInt(String(raw.payment_standard || '0'), 10);
+        if (sz > 0 && cents > 0) {
+          benefits[sz] = Math.round(cents / 100);
+        }
+      }
+      if (Object.keys(benefits).length >= 4) return benefits;
+    }
+  } catch (err) {
+    throw unavailableConfigError(
+      'program_parameters:tanf_payment_standard',
+      err,
+    );
+  }
+
+  throw configError('program_parameters:tanf_payment_standard');
+}
+
+/**
+ * Returns a full FiscalYearConfig assembled from DB-sourced values.
+ * This is the primary async entry point for callers that previously used static fiscal-year data.
+ * All callers should prefer this function over the static constant.
+ *
+ */
+/**
+ * Load FPL base amounts (annual, dollars) and per-person increment from federal_poverty_levels,
+ * applying effective-date/expiration-date guards. Database connectivity failures are fail-closed.
+ */
+async function getFPLBaseAmountsFromDB(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<{
+  baseAmounts: readonly number[];
+  additionalPerson: number;
+}> {
+  const policyClock = validatePolicyAsOf(asOf);
+  try {
+    const db = await getDb();
+    const rows = await db.execute(sql`
+      SELECT DISTINCT ON (household_size) household_size, annual_amount
+      FROM federal_poverty_levels
+      WHERE effective_date <= ${policyClock.asOfDate}
+        AND (expiration_date IS NULL OR expiration_date > ${policyClock.asOfDate})
+        AND (expiration_date IS NULL OR expiration_date > effective_date)
+      ORDER BY household_size ASC, effective_date DESC
+    `);
+    const byHH = new Map<number, number>();
+    for (const r of rows.rows as Array<Record<string, unknown>>) {
+      const hh = Number(r['household_size']);
+      const annualCents = Number(r['annual_amount']);
+      if (hh >= 1 && !byHH.has(hh)) byHH.set(hh, Math.round(annualCents / 100));
+    }
+    if (byHH.size >= 8) {
+      const baseAmounts = Array.from(
+        { length: 8 },
+        (_, i) => byHH.get(i + 1) ?? 0,
+      );
+      if (baseAmounts.every((v) => v > 0)) {
+        const additionalPerson = (byHH.get(2) ?? 0) - (byHH.get(1) ?? 0);
+        if (additionalPerson <= 0) {
+          throw configError('federal_poverty_levels:additional_person');
+        }
+        return {
+          baseAmounts: baseAmounts as readonly number[],
+          additionalPerson,
+        };
+      }
+    }
+    // DB is reachable but effective rows are missing — operator must seed FPL data
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: federal_poverty_levels has only ${byHH.size} effective rows for today; need ≥ 8. Seed via Admin › Benefit Parameters › FPL Guidelines or run seedFederalBenefitParams. — manualReviewRequired`,
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw err;
+    if (msg.startsWith('DATABASE_UNAVAILABLE')) throw err;
+    if (!isDbConnectivityError(err)) throw err;
+  }
+  throw unavailableConfigError(
+    'federal_poverty_levels',
+    new Error('DB connection failed'),
+  );
+}
+
+/**
+ * Queries snap_allotments for the most-recent active effective_date and rejects a
+ * policy that is more than 12 months old. Binding adjudication cannot proceed with
+ * stale parameters.
+ */
+async function checkBenefitParamStaleness(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<void> {
+  const policyClock = validatePolicyAsOf(asOf);
+  try {
+    const db = getDb();
+    const result = await db.execute(sql`
+      SELECT MAX(effective_date)::date AS most_recent_effective_date
+      FROM snap_allotments
+      WHERE is_active = true
+    `);
+    const row = result.rows[0] as
+      { most_recent_effective_date: string | null } | undefined;
+    if (!row?.most_recent_effective_date) {
+      throw configError('snap_allotments:staleness');
+    }
+
+    const mostRecentMs = new Date(row.most_recent_effective_date).getTime();
+    const twelveMonthsAgoMs =
+      new Date(`${policyClock.asOfDate}T00:00:00Z`).getTime() -
+      365 * 24 * 60 * 60 * 1000;
+
+    if (mostRecentMs < twelveMonthsAgoMs) {
+      const mostRecentLabel = row.most_recent_effective_date;
+      const todayLabel = policyClock.asOfDate;
+      throw configError(
+        `snap_allotments:stale effective_date=${mostRecentLabel} today=${todayLabel}`,
+      );
+    }
+  } catch (err) {
+    if ((err as Record<string, unknown>).code === 'DATABASE_CONFIG_ERROR')
+      throw err;
+    if (isDbConnectivityError(err))
+      throw unavailableConfigError('snap_allotments:staleness', err);
+    throw err;
+  }
+}
+
+export async function fetchBenefitParams(
+  jurisdictionCode: string = 'US',
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<FiscalYearConfig> {
+  const policyClock = validatePolicyAsOf(asOf);
+
+  await checkBenefitParamStaleness(policyClock);
+
+  const [
+    shelterCap,
+    earnedIncomeRate,
+    medicalThreshold,
+    minimumBenefit,
+    standardDeductions,
+    grossIncomeLimit,
+    netIncomeLimit,
+    assetLimitStandard,
+    assetLimitElderlyDisabled,
+    maxAllotments,
+    additionalPersonAllotmentCents,
+    ssiLimits,
+    tanfMaxBenefits,
+    medicaidExpansionFPL,
+    tanfFPLIncomePct,
+    ssiIncomeMultiplier,
+    fplFromDB,
+  ] = await Promise.all([
+    getSnapShelterCap(policyClock),
+    getSnapEarnedIncomeRate(policyClock),
+    getSnapMedicalThreshold(policyClock),
+    getSnapMinimumBenefit(policyClock),
+    getSnapStandardDeductions(policyClock),
+    getSnapGrossIncomeLimit(policyClock),
+    getSnapNetIncomeLimit(policyClock),
+    getSnapAssetLimitStandard(policyClock),
+    getSnapAssetLimitElderlyDisabled(policyClock),
+    getSnapMaxAllotmentsAll(policyClock),
+    getSnapAdditionalPersonAllotment(policyClock),
+    fetchSSILimitsFromDB(policyClock),
+    fetchTanfMaxBenefitsFromDB(policyClock),
+    getMedicaidExpansionFPLPercent(policyClock),
+    getTanfFPLIncomePercent(policyClock),
+    getSSIIncomeMultiplier(policyClock),
+    getFPLBaseAmountsFromDB(policyClock),
+  ]);
+
+  const params: FiscalYearConfig = {
+    fiscalYear: 'DATABASE_CURRENT',
+    effectiveDate: policyClock.asOfDate,
+    asOfDate: policyClock.asOfDate,
+    timeZone: policyClock.timeZone,
+    fpl: {
+      baseAmounts: [...fplFromDB.baseAmounts],
+      additionalPerson: fplFromDB.additionalPerson,
+    },
+    snap: {
+      maxAllotments,
+      additionalPersonAllotment: additionalPersonAllotmentCents / 100,
+      standardDeductions,
+      earnedIncomeDeductionRate: earnedIncomeRate,
+      shelterDeductionCap: shelterCap,
+      medicalDeductionThreshold: medicalThreshold,
+      minimumBenefit,
+      grossIncomeLimit,
+      netIncomeLimit,
+      assetLimitStandard,
+      assetLimitElderlyDisabled,
+    },
+    medicaid: {
+      expansionFPLPercent: medicaidExpansionFPL,
+    },
+    ssi: { ...ssiLimits, incomeMultiplier: ssiIncomeMultiplier },
+    tanf: {
+      fplIncomePercent: tanfFPLIncomePct,
+      maxBenefits: tanfMaxBenefits,
+    },
+  };
+
+  return params;
+}
+
+/**
+ * Returns a full SNAP benefit config object, resolving all values from DB.
+ * Suitable for passing to calculation functions that need multiple config values.
+ */
+export async function getSnapBenefitConfig(
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+) {
+  const policyClock = validatePolicyAsOf(asOf);
+  const [
+    shelterCap,
+    earnedIncomeRate,
+    medicalThreshold,
+    minimumBenefit,
+    standardDeductions,
+    grossIncomeLimit,
+    netIncomeLimit,
+    assetLimitStandard,
+    assetLimitElderlyDisabled,
+  ] = await Promise.all([
+    getSnapShelterCap(policyClock),
+    getSnapEarnedIncomeRate(policyClock),
+    getSnapMedicalThreshold(policyClock),
+    getSnapMinimumBenefit(policyClock),
+    getSnapStandardDeductions(policyClock),
+    getSnapGrossIncomeLimit(policyClock),
+    getSnapNetIncomeLimit(policyClock),
+    getSnapAssetLimitStandard(policyClock),
+    getSnapAssetLimitElderlyDisabled(policyClock),
+  ]);
+
+  return {
+    asOfDate: policyClock.asOfDate,
+    timeZone: policyClock.timeZone,
+    shelterDeductionCap: shelterCap,
+    earnedIncomeDeductionRate: earnedIncomeRate,
+    medicalDeductionThreshold: medicalThreshold,
+    minimumBenefit,
+    standardDeductions,
+    grossIncomeLimit,
+    netIncomeLimit,
+    assetLimitStandard,
+    assetLimitElderlyDisabled,
+    getMaxAllotment: (householdSize: number) =>
+      getSnapMaxAllotment(householdSize, policyClock),
+  };
+}

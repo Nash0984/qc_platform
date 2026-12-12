@@ -1,0 +1,96 @@
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+import {
+  OPS_SETTINGS_REGISTRY,
+  OPS_CATEGORY_LABELS,
+  OPS_CATEGORIES,
+  type OpsSetting,
+} from '../../infrastructure/config/opsSettingsRegistry.data.ts';
+
+export type { OpsSetting };
+export { OPS_SETTINGS_REGISTRY, OPS_CATEGORY_LABELS, OPS_CATEGORIES };
+
+const log = createLogger('seedOpsSettings');
+
+/**
+ * Purge any admin_config_settings rows (tenant_id IS NULL) whose setting_key
+ * matches a key currently in OPS_SETTINGS_REGISTRY.
+ *
+ * This guard prevents stale rows from accumulating silently when registry keys
+ * are renamed or removed in the future. It mirrors the logic of migration 0058
+ * and is safe to call at every boot (idempotent — deletes zero rows when clean).
+ *
+ * Returns the number of rows deleted.
+ */
+export async function purgeStaleAdminConfigRows(): Promise<number> {
+  const keys = OPS_SETTINGS_REGISTRY.map((s) => s.key);
+  if (keys.length === 0) return 0;
+
+  const keyList = sql.join(
+    keys.map((k) => sql`${k}`),
+    sql`, `,
+  );
+
+  const countResult = await db.execute<{ count: string }>(sql`
+    SELECT COUNT(*)::text AS count
+    FROM admin_config_settings
+    WHERE tenant_id IS NULL
+      AND setting_key IN (${keyList})
+  `);
+
+  const staleCount = Number(
+    (countResult.rows[0] as { count: string })?.count ?? '0',
+  );
+
+  if (staleCount === 0) return 0;
+
+  log.warn(
+    `purgeStaleAdminConfigRows: found ${staleCount} stale ops-settings row(s) in admin_config_settings (tenant_id IS NULL). ` +
+      `Deleting to keep tables cleanly separated — this matches migration 0058 logic.`,
+    { staleCount, keys },
+  );
+
+  await db.execute(sql`
+    DELETE FROM admin_config_settings
+    WHERE tenant_id IS NULL
+      AND setting_key IN (${keyList})
+  `);
+
+  return staleCount;
+}
+
+/**
+ * Seed default values for all operational settings into ops_settings.
+ *
+ * Uses INSERT ... WHERE NOT EXISTS so existing operator edits are never overwritten.
+ * Safe to call at every boot (idempotent).
+ *
+ * Pre-requisite: the ops_settings table must already exist in the database.
+ * It is created by the Drizzle migration
+ * migrations/20260619000001_task9139_ops_settings_table/migration.sql.
+ * Run `npm run db:migrate` before starting the server on a fresh database;
+ * this is the standard deployment contract defined in ADR-008.
+ */
+export async function seedOpsSettings(): Promise<void> {
+  await purgeStaleAdminConfigRows();
+
+  let inserted = 0;
+  for (const s of OPS_SETTINGS_REGISTRY) {
+    const jsonValue = JSON.stringify(s.defaultValue);
+    const result = await db.execute<{ key: string }>(sql`
+      INSERT INTO ops_settings (key, value, updated_by, tenant_id)
+      SELECT ${s.key}, ${jsonValue}::jsonb, 'system', NULL
+      WHERE NOT EXISTS (
+        SELECT 1 FROM ops_settings
+        WHERE key = ${s.key}
+          AND tenant_id IS NULL
+      )
+      RETURNING key
+    `);
+    if ((result.rows ?? []).length > 0) inserted++;
+  }
+  log.info(
+    `seedOpsSettings: ${inserted} new defaults inserted into ops_settings (${OPS_SETTINGS_REGISTRY.length - inserted} already present)`,
+  );
+}

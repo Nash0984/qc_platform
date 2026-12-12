@@ -1,0 +1,132 @@
+/**
+ * Explicit, credential-safe authority bootstrap. It is deliberately separate
+ * from schema migration because creating roles requires CREATEROLE and must
+ * never be attempted by a web process or a restricted application identity.
+ */
+import pg from 'pg';
+import {
+  ALL_DATABASE_AUTHORITY_ROLES,
+  databaseAuthoritySql,
+  findExcessiveDatabaseAuthorityRoles,
+  validateDatabaseAuthorityRoles,
+} from '../source/api/db/authority/databaseAuthority';
+
+function hasCapability(name: string): boolean {
+  return (process.env.jawn_db_capabilities ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .includes(name);
+}
+
+async function main(): Promise<void> {
+  if (!hasCapability('authority-provisioning')) {
+    throw new Error(
+      'Authority bootstrap requires jawn_db_capabilities=authority-provisioning.',
+    );
+  }
+  const url = process.env.jawn_database_authority_url;
+  if (!url)
+    throw new Error(
+      'jawn_database_authority_url is required for authority bootstrap.',
+    );
+  if (
+    process.env.jawn_database_identity !== 'jawn_iee' ||
+    (process.env.jawn_database_identity_mode ?? 'dedicated') !== 'dedicated'
+  ) {
+    throw new Error(
+      'Authority bootstrap requires jawn_database_identity=jawn_iee in dedicated mode.',
+    );
+  }
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: 1,
+    application_name: 'jawn-database-authority-bootstrap',
+  });
+  try {
+    const client = await pool.connect();
+    try {
+      const principal = await client.query<{
+        rolcreaterole: boolean;
+        database_identity: string;
+        role_name: string;
+        is_superuser: boolean;
+      }>(
+        `SELECT role.rolcreaterole,
+                current_database() AS database_identity,
+                current_user AS role_name,
+                role.rolsuper AS is_superuser
+           FROM pg_roles role
+          WHERE role.rolname = current_user`,
+      );
+      if (principal.rows[0]?.database_identity !== 'jawn_iee')
+        throw new Error(
+          'Authority bootstrap connected to the wrong physical database; expected jawn_iee.',
+        );
+      if (
+        principal.rows[0]?.role_name !== 'jawn_iee_admin' ||
+        principal.rows[0]?.is_superuser
+      )
+        throw new Error(
+          'Authority bootstrap requires the non-superuser jawn_iee_admin operator role.',
+        );
+      if (!principal.rows[0]?.rolcreaterole)
+        throw new Error('Authority bootstrap requires a CREATEROLE principal.');
+      const existing = await client.query(
+        `SELECT rolname, rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls, rolinherit
+           FROM pg_roles WHERE rolname = ANY($1::text[])`,
+        [ALL_DATABASE_AUTHORITY_ROLES],
+      );
+      const unsafe = findExcessiveDatabaseAuthorityRoles(existing.rows);
+      if (unsafe.length)
+        throw new Error(
+          `Refusing to alter unsafe existing authority roles: ${unsafe.join('; ')}`,
+        );
+      await client.query('BEGIN');
+      for (const statement of databaseAuthoritySql())
+        await client.query(statement);
+      const reconciled = await client.query(
+        `SELECT rolname, rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls, rolinherit
+           FROM pg_roles WHERE rolname = ANY($1::text[])`,
+        [ALL_DATABASE_AUTHORITY_ROLES],
+      );
+      const unresolved = validateDatabaseAuthorityRoles(reconciled.rows);
+      const embeddingMemberships = await client.query<{ rolname: string }>(
+        `SELECT granted.rolname
+           FROM pg_auth_members membership
+           JOIN pg_roles granted ON granted.oid = membership.roleid
+           JOIN pg_roles member ON member.oid = membership.member
+          WHERE member.rolname = 'jawn_iee_embedding_writer'
+          ORDER BY granted.rolname`,
+      );
+      if (embeddingMemberships.rowCount !== 0) {
+        unresolved.push(
+          `role jawn_iee_embedding_writer retains unexpected memberships: ${embeddingMemberships.rows
+            .map(({ rolname }) => rolname)
+            .join(', ')}`,
+        );
+      }
+      if (unresolved.length)
+        throw new Error(
+          `Authority role reconciliation did not converge: ${unresolved.join('; ')}`,
+        );
+      await client.query('COMMIT');
+      process.stdout.write(
+        'Database authority roles provisioned and validated.\n',
+      );
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
+void main().catch((error: unknown) => {
+  process.stderr.write(
+    `Database authority bootstrap failed: ${error instanceof Error ? error.message : 'unknown error'}\n`,
+  );
+  process.exitCode = 1;
+});

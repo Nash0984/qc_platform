@@ -1,0 +1,817 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * ABAWD/Medicaid Work Requirement Routes
+ *
+ * Per Task 10 requirements - tenant and state aware
+ */
+
+import { Router, Request, Response } from 'express';
+import {
+  workRequirementService,
+  ExemptionType,
+  MedicaidExemptionCategory,
+  VerificationMethod,
+} from '../../cases/determinations/workRequirement.service';
+import { medicaidWorkHoursService } from '../../programs/medicaid/medicaidWorkHours.service';
+import { caseDataService } from '../../cases/determinations/caseData.service';
+import { logger } from '../shared/logger.service';
+import {
+  requireAuth,
+  requireStaff,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { resolveHouseholdProfilePii } from '../../compliance/pii/piiFieldEncryption.service';
+import { castTo } from '../utils/castTo';
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+import type { SafeWorkStatus } from '../../shared/types/workstatus';
+
+/**
+ * Resolve the age in years for a household member from the authoritative
+ * household_members table.  Falls back to 35 (the middle of the 19-64 subject
+ * population) when the member cannot be found, so the CE workflow is never
+ * blocked by missing demographic data.
+ *
+ * The caller (medicaidWorkHoursService.recordAndPersist) then uses this
+ * age to drive the isSubjectToRequirement / isExempt / isCompliant logic.
+ *
+ * Industry standard: attribute resolution belongs in the domain service layer,
+ * not the HTTP route handler.  Age is resolved via
+ * medicaidWorkHoursService.resolveStoredAgeYears() (service layer).
+ */
+
+/**
+ * Allowlist sanitizer — prevents PII from leaking into HTTP responses.
+ *
+ * Only the fields defined in the WorkRequirementStatus shape (plus the Medicaid §4001
+ * overlay fields merged by the staff route) are forwarded to the client.
+ * Any field injected by a future debug statement (e.g. `ssn`, `ssnEncrypted`,
+ * `taxpayerSsn`) is silently dropped before the response is serialised.
+ *
+ * IRS Pub 1075 §9.3.16.6 / 7 CFR 273.2(f)(8)(i).
+ */
+/**
+ * Compile-time-enforced PII allowlist.
+ *
+ * Typed as ReadonlySet<keyof SafeWorkStatus> so every entry must be a key
+ * that exists on SafeWorkStatus.  Adding a new field to WorkRequirementStatus
+ * and attempting to expose it here without first adding it to SafeWorkStatus
+ * (shared/types/workStatus.ts) produces a TypeScript error.
+ *
+ * IRS Pub 1075 §9.3.16.6 / 7 CFR 273.2(f)(8)(i).
+ */
+const WORK_STATUS_SAFE_FIELDS: ReadonlySet<keyof SafeWorkStatus> = new Set<
+  keyof SafeWorkStatus
+>([
+  'clientCaseId',
+  'isSubjectToWorkRequirement',
+  'exemptionType',
+  'exemptionExpirationDate',
+  'currentMonthHours',
+  'averageMonthlyHours',
+  'monthsUsedInPeriod',
+  'timeLimitExpirationDate',
+  'currentMonthlyIncome',
+  'incomeThreshold',
+  'isAboveIncomeThreshold',
+  'complianceStatus',
+  'sanctionLevel',
+  'daysTillMedicaidDeadline',
+  'recommendations',
+  'recommendedPrograms',
+  'atRiskMessage',
+  'swicaWageRecordFound',
+  'swicaVerifiedHours',
+  'swicaStubMode',
+  // Medicaid §4001 overlay fields (staff route /client/:clientCaseId/status)
+  'requiredMonthlyHours',
+  'hoursDeficit',
+  'isFormerAbawdAgeExemptCohort',
+  'isExempt',
+  'isSubjectToRequirement',
+  'requirementInEffect',
+]);
+
+function sanitizeWorkStatusResponse(raw: unknown): Partial<SafeWorkStatus> {
+  const safe: Partial<SafeWorkStatus> = {};
+  if (raw === null || typeof raw !== 'object') return safe;
+  const obj = raw as Record<string, unknown>;
+  for (const key of WORK_STATUS_SAFE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      (safe as Record<string, unknown>)[key] = obj[key];
+    }
+  }
+  return safe;
+}
+
+const WorkRequirementPostSchema = z.object({
+  hours: z.number().min(0).optional(),
+  verificationMethod: z.string().optional(),
+});
+
+const WorkRequirementPostSchema2 = z.object({
+  clientName: z.string(),
+  exemptionType: z.string(),
+  verificationMethod: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+const router = Router();
+
+const WorkRequirementSelfReportSchema = z.object({
+  hours: z.number().min(0).max(744),
+  notes: z.string().max(2000).optional(),
+});
+
+/**
+ * GET /api/work-requirements/my-status/:caseId
+ * Applicant self-service — view own ABAWD status
+ * IDOR guard: verifies caseId belongs to a household owned by req.user.
+ */
+/** @apiDoc {"title":"Get My Statu","auth":"min_role:applicant","description":"Returns a single my status record by the provided identifier. Requires minimum applicant role."} */
+router.get(
+  '/my-status/:caseId',
+  requireAuth,
+  requireMinimumRole('applicant'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const caseId = req.params.caseId as string;
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+      const userHouseholds =
+        await caseDataService.getHouseholdsByPrimaryUserId(userId);
+      if (userHouseholds.length > 0) {
+        const userCases = await caseDataService.getCasesByHouseholdIds(
+          userHouseholds.map((h) => h.id),
+        );
+        const owned = userCases.some((c) => String(c.id) === caseId);
+        if (!owned) {
+          return res.status(403).json({ success: false, error: 'Forbidden' });
+        }
+      }
+      // Fetch the applicant's SSN from household_profiles for SWICA wage cross-match
+      // (7 CFR 273.24(b)(2)). SSN is stored encrypted at rest (IRS Pub 1075 §9.3.16.6);
+      // we decrypt here solely to pass to the cross-match service. It is never logged.
+      // IDOR guard above has already confirmed caseId belongs to req.user's household.
+      let ssn: string | undefined;
+      try {
+        const profileResult = await db.execute(sql`
+          SELECT taxpayer_ssn_encrypted
+          FROM household_profiles
+          WHERE client_case_id = ${caseId}
+            AND taxpayer_ssn_encrypted IS NOT NULL
+          LIMIT 1
+        `);
+        const ssnEncrypted = castTo<{
+          rows: Array<{ taxpayer_ssn_encrypted: string }>;
+        }>(profileResult).rows?.[0]?.taxpayer_ssn_encrypted;
+        if (ssnEncrypted) {
+          ssn =
+            resolveHouseholdProfilePii({ taxpayerSsnEncrypted: ssnEncrypted })
+              .taxpayerSsn ?? undefined;
+        }
+      } catch (ssnErr) {
+        logger.warn(
+          '[WorkRequirementRoutes] SSN fetch skipped for SWICA cross-match (applicant my-status route)',
+          {
+            error: safeError(ssnErr, 'SSN lookup error'),
+          },
+        );
+      }
+      const rawStatus = await workRequirementService.checkWorkRequirementStatus(
+        caseId,
+        'SNAP',
+        ssn,
+      );
+      const status = sanitizeWorkStatusResponse(rawStatus);
+      return res.json({ success: true, status });
+    } catch (error) {
+      logger.warn('[WorkRequirementRoutes] my-status fetch failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(404)
+        .json({ success: false, error: 'Work requirement status not found' });
+    }
+  }),
+);
+
+/**
+ * POST /api/work-requirements/self-report/:caseId
+ * Applicant self-service — submit work hours for eligibility worker review
+ * IDOR guard: verifies caseId belongs to a household owned by req.user.
+ */
+/** @apiDoc {"title":"Create Self Report","auth":"min_role:applicant","description":"Creates a new self report record. Requires minimum applicant role.","requestShape":{"hours":"required","notes":"required"}} */
+router.post(
+  '/self-report/:caseId',
+  requireAuth,
+  requireMinimumRole('applicant'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const caseId = req.params.caseId as string;
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+      const userHouseholds =
+        await caseDataService.getHouseholdsByPrimaryUserId(userId);
+      if (userHouseholds.length > 0) {
+        const userCases = await caseDataService.getCasesByHouseholdIds(
+          userHouseholds.map((h) => h.id),
+        );
+        const owned = userCases.some((c) => String(c.id) === caseId);
+        if (!owned) {
+          return res.status(403).json({ success: false, error: 'Forbidden' });
+        }
+      }
+      const parsed = WorkRequirementSelfReportSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: parsed.error.issues,
+        });
+      }
+      const { hours, notes } = parsed.data;
+      const result = await workRequirementService.reportWorkHours(
+        caseId,
+        hours,
+        VerificationMethod.SELF_REPORTED,
+        req.user?.id || 'self',
+      );
+      try {
+        await auditLogService.logSensitiveAccess(
+          req.user?.id || 'anonymous',
+          'self_report_work_hours',
+          caseId,
+          ['hours'],
+          req,
+        );
+      } catch (_auditErr) {
+        logger.warn(
+          '[WorkRequirementRoutes] audit log failed for self-report',
+          { _auditErr },
+        );
+      }
+      return res.json({
+        success: true,
+        data: { ...result, notes: notes ?? null },
+      });
+    } catch (error) {
+      logger.error('[WorkRequirementRoutes] self-report failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Could not submit work hours' });
+    }
+  }),
+);
+
+router.use(requireAuth, requireStaff, attachExecutionContext);
+router.use(requireMinimumRole('eligibility_worker'));
+
+/**
+ * Get work requirement configuration for state/tenant
+ * GET /api/work-requirements/config
+ */
+/** @apiDoc {"title":"List Config","auth":"none","description":"Returns a list of config records in the Other domain. No authentication required."} */
+router.get(
+  '/config',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const programCode = (req.query.program as string) || 'SNAP';
+
+      const config = await workRequirementService.getConfig(programCode);
+
+      res.json({
+        success: true,
+        config,
+      });
+    } catch (error) {
+      logger.error('[WorkRequirementRoutes] Failed to get config', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to get work requirement configuration',
+      });
+    }
+  }),
+);
+
+/**
+ * Get supported exemption types
+ * GET /api/work-requirements/exemptions
+ */
+/** @apiDoc {"title":"List Exemptions","auth":"none","description":"Returns a list of exemptions records in the Other domain. No authentication required."} */
+router.get(
+  '/exemptions',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const exemptions = workRequirementService.getSupportedExemptions();
+
+      res.json({
+        success: true,
+        exemptions,
+      });
+    } catch (error) {
+      logger.error('[WorkRequirementRoutes] Failed to get exemptions', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to get exemption types',
+      });
+    }
+  }),
+);
+
+/**
+ * Get work requirement statistics
+ * GET /api/work-requirements/statistics
+ */
+/** @apiDoc {"title":"List Statistics","auth":"none","description":"Returns a list of statistics records in the Other domain. No authentication required."} */
+router.get(
+  '/statistics',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const statistics = await workRequirementService.getStatistics();
+
+      res.json({
+        success: true,
+        statistics,
+      });
+    } catch (error) {
+      logger.error('[WorkRequirementRoutes] Failed to get statistics', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to get work requirement statistics',
+      });
+    }
+  }),
+);
+
+/**
+ * Check work requirement status for a client
+ * GET /api/work-requirements/client/:clientCaseId/status
+ *
+ * Returns SNAP ABAWD compliance data merged with Medicaid §4001 work-hours
+ * fields so eligibility workers can see the real-time progress bar in the MD/PA panels.
+ *
+ * Added fields (Task #5391):
+ *   currentMonthHours       — hours logged this month per §4001 tracking
+ *   requiredMonthlyHours    — 80 when requirement is in effect, 0 otherwise
+ *   hoursDeficit            — hours still needed (0 when compliant/exempt)
+ *   isFormerAbawdAgeExemptCohort — true for the 55–64 cohort
+ *   isExempt                — true when a §4001 exemption is active
+ *   isSubjectToRequirement  — true for adults 19–64
+ *   requirementInEffect     — true on/after 2027-01-01
+ */
+/** @apiDoc {"title":"Get Statu","auth":"none","description":"Returns a single status record by the provided identifier. No authentication required."} */
+router.get(
+  '/client/:clientCaseId/status',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const clientCaseId = req.params.clientCaseId as string;
+      const programCode = (req.query.program as string) || 'SNAP';
+
+      // Fetch the applicant's SSN from household_profiles for SWICA wage cross-match
+      // (7 CFR 273.24(b)(2)). The SSN is stored encrypted at rest (IRS Pub 1075 §9.3.16.6);
+      // we decrypt here solely to pass to the cross-match service. It is never logged.
+      let ssn: string | undefined;
+      try {
+        const profileResult = await db.execute(sql`
+          SELECT taxpayer_ssn_encrypted
+          FROM household_profiles
+          WHERE client_case_id = ${clientCaseId}
+            AND taxpayer_ssn_encrypted IS NOT NULL
+          LIMIT 1
+        `);
+        const ssnEncrypted = castTo<{
+          rows: Array<{ taxpayer_ssn_encrypted: string }>;
+        }>(profileResult).rows?.[0]?.taxpayer_ssn_encrypted;
+        if (ssnEncrypted) {
+          ssn =
+            resolveHouseholdProfilePii({ taxpayerSsnEncrypted: ssnEncrypted })
+              .taxpayerSsn ?? undefined;
+        }
+      } catch (ssnErr) {
+        logger.warn(
+          '[WorkRequirementRoutes] SSN fetch skipped for SWICA cross-match',
+          {
+            error: safeError(ssnErr, 'SSN lookup error'),
+          },
+        );
+      }
+
+      const [rawAbawdStatus, medicaidStatus] = await Promise.all([
+        workRequirementService.checkWorkRequirementStatus(
+          clientCaseId,
+          programCode,
+          ssn,
+        ),
+        medicaidWorkHoursService.getLatestStatus(clientCaseId),
+      ]);
+
+      const merged = Object.assign({}, rawAbawdStatus, {
+        currentMonthHours:
+          medicaidStatus?.currentMonthHours ?? rawAbawdStatus.currentMonthHours,
+        requiredMonthlyHours: medicaidStatus?.requiredMonthlyHours ?? 0,
+        hoursDeficit: medicaidStatus?.hoursDeficit ?? 0,
+        isFormerAbawdAgeExemptCohort:
+          medicaidStatus?.isFormerAbawdAgeExemptCohort ?? false,
+        isExempt: medicaidStatus?.isExempt ?? false,
+        isSubjectToRequirement: medicaidStatus?.isSubjectToRequirement ?? false,
+        requirementInEffect: medicaidStatus?.requirementInEffect ?? false,
+      });
+      const status = sanitizeWorkStatusResponse(merged);
+
+      res.json({
+        success: true,
+        status,
+      });
+    } catch (error) {
+      logger.error('[WorkRequirementRoutes] Failed to get client status', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to get work requirement status',
+      });
+    }
+  }),
+);
+
+/**
+ * Report work hours for a client
+ * POST /api/work-requirements/client/:clientCaseId/hours
+ */
+/** @apiDoc {"title":"Create Hour","auth":"none","description":"Creates a new hours record. No authentication required.","requestShape":{"hours":"required","verificationMethod":"required"}} */
+router.post(
+  '/client/:clientCaseId/hours',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const clientCaseId = req.params.clientCaseId as string;
+      const _parsed0 = WorkRequirementPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { hours, verificationMethod } = req.body;
+      const userId = req.user?.id || 'system';
+
+      if (typeof hours !== 'number' || hours < 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Valid hours required (non-negative number)',
+        });
+      }
+
+      const result = await workRequirementService.reportWorkHours(
+        clientCaseId,
+        hours,
+        verificationMethod || VerificationMethod.SELF_REPORTED,
+        userId,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'WORK_REQUIREMENT_CREATE',
+          resource: 'work_requirement',
+          resourceId: String(clientCaseId),
+          details: {
+            clientCaseId,
+            hours,
+            verificationMethod: verificationMethod || 'SELF_REPORTED',
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      logger.error('[WorkRequirementRoutes] Failed to report hours', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to report work hours',
+      });
+    }
+  }),
+);
+
+/**
+ * Record exemption for a client
+ * POST /api/work-requirements/client/:clientCaseId/exemption
+ */
+/** @apiDoc {"title":"Create Exemption","auth":"none","description":"Creates a new exemption record. No authentication required.","requestShape":{"clientName":"required","exemptionType":"required","verificationMethod":"required","startDate":"required","endDate":"required","notes":"required"}} */
+router.post(
+  '/client/:clientCaseId/exemption',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const clientCaseId = req.params.clientCaseId as string;
+      const _parsed1 = WorkRequirementPostSchema2.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const {
+        clientName,
+        exemptionType,
+        verificationMethod,
+        startDate,
+        endDate,
+        notes,
+      } = req.body;
+      const userId = req.user?.id || 'system';
+
+      if (!clientName || !exemptionType) {
+        return res.status(400).json({
+          success: false,
+          error: 'Client name and exemption type required',
+        });
+      }
+
+      const result = await workRequirementService.recordExemption(
+        clientCaseId,
+        clientName,
+        exemptionType as ExemptionType,
+        verificationMethod || VerificationMethod.DOCUMENT_UPLOAD,
+        startDate ? new Date(startDate) : new Date(),
+        endDate ? new Date(endDate) : null,
+        userId,
+        notes,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'WORK_REQUIREMENT_EXEMPT',
+          resource: 'work_requirement',
+          resourceId: String(clientCaseId),
+          details: {
+            clientCaseId,
+            clientName,
+            exemptionType,
+            verificationMethod,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      logger.error('[WorkRequirementRoutes] Failed to record exemption', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to record exemption',
+      });
+    }
+  }),
+);
+
+/**
+ * Record Medicaid §4001 CE hours for a client
+ * POST /api/work-requirements/client/:clientCaseId/medicaid-hours
+ *
+ * Routes to medicaidWorkHoursService.recordAndPersist() so hours are
+ * persisted in medicaid_work_hours_tracking and Z3 facts are updated.
+ * Audit action: MEDICAID_CE_HOURS_RECORDED (distinct from SNAP ABAWD).
+ */
+/** @apiDoc {"title":"Create Medicaid CE Hours","auth":"min_role:eligibility_worker","description":"Records §4001 community-engagement hours for a Medicaid enrollee via the Medicaid-native persistence path. Persists to medicaid_work_hours_tracking and emits MEDICAID_CE_HOURS_RECORDED audit event.","requestShape":{"currentMonthHours":"required (number ≥ 0)","documentIds":"optional string[]","verificationMethod":"optional string","activityType":"optional string","notes":"optional string"}} */
+router.post(
+  '/client/:clientCaseId/medicaid-hours',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const clientCaseId = req.params.clientCaseId as string;
+      const {
+        currentMonthHours,
+        verificationMethod,
+        activityType,
+        notes,
+        documentIds,
+      } = req.body;
+
+      if (typeof currentMonthHours !== 'number' || currentMonthHours < 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'currentMonthHours must be a non-negative number',
+        });
+      }
+
+      const resolvedAge =
+        await medicaidWorkHoursService.resolveStoredAgeYears(clientCaseId);
+      const status = await medicaidWorkHoursService.recordAndPersist({
+        clientCaseId,
+        currentMonthHours,
+        ageYears: resolvedAge,
+        verificationMethod: verificationMethod ?? undefined,
+        reportedBy: req.user?.id ?? 'system',
+        documentIds: Array.isArray(documentIds) ? documentIds : undefined,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'MEDICAID_CE_HOURS_RECORDED',
+          resource: 'medicaid_work_hours_tracking',
+          resourceId: clientCaseId,
+          details: {
+            clientCaseId,
+            currentMonthHours,
+            ageYears: resolvedAge,
+            verificationMethod: verificationMethod ?? null,
+            activityType: activityType ?? null,
+            notes: notes ?? null,
+            complianceStatus: status.isCompliant
+              ? 'compliant'
+              : status.isExempt
+                ? 'exempt'
+                : 'non_compliant',
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.json({ success: true, status });
+    } catch (error) {
+      logger.error(
+        '[WorkRequirementRoutes] Failed to record Medicaid CE hours',
+        {
+          error: safeError(error, 'Internal server error'),
+        },
+      );
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to record Medicaid CE hours',
+      });
+    }
+  }),
+);
+
+/**
+ * Record Medicaid §4001 categorical exemption for a client
+ * POST /api/work-requirements/client/:clientCaseId/medicaid-exemption
+ *
+ * Accepts a MedicaidExemptionCategory value and re-runs
+ * medicaidWorkHoursService.recordAndPersist() with isExempt=true so
+ * the exemption is reflected in Z3 facts and the audit ledger.
+ * Audit action: MEDICAID_CE_EXEMPTION_RECORDED (distinct from SNAP ABAWD).
+ */
+/** @apiDoc {"title":"Create Medicaid CE Exemption","auth":"min_role:eligibility_worker","description":"Records a §4001 categorical exemption for a Medicaid enrollee via the Medicaid-native persistence path. Persists to medicaid_work_hours_tracking with the exemption flag and emits MEDICAID_CE_EXEMPTION_RECORDED audit event.","requestShape":{"exemptionCategory":"required (pregnant|disability_verified|full_time_student|caretaker_child_under_6|medically_frail|aian|veteran|homeless|foster_care_youth)","documentIds":"optional string[]","verificationMethod":"optional string","startDate":"optional ISO date string","endDate":"optional ISO date string","notes":"optional string"}} */
+router.post(
+  '/client/:clientCaseId/medicaid-exemption',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const clientCaseId = req.params.clientCaseId as string;
+      const {
+        exemptionCategory,
+        verificationMethod,
+        startDate,
+        endDate,
+        notes,
+        documentIds,
+      } = req.body;
+
+      const validCategories = Object.values(
+        MedicaidExemptionCategory,
+      ) as string[];
+      if (!exemptionCategory || !validCategories.includes(exemptionCategory)) {
+        return res.status(400).json({
+          success: false,
+          error: `exemptionCategory must be one of: ${validCategories.join(', ')}`,
+        });
+      }
+
+      const resolvedAge =
+        await medicaidWorkHoursService.resolveStoredAgeYears(clientCaseId);
+      const status = await medicaidWorkHoursService.recordAndPersist({
+        clientCaseId,
+        currentMonthHours: 0,
+        ageYears: resolvedAge,
+        exemptions: [exemptionCategory as MedicaidExemptionCategory],
+        verificationMethod: verificationMethod ?? undefined,
+        reportedBy: req.user?.id ?? 'system',
+        documentIds: Array.isArray(documentIds) ? documentIds : undefined,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'MEDICAID_CE_EXEMPTION_RECORDED',
+          resource: 'medicaid_work_hours_tracking',
+          resourceId: clientCaseId,
+          details: {
+            clientCaseId,
+            exemptionCategory,
+            ageYears: resolvedAge,
+            verificationMethod: verificationMethod ?? null,
+            startDate: startDate ?? null,
+            endDate: endDate ?? null,
+            notes: notes ?? null,
+            isExempt: status.isExempt,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.json({ success: true, status });
+    } catch (error) {
+      logger.error(
+        '[WorkRequirementRoutes] Failed to record Medicaid CE exemption',
+        {
+          error: safeError(error, 'Internal server error'),
+        },
+      );
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to record Medicaid CE exemption',
+      });
+    }
+  }),
+);
+
+/**
+ * Update time limit countdown for a client
+ * POST /api/work-requirements/client/:clientCaseId/countdown
+ */
+/** @apiDoc {"title":"Create Countdown","auth":"none","description":"Creates a new countdown record. No authentication required."} */
+router.post(
+  '/client/:clientCaseId/countdown',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const clientCaseId = req.params.clientCaseId as string;
+
+      const result =
+        await workRequirementService.updateTimeLimitCountdown(clientCaseId);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'WORK_REQUIREMENT_UPDATE',
+          resource: 'work_requirement',
+          resourceId: String(clientCaseId),
+          details: { clientCaseId },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        ...result,
+      });
+    } catch (error) {
+      logger.error('[WorkRequirementRoutes] Failed to update countdown', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to update time limit countdown',
+      });
+    }
+  }),
+);
+
+export default router;

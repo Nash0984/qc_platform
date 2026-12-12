@@ -1,0 +1,740 @@
+/**
+ * SNAP Work Requirement Notices Service
+ *
+ * Per Task 22 requirements (FNS Annotated Guidance):
+ * - Basic Work Rules notice
+ * - Job Search and Training Rules notice
+ * - Time Limit Rules (ABAWD) notice
+ * - Fair hearing rights
+ * - Good cause exceptions
+ * - Spanish language support
+ *
+ * References:
+ * - 7 CFR 273.7 (SNAP Work Requirements)
+ * - 7 CFR 273.24 (ABAWD Time Limits)
+ * - 7 CFR 273.15 (Fair Hearing Rights)
+ * - FNS SNAP Work Requirement Notice Templates
+ */
+
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import {
+  noticeGenerationService,
+  type NoticeContent,
+  type NoticeType,
+} from './noticeGeneration.service';
+import { diskNoticeStorage } from './noticeStorage';
+import { generatedNotices } from './schema/generatedNotices.schema';
+
+export interface NoticeTemplate {
+  id: string;
+  tenantId: string;
+  noticeType: string;
+  languageCode: string;
+  title: string;
+  formNumber: string;
+  appealRights: boolean;
+  timelyFilingDays: number;
+  statutoryCitations: string[];
+  templateVersion: string;
+  isActive: boolean;
+}
+
+export interface NoticeSection {
+  id: string;
+  templateId: string;
+  sectionKey: string;
+  sectionOrder: number;
+  sectionTitle: string;
+  sectionContent: string;
+  isRequired: boolean;
+}
+
+export interface NoticeTypeConfig {
+  id: string;
+  tenantId: string;
+  noticeCode: string;
+  noticeType: string | null;
+  noticeName: string;
+  description: string;
+  programCode: string;
+  triggerEvent: string;
+  requiredForCompliance: boolean;
+  daysBeforeAction: number | null;
+  fairHearingRequired: boolean;
+  goodCauseApplicable: boolean;
+  cfrCitation: string;
+}
+
+export interface GoodCauseException {
+  id: string;
+  tenantId: string;
+  exceptionCode: string;
+  exceptionName: string;
+  description: string;
+  documentationRequired: string[];
+  verificationPeriodDays: number;
+  cfrCitation: string;
+}
+
+export interface FairHearingSection {
+  id: string;
+  tenantId: string;
+  languageCode: string;
+  sectionKey: string;
+  sectionTitle: string;
+  sectionContent: string;
+  sectionOrder: number;
+  cfrCitation: string;
+}
+
+export interface NoticeContentConfig {
+  [key: string]: string;
+}
+
+class WorkRequirementNoticesService {
+  async getNoticeTemplate(
+    tenantId: string,
+    noticeType: string,
+    languageCode: string = 'en',
+  ): Promise<NoticeTemplate | null> {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          id, tenant_id, notice_type, language_code, title, form_number,
+          appeal_rights, timely_filing_days, statutory_citations,
+          template_version, is_active
+        FROM work_notice_templates
+        WHERE tenant_id = ${tenantId}
+          AND notice_type = ${noticeType}
+          AND language_code = ${languageCode}
+          AND is_active = true
+        ORDER BY notice_type
+        LIMIT 1
+      `);
+
+      if (result.rows.length === 0) return null;
+
+      const row = result.rows[0] as Record<string, unknown>;
+      return {
+        id: row.id as string,
+        tenantId: row.tenant_id as string,
+        noticeType: row.notice_type as string,
+        languageCode: row.language_code as string,
+        title: row.title as string,
+        formNumber: row.form_number as string,
+        appealRights: row.appeal_rights as boolean,
+        timelyFilingDays: row.timely_filing_days as number,
+        statutoryCitations: (row.statutory_citations as string[]) || [],
+        templateVersion: row.template_version as string,
+        isActive: row.is_active as boolean,
+      };
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting notice template:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+
+  async getNoticeTemplateSections(
+    templateId: string,
+  ): Promise<NoticeSection[]> {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          id, template_id, section_key, section_order,
+          section_title, section_content, is_required
+        FROM work_notice_template_sections
+        WHERE template_id = ${templateId}
+        ORDER BY section_order
+      `);
+
+      return result.rows.map((r) => {
+        const row = r as Record<string, unknown>;
+        return {
+          id: row.id as string,
+          templateId: row.template_id as string,
+          sectionKey: row.section_key as string,
+          sectionOrder: row.section_order as number,
+          sectionTitle: row.section_title as string,
+          sectionContent: row.section_content as string,
+          isRequired: row.is_required as boolean,
+        };
+      });
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting notice sections:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+
+  async getAllNoticeTemplates(
+    tenantId: string,
+    languageCode?: string,
+  ): Promise<NoticeTemplate[]> {
+    try {
+      let query;
+      if (languageCode) {
+        query = sql`
+          SELECT 
+            id, tenant_id, notice_type, language_code, title, form_number,
+            appeal_rights, timely_filing_days, statutory_citations,
+            template_version, is_active
+          FROM work_notice_templates
+          WHERE tenant_id = ${tenantId}
+            AND language_code = ${languageCode}
+            AND is_active = true
+          ORDER BY notice_type
+        `;
+      } else {
+        query = sql`
+          SELECT 
+            id, tenant_id, notice_type, language_code, title, form_number,
+            appeal_rights, timely_filing_days, statutory_citations,
+            template_version, is_active
+          FROM work_notice_templates
+          WHERE tenant_id = ${tenantId}
+            AND is_active = true
+          ORDER BY notice_type, language_code
+        `;
+      }
+
+      const result = await db.execute(query);
+
+      return result.rows.map((r) => {
+        const row = r as Record<string, unknown>;
+        return {
+          id: row.id as string,
+          tenantId: row.tenant_id as string,
+          noticeType: row.notice_type as string,
+          languageCode: row.language_code as string,
+          title: row.title as string,
+          formNumber: row.form_number as string,
+          appealRights: row.appeal_rights as boolean,
+          timelyFilingDays: row.timely_filing_days as number,
+          statutoryCitations: (row.statutory_citations as string[]) || [],
+          templateVersion: row.template_version as string,
+          isActive: row.is_active as boolean,
+        };
+      });
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting all notice templates:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+
+  async getNoticeTypeConfigs(tenantId: string): Promise<NoticeTypeConfig[]> {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          id, tenant_id, notice_code, notice_type, notice_name, description,
+          program_code, trigger_event, required_for_compliance,
+          days_before_action, fair_hearing_required, good_cause_applicable,
+          cfr_citation, is_active
+        FROM work_requirement_notice_types
+        WHERE tenant_id = ${tenantId}
+          AND is_active = true
+        ORDER BY notice_code
+      `);
+
+      return result.rows.map((r) => {
+        const row = r as Record<string, unknown>;
+        return {
+          id: row.id as string,
+          tenantId: row.tenant_id as string,
+          noticeCode: row.notice_code as string,
+          noticeType: row.notice_type as string | null,
+          noticeName: row.notice_name as string,
+          description: row.description as string,
+          programCode: row.program_code as string,
+          triggerEvent: row.trigger_event as string,
+          requiredForCompliance: row.required_for_compliance as boolean,
+          daysBeforeAction: row.days_before_action as number | null,
+          fairHearingRequired: row.fair_hearing_required as boolean,
+          goodCauseApplicable: row.good_cause_applicable as boolean,
+          cfrCitation: row.cfr_citation as string,
+        };
+      });
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting notice type configs:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+
+  async getGoodCauseExceptions(
+    tenantId: string,
+  ): Promise<GoodCauseException[]> {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          id, tenant_id, exception_code, exception_name, description,
+          documentation_required, verification_period_days, cfr_citation, is_active
+        FROM good_cause_exception_types
+        WHERE tenant_id = ${tenantId}
+          AND is_active = true
+        ORDER BY exception_code
+      `);
+
+      return result.rows.map((r) => {
+        const row = r as Record<string, unknown>;
+        return {
+          id: row.id as string,
+          tenantId: row.tenant_id as string,
+          exceptionCode: row.exception_code as string,
+          exceptionName: row.exception_name as string,
+          description: row.description as string,
+          documentationRequired: (row.documentation_required as string[]) || [],
+          verificationPeriodDays: row.verification_period_days as number,
+          cfrCitation: row.cfr_citation as string,
+        };
+      });
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting good cause exceptions:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+
+  async getFairHearingContent(
+    tenantId: string,
+    languageCode: string = 'en',
+  ): Promise<FairHearingSection[]> {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          id, tenant_id, language_code, section_key,
+          section_title, section_content, section_order, cfr_citation
+        FROM fair_hearing_content
+        WHERE tenant_id = ${tenantId}
+          AND language_code = ${languageCode}
+          AND is_active = true
+        ORDER BY section_order
+      `);
+
+      return result.rows.map((r) => {
+        const row = r as Record<string, unknown>;
+        return {
+          id: row.id as string,
+          tenantId: row.tenant_id as string,
+          languageCode: row.language_code as string,
+          sectionKey: row.section_key as string,
+          sectionTitle: row.section_title as string,
+          sectionContent: row.section_content as string,
+          sectionOrder: row.section_order as number,
+          cfrCitation: row.cfr_citation as string,
+        };
+      });
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting fair hearing content:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+
+  async getNoticeContentConfig(
+    tenantId: string,
+    languageCode: string = 'en',
+  ): Promise<NoticeContentConfig> {
+    try {
+      const result = await db.execute(sql`
+        SELECT config_key, config_value
+        FROM notice_content_config
+        WHERE tenant_id = ${tenantId}
+          AND language_code = ${languageCode}
+          AND is_active = true
+        ORDER BY config_key
+      `);
+
+      const config: NoticeContentConfig = {};
+      for (const r of result.rows as Record<string, unknown>[]) {
+        const key = r.config_key as string;
+        if (!config[key]) {
+          config[key] = r.config_value as string;
+        }
+      }
+      return config;
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting notice content config:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+
+  async generateWorkNotice(
+    tenantId: string,
+    noticeType: string,
+    languageCode: string,
+    caseData: {
+      caseId?: string;
+      clientCaseId?: string;
+      clientName?: string;
+      monthsUsed?: number;
+      monthsRemaining?: number;
+      periodEndDate?: string;
+      customVariables?: Record<string, string>;
+    },
+  ): Promise<{
+    template: NoticeTemplate;
+    sections: NoticeSection[];
+    config: NoticeContentConfig;
+    fairHearing: FairHearingSection[];
+    goodCauseOptions: GoodCauseException[];
+    renderedContent: string[];
+  }> {
+    const template = await this.getNoticeTemplate(
+      tenantId,
+      noticeType,
+      languageCode,
+    );
+    if (!template) {
+      throw new Error(
+        `Notice template not found: ${noticeType} (${languageCode})`,
+      );
+    }
+
+    const sections = await this.getNoticeTemplateSections(template.id);
+    const config = await this.getNoticeContentConfig(tenantId, languageCode);
+    const fairHearing = template.appealRights
+      ? await this.getFairHearingContent(tenantId, languageCode)
+      : [];
+
+    const noticeTypeConfigs = await this.getNoticeTypeConfigs(tenantId);
+    const typeConfig = noticeTypeConfigs.find(
+      (c) => c.noticeType === noticeType,
+    );
+
+    const goodCauseOptions = typeConfig?.goodCauseApplicable
+      ? await this.getGoodCauseExceptions(tenantId)
+      : [];
+
+    const renderedContent = this.renderSections(sections, {
+      ...caseData,
+      config,
+    });
+
+    await this.logNoticeGeneration(tenantId, {
+      caseId: caseData.caseId,
+      clientCaseId: caseData.clientCaseId,
+      noticeType,
+      templateId: template.id,
+      languageCode,
+    });
+
+    return {
+      template,
+      sections,
+      config,
+      fairHearing,
+      goodCauseOptions,
+      renderedContent,
+    };
+  }
+
+  private renderSections(
+    sections: NoticeSection[],
+    data: {
+      clientName?: string;
+      monthsUsed?: number;
+      monthsRemaining?: number;
+      periodEndDate?: string;
+      customVariables?: Record<string, string>;
+      config: NoticeContentConfig;
+    },
+  ): string[] {
+    const defaultRecipientName =
+      data.config['default_recipient_name'] || '[Recipient Name]';
+    const defaultMonthsRemaining =
+      data.config['default_months_remaining'] || '3';
+    const defaultDatePlaceholder =
+      data.config['default_date_placeholder'] || '[Date]';
+
+    return sections.map((section) => {
+      let content = section.sectionContent;
+
+      content = content.replace(
+        /\[CLIENT_NAME\]/g,
+        data.clientName || defaultRecipientName,
+      );
+      content = content.replace(
+        /\[MONTHS_USED\]/g,
+        String(data.monthsUsed ?? 0),
+      );
+      content = content.replace(
+        /\[MONTHS_REMAINING\]/g,
+        String(data.monthsRemaining ?? Number(defaultMonthsRemaining)),
+      );
+      content = content.replace(
+        /\[PERIOD_END_DATE\]/g,
+        data.periodEndDate || defaultDatePlaceholder,
+      );
+
+      if (data.customVariables) {
+        for (const [key, value] of Object.entries(data.customVariables)) {
+          content = content.replace(new RegExp(`\\[${key}\\]`, 'g'), value);
+        }
+      }
+
+      return content;
+    });
+  }
+
+  private async logNoticeGeneration(
+    tenantId: string,
+    data: {
+      caseId?: string;
+      clientCaseId?: string;
+      noticeType: string;
+      templateId: string;
+      languageCode: string;
+    },
+  ): Promise<void> {
+    try {
+      await db.execute(sql`
+        INSERT INTO notice_generation_log (
+          tenant_id, case_id, client_case_id, notice_type,
+          notice_template_id, language_code, generation_date
+        ) VALUES (
+          ${tenantId}, ${data.caseId || null}, ${data.clientCaseId || null},
+          ${data.noticeType}, ${data.templateId}, ${data.languageCode}, NOW()
+        )
+      `);
+    } catch (error) {
+      logger.warn('Failed to log notice generation:', { error: String(error) });
+    }
+  }
+
+  async getSupportedLanguages(tenantId: string): Promise<string[]> {
+    try {
+      const result = await db.execute(sql`
+        SELECT DISTINCT language_code
+        FROM work_notice_templates
+        WHERE tenant_id = ${tenantId}
+          AND is_active = true
+        ORDER BY language_code
+      `);
+
+      return result.rows.map(
+        (row) => (row as Record<string, unknown>).language_code as string,
+      );
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting supported languages:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * generateAndStorePdf — generates a work requirement notice PDF and persists it to
+   * DiskNoticeStorage (Task #121 outbound PDF wiring).
+   *
+   * Bridges the gap between this service's DB-driven template system and the platform's
+   * pdf-lib notice generator. The rendered section content is passed into NoticeContent.body
+   * so that the full notice (header, appeal rights, footer) is included in the PDF.
+   *
+   * @param tenantId    - Tenant slug for directory partitioning in DiskNoticeStorage.
+   * @param noticeType  - Work notice type string (e.g. 'ABAWD', 'WORK_REQUIREMENT').
+   * @param languageCode - ISO 639-1 language code (default 'en').
+   * @param caseData    - Case identifiers and template variable values.
+   * @returns The relative file path written by DiskNoticeStorage and the generated_notices PK.
+   */
+  async generateAndStorePdf(
+    tenantId: string,
+    noticeType: string,
+    languageCode: string = 'en',
+    caseData: {
+      caseId?: string;
+      clientCaseId?: string;
+      clientName?: string;
+      recipientAddress?: {
+        line1: string;
+        city: string;
+        state: string;
+        zipCode: string;
+      };
+      monthsUsed?: number;
+      monthsRemaining?: number;
+      periodEndDate?: string;
+      customVariables?: Record<string, string>;
+      jurisdictionCode?: string;
+      effectiveDateOverride?: string;
+    },
+  ): Promise<{ filePath: string; generatedNoticeId: number }> {
+    const workNotice = await this.generateWorkNotice(
+      tenantId,
+      noticeType,
+      languageCode,
+      caseData,
+    );
+
+    const resolvedNoticeType: NoticeType = 'ABAWD_WARNING';
+
+    const content: NoticeContent = {
+      noticeType: resolvedNoticeType,
+      caseId: caseData.caseId ? parseInt(caseData.caseId, 10) : 0,
+      householdId: caseData.caseId ? parseInt(caseData.caseId, 10) : 0,
+      program: 'SNAP',
+      jurisdictionCode: caseData.jurisdictionCode || 'US',
+      recipientName: caseData.clientName || 'Applicant',
+      recipientAddress: caseData.recipientAddress || {
+        line1: 'See Case File',
+        city: '',
+        state: caseData.jurisdictionCode || 'US',
+        zipCode: '',
+      },
+      caseNumber: caseData.clientCaseId || caseData.caseId || 'UNKNOWN',
+      // For ABAWD_TERMINATION notices, 7 CFR 273.13(a)(2) mandates at least 10
+      // calendar days between notice issuance and the adverse action effective date.
+      // Enforce the floor here even if a caller passes an override that is too close.
+      effectiveDate: (() => {
+        const isAbawdTermination = noticeType
+          .toUpperCase()
+          .includes('ABAWD_TERMINATION');
+        if (isAbawdTermination) {
+          // Use ISO YYYY-MM-DD for ABAWD_TERMINATION to stay consistent with
+          // the scheduler (metadata.effectiveDate) and sweep SQL date cast.
+          const minDate = new Date();
+          minDate.setUTCDate(minDate.getUTCDate() + 10);
+          const minStr = minDate.toISOString().split('T')[0];
+          if (!caseData.effectiveDateOverride) return minStr;
+          const overrideMs = new Date(caseData.effectiveDateOverride).getTime();
+          return overrideMs >= minDate.getTime()
+            ? caseData.effectiveDateOverride
+            : minStr;
+        }
+        return (
+          caseData.effectiveDateOverride ??
+          new Date().toLocaleDateString('en-US')
+        );
+      })(),
+      body: workNotice.renderedContent,
+      statutoryCitations: workNotice.template.statutoryCitations,
+    };
+
+    const { pdf } = await noticeGenerationService.generateNotice(content, {
+      saveToDatabase: false,
+      jurisdictionCode: caseData.jurisdictionCode || 'US',
+      tenantId: tenantId || undefined,
+    });
+
+    const filePath = await diskNoticeStorage.save(
+      tenantId,
+      resolvedNoticeType,
+      pdf,
+    );
+
+    const inserted = await db
+      .insert(generatedNotices)
+      .values({
+        tenantId,
+        caseId: caseData.caseId ? parseInt(caseData.caseId, 10) : undefined,
+        noticeType: resolvedNoticeType,
+        filePath,
+      })
+      .returning({ id: generatedNotices.id });
+
+    const generatedNoticeId = inserted[0]?.id ?? 0;
+
+    logger.info('[workRequirementNotices] PDF stored via NoticeStorage', {
+      tenantId,
+      noticeType,
+      resolvedNoticeType,
+      filePath,
+      generatedNoticeId,
+    });
+
+    return { filePath, generatedNoticeId };
+  }
+
+  async getNoticeStats(tenantId: string): Promise<{
+    totalTemplates: number;
+    activeTemplates: number;
+    languagesSupported: number;
+    noticeTypes: number;
+    goodCauseExceptions: number;
+    recentNoticesGenerated: number;
+  }> {
+    try {
+      const [templates, types, exceptions, recent] = await Promise.all([
+        db.execute(sql`
+          SELECT 
+            COUNT(*) as total,
+            COUNT(*) FILTER (WHERE is_active = true) as active,
+            COUNT(DISTINCT language_code) as languages
+          FROM work_notice_templates
+          WHERE tenant_id = ${tenantId}
+        `),
+        db.execute(sql`
+          SELECT COUNT(DISTINCT notice_code) as count
+          FROM work_requirement_notice_types
+          WHERE tenant_id = ${tenantId} AND is_active = true
+        `),
+        db.execute(sql`
+          SELECT COUNT(*) as count
+          FROM good_cause_exception_types
+          WHERE tenant_id = ${tenantId} AND is_active = true
+        `),
+        db.execute(sql`
+          SELECT COUNT(*) as count
+          FROM notice_generation_log
+          WHERE tenant_id = ${tenantId}
+            AND generation_date > NOW() - INTERVAL '30 days'
+        `),
+      ]);
+
+      const templateRow = templates.rows[0] as Record<string, unknown>;
+      const typesRow = types.rows[0] as Record<string, unknown>;
+      const exceptionsRow = exceptions.rows[0] as Record<string, unknown>;
+      const recentRow = recent.rows[0] as Record<string, unknown>;
+      return {
+        totalTemplates: Number(templateRow?.total || 0),
+        activeTemplates: Number(templateRow?.active || 0),
+        languagesSupported: Number(templateRow?.languages || 0),
+        noticeTypes: Number(typesRow?.count || 0),
+        goodCauseExceptions: Number(exceptionsRow?.count || 0),
+        recentNoticesGenerated: Number(recentRow?.count || 0),
+      };
+    } catch (error: unknown) {
+      logger.error(
+        'Error getting notice stats:',
+        error instanceof Error ? error : new Error(String(error)),
+      );
+      throw error;
+    }
+  }
+}
+
+export const workRequirementNoticesService =
+  new WorkRequirementNoticesService();
+
+/**
+ * Hardcoded ABAWD notice identifiers and regulatory label strings used throughout
+ * WorkRequirementNoticesService. Exported so abawdAgeThreshold.test.ts (Section 5)
+ * can verify none of these labels contain stale age thresholds (89 FR 5718, eff.
+ * July 4, 2025 — ABAWD subject range is ages 18–64; 65+ are exempt per P.L. 119-21 §10102).
+ */
+export const ABAWD_WORK_NOTICE_LABELS: readonly string[] = [
+  'ABAWD_WARNING',
+  'ABAWD_TERMINATION',
+  'Time Limit Rules (ABAWD) notice',
+  '7 CFR 273.24 (ABAWD Time Limits)',
+  '7 CFR 273.13(a)(2)',
+] as const;

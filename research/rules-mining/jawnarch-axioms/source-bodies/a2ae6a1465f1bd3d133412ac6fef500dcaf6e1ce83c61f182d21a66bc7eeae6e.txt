@@ -1,0 +1,178 @@
+/**
+ * Unified Predictive Analytics Service  (M4)
+ *
+ * Aggregates churn/recidivism predictions with time-series forecasts into
+ * a single PredictiveAnalyticsResult per case.
+ *
+ * Wired into unifiedRiskEngine.scanAndScore() via the exported
+ * predictiveAnalyticsService singleton.
+ */
+
+import {
+  predictDisenrollment,
+  predictRecidivism,
+} from './churnPrediction.service';
+import { forecastCaseload } from './forecasting.service';
+import type { ForecastResult } from './forecasting.service';
+import { createLogger } from '../../api/shared/logger.service';
+
+const log = createLogger('predictiveAnalytics');
+
+// ============================================================================
+// TYPES
+// ============================================================================
+
+export type RiskBand = 'low' | 'medium' | 'high' | 'critical' | 'unknown';
+export type PredictionStatus = 'available' | 'partial' | 'unavailable';
+
+export interface PredictiveAnalyticsResult {
+  caseId: string;
+  disenrollmentRisk: {
+    score: number | null;
+    band: RiskBand;
+    topFactors: string[];
+    status: 'available' | 'unavailable';
+  };
+  recidivismRisk: {
+    score: number | null;
+    band: RiskBand;
+    topFactors: string[];
+    status: 'available' | 'unavailable';
+  };
+  caseloadForecast: {
+    trend: string;
+    trendDelta: number | null;
+    horizon30DayForecast: number | null;
+    status: 'available' | 'unavailable';
+  };
+  overallRiskBand: RiskBand;
+  predictionStatus: PredictionStatus;
+  computedAt: string;
+}
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+
+export function scoreToRiskBand(score: number): RiskBand {
+  if (score >= 0.75) return 'critical';
+  if (score >= 0.5) return 'high';
+  if (score >= 0.25) return 'medium';
+  return 'low';
+}
+
+export function deriveOverallBand(
+  disenrollScore: number | null,
+  recidivismScore: number | null,
+): RiskBand {
+  if (disenrollScore === null || recidivismScore === null) return 'unknown';
+  const combined = disenrollScore * 0.6 + recidivismScore * 0.4;
+  return scoreToRiskBand(combined);
+}
+
+// ============================================================================
+// CORE LOGIC
+// ============================================================================
+
+/**
+ * getPredictiveProfile(caseId)
+ *
+ * Runs churn/recidivism prediction models and a 30-day caseload forecast
+ * for context, then returns a unified PredictiveAnalyticsResult.
+ *
+ * If an individual model call fails, that branch is marked unavailable.
+ * Unavailable analytics must never be represented as a low-risk score because
+ * that could silently deprioritize a household in an operational queue.
+ */
+export async function getPredictiveProfile(
+  caseId: string,
+  tenantId?: string,
+): Promise<PredictiveAnalyticsResult> {
+  const computedAt = new Date().toISOString();
+
+  const [disenrollResult, recidivismResult, forecastResult] =
+    await Promise.allSettled([
+      predictDisenrollment(caseId, tenantId ?? ''),
+      predictRecidivism(caseId, tenantId ?? ''),
+      forecastCaseload(30, tenantId ?? ''),
+    ]);
+
+  const disenrollment =
+    disenrollResult.status === 'fulfilled' ? disenrollResult.value : null;
+
+  const recidivism =
+    recidivismResult.status === 'fulfilled' ? recidivismResult.value : null;
+
+  const forecast: ForecastResult | null =
+    forecastResult.status === 'fulfilled' ? forecastResult.value : null;
+
+  if (disenrollResult.status === 'rejected') {
+    log.warn('[PredictiveAnalytics] predictDisenrollment failed', {
+      caseId,
+      error: String(disenrollResult.reason),
+    });
+  }
+  if (recidivismResult.status === 'rejected') {
+    log.warn('[PredictiveAnalytics] predictRecidivism failed', {
+      caseId,
+      error: String(recidivismResult.reason),
+    });
+  }
+  if (forecastResult.status === 'rejected') {
+    log.warn('[PredictiveAnalytics] forecastCaseload failed', {
+      caseId,
+      error: String(forecastResult.reason),
+    });
+  }
+
+  const disenrollScore = disenrollment?.score ?? null;
+  const recidivismScore = recidivism?.score ?? null;
+  const availableBranches = [disenrollment, recidivism, forecast].filter(
+    Boolean,
+  ).length;
+  const predictionStatus: PredictionStatus =
+    availableBranches === 3
+      ? 'available'
+      : availableBranches === 0
+        ? 'unavailable'
+        : 'partial';
+
+  const horizon30 = (() => {
+    if (!forecast) return null;
+    const future = forecast.series.filter((p) => !p.isHistorical);
+    if (future.length === 0) return null;
+    const last = future[future.length - 1];
+    return Math.round(last.forecast);
+  })();
+
+  const result: PredictiveAnalyticsResult = {
+    caseId,
+    disenrollmentRisk: {
+      score: disenrollScore,
+      band: disenrollment?.riskBand ?? 'unknown',
+      topFactors: disenrollment?.topFactors ?? [],
+      status: disenrollment ? 'available' : 'unavailable',
+    },
+    recidivismRisk: {
+      score: recidivismScore,
+      band: recidivism?.riskBand ?? 'unknown',
+      topFactors: recidivism?.topFactors ?? [],
+      status: recidivism ? 'available' : 'unavailable',
+    },
+    caseloadForecast: {
+      trend: forecast?.trend ?? 'unknown',
+      trendDelta: forecast?.trendDelta ?? null,
+      horizon30DayForecast: horizon30,
+      status: forecast ? 'available' : 'unavailable',
+    },
+    overallRiskBand: deriveOverallBand(disenrollScore, recidivismScore),
+    predictionStatus,
+    computedAt,
+  };
+
+  return result;
+}
+
+export const predictiveAnalyticsService = {
+  getPredictiveProfile,
+};

@@ -1,0 +1,384 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { mesCertificationService } from '../../programs/medicaid/medicaidEnterpriseSystemCertification.service';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { createLogger } from '../shared/logger.service';
+import {
+  requireAuth,
+  requireAdmin,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const routeLogger = createLogger('mesCertification');
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+
+const MesCertificationPostSchema = z.object({
+  documentType: z.string().optional(),
+  documentName: z.string().optional(),
+  fiscalYear: z.string().optional(),
+  submissionDate: z.string().optional(),
+  approvalDate: z.string().optional(),
+  cmsReviewer: z.string().optional(),
+  federalShareAmount: z.string().optional(),
+  stateShareAmount: z.string().optional(),
+  projectPhase: z.string().optional(),
+  modulesCovered: z.string().optional(),
+  conditions: z.string().optional(),
+  notes: z.string().optional(),
+  documentUrl: z.string().optional(),
+});
+
+const router = Router();
+
+const MesCertRFPChecklistUpdateSchema = z
+  .object({
+    status: z.string().optional(),
+    completionDate: z.string().optional(),
+    notes: z.string().optional(),
+    assignedTo: z.string().optional(),
+    evidence: z.string().optional(),
+  })
+  .passthrough();
+const MesCertTMSISStatusUpdateSchema = z
+  .object({
+    submissionDate: z.string().optional(),
+    acceptanceDate: z.string().optional(),
+    submissionStatus: z.string().optional(),
+    dataQualityScore: z.number().optional(),
+    errorCount: z.number().int().min(0).optional(),
+    warningCount: z.number().int().min(0).optional(),
+    cmsFeedback: z.string().optional(),
+    isLate: z.boolean().optional(),
+  })
+  .passthrough();
+const MesCertSMCModuleUpdateSchema = z
+  .object({
+    certificationStatus: z.string().optional(),
+    certificationDate: z.string().optional(),
+    mitaAlignmentLevel: z.number().int().min(1).max(5).optional(),
+    niemCompliant: z.boolean().optional(),
+    interoperabilityScore: z.number().min(0).max(100).optional(),
+    nextReviewDate: z.string().optional(),
+  })
+  .passthrough();
+
+router.use(requireAuth, requireAdmin);
+router.use(requireMinimumRole('supervisor'));
+router.use(attachExecutionContext);
+
+/** @apiDoc {"title":"List Summary","auth":"none","description":"Returns a list of summary records in the Other domain. No authentication required."} */
+router.get(
+  '/summary',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const summary = await mesCertificationService.getCertificationSummary();
+      res.json(summary);
+    } catch (error) {
+      routeLogger.error('Failed to get MES certification summary', {
+        action: 'getCertificationSummary',
+        route: '/api/mes-certification/summary',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to get summary' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Apd Documents","auth":"none","description":"Returns a list of apd documents records in the Other domain. No authentication required."} */
+router.get(
+  '/apd-documents',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const documents = await mesCertificationService.getAPDDocuments();
+      res.json(documents);
+    } catch (error) {
+      routeLogger.error('Failed to get APD documents', {
+        action: 'getAPDDocuments',
+        route: '/api/mes-certification/apd-documents',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get documents' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Apd Document","auth":"none","description":"Creates a new apd documents record. No authentication required.","requestShape":{"documentType":"required","documentName":"required","fiscalYear":"required","submissionDate":"required","approvalDate":"required","cmsReviewer":"required","federalShareAmount":"required","stateShareAmount":"required","projectPhase":"required","modulesCovered":"required","conditions":"required","notes":"required","documentUrl":"required"}} */
+router.post(
+  '/apd-documents',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _parsed0 = MesCertificationPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const {
+        documentType,
+        documentName,
+        fiscalYear,
+        submissionDate,
+        approvalDate,
+        cmsReviewer,
+        federalShareAmount,
+        stateShareAmount,
+        projectPhase,
+        modulesCovered,
+        conditions,
+        notes,
+        documentUrl,
+      } = req.body;
+
+      const document = await mesCertificationService.createAPDDocument({
+        documentType,
+        documentName,
+        fiscalYear,
+        submissionDate,
+        approvalDate,
+        cmsReviewer,
+        federalShareAmount,
+        stateShareAmount,
+        projectPhase,
+        modulesCovered,
+        conditions,
+        notes,
+        documentUrl,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'MES_CERT_APD_CREATE',
+          resource: 'mes_apd_document',
+          resourceId: String(document?.id || 'unknown'),
+          details: { documentType },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.status(201).json(document);
+    } catch (error) {
+      routeLogger.error('Failed to create APD document', {
+        action: 'createAPDDocument',
+        route: '/api/mes-certification/apd-documents',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create document' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Rfp Checklist","auth":"none","description":"Returns a list of rfp checklist records in the Other domain. No authentication required."} */
+router.get(
+  '/rfp-checklist',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const checklist = await mesCertificationService.getRFPChecklist();
+      res.json(checklist);
+    } catch (error) {
+      routeLogger.error('Failed to get RFP checklist', {
+        action: 'getRFPChecklist',
+        route: '/api/mes-certification/rfp-checklist',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get checklist' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Rfp Checklist","auth":"none","description":"Partially updates the rfp checklist record identified by the path parameter. No authentication required.","requestShape":{"status":"required","completionDate":"required","notes":"required","assignedTo":"required","evidence":"required"}} */
+router.patch(
+  '/rfp-checklist/:itemCode',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = MesCertRFPChecklistUpdateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const itemCode = Array.isArray(req.params.itemCode)
+        ? req.params.itemCode[0]
+        : req.params.itemCode;
+      const item = await mesCertificationService.updateRFPItem(
+        itemCode,
+        req.body,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'MES_CERT_RFP_UPDATE',
+          resource: 'mes_rfp_item',
+          resourceId: String(itemCode),
+          details: { updates: req.body },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json(item);
+    } catch (error) {
+      routeLogger.error('Failed to update RFP item', {
+        action: 'updateRFPItem',
+        route: '/api/mes-certification/rfp-checklist/:itemCode',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to update item' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Tmsis Status","auth":"none","description":"Returns a list of tmsis status records in the Other domain. No authentication required."} */
+router.get(
+  '/tmsis-status',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const status = await mesCertificationService.getTMSISStatus();
+      res.json(status);
+    } catch (error) {
+      routeLogger.error('Failed to get T-MSIS status', {
+        action: 'getTMSISStatus',
+        route: '/api/mes-certification/tmsis-status',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to get status' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Tmsis Statu","auth":"none","description":"Partially updates the tmsis status record identified by the path parameter. No authentication required.","requestShape":{"submissionDate":"required","acceptanceDate":"required","submissionStatus":"required","dataQualityScore":"required","errorCount":"required","warningCount":"required","cmsFeedback":"required","isLate":"required"}} */
+router.patch(
+  '/tmsis-status/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = MesCertTMSISStatusUpdateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const idParam = Array.isArray(req.params.id)
+        ? req.params.id[0]
+        : req.params.id;
+      const status = await mesCertificationService.updateTMSISStatus(
+        parseInt(idParam),
+        req.body,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'MES_CERT_TMSIS_UPDATE',
+          resource: 'mes_tmsis_status',
+          resourceId: String(idParam),
+          details: { updates: req.body },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json(status);
+    } catch (error) {
+      routeLogger.error('Failed to update T-MSIS status', {
+        action: 'updateTMSISStatus',
+        route: '/api/mes-certification/tmsis-status/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update status' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Smc Modules","auth":"none","description":"Returns a list of smc modules records in the Other domain. No authentication required."} */
+router.get(
+  '/smc-modules',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const modules = await mesCertificationService.getSMCModules();
+      res.json(modules);
+    } catch (error) {
+      routeLogger.error('Failed to get SMC modules', {
+        action: 'getSMCModules',
+        route: '/api/mes-certification/smc-modules',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to get modules' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Smc Module","auth":"none","description":"Partially updates the smc modules record identified by the path parameter. No authentication required.","requestShape":{"certificationStatus":"required","certificationDate":"required","mitaAlignmentLevel":"required","niemCompliant":"required","interoperabilityScore":"required","nextReviewDate":"required"}} */
+router.patch(
+  '/smc-modules/:moduleCode',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = MesCertSMCModuleUpdateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const moduleCode = Array.isArray(req.params.moduleCode)
+        ? req.params.moduleCode[0]
+        : req.params.moduleCode;
+      const module = await mesCertificationService.updateSMCModule(
+        moduleCode,
+        req.body,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'MES_CERT_SMC_UPDATE',
+          resource: 'mes_smc_module',
+          resourceId: String(moduleCode),
+          details: { updates: req.body },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json(module);
+    } catch (error) {
+      routeLogger.error('Failed to update SMC module', {
+        action: 'updateSMCModule',
+        route: '/api/mes-certification/smc-modules/:moduleCode',
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update module' });
+    }
+  }),
+);
+
+export default router;

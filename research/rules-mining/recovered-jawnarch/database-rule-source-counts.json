@@ -1,0 +1,171 @@
+{
+  "generatedAt": "2026-10-17",
+  "statusFilterUsed": false,
+  "Neon": {
+    "qcPlatform": {
+      "database": "qcplatform",
+      "ruleTables": [
+        {
+          "table": "public.rule_records",
+          "rows": 971
+        },
+        {
+          "table": "public.alert_rules",
+          "rows": 0
+        },
+        {
+          "table": "public.qa_flag_rules",
+          "rows": 0
+        },
+        {
+          "table": "public.rule_changes",
+          "rows": 0
+        },
+        {
+          "table": "public.rule_start_corrections",
+          "rows": 0
+        },
+        {
+          "table": "public.policy_documents",
+          "rows": 0
+        }
+      ]
+    },
+    "jawnPrototype": {
+      "database": "jawn",
+      "policyTables": [
+        {
+          "table": "policy.rules",
+          "rows": 0
+        },
+        {
+          "table": "policy.parameters",
+          "rows": 0
+        },
+        {
+          "table": "policy.parameter_values",
+          "rows": 0
+        },
+        {
+          "table": "policy.concepts",
+          "rows": 0
+        },
+        {
+          "table": "policy.documents",
+          "rows": 0
+        },
+        {
+          "table": "policy.sources",
+          "rows": 0
+        },
+        {
+          "table": "policy.source_files",
+          "rows": 0
+        },
+        {
+          "table": "policy.reference_history",
+          "rows": 0
+        },
+        {
+          "table": "policy.extraction_batches",
+          "rows": 0
+        },
+        {
+          "table": "policy.param_sets",
+          "rows": 0
+        },
+        {
+          "table": "policy.batch_sources",
+          "rows": 0
+        }
+      ]
+    },
+    "jawnPolicyReference": {
+      "database": "jawn_policy_reference",
+      "tables": [
+        {
+          "table": "jawn_policy_reference.citation",
+          "rows": 0
+        },
+        {
+          "table": "jawn_policy_reference.comparison_snapshot",
+          "rows": 0
+        },
+        {
+          "table": "jawn_policy_reference.content_fragment",
+          "rows": 0
+        },
+        {
+          "table": "jawn_policy_reference.publication",
+          "rows": 0
+        },
+        {
+          "table": "jawn_policy_reference.publication_limit",
+          "rows": 0
+        },
+        {
+          "table": "jawn_policy_reference.publication_revision",
+          "rows": 0
+        },
+        {
+          "table": "jawn_policy_reference.source_locator",
+          "rows": 0
+        },
+        {
+          "table": "jawn_policy_reference.source_snapshot",
+          "rows": 0
+        }
+      ]
+    },
+    "tenantCore": {
+      "database": "core",
+      "ruleSnapshotTables": [
+        {
+          "table": "core.decisions",
+          "rows": 0
+        }
+      ]
+    },
+    "jawnIee": {
+      "database": "jawn_iee",
+      "visibleApplicationTables": 0
+    },
+    "jawnQc": {
+      "database": "jawn_qc",
+      "visibleApplicationTables": 0
+    },
+    "jawnVitaEfileDiy": {
+      "database": "jawn_vita_efile_diy",
+      "visibleApplicationTables": 0
+    },
+    "appPlatform": {
+      "database": "app",
+      "visibleApplicationTables": 0
+    }
+  },
+  "Helium": {
+    "database": "heliumdb",
+    "ruleTables": [
+      {
+        "table": "jawn_iee.rac_rules",
+        "rowCount": "0"
+      },
+      {
+        "table": "jawn_iee.rac_rule_drafts",
+        "rowCount": "0"
+      },
+      {
+        "table": "jawn_iee.rac_rule_reviews",
+        "rowCount": "0"
+      },
+      {
+        "table": "jawn_iee.formal_rules",
+        "rowCount": "0"
+      },
+      {
+        "table": "jawn_iee.program_parameters",
+        "rowCount": "0"
+      }
+    ]
+  }
+}

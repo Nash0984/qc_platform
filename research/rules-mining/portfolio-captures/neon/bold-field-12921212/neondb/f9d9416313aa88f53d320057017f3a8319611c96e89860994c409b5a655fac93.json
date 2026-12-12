@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "bold-field-12921212",
+    "branchId": "br-shiny-darkness-b8agymhc",
+    "database": "neondb"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/coherent/bold-field-12921212/neondb-f9d9416313aa88f53d320057017f3a8319611c96e89860994c409b5a655fac93.json",
+  "rawCaptureSha256": "f9d9416313aa88f53d320057017f3a8319611c96e89860994c409b5a655fac93",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "captureConsistency": "single_statement_snapshot",
+  "completeDatabaseInspection": false,
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. One read-only statement snapshot.",
+  "objects": []
+}

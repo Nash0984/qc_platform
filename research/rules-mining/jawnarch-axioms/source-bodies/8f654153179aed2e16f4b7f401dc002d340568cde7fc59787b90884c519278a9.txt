@@ -1,0 +1,364 @@
+/**
+ * ACA Referral Notices Service — Task #373 / Task #1826
+ * ==========================================
+ * Generates ACA_TRANSFER notices for each ACA marketplace referral status
+ * transition so that applicants see formal inbox notifications rather than
+ * only the MyBenefits consent banner.
+ *
+ * Task #1826 adds outbound email/SMS dispatch via noticeGenerationService.deliverNotice()
+ * so that households receive plain-language outbound notice when their Medicaid case
+ * is forwarded to the ACA marketplace — 45 CFR § 155.302(b)(3) compliance.
+ *
+ * Called by:
+ *   - crossEnrollmentTrigger.routes.ts  (pending_consent, transferred, transfer_failed)
+ *   - acaReferralSweep.service.ts       (expired via sweep, AT_TRANSMITTED)
+ *
+ * Legal: 42 CFR § 435.1200(e)/(f) — no wrong door; applicant must receive
+ *        written notice of referral initiation, consent, and outcome.
+ *        45 CFR § 155.302(b)(3) — household must be notified when AT is initiated.
+ */
+
+import { db } from '../../api/db';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { households } from '../../cases/determinations/schema/household.schema';
+import { noticeGenerationService } from './noticeGeneration.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { eq } from 'drizzle-orm';
+import { users } from '../../shared/models/auth';
+
+const log = createLogger('acaReferralNotices');
+
+export type AcaReferralEvent =
+  | 'PENDING_CONSENT'
+  | 'TRANSFERRED'
+  | 'TRANSFER_COMPLETE'
+  | 'TRANSFER_FAILED'
+  | 'EXPIRED'
+  | 'AT_QUEUED'
+  | 'AT_TRANSMITTED';
+
+/**
+ * Optional context carried for ACA referral notices.
+ * Populates denial reason, referral date, and APTC estimate in the plain-language
+ * body per 45 CFR § 155.302(b)(3) and 45 CFR § 155.350 (eligibility notice contents).
+ */
+export interface AcaAtContext {
+  /** Plain-language reason Medicaid was denied (e.g. "income exceeds the limit"). */
+  denialReason?: string;
+  /** ISO date string (YYYY-MM-DD) when the account transfer was initiated. */
+  referralDate?: string;
+  /**
+   * Estimated monthly APTC in cents — 45 CFR § 155.350 requires the APTC amount
+   * to be included in the eligibility notice before marketplace transfer.
+   */
+  aptcMonthlyCents?: number;
+  /**
+   * True when the APTC estimate is based on stub plan data rather than live SLCSP
+   * premiums; triggers a disclaimer in the notice body.
+   */
+  aptcIsStubBased?: boolean;
+}
+
+/**
+ * Convert a Medicaid eligibility denial code to a plain-language sentence fragment
+ * suitable for inclusion in the AT_QUEUED notice body per 45 CFR § 155.302(b)(3).
+ *
+ * Returns undefined when the code is absent or unrecognised, so callers can
+ * safely pass the result directly to AcaAtContext.denialReason — the notice
+ * builder will simply omit the denial-reason line.
+ */
+export function denialCodeToReason(
+  code: string | undefined,
+): string | undefined {
+  if (!code) return undefined;
+  const DENIAL_CODE_MAP: Record<string, string> = {
+    INCOME_EXCEEDS_MEDICAID_LIMIT:
+      'your household income exceeds the Medicaid income limit',
+  };
+  return DENIAL_CODE_MAP[code] ?? undefined;
+}
+
+/**
+ * Build the body paragraphs for AT_QUEUED, optionally injecting denial reason
+ * and referral date when provided.
+ */
+function buildAtQueuedBody(ctx?: AcaAtContext): string[] {
+  const lines: string[] = [
+    'Your Medicaid application has been reviewed. Because you may be eligible for reduced-cost health insurance through the ACA Marketplace, we are required by federal law to electronically transfer your application to the Health Insurance Marketplace.',
+  ];
+
+  if (ctx?.denialReason) {
+    lines.push(
+      `Your Medicaid application was not approved because: ${ctx.denialReason}. This does not affect your eligibility for Marketplace coverage.`,
+    );
+  }
+
+  if (ctx?.referralDate) {
+    lines.push(
+      `Your application was referred to the ACA Marketplace on ${ctx.referralDate}.`,
+    );
+  }
+
+  lines.push(
+    'This transfer is authorized under 42 CFR § 435.1200(f) and does not require you to submit a new application.',
+    'Your application is currently being processed for transfer to the Marketplace.',
+    'You will receive a follow-up notice once the transfer is complete.',
+    'You may also apply directly at healthcare.gov at any time while this process is pending.',
+  );
+
+  return lines;
+}
+
+/**
+ * Build the body paragraphs for AT_TRANSMITTED, optionally injecting
+ * the referral date when provided.
+ */
+function buildAtTransmittedBody(ctx?: AcaAtContext): string[] {
+  const lines: string[] = [
+    'Your Medicaid application information has been successfully sent to the ACA Health Insurance Marketplace.',
+  ];
+
+  if (ctx?.referralDate) {
+    lines.push(
+      `Your information was transferred to the Marketplace on ${ctx.referralDate}.`,
+    );
+  }
+
+  lines.push(
+    'The Marketplace will review your information and contact you with next steps for enrolling in health coverage.',
+    'You may be eligible for reduced-cost coverage or premium tax credits under 26 U.S.C. § 36B.',
+    'If you do not hear from the Marketplace within 10 business days, please contact your eligibility-worker.',
+    'This transfer fulfills the account transfer requirement at 42 CFR § 435.1200(f) — you do not need to file a new Marketplace application.',
+  );
+
+  return lines;
+}
+
+const STATIC_EVENT_BODY: Partial<Record<AcaReferralEvent, string[]>> = {
+  PENDING_CONSENT: [
+    'Your Medicaid application has been reviewed and we have determined you may qualify for health insurance through the ACA Marketplace.',
+    'You have the right to have your information shared with the Marketplace so you can enroll without filing a new application.',
+    'Log in to your MyBenefits portal to see your estimated monthly premium tax credit (APTC) and to accept or decline this referral.',
+    'Your information will NOT be shared without your consent.',
+    'This referral is authorized by 42 CFR § 435.1200(e) — No Wrong Door.',
+    'The APTC estimate shown in the portal is provided per 45 CFR § 155.350 before any marketplace transfer.',
+  ],
+  TRANSFERRED: [
+    'You have consented to have your information shared with the ACA Health Insurance Marketplace.',
+    'Your application data is being sent to the Marketplace on your behalf.',
+    'You should receive a follow-up communication from the Marketplace within 5–10 business days with next steps for enrollment.',
+    'You may be eligible for reduced-cost health coverage or premium tax credits under 26 U.S.C. § 36B.',
+  ],
+  TRANSFER_COMPLETE: [
+    'Your information has been successfully sent to the ACA Health Insurance Marketplace.',
+    'The Marketplace will contact you with next steps for completing your enrollment.',
+    'If you do not hear from the Marketplace within 10 business days, please contact your eligibility-worker.',
+    'This transfer fulfills the account transfer requirement at 42 CFR § 435.1200(f).',
+  ],
+  TRANSFER_FAILED: [
+    'We attempted to send your information to the ACA Health Insurance Marketplace, but encountered a technical problem.',
+    'Your consent has been recorded and a eligibility worker will follow up to complete the transfer.',
+    'No action is required from you at this time. We will contact you when the issue is resolved.',
+    'If you have questions, please contact your local office.',
+    'You may also apply directly at healthcare.gov at any time.',
+  ],
+  EXPIRED: [
+    'Your ACA Marketplace referral has expired because we did not receive a response within the required time period.',
+    'No information has been shared with the Marketplace.',
+    'If you wish to be referred again, please contact your eligibility worker or log in to your MyBenefits portal.',
+    'You may also apply directly at healthcare.gov at any time.',
+    'Per 42 CFR § 435.1200(e), a new consent must be obtained before any information can be shared.',
+  ],
+};
+
+const EVENT_TITLE: Record<AcaReferralEvent, string> = {
+  PENDING_CONSENT: 'ACA Marketplace Referral — Your Action Required',
+  TRANSFERRED: 'ACA Marketplace Referral — Transfer Initiated',
+  TRANSFER_COMPLETE: 'ACA Marketplace Referral — Transfer Complete',
+  TRANSFER_FAILED: 'ACA Marketplace Referral — Transfer Requires Follow-Up',
+  EXPIRED: 'ACA Marketplace Referral — Referral Expired',
+  AT_QUEUED: 'ACA Marketplace Account Transfer — Application Queued',
+  AT_TRANSMITTED: 'ACA Marketplace Account Transfer — Application Sent',
+};
+
+/**
+ * Format cents as a USD dollar string (e.g. 35000 → "$350.00/month").
+ */
+function formatAptcDollars(cents: number): string {
+  return (cents / 100).toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  });
+}
+
+/**
+ * Resolve the body paragraphs for a given ACA referral event.
+ * AT_QUEUED and AT_TRANSMITTED are built dynamically to inject optional context.
+ * TRANSFERRED injects the APTC amount per 45 CFR § 155.350 when ctx.aptcMonthlyCents is set.
+ */
+function resolveEventBody(
+  event: AcaReferralEvent,
+  ctx?: AcaAtContext,
+): string[] {
+  if (event === 'AT_QUEUED') return buildAtQueuedBody(ctx);
+  if (event === 'AT_TRANSMITTED') return buildAtTransmittedBody(ctx);
+
+  const base = [...(STATIC_EVENT_BODY[event] ?? [])];
+
+  if (event === 'TRANSFERRED' && ctx?.aptcMonthlyCents !== undefined) {
+    if (ctx.aptcMonthlyCents > 0) {
+      base.push(
+        `Your estimated monthly premium tax credit (APTC) is ${formatAptcDollars(ctx.aptcMonthlyCents)}/month` +
+          (ctx.aptcIsStubBased
+            ? ' (based on illustrative plan data — your exact credit will be confirmed on the Marketplace).'
+            : ' (26 U.S.C. § 36B; 45 CFR § 155.350).'),
+      );
+    } else {
+      base.push(
+        'Based on your income level, you may not receive a premium tax credit — the Marketplace will confirm your eligibility (26 U.S.C. § 36B).',
+      );
+    }
+  }
+
+  return base;
+}
+
+/**
+ * Look up the primary user's email address for a household.
+ * Returns null if not found or if the household has no associated user.
+ */
+async function resolveHouseholdEmail(
+  householdId: number,
+): Promise<string | null> {
+  try {
+    const [hhRow] = await db
+      .select({ primaryUserId: households.primaryUserId })
+      .from(households)
+      .where(eq(households.id, householdId))
+      .limit(1);
+
+    if (!hhRow?.primaryUserId) return null;
+
+    const [userRow] = await db
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, hhRow.primaryUserId))
+      .limit(1);
+
+    return userRow?.email ?? null;
+  } catch (err) {
+    log.warn('resolveHouseholdEmail: DB lookup failed', {
+      householdId,
+      error: (err as Error).message,
+    });
+    return null;
+  }
+}
+
+/**
+ * Generates (and persists) an ACA_TRANSFER notice for the given referral event,
+ * then dispatches it outbound via email when an address is available (Task #1826).
+ *
+ * Non-blocking: callers should call `.catch()` and log; notice failure must not
+ * roll back the referral status transition.
+ *
+ * @param caseId - The case receiving the notice.
+ * @param event  - The ACA referral lifecycle event.
+ * @param ctx    - Optional context (denialReason, referralDate) for AT_QUEUED /
+ *                 AT_TRANSMITTED notices per 45 CFR § 155.302(b)(3).
+ */
+export async function generateAcaReferralNotice(
+  caseId: number,
+  event: AcaReferralEvent,
+  ctx?: AcaAtContext,
+): Promise<void> {
+  const [caseRow] = await db
+    .select({
+      householdId: cases.householdId,
+      caseNumber: cases.caseNumber,
+      jurisdictionCode: cases.jurisdictionCode,
+    })
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1);
+
+  if (!caseRow) {
+    log.warn('generateAcaReferralNotice: case not found', { caseId, event });
+    return;
+  }
+
+  const jurisdictionCode = caseRow.jurisdictionCode ?? '';
+  const today = new Date().toISOString().split('T')[0];
+  const body = resolveEventBody(event, ctx);
+
+  const { pdf, noticeRecord } = await noticeGenerationService.generateNotice(
+    {
+      noticeType: 'ACA_TRANSFER',
+      caseId,
+      householdId: caseRow.householdId,
+      program: 'medicaid',
+      recipientName: 'Applicant',
+      recipientAddress: {
+        line1: 'On file',
+        city: 'On file',
+        state: jurisdictionCode,
+        zipCode: '00000',
+      },
+      caseNumber: caseRow.caseNumber ?? String(caseId),
+      effectiveDate: today,
+      jurisdictionCode,
+      body,
+      customContent: {
+        header: EVENT_TITLE[event],
+        acaEvent: event,
+        ...(ctx?.aptcMonthlyCents !== undefined
+          ? {
+              aptcMonthlyCents: ctx.aptcMonthlyCents,
+              aptcIsStubBased: ctx.aptcIsStubBased ?? false,
+            }
+          : {}),
+      },
+      statutoryCitations: [
+        '42 CFR § 435.1200(e)',
+        '42 CFR § 435.1200(f)',
+        '45 CFR § 155.302(b)',
+      ],
+    },
+    // safe: caseRow has tenantId at runtime; column omitted from select projection
+    {
+      saveToDatabase: true,
+      jurisdictionCode,
+      tenantId:
+        (caseRow as unknown as { tenantId?: string | null }).tenantId ??
+        undefined,
+    },
+  );
+
+  log.info('ACA_TRANSFER notice generated', { caseId, event });
+
+  // Outbound dispatch — 45 CFR § 155.302(b)(3): household must be notified when
+  // account transfer is initiated. Attempt email delivery; non-fatal on failure.
+  const recipientEmail = await resolveHouseholdEmail(caseRow.householdId);
+
+  noticeGenerationService
+    .deliverNotice(noticeRecord, Buffer.from(pdf), {
+      recipientEmail: recipientEmail ?? undefined,
+      preferredChannel: recipientEmail ? 'email' : 'portal',
+      jurisdictionCode,
+    })
+    .then((result) => {
+      log.info('ACA_TRANSFER notice dispatched', {
+        caseId,
+        event,
+        channels: result.channels,
+        hasEmail: !!recipientEmail,
+      });
+    })
+    .catch((dispatchErr) => {
+      log.warn('ACA_TRANSFER notice dispatch failed (non-fatal)', {
+        caseId,
+        event,
+        error: (dispatchErr as Error).message,
+      });
+    });
+}

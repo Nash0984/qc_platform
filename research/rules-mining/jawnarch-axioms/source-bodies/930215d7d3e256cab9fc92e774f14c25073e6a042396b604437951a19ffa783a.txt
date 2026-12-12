@@ -1,0 +1,397 @@
+import { getFederalEitcParameters } from '@workspace/policy-parameters';
+
+/**
+ * Federal and Jurisdiction EITC Tables — TY2025 and TY2026
+ *
+ * Canonical source for EITC bracket parameters, state credit rates, and
+ * OBBBA (P.L. 119-21) policy changes. Import from here — do not hardcode
+ * these values in UI components.
+ *
+ * Sources:
+ *   Federal EITC curves TY2025: IRS Rev. Proc. 2024-61, §3.10; IRC § 32(b)
+ *   Federal EITC curves TY2026: IRS Rev. Proc. 2025-61, §3.10 (~2.8% C-CPI-U adjustment)
+ *   Jurisdiction EITC rates: NCSL Jurisdiction EITC Enactments table; ITEP 2025 Jurisdiction EITC Report
+ *   OBBBA provisions: P.L. 119-21 (July 4, 2025)
+ *
+ * Verified corrections vs. common public references:
+ *   MI: 30% (not 6%) — Public Act 4 of 2023, retroactive to 2023
+ *   UT: 20% nonrefundable (not 0%)
+ *   DC: 85% for TY2025 (was 70% for TY2024)
+ *   VA: 20% for TY2025 (was 15% for TY2024)
+ *   PA: 10% for TY2025 — first jurisdiction EITC, enacted Nov 2025
+ *   CA: CalEITC uses its own bracket structure, not a federal % match
+ */
+
+export interface EitcBracketParams {
+  phaseInRate: number;
+  phaseOutRate: number;
+  phaseInEnd: number;
+  phaseOutStart: number;
+  phaseOutEnd: number;
+  maxCredit: number;
+  label: string;
+  color: string;
+}
+
+export interface StateEitcRow {
+  state: string;
+  abbr: string;
+  rate: string;
+  refundable: string;
+  note: string;
+  citation: string;
+}
+
+export interface ObbbaChange {
+  title: string;
+  detail: string;
+  citation: string;
+  impact: string;
+}
+
+const SLATE = '#64748B';
+const TEAL = '#0D9488';
+const AMBER = '#D97706';
+const NAVY = '#1E3A5F';
+
+function createEitcParameters(taxYear: number): Record<number, EitcBracketParams> {
+  const values = getFederalEitcParameters(taxYear);
+  const labels = ['0 Children', '1 Child', '2 Children', '3+ Children'];
+  const colors = [SLATE, TEAL, AMBER, NAVY];
+  return Object.fromEntries(
+    [0, 1, 2, 3].map((childCount) => {
+      const value = values[childCount];
+      return [
+        childCount,
+        {
+          phaseInRate: value.phaseInRate,
+          phaseOutRate: value.phaseOutRate,
+          phaseInEnd: value.earnedIncomeLimit,
+          phaseOutStart: value.phaseOutStart.other,
+          phaseOutEnd: value.phaseOutEnd.other,
+          maxCredit: value.maxCredit,
+          label: labels[childCount]!,
+          color: colors[childCount]!,
+        },
+      ];
+    }),
+  );
+}
+
+export const EITC_PARAMS = createEitcParameters(2025);
+
+/** Tax-year values resolve through the versioned IRS policy data package. */
+export const EITC_PARAMS_TY2026 = createEitcParameters(2026);
+
+export const JURISDICTION_EITC_DATA: StateEitcRow[] = [
+  {
+    state: 'California',
+    abbr: 'CA',
+    rate: 'Own formula',
+    refundable: 'R',
+    note: 'CalEITC — own bracket structure; not a % of federal. Approx. $285–$3,529 depending on income/children.',
+    citation: 'Cal. Rev. & Tax. Code §17052',
+  },
+  {
+    state: 'Colorado',
+    abbr: 'CO',
+    rate: '38%',
+    refundable: 'R',
+    note: '',
+    citation: 'CRS §39-22-123',
+  },
+  {
+    state: 'Connecticut',
+    abbr: 'CT',
+    rate: '41.5%',
+    refundable: 'R',
+    note: 'Increased to 41.5% for TY2025',
+    citation: 'CGS §12-704e',
+  },
+  {
+    state: 'Delaware',
+    abbr: 'DE',
+    rate: '20%',
+    refundable: 'R',
+    note: '',
+    citation: 'Del. Code tit. 30 §1154',
+  },
+  {
+    state: 'Dist. of Columbia',
+    abbr: 'DC',
+    rate: '85%',
+    refundable: 'R',
+    note: 'Was 70% for TY2024. Rising to 100% for TY2026.',
+    citation: 'D.C. Code §47-1806.04',
+  },
+  {
+    state: 'Hawaii',
+    abbr: 'HI',
+    rate: '20%',
+    refundable: 'R',
+    note: '',
+    citation: 'HRS §235-55.85',
+  },
+  {
+    state: 'Illinois',
+    abbr: 'IL',
+    rate: '20%',
+    refundable: 'R',
+    note: '',
+    citation: '35 ILCS 5/212',
+  },
+  {
+    state: 'Indiana',
+    abbr: 'IN',
+    rate: '10%',
+    refundable: 'R',
+    note: '',
+    citation: 'IC 6-3.1-21',
+  },
+  {
+    state: 'Iowa',
+    abbr: 'IA',
+    rate: '15%',
+    refundable: 'R',
+    note: '',
+    citation: 'Iowa Code §422.12B',
+  },
+  {
+    state: 'Kansas',
+    abbr: 'KS',
+    rate: '17%',
+    refundable: 'R',
+    note: '',
+    citation: 'KSA §79-32,205',
+  },
+  {
+    state: 'Kentucky',
+    abbr: 'KY',
+    rate: '5%',
+    refundable: 'R',
+    note: '',
+    citation: 'KRS §141.066',
+  },
+  {
+    state: 'Louisiana',
+    abbr: 'LA',
+    rate: '5%',
+    refundable: 'R',
+    note: '',
+    citation: 'La. R.S. §47:297.8',
+  },
+  {
+    state: 'Maine',
+    abbr: 'ME',
+    rate: '25%',
+    refundable: 'R',
+    note: '',
+    citation: '36 MRSA §5213-A',
+  },
+  {
+    state: 'Maryland',
+    abbr: 'MD',
+    rate: '50%',
+    refundable: 'R',
+    note: 'Long-standing flat 50% match.',
+    citation: 'MD Tax-Gen. §10-704',
+  },
+  {
+    state: 'Massachusetts',
+    abbr: 'MA',
+    rate: '30%',
+    refundable: 'R',
+    note: 'Increased from 30% (phased increases in recent years)',
+    citation: 'MGL c. 62 §6(h)',
+  },
+  {
+    state: 'Michigan',
+    abbr: 'MI',
+    rate: '30%',
+    refundable: 'R',
+    note: '⚠ Commonly cited as 6% — INCORRECT. Increased to 30% by Public Act 4 of 2023, retroactive to TY2023.',
+    citation: 'MCL §206.272; PA 4 of 2023',
+  },
+  {
+    state: 'Minnesota',
+    abbr: 'MN',
+    rate: 'Up to 43%',
+    refundable: 'R',
+    note: 'Graduated rate — ranges 25%–43% based on income. Higher credit for low-income filers.',
+    citation: 'Minn. Stat. §290.0671',
+  },
+  {
+    state: 'Missouri',
+    abbr: 'MO',
+    rate: '10%',
+    refundable: 'NR',
+    note: 'Nonrefundable.',
+    citation: 'Mo. Rev. Stat. §143.177',
+  },
+  {
+    state: 'Montana',
+    abbr: 'MT',
+    rate: '3%',
+    refundable: 'R',
+    note: '',
+    citation: 'MCA §15-30-2318',
+  },
+  {
+    state: 'Nebraska',
+    abbr: 'NE',
+    rate: '10%',
+    refundable: 'R',
+    note: '',
+    citation: 'Neb. Rev. Stat. §77-2715.03',
+  },
+  {
+    state: 'New Jersey',
+    abbr: 'NJ',
+    rate: '40%',
+    refundable: 'R',
+    note: '',
+    citation: 'N.J.S.A. 54A:4-7',
+  },
+  {
+    state: 'New Mexico',
+    abbr: 'NM',
+    rate: '25%',
+    refundable: 'R',
+    note: '',
+    citation: 'NMSA §7-2-18.15',
+  },
+  {
+    state: 'New York',
+    abbr: 'NY',
+    rate: '30%',
+    refundable: 'R',
+    note: '',
+    citation: 'N.Y. Tax Law §606(d)',
+  },
+  {
+    state: 'Ohio',
+    abbr: 'OH',
+    rate: '30%',
+    refundable: 'NR',
+    note: 'Nonrefundable.',
+    citation: 'ORC §5747.71',
+  },
+  {
+    state: 'Oklahoma',
+    abbr: 'OK',
+    rate: '5%',
+    refundable: 'R',
+    note: '',
+    citation: 'Okla. Stat. tit. 68 §2357.43',
+  },
+  {
+    state: 'Oregon',
+    abbr: 'OR',
+    rate: '12%',
+    refundable: 'R',
+    note: '',
+    citation: 'ORS §315.264',
+  },
+  {
+    state: 'Pennsylvania',
+    abbr: 'PA',
+    rate: '10%',
+    refundable: 'R',
+    note: '⚠ NEW for TY2025 (Working Poor Tax Credit). No jurisdiction EITC existed prior to TY2025.',
+    citation: '72 P.S. §7308 (enacted Nov 2025)',
+  },
+  {
+    state: 'Rhode Island',
+    abbr: 'RI',
+    rate: '16%',
+    refundable: 'R',
+    note: '',
+    citation: 'R.I. Gen. Laws §44-30-2.6(c)(2)(U)',
+  },
+  {
+    state: 'South Carolina',
+    abbr: 'SC',
+    rate: '125%',
+    refundable: 'NR',
+    note: 'Nonrefundable. 125% of federal = net tax offset only.',
+    citation: 'S.C. Code §12-6-3330',
+  },
+  {
+    state: 'Utah',
+    abbr: 'UT',
+    rate: '20%',
+    refundable: 'NR',
+    note: '⚠ Commonly cited as 0% — INCORRECT. Utah has a 20% nonrefundable EITC limited to W-2 filers.',
+    citation: 'Utah Code §59-10-1002.2',
+  },
+  {
+    state: 'Vermont',
+    abbr: 'VT',
+    rate: '36%',
+    refundable: 'R',
+    note: '',
+    citation: '32 V.S.A. §5830b',
+  },
+  {
+    state: 'Virginia',
+    abbr: 'VA',
+    rate: '20%',
+    refundable: 'R',
+    note: 'Was 15% for TY2024. Increased to 20% for TY2025.',
+    citation: 'Va. Code §58.1-339.8',
+  },
+  {
+    state: 'Washington',
+    abbr: 'WA',
+    rate: 'WFTC',
+    refundable: 'R',
+    note: 'Working Families Tax Credit — own formula, not a % of federal EITC. Min $50, max $1,255/yr.',
+    citation: 'RCW §82.87.010',
+  },
+  {
+    state: 'Wisconsin',
+    abbr: 'WI',
+    rate: '4%–34%',
+    refundable: 'R',
+    note: 'Varies: 4% (no children), 11% (1 child), 34% (2+). Own scale.',
+    citation: 'Wis. Stat. §71.07(9e)',
+  },
+];
+
+export const OBBBA_CHANGES: ObbbaChange[] = [
+  {
+    title: 'CTC Raised to $2,200',
+    detail:
+      'Child Tax Credit increased from $2,000 to $2,200 per child, indexed for inflation starting 2026. ACTC refundable cap remains $1,700. Made TCJA permanent (was set to revert to $1,000 in 2026).',
+    citation: 'P.L. 119-21 §3001; IRC §24 as amended',
+    impact: 'positive',
+  },
+  {
+    title: 'EITC Pre-Certification Requirement (New)',
+    detail:
+      'Taxpayers must now obtain a "qualifying certificate" for each child claimed under EITC before receiving the credit. Paid preparers must complete Form 8867 checklist for this new certification step. This directly expands the documentation burden.',
+    citation: 'P.L. 119-21 §3002',
+    impact: 'preparer-impact',
+  },
+  {
+    title: 'EITC Max Credit (3+ Children): $8,046',
+    detail:
+      'Maximum EITC for families with 3+ qualifying children: $8,046 for TY2025 (Rev. Proc. 2024-40 § 2.06(1)). The amount is inflation-adjusted each year under IRC §32(j).',
+    citation: 'IRC §32(b)(1); Rev. Proc. 2024-40 § 2.06(1)',
+    impact: 'positive',
+  },
+  {
+    title: 'SNAP ABAWD Work Requirement Age Expanded',
+    detail:
+      'ABAWD work requirement age ceiling raised from 49 to 64. The general work requirement age floor is now 17, and parents are exempt only if the child is under 14 (previously under 18). Waiver rules tightened: "insufficient jobs" waiver eliminated.',
+    citation: 'P.L. 119-21 §2001; 7 CFR §273.24 as amended',
+    impact: 'restrictive',
+  },
+  {
+    title: 'Medicaid Work Requirements (States Must Implement by Oct 2026)',
+    detail:
+      'Expansion adults (ages 19–64) must meet 80 hrs/month work, education, or community service requirement. Eligibility redeterminations move from annual to every 6 months.',
+    citation: 'P.L. 119-21 §4001; 42 U.S.C. §1396o-1',
+    impact: 'restrictive',
+  },
+];

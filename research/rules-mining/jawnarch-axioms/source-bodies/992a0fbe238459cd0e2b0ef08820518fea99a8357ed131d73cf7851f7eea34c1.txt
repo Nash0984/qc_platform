@@ -1,0 +1,237 @@
+// @control(7CFR/273.1-c): Case delegation and assignment changes recorded with HMAC-signed audit entries
+// @control(NIST-800-53/AC-5): Separation of duties — case assignments tracked to prevent self-approval
+// @control(NIST-800-53/AU-10): Non-repudiation — delegation changes generate HMAC-signed audit_logs entries
+import { db } from '../../api/db';
+import { caseDelegations, cases } from './schema/eligibility.schema';
+import { auditLogs } from '../../compliance/audit/auditLog.schema';
+import { jawnIeeUserAssignments, users } from '../../shared/models/auth';
+import { eq, desc, and, or, inArray, isNull } from 'drizzle-orm';
+import { generateAuditId } from './../../api/utils/secureId.ts';
+import { computeAuditHmac } from '../../compliance/audit/auditLog.service';
+import { isPersistentLoggingEnabled } from '../../compliance/audit/persistentLogging';
+import { hasPermission } from '../../shared/permissions';
+import type { UserRole } from '../../shared/schema/enums';
+import { IEE_USER_ASSIGNMENT_ROLES } from '../../shared/auth/ieeProductAssignments';
+
+export async function getDelegationsForUser(userId: string) {
+  return db
+    .select()
+    .from(caseDelegations)
+    .where(
+      or(
+        eq(caseDelegations.delegatedFromUserId, userId),
+        eq(caseDelegations.delegatedToUserId, userId),
+      ),
+    )
+    .orderBy(desc(caseDelegations.createdAt));
+}
+
+const INTAKE_POOL_USER_ID = 'INTAKE_POOL';
+
+export async function getPendingDelegationsForUser(
+  userId: string,
+  tenantId: string | null,
+) {
+  if (!tenantId) {
+    throw new Error('Tenant context required to list pending delegations');
+  }
+  return db
+    .select()
+    .from(caseDelegations)
+    .where(
+      and(
+        eq(caseDelegations.tenantId, tenantId),
+        or(
+          eq(caseDelegations.delegatedToUserId, userId),
+          eq(caseDelegations.delegatedToUserId, INTAKE_POOL_USER_ID),
+        ),
+        eq(caseDelegations.status, 'active'),
+      ),
+    )
+    .orderBy(desc(caseDelegations.createdAt));
+}
+
+export async function getDelegationsByCaseId(caseId: number) {
+  return db
+    .select()
+    .from(caseDelegations)
+    .where(eq(caseDelegations.caseId, caseId))
+    .orderBy(desc(caseDelegations.createdAt));
+}
+
+export async function getCaseForDelegation(caseId: number) {
+  const [row] = await db
+    .select()
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function createDelegationRecord(data: {
+  tenantId: string | null;
+  caseId: number;
+  delegatedFromUserId: string;
+  delegatedToUserId: string;
+  delegationType: string;
+  reason?: string;
+  status: string;
+  dueDate: Date | null;
+  notes?: string;
+  z3TraceId: string;
+  auditMetadata: Record<string, unknown>;
+}) {
+  if (!data.tenantId) {
+    throw new Error('A tenant-scoped delegation is required');
+  }
+  const [delegation] = await db
+    .insert(caseDelegations)
+    .values(data as typeof caseDelegations.$inferInsert)
+    .returning();
+  return delegation;
+}
+
+export async function updateCaseAssignee(
+  caseId: number,
+  assignedEligibilityWorkerId: string,
+) {
+  await db
+    .update(cases)
+    .set({ assignedEligibilityWorkerId, updatedAt: new Date() })
+    .where(eq(cases.id, caseId));
+}
+
+export async function getDelegationById(id: number) {
+  const [row] = await db
+    .select()
+    .from(caseDelegations)
+    .where(eq(caseDelegations.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
+export type DelegationRecordUpdate = {
+  assignedEligibilityWorkerId?: string;
+  delegationType?: string;
+  status?: string;
+  supervisorId?: string;
+  notes?: string;
+  expiresAt?: Date;
+  updatedAt?: Date;
+};
+
+export async function updateDelegationRecord(
+  id: number,
+  updateData: DelegationRecordUpdate,
+) {
+  const [updated] = await db
+    .update(caseDelegations)
+    .set({
+      ...updateData,
+      updatedAt: updateData.updatedAt ?? new Date(),
+    } as Partial<typeof caseDelegations.$inferInsert>)
+    .where(eq(caseDelegations.id, id))
+    .returning();
+  return updated;
+}
+
+export async function getDelegationAuditHistory() {
+  return db
+    .select()
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.resource, 'case_delegation'),
+        inArray(auditLogs.action, [
+          'CASE_DELEGATED',
+          'DELEGATION_ACCEPTED',
+          'DELEGATION_COMPLETED',
+          'DELEGATION_REVOKED',
+          'DELEGATION_UPDATED',
+        ]),
+      ),
+    )
+    .orderBy(desc(auditLogs.createdAt));
+}
+
+export async function getEligibleDelegateUsers(tenantId: string) {
+  if (!tenantId) {
+    throw new Error('Tenant context required to list eligible delegates');
+  }
+  const assignments = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      role: jawnIeeUserAssignments.role,
+    })
+    .from(users)
+    .innerJoin(
+      jawnIeeUserAssignments,
+      and(
+        eq(jawnIeeUserAssignments.userId, users.id),
+        eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+        eq(jawnIeeUserAssignments.status, 'active'),
+        eq(jawnIeeUserAssignments.tenantId, tenantId),
+        isNull(jawnIeeUserAssignments.revokedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(users.isActive, true),
+        inArray(jawnIeeUserAssignments.role, [
+          ...IEE_USER_ASSIGNMENT_ROLES.filter((role) =>
+            ['eligibility_worker', 'qc_reviewer', 'supervisor'].includes(role),
+          ),
+        ]),
+      ),
+    );
+  return assignments.filter((assignment) =>
+    hasPermission(assignment.role, 'cases:assign'),
+  );
+}
+
+async function _insertDelegationAuditLog(params: {
+  tenantId: string | null;
+  userId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  previousState: Record<string, unknown> | null;
+  newState: Record<string, unknown>;
+  metadata: Record<string, unknown>;
+  ipAddress: string;
+  userAgent: string;
+  z3TraceId: string;
+}) {
+  if (!isPersistentLoggingEnabled()) return;
+  const _cdAt = new Date();
+  await db.insert(auditLogs).values({
+    id: generateAuditId(),
+    userId: params.userId,
+    action: params.action,
+    resource: params.entityType,
+    resourceId: params.entityId,
+    changesBefore: params.previousState,
+    changesAfter: params.newState,
+    details: {
+      ...params.metadata,
+      tenantId: params.tenantId,
+      z3TraceId: params.z3TraceId,
+      timestamp: _cdAt.toISOString(),
+      immutable: true,
+    },
+    ipAddress: params.ipAddress,
+    userAgent: params.userAgent,
+    success: true,
+    entryHash: computeAuditHmac(
+      params.userId,
+      params.action,
+      params.entityType,
+      params.entityId,
+      _cdAt.toISOString(),
+    ),
+    createdAt: _cdAt,
+  });
+}

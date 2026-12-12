@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+
+type FailureMode = 'outage' | 'missing' | 'stale';
+
+let failureMode: FailureMode = 'outage';
+
+const database = {
+  execute: async () => {
+    if (failureMode === 'outage') {
+      const error = new Error('database connection refused');
+      Object.assign(error, { code: 'ECONNREFUSED' });
+      throw error;
+    }
+
+    if (failureMode === 'stale') {
+      return { rows: [{ most_recent_effective_date: '2024-01-01' }] };
+    }
+
+    return { rows: [] };
+  },
+};
+
+mock.module('../../api/infrastructure/database', {
+  namedExports: {
+    getDb: () => database,
+  },
+});
+
+mock.module('../../engine/policy/medicaidLimitLookup.service', {
+  namedExports: {
+    getMedicaidLimitsFromParams: async () => ({
+      percentOfFPL: 138,
+    }),
+  },
+});
+
+const { fetchBenefitParams, getSnapMaxAllotment } = await import(
+  './snapBenefitConfig.service'
+);
+const historicalAsOf = { asOfDate: '2024-02-29', timeZone: 'UTC' };
+const currentAsOf = { asOfDate: '2026-02-28', timeZone: 'UTC' };
+
+test('holds SNAP when the database is unreachable instead of using a historical allotment', async () => {
+  failureMode = 'outage';
+
+  await assert.rejects(
+    getSnapMaxAllotment(1, historicalAsOf),
+    (error: unknown) =>
+      error instanceof Error &&
+      (error as Error & { code?: string }).code === 'DATABASE_UNAVAILABLE' &&
+      error.message.includes('manualReviewRequired'),
+  );
+});
+
+test('holds SNAP when the current allotment row is missing instead of using FY2025 values', async () => {
+  failureMode = 'missing';
+
+  await assert.rejects(
+    getSnapMaxAllotment(1),
+    (error: unknown) =>
+      error instanceof Error &&
+      (error as Error & { code?: string }).code === 'DATABASE_CONFIG_ERROR' &&
+      error.message.includes('manualReviewRequired') === false,
+  );
+});
+
+test('holds SNAP when benefit parameters are stale instead of assembling a historical config', async () => {
+  failureMode = 'stale';
+
+  await assert.rejects(
+    fetchBenefitParams('MD', currentAsOf),
+    (error: unknown) =>
+      error instanceof Error &&
+      (error as Error & { code?: string }).code === 'DATABASE_CONFIG_ERROR' &&
+      error.message.includes('stale effective_date=2024-01-01'),
+  );
+});

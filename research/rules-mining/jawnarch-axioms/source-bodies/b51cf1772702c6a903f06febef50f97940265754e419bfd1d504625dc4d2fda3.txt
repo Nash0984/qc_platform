@@ -1,0 +1,186 @@
+// @control(NIST-800-53/SI-3): Circuit-breaker for AV scanner — fail fast during extended outages
+
+import { logger } from '../shared/logger.service';
+import { getEnv } from '../infrastructure/envConfig.service';
+
+const AV_SCAN_CB_THRESHOLD_DEFAULT = 5;
+const AV_SCAN_CB_COOLDOWN_MS_DEFAULT = 30_000;
+
+export type CircuitState = 'closed' | 'open' | 'half-open';
+
+export interface CircuitBreakerStatus {
+  state: CircuitState;
+  consecutiveFailures: number;
+  threshold: number;
+  cooldownMs: number;
+  openedAt: string | null;
+  nextProbeAt: string | null;
+}
+
+/**
+ * Lightweight in-memory circuit-breaker for the AV scanner.
+ *
+ * States:
+ *   closed    — normal operation; failures are counted.
+ *   open      — scanner is down; calls fail fast (no retries) until cooldown elapses.
+ *   half-open — one probe attempt is allowed; success resets to closed, failure
+ *               re-opens the circuit and restarts the cooldown.
+ *
+ * Configuration (via env):
+ *   AV_SCAN_CB_THRESHOLD   — consecutive unavailable results before opening (default 5)
+ *   AV_SCAN_CB_COOLDOWN_MS — milliseconds before a half-open probe is attempted (default 30 000)
+ */
+export class AvScanCircuitBreaker {
+  private state: CircuitState = 'closed';
+  private consecutiveFailures = 0;
+  private openedAt: number | null = null;
+  private probeInFlight = false;
+
+  private get threshold(): number {
+    return Number(
+      getEnv().AV_SCAN_CB_THRESHOLD ?? AV_SCAN_CB_THRESHOLD_DEFAULT,
+    );
+  }
+
+  private get cooldownMs(): number {
+    return Number(
+      getEnv().AV_SCAN_CB_COOLDOWN_MS ?? AV_SCAN_CB_COOLDOWN_MS_DEFAULT,
+    );
+  }
+
+  /**
+   * Returns true when the circuit is open and the cooldown has NOT yet elapsed,
+   * meaning the call should fail fast without hitting the scanner at all.
+   */
+  isOpen(): boolean {
+    if (this.state === 'closed') return false;
+
+    if (this.state === 'open') {
+      const elapsed = Date.now() - (this.openedAt ?? 0);
+      if (elapsed >= this.cooldownMs) {
+        if (!this.probeInFlight) {
+          this.state = 'half-open';
+          logger.info(
+            '[AvScan] Circuit breaker transitioning to half-open — allowing probe',
+            {
+              service: 'AvScan',
+              control: 'NIST-800-53/SI-3',
+              consecutiveFailures: this.consecutiveFailures,
+            },
+          );
+        }
+        return false;
+      }
+      return true;
+    }
+
+    if (this.state === 'half-open') {
+      return this.probeInFlight;
+    }
+
+    return false;
+  }
+
+  /**
+   * Call before making a half-open probe attempt to mark that a probe is in flight.
+   * Prevents multiple simultaneous probes from all racing through.
+   */
+  beginProbe(): void {
+    this.probeInFlight = true;
+  }
+
+  /**
+   * Record a successful scan (scanner was reachable and responded).
+   * Resets the circuit to closed.
+   */
+  recordSuccess(): void {
+    if (this.state !== 'closed') {
+      logger.info(
+        '[AvScan] Circuit breaker reset to closed — scanner recovered',
+        {
+          service: 'AvScan',
+          control: 'NIST-800-53/SI-3',
+          previousState: this.state,
+          consecutiveFailures: this.consecutiveFailures,
+        },
+      );
+    }
+    this.state = 'closed';
+    this.consecutiveFailures = 0;
+    this.openedAt = null;
+    this.probeInFlight = false;
+  }
+
+  /**
+   * Record an unavailable result (scanner unreachable / returned non-2xx).
+   * Increments failure count and opens the circuit when the threshold is crossed.
+   */
+  recordFailure(): void {
+    this.probeInFlight = false;
+
+    if (this.state === 'half-open') {
+      logger.warn(
+        '[AvScan] Circuit breaker probe failed — re-opening circuit',
+        {
+          service: 'AvScan',
+          control: 'NIST-800-53/SI-3',
+          consecutiveFailures: this.consecutiveFailures,
+        },
+      );
+      this.openedAt = Date.now();
+      this.state = 'open';
+      return;
+    }
+
+    this.consecutiveFailures += 1;
+
+    if (this.state === 'closed' && this.consecutiveFailures >= this.threshold) {
+      this.state = 'open';
+      this.openedAt = Date.now();
+      logger.error(
+        '[AvScan] Circuit breaker OPENED — scanner persistently unavailable',
+        {
+          service: 'AvScan',
+          control: 'NIST-800-53/SI-3',
+          consecutiveFailures: this.consecutiveFailures,
+          threshold: this.threshold,
+          cooldownMs: this.cooldownMs,
+        },
+      );
+    }
+  }
+
+  /**
+   * Returns a snapshot of circuit breaker state for health-check / monitoring.
+   */
+  getStatus(): CircuitBreakerStatus {
+    const threshold = this.threshold;
+    const cooldownMs = this.cooldownMs;
+    const openedAt = this.openedAt
+      ? new Date(this.openedAt).toISOString()
+      : null;
+    const nextProbeAt =
+      this.openedAt && this.state === 'open'
+        ? new Date(this.openedAt + cooldownMs).toISOString()
+        : null;
+
+    return {
+      state: this.state,
+      consecutiveFailures: this.consecutiveFailures,
+      threshold,
+      cooldownMs,
+      openedAt,
+      nextProbeAt,
+    };
+  }
+
+  /** Reset circuit to closed — for testing or manual operator recovery. */
+  reset(): void {
+    this.state = 'closed';
+    this.consecutiveFailures = 0;
+    this.openedAt = null;
+    this.probeInFlight = false;
+  }
+}
+
+export const avScanCircuitBreaker = new AvScanCircuitBreaker();

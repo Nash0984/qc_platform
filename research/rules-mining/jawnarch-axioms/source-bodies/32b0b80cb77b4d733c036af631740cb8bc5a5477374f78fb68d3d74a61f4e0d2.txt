@@ -1,0 +1,279 @@
+/**
+ * RMP Auto-Grant SMS Outreach Service
+ *
+ * Sends a one-time SMS to a household the moment it is detected as
+ * Restaurant Meals Program (RMP) eligible (7 CFR § 278.1(m)), mirroring the
+ * patterns established in cases/renewals/smsRenewalOutreach.service.ts:
+ *   - Opt-out model: households.sms_opt_out=true blocks the send.
+ *   - Phone number: sourced from the primary user's phone field on `users`,
+ *     joined via households.primary_user_id.
+ *   - Twilio is called via getTwilioClient()/getTwilioConfig(); an
+ *     unconfigured Twilio still writes a log row (delivery_status=
+ *     'skipped_no_twilio') so operators can see who would have been notified.
+ *   - The link comes from APP_URL only. When it is unset the send is refused
+ *     and the log row gets delivery_status='skipped_no_app_url'.
+ *   - Bilingual (en/es) per ACA § 1557 / Title VI language-access, selected
+ *     from households.primary_language_code.
+ *   - Message text is validated against readabilityService (Flesch-Kincaid)
+ *     — violations are warn-logged but never block the send.
+ *
+ * Unlike smsRenewalOutreach, this is a single fire-and-forget event (not a
+ * recurring windowed job), so there is no window/cycle idempotency logic
+ * here — the caller (rmpAutoGrantNotice.service.ts) is responsible for only
+ * invoking this once per household/case via the rmp_eligibility_events
+ * unique constraint.
+ */
+import { db } from '../../api/db';
+import { createLogger } from '../../api/shared/logger.service';
+import { sql } from 'drizzle-orm';
+import { rmpSmsLog } from './schema/rmpTracking.schema';
+import {
+  getTwilioClient,
+  getTwilioConfig,
+} from '../../communications/channels/twilioConfig.service';
+import { readabilityService } from '../../engine/policy/research/readability.service';
+import {
+  AppUrlNotConfiguredError,
+  getApplicantLinkBaseUrl,
+} from '../../api/utils/appUrl';
+
+const log = createLogger('rmpSmsOutreach.service');
+
+/**
+ * Portal path for the RMP awareness / locator page (owned by Task #10450).
+ * Declared as a named constant so check:notification-deep-links can validate
+ * it against declared portal routes.
+ */
+export const PORTAL_RMP_PATH = '/portal/restaurant-meals-program';
+
+/** Throws AppUrlNotConfiguredError when APP_URL is unset. */
+function getPortalRmpUrl(): string {
+  return `${getApplicantLinkBaseUrl()}${PORTAL_RMP_PATH}`;
+}
+
+/**
+ * Build the plain-language RMP auto-grant SMS (Flesch-Kincaid ≤ 8th grade).
+ * language='es' selects the Spanish template; all other values use English.
+ */
+export function buildRmpSmsMessage(
+  rmpUrl: string,
+  language: string = 'en',
+): string {
+  const isSpanish = language === 'es';
+  const message = isSpanish
+    ? `Buenas noticias: ya puede usar sus beneficios de SNAP en restaurantes participantes a través del Programa de Comidas en Restaurantes. ` +
+      `Más información: ${rmpUrl}`
+    : `Good news: you can now use your SNAP benefits at participating restaurants through the Restaurant Meals Program. ` +
+      `Learn more: ${rmpUrl}`;
+
+  const readability = readabilityService.validateNoticeReadability(
+    message,
+    language,
+  );
+  if (!readability.isCompliant) {
+    log.warn(
+      '[rmpSmsOutreach] Message text does not meet plain-language standard',
+      {
+        language,
+        fleschKincaidGrade: readability.metrics.fleschKincaidGrade,
+        recommendations: readability.recommendations,
+      },
+    );
+  }
+
+  return message;
+}
+
+interface HouseholdContactInfo {
+  primaryUserId: string;
+  smsOptOut: boolean;
+  primaryLanguageCode: string | null;
+  phone: string | null;
+}
+
+/**
+ * Resolve household contact info (opt-out flag, language, phone) in one
+ * query, mirroring the join pattern used by smsRenewalOutreach's
+ * queryHighRiskCasesPage.
+ */
+async function resolveHouseholdContactInfo(
+  householdId: number,
+): Promise<HouseholdContactInfo | null> {
+  const result = await db.execute(sql`
+    SELECT
+      h.primary_user_id       AS primary_user_id,
+      h.sms_opt_out           AS sms_opt_out,
+      h.primary_language_code AS primary_language_code,
+      u.phone                 AS phone
+    FROM households h
+    LEFT JOIN users u ON u.id = h.primary_user_id
+    WHERE h.id = ${householdId}
+    LIMIT 1
+  `);
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
+  const phone = row.phone;
+  return {
+    primaryUserId: String(row.primary_user_id ?? ''),
+    smsOptOut: Boolean(row.sms_opt_out),
+    primaryLanguageCode:
+      row.primary_language_code != null
+        ? String(row.primary_language_code)
+        : null,
+    phone:
+      phone && typeof phone === 'string' && phone.trim() !== ''
+        ? phone.trim()
+        : null,
+  };
+}
+
+export type RmpSmsResult =
+  | 'sent'
+  | 'opted_out'
+  | 'skipped_no_phone'
+  | 'skipped_no_app_url'
+  | 'skipped_no_twilio'
+  | 'error'
+  | 'skipped_no_household';
+
+interface RmpSmsTarget {
+  caseId: number;
+  householdId: number;
+  tenantId: string | null;
+}
+
+/** Writes one rmp_sms_log audit row for this case and household. */
+async function logRmpSms(
+  target: RmpSmsTarget,
+  deliveryStatus: string,
+  optOutFlag = false,
+): Promise<void> {
+  await db.insert(rmpSmsLog).values({ ...target, deliveryStatus, optOutFlag });
+}
+
+/**
+ * Returns the skip result when the household opted out or has no phone,
+ * after writing its log row. Returns null when the household can be texted.
+ */
+async function checkHouseholdContact(
+  target: RmpSmsTarget,
+  contact: HouseholdContactInfo,
+): Promise<RmpSmsResult | null> {
+  if (contact.smsOptOut) {
+    await logRmpSms(target, 'opted_out', true);
+    return 'opted_out';
+  }
+  if (!contact.phone) {
+    log.debug('[rmpSmsOutreach] No phone on record — skipping', {
+      caseId: target.caseId,
+      householdId: target.householdId,
+    });
+    await logRmpSms(target, 'skipped_no_phone');
+    return 'skipped_no_phone';
+  }
+  return null;
+}
+
+/**
+ * Returns the portal link, or null after logging and recording the refusal
+ * when APP_URL is unset. Other errors are rethrown.
+ */
+async function resolvePortalRmpUrl(
+  target: RmpSmsTarget,
+): Promise<string | null> {
+  try {
+    return getPortalRmpUrl();
+  } catch (err) {
+    if (!(err instanceof AppUrlNotConfiguredError)) throw err;
+    log.error('[rmpSmsOutreach] Send refused — no agency web address', {
+      caseId: target.caseId,
+      householdId: target.householdId,
+      error: err.message,
+    });
+    await logRmpSms(target, 'skipped_no_app_url');
+    return null;
+  }
+}
+
+/** Sends the text through Twilio and records the delivery result. */
+async function deliverRmpSms(
+  target: RmpSmsTarget,
+  client: NonNullable<ReturnType<typeof getTwilioClient>>,
+  sms: { body: string; from: string; to: string },
+): Promise<RmpSmsResult> {
+  try {
+    const msg = await client.messages.create(sms);
+    const deliveryStatus = msg.status ?? 'sent';
+    await logRmpSms(target, deliveryStatus);
+    log.info('[rmpSmsOutreach] RMP auto-grant SMS sent', {
+      caseId: target.caseId,
+      householdId: target.householdId,
+      deliveryStatus,
+    });
+    return 'sent';
+  } catch (err) {
+    log.error('[rmpSmsOutreach] Twilio send error', {
+      caseId: target.caseId,
+      householdId: target.householdId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    await logRmpSms(target, 'error');
+    return 'error';
+  }
+}
+
+/**
+ * Send the one-time RMP auto-grant SMS to a household and write the
+ * rmp_sms_log audit row. Never throws — errors are logged and recorded as a
+ * log row with delivery_status='error' so the caller's notice-generation
+ * flow is never blocked by an SMS failure.
+ */
+export async function sendRmpAutoGrantSms(
+  opts: RmpSmsTarget,
+): Promise<RmpSmsResult> {
+  const target: RmpSmsTarget = {
+    caseId: opts.caseId,
+    householdId: opts.householdId,
+    tenantId: opts.tenantId,
+  };
+
+  const contact = await resolveHouseholdContactInfo(target.householdId);
+  if (!contact) {
+    log.warn('[rmpSmsOutreach] Household not found — skipping SMS', {
+      caseId: target.caseId,
+      householdId: target.householdId,
+    });
+    return 'skipped_no_household';
+  }
+
+  const contactSkip = await checkHouseholdContact(target, contact);
+  if (contactSkip) return contactSkip;
+
+  // Checked before Twilio, as smsRenewalOutreach does, so a missing address
+  // is recorded as skipped_no_app_url even when Twilio is also unset.
+  const rmpUrl = await resolvePortalRmpUrl(target);
+  if (!rmpUrl) return 'skipped_no_app_url';
+
+  const twilioConfig = getTwilioConfig();
+  if (!twilioConfig.isConfigured) {
+    log.warn('[rmpSmsOutreach] Twilio not configured — skipping send', {
+      reason: twilioConfig.reason,
+      caseId: target.caseId,
+    });
+    await logRmpSms(target, 'skipped_no_twilio');
+    return 'skipped_no_twilio';
+  }
+
+  const client = getTwilioClient();
+  if (!client) {
+    await logRmpSms(target, 'skipped_no_twilio');
+    return 'skipped_no_twilio';
+  }
+
+  return deliverRmpSms(target, client, {
+    body: buildRmpSmsMessage(rmpUrl, contact.primaryLanguageCode ?? 'en'),
+    from: (twilioConfig as { phoneNumber: string }).phoneNumber,
+    // checkHouseholdContact returned null, so the phone is set.
+    to: contact.phone as string,
+  });
+}

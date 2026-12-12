@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "icy-shape-78809469",
+    "branchId": "br-dawn-queen-b7ziocly",
+    "database": "neondb"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/icy-shape-78809469/neondb-0.json",
+  "rawCaptureSha256": "fc775dba5eae6cbf7bf51815ddfdd73b07cababe24ef8426c9a1b671f668bff7",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": []
+}

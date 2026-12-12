@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  isValidTransition,
+  resolveNextState,
+  validEventsFromState,
+} from './caseMachine';
+
+test('legacy event adapter delegates renewal and closure to CaseLifecycleModel', () => {
+  assert.equal(
+    resolveNextState('active', 'SCHEDULE_RENEWAL'),
+    'redetermination_due',
+  );
+  assert.equal(resolveNextState('redetermination_due', 'RENEW'), 'active');
+  assert.equal(resolveNextState('active', 'CLOSE'), 'closed');
+  assert.equal(resolveNextState('closed', 'REOPEN'), 'submitted');
+});
+
+test('legacy event adapter rejects unmappable competing vocabulary', () => {
+  assert.equal(resolveNextState('determined', 'APPROVE'), null);
+  assert.equal(isValidTransition('determined', 'APPROVE'), false);
+  assert.deepEqual(validEventsFromState('determined'), []);
+});

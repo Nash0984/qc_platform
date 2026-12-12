@@ -1,0 +1,61 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router } from 'express';
+import { getComplianceHealthMetrics } from '../infrastructure/platformDiagnostics.service';
+import { logger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const router = Router();
+
+const ALLOWED_ROLES = ['platform_admin', 'jurisdiction_admin'];
+
+/**
+ * GET /api/admin/compliance-health
+ *
+ * PP-007 Compliance Observability — System-wide audit integrity dashboard.
+ * Returns three live metric counts for the MasterControlPanel Compliance section.
+ *
+ * Metrics:
+ *   gdprErasurePending           — Unhandled GDPR erasure requests (status = 'pending')
+ *   neuralSymbolicInconsistencies — Proxy: eligibility_determinations where z3_proof_id
+ *                                   IS NULL in the last 30 days (neural ran without symbolic proof)
+ *   missingAuditHashes           — audit_logs rows where entry_hash is empty or null
+ *                                   (entry_hash defaults to '' — never computed)
+ *
+ * Access: platform_admin, jurisdiction_admin only (403 for all other roles)
+ */
+/** @apiDoc {"title":"List Compliance Health","auth":"none","description":"Returns a list of compliance health records in the Audit & Compliance domain. No authentication required."} */
+router.get(
+  '/compliance-health',
+  asyncHandler(async (req, res): Promise<unknown> => {
+    try {
+      const userRole = req.user?.role;
+      if (!ALLOWED_ROLES.includes(userRole ?? '')) {
+        return res.status(403).json({
+          error: 'Forbidden',
+          message:
+            'Compliance health data requires platform_admin or jurisdiction_admin role',
+        });
+      }
+
+      const metrics = await getComplianceHealthMetrics();
+      const traceId = crypto.randomUUID();
+      logger.info('[ComplianceHealth] Metrics retrieved', {
+        ...metrics,
+        traceId,
+      });
+      return res.json({ ...metrics, generatedAt: new Date().toISOString() });
+    } catch (error) {
+      logger.error(
+        '[ComplianceHealth] Failed to retrieve compliance health metrics',
+        {
+          error: safeError(error, 'Internal server error'),
+        },
+      );
+      return res
+        .status(500)
+        .json({ error: 'Failed to retrieve compliance health metrics' });
+    }
+  }),
+);
+
+export default router;

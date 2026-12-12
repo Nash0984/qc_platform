@@ -1,0 +1,140 @@
+# jawn_iee
+
+Node/Express backend for the integrated JAWN flagship benefits and casework
+product. `jawn_iee` is the master JAWN authority for applications, cases,
+determinations, notices, audit provenance, and the versioned contracts used by
+the `jawn_portal` flagship experience.
+
+`jawn_vita_efile_diy` and `jawn_qc` remain standalone product candidates. They must use
+explicit, versioned contracts and may not treat the JAWN master database as
+their local source of truth. Portfolio roles and authority ownership are
+recorded in `governance/jawn-product-topology.json`.
+
+## Commands
+
+Run commands from the workspace root:
+
+- `pnpm --filter @workspace/jawn_iee run dev` — development server.
+- `pnpm --filter @workspace/jawn_iee run typecheck` — TypeScript validation.
+- `pnpm --filter @workspace/jawn_iee run build` — production bundle.
+- `pnpm --filter @workspace/jawn_iee run check:openapi` — verify generated API contracts.
+- `pnpm --filter @workspace/jawn_iee run test:db-lifecycle` — lifecycle and reconciliation tests.
+- `pnpm --filter @workspace/jawn_iee run test:conformal-prediction` — conformal service and scoped integration tests with Node module mocks.
+
+The IEE runtime requires an explicit `JAWN_IEE_DATABASE_URL` for database
+`jawn_iee` and the restricted `jawn_iee_runtime` role. It does not derive a
+connection from the shared `DATABASE_URL` or reuse the older
+`jawn_iee_database_password` secret. Startup verifies the effective database
+and role before serving traffic.
+
+This describes the development binding; it does not prove that a given
+endpoint or role is provisioned or connected. The service's startup identity
+checks remain mandatory before it binds a listener.
+
+The database runtime login is not an administrator: startup verifies its
+product database, direct login, non-superuser/non-`BYPASSRLS` attributes,
+disabled role/database creation and replication, `NOINHERIT`, and its single
+`SET`-only membership in the non-login case-lifecycle invoker. That invoker has
+no parent-role memberships or administrative attributes. Tenant-bearing tables
+must have forced RLS, a tenant-context permissive policy, and a restrictive
+product-identity policy. The runtime still has broad CRUD privileges within its
+own product schema, with table-specific exceptions. Tenant RLS and application
+role/assignment checks are intended to provide the data boundary. This is not a
+table-by-table least-privilege proof, and these runtime checks do not establish
+regulatory compliance.
+
+The access design was compared with PostgreSQL's RLS and role-membership
+semantics, CMS's eligibility-appeals and unified case-management PIAs, and
+NIST SP 800-53 access-control guidance. These sources support task-based
+authorization and separate operational duties; they do not certify JAWN or
+justify disabling legitimate casework workflows.
+
+- [PostgreSQL row security](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
+- [PostgreSQL role membership](https://www.postgresql.org/docs/16/role-membership.html)
+- [CMS Eligibility Appeals Case Management System PIA](https://security.cms.gov/pia/eligibility-appeals-case-management-system)
+- [CMS Unified Case Management Next Generation PIA](https://security.cms.gov/pia/unified-case-management-next-generation)
+- [CMS ARC-AMPE Volume I, April 2025](https://www.cms.gov/files/document/arc-ampe-vol-1-v102-508-5cr-04112025.pdf)
+- [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+
+Database changes must run through the package's `db:lifecycle`, `db:migrate`,
+and governed reconciliation commands. Web request handlers must
+not mutate the application checkout or generate repository evidence.
+
+`db:migrate` is the explicit schema-maintenance operation and uses
+`JAWN_IEE_MIGRATION_DATABASE_URL`, never a fallback to `DATABASE_URL`. For
+Neon, it accepts a direct `neondb_owner` login only when that role has
+`BYPASSRLS` and `SET` membership in `neon_superuser`; it assumes that provider
+administrative role only for this migration command. Other lifecycle commands
+continue to reject elevated roles. API-key registration is not a
+schema-maintenance operation and cannot use the migration connection.
+
+Configure `jawn_database_identity=jawn_iee` and
+`jawn_database_identity_mode=dedicated` before running migrations. The
+connected physical database must match that identity. The Neon owner URL is
+restricted to the migration command and must never be used as the application
+runtime URL. An initial install does not require its application schema to
+exist already. The migration command does not require the extra
+`jawn_db_capabilities=migration` label.
+
+### Initial Neon development setup
+
+1. Confirm the selected project is `jawn_iee_clean`, the branch is `main`, and
+   the database is `jawn_iee`.
+2. Generate a fresh Neon owner credential for that project. Store its
+   `neondb_owner` connection URL only as the Replit secret
+   `JAWN_IEE_MIGRATION_DATABASE_URL`; do not reuse an older URL or password.
+3. Set `jawn_database_identity=jawn_iee`,
+   `jawn_database_identity_mode=dedicated`, and
+   `jawn_logical_product_identity=jawn_iee` in the development environment.
+4. Run `pnpm --filter @workspace/jawn_iee run db:migrate`. The baseline creates
+   the product schema and its restricted runtime role.
+5. Generate a fresh password for `jawn_iee_runtime`, then store its URL for
+   database `jawn_iee` as the Replit secret `JAWN_IEE_DATABASE_URL`. Start the
+   development service and confirm its startup checks pass before using the
+   product.
+
+```sh
+pnpm --filter @workspace/jawn_iee run db:migrate
+pnpm --filter @workspace/jawn_iee run db:lifecycle -- db:migrate --help
+```
+
+Package commands run from this product's directory. Direct invocation of
+`tsx source/api/db/lifecycle/cli.ts` must likewise run from that directory,
+because Drizzle resolves `./migrations` relative to the working directory.
+Commands accept both `--option=value` and `--option value`, and reject
+unrecognized options and extra positional arguments before connecting.
+Help and successful results go to stdout. Structured JSON failures go to
+stderr. Exit status is 0 for success/help, 1 for an operation failure, and 2
+for invalid usage. Automation must check the exit status and capture the
+appropriate stream. Native Drizzle executes the pending SQL and ledger inserts
+in one transaction; it creates the schema and ledger before that transaction.
+Concurrent command invocations are excluded by a PostgreSQL session advisory
+lock on the same connection used for migration. Closing the command's session
+releases that lock, including on failure or process termination.
+
+Store connection credentials in the deployment's secret manager and provide
+them through the environment, not command arguments or inline shell assignments.
+Remote connections default to certificate-verified TLS; deployed runtimes
+require it. Node's `NODE_EXTRA_CA_CERTS` can supply a private CA trust file.
+
+To register an existing deployment-managed bearer credential without exposing
+its value to shell history or command output, use the explicit lifecycle
+operation:
+
+```sh
+jawn_db_capabilities=api-key-registration \
+jawn_database_identity=<physical-database-identity> \
+pnpm --filter @workspace/jawn_iee run db:lifecycle -- db:api-key:register \
+  --secret-env=JAWN_IEE_CASE_CONTRACT_TOKEN \
+  --tenant-id=us \
+  --name=qc_case_contract \
+  --scope=qc:case-read \
+  --created-by=jawn_qc
+```
+
+`JAWN_IEE_KEY_REGISTRAR_DATABASE_URL` and the secret must already be present
+in the process environment. The command
+stores only its SHA-256 digest, requires the dedicated API key registration
+role, and is idempotent only when the existing tenant, scope, and lifecycle
+metadata match exactly. It never falls back to `DATABASE_URL`; that URL remains
+reserved for operations that explicitly declare a different database role.

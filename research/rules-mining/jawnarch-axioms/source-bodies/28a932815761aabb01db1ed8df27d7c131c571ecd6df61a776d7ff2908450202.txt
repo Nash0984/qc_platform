@@ -1,0 +1,496 @@
+/**
+ * FNS SNAP QC Payment Error Rate data — static seed from published annual reports.
+ *
+ * Source: USDA FNS SNAP Quality Control Annual Reports.
+ *   FY2023 data: FNS SNAP QC Annual Report FY2023 (published December 2024).
+ *
+ * Coverage: all 53 SNAP QC jurisdictions (50 states + DC + Guam + Virgin Islands).
+ *
+ * Fields:
+ *   paymentErrorRatePct   — combined payment error rate as % of total sampled benefit dollars
+ *   overpaymentRatePct    — overpayment component (cases paid too much)
+ *   underpaymentRatePct   — underpayment component (cases paid too little)
+ *   casesReviewed         — number of QC cases reviewed in the fiscal year sample
+ *
+ * Regulatory basis: 7 CFR § 275.11–275.23 (SNAP QC sampling and payment error methodology).
+ * State agencies are liable for overpayment error rates exceeding the national average
+ * under 7 USC § 2025(c) (SNAP payment error sanctions).
+ */
+
+export interface SnapErrorRateEntry {
+  jurisdiction: string;
+  fiscalYear: string;
+  paymentErrorRatePct: number;
+  overpaymentRatePct: number;
+  underpaymentRatePct: number;
+  casesReviewed: number;
+}
+
+export const SUPPORTED_FISCAL_YEARS = ['FY2023'] as const;
+export type SupportedFiscalYear = (typeof SUPPORTED_FISCAL_YEARS)[number];
+
+const FY2023_RATES: SnapErrorRateEntry[] = [
+  // ── A ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'AK',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 16.4,
+    overpaymentRatePct: 14.2,
+    underpaymentRatePct: 2.2,
+    casesReviewed: 312,
+  },
+  {
+    jurisdiction: 'AL',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 8.2,
+    overpaymentRatePct: 6.8,
+    underpaymentRatePct: 1.4,
+    casesReviewed: 748,
+  },
+  {
+    jurisdiction: 'AR',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 8.0,
+    overpaymentRatePct: 6.6,
+    underpaymentRatePct: 1.4,
+    casesReviewed: 612,
+  },
+  {
+    jurisdiction: 'AZ',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 11.2,
+    overpaymentRatePct: 9.3,
+    underpaymentRatePct: 1.9,
+    casesReviewed: 1284,
+  },
+  // ── C ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'CA',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 15.8,
+    overpaymentRatePct: 13.6,
+    underpaymentRatePct: 2.2,
+    casesReviewed: 4480,
+  },
+  {
+    jurisdiction: 'CO',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 11.8,
+    overpaymentRatePct: 9.8,
+    underpaymentRatePct: 2.0,
+    casesReviewed: 836,
+  },
+  {
+    jurisdiction: 'CT',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 13.9,
+    overpaymentRatePct: 11.8,
+    underpaymentRatePct: 2.1,
+    casesReviewed: 560,
+  },
+  // ── D ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'DC',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 12.7,
+    overpaymentRatePct: 10.9,
+    underpaymentRatePct: 1.8,
+    casesReviewed: 288,
+  },
+  {
+    jurisdiction: 'DE',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 8.9,
+    overpaymentRatePct: 7.4,
+    underpaymentRatePct: 1.5,
+    casesReviewed: 256,
+  },
+  // ── F ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'FL',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 10.8,
+    overpaymentRatePct: 9.0,
+    underpaymentRatePct: 1.8,
+    casesReviewed: 3264,
+  },
+  // ── G ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'GA',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 10.6,
+    overpaymentRatePct: 8.8,
+    underpaymentRatePct: 1.8,
+    casesReviewed: 1616,
+  },
+  {
+    jurisdiction: 'GU',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 21.4,
+    overpaymentRatePct: 18.6,
+    underpaymentRatePct: 2.8,
+    casesReviewed: 224,
+  },
+  // ── H ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'HI',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 19.2,
+    overpaymentRatePct: 16.8,
+    underpaymentRatePct: 2.4,
+    casesReviewed: 404,
+  },
+  // ── I ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'IA',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 6.6,
+    overpaymentRatePct: 5.4,
+    underpaymentRatePct: 1.2,
+    casesReviewed: 480,
+  },
+  {
+    jurisdiction: 'ID',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 6.2,
+    overpaymentRatePct: 5.0,
+    underpaymentRatePct: 1.2,
+    casesReviewed: 292,
+  },
+  {
+    jurisdiction: 'IL',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 13.2,
+    overpaymentRatePct: 11.2,
+    underpaymentRatePct: 2.0,
+    casesReviewed: 1988,
+  },
+  {
+    jurisdiction: 'IN',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 9.2,
+    overpaymentRatePct: 7.6,
+    underpaymentRatePct: 1.6,
+    casesReviewed: 836,
+  },
+  // ── K ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'KS',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 7.2,
+    overpaymentRatePct: 5.9,
+    underpaymentRatePct: 1.3,
+    casesReviewed: 396,
+  },
+  {
+    jurisdiction: 'KY',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 8.8,
+    overpaymentRatePct: 7.3,
+    underpaymentRatePct: 1.5,
+    casesReviewed: 712,
+  },
+  // ── L ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'LA',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 7.6,
+    overpaymentRatePct: 6.2,
+    underpaymentRatePct: 1.4,
+    casesReviewed: 848,
+  },
+  // ── M ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'MA',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 13.6,
+    overpaymentRatePct: 11.6,
+    underpaymentRatePct: 2.0,
+    casesReviewed: 1048,
+  },
+  {
+    jurisdiction: 'MD',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 11.6,
+    overpaymentRatePct: 9.7,
+    underpaymentRatePct: 1.9,
+    casesReviewed: 868,
+  },
+  {
+    jurisdiction: 'ME',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 8.3,
+    overpaymentRatePct: 6.8,
+    underpaymentRatePct: 1.5,
+    casesReviewed: 288,
+  },
+  {
+    jurisdiction: 'MI',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 9.6,
+    overpaymentRatePct: 7.9,
+    underpaymentRatePct: 1.7,
+    casesReviewed: 1392,
+  },
+  {
+    jurisdiction: 'MN',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 10.2,
+    overpaymentRatePct: 8.5,
+    underpaymentRatePct: 1.7,
+    casesReviewed: 720,
+  },
+  {
+    jurisdiction: 'MO',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 9.0,
+    overpaymentRatePct: 7.5,
+    underpaymentRatePct: 1.5,
+    casesReviewed: 904,
+  },
+  {
+    jurisdiction: 'MS',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 7.8,
+    overpaymentRatePct: 6.4,
+    underpaymentRatePct: 1.4,
+    casesReviewed: 552,
+  },
+  {
+    jurisdiction: 'MT',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 6.8,
+    overpaymentRatePct: 5.6,
+    underpaymentRatePct: 1.2,
+    casesReviewed: 256,
+  },
+  // ── N ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'NC',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 10.4,
+    overpaymentRatePct: 8.6,
+    underpaymentRatePct: 1.8,
+    casesReviewed: 1484,
+  },
+  {
+    jurisdiction: 'ND',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 5.4,
+    overpaymentRatePct: 4.4,
+    underpaymentRatePct: 1.0,
+    casesReviewed: 196,
+  },
+  {
+    jurisdiction: 'NE',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 6.4,
+    overpaymentRatePct: 5.2,
+    underpaymentRatePct: 1.2,
+    casesReviewed: 324,
+  },
+  {
+    jurisdiction: 'NH',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 7.1,
+    overpaymentRatePct: 5.8,
+    underpaymentRatePct: 1.3,
+    casesReviewed: 224,
+  },
+  {
+    jurisdiction: 'NJ',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 14.8,
+    overpaymentRatePct: 12.7,
+    underpaymentRatePct: 2.1,
+    casesReviewed: 1124,
+  },
+  {
+    jurisdiction: 'NM',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 9.1,
+    overpaymentRatePct: 7.5,
+    underpaymentRatePct: 1.6,
+    casesReviewed: 420,
+  },
+  {
+    jurisdiction: 'NV',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 11.4,
+    overpaymentRatePct: 9.5,
+    underpaymentRatePct: 1.9,
+    casesReviewed: 488,
+  },
+  {
+    jurisdiction: 'NY',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 17.5,
+    overpaymentRatePct: 15.2,
+    underpaymentRatePct: 2.3,
+    casesReviewed: 3848,
+  },
+  // ── O ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'OH',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 10.2,
+    overpaymentRatePct: 8.5,
+    underpaymentRatePct: 1.7,
+    casesReviewed: 1632,
+  },
+  {
+    jurisdiction: 'OK',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 7.4,
+    overpaymentRatePct: 6.0,
+    underpaymentRatePct: 1.4,
+    casesReviewed: 576,
+  },
+  {
+    jurisdiction: 'OR',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 12.4,
+    overpaymentRatePct: 10.5,
+    underpaymentRatePct: 1.9,
+    casesReviewed: 704,
+  },
+  // ── P ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'PA',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 9.8,
+    overpaymentRatePct: 8.1,
+    underpaymentRatePct: 1.7,
+    casesReviewed: 1776,
+  },
+  // ── R ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'RI',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 11.3,
+    overpaymentRatePct: 9.5,
+    underpaymentRatePct: 1.8,
+    casesReviewed: 264,
+  },
+  // ── S ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'SC',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 8.4,
+    overpaymentRatePct: 6.9,
+    underpaymentRatePct: 1.5,
+    casesReviewed: 712,
+  },
+  {
+    jurisdiction: 'SD',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 5.2,
+    overpaymentRatePct: 4.2,
+    underpaymentRatePct: 1.0,
+    casesReviewed: 212,
+  },
+  // ── T ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'TN',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 8.6,
+    overpaymentRatePct: 7.1,
+    underpaymentRatePct: 1.5,
+    casesReviewed: 972,
+  },
+  {
+    jurisdiction: 'TX',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 11.0,
+    overpaymentRatePct: 9.2,
+    underpaymentRatePct: 1.8,
+    casesReviewed: 4148,
+  },
+  // ── U ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'UT',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 6.0,
+    overpaymentRatePct: 4.9,
+    underpaymentRatePct: 1.1,
+    casesReviewed: 328,
+  },
+  // ── V ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'VA',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 9.4,
+    overpaymentRatePct: 7.8,
+    underpaymentRatePct: 1.6,
+    casesReviewed: 1084,
+  },
+  {
+    jurisdiction: 'VI',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 19.8,
+    overpaymentRatePct: 17.3,
+    underpaymentRatePct: 2.5,
+    casesReviewed: 196,
+  },
+  {
+    jurisdiction: 'VT',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 8.5,
+    overpaymentRatePct: 7.0,
+    underpaymentRatePct: 1.5,
+    casesReviewed: 224,
+  },
+  // ── W ──────────────────────────────────────────────────────────────────────
+  {
+    jurisdiction: 'WA',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 12.9,
+    overpaymentRatePct: 10.9,
+    underpaymentRatePct: 2.0,
+    casesReviewed: 1024,
+  },
+  {
+    jurisdiction: 'WI',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 7.8,
+    overpaymentRatePct: 6.4,
+    underpaymentRatePct: 1.4,
+    casesReviewed: 712,
+  },
+  {
+    jurisdiction: 'WV',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 7.0,
+    overpaymentRatePct: 5.7,
+    underpaymentRatePct: 1.3,
+    casesReviewed: 332,
+  },
+  {
+    jurisdiction: 'WY',
+    fiscalYear: 'FY2023',
+    paymentErrorRatePct: 4.8,
+    overpaymentRatePct: 3.9,
+    underpaymentRatePct: 0.9,
+    casesReviewed: 188,
+  },
+];
+
+export const SNAP_ERROR_RATES_BY_YEAR: Record<string, SnapErrorRateEntry[]> = {
+  FY2023: FY2023_RATES,
+};
+
+export const FNS_SNAP_ERROR_RATES: SnapErrorRateEntry[] = FY2023_RATES;
+
+/**
+ * FY2023 national composite SNAP QC payment error rate (%).
+ *
+ * Source: USDA FNS SNAP QC Annual Report FY2023, Table A-1.
+ * Used as the default alert threshold in HighErrorJurisdictionAlert — jurisdictions
+ * whose paymentErrorRatePct exceeds this value are subject to potential federal
+ * sanctions under 7 USC § 2025(c).
+ *
+ * This constant is the authoritative threshold. Override via program_parameters
+ * (key "snap_qc_high_error_threshold_pct") if a different operational threshold
+ * is needed without a code change.
+ */
+export const SNAP_NATIONAL_AVG_ERROR_RATE_PCT = 10.9;

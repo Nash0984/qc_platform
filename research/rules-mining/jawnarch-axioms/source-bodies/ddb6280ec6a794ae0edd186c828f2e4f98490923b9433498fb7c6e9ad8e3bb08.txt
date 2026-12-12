@@ -1,0 +1,437 @@
+/**
+ * Rules-as-Code (RaC) Multi-Agent Translation Pipeline
+ *
+ * Architecture: Parallel Isolated Agent Execution
+ * ─────────────────────────────────────────────────
+ * Agent 1 — rules-engineer:
+ *   Role: Federal Z3 Proof Architect
+ *   Input: statutory PDF text only
+ *   Output: Z3 SMT-LIB2 logic draft for the eligibility rule
+ *   Isolation: uses directed_symbolic extraction via ruleExtractionService;
+ *              NO test case context is shared with this agent.
+ *
+ * Agent 2 — test-creator:
+ *   Role: Federal QC Test Architect
+ *   Input: same statutory PDF text only
+ *   Output: structured test cases with household scenarios and expected outcomes
+ *   Isolation: uses a SEPARATE system prompt to aiOrchestrator;
+ *              NO Z3 logic context is shared with this agent.
+ *
+ * Validator:
+ *   Takes the Z3 draft from agent 1 and each test case from agent 2.
+ *   Uses an LLM-as-judge call (AIVE pattern) to verify coverage.
+ *   Returns pass/fail per test case + overall pass rate.
+ *
+ * HITL Mandate: Output is always status='pending_analyst_review'.
+ *   No z3 rule becomes isActive=true without explicit human commit action.
+ *
+ * Regulatory basis:
+ *   M-25-21/M-25-22 (April 2025, supersedes M-24-10 March 2024) §4 — AI model validation before deployment in benefits systems
+ *   Beeck Center IEE §4.3 — Ground-truth test validation at ≥80% pass rate
+ */
+
+import { db } from '../../../api/db';
+import { rulesAsCodeDrafts } from '../zenRuleEngine/rulesAsCodeDrafts.schema';
+import { ruleExtractionService } from '../../z3/ruleExtraction.service';
+import { aiOrchestrator } from '../../../cases/determinations/aiOrchestrator.service';
+import { logger } from '../../../api/shared/logger.service';
+import { nanoid } from 'nanoid';
+
+export interface RaCTestCase {
+  id: string;
+  scenario: string;
+  inputs: {
+    householdSize?: number;
+    monthlyIncome?: number;
+    assets?: number;
+    jurisdictionCode?: string;
+    hasChildren?: boolean;
+    isDisabled?: boolean;
+    isCitizen?: boolean;
+    [key: string]: unknown;
+  };
+  expectedEligible: boolean;
+  citation?: string;
+}
+
+export interface RaCValidationResult {
+  testCaseId: string;
+  scenario: string;
+  expectedEligible: boolean;
+  z3CoverageVerdict: 'pass' | 'fail' | 'inconclusive';
+  reasoning: string;
+}
+
+export interface RaCTranslationDraft {
+  draftId: string;
+  racDraftId?: string;
+  program: string;
+  jurisdictionCode: string;
+  z3Logic: string;
+  z3ValidationErrors: string[];
+  testCases: RaCTestCase[];
+  validationResults: RaCValidationResult[];
+  passRate: number;
+  passCount: number;
+  totalTests: number;
+  status: 'pending_analyst_review';
+  agentMetadata: {
+    rulesEngineerModel: string;
+    rulesEngineerLatencyMs: number;
+    testCreatorModel: string;
+    testCreatorLatencyMs: number;
+    validatorLatencyMs: number;
+  };
+  hitlNotice: string;
+  createdAt: string;
+}
+
+export interface RaCTranslationProvenance {
+  sourceIdentity: string;
+  sourceLocator: string;
+  authorityId: string;
+  sourceDigest: string;
+  citation: string;
+  effectiveDate: string;
+  expirationDate?: string;
+  formalizationRevision: string;
+  scope?: 'shared' | 'jurisdiction' | 'program' | 'jurisdiction_program';
+  domain?: string;
+  ruleType?: string;
+  ownerProduct?: `jawn_${string}`;
+  dependencies?: unknown[];
+  applicability?: Record<string, unknown>;
+  governingSources?: Array<{
+    sourceIdentity: string;
+    locator: string;
+    authorityId: string;
+    sha256: string;
+    citation: string;
+    sourceType: string;
+    role?: string;
+    roleExplanation?: string;
+  }>;
+}
+
+const HITL_NOTICE =
+  'This is a machine-generated DRAFT. No rule is active. A qualified Policy Analyst must review ' +
+  'the Z3 logic, validate test cases, and explicitly commit before this rule can affect any eligibility determination. ' +
+  '(M-25-21/M-25-22 (April 2025, supersedes M-24-10 March 2024) §4; Beeck Center IEE §4.3)';
+
+const TEST_CREATOR_SYSTEM_PROMPT = `You are a Federal QC Test Architect specializing in benefit program eligibility law.
+Your task is to read a statutory provision and generate structured test cases that verify eligibility determinations.
+
+Rules:
+1. Generate 6–10 test cases covering edge cases, boundary conditions, and typical scenarios
+2. Each test case must have clear household inputs and an expected eligibility outcome
+3. Draw test scenarios DIRECTLY from the statutory language — do not invent rules
+4. Cover both eligible and ineligible scenarios
+5. Include boundary cases (e.g., exactly at income threshold, one dollar over threshold)
+
+CRITICAL: Do NOT attempt to write Z3 logic. Your output is TEST CASES ONLY.
+
+Output ONLY valid JSON with this exact structure:
+{
+  "testCases": [
+    {
+      "scenario": "Brief human-readable description",
+      "inputs": {
+        "householdSize": 3,
+        "monthlyIncome": 2000,
+        "assets": 1500,
+        "jurisdictionCode": "MD",
+        "isCitizen": true
+      },
+      "expectedEligible": true,
+      "citation": "The relevant statutory clause that makes this expected outcome correct"
+    }
+  ]
+}`;
+
+const VALIDATOR_SYSTEM_PROMPT = `You are a Z3 SMT Logic Validator. You review whether a Z3 logic expression correctly handles a specific test case.
+
+Given:
+- Z3 Logic (the rule draft)
+- A test case with specific household inputs and an expected eligibility outcome
+
+Your job:
+1. Reason through whether the Z3 logic, when applied to the test case inputs, would produce the expected outcome
+2. Identify any gaps, incorrect thresholds, or missing conditions
+3. Return a verdict: "pass" if the logic correctly handles the case, "fail" if not, "inconclusive" if uncertain
+
+Output ONLY valid JSON:
+{
+  "verdict": "pass" | "fail" | "inconclusive",
+  "reasoning": "One clear sentence explaining the verdict"
+}`;
+
+export class RaCTranslationPipelineService {
+  async translate(
+    pdfText: string,
+    program: string,
+    jurisdictionCode = 'US',
+    provenance?: RaCTranslationProvenance,
+  ): Promise<RaCTranslationDraft> {
+    if (
+      !provenance ||
+      !/^sha256:[0-9a-f]{64}$/i.test(provenance.sourceDigest) ||
+      !/^https:\/\//.test(provenance.sourceLocator) ||
+      !/^[0-9a-f]{40,64}$/.test(provenance.formalizationRevision)
+    ) {
+      throw new Error(
+        'Rules as Code translation requires verified HTTPS source provenance, a SHA-256 source digest, and a pinned formalization revision.',
+      );
+    }
+    const draftId = nanoid(12);
+
+    logger.info('[RaC Pipeline] Starting parallel agent execution', {
+      service: 'RaCTranslationPipeline',
+      draftId,
+      program,
+      jurisdictionCode,
+      textLength: pdfText.length,
+    });
+
+    // ── PARALLEL AGENT EXECUTION ─────────────────────────────────────
+    // Agent 1 (rules-engineer) and Agent 2 (test-creator) run concurrently.
+    // Each receives only the raw statutory text — zero shared context between them.
+    const [agent1Result, agent2Result] = await Promise.all([
+      this.runRulesEngineerAgent(pdfText, program, jurisdictionCode),
+      this.runTestCreatorAgent(pdfText, program),
+    ]);
+
+    // ── VALIDATOR ─────────────────────────────────────────────────────
+    const validatorStart = Date.now();
+    const validationResults = await this.validateDraft(
+      agent1Result.z3Logic,
+      agent2Result.testCases,
+    );
+    const validatorLatencyMs = Date.now() - validatorStart;
+
+    const passCount = validationResults.filter(
+      (r) => r.z3CoverageVerdict === 'pass',
+    ).length;
+    const passRate =
+      agent2Result.testCases.length > 0
+        ? Math.round((passCount / agent2Result.testCases.length) * 100) / 100
+        : 0;
+
+    // ── STORE NON-OPERATIVE DRAFT ────────────────────────────────────
+    let racDraftId: string | undefined;
+    if (agent1Result.z3Logic && agent1Result.z3ValidationErrors.length === 0) {
+      try {
+        const inserted = await db
+          .insert(rulesAsCodeDrafts)
+          .values({
+            ruleSet: `${program.toUpperCase()}:${jurisdictionCode.toUpperCase()}`,
+            ruleType: provenance.ruleType ?? 'eligibility',
+            ownerProduct: provenance.ownerProduct ?? 'jawn_iee',
+            domain: provenance.domain ?? 'eligibility',
+            scope: provenance.scope ?? 'jurisdiction_program',
+            jurisdictionCode: jurisdictionCode.toUpperCase(),
+            programCode: program.toUpperCase(),
+            version: 1,
+            representation: 'z3',
+            sourceIdentity: provenance.sourceIdentity,
+            sourceLocator: provenance.sourceLocator,
+            authorityId: provenance.authorityId,
+            sourceDigest: provenance.sourceDigest,
+            citation: provenance.citation,
+            governingSources: provenance.governingSources ?? null,
+            formalizationRevision: provenance.formalizationRevision,
+            replayEvidence: {
+              testCases: agent2Result.testCases,
+              validationResults,
+            },
+            effectiveDate: new Date(provenance.effectiveDate),
+            expirationDate: provenance.expirationDate
+              ? new Date(provenance.expirationDate)
+              : null,
+            dependencies: provenance.dependencies ?? [],
+            applicability: provenance.applicability ?? {},
+            payload: {
+              sourceTextDigest: provenance.sourceDigest,
+              z3Logic: agent1Result.z3Logic,
+              testCases: agent2Result.testCases,
+              validationResults,
+            },
+            status: 'draft',
+            createdBy: 'rac-translation-pipeline',
+          })
+          .returning({ id: rulesAsCodeDrafts.id });
+        racDraftId = String(inserted[0]?.id);
+      } catch (err) {
+        logger.warn('[RaC Pipeline] Could not store RAC draft', {
+          service: 'RaCTranslationPipeline',
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    logger.info('[RaC Pipeline] Translation complete', {
+      service: 'RaCTranslationPipeline',
+      draftId,
+      passRate,
+      passCount,
+      totalTests: agent2Result.testCases.length,
+    });
+
+    return {
+      draftId,
+      racDraftId,
+      program,
+      jurisdictionCode,
+      z3Logic: agent1Result.z3Logic,
+      z3ValidationErrors: agent1Result.z3ValidationErrors,
+      testCases: agent2Result.testCases,
+      validationResults,
+      passRate,
+      passCount,
+      totalTests: agent2Result.testCases.length,
+      status: 'pending_analyst_review',
+      agentMetadata: {
+        rulesEngineerModel: 'gemini-2.5-flash (directed_symbolic)',
+        rulesEngineerLatencyMs: agent1Result.latencyMs,
+        testCreatorModel: 'gemini-2.5-flash (isolated QC prompt)',
+        testCreatorLatencyMs: agent2Result.latencyMs,
+        validatorLatencyMs,
+      },
+      hitlNotice: HITL_NOTICE,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  private async runRulesEngineerAgent(
+    pdfText: string,
+    program: string,
+    jurisdictionCode: string,
+  ): Promise<{
+    z3Logic: string;
+    z3ValidationErrors: string[];
+    latencyMs: number;
+  }> {
+    const start = Date.now();
+    try {
+      const result = await ruleExtractionService.extractRuleFromText(
+        pdfText,
+        jurisdictionCode,
+        program,
+      );
+      return {
+        z3Logic: result.z3Logic ?? '',
+        z3ValidationErrors: result.validation?.errors ?? [],
+        latencyMs: Date.now() - start,
+      };
+    } catch (err) {
+      logger.error('[RaC] rules-engineer agent failed', {
+        service: 'RaCTranslationPipeline',
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return {
+        z3Logic: '',
+        z3ValidationErrors: ['Agent failed: ' + String(err)],
+        latencyMs: Date.now() - start,
+      };
+    }
+  }
+
+  private async runTestCreatorAgent(
+    pdfText: string,
+    program: string,
+  ): Promise<{ testCases: RaCTestCase[]; latencyMs: number }> {
+    const start = Date.now();
+    try {
+      const prompt =
+        TEST_CREATOR_SYSTEM_PROMPT +
+        `\n\nProgram: ${program.toUpperCase()}\n\nStatutory Text:\n"""\n${pdfText.slice(0, 8000)}\n"""`;
+
+      const raw = await aiOrchestrator.generateText(prompt, {
+        feature: 'rac_test_creator',
+        priority: 'normal',
+      });
+
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('No JSON in test-creator response');
+      const parsed = JSON.parse(jsonMatch[0]) as { testCases: unknown[] };
+
+      const testCases: RaCTestCase[] = (parsed.testCases ?? []).map(
+        (tc: unknown, i: number) => {
+          const t = tc as Record<string, unknown>;
+          return {
+            id: `tc-${i + 1}`,
+            scenario: String(t.scenario ?? `Test Case ${i + 1}`),
+            inputs: (t.inputs ?? {}) as RaCTestCase['inputs'],
+            expectedEligible: Boolean(t.expectedEligible ?? false),
+            citation: t.citation as string | undefined,
+          };
+        },
+      );
+
+      return {
+        testCases: testCases.slice(0, 10),
+        latencyMs: Date.now() - start,
+      };
+    } catch (err) {
+      logger.error('[RaC] test-creator agent failed', {
+        service: 'RaCTranslationPipeline',
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return { testCases: [], latencyMs: Date.now() - start };
+    }
+  }
+
+  private async validateDraft(
+    z3Logic: string,
+    testCases: RaCTestCase[],
+  ): Promise<RaCValidationResult[]> {
+    if (!z3Logic || testCases.length === 0) return [];
+
+    const results: RaCValidationResult[] = [];
+
+    for (const tc of testCases) {
+      try {
+        const prompt =
+          VALIDATOR_SYSTEM_PROMPT +
+          `\n\nZ3 Logic:\n\`\`\`\n${z3Logic.slice(0, 2000)}\n\`\`\`` +
+          `\n\nTest Case:\nScenario: ${tc.scenario}\nInputs: ${JSON.stringify(tc.inputs)}\nExpected Eligible: ${tc.expectedEligible}`;
+
+        const raw = await aiOrchestrator.generateText(prompt, {
+          feature: 'rac_validator',
+          priority: 'background',
+        });
+
+        const jsonMatch = raw.match(/\{[\s\S]*?\}/);
+        if (!jsonMatch) throw new Error('No JSON in validator response');
+        const verdict = JSON.parse(jsonMatch[0]) as {
+          verdict: string;
+          reasoning: string;
+        };
+
+        results.push({
+          testCaseId: tc.id,
+          scenario: tc.scenario,
+          expectedEligible: tc.expectedEligible,
+          z3CoverageVerdict: (['pass', 'fail', 'inconclusive'].includes(
+            verdict.verdict,
+          )
+            ? verdict.verdict
+            : 'inconclusive') as RaCValidationResult['z3CoverageVerdict'],
+          reasoning: String(verdict.reasoning ?? ''),
+        });
+      } catch (_) {
+        results.push({
+          testCaseId: tc.id,
+          scenario: tc.scenario,
+          expectedEligible: tc.expectedEligible,
+          z3CoverageVerdict: 'inconclusive',
+          reasoning: 'Validator could not complete check for this test case.',
+        });
+      }
+    }
+
+    return results;
+  }
+}
+
+export const racTranslationPipelineService =
+  new RaCTranslationPipelineService();

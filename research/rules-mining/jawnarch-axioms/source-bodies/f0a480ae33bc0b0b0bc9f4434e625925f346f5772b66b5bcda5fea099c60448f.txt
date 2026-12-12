@@ -1,0 +1,775 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import {
+  Router,
+  type Request,
+  type Response,
+  type NextFunction,
+} from 'express';
+import { apiKeyService } from '../infrastructure/apiKey.service';
+import bcrypt from 'bcryptjs';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { researchDataService } from '../../compliance/research/researchData.service';
+import { db } from '../db';
+import { dataSharingAgreements } from '../../compliance/reporting/schema/compliance.schema';
+import { eq } from 'drizzle-orm';
+import { dataGovernanceService } from '../../compliance/reporting/dataGovernance.service';
+
+const routeLogger = createLogger('research-api');
+const router = Router();
+
+const _SCOPE_MAP: Record<string, string> = {
+  eligibility: 'research:eligibility',
+  outcomes: 'research:outcomes',
+  demographics: 'research:demographics',
+  perm: 'research:perm',
+  'per-metrics': 'research:perm',
+  all: 'research:all',
+};
+
+function isValidISODate(dateStr: string): boolean {
+  const isoDateRegex = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{3})?Z?)?$/;
+  if (!isoDateRegex.test(dateStr)) return false;
+  const d = new Date(dateStr);
+  return !isNaN(d.getTime());
+}
+
+/**
+ * DSA-aware authentication middleware for the Research API.
+ *
+ * Steps:
+ *  1. Validate the X-API-Key header against hashed keys in the DB.
+ *  2. Check key expiry.
+ *  3. DSA Gate — in non-demo environments, the key must reference an active,
+ *     in-date Data Sharing Agreement (data_sharing_agreements table).
+ *     Bypassed for isDemoAccount users so demo deployments work without DSA records.
+ *
+ * Error codes returned to the caller:
+ *   MISSING_API_KEY  — no header
+ *   INVALID_API_KEY  — wrong key or expired
+ *   DSA_REQUIRED     — key has no linked DSA (production only)
+ *   DSA_INACTIVE     — linked DSA is not ACTIVE or is outside its effective dates
+ */
+async function researchApiKeyAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const apiKey = req.headers['x-api-key'] as string;
+
+  if (!apiKey) {
+    return res.status(401).json({
+      success: false,
+      error: 'Unauthorized',
+      code: 'MISSING_API_KEY',
+      message: 'API key required. Include X-API-Key header.',
+    });
+  }
+
+  try {
+    const allKeys = await apiKeyService.getActiveApiKeys();
+
+    let matchedKey = null;
+    for (const key of allKeys) {
+      const hashToCheck = key.keyHash;
+      if (hashToCheck && (await bcrypt.compare(apiKey, hashToCheck))) {
+        matchedKey = key;
+        break;
+      }
+    }
+
+    if (!matchedKey) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized',
+        code: 'INVALID_API_KEY',
+        message: 'Invalid or expired API key.',
+      });
+    }
+
+    if (matchedKey.expiresAt && new Date(matchedKey.expiresAt) < new Date()) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized',
+        code: 'INVALID_API_KEY',
+        message: 'API key has expired.',
+      });
+    }
+
+    // ── DSA Gate ───────────────────────────────────────────────────────────────
+    // Every research key must be linked to an active Data Sharing Agreement.
+    {
+      const keyDsaId = (matchedKey as Record<string, unknown>).dsaId as
+        number | null | undefined;
+
+      if (keyDsaId == null) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden',
+          code: 'DSA_INACTIVE',
+          message:
+            'This API key is not linked to a Data Sharing Agreement. ' +
+            'Contact your administrator to assign an active DSA before querying live data.',
+        });
+      }
+
+      const [dsa] = await db
+        .select()
+        .from(dataSharingAgreements)
+        .where(eq(dataSharingAgreements.id, keyDsaId))
+        .limit(1);
+
+      if (!dsa) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden',
+          code: 'DSA_INACTIVE',
+          message:
+            'The Data Sharing Agreement linked to this key no longer exists.',
+        });
+      }
+
+      if (dsa.status !== 'ACTIVE') {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden',
+          code: 'DSA_INACTIVE',
+          message: `The Data Sharing Agreement linked to this key has status "${dsa.status}". Only ACTIVE agreements permit data access.`,
+        });
+      }
+
+      const now = new Date();
+
+      if (dsa.effectiveDate && new Date(dsa.effectiveDate) > now) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden',
+          code: 'DSA_INACTIVE',
+          message: `The Data Sharing Agreement linked to this key does not take effect until ${dsa.effectiveDate}.`,
+        });
+      }
+
+      if (dsa.expirationDate && new Date(dsa.expirationDate) < now) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden',
+          code: 'DSA_INACTIVE',
+          message: `The Data Sharing Agreement linked to this key expired on ${dsa.expirationDate}.`,
+        });
+      }
+
+      req.dsaId = keyDsaId;
+    }
+    // ── End DSA Gate ───────────────────────────────────────────────────────────
+
+    const scopes = (matchedKey.scopes as string[]) || [];
+    req.apiKeyScopes = scopes;
+    req.apiKeyId = matchedKey.id;
+    req.apiKeyRateLimit = matchedKey.rateLimit ?? 1000;
+    req.apiKeyTenantId = matchedKey.tenantId ?? undefined;
+
+    res.setHeader('x-ratelimit-limit', String(matchedKey.rateLimit || 1000));
+    res.setHeader(
+      'x-ratelimit-remaining',
+      String((matchedKey.rateLimit || 1000) - 1),
+    );
+    res.setHeader(
+      'x-ratelimit-reset',
+      String(Math.floor(Date.now() / 1000) + 900),
+    );
+
+    next();
+  } catch (error) {
+    routeLogger.error('Research API auth error:', error as Error);
+    return res
+      .status(500)
+      .json({ success: false, error: 'Internal Server Error' });
+  }
+}
+
+async function researchDsaGate(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  // Tenant scope comes from the authenticated API-key record, never a
+  // caller-supplied header or a synthetic federal tenant ID.
+  const tenantId = req.apiKeyTenantId?.trim();
+  if (!tenantId) {
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden',
+      code: 'TENANT_SCOPE_REQUIRED',
+      message: 'This API key is not bound to an authorized tenant.',
+    });
+  }
+  try {
+    const activeDsa = await dataGovernanceService.getActiveDsaForTenant(
+      tenantId,
+      'ResearchDataUse',
+    );
+    if (!activeDsa) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'DSA_REQUIRED',
+        message:
+          'No active Research Data Use Agreement (DSA) on file for this tenant. ' +
+          'Contact your JAWN administrator to execute a Research Data Use Agreement before accessing the Research API.',
+      });
+    }
+    res.setHeader('x-dsa-agreement-code', activeDsa.agreementCode);
+    next();
+  } catch (err) {
+    routeLogger.error(
+      'DSA gate check failed — denying access (fail-closed)',
+      err as Error,
+    );
+    return res.status(503).json({
+      success: false,
+      error: 'Service Unavailable',
+      code: 'DSA_GATE_ERROR',
+      message:
+        'Unable to verify Research Data Use Agreement status. Access denied. ' +
+        'Please retry shortly or contact your JAWN administrator.',
+    });
+  }
+}
+
+function requireScope(scope: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const scopes = req.apiKeyScopes ?? [];
+    if (scopes.includes('research:all') || scopes.includes(scope)) {
+      return next();
+    }
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden',
+      code: 'INSUFFICIENT_SCOPE',
+      requiredScope: scope,
+      message: `This endpoint requires the '${scope}' scope.`,
+    });
+  };
+}
+
+function validateDateParams(req: Request, res: Response, next: NextFunction) {
+  const { startDate, endDate } = req.query;
+
+  if (startDate && !isValidISODate(startDate as string)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid query parameters',
+      details:
+        'startDate must be in ISO 8601 format (YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss.sssZ)',
+    });
+  }
+
+  if (endDate && !isValidISODate(endDate as string)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid query parameters',
+      details:
+        'endDate must be in ISO 8601 format (YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss.sssZ)',
+    });
+  }
+
+  next();
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- metadata extra fields are caller-supplied arbitrary JSON; constraining to unknown would require redundant casts throughout
+function buildMetadata(extra: Record<string, any> = {}) {
+  return {
+    queryTime: new Date().toISOString(),
+    dataFreshness: new Date().toISOString(),
+    aggregationLevel: 'program_state_status',
+    suppressedFields: [] as string[],
+    ...extra,
+  };
+}
+
+function parsePagination(req: Request): { page: number; pageSize: number } {
+  const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
+  const pageSize = Math.min(
+    1000,
+    Math.max(1, parseInt(String(req.query.pageSize ?? '100'), 10) || 100),
+  );
+  return { page, pageSize };
+}
+
+/**
+ * Emit an audit log entry for a research dataset access.
+ * Includes apiKeyId, dsaId (set by the DSA gate), and keyScopes so every
+ * successful data request is fully traceable to the governing DSA.
+ */
+function logResearchAccess(
+  req: Request,
+  resource: string,
+  piiFields: string[],
+  extra: Record<string, unknown> = {},
+): void {
+  auditLogService
+    .log({
+      userId: String(req.user?.id ?? req.apiKeyId ?? 'research-api'),
+      action: 'READ_SENSITIVE',
+      resource,
+      resourceId: 'aggregate',
+      sensitiveDataAccessed: true,
+      piiFields,
+      req,
+      details: {
+        apiKeyId: req.apiKeyId ?? null,
+        keyScopes: req.apiKeyScopes ?? [],
+        dsaId: req.dsaId ?? null,
+        ...extra,
+      },
+    })
+    .catch((err) => {
+      routeLogger.warn('[research] operation failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+}
+
+/** @apiDoc {"title":"List Docs","auth":"none","description":"Returns a list of docs records in the Policy domain. No authentication required."} */
+router.get('/docs', (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: {
+      version: '1.0.0',
+      baseUrl: '/api/research',
+      authentication: {
+        type: 'API Key',
+        header: 'X-API-Key',
+        description: 'Include your API key in the X-API-Key header',
+      },
+      dsaRequirement: {
+        description:
+          'Each API key must be linked to an active Data Sharing Agreement (DSA). ' +
+          'Contact your administrator if your key returns a DSA_INACTIVE error.',
+        errorCodes: {
+          DSA_INACTIVE:
+            'Key has no linked DSA, or the linked DSA is not ACTIVE / is outside its effective date range.',
+        },
+      },
+      endpoints: [
+        { path: '/eligibility', method: 'GET', scope: 'research:eligibility' },
+        { path: '/outcomes', method: 'GET', scope: 'research:outcomes' },
+        {
+          path: '/demographics',
+          method: 'GET',
+          scope: 'research:demographics',
+        },
+        { path: '/perm', method: 'GET', scope: 'research:perm' },
+        { path: '/per-metrics', method: 'GET', scope: 'research:perm' },
+        { path: '/all', method: 'GET', scope: 'research:all' },
+      ],
+    },
+  });
+});
+
+/** @apiDoc {"title":"List Scopes","auth":"none","description":"Returns a list of scopes records in the Policy domain. No authentication required."} */
+router.get('/scopes', (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: {
+      'research:eligibility': 'Access to eligibility determination data',
+      'research:outcomes': 'Access to program outcomes data',
+      'research:demographics': 'Access to aggregated demographics data',
+      'research:perm': 'Access to PERM/PER metrics data',
+      'research:all': 'Full access to all research datasets',
+    },
+  });
+});
+
+router.use(researchApiKeyAuth);
+router.use(researchDsaGate);
+
+/** @apiDoc {"title":"List Eligibility","auth":"none","description":"Returns paginated eligibility determination records for research:eligibility-scoped keys. De-identified."} */
+router.get(
+  '/eligibility',
+  requireScope('research:eligibility'),
+  validateDateParams,
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantId = req.apiKeyTenantId;
+    if (!tenantId) {
+      res
+        .status(400)
+        .json({ success: false, error: 'API key has no associated tenant.' });
+      return;
+    }
+
+    try {
+      logResearchAccess(req, 'research_eligibility_dataset', [
+        'eligibilityOutcomes',
+        'householdComposition',
+        'incomeData',
+        'programParticipation',
+      ]);
+
+      const { page, pageSize } = parsePagination(req);
+      const result = await researchDataService.getEligibilityRecords({
+        tenantId,
+        page,
+        pageSize,
+        startDate: req.query.startDate as string | undefined,
+        endDate: req.query.endDate as string | undefined,
+      });
+
+      res.json({
+        success: true,
+        data: { records: result.records },
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        requestId: req.requestId,
+        metadata: buildMetadata({ recordCount: result.records.length }),
+      });
+    } catch (error) {
+      routeLogger.error('Eligibility research error:', error as Error);
+      res.status(500).json({ success: false, error: 'Internal Server Error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Outcomes","auth":"none","description":"Returns paginated benefit outcome records for research:outcomes-scoped keys. De-identified."} */
+router.get(
+  '/outcomes',
+  requireScope('research:outcomes'),
+  validateDateParams,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.apiKeyTenantId;
+    if (!tenantId) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'API key has no associated tenant.' });
+    }
+
+    try {
+      logResearchAccess(req, 'research_outcomes_dataset', [
+        'programOutcomes',
+        'approvalRates',
+        'denialReasons',
+        'statusDistribution',
+      ]);
+
+      const { page, pageSize } = parsePagination(req);
+      const result = await researchDataService.getOutcomeRecords({
+        tenantId,
+        page,
+        pageSize,
+        startDate: req.query.startDate as string | undefined,
+        endDate: req.query.endDate as string | undefined,
+      });
+
+      res.json({
+        success: true,
+        data: { records: result.records },
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        requestId: req.requestId,
+        metadata: buildMetadata({
+          recordCount: result.records.length,
+          aggregationLevel: 'program_state_status',
+        }),
+      });
+    } catch (error) {
+      routeLogger.error('Outcomes research error:', error as Error);
+      res.status(500).json({ success: false, error: 'Internal Server Error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Demographics","auth":"none","description":"Returns paginated de-identified household composition records for research:demographics-scoped keys."} */
+router.get(
+  '/demographics',
+  requireScope('research:demographics'),
+  validateDateParams,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.apiKeyTenantId;
+    if (!tenantId) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'API key has no associated tenant.' });
+    }
+
+    try {
+      logResearchAccess(req, 'research_demographics_dataset', [
+        'householdSizeDistribution',
+        'incomeDistribution',
+        'demographicCohorts',
+      ]);
+
+      const { page, pageSize } = parsePagination(req);
+      const result = await researchDataService.getDemographicsRecords({
+        tenantId,
+        page,
+        pageSize,
+        startDate: req.query.startDate as string | undefined,
+        endDate: req.query.endDate as string | undefined,
+      });
+
+      res.json({
+        success: true,
+        data: { records: result.records },
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        requestId: req.requestId,
+        metadata: buildMetadata({
+          recordCount: result.records.length,
+          aggregationLevel: 'demographic_cohort',
+        }),
+      });
+    } catch (error) {
+      routeLogger.error('Demographics research error:', error as Error);
+      res.status(500).json({ success: false, error: 'Internal Server Error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Perm","auth":"none","description":"Returns paginated PER sample records for research:perm-scoped keys. De-identified."} */
+router.get(
+  '/perm',
+  requireScope('research:perm'),
+  validateDateParams,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.apiKeyTenantId;
+    if (!tenantId) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'API key has no associated tenant.' });
+    }
+
+    try {
+      logResearchAccess(req, 'research_perm_dataset', [
+        'permSampleStats',
+        'errorRateSummary',
+        'paymentErrorData',
+      ]);
+
+      const { page, pageSize } = parsePagination(req);
+      const result = await researchDataService.getPermRecords({
+        tenantId,
+        page,
+        pageSize,
+        startDate: req.query.startDate as string | undefined,
+        endDate: req.query.endDate as string | undefined,
+      });
+
+      res.json({
+        success: true,
+        data: {
+          records: result.records,
+          permSampleStats: {
+            totalSamples: result.total,
+            completedReviews: result.records.filter((r) =>
+              ['corrected', 'closed'].includes(r.status),
+            ).length,
+          },
+        },
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        requestId: req.requestId,
+        metadata: buildMetadata({
+          recordCount: result.records.length,
+          aggregationLevel: 'perm_sample',
+        }),
+      });
+    } catch (error) {
+      routeLogger.error('PERM research error:', error as Error);
+      res.status(500).json({ success: false, error: 'Internal Server Error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Per Metrics","auth":"none","description":"Returns aggregated PER metrics from the existing QC pipeline for research:perm-scoped keys."} */
+router.get(
+  '/per-metrics',
+  requireScope('research:perm'),
+  validateDateParams,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.apiKeyTenantId;
+    if (!tenantId) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'API key has no associated tenant.' });
+    }
+
+    try {
+      logResearchAccess(req, 'research_per_metrics_dataset', [
+        'incomeVerificationData',
+        'consistencyCheckResults',
+        'eligibilityWorkerNudgeData',
+      ]);
+
+      const startDate = req.query.startDate as string | undefined;
+      const endDate = req.query.endDate as string | undefined;
+
+      const metrics = await researchDataService.getPerMetrics(
+        tenantId,
+        startDate,
+        endDate,
+      );
+      const total = metrics.errorRateSummary.totalSamples;
+
+      res.json({
+        success: true,
+        data: {
+          incomeVerification: metrics.incomeVerification,
+          consistencyChecks: metrics.consistencyChecks,
+          eligibilityWorkerNudges: metrics.eligibilityWorkerNudges,
+          errorRateSummary: metrics.errorRateSummary,
+        },
+        total,
+        page: 1,
+        pageSize: total,
+        requestId: req.requestId,
+        metadata: buildMetadata({ aggregationLevel: 'per_metrics' }),
+      });
+    } catch (error) {
+      routeLogger.error('PER metrics research error:', error as Error);
+      res.status(500).json({ success: false, error: 'Internal Server Error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List All","auth":"none","description":"Returns all available research datasets merged in one response for research:all-scoped keys."} */
+router.get(
+  '/all',
+  validateDateParams,
+  asyncHandler(async (req: Request, res: Response) => {
+    const scopes = req.apiKeyScopes ?? [];
+    const tenantId = req.apiKeyTenantId;
+
+    const hasAnyResearchScope = scopes.some((s) => s.startsWith('research:'));
+    if (!hasAnyResearchScope) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'INSUFFICIENT_SCOPE',
+        message: 'No research scopes available.',
+      });
+    }
+
+    if (!tenantId) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'API key has no associated tenant.' });
+    }
+
+    logResearchAccess(
+      req,
+      'research_all_datasets',
+      [
+        'eligibilityData',
+        'outcomesData',
+        'demographicsData',
+        'permData',
+        'perMetricsData',
+      ],
+      { aggregatedEndpoint: true },
+    );
+
+    const hasFullAccess = scopes.includes('research:all');
+    const { page, pageSize } = parsePagination(req);
+    const dateParams = {
+      tenantId,
+      page,
+      pageSize,
+      startDate: req.query.startDate as string | undefined,
+      endDate: req.query.endDate as string | undefined,
+    };
+
+    const data: Record<string, unknown> = {};
+    const includedScopes: string[] = [];
+    const totals: Record<string, number> = {};
+
+    const tasks: Promise<void>[] = [];
+
+    if (hasFullAccess || scopes.includes('research:eligibility')) {
+      tasks.push(
+        researchDataService.getEligibilityRecords(dateParams).then((r) => {
+          data.eligibility = { records: r.records };
+          totals.eligibility = r.total;
+          includedScopes.push('eligibility');
+        }),
+      );
+    }
+
+    if (hasFullAccess || scopes.includes('research:outcomes')) {
+      tasks.push(
+        researchDataService.getOutcomeRecords(dateParams).then((r) => {
+          data.outcomes = { records: r.records };
+          totals.outcomes = r.total;
+          includedScopes.push('outcomes');
+        }),
+      );
+    }
+
+    if (hasFullAccess || scopes.includes('research:demographics')) {
+      tasks.push(
+        researchDataService.getDemographicsRecords(dateParams).then((r) => {
+          data.demographics = { records: r.records };
+          totals.demographics = r.total;
+          includedScopes.push('demographics');
+        }),
+      );
+    }
+
+    if (hasFullAccess || scopes.includes('research:perm')) {
+      tasks.push(
+        Promise.all([
+          researchDataService.getPermRecords(dateParams),
+          researchDataService.getPerMetrics(
+            tenantId,
+            dateParams.startDate,
+            dateParams.endDate,
+          ),
+        ]).then(([permResult, metrics]) => {
+          data.perm = {
+            records: permResult.records,
+            permSampleStats: metrics.errorRateSummary,
+            errorRateSummary: {
+              currentRate: metrics.errorRateSummary.currentRate,
+              targetRate: 0.06,
+            },
+          };
+          data.perMetrics = {
+            incomeVerification: metrics.incomeVerification,
+            consistencyChecks: metrics.consistencyChecks,
+            eligibilityWorkerNudges: metrics.eligibilityWorkerNudges,
+          };
+          totals.perm = permResult.total;
+          includedScopes.push('perm');
+        }),
+      );
+    }
+
+    await Promise.all(tasks);
+
+    const allDatasets = ['eligibility', 'outcomes', 'demographics', 'perm'];
+    const excluded = allDatasets.filter((d) => !includedScopes.includes(d));
+    const note =
+      excluded.length > 0
+        ? `Some datasets excluded due to scope restrictions: ${excluded.join(', ')}`
+        : undefined;
+
+    res.json({
+      success: true,
+      data,
+      totals,
+      page,
+      pageSize,
+      requestId: req.requestId,
+      metadata: {
+        ...buildMetadata(),
+        includedScopes,
+        ...(note ? { note } : {}),
+      },
+    });
+  }),
+);
+
+export default router;

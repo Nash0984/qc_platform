@@ -1,0 +1,308 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import {
+  requireAuth,
+  requireMinimumRole,
+  requireAAL,
+} from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { taxReturnService } from '../../programs/vita/taxReturn.service';
+
+const routeLogger = createLogger('adminEfile');
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { asRecord } from '../utils/typeUtils';
+
+const AdminEfilePostSchema = z.object({
+  priority: z.string().optional(),
+});
+
+const MefQueueEntrySchema = z
+  .object({
+    id: z.union([z.string(), z.number()]).transform(String),
+    retryCount: z.number().default(0),
+    maxRetries: z.number().default(3),
+    status: z.string().optional(),
+  })
+  .passthrough();
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('program_admin'));
+
+/** @apiDoc {"title":"List Metrics","auth":"user","description":"Returns a list of metrics records in the Admin domain. No authentication required."} */
+router.get(
+  '/metrics',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const statusCounts = (await taxReturnService.getEfileMetrics()).map(
+        (r) => ({
+          status: r.status,
+          count: r.count,
+          federal: r.count,
+          state: 0,
+        }),
+      );
+      const totalSubmissions = statusCounts.reduce(
+        (sum, s) => sum + s.count,
+        0,
+      );
+      const rejected =
+        statusCounts.find((s) => s.status === 'rejected')?.count || 0;
+      const errorRate =
+        totalSubmissions > 0
+          ? Math.round((rejected / totalSubmissions) * 10000) / 100
+          : 0;
+      const pendingRetries =
+        statusCounts.find((s) => s.status === 'pending')?.count || 0;
+
+      res.json({
+        statusCounts,
+        totalSubmissions,
+        errorRate,
+        pendingRetries,
+        recentActivity: [],
+      });
+    } catch (error) {
+      routeLogger.error('E-file metrics error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve e-file metrics' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Submissions","auth":"user","description":"Returns a list of submissions records in the Admin domain. No authentication required."} */
+router.get(
+  '/submissions',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const { taxYear, status, limit: limitParam } = req.query;
+      const queryLimit = Math.min(Number(limitParam) || 50, 100);
+
+      let results = await taxReturnService.getEfileSubmissions(queryLimit);
+
+      if (taxYear) {
+        results = results.filter(
+          (r: Record<string, unknown>) => r.taxYear === Number(taxYear),
+        );
+      }
+      if (status) {
+        results = results.filter(
+          (r: Record<string, unknown>) => r.efileStatus === String(status),
+        );
+      }
+
+      const submissions = results.map((r: Record<string, unknown>) => ({
+        id: r.id,
+        taxYear: r.taxYear,
+        filingStatus: r.filingStatus,
+        federalStatus: r.efileStatus,
+        stateStatus: null as string | null,
+        transmissionId: r.efileTransmissionId,
+        stateTransmissionId: null as string | null,
+        submittedAt: r.efileSubmittedAt,
+        acceptedAt: r.efileAcceptedAt,
+        rejectedAt: r.efileRejectedAt,
+      }));
+
+      res.json({
+        submissions,
+        total: submissions.length,
+      });
+    } catch (error) {
+      routeLogger.error('E-file submissions error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve e-file submissions',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Submission","auth":"user","description":"Returns a single submission record by the provided identifier. No authentication required."} */
+router.get(
+  '/submission/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const r = await taxReturnService.getFederalTaxReturnById(id);
+
+      if (!r) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Submission not found' });
+      }
+
+      const queueEntry = await taxReturnService.getMefQueueEntry(id);
+
+      res.json({
+        id: r.id,
+        taxYear: r.taxYear,
+        filingStatus: r.filingStatus,
+        federalStatus: r.efileStatus,
+        transmissionId: r.efileTransmissionId,
+        submittedAt: r.efileSubmittedAt,
+        acceptedAt: r.efileAcceptedAt,
+        rejectedAt: r.efileRejectedAt,
+        queueEntry: queueEntry || null,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to fetch submission detail', {
+        id: req.params.id,
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve submission details',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Retry","auth":"user","description":"Retries a previously failed retry operation. Requires authentication."} */
+router.post(
+  '/retry/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+
+      const entry = await taxReturnService.getMefQueueEntry(id);
+
+      if (!entry) {
+        return res.status(404).json({
+          success: false,
+          error: 'No submission found for this return',
+        });
+      }
+
+      const entryRow = MefQueueEntrySchema.parse(entry);
+      if (entryRow.retryCount >= entryRow.maxRetries) {
+        return res.status(400).json({
+          success: false,
+          error: 'Maximum retries exceeded',
+          retryCount: entryRow.retryCount,
+          maxRetries: entryRow.maxRetries,
+        });
+      }
+
+      await taxReturnService.retryMefSubmission(entryRow.id);
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'EFILE_RETRY_SUBMITTED',
+          resource: 'tax_return_efile',
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[adminEfile] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json({
+        success: true,
+        returnId: id,
+        retryCount: (entryRow.retry_count as number) + 1,
+        status: 'queued',
+        message: 'Submission queued for retry',
+      });
+    } catch (error) {
+      routeLogger.error('Failed to retry submission', {
+        id: req.params.id,
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to retry submission' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Submit","auth":"user","description":"Submits the submit for processing. Requires authentication.","requestShape":{"priority":"required"}} */
+router.post(
+  '/submit/:id',
+  requireAAL(3),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = String(req.params.id);
+      const _parsed0 = AdminEfilePostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { priority } = req.body;
+
+      const r = await taxReturnService.getFederalTaxReturnById(id);
+      if (!r) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Tax return not found' });
+      }
+
+      await taxReturnService.adminEnqueueForEfile(id, priority || 3);
+
+      res.json({
+        success: true,
+        returnId: id,
+        status: 'queued',
+        priority: priority || 3,
+        message: 'Admin-initiated e-file submission queued',
+      });
+    } catch (error) {
+      routeLogger.error('Admin submit failed', {
+        id: req.params.id,
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to submit for e-filing' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Amended","auth":"user","description":"Returns a list of amended records in the Admin domain. No authentication required."} */
+router.get(
+  '/amended',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = asRecord(req)['tenantId'] as string | undefined;
+      const MAX_PAGE_SIZE = 200;
+      const DEFAULT_PAGE_SIZE = 50;
+      const limit = Math.min(
+        Math.max(1, Number(req.query.limit) || DEFAULT_PAGE_SIZE),
+        MAX_PAGE_SIZE,
+      );
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+
+      const rows = await taxReturnService.getAllAmendedReturns(
+        tenantId,
+        limit + 1,
+        offset,
+      );
+      const hasMore = rows.length > limit;
+      const data = rows.slice(0, limit);
+
+      res.json({
+        data,
+        limit,
+        offset,
+        nextOffset: hasMore ? offset + limit : null,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to fetch amended returns', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ error: 'Failed to retrieve amended returns' });
+    }
+  }),
+);
+
+export default router;

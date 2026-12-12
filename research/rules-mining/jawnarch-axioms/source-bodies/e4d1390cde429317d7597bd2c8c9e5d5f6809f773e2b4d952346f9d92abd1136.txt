@@ -1,0 +1,273 @@
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  index,
+  uniqueIndex,
+  serial,
+} from 'drizzle-orm/pg-core';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+
+// ============================================================
+// HIPAA COMPLIANCE TABLES
+// ============================================================
+
+export const hipaaPhiAccessLogs = pgTable('hipaa_phi_access_logs', {
+  id: serial('id').primaryKey(),
+  tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+  jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+    () => jurisdictions.code,
+  ),
+  userId: varchar('user_id', { length: 36 }).notNull(),
+  patientId: varchar('patient_id', { length: 36 }),
+  caseId: varchar('case_id', { length: 36 }),
+  action: varchar('action', { length: 50 }).notNull(),
+  resourceType: varchar('resource_type', { length: 50 }).notNull(),
+  resourceId: varchar('resource_id', { length: 36 }),
+  phiTypes: jsonb('phi_types'),
+  accessPurpose: text('access_purpose'),
+  accessLocation: varchar('access_location', { length: 100 }),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  userAgent: text('user_agent'),
+  authorized: boolean('authorized').default(false),
+  flaggedForReview: boolean('flagged_for_review').default(false),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at')
+    .defaultNow()
+    .$onUpdateFn(() => new Date()),
+  accessedAt: timestamp('accessed_at').defaultNow(),
+  flagReason: text('flag_reason'),
+  auditReviewed: boolean('audit_reviewed').default(false),
+  reviewedBy: varchar('reviewed_by', { length: 36 }),
+  reviewedAt: timestamp('reviewed_at'),
+});
+
+export const hipaaBusinessAssociateAgreements = pgTable(
+  'hipaa_business_associate_agreements',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    associateName: varchar('associate_name', { length: 255 }).notNull(),
+    associateType: varchar('associate_type', { length: 100 }),
+    contactName: varchar('contact_name', { length: 255 }),
+    contactEmail: varchar('contact_email', { length: 255 }),
+    agreementDate: timestamp('agreement_date'),
+    expirationDate: timestamp('expiration_date'),
+    renewalDate: timestamp('renewal_date'),
+    status: varchar('status', { length: 30 }).notNull().default('active'),
+    servicesCovered: text('services_covered'),
+    phiTypesShared: jsonb('phi_types_shared'),
+    safeguardsRequired: text('safeguards_required'),
+    breachNotificationTerms: text('breach_notification_terms'),
+    documentUrl: text('document_url'),
+    createdBy: varchar('created_by', { length: 36 }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    agreementNumber: varchar('agreement_number', { length: 100 }),
+    nextAuditDue: timestamp('next_audit_due'),
+    terminationDate: timestamp('termination_date'),
+    terminationReason: text('termination_reason'),
+    updatedBy: varchar('updated_by', { length: 36 }),
+  },
+  (table) => [
+    uniqueIndex('hipaa_baa_agreement_number_idx').on(table.agreementNumber),
+  ],
+);
+
+export const hipaaRiskAssessments = pgTable(
+  'hipaa_risk_assessments',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    assessmentName: varchar('assessment_name', { length: 255 }).notNull(),
+    assessmentDate: timestamp('assessment_date').notNull(),
+    assessor: varchar('assessor', { length: 255 }),
+    scope: text('scope'),
+    methodology: varchar('methodology', { length: 100 }),
+    threatsIdentified: jsonb('threats_identified'),
+    vulnerabilities: jsonb('vulnerabilities'),
+    riskLevels: jsonb('risk_levels'),
+    controlsCurrent: text('controls_current'),
+    controlsRecommended: text('controls_recommended'),
+    remediationPlan: text('remediation_plan'),
+    status: varchar('status', { length: 30 }).notNull().default('in_progress'),
+    nextReviewDate: timestamp('next_review_date'),
+    approvedBy: varchar('approved_by', { length: 36 }),
+    approvedAt: timestamp('approved_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    assessmentNumber: varchar('assessment_number', { length: 100 }),
+    assessmentType: varchar('assessment_type', { length: 100 }),
+    riskLevel: varchar('risk_level', { length: 50 }),
+    nextReviewDue: timestamp('next_review_due'),
+    approvalDate: timestamp('approval_date'),
+  },
+  (table) => [
+    uniqueIndex('hipaa_ra_assessment_number_idx').on(table.assessmentNumber),
+  ],
+);
+
+export const hipaaSecurityIncidents = pgTable(
+  'hipaa_security_incidents',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    incidentDate: timestamp('incident_date').notNull(),
+    discoveryDate: timestamp('discovery_date').notNull(),
+    reportedBy: varchar('reported_by', { length: 36 }),
+    incidentType: varchar('incident_type', { length: 100 }).notNull(),
+    severity: varchar('severity', { length: 20 }).notNull(),
+    description: text('description').notNull(),
+    phiInvolved: boolean('phi_involved').default(false),
+    individualsAffected: integer('individuals_affected'),
+    systemsAffected: jsonb('systems_affected'),
+    rootCause: text('root_cause'),
+    containmentActions: text('containment_actions'),
+    remediationActions: text('remediation_actions'),
+    notificationRequired: boolean('notification_required').default(false),
+    notificationDate: timestamp('notification_date'),
+    lessonsLearned: text('lessons_learned'),
+    status: varchar('status', { length: 30 }).notNull().default('open'),
+    breachThresholdMet: boolean('breach_threshold_met').default(false),
+    closedAt: timestamp('closed_at'),
+    closedBy: varchar('closed_by', { length: 36 }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    incidentNumber: varchar('incident_number', { length: 100 }),
+    closedDate: timestamp('closed_date'),
+  },
+  (table) => [
+    uniqueIndex('hipaa_incident_number_idx').on(table.incidentNumber),
+  ],
+);
+
+export const hipaaAuditLogs = pgTable('hipaa_audit_logs', {
+  id: serial('id').primaryKey(),
+  tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+  jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+    () => jurisdictions.code,
+  ),
+  userId: varchar('user_id', { length: 36 }),
+  action: varchar('action', { length: 100 }).notNull(),
+  resourceType: varchar('resource_type', { length: 100 }),
+  resourceId: varchar('resource_id', { length: 36 }),
+  details: jsonb('details'),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  userAgent: text('user_agent'),
+  success: boolean('success').default(true),
+  errorMessage: text('error_message'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at')
+    .defaultNow()
+    .$onUpdateFn(() => new Date()),
+  actionCategory: varchar('action_category', { length: 100 }),
+  phiAccessed: boolean('phi_accessed').default(false),
+  securityRelevant: boolean('security_relevant').default(false),
+  timestamp: timestamp('timestamp').defaultNow(),
+});
+
+export const ftiAccessLogs = pgTable(
+  'fti_access_logs',
+  {
+    id: serial('id').primaryKey(),
+    userId: varchar('user_id', { length: 255 }).notNull(),
+    tenantId: varchar('tenant_id', { length: 255 }).references(
+      () => tenants.id,
+    ),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    accessType: varchar('access_type', { length: 50 }).notNull(),
+    resourceType: varchar('resource_type', { length: 100 }).notNull(),
+    resourceId: varchar('resource_id', { length: 255 }),
+    action: varchar('action', { length: 50 }).notNull(),
+    ftiDataType: varchar('fti_data_type', { length: 100 }),
+    justification: text('justification'),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    sessionId: varchar('session_id', { length: 255 }),
+    accessGranted: boolean('access_granted').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+    retentionExpiresAt: timestamp('retention_expires_at').default(
+      sql`NOW() + INTERVAL '7 years'`,
+    ),
+  },
+  (table) => [
+    index('idx_fti_access_user').on(table.userId),
+    index('idx_fti_access_type').on(table.accessType),
+    index('idx_fti_retention').on(table.retentionExpiresAt),
+    index('idx_fti_created').on(table.createdAt),
+  ],
+);
+
+// ============================================================
+// FTI ACCESS LOG ARCHIVE — cold storage for aged FTI rows
+// @control(IRS-1075/9.3.4): 7-year FTI audit retention with archival boundary
+// @control(NIST-800-53/AU-11): Audit record retention management
+// ============================================================
+export const ftiAccessLogsArchive = pgTable(
+  'fti_access_logs_archive',
+  {
+    id: serial('id').primaryKey(),
+    userId: varchar('user_id', { length: 255 }).notNull(),
+    tenantId: varchar('tenant_id', { length: 255 }),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }),
+    accessType: varchar('access_type', { length: 50 }).notNull(),
+    resourceType: varchar('resource_type', { length: 100 }).notNull(),
+    resourceId: varchar('resource_id', { length: 255 }),
+    action: varchar('action', { length: 50 }).notNull(),
+    ftiDataType: varchar('fti_data_type', { length: 100 }),
+    justification: text('justification'),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    sessionId: varchar('session_id', { length: 255 }),
+    accessGranted: boolean('access_granted').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    archivedAt: timestamp('archived_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fti_archive_created').on(table.createdAt),
+    index('idx_fti_archive_archived').on(table.archivedAt),
+    index('idx_fti_archive_user').on(table.userId),
+  ],
+);
+
+export type FtiAccessLogsArchive = typeof ftiAccessLogsArchive.$inferSelect;
+export type InsertFtiAccessLogsArchive =
+  typeof ftiAccessLogsArchive.$inferInsert;
+export type HipaaPhiAccessLog = typeof hipaaPhiAccessLogs.$inferSelect;
+export type InsertHipaaPhiAccessLog = typeof hipaaPhiAccessLogs.$inferInsert;
+export type HipaaBusinessAssociateAgreement =
+  typeof hipaaBusinessAssociateAgreements.$inferSelect;
+export type InsertHipaaBusinessAssociateAgreement =
+  typeof hipaaBusinessAssociateAgreements.$inferInsert;
+export type HipaaRiskAssessment = typeof hipaaRiskAssessments.$inferSelect;
+export type InsertHipaaRiskAssessment =
+  typeof hipaaRiskAssessments.$inferInsert;
+export type HipaaSecurityIncident = typeof hipaaSecurityIncidents.$inferSelect;
+export type InsertHipaaSecurityIncident =
+  typeof hipaaSecurityIncidents.$inferInsert;
+export type HipaaAuditLog = typeof hipaaAuditLogs.$inferSelect;
+export type InsertHipaaAuditLog = typeof hipaaAuditLogs.$inferInsert;

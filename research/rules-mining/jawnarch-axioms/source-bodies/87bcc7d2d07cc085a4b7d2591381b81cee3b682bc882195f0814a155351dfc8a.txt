@@ -1,0 +1,20 @@
+import { getAuth } from '@clerk/express';
+import { Router } from 'express';
+
+export const clerkIdentityRouter = Router();
+
+clerkIdentityRouter.get('/session', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const identity = getAuth(req);
+  if (!identity.userId || !identity.sessionId) {
+    return res.status(401).json({ error: 'Sign-in required' });
+  }
+
+  // This proves identity only. Product permissions are never inferred from a
+  // provider account, email address, old session, or existing local user row.
+  return res.json({
+    authenticated: true,
+    provider: 'clerk',
+    subject: identity.userId,
+  });
+});

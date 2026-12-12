@@ -1,0 +1,625 @@
+{
+  "schemaVersion": 1,
+  "workbooks": [
+    {
+      "name": "jawn-policy-rule-inventory.xlsx",
+      "sha256": "4a234c50273c39f32eb76cf645fd6bab2bf9ef99736e9fca631e70049c6ed002",
+      "rawLocator": "generated-artifacts/source-census/jawnarch-prior-inventory/jawn-policy-rule-inventory.xlsx",
+      "completeGridLocator": "generated-artifacts/source-census/workbook-grids/jawn-policy-rule-inventory.xlsx.jsonl",
+      "gridSha256": "60b5851fab149b23446f1501371a789fde650943f34d619c321526a68038d3c7",
+      "sheets": [
+        {
+          "name": "Read me",
+          "state": "visible",
+          "sheetId": "1",
+          "dataRows": 33,
+          "cells": 102,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:C34\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Verified findings",
+          "state": "visible",
+          "sheetId": "2",
+          "dataRows": 11,
+          "cells": 72,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:F12\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Source families",
+          "state": "visible",
+          "sheetId": "3",
+          "dataRows": 36,
+          "cells": 185,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:E37\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Decision evidence",
+          "state": "visible",
+          "sheetId": "4",
+          "dataRows": 35,
+          "cells": 252,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:G36\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Workspace file paths",
+          "state": "visible",
+          "sheetId": "5",
+          "dataRows": 6348,
+          "cells": 62870,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:J6349\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Authored function locations",
+          "state": "visible",
+          "sheetId": "6",
+          "dataRows": 40798,
+          "cells": 326392,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:H40799\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Rule-shaped objects",
+          "state": "visible",
+          "sheetId": "7",
+          "dataRows": 2718,
+          "cells": 21752,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:H2719\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "SQL and ORM declarations",
+          "state": "visible",
+          "sheetId": "8",
+          "dataRows": 2232,
+          "cells": 15631,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:G2233\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Structured rule payloads",
+          "state": "visible",
+          "sheetId": "9",
+          "dataRows": 391,
+          "cells": 2744,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:G392\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Duplicate candidates",
+          "state": "visible",
+          "sheetId": "10",
+          "dataRows": 750,
+          "cells": 4506,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:F751\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Compressed corpus coverage",
+          "state": "visible",
+          "sheetId": "11",
+          "dataRows": 5,
+          "cells": 36,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:F6\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Archived matched paths",
+          "state": "visible",
+          "sheetId": "12",
+          "dataRows": 5084,
+          "cells": 25425,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:E5085\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Workbook source sheets",
+          "state": "visible",
+          "sheetId": "13",
+          "dataRows": 364,
+          "cells": 2190,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:F365\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Saved rule value snapshots",
+          "state": "visible",
+          "sheetId": "14",
+          "dataRows": 1425,
+          "cells": 9982,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:G1426\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "PDF text coverage",
+          "state": "visible",
+          "sheetId": "15",
+          "dataRows": 10,
+          "cells": 88,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:H11\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Excluded roots",
+          "state": "visible",
+          "sheetId": "16",
+          "dataRows": 33,
+          "cells": 102,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:C34\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Processing issues",
+          "state": "visible",
+          "sheetId": "17",
+          "dataRows": 1,
+          "cells": 8,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:D2\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "path": "docProps/app.xml",
+          "bytes": 205,
+          "sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5"
+        },
+        {
+          "path": "docProps/core.xml",
+          "bytes": 459,
+          "sha256": "57b4214cd901000d61389e1eaa853e86467c63a6df40ec7480d0b2488024e08c"
+        },
+        {
+          "path": "xl/theme/theme1.xml",
+          "bytes": 10140,
+          "sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9"
+        },
+        {
+          "path": "xl/worksheets/sheet1.xml",
+          "bytes": 8869,
+          "sha256": "581dfc99a146802342949a8a6dc67fbeb972f0b01f5b73ae05bfb02ae7cf6355"
+        },
+        {
+          "path": "xl/worksheets/sheet2.xml",
+          "bytes": 9876,
+          "sha256": "80d549d6b3b86bb9eb1ade0181bee20791d4b63c0be5bd50c628ef53d4701074"
+        },
+        {
+          "path": "xl/worksheets/sheet3.xml",
+          "bytes": 16794,
+          "sha256": "cb3afd8de57f7d6d9fa8ef3f1983cc1950c2662947acb8d37b9c406d723c7fb6"
+        },
+        {
+          "path": "xl/worksheets/sheet4.xml",
+          "bytes": 29540,
+          "sha256": "79483ee5aafe290661d1d23bcaa2764f9b8c9a5bde745e63f8a2cfafbae6bad1"
+        },
+        {
+          "path": "xl/worksheets/sheet5.xml",
+          "bytes": 4130813,
+          "sha256": "5dbe9e392c801741ee8dd8797ed2d0fa8bcb14e4f2db6eacc904f5a5517802b9"
+        },
+        {
+          "path": "xl/worksheets/sheet6.xml",
+          "bytes": 19798958,
+          "sha256": "3afdd269f7b35139497f7d9307acea9fdc6b41952dab41e5391929581ac407b8"
+        },
+        {
+          "path": "xl/worksheets/sheet7.xml",
+          "bytes": 1798241,
+          "sha256": "03bf953d7a8848efaf9bc0bc52a02cce2aeb2da9e60c17cca5185dff4e1c396c"
+        },
+        {
+          "path": "xl/worksheets/sheet8.xml",
+          "bytes": 1335821,
+          "sha256": "9993ceae1f65a58eb1b0d0b4303c1ef93563db307e8a2813e53a71e967bc1105"
+        },
+        {
+          "path": "xl/worksheets/sheet9.xml",
+          "bytes": 603583,
+          "sha256": "cddf7bfca39e258bc498c913a3a1e50c28bd18b48b745b3a20b62aa02238c4e7"
+        },
+        {
+          "path": "xl/worksheets/sheet10.xml",
+          "bytes": 366836,
+          "sha256": "f10a1f4304ad87adb86dd5abad87804ee5655f3a689f34d6c5e2466ba512d611"
+        },
+        {
+          "path": "xl/worksheets/sheet11.xml",
+          "bytes": 3151,
+          "sha256": "e6dab97d419f6c5420382e0a1b1ff3a37e02b14fed03c1ab4e5a646211f7d0e1"
+        },
+        {
+          "path": "xl/worksheets/sheet12.xml",
+          "bytes": 2195787,
+          "sha256": "8d4843ca59e92411fc9feabffe97d42a41a76f1577c82d50b422aea515f7da08"
+        },
+        {
+          "path": "xl/worksheets/sheet13.xml",
+          "bytes": 203511,
+          "sha256": "1bb1d5ec384850c42293d039a307e1b2ac5ffddb40df96636e799fc55f48a856"
+        },
+        {
+          "path": "xl/worksheets/sheet14.xml",
+          "bytes": 1128549,
+          "sha256": "30a0e91ac19f337561c7e37f36e4111d1999fb763e8774a850c1a2a258724a08"
+        },
+        {
+          "path": "xl/worksheets/sheet15.xml",
+          "bytes": 5737,
+          "sha256": "7d93fd9c1e8463db26858ccb826d7db5bf3bb7e19755ea8c737eb7401df89616"
+        },
+        {
+          "path": "xl/worksheets/sheet16.xml",
+          "bytes": 11409,
+          "sha256": "8edae50b2ecd05da0154b378bc6117a5da6ae6225171e24557aa53c207be0379"
+        },
+        {
+          "path": "xl/worksheets/sheet17.xml",
+          "bytes": 1184,
+          "sha256": "094cdc018fe1f2b02e4228ceb54cffac3652741c59bac2dbd4f6d975695d4505"
+        },
+        {
+          "path": "xl/styles.xml",
+          "bytes": 2862,
+          "sha256": "cba2f746e3826d8fc7a99182bb75b5132c8ca6757fe30960a8cc60b002d0649d"
+        },
+        {
+          "path": "_rels/.rels",
+          "bytes": 534,
+          "sha256": "ec869ae44fc833c25e58afa6ae766147aa72a99147522f6070e511475222827d"
+        },
+        {
+          "path": "xl/workbook.xml",
+          "bytes": 3826,
+          "sha256": "42e7a7705e3322131bfd7b906e15dbdf7d4f76950c0e188133e300d02485304c"
+        },
+        {
+          "path": "xl/_rels/workbook.xml.rels",
+          "bytes": 2861,
+          "sha256": "dc915eb677d6e9180b4a12ca6546f270f5900564e64e90b13d8c37c2ec66d47b"
+        },
+        {
+          "path": "[Content_Types].xml",
+          "bytes": 3183,
+          "sha256": "4a968b61b9bdddbc3499bf924945bee62cf9c5f90f2dc6ccc3b674c39754b536"
+        }
+      ],
+      "workbookMetadataXml": "<ns0:workbook xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:ns1=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><ns0:workbookPr /><ns0:workbookProtection /><ns0:bookViews><ns0:workbookView visibility=\"visible\" minimized=\"0\" showHorizontalScroll=\"1\" showVerticalScroll=\"1\" showSheetTabs=\"1\" tabRatio=\"600\" firstSheet=\"0\" activeTab=\"0\" autoFilterDateGrouping=\"1\" /></ns0:bookViews><ns0:sheets><ns0:sheet name=\"Read me\" sheetId=\"1\" state=\"visible\" ns1:id=\"rId1\" /><ns0:sheet name=\"Verified findings\" sheetId=\"2\" state=\"visible\" ns1:id=\"rId2\" /><ns0:sheet name=\"Source families\" sheetId=\"3\" state=\"visible\" ns1:id=\"rId3\" /><ns0:sheet name=\"Decision evidence\" sheetId=\"4\" state=\"visible\" ns1:id=\"rId4\" /><ns0:sheet name=\"Workspace file paths\" sheetId=\"5\" state=\"visible\" ns1:id=\"rId5\" /><ns0:sheet name=\"Authored function locations\" sheetId=\"6\" state=\"visible\" ns1:id=\"rId6\" /><ns0:sheet name=\"Rule-shaped objects\" sheetId=\"7\" state=\"visible\" ns1:id=\"rId7\" /><ns0:sheet name=\"SQL and ORM declarations\" sheetId=\"8\" state=\"visible\" ns1:id=\"rId8\" /><ns0:sheet name=\"Structured rule payloads\" sheetId=\"9\" state=\"visible\" ns1:id=\"rId9\" /><ns0:sheet name=\"Duplicate candidates\" sheetId=\"10\" state=\"visible\" ns1:id=\"rId10\" /><ns0:sheet name=\"Compressed corpus coverage\" sheetId=\"11\" state=\"visible\" ns1:id=\"rId11\" /><ns0:sheet name=\"Archived matched paths\" sheetId=\"12\" state=\"visible\" ns1:id=\"rId12\" /><ns0:sheet name=\"Workbook source sheets\" sheetId=\"13\" state=\"visible\" ns1:id=\"rId13\" /><ns0:sheet name=\"Saved rule value snapshots\" sheetId=\"14\" state=\"visible\" ns1:id=\"rId14\" /><ns0:sheet name=\"PDF text coverage\" sheetId=\"15\" state=\"visible\" ns1:id=\"rId15\" /><ns0:sheet name=\"Excluded roots\" sheetId=\"16\" state=\"visible\" ns1:id=\"rId16\" /><ns0:sheet name=\"Processing issues\" sheetId=\"17\" state=\"visible\" ns1:id=\"rId17\" /></ns0:sheets><ns0:definedNames><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Read me'!$A$1:$C$34</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"1\" hidden=\"1\">'Verified findings'!$A$1:$F$12</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"2\" hidden=\"1\">'Source families'!$A$1:$E$37</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"3\" hidden=\"1\">'Decision evidence'!$A$1:$G$36</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"4\" hidden=\"1\">'Workspace file paths'!$A$1:$J$6349</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"5\" hidden=\"1\">'Authored function locations'!$A$1:$H$40799</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"6\" hidden=\"1\">'Rule-shaped objects'!$A$1:$H$2719</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"7\" hidden=\"1\">'SQL and ORM declarations'!$A$1:$G$2233</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"8\" hidden=\"1\">'Structured rule payloads'!$A$1:$G$392</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"9\" hidden=\"1\">'Duplicate candidates'!$A$1:$F$751</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"10\" hidden=\"1\">'Compressed corpus coverage'!$A$1:$F$6</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"11\" hidden=\"1\">'Archived matched paths'!$A$1:$E$5085</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"12\" hidden=\"1\">'Workbook source sheets'!$A$1:$F$365</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"13\" hidden=\"1\">'Saved rule value snapshots'!$A$1:$G$1426</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"14\" hidden=\"1\">'PDF text coverage'!$A$1:$H$11</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"15\" hidden=\"1\">'Excluded roots'!$A$1:$C$34</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"16\" hidden=\"1\">'Processing issues'!$A$1:$D$2</ns0:definedName></ns0:definedNames><ns0:calcPr calcId=\"124519\" fullCalcOnLoad=\"1\" /></ns0:workbook>",
+      "inspection": "extracted_not_semantically_reviewed"
+    },
+    {
+      "name": "outside-library-candidate-corpus.xlsx",
+      "sha256": "764c080253fb12e857300e5c59d8c1315ea65d1716fe184722fbf1d5142ee909",
+      "rawLocator": "generated-artifacts/source-census/jawnarch-prior-inventory/outside-library-candidate-corpus.xlsx",
+      "completeGridLocator": "generated-artifacts/source-census/workbook-grids/outside-library-candidate-corpus.xlsx.jsonl",
+      "gridSha256": "ac6d385356001714cb837be8d140db9da36f2d145bb9f46de6bdf5ce0b83018a",
+      "sheets": [
+        {
+          "name": "Read me",
+          "state": "visible",
+          "sheetId": "1",
+          "dataRows": 5,
+          "cells": 18,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:C6\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Exact file paths",
+          "state": "visible",
+          "sheetId": "2",
+          "dataRows": 17256,
+          "cells": 120799,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:G17257\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Python function locations",
+          "state": "visible",
+          "sheetId": "3",
+          "dataRows": 5878,
+          "cells": 35274,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:F5879\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Complete parameter YAML",
+          "state": "visible",
+          "sheetId": "4",
+          "dataRows": 5985,
+          "cells": 35916,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:F5986\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "path": "docProps/app.xml",
+          "bytes": 205,
+          "sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5"
+        },
+        {
+          "path": "docProps/core.xml",
+          "bytes": 459,
+          "sha256": "2ef1b6a65a3e4b47a6b4101f51654f530b50ddddbd169d694c82b1d222fe6d82"
+        },
+        {
+          "path": "xl/theme/theme1.xml",
+          "bytes": 10140,
+          "sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9"
+        },
+        {
+          "path": "xl/worksheets/sheet1.xml",
+          "bytes": 2038,
+          "sha256": "1054f781cc32fa63aa277b9ab3709677ea1680aa1659d789ec7f7baa7fc3f6c2"
+        },
+        {
+          "path": "xl/worksheets/sheet2.xml",
+          "bytes": 10085515,
+          "sha256": "dcc258849449e878189fe8e8fea849342151d3db4efc472e458783de2bbf3e5c"
+        },
+        {
+          "path": "xl/worksheets/sheet3.xml",
+          "bytes": 2545277,
+          "sha256": "45c7542336ca9766bc48856efdcd8118726a5eeb782121f754afd740ad7d8cab"
+        },
+        {
+          "path": "xl/worksheets/sheet4.xml",
+          "bytes": 11869711,
+          "sha256": "8dea83acbf538bba519468cff2ebe77a2d340f472776cbe2d8198adca46fd96e"
+        },
+        {
+          "path": "xl/styles.xml",
+          "bytes": 2862,
+          "sha256": "cba2f746e3826d8fc7a99182bb75b5132c8ca6757fe30960a8cc60b002d0649d"
+        },
+        {
+          "path": "_rels/.rels",
+          "bytes": 534,
+          "sha256": "ec869ae44fc833c25e58afa6ae766147aa72a99147522f6070e511475222827d"
+        },
+        {
+          "path": "xl/workbook.xml",
+          "bytes": 1267,
+          "sha256": "594ed241f29dd6d7c0afc96e75de2ce5847f0fb9ec3cdfab02738ddf9b913794"
+        },
+        {
+          "path": "xl/_rels/workbook.xml.rels",
+          "bytes": 945,
+          "sha256": "b3ea04c9752005fa1567bc19dfa9e8774191604cf38daeb9fc1eb945d68f15a0"
+        },
+        {
+          "path": "[Content_Types].xml",
+          "bytes": 1394,
+          "sha256": "91abb32dfd9bbc23ea48fec6d395f82f55c05c11c1a4d46dc8b404ad57496669"
+        }
+      ],
+      "workbookMetadataXml": "<ns0:workbook xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:ns1=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><ns0:workbookPr /><ns0:workbookProtection /><ns0:bookViews><ns0:workbookView visibility=\"visible\" minimized=\"0\" showHorizontalScroll=\"1\" showVerticalScroll=\"1\" showSheetTabs=\"1\" tabRatio=\"600\" firstSheet=\"0\" activeTab=\"0\" autoFilterDateGrouping=\"1\" /></ns0:bookViews><ns0:sheets><ns0:sheet name=\"Read me\" sheetId=\"1\" state=\"visible\" ns1:id=\"rId1\" /><ns0:sheet name=\"Exact file paths\" sheetId=\"2\" state=\"visible\" ns1:id=\"rId2\" /><ns0:sheet name=\"Python function locations\" sheetId=\"3\" state=\"visible\" ns1:id=\"rId3\" /><ns0:sheet name=\"Complete parameter YAML\" sheetId=\"4\" state=\"visible\" ns1:id=\"rId4\" /></ns0:sheets><ns0:definedNames><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Read me'!$A$1:$C$6</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"1\" hidden=\"1\">'Exact file paths'!$A$1:$G$17257</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"2\" hidden=\"1\">'Python function locations'!$A$1:$F$5879</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"3\" hidden=\"1\">'Complete parameter YAML'!$A$1:$F$5986</ns0:definedName></ns0:definedNames><ns0:calcPr calcId=\"124519\" fullCalcOnLoad=\"1\" /></ns0:workbook>",
+      "inspection": "extracted_not_semantically_reviewed"
+    },
+    {
+      "name": "outside-library-policy-tests.xlsx",
+      "sha256": "534c0cb4e75db8ed475d895bad3b8cfc50808ba5e6b865468eb35943ad35f12a",
+      "rawLocator": "generated-artifacts/source-census/jawnarch-prior-inventory/outside-library-policy-tests.xlsx",
+      "completeGridLocator": "generated-artifacts/source-census/workbook-grids/outside-library-policy-tests.xlsx.jsonl",
+      "gridSha256": "27f7f58e8a43d4bb8f06180d32d99fa4638ab35e8f675646a128d944f7ecd059",
+      "sheets": [
+        {
+          "name": "Read me",
+          "state": "visible",
+          "sheetId": "1",
+          "dataRows": 4,
+          "cells": 15,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:C5\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        },
+        {
+          "name": "Complete test and other YAML",
+          "state": "visible",
+          "sheetId": "2",
+          "dataRows": 4668,
+          "cells": 28014,
+          "formulaCells": 0,
+          "nonGridXml": [
+            "<ns0:sheetPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:outlinePr summaryBelow=\"1\" summaryRight=\"1\" /><ns0:pageSetUpPr /></ns0:sheetPr>",
+            "<ns0:sheetViews xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><ns0:sheetView workbookViewId=\"0\"><ns0:pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><ns0:selection pane=\"bottomLeft\" activeCell=\"A1\" sqref=\"A1\" /></ns0:sheetView></ns0:sheetViews>",
+            "<ns0:sheetFormatPr xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" baseColWidth=\"8\" defaultRowHeight=\"15\" />",
+            "<ns0:autoFilter xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ref=\"A1:F4669\" />",
+            "<ns0:pageMargins xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\" />"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "path": "docProps/app.xml",
+          "bytes": 205,
+          "sha256": "209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5"
+        },
+        {
+          "path": "docProps/core.xml",
+          "bytes": 459,
+          "sha256": "8bcc6d72d6dfd359a7d43efeb908cd88596d30b8e0341a5c7ba60ea3fa8f912f"
+        },
+        {
+          "path": "xl/theme/theme1.xml",
+          "bytes": 10140,
+          "sha256": "d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9"
+        },
+        {
+          "path": "xl/worksheets/sheet1.xml",
+          "bytes": 1778,
+          "sha256": "b96df39e27d221852329bf94f06c37ec14f743050406b7f2b59e90457dcbe84a"
+        },
+        {
+          "path": "xl/worksheets/sheet2.xml",
+          "bytes": 19642691,
+          "sha256": "a843f88c3614436ae2f41a50c86a12a601f0f8e431c6ef5eb2df6d2a2c3cc57f"
+        },
+        {
+          "path": "xl/styles.xml",
+          "bytes": 2862,
+          "sha256": "cba2f746e3826d8fc7a99182bb75b5132c8ca6757fe30960a8cc60b002d0649d"
+        },
+        {
+          "path": "_rels/.rels",
+          "bytes": 534,
+          "sha256": "ec869ae44fc833c25e58afa6ae766147aa72a99147522f6070e511475222827d"
+        },
+        {
+          "path": "xl/workbook.xml",
+          "bytes": 882,
+          "sha256": "c43f68870ed2d9ba9930f1513fbfc6f6d8f94d5fc6cc246db59a06658da8ad9c"
+        },
+        {
+          "path": "xl/_rels/workbook.xml.rels",
+          "bytes": 653,
+          "sha256": "15586b8b5fa62b6cbe80c791dc12827c15c2c511f84901daf48e025d77259225"
+        },
+        {
+          "path": "[Content_Types].xml",
+          "bytes": 1120,
+          "sha256": "8b17c67fc07ed1bc8cddabf0c66e4fb2195cfdb89689998adc2dccbaca1fb71b"
+        }
+      ],
+      "workbookMetadataXml": "<ns0:workbook xmlns:ns0=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:ns1=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><ns0:workbookPr /><ns0:workbookProtection /><ns0:bookViews><ns0:workbookView visibility=\"visible\" minimized=\"0\" showHorizontalScroll=\"1\" showVerticalScroll=\"1\" showSheetTabs=\"1\" tabRatio=\"600\" firstSheet=\"0\" activeTab=\"0\" autoFilterDateGrouping=\"1\" /></ns0:bookViews><ns0:sheets><ns0:sheet name=\"Read me\" sheetId=\"1\" state=\"visible\" ns1:id=\"rId1\" /><ns0:sheet name=\"Complete test and other YAML\" sheetId=\"2\" state=\"visible\" ns1:id=\"rId2\" /></ns0:sheets><ns0:definedNames><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Read me'!$A$1:$C$5</ns0:definedName><ns0:definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"1\" hidden=\"1\">'Complete test and other YAML'!$A$1:$F$4669</ns0:definedName></ns0:definedNames><ns0:calcPr calcId=\"124519\" fullCalcOnLoad=\"1\" /></ns0:workbook>",
+      "inspection": "extracted_not_semantically_reviewed"
+    }
+  ],
+  "limitation": "Complete cell extraction and manifest agreement are not semantic inspection, source authority, approval or installation."
+}

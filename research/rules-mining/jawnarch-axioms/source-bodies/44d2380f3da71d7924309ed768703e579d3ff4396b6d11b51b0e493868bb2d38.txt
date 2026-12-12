@@ -1,0 +1,1033 @@
+// @feature(adminOps/workforceIntelligence): Caseload equity and burnout-score analytics for supervisor dashboard with Z3-derived equity alerts
+/**
+ * Workforce Intelligence Service — Task #757
+ *
+ * Computes caseload equity and workforce risk metrics for the supervisor dashboard.
+ *
+ * Burnout score formula (integer arithmetic, ADR-006 compliant):
+ *   score_x1000 =
+ *     (caseload * 400 / RECOMMENDED_MAX)      — 40% weight
+ *     + (avg_case_age_days * 300 / 30)        — 30% weight
+ *     + (override_rate_pct * 300 / 100)       — 30% weight
+ *
+ *   Low: score_x1000 < 400
+ *   Medium: score_x1000 >= 400 && < 700
+ *   High: score_x1000 >= 700
+ *
+ * Equity alert threshold: segment median differs from overall median by >20%.
+ * Race/ethnicity: not yet collected in this schema version (marked explicitly in output).
+ */
+
+import { db } from '../../api/db';
+import { sql, eq, and, isNotNull, inArray, isNull } from 'drizzle-orm';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { users, jawnIeeUserAssignments } from '../../shared/models/auth';
+import { IEE_USER_ASSIGNMENT_ROLES } from '../../shared/auth/ieeProductAssignments';
+import { auditLogs } from '../../compliance/audit/auditLog.schema';
+import {
+  eligibilityWorkerActivity,
+  supervisorEquitySnapshots,
+} from '../../cases/determinations/schema/workforceIntelligence.schema';
+import { notificationService } from '../../communications/notifications/notification.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { updateCaseAssignee } from '../../cases/determinations/caseDelegations.service';
+
+const log = createLogger('workforceIntelligence');
+
+const RECOMMENDED_MAX_CASELOAD = 15;
+const EQUITY_ALERT_THRESHOLD_PCT = 20;
+const WORKER_ASSIGNMENT_ROLES = [
+  'eligibility_worker',
+  'municipal_eligibility_worker',
+] as const satisfies readonly (typeof IEE_USER_ASSIGNMENT_ROLES)[number][];
+const WORKER_DIRECTORY_ROLES = [
+  ...WORKER_ASSIGNMENT_ROLES,
+  'community_navigator',
+  'supervisor',
+] as const satisfies readonly (typeof IEE_USER_ASSIGNMENT_ROLES)[number][];
+
+const ACTIVE_STATUSES = [
+  'draft',
+  'submitted',
+  'under_review',
+  'pending_verification',
+  'pending_hitl_review',
+  'pending_recertification',
+  'pending_interview',
+  'sanctioned',
+  'hearing_requested',
+  'pending_notice',
+  'hearing_scheduled',
+  'hearing_held',
+  'pending_supervisor_review',
+  'change_reported',
+] as const;
+
+export type BurnoutBand = 'low' | 'medium' | 'high';
+
+export interface WorkerMetric {
+  workerId: string;
+  workerName: string;
+  activeCaseload: number;
+  avgDaysToDecision: number;
+  avgCaseAgeDays: number;
+  casesOver30Days: number;
+  overrideRatePct: number;
+  reopenRatePct: number;
+  burnoutScoreX1000: number;
+  burnoutBand: BurnoutBand;
+  recommendedAction: string;
+}
+
+export interface EquitySegment {
+  segmentType: string;
+  segmentValue: string;
+  medianDaysToDecision: number;
+  overallMedianDays: number;
+  disparityPct: number;
+  caseCount: number;
+  alertTriggered: boolean;
+}
+
+export interface EquitySnapshotUnavailable {
+  status: 'unavailable';
+  reason: 'insufficient_observations' | 'no_eligible_observations';
+  minimumObservationsPerSegment: number;
+  source: 'cases';
+}
+
+export interface CaseSummary {
+  id: number;
+  program: string;
+  status: string;
+  caseNumber: string | null;
+  submittedAt: Date | null;
+  ageDays: number;
+}
+
+export interface TimeOnTaskBreakdown {
+  workerId: string;
+  /** Percentage by UI section — keys match EligibilityWorkerWorkspace tab values */
+  sectionBreakdown: Record<string, number>;
+  totalSeconds: number;
+  /** Legacy percentage fields (grouped buckets for backward compat) */
+  intakePct: number;
+  documentsPct: number;
+  reviewPct: number;
+  communicationPct: number;
+  queuePct: number;
+  casesPct: number;
+  pendingPct: number;
+  expiringPct: number;
+  appealsPct: number;
+  opportunitiesPct: number;
+  otherPct: number;
+}
+
+function computeBurnoutScore(
+  caseload: number,
+  avgCaseAgeDays: number,
+  overrideRatePct: number,
+): { scoreX1000: number; band: BurnoutBand; recommendedAction: string } {
+  const caseloadComponent = Math.round(
+    (caseload * 400) / RECOMMENDED_MAX_CASELOAD,
+  );
+  const ageComponent = Math.round((Math.min(avgCaseAgeDays, 90) * 300) / 30);
+  const overrideComponent = Math.round(
+    (Math.min(overrideRatePct, 100) * 300) / 100,
+  );
+  const scoreX1000 = caseloadComponent + ageComponent + overrideComponent;
+
+  let band: BurnoutBand;
+  let recommendedAction: string;
+  if (scoreX1000 >= 700) {
+    band = 'high';
+    recommendedAction =
+      'Immediate supervisor check-in recommended. Consider case rebalancing.';
+  } else if (scoreX1000 >= 400) {
+    band = 'medium';
+    recommendedAction = 'Monitor weekly. Review oldest cases for blockers.';
+  } else {
+    band = 'low';
+    recommendedAction = 'No immediate action needed.';
+  }
+  return { scoreX1000, band, recommendedAction };
+}
+
+/**
+ * Query the audit_logs table to get CASE_REASSIGNMENT counts per worker
+ * as a proxy for override behavior. Returns a map of workerId → override count.
+ */
+async function getOverrideCountsByWorker(
+  workerIds: string[],
+  _tenantId?: string | null,
+): Promise<Map<string, number>> {
+  if (workerIds.length === 0) return new Map();
+  try {
+    const conditions = [
+      inArray(auditLogs.userId, workerIds),
+      inArray(auditLogs.action, [
+        'CASE_ASSERTION',
+        'SUPERVISOR_OVERRIDE',
+        'ELIGIBILITY_OVERRIDE',
+      ]),
+    ];
+    const rows = await db
+      .select({
+        userId: auditLogs.userId,
+        cnt: sql<number>`COUNT(*)::int`,
+      })
+      .from(auditLogs)
+      .where(and(...conditions))
+      .groupBy(auditLogs.userId);
+    return new Map(rows.map((r) => [r.userId ?? '', Number(r.cnt ?? 0)]));
+  } catch {
+    return new Map();
+  }
+}
+
+/**
+ * Get decision counts per worker for the past 30 days (to normalize override rate).
+ */
+async function getDecisionCountsByWorker(
+  workerIds: string[],
+): Promise<Map<string, number>> {
+  if (workerIds.length === 0) return new Map();
+  try {
+    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const rows = await db
+      .select({
+        userId: auditLogs.userId,
+        cnt: sql<number>`COUNT(*)::int`,
+      })
+      .from(auditLogs)
+      .where(
+        and(
+          inArray(auditLogs.userId, workerIds),
+          inArray(auditLogs.action, [
+            'CASE_APPROVED',
+            'CASE_DENIED',
+            'CASE_TERMINATED',
+          ]),
+          sql`${auditLogs.createdAt} > ${cutoff}`,
+        ),
+      )
+      .groupBy(auditLogs.userId);
+    return new Map(rows.map((r) => [r.userId ?? '', Number(r.cnt ?? 0)]));
+  } catch {
+    return new Map();
+  }
+}
+
+/**
+ * Computes per-worker average days to determination from ALL cases (not just active ones)
+ * where both submitted_at and determination_date are present. This accurately reflects
+ * historical throughput velocity per worker.
+ */
+async function getAvgDaysToDecisionByWorker(
+  workerIds: string[],
+  tenantId?: string | null,
+): Promise<Map<string, number>> {
+  if (workerIds.length === 0) return new Map();
+  try {
+    const tenantFilter = tenantId
+      ? sql`AND ${cases.tenantId} = ${tenantId}`
+      : sql``;
+    const result = await db.execute(sql`
+      SELECT
+        assigned_eligibility_worker_id AS worker_id,
+        COALESCE(
+          AVG(EXTRACT(EPOCH FROM (determination_date - submitted_at)) / 86400)::int,
+          0
+        ) AS avg_days
+      FROM cases
+      WHERE assigned_eligibility_worker_id = ANY(ARRAY[${sql.join(
+        workerIds.map((id) => sql`${id}`),
+        sql`, `,
+      )}])
+        AND determination_date IS NOT NULL
+        AND submitted_at IS NOT NULL
+        ${tenantFilter}
+      GROUP BY assigned_eligibility_worker_id
+    `);
+    return new Map(
+      (result.rows as { worker_id: string; avg_days: number }[]).map((r) => [
+        r.worker_id,
+        Number(r.avg_days ?? 0),
+      ]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+export async function getWorkerMetrics(
+  tenantId?: string | null,
+  supervisorId?: string | null,
+): Promise<WorkerMetric[]> {
+  const now = new Date();
+  const cutoff30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const conditions = [
+    isNotNull(cases.assignedEligibilityWorkerId),
+    inArray(cases.status, ACTIVE_STATUSES),
+    isNotNull(cases.submittedAt),
+  ];
+  if (tenantId) conditions.push(eq(cases.tenantId, tenantId));
+  // Scope to supervisor's team: only show workers whose cases are under this supervisor.
+  if (supervisorId)
+    conditions.push(eq(cases.assignedSupervisorId, supervisorId));
+
+  const rows = await db
+    .select({
+      workerId: cases.assignedEligibilityWorkerId,
+      activeCaseload: sql<number>`COUNT(*)::int`,
+      avgAgeSeconds: sql<number>`
+        AVG(EXTRACT(EPOCH FROM (NOW() - ${cases.submittedAt})))::bigint`,
+      casesOver30Days: sql<number>`
+        COUNT(*) FILTER (
+          WHERE ${cases.submittedAt} < ${cutoff30}
+          AND ${cases.determinationDate} IS NULL
+        )::int`,
+      reopenCount: sql<number>`
+        COUNT(*) FILTER (
+          WHERE ${cases.status} = 'pending_recertification'
+        )::int`,
+    })
+    .from(cases)
+    .innerJoin(
+      jawnIeeUserAssignments,
+      and(
+        eq(jawnIeeUserAssignments.userId, cases.assignedEligibilityWorkerId),
+        eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+        eq(jawnIeeUserAssignments.status, 'active'),
+        isNull(jawnIeeUserAssignments.revokedAt),
+        eq(jawnIeeUserAssignments.tenantId, cases.tenantId),
+        inArray(jawnIeeUserAssignments.role, [...WORKER_ASSIGNMENT_ROLES]),
+      ),
+    )
+    .innerJoin(users, eq(users.id, jawnIeeUserAssignments.userId))
+    .where(and(...conditions, eq(users.isActive, true)))
+    .groupBy(cases.assignedEligibilityWorkerId);
+
+  const workerIds = rows.map((r) => r.workerId).filter(Boolean) as string[];
+  if (workerIds.length === 0) return [];
+
+  const [workerUsers, overrideCounts, decisionCounts, avgDaysMap] =
+    await Promise.all([
+      db
+        .select({ id: users.id, fullName: users.fullName })
+        .from(users)
+        .innerJoin(
+          jawnIeeUserAssignments,
+          eq(jawnIeeUserAssignments.userId, users.id),
+        )
+        .where(
+          and(
+            sql`${users.id} = ANY(ARRAY[${sql.join(
+              workerIds.map((id) => sql`${id}`),
+              sql`, `,
+            )}])`,
+            eq(users.isActive, true),
+            eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+            eq(jawnIeeUserAssignments.status, 'active'),
+            isNull(jawnIeeUserAssignments.revokedAt),
+            inArray(jawnIeeUserAssignments.role, [...WORKER_ASSIGNMENT_ROLES]),
+            ...(tenantId
+              ? [eq(jawnIeeUserAssignments.tenantId, tenantId)]
+              : []),
+          ),
+        ),
+      getOverrideCountsByWorker(workerIds, tenantId),
+      getDecisionCountsByWorker(workerIds),
+      getAvgDaysToDecisionByWorker(workerIds, tenantId),
+    ]);
+
+  const nameMap = new Map(workerUsers.map((u) => [u.id, u.fullName ?? u.id]));
+
+  return rows.map((row) => {
+    const wid = row.workerId as string;
+    const avgCaseAgeDays = Math.round(Number(row.avgAgeSeconds ?? 0) / 86400);
+    const caseload = Number(row.activeCaseload);
+    const decisions = decisionCounts.get(wid) ?? 0;
+    const overrides = overrideCounts.get(wid) ?? 0;
+    const overrideRatePct =
+      decisions > 0 ? Math.round((overrides * 100) / decisions) : 0;
+    const reopenRatePct =
+      caseload > 0 ? Math.round((Number(row.reopenCount) * 100) / caseload) : 0;
+    const { scoreX1000, band, recommendedAction } = computeBurnoutScore(
+      caseload,
+      avgCaseAgeDays,
+      overrideRatePct,
+    );
+    return {
+      workerId: wid,
+      workerName: nameMap.get(wid) ?? wid,
+      activeCaseload: caseload,
+      avgDaysToDecision: avgDaysMap.get(wid) ?? 0,
+      avgCaseAgeDays,
+      casesOver30Days: Number(row.casesOver30Days),
+      overrideRatePct,
+      reopenRatePct,
+      burnoutScoreX1000: scoreX1000,
+      burnoutBand: band,
+      recommendedAction,
+    };
+  });
+}
+
+export async function getEquitySnapshot(
+  tenantId?: string | null,
+): Promise<EquitySegment[] | EquitySnapshotUnavailable> {
+  const tenantClause = tenantId ? sql` AND tenant_id = ${tenantId}` : sql``;
+  const tenantClauseC = tenantId ? sql` AND c.tenant_id = ${tenantId}` : sql``;
+
+  const overallMedianResult = await db.execute(sql`
+    SELECT
+      PERCENTILE_CONT(0.5) WITHIN GROUP (
+        ORDER BY EXTRACT(EPOCH FROM (determination_date - submitted_at)) / 86400
+      )::int AS median_days,
+      COUNT(*)::int AS case_count
+    FROM cases
+    WHERE determination_date IS NOT NULL
+      AND submitted_at IS NOT NULL
+      ${tenantClause}
+  `);
+  const overallMedianDays = Number(
+    (overallMedianResult.rows[0] as { median_days: number })?.median_days ?? 0,
+  );
+  const overallCount = Number(
+    (overallMedianResult.rows[0] as { case_count?: number })?.case_count ?? 0,
+  );
+  if (!overallCount || !Number.isFinite(overallMedianDays)) {
+    return {
+      status: 'unavailable',
+      reason: 'no_eligible_observations',
+      minimumObservationsPerSegment: 5,
+      source: 'cases',
+    };
+  }
+
+  const languageResult = await db.execute(sql`
+    SELECT
+      language_preference AS segment_value,
+      PERCENTILE_CONT(0.5) WITHIN GROUP (
+        ORDER BY EXTRACT(EPOCH FROM (determination_date - submitted_at)) / 86400
+      )::int AS median_days,
+      COUNT(*)::int AS case_count
+    FROM cases
+    WHERE determination_date IS NOT NULL
+      AND submitted_at IS NOT NULL
+      AND language_preference IS NOT NULL
+      AND language_preference <> ''
+      ${tenantClause}
+    GROUP BY language_preference
+    HAVING COUNT(*) >= 5
+  `);
+
+  const disabilityResult = await db.execute(sql`
+    SELECT
+      CASE WHEN hm.has_disability THEN 'yes' ELSE 'no' END AS segment_value,
+      PERCENTILE_CONT(0.5) WITHIN GROUP (
+        ORDER BY EXTRACT(EPOCH FROM (c.determination_date - c.submitted_at)) / 86400
+      )::int AS median_days,
+      COUNT(*)::int AS case_count
+    FROM cases c
+    JOIN households h ON c.household_id = h.id
+    JOIN household_members hm ON hm.household_id = h.id
+    WHERE c.determination_date IS NOT NULL
+      AND c.submitted_at IS NOT NULL
+      AND hm.has_disability IS NOT NULL
+      ${tenantClauseC}
+    GROUP BY hm.has_disability
+    HAVING COUNT(*) >= 5
+  `);
+
+  type RawRow = {
+    segment_value: string;
+    median_days: number;
+    case_count: number;
+  };
+
+  const toSegment = (type: string, rawRows: RawRow[]): EquitySegment[] =>
+    rawRows.map((row) => {
+      const medianDays = Number(row.median_days ?? 0);
+      const count = Number(row.case_count ?? 0);
+      const disparityPct =
+        overallMedianDays > 0
+          ? Math.round(
+              Math.abs(
+                ((medianDays - overallMedianDays) * 100) / overallMedianDays,
+              ),
+            )
+          : 0;
+      return {
+        segmentType: type,
+        segmentValue: row.segment_value ?? 'unknown',
+        medianDaysToDecision: medianDays,
+        overallMedianDays,
+        disparityPct,
+        caseCount: count,
+        alertTriggered: disparityPct > EQUITY_ALERT_THRESHOLD_PCT,
+      };
+    });
+
+  const raceResult = await db.execute(sql`
+    SELECT
+      hm.race_ethnicity AS segment_value,
+      PERCENTILE_CONT(0.5) WITHIN GROUP (
+        ORDER BY EXTRACT(EPOCH FROM (c.determination_date - c.submitted_at)) / 86400
+      )::int AS median_days,
+      COUNT(*)::int AS case_count
+    FROM cases c
+    JOIN households h ON c.household_id = h.id
+    JOIN household_members hm ON hm.household_id = h.id
+    WHERE c.determination_date IS NOT NULL
+      AND c.submitted_at IS NOT NULL
+      AND hm.race_ethnicity IS NOT NULL
+      AND hm.race_ethnicity <> ''
+      ${tenantClauseC}
+    GROUP BY hm.race_ethnicity
+    HAVING COUNT(*) >= 5
+  `);
+
+  const languageSegments = toSegment(
+    'language',
+    languageResult.rows as RawRow[],
+  );
+  const disabilitySegments = toSegment(
+    'disability',
+    disabilityResult.rows as RawRow[],
+  );
+  const raceSegments = toSegment('race_ethnicity', raceResult.rows as RawRow[]);
+
+  const segments = [
+    ...languageSegments,
+    ...disabilitySegments,
+    ...raceSegments,
+  ];
+  return segments.length > 0
+    ? segments
+    : {
+        status: 'unavailable',
+        reason: 'insufficient_observations',
+        minimumObservationsPerSegment: 5,
+        source: 'cases',
+      };
+}
+
+export async function checkAndFireEquityAlerts(
+  tenantId: string | null,
+  supervisorId: string,
+): Promise<void> {
+  try {
+    const segments = await getEquitySnapshot(tenantId);
+    if (!Array.isArray(segments)) return;
+    const triggered = segments.filter((s) => s.alertTriggered);
+    for (const seg of triggered) {
+      const alertMsg =
+        `${seg.segmentType} = "${seg.segmentValue}" has a median of ${seg.medianDaysToDecision} days to decision ` +
+        `vs overall median of ${seg.overallMedianDays} days (${seg.disparityPct}% disparity, threshold ${EQUITY_ALERT_THRESHOLD_PCT}%).`;
+
+      await notificationService.createNotification({
+        userId: supervisorId,
+        type: 'equity_disparity_alert',
+        title: `Equity Alert: ${seg.segmentType} disparity`,
+        message: alertMsg,
+        priority: 'high',
+        actionUrl: '/supervisor/workforce-intelligence',
+        relatedEntityType: 'equity_snapshot',
+        relatedEntityId: `${seg.segmentType}:${seg.segmentValue}`,
+      });
+
+      auditLogService
+        .log({
+          userId: supervisorId,
+          action: 'EQUITY_ALERT_FIRED',
+          resource: 'equity_snapshot',
+          resourceId: `${seg.segmentType}:${seg.segmentValue}`,
+          details: {
+            segmentType: seg.segmentType,
+            segmentValue: seg.segmentValue,
+            disparityPct: seg.disparityPct,
+            medianDaysToDecision: seg.medianDaysToDecision,
+            overallMedianDays: seg.overallMedianDays,
+          },
+        })
+        .catch((err) =>
+          log.warn('Equity alert audit log failed', { err: String(err) }),
+        );
+    }
+
+    await db
+      .insert(supervisorEquitySnapshots)
+      .values(
+        segments.map((s) => ({
+          tenantId: tenantId ?? null,
+          segmentType: s.segmentType,
+          segmentValue: s.segmentValue,
+          medianDaysToDecision: s.medianDaysToDecision,
+          overallMedianDays: s.overallMedianDays,
+          disparityPct: s.disparityPct,
+          caseCount: s.caseCount,
+          alertTriggered: s.alertTriggered,
+        })),
+      )
+      .catch((err) =>
+        log.warn('Equity snapshot persist failed (non-fatal)', {
+          err: String(err),
+        }),
+      );
+  } catch (err) {
+    log.error('checkAndFireEquityAlerts failed', { err: String(err) });
+  }
+}
+
+export async function reassignCase(
+  caseId: number,
+  toWorkerId: string,
+  reason: string,
+  supervisorId: string,
+  tenantId?: string | null,
+): Promise<void> {
+  // Security: fetch existing case to validate tenant + team ownership before any mutation.
+  const [existingCase] = await db
+    .select({
+      tenantId: cases.tenantId,
+      fromWorkerId: cases.assignedEligibilityWorkerId,
+      assignedSupervisorId: cases.assignedSupervisorId,
+    })
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1);
+
+  if (!existingCase) {
+    throw new Error('Case not found');
+  }
+  if (tenantId && existingCase.tenantId && existingCase.tenantId !== tenantId) {
+    throw new Error('Case does not belong to your tenant');
+  }
+  // Team-boundary check: source case must be under the requesting supervisor.
+  if (
+    existingCase.assignedSupervisorId &&
+    existingCase.assignedSupervisorId !== supervisorId
+  ) {
+    throw new Error('Case does not belong to your team');
+  }
+
+  // Validate the target through its current IEE-local assignment, never the
+  // central user's legacy role/tenant columns.
+  const assignmentTenantId = tenantId ?? existingCase.tenantId;
+  if (!assignmentTenantId) {
+    throw new Error('Case tenant is required to reassign this case');
+  }
+  const [targetWorker] = await db
+    .select({ tenantId: jawnIeeUserAssignments.tenantId })
+    .from(users)
+    .innerJoin(
+      jawnIeeUserAssignments,
+      eq(jawnIeeUserAssignments.userId, users.id),
+    )
+    .where(
+      and(
+        eq(users.id, toWorkerId),
+        eq(users.isActive, true),
+        eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+        eq(jawnIeeUserAssignments.status, 'active'),
+        isNull(jawnIeeUserAssignments.revokedAt),
+        inArray(jawnIeeUserAssignments.role, [...WORKER_ASSIGNMENT_ROLES]),
+        ...(assignmentTenantId
+          ? [eq(jawnIeeUserAssignments.tenantId, assignmentTenantId)]
+          : []),
+      ),
+    )
+    .limit(1);
+  if (
+    !targetWorker ||
+    (assignmentTenantId && targetWorker.tenantId !== assignmentTenantId)
+  ) {
+    throw new Error('Target worker is not in the same tenant');
+  }
+
+  // Validate same-team: target worker must be on the requesting supervisor's team.
+  // "Team" is defined by cases.assigned_supervisor_id — if the target worker has any
+  // active cases, at least one must be under this supervisor. Workers with zero cases
+  // are permitted (newly assigned to team).
+  const targetWorkerCases = await db
+    .select({
+      assignedSupervisorId: cases.assignedSupervisorId,
+    })
+    .from(cases)
+    .where(
+      and(
+        eq(cases.assignedEligibilityWorkerId, toWorkerId),
+        inArray(cases.status, ACTIVE_STATUSES),
+      ),
+    )
+    .limit(20);
+
+  const supervisorIds = new Set(
+    targetWorkerCases.map((c) => c.assignedSupervisorId).filter(Boolean),
+  );
+  if (supervisorIds.size > 0 && !supervisorIds.has(supervisorId)) {
+    throw new Error('Target worker is not on your team');
+  }
+
+  const fromWorkerId = existingCase.fromWorkerId;
+
+  await updateCaseAssignee(caseId, toWorkerId);
+
+  auditLogService
+    .log({
+      userId: supervisorId,
+      action: 'CASE_REASSIGNMENT',
+      resource: 'cases',
+      resourceId: String(caseId),
+      details: { fromWorkerId, toWorkerId, reason, tenantId },
+    })
+    .catch(() => {});
+
+  // Notify both the receiving worker AND the original worker.
+  const notifications = [
+    notificationService
+      .createNotification({
+        userId: toWorkerId,
+        type: 'case_reassigned',
+        title: 'Case assigned to you',
+        message: `Case #${caseId} has been reassigned to you by a supervisor. Reason: ${reason}`,
+        priority: 'normal',
+        actionUrl: `/case/${caseId}`,
+        relatedEntityType: 'case',
+        relatedEntityId: String(caseId),
+      })
+      .catch(() => {}),
+  ];
+
+  if (fromWorkerId && fromWorkerId !== toWorkerId) {
+    notifications.push(
+      notificationService
+        .createNotification({
+          userId: fromWorkerId,
+          type: 'case_reassigned',
+          title: 'Case removed from your queue',
+          message: `Case #${caseId} has been reassigned away from you. Reason: ${reason}`,
+          priority: 'normal',
+          actionUrl: `/case/${caseId}`,
+          relatedEntityType: 'case',
+          relatedEntityId: String(caseId),
+        })
+        .catch(() => {}),
+    );
+  }
+
+  await Promise.all(notifications);
+}
+
+export async function getCasesForWorker(
+  workerId: string,
+  tenantId?: string | null,
+  supervisorId?: string | null,
+): Promise<CaseSummary[]> {
+  const conditions = [
+    eq(cases.assignedEligibilityWorkerId, workerId),
+    inArray(cases.status, ACTIVE_STATUSES),
+    isNotNull(cases.submittedAt),
+  ];
+  if (tenantId) conditions.push(eq(cases.tenantId, tenantId));
+  // Team-scoped: only expose cases under the requesting supervisor.
+  if (supervisorId)
+    conditions.push(eq(cases.assignedSupervisorId, supervisorId));
+
+  const rows = await db
+    .select({
+      id: cases.id,
+      program: cases.program,
+      status: cases.status,
+      caseNumber: cases.caseNumber,
+      submittedAt: cases.submittedAt,
+    })
+    .from(cases)
+    .where(and(...conditions))
+    .orderBy(sql`${cases.submittedAt} ASC`)
+    .limit(50);
+
+  const now = Date.now();
+  return rows.map((r) => ({
+    id: r.id,
+    program: r.program,
+    status: r.status,
+    caseNumber: r.caseNumber ?? null,
+    submittedAt: r.submittedAt ?? null,
+    ageDays: r.submittedAt
+      ? Math.round((now - new Date(r.submittedAt).getTime()) / 86400000)
+      : 0,
+  }));
+}
+
+export async function logActivity(params: {
+  workerId: string;
+  caseId?: number;
+  section: string;
+  action?: string;
+  durationSeconds: number;
+  tenantId?: string | null;
+}): Promise<void> {
+  await db.insert(eligibilityWorkerActivity).values({
+    workerId: params.workerId,
+    caseId: params.caseId ?? null,
+    section: params.section,
+    action: params.action ?? 'navigate',
+    durationSeconds: params.durationSeconds,
+    tenantId: params.tenantId ?? null,
+  });
+}
+
+const ALL_SECTIONS = [
+  'queue',
+  'cases',
+  'pending',
+  'expiring',
+  'appeals',
+  'opportunities',
+  'intake',
+  'documents',
+  'review',
+  'communication',
+  'other',
+] as const;
+
+/**
+ * Server-side mapping from EligibilityWorkerWorkspace tab names to canonical activity buckets.
+ *
+ * UI tab    → Activity bucket  (rationale)
+ * queue     → intake           (new applications entering the system)
+ * cases     → review           (active case management / review work)
+ * pending   → review           (cases pending verification/review)
+ * expiring  → review           (expiring recertification — still review work)
+ * appeals   → communication    (hearings and fair-process communication)
+ * opportunities → intake       (new enrollment / outreach opportunities)
+ *
+ * Direct mappings: intake, documents, review, communication, other pass through unchanged.
+ */
+const TAB_TO_BUCKET: Record<string, string> = {
+  queue: 'intake',
+  cases: 'review',
+  pending: 'review',
+  expiring: 'review',
+  appeals: 'communication',
+  opportunities: 'intake',
+  intake: 'intake',
+  documents: 'documents',
+  review: 'review',
+  communication: 'communication',
+  other: 'other',
+};
+
+function buildBreakdown(
+  wid: string,
+  totals: Map<string, number>,
+): TimeOnTaskBreakdown {
+  const overall = Array.from(totals.values()).reduce((a, b) => a + b, 0);
+  const pct = (key: string) =>
+    overall > 0 ? Math.round(((totals.get(key) ?? 0) * 100) / overall) : 0;
+
+  // Aggregate raw section seconds into canonical buckets via mapping.
+  const bucketTotals = new Map<string, number>();
+  for (const [section, seconds] of totals.entries()) {
+    const bucket = TAB_TO_BUCKET[section] ?? 'other';
+    bucketTotals.set(bucket, (bucketTotals.get(bucket) ?? 0) + seconds);
+  }
+  const bpct = (bucket: string) =>
+    overall > 0
+      ? Math.round(((bucketTotals.get(bucket) ?? 0) * 100) / overall)
+      : 0;
+
+  const sectionBreakdown: Record<string, number> = {};
+  for (const s of ALL_SECTIONS) sectionBreakdown[s] = pct(s);
+
+  return {
+    workerId: wid,
+    sectionBreakdown,
+    totalSeconds: overall,
+    queuePct: pct('queue'),
+    casesPct: pct('cases'),
+    pendingPct: pct('pending'),
+    expiringPct: pct('expiring'),
+    appealsPct: pct('appeals'),
+    opportunitiesPct: pct('opportunities'),
+    // Aggregated bucket percentages — used by supervisor dashboard for required categories.
+    intakePct: bpct('intake'),
+    documentsPct: bpct('documents'),
+    reviewPct: bpct('review'),
+    communicationPct: bpct('communication'),
+    otherPct: bpct('other'),
+  };
+}
+
+export async function getTimeOnTask(
+  workerId: string,
+  tenantId?: string | null,
+): Promise<TimeOnTaskBreakdown> {
+  const conditions = [eq(eligibilityWorkerActivity.workerId, workerId)];
+  if (tenantId)
+    conditions.push(eq(eligibilityWorkerActivity.tenantId, tenantId));
+
+  const rows = await db
+    .select({
+      section: eligibilityWorkerActivity.section,
+      totalSeconds: sql<number>`SUM(${eligibilityWorkerActivity.durationSeconds})::int`,
+    })
+    .from(eligibilityWorkerActivity)
+    .where(and(...conditions))
+    .groupBy(eligibilityWorkerActivity.section);
+
+  const totals = new Map(
+    rows.map((r) => [r.section, Number(r.totalSeconds ?? 0)]),
+  );
+  return buildBreakdown(workerId, totals);
+}
+
+export async function getAllTimeOnTask(
+  tenantId?: string | null,
+  supervisorId?: string | null,
+): Promise<TimeOnTaskBreakdown[]> {
+  // When supervisorId is provided, scope to workers on this supervisor's team.
+  let teamWorkerIds: string[] | null = null;
+  if (supervisorId) {
+    const teamRows = await db
+      .selectDistinct({ workerId: cases.assignedEligibilityWorkerId })
+      .from(cases)
+      .where(
+        and(
+          isNotNull(cases.assignedEligibilityWorkerId),
+          eq(cases.assignedSupervisorId, supervisorId),
+          ...(tenantId ? [eq(cases.tenantId, tenantId)] : []),
+        ),
+      );
+    teamWorkerIds = teamRows.map((r) => r.workerId).filter(Boolean) as string[];
+    if (teamWorkerIds.length === 0) return [];
+  }
+
+  const conditions = tenantId
+    ? [eq(eligibilityWorkerActivity.tenantId, tenantId)]
+    : [];
+
+  if (teamWorkerIds) {
+    conditions.push(
+      sql`${eligibilityWorkerActivity.workerId} = ANY(ARRAY[${sql.join(
+        teamWorkerIds.map((id) => sql`${id}`),
+        sql`, `,
+      )}])`,
+    );
+  }
+
+  const rows = await db
+    .select({
+      workerId: eligibilityWorkerActivity.workerId,
+      section: eligibilityWorkerActivity.section,
+      totalSeconds: sql<number>`SUM(${eligibilityWorkerActivity.durationSeconds})::int`,
+    })
+    .from(eligibilityWorkerActivity)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .groupBy(
+      eligibilityWorkerActivity.workerId,
+      eligibilityWorkerActivity.section,
+    );
+
+  const workerMap = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    if (!workerMap.has(row.workerId)) workerMap.set(row.workerId, new Map());
+    workerMap
+      .get(row.workerId)!
+      .set(row.section, Number(row.totalSeconds ?? 0));
+  }
+
+  return Array.from(workerMap.entries()).map(([wid, sectionMap]) =>
+    buildBreakdown(wid, sectionMap),
+  );
+}
+
+export async function getWorkerList(
+  tenantId?: string | null,
+  supervisorId?: string | null,
+): Promise<{ id: string; name: string }[]> {
+  if (supervisorId) {
+    // Team-scoped: return only workers who have active cases under this supervisor.
+    const teamRows = await db
+      .selectDistinct({ workerId: cases.assignedEligibilityWorkerId })
+      .from(cases)
+      .where(
+        and(
+          isNotNull(cases.assignedEligibilityWorkerId),
+          eq(cases.assignedSupervisorId, supervisorId),
+          inArray(cases.status, ACTIVE_STATUSES),
+          ...(tenantId ? [eq(cases.tenantId, tenantId)] : []),
+        ),
+      );
+
+    const workerIds = teamRows
+      .map((r) => r.workerId)
+      .filter(Boolean) as string[];
+    if (workerIds.length === 0) return [];
+
+    const workerRows = await db
+      .select({ id: users.id, fullName: users.fullName })
+      .from(users)
+      .innerJoin(
+        jawnIeeUserAssignments,
+        eq(jawnIeeUserAssignments.userId, users.id),
+      )
+      .where(
+        and(
+          sql`${users.id} = ANY(ARRAY[${sql.join(
+            workerIds.map((id) => sql`${id}`),
+            sql`, `,
+          )}])`,
+          eq(users.isActive, true),
+          eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+          eq(jawnIeeUserAssignments.status, 'active'),
+          isNull(jawnIeeUserAssignments.revokedAt),
+          inArray(jawnIeeUserAssignments.role, [...WORKER_ASSIGNMENT_ROLES]),
+          ...(tenantId
+            ? [eq(jawnIeeUserAssignments.tenantId, tenantId)]
+            : []),
+        ),
+      );
+
+    return workerRows.map((r) => ({ id: r.id, name: r.fullName ?? r.id }));
+  }
+
+  const rows = await db
+    .select({ id: users.id, fullName: users.fullName })
+    .from(users)
+    .innerJoin(
+      jawnIeeUserAssignments,
+      eq(jawnIeeUserAssignments.userId, users.id),
+    )
+    .where(
+      and(
+        eq(users.isActive, true),
+        eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+        eq(jawnIeeUserAssignments.status, 'active'),
+        isNull(jawnIeeUserAssignments.revokedAt),
+        inArray(jawnIeeUserAssignments.role, [...WORKER_DIRECTORY_ROLES]),
+        ...(tenantId
+          ? [eq(jawnIeeUserAssignments.tenantId, tenantId)]
+          : []),
+      ),
+    );
+  return rows.map((r) => ({ id: r.id, name: r.fullName ?? r.id }));
+}
+
+export const workforceIntelligenceService = {
+  getWorkerMetrics,
+  getEquitySnapshot,
+  checkAndFireEquityAlerts,
+  reassignCase,
+  getCasesForWorker,
+  logActivity,
+  getTimeOnTask,
+  getAllTimeOnTask,
+  getWorkerList,
+};

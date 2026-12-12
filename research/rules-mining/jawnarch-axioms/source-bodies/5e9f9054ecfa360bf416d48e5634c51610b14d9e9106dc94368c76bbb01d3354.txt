@@ -1,0 +1,170 @@
+// Run with `pnpm --filter @workspace/jawn_iee run test:conformal-prediction`.
+// This test uses Node's experimental module-mock runner for mock.module().
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+
+const scope = {
+  productId: 'jawn_iee' as const,
+  tenantId: 'tenant-a',
+  jurisdictionCode: 'CA',
+  programCode: 'SNAP',
+  asOf: new Date('2025-06-01T00:00:00Z'),
+  verificationType: 'income',
+};
+
+let mode:
+  | 'success'
+  | 'missing'
+  | 'conflict'
+  | 'unapproved'
+  | 'outOfPeriod'
+  | 'evidence'
+  | 'types' = 'success';
+let selectCount = 0;
+let whereCount = 0;
+let orderByCount = 0;
+
+const approved = (key: string) => ({
+  id: key === 'conformal_enabled' ? 1 : 2,
+  programCode: 'SNAP',
+  parameterKey: key,
+  jurisdictionCode: 'CA',
+  status: mode === 'unapproved' ? 'draft' : 'approved',
+  approvedAt: mode === 'unapproved' ? null : new Date('2025-01-01'),
+  approvedByUserId: mode === 'unapproved' ? null : 'reviewer',
+  authorityId: mode === 'unapproved' ? null : 'authority-1',
+  sourceDigest: mode === 'unapproved' ? null : 'digest-1',
+  sourcePublication: 'approved test authority',
+  sourceUrl: 'https://example.invalid/source',
+  effectiveDate: mode === 'outOfPeriod' ? '2026-01-01' : '2025-01-01',
+  expiresAt: null,
+  supersededAt: null,
+  valueText: key === 'conformal_enabled' ? 'true' : null,
+  valuePercent:
+    key === 'conformal_enabled'
+      ? null
+      : key === 'conformal_calibration_fraction'
+        ? 0.8
+        : 0.05,
+});
+
+const evidence = Array.from({ length: 30 }, (_, i) => ({
+  id: i + 1,
+  createdAt: new Date(Date.UTC(2025, 0, i + 1)),
+  confidenceScore: String(i % 2 === 0 ? 0.9 : 0.2),
+  result: i % 2 === 0 ? 'VERIFIED' : 'NOT_VERIFIED',
+}));
+
+const database = {
+  select: () => {
+    selectCount++;
+    const query = {
+      from: () => query,
+      innerJoin: () => query,
+      where: (condition: unknown) => {
+        whereCount++;
+        void condition;
+        return query;
+      },
+      orderBy: (...ordering: unknown[]) => {
+        orderByCount++;
+        if (mode === 'types') {
+          assert.equal(ordering.length, 1);
+          return Promise.resolve([
+            approved('conformal_alpha_identity'),
+            approved('conformal_alpha_income'),
+          ]);
+        }
+        assert.equal(ordering.length, 2);
+        return Promise.resolve(mode === 'evidence' ? evidence : []);
+      },
+      limit: async (count: number) => {
+        assert.equal(count, 2);
+        if (mode === 'missing' || mode === 'outOfPeriod') return [];
+        if (mode === 'conflict')
+          return [approved('conformal_enabled'), approved('conformal_enabled')];
+        if (mode === 'unapproved') return [approved('conformal_enabled')];
+        const key =
+          selectCount === 1
+            ? 'conformal_enabled'
+            : selectCount === 2
+              ? 'conformal_calibration_fraction'
+              : 'conformal_alpha_income';
+        return [approved(key)];
+      },
+    };
+    return query;
+  },
+};
+
+mock.module('../../api/db', { namedExports: { db: database } });
+
+const {
+  resolveConformalConfiguration,
+  listConformalVerificationTypes,
+  loadCalibrationData,
+  computeEmpiricalCoverage,
+} = await import('./conformalPrediction.service');
+
+test.beforeEach(() => {
+  selectCount = 0;
+  whereCount = 0;
+  orderByCount = 0;
+});
+
+test('exact approved program/jurisdiction configuration succeeds with provenance', async () => {
+  mode = 'success';
+  const configuration = await resolveConformalConfiguration(scope);
+  assert.equal(configuration.enabled, true);
+  assert.equal(configuration.alpha, 0.05);
+  assert.equal(configuration.calibrationFraction, 0.8);
+  assert.equal(
+    (configuration.provenance as { enabled: { authorityId: string } }).enabled
+      .authorityId,
+    'authority-1',
+  );
+  assert.equal(selectCount, 3);
+});
+
+test('missing, conflicting, unapproved, and out-of-period configuration fails closed', async (t) => {
+  for (const failingMode of [
+    'missing',
+    'conflict',
+    'unapproved',
+    'outOfPeriod',
+  ] as const) {
+    await t.test(failingMode, async () => {
+      mode = failingMode;
+      await assert.rejects(
+        resolveConformalConfiguration(scope),
+        /CONFORMAL_CONFIG_(UNAVAILABLE|INVALID)/,
+      );
+    });
+  }
+});
+
+test('calibration query joins and constrains the complete operational scope', async () => {
+  mode = 'evidence';
+  const calibration = await loadCalibrationData(scope, 0.8);
+  assert.equal(calibration.calibrationSize, 24);
+  assert.equal(calibration.testSize, 6);
+  assert.equal(whereCount, 1);
+  assert.equal(orderByCount, 1);
+  assert.equal(calibration.provenance?.split, 'governed-temporal-first');
+});
+
+test('an unaccepted scope stays unavailable even when matching configuration exists', async () => {
+  mode = 'types';
+  await assert.rejects(
+    listConformalVerificationTypes(scope),
+    /CONFORMAL_SCOPE_UNSUPPORTED/,
+  );
+});
+
+test('coverage cannot activate from matching configuration and evidence alone', async () => {
+  mode = 'evidence';
+  await assert.rejects(
+    computeEmpiricalCoverage(scope),
+    /CONFORMAL_SCOPE_UNSUPPORTED/,
+  );
+});

@@ -1,0 +1,328 @@
+/**
+ * seedChiTenant — Upserts the City of Chicago (CHI) tenant branding,
+ * and jurisdiction_profiles.
+ *
+ * WHY THIS FILE EXISTS
+ * ─────────────────────
+ * seedJurisdictionTenants (api/db/seed-jurisdiction-tenants.ts) already creates
+ * the base tenants row for every jurisdiction in
+ * ALL_JURISDICTIONS, including 'chi'. This seed adds:
+ *   1. tenant_branding       — Chicago municipal blue + DFSS contact info
+ *   2. jurisdiction_profiles — DFSS agency profile and feature flags
+ *
+ * HIERARCHY
+ * ─────────
+ *   federal (US)
+ *     └─ state (IL — IDHS)
+ *          └─ municipal (CHI — City of Chicago / DFSS)  ← this seed
+ *
+ * BRAND COLORS
+ * ─────────────
+ *   Primary:   #003399 — Chicago municipal blue (City of Chicago seal)
+ *   Secondary: #0058A3 — Lighter municipal blue for secondary elements
+ *   Accent:    #CC0000 — Chicago flag red (Chicago Municipal Code § 1-8-030)
+ *
+ * SEED ORDERING
+ * ─────────────
+ * Must run AFTER seedJurisdictionTenants (creates tenants.id = 'chi') and
+ * AFTER seedChiHearingProgramConfig.
+ *
+ * @see api/db/seeds/seedCookCountyJurisdiction.ts (companion seed for COOK)
+ * @see api/db/seeds/seedChicagoPrograms.ts (CHI_* program rows)
+ * @see portal/config/jurisdictionConfig.ts CHI entry
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+import {
+  CHI_PROGRAM_GOVERNING_CITATIONS,
+  CHI_TENANT_STATUTE_CITATION,
+} from '../authority/sources/citationData/chi-programs.citations';
+
+const log = createLogger('seedChiTenant');
+
+const CHI_FEATURES = JSON.stringify({
+  enableVita: true,
+  enableSms: false,
+  enableChat: true,
+  enableAppointments: true,
+  enableDocumentUpload: true,
+  programs: [
+    'CHI_UBR',
+    'CHI_CITYKEY',
+    'CHI_EMERGENCY_AID',
+    'SNAP',
+    'MEDICAID',
+    'TANF',
+    'LIHEAP',
+    'VITA',
+    'TAX_CREDITS',
+  ],
+  modules: [
+    'eligibility_engine',
+    'document_classification',
+    'risk_analytics',
+    'quality_control',
+    'compliance_monitor',
+    'e_signature',
+  ],
+  statute_citation: CHI_TENANT_STATUTE_CITATION,
+  adminNotes:
+    'City of Chicago municipal programs administered by DFSS; IL state programs (SNAP/Medicaid/TANF) dispatched via CHI → IL parent chain',
+});
+
+export async function seedChiTenant(): Promise<void> {
+  log.info('[seedChiTenant] Upserting CHI tenant branding and profiles');
+
+  const tenantCheck = await db.execute(
+    sql`SELECT id FROM tenants WHERE id = 'chi' LIMIT 1`,
+  );
+  if (tenantCheck.rows.length === 0) {
+    log.warn(
+      '[seedChiTenant] CHI tenant not found — seedJurisdictionTenants must run first; skipping',
+    );
+    return;
+  }
+
+  // ── 1. tenant_branding row ─────────────────────────────────────────────────
+  //
+  // primaryColor   : #003399 — Chicago municipal blue (City of Chicago seal)
+  // secondaryColor : #0058A3 — Lighter blue for secondary UI surfaces
+  // accentColor    : #CC0000 — Chicago flag red (Municipal Code § 1-8-030)
+  // agencyDisplayName: 'Chicago DFSS' — Department of Family and Support Services
+  //
+  // ON CONFLICT: update color tokens and agency name; leave logo fields
+  // untouched so operator-uploaded assets are not clobbered on re-seed.
+  await db.execute(sql`
+    INSERT INTO tenant_branding (
+      tenant_id,
+      primary_color,
+      secondary_color,
+      accent_color,
+      pdf_primary_color,
+      pdf_accent_color,
+      agency_display_name,
+      agency_short_name,
+      agency_hotline,
+      support_email,
+      portal_greeting,
+      created_at,
+      updated_at
+    ) VALUES (
+      'chi',
+      '#003399',
+      '#0058A3',
+      '#CC0000',
+      '#003399',
+      '#CC0000',
+      'Chicago DFSS',
+      'DFSS',
+      '312-744-5000',
+      'dfss@cityofchicago.org',
+      'Welcome to Chicago Benefits Portal — Department of Family and Support Services',
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT (tenant_id) DO UPDATE SET
+      primary_color       = EXCLUDED.primary_color,
+      secondary_color     = EXCLUDED.secondary_color,
+      accent_color        = EXCLUDED.accent_color,
+      pdf_primary_color   = EXCLUDED.pdf_primary_color,
+      pdf_accent_color    = EXCLUDED.pdf_accent_color,
+      agency_display_name = EXCLUDED.agency_display_name,
+      agency_short_name   = EXCLUDED.agency_short_name,
+      agency_hotline      = EXCLUDED.agency_hotline,
+      support_email       = EXCLUDED.support_email,
+      portal_greeting     = EXCLUDED.portal_greeting,
+      updated_at          = NOW()
+  `);
+  log.info('[seedChiTenant] tenant_branding upserted: chi');
+
+  // ── 2. jurisdiction_profiles row (agency/location data) ───────────────────
+  //
+  // jurisdiction_profiles is the authoritative source for agency contact info,
+  // eligibility engine tenant resolution, audit, and supervisor dashboard.
+  // For CHI (municipal layer): jurisdiction_code = 'CHI', jurisdiction_id = 'chi'.
+  await db.execute(sql`
+    INSERT INTO jurisdiction_profiles (
+      tenant_id,
+      jurisdiction_id,
+      jurisdiction_name,
+      jurisdiction_code,
+      abbreviation,
+      timezone,
+      region,
+      agency_name,
+      agency_acronym,
+      is_active
+    ) VALUES (
+      'chi',
+      'chi',
+      'City of Chicago',
+      'CHI',
+      'CHI',
+      'America/Chicago',
+      'Midwest',
+      'Chicago Department of Family and Support Services',
+      'DFSS',
+      true
+    )
+    ON CONFLICT (jurisdiction_code) DO UPDATE SET
+      tenant_id         = EXCLUDED.tenant_id,
+      jurisdiction_id   = EXCLUDED.jurisdiction_id,
+      jurisdiction_name = EXCLUDED.jurisdiction_name,
+      abbreviation      = EXCLUDED.abbreviation,
+      timezone          = EXCLUDED.timezone,
+      region            = EXCLUDED.region,
+      agency_name       = EXCLUDED.agency_name,
+      agency_acronym    = EXCLUDED.agency_acronym,
+      is_active         = true,
+      updated_at        = NOW()
+  `);
+  log.info('[seedChiTenant] jurisdiction_profiles upserted: CHI');
+
+  // ── 3. jurisdiction_profiles row ───────────────────────────────────────────
+  //
+  // jurisdiction_code = 'CHI' (uppercase — FK target in jurisdictions table)
+  // tenant_id = 'chi' (lowercase — FK target in tenants table)
+  //
+  // features: enableDocumentUpload + eligibility_engine flags match TENANT_CONFIGS CHI entry.
+  //
+  // ON CONFLICT: re-syncs contact data and features on every re-seed.
+  await db.execute(sql`
+    INSERT INTO jurisdiction_profiles (
+      jurisdiction_code,
+      tenant_id,
+      jurisdiction_name,
+      abbreviation,
+      timezone,
+      region,
+      agency_name,
+      agency_acronym,
+      agency_website,
+      agency_phone,
+      support_phone,
+      support_email,
+      support_hours,
+      support_languages,
+      policy_manual_url,
+      regulations_url,
+      has_local_income_tax,
+      features,
+      is_active,
+      jurisdiction_id,
+      created_at,
+      updated_at
+    ) VALUES (
+      'CHI',
+      'chi',
+      'City of Chicago',
+      'CHI',
+      'America/Chicago',
+      'Midwest',
+      'Chicago Department of Family and Support Services',
+      'DFSS',
+      'https://www.chicago.gov/dfss',
+      '312-744-5000',
+      '312-744-5000',
+      'dfss@cityofchicago.org',
+      'Monday–Friday, 8:30am–4:30pm CT',
+      ARRAY['en', 'es', 'pl', 'zh', 'ar'],
+      'https://www.chicago.gov/city/en/depts/fss/supp_info/dfss_policy_manuals.html',
+      'https://codelibrary.amlegal.com/codes/chicago/latest/overview',
+      false,
+      ${CHI_FEATURES}::jsonb,
+      true,
+      'chi',
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT (jurisdiction_code) DO UPDATE SET
+      tenant_id             = EXCLUDED.tenant_id,
+      jurisdiction_id       = EXCLUDED.jurisdiction_id,
+      jurisdiction_name     = EXCLUDED.jurisdiction_name,
+      abbreviation          = EXCLUDED.abbreviation,
+      timezone              = EXCLUDED.timezone,
+      region                = EXCLUDED.region,
+      agency_name           = EXCLUDED.agency_name,
+      agency_acronym        = EXCLUDED.agency_acronym,
+      agency_website        = EXCLUDED.agency_website,
+      agency_phone          = EXCLUDED.agency_phone,
+      support_phone         = EXCLUDED.support_phone,
+      support_email         = EXCLUDED.support_email,
+      support_hours         = EXCLUDED.support_hours,
+      support_languages     = EXCLUDED.support_languages,
+      policy_manual_url     = EXCLUDED.policy_manual_url,
+      regulations_url       = EXCLUDED.regulations_url,
+      has_local_income_tax  = EXCLUDED.has_local_income_tax,
+      features              = EXCLUDED.features,
+      is_active             = true,
+      updated_at            = NOW()
+  `);
+  log.info('[seedChiTenant] jurisdiction_profiles upserted: CHI');
+
+  // ── 4. Program display config — CHI city programs ─────────────────────────
+  //
+  // Updates benefit_programs display columns for the 3 CHI city-funded programs.
+  // These are seeded by seedChicagoPrograms but may lack display_category,
+  // est_benefit_label, and cta_href values needed by BenefitFinderPage.
+  const chiPrograms = [
+    {
+      code: 'CHI_UBR',
+      display_category: 'Utilities',
+      est_benefit_label: '50% water/sewer bill discount',
+      governing_citation: CHI_PROGRAM_GOVERNING_CITATIONS['CHI_UBR'],
+      cta_href: '/apply/chi/ubr',
+      display_order: 10,
+      is_landing_visible: true,
+    },
+    {
+      code: 'CHI_CITYKEY',
+      display_category: 'Identity',
+      est_benefit_label: 'Free municipal photo ID',
+      governing_citation: CHI_PROGRAM_GOVERNING_CITATIONS['CHI_CITYKEY'],
+      cta_href: '/apply/chi/citykey',
+      display_order: 11,
+      is_landing_visible: true,
+    },
+    {
+      code: 'CHI_EMERGENCY_AID',
+      display_category: 'Emergency',
+      est_benefit_label: 'One-time emergency assistance',
+      governing_citation: CHI_PROGRAM_GOVERNING_CITATIONS['CHI_EMERGENCY_AID'],
+      cta_href: '/apply/chi/emergency-aid',
+      display_order: 12,
+      is_landing_visible: true,
+    },
+  ];
+
+  for (const prog of chiPrograms) {
+    await db.execute(sql`
+      UPDATE benefit_programs SET
+        display_category   = ${prog.display_category},
+        est_benefit_label  = ${prog.est_benefit_label},
+        governing_citation = ${prog.governing_citation},
+        cta_href           = ${prog.cta_href},
+        display_order      = ${prog.display_order},
+        is_landing_visible = ${prog.is_landing_visible},
+        updated_at         = NOW()
+      WHERE code = ${prog.code}
+    `);
+  }
+  log.info(
+    '[seedChiTenant] benefit_programs display config updated for CHI_UBR, CHI_CITYKEY, CHI_EMERGENCY_AID',
+  );
+
+  console.log(
+    '\n✓ CHI tenant seed complete.\n' +
+      '  Tenant              : chi (City of Chicago)\n' +
+      '  Layer               : municipal (DFSS)\n' +
+      '  Parent              : il (Illinois state)\n' +
+      '  Brand               : primary=#003399 secondary=#0058A3 accent=#CC0000\n' +
+      '  Agency              : Chicago Department of Family and Support Services (DFSS)\n' +
+      '  Programs            : CHI_UBR, CHI_CITYKEY, CHI_EMERGENCY_AID + SNAP, Medicaid,\n' +
+      '                        TANF, LIHEAP, VITA, TAX_CREDITS (IL state via parent chain)\n' +
+      '  Authentication      : no development accounts are seeded\n',
+  );
+}

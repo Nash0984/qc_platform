@@ -1,0 +1,18 @@
+/**
+ * seedQcPolicyParameters — stubbed no-op.
+ *
+ * Reference data previously emitted by this seed has been moved to
+ * migrations/20260722120003_seed_qc_policy_parameters.sql.
+ * This function is retained as a no-op so that existing callers in
+ * seed.ts continue to compile without modification.
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedQcPolicyParameters');
+
+export async function seedQcPolicyParameters(): Promise<void> {
+  logger.info(
+    '[seedQcPolicyParameters] no-op: data managed by migration 20260722120003',
+  );
+}

@@ -1,0 +1,272 @@
+import { relations } from 'drizzle-orm';
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  serial,
+  date,
+  index,
+} from 'drizzle-orm/pg-core';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+
+export const households = pgTable(
+  'households',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    primaryUserId: varchar('primary_user_id').notNull(),
+    address: jsonb('address'),
+    householdSize: integer('household_size').default(1),
+    totalMonthlyIncome: integer('total_monthly_income'), // cents
+    totalAssets: integer('total_assets'), // cents
+    globalMpiId: varchar('global_mpi_id', { length: 36 }),
+    // BCP-47 primary language for household-level notice generation routing.
+    // Propagated from MPI winner on deduplication merge (ACA § 1557 / Title VI).
+    primaryLanguageCode: varchar('primary_language_code', { length: 10 }),
+    // Opt-out gate for automated SMS outreach (TCPA 47 U.S.C. § 227).
+    // Default FALSE (opted in). Set TRUE via signed opt-out link or STOP reply.
+    // Task #8975: proactive SMS renewal outreach for high-risk disenrollment cases.
+    smsOptOut: boolean('sms_opt_out').notNull().default(false),
+    deletedAt: timestamp('deleted_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_households_tenant').on(table.tenantId),
+    index('idx_households_user').on(table.primaryUserId),
+    index('idx_households_mpi').on(table.globalMpiId),
+  ],
+);
+
+export const householdMembers = pgTable(
+  'household_members',
+  {
+    id: serial('id').primaryKey(),
+    householdProfileId: integer('household_profile_id').notNull(),
+    householdId: integer('household_id').references(() => households.id),
+    firstName: text('first_name'),
+    lastName: text('last_name'),
+    relationship: text('relationship').notNull(),
+    // ── AES-256-GCM encrypted companion columns (IRS Pub 1075, HIPAA §164.312(a)(2)(iv)) ──
+    // NOTE: ssn_last_four (AES-256-GCM encrypted) dropped in task #7248 — all read paths
+    // now use ssnLastFourBlindIndex for equality lookups. The encrypted column is no longer
+    // needed because FDSH/ex-parte paths that required the decrypted value fall back to '0000'.
+    // NOTE: date_of_birth (plain date) and income_amount (plain int) columns were dropped
+    // in migration 20260522500000_task3887_drop_plaintext_pii (task #277 completion).
+    // Encrypted date-of-birth (ISO 8601 YYYY-MM-DD) stored as JSON AES-256-GCM ciphertext.
+    // NOT NULL: DOB is required for eligibility determination (7 CFR § 273.2(f)(1)(viii)).
+    dateOfBirthEncrypted: text('date_of_birth_encrypted').notNull(),
+    // HMAC-SHA256 blind index for DOB equality lookups (OWASP ASVS 4.0 §8.3.4).
+    // Derived from ENCRYPTION_KEY with domain separation "jawn:pii:dob-blind-index:v1:".
+    // Enables O(log n) DOB lookups without decryption or plaintext exposure.
+    // NOT NULL: empty-string sentinel ('') used when DOB is unavailable at intake.
+    // Task #5232: NOT NULL enforced to prevent applicants from being silently excluded
+    // from lookupApplicationStatus results (the 794-row gap root cause).
+    dobBlindIndex: text('dob_blind_index').notNull().default(''),
+    // HMAC-SHA256 blind index for SSN last-4 equality lookups without exposing plaintext.
+    // Deterministic: same value always produces the same index token.
+    // NOT NULL: empty-string sentinel ('') used when SSN is not provided.
+    // Task #5232: NOT NULL enforced to prevent applicants from being silently excluded
+    // from lookupApplicationStatus results (the 794-row gap root cause).
+    ssnLastFourBlindIndex: text('ssn_last_four_blind_index')
+      .notNull()
+      .default(''),
+    // Encrypted per-member income amount (integer cents) stored as JSON AES-256-GCM ciphertext.
+    // NOT NULL: income must be explicitly reported (use encrypted '0' cents for zero-income members).
+    incomeAmountEncrypted: text('income_amount_encrypted').notNull(),
+
+    incomeType: text('income_type'),
+    incomeFrequency: text('income_frequency'),
+    employmentStatus: text('employment_status'),
+    hasDisability: boolean('has_disability').default(false),
+    isStudent: boolean('is_student').default(false),
+    isTaxFiler: boolean('is_tax_filer').default(false),
+    isDependent: boolean('is_dependent').default(false),
+    isHeadOfHousehold: boolean('is_head_of_household').default(false),
+    citizenshipStatus: text('citizenship_status'),
+    isCitizen: boolean('is_citizen').default(true),
+    immigrationStatus: text('immigration_status'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    retentionCategory: text('retention_category'),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    legalHold: boolean('legal_hold').default(false),
+    retentionUntil: timestamp('retention_until'),
+    filedAt: timestamp('filed_at'),
+    submittedAt: timestamp('submitted_at'),
+    serviceDate: timestamp('service_date'),
+    deletedAt: timestamp('deleted_at'),
+    scheduledForDeletion: boolean('scheduled_for_deletion').default(false),
+    // Tenant isolation (MARS-E 2.2 AC-3 / OWASP ASVS 4.0 §1.4.5).
+    // Mirrors households.tenant_id and household_profiles.tenant_id so RLS can
+    // enforce direct isolation on this table without requiring a join.
+    // Nullable for backward compatibility — rows created before this column
+    // was added inherit isolation transitively through household_profile_id.
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    // BCP-47 member-level language code (overrides household level when set).
+    primaryLanguageCode: varchar('primary_language_code', { length: 10 }),
+    // Self-reported race/ethnicity (OMB 1997 categories). Collected for equity analytics.
+    raceEthnicity: varchar('race_ethnicity', { length: 100 }),
+    // Task #419 — Individual-level Medicaid ex parte renewal (42 CFR §§ 435.916, 435.952).
+    // Tracks the outcome of the most recent individual ex parte renewal sweep for this member.
+    // Values: 'auto_renewed' | 'manual_review_required' | 'ineligible' | 'pending' | null (not yet swept).
+    certificationRenewalStatus: text('certification_renewal_status'),
+    // Task #5263 — Application-time FDSH consent token (regulatory traceability).
+    // A UUID generated and stored at intake submission time so the token is traceable to a real
+    // consent event rather than derived on the fly during ex parte renewal.
+    // Per 42 CFR § 435.945(c): consent must be verifiable; a derived string cannot satisfy audit challenges.
+    // Nullable for backward compatibility — rows created before this migration have no stored token.
+    // _executeDataSourceQuery falls back to the synthesized format and logs a warning for legacy rows.
+    fdshConsentToken: text('fdsh_consent_token'),
+  },
+  (table) => [
+    index('household_members_household_profile_id_idx').on(
+      table.householdProfileId,
+    ),
+    index('household_members_created_at_idx').on(table.createdAt),
+    index('idx_household_members_household').on(table.householdId),
+    // Blind-index column supports O(log n) SSN last-4 equality lookups.
+    index('idx_household_members_ssn_blind').on(table.ssnLastFourBlindIndex),
+    // Blind-index column supports O(log n) DOB equality lookups without plaintext scan.
+    index('idx_household_members_dob_blind').on(table.dobBlindIndex),
+  ],
+);
+
+export const householdProfiles = pgTable(
+  'household_profiles',
+  {
+    id: varchar('id').primaryKey(),
+    userId: varchar('user_id').notNull(),
+    name: text('name').notNull(),
+    profileMode: text('profile_mode').notNull(),
+    householdSize: integer('household_size').notNull(),
+    jurisdictionCode: text('jurisdiction_code').notNull(),
+    county: text('county'),
+    employmentIncome: integer('employment_income'), // cents
+    unearnedIncome: integer('unearned_income'), // cents
+    selfEmploymentIncome: integer('self_employment_income'), // cents
+    householdAssets: integer('household_assets'), // cents
+    rentOrMortgage: integer('rent_or_mortgage'), // cents
+    utilityCosts: integer('utility_costs'), // cents
+    medicalExpenses: integer('medical_expenses'), // cents
+    childcareExpenses: integer('childcare_expenses'), // cents
+    elderlyOrDisabled: boolean('elderly_or_disabled'),
+    filingStatus: text('filing_status'),
+    taxpayerFirstName: text('taxpayer_first_name'),
+    taxpayerLastName: text('taxpayer_last_name'),
+    // @control(IRS-1075/9.4 / HIPAA §164.312(a)(2)(iv)): AES-256-GCM encrypted taxpayer SSN.
+    // Plaintext taxpayer_ssn (jsonb) dropped in task #4956 — encrypted column is sole storage.
+    // Stores kmsService.platformEncryptField() base64 blob.
+    taxpayerSsnEncrypted: text('taxpayer_ssn_encrypted'),
+    // HMAC-SHA256 blind index for taxpayer SSN equality lookups (OWASP ASVS 4.0 §8.3.4).
+    // Derived from ENCRYPTION_KEY with domain separation "jawn:pii:blind-index:v1:".
+    taxpayerSsnBlindIndex: text('taxpayer_ssn_blind_index'),
+    // @control(IRS-1075/9.4 / HIPAA §164.312(a)(2)(iv)): AES-256-GCM encrypted taxpayer DOB.
+    // Plaintext taxpayer_date_of_birth (date) dropped in task #4956 — encrypted column is sole storage.
+    taxpayerDateOfBirthEncrypted: text('taxpayer_date_of_birth_encrypted'),
+    // HMAC-SHA256 blind index for taxpayer DOB equality lookups (OWASP ASVS 4.0 §8.3.4).
+    taxpayerDobBlindIndex: text('taxpayer_dob_blind_index'),
+    taxpayerBlind: boolean('taxpayer_blind'),
+    taxpayerDisabled: boolean('taxpayer_disabled'),
+    spouseFirstName: text('spouse_first_name'),
+    spouseLastName: text('spouse_last_name'),
+    // @control(IRS-1075/9.4 / HIPAA §164.312(a)(2)(iv)): AES-256-GCM encrypted spouse SSN.
+    // Plaintext spouse_ssn (jsonb) dropped in task #4956 — encrypted column is sole storage.
+    spouseSsnEncrypted: text('spouse_ssn_encrypted'),
+    // HMAC-SHA256 blind index for spouse SSN equality lookups (OWASP ASVS 4.0 §8.3.4).
+    spouseSsnBlindIndex: text('spouse_ssn_blind_index'),
+    // @control(IRS-1075/9.4 / HIPAA §164.312(a)(2)(iv)): AES-256-GCM encrypted spouse DOB.
+    // Plaintext spouse_date_of_birth (date) dropped in task #4956 — encrypted column is sole storage.
+    spouseDateOfBirthEncrypted: text('spouse_date_of_birth_encrypted'),
+    // HMAC-SHA256 blind index for spouse DOB equality lookups (OWASP ASVS 4.0 §8.3.4).
+    spouseDobBlindIndex: text('spouse_dob_blind_index'),
+    spouseBlind: boolean('spouse_blind'),
+    spouseDisabled: boolean('spouse_disabled'),
+    streetAddress: text('street_address'),
+    aptNumber: text('apt_number'),
+    city: text('city'),
+    zipCode: text('zip_code'),
+    dependents: jsonb('dependents'),
+    wageWithholding: integer('wage_withholding'), // cents
+    estimatedTaxPayments: integer('estimated_tax_payments'), // cents
+    clientCaseId: varchar('client_case_id'),
+    clientIdentifier: text('client_identifier'),
+    notes: text('notes'),
+    tags: text('tags').array(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    retentionCategory: text('retention_category'),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .notNull()
+      .default(false),
+    deletionApprovedBy: varchar('deletion_approved_by'),
+    deletionApprovedAt: timestamp('deletion_approved_at'),
+    deletionScheduledDate: date('deletion_scheduled_date'),
+    lastUsedAt: timestamp('last_used_at'),
+    lastTaxYear: integer('last_tax_year'),
+    lastBenefitYear: integer('last_benefit_year'),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    legalHold: boolean('legal_hold'),
+    filedAt: timestamp('filed_at'),
+    submittedAt: timestamp('submitted_at'),
+    serviceDate: timestamp('service_date'),
+    deletedAt: timestamp('deleted_at'),
+    totalMonthlyIncome: integer('total_monthly_income'), // cents
+    monthlyIncome: integer('monthly_income'), // cents
+    hasChildren: boolean('has_children'),
+    hasElderly: boolean('has_elderly'),
+    hasDisabled: boolean('has_disabled'),
+    employmentStatus: text('employment_status'),
+    housingStatus: text('housing_status'),
+  },
+  (table) => [
+    index('idx_household_profiles_user').on(table.userId),
+    index('idx_household_profiles_state').on(table.jurisdictionCode),
+    // Blind-index columns for O(log n) SSN and DOB equality lookups without plaintext scan.
+    index('idx_household_profiles_taxpayer_ssn_blind').on(
+      table.taxpayerSsnBlindIndex,
+    ),
+    index('idx_household_profiles_spouse_ssn_blind').on(
+      table.spouseSsnBlindIndex,
+    ),
+    index('idx_household_profiles_taxpayer_dob_blind').on(
+      table.taxpayerDobBlindIndex,
+    ),
+    index('idx_household_profiles_spouse_dob_blind').on(
+      table.spouseDobBlindIndex,
+    ),
+  ],
+);
+
+export const householdMembersRelations = relations(
+  householdMembers,
+  ({ one }) => ({
+    householdProfile: one(householdProfiles, {
+      fields: [householdMembers.householdProfileId],
+      references: [householdProfiles.id],
+    }),
+  }),
+);
+
+export type Household = typeof households.$inferSelect;
+export type InsertHousehold = typeof households.$inferInsert;
+
+export type HouseholdMember = typeof householdMembers.$inferSelect;
+export type InsertHouseholdMember = typeof householdMembers.$inferInsert;
+
+export type HouseholdProfile = typeof householdProfiles.$inferSelect;
+export type InsertHouseholdProfile = typeof householdProfiles.$inferInsert;

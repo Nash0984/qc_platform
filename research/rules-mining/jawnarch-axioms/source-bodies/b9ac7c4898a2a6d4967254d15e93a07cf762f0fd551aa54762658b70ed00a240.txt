@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {
+  getFederalSsiBenefitRate,
+  getFederalSsiResourceLimit,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+import {
+  getSsiFbrCents,
+  getSsiResourceLimitCents,
+  getTanfStateMaxCents,
+} from './qcThresholds.loader';
+import {validatePolicyAsOf} from '../../engine/policy/policyAsOf';
+
+const policyClock = {
+  asOfDate: '2026-10-22',
+  timeZone: 'America/New_York',
+};
+
+test('SSI QC values resolve their federal source without unrelated program reads', async () => {
+  assert.equal(
+    await getSsiFbrCents(false, policyClock),
+    getFederalSsiBenefitRate(false, policyClock.asOfDate) * 100,
+  );
+  assert.equal(
+    await getSsiResourceLimitCents(true, policyClock),
+    getFederalSsiResourceLimit(true, policyClock.asOfDate) * 100,
+  );
+});
+
+test('QC cannot replace an uncovered SSI period with a current amount', async () => {
+  await assert.rejects(
+    getSsiFbrCents(false, {...policyClock, asOfDate: '1900-01-01'}),
+    ManualReviewRequiredError,
+  );
+});
+
+test('TANF QC reads the actual household size rather than clamping it to eight', async () => {
+  const amount = await getTanfStateMaxCents(
+    ' MD ',
+    12,
+    policyClock,
+    async (program, key, jurisdiction, asOf) => {
+      assert.equal(program, 'TANF');
+      assert.equal(key, 'tanf_payment_standard_12person');
+      assert.equal(jurisdiction, 'md');
+      assert.deepEqual(validatePolicyAsOf(asOf), policyClock);
+      return 123456;
+    },
+  );
+  assert.equal(amount, 123456);
+});
+
+test('TANF QC preserves a recorded zero and propagates missing policy', async () => {
+  assert.equal(
+    await getTanfStateMaxCents('md', 1, policyClock, async () => 0),
+    0,
+  );
+  const missing = new ManualReviewRequiredError(
+    {
+      key: 'TANF.tanf_payment_standard_1person',
+      jurisdictionCode: 'md',
+      asOfDate: policyClock.asOfDate,
+    },
+    'missing',
+  );
+  await assert.rejects(
+    getTanfStateMaxCents('md', 1, policyClock, async () => {
+      throw missing;
+    }),
+    error => error === missing,
+  );
+});

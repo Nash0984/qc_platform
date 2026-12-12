@@ -1,0 +1,586 @@
+/**
+ * FDSH / TWN Income Verification Adapter
+ * =======================================
+ * Wraps Federal Data Services Hub (FDSH) and Equifax The Work Number (TWN)
+ * behind the platform's canonical retry / circuit-breaker primitives.
+ *
+ * PRODUCTION REQUIREMENTS:
+ *   1. FDSH_API_URL   — FDSH endpoint (Federal Data Services Hub)
+ *   2. FDSH_API_KEY   — FDSH credentials
+ *   3. TWN_API_URL    — Equifax TWN endpoint
+ *   4. TWN_API_KEY    — Equifax credentials + data sharing agreement
+ *
+ * DATA SOURCES:
+ *   - FDSH (42 CFR § 435.945) — CMS-operated hub for electronic data matches
+ *   - TWN (Equifax, 7 CFR 273.2(f)(4)) — Instant employment/income verification
+ *     NOTE: TWN is fee-based as of July 1 2024; SteadyIQ / state wage API preferred
+ *
+ * STUB MODE (Unconfigured):
+ *   - When FDSH_API_URL + FDSH_API_KEY are absent, the adapter degrades gracefully:
+ *     logs a WARN to the audit ledger and returns a stub payload marked
+ *     `{ stub: true, source: 'fdsh-unconfigured' }`. Callers must check `stub`
+ *     and route the case to `pending_review` rather than auto-renewing on unverified
+ *     data per 42 CFR § 435.945. The adapter NEVER throws in unconfigured mode.
+ *   - All calls are audited per FCRA / IRS Pub 1075 regardless of mode.
+ *
+ * LIVE MODE (When FDSH_API_URL + FDSH_API_KEY are set):
+ *   - Makes a real HTTP call to the FDSH endpoint with the provided credentials.
+ *   - Uses AbortController via createAbortableRequest to prevent socket leaks.
+ *   - Activation: set FDSH_API_URL and FDSH_API_KEY as Replit Secrets.
+ *
+ * COMPLIANCE:
+ *   - Every adapter call triggers auditLogService.logExternalService()
+ *     with complianceFramework: 'IRS-1075,FCRA' on ALL three code paths:
+ *     success, failure (retry exhausted), and circuit-open short-circuit.
+ *   - normalizeToMAGIComponents() must NOT guess or assume pay frequencies.
+ *     Any unrecognized payFrequency value throws NormalizationError — the caller
+ *     is responsible for routing the case to HITL.
+ */
+
+import crypto from 'crypto';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { z } from 'zod';
+import {
+  CircuitBreakerState,
+  ResilienceConfig,
+  createAbortableRequest,
+  withRetry,
+  isCircuitOpen,
+  validateInboundShape,
+} from '../../api/infrastructure/resilience.primitives';
+import { getIntegrationProductionGate } from '../../governance/integrationReadiness/service';
+import { createResilienceConfigWithMonitoring } from '../employer/integrationResilience.service';
+import {
+  IncomeFrequency,
+  MAGIIncomeComponents,
+} from '../../programs/medicaid/calculateMagi';
+
+// ── Inbound schema (drift detection) ──────────────────────────────────────────
+
+/**
+ * FdshLiveResponseSchema — Zod schema for the raw FDSH live API response.
+ * Used by validateInboundShape() to detect upstream contract drift before
+ * normalizeToMAGIComponents() processes the payload.
+ *
+ * Citation: 42 CFR § 435.945; IRS Pub 1075 § 4 (FDSH payload structure).
+ */
+export const FdshLiveResponseSchema = z.object({
+  verificationId: z.string(),
+  grossIncomeAmount: z.number(),
+  payFrequency: z.string(),
+  socialSecurityAmount: z.number().optional(),
+  taxExemptInterestAmount: z.number().optional(),
+  foreignIncomeAmount: z.number().optional(),
+});
+
+// ── NormalizationError ─────────────────────────────────────────────────────────
+
+/**
+ * Thrown by normalizeToMAGIComponents() when the external payload contains
+ * a payFrequency value not in the known set {annual, monthly, biweekly, weekly}.
+ * Callers MUST catch this error and route the case to HITL — silent frequency
+ * guessing is prohibited (a wrong multiplier produces legally incorrect MAGI).
+ */
+export class NormalizationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NormalizationError';
+  }
+}
+
+// ── FDSHNotConfiguredError ──────────────────────────────────────────────────────
+
+/**
+ * @deprecated ARC-107 — FDSHNotConfiguredError is no longer thrown by
+ * verifyIncomeFdsh(). The adapter now degrades gracefully when FDSH_API_URL +
+ * FDSH_API_KEY are absent, returning a stub payload instead of throwing.
+ * Callers that previously caught this error should check `result.stub === true`
+ * and route the case to `pending_review` per 42 CFR § 435.945.
+ * Kept for backward compatibility with any external callers that reference the
+ * class by name; will be removed in a future cleanup sprint.
+ */
+export class FDSHNotConfiguredError extends Error {
+  constructor(message?: string) {
+    super(
+      message ??
+        'FDSH income verification is not configured. ' +
+          'Set FDSH_API_URL and FDSH_API_KEY to activate live verification ' +
+          '. ' +
+          'Do NOT auto-renew on unverified data per 42 CFR § 435.945.',
+    );
+    this.name = 'FDSHNotConfiguredError';
+  }
+}
+
+// ── Frequency mapping (strict) ─────────────────────────────────────────────────
+
+/**
+ * Exact mapping from external payFrequency strings to platform IncomeFrequency enum.
+ * Any value NOT in this map must throw NormalizationError — no defaults, no guessing.
+ */
+const EXTERNAL_FREQ_MAP: Readonly<Record<string, IncomeFrequency>> = {
+  annual: IncomeFrequency.ANNUAL,
+  monthly: IncomeFrequency.MONTHLY,
+  biweekly: IncomeFrequency.BIWEEKLY,
+  weekly: IncomeFrequency.WEEKLY,
+};
+
+// ── Interfaces ─────────────────────────────────────────────────────────────────
+
+export interface FdshVerifyParams {
+  ssn4: string;
+  firstName: string;
+  lastName: string;
+  consentToken: string;
+}
+
+export interface TwnVerifyParams {
+  ssn4: string;
+  firstName: string;
+  lastName: string;
+  consentToken: string;
+}
+
+/**
+ * Raw payload returned by external FDSH/TWN API.
+ * Dollar amounts (not cents) — normalizeToMAGIComponents() performs the
+ * boundary conversion to integer cents.
+ */
+export interface ExternalIncomePayload {
+  verificationId: string;
+  success: boolean;
+  grossIncomeAmount: number;
+  payFrequency: string;
+  socialSecurityAmount?: number;
+  taxExemptInterestAmount?: number;
+  foreignIncomeAmount?: number;
+  source: 'FDSH' | 'TWN';
+  legalCitation: string;
+  stub?: boolean;
+  stubReason?: string;
+}
+
+// ── Service ────────────────────────────────────────────────────────────────────
+
+const SERVICE_NAME = 'FDSHIncomeVerification';
+
+class FdshAdapterService {
+  private readonly fdshConfig: ResilienceConfig;
+  private readonly twnConfig: ResilienceConfig;
+  private readonly circuitBreakers: Record<'fdsh' | 'twn', CircuitBreakerState>;
+
+  constructor() {
+    this.fdshConfig = createResilienceConfigWithMonitoring(
+      `${SERVICE_NAME}.FDSH`,
+      {
+        timeoutMs: getEnv().FDSH_TIMEOUT_MS ?? 30000,
+        maxRetries: getEnv().FDSH_MAX_RETRIES ?? 3,
+      },
+    );
+    this.twnConfig = createResilienceConfigWithMonitoring(
+      `${SERVICE_NAME}.TWN`,
+      {
+        timeoutMs: getEnv().TWN_TIMEOUT_MS ?? 30000,
+        maxRetries: getEnv().TWN_MAX_RETRIES ?? 3,
+      },
+    );
+    this.circuitBreakers = {
+      fdsh: {
+        failures: 0,
+        lastFailureTime: 0,
+        isOpen: false,
+        lastSuccessTime: 0,
+      },
+      twn: {
+        failures: 0,
+        lastFailureTime: 0,
+        isOpen: false,
+        lastSuccessTime: 0,
+      },
+    };
+  }
+
+  // ── FCRA audit (called on ALL paths: success, failure, circuit-open) ──────────
+
+  private auditCall(
+    methodName: string,
+    success: boolean,
+    durationMs: number,
+    circuitBreakerOpen: boolean,
+    errorMessage?: string,
+  ): void {
+    logger.info(`[AUDIT] [${SERVICE_NAME}] ${methodName}`, {
+      auditType: 'external_api_call',
+      complianceFramework: 'IRS-1075,FCRA',
+      service: SERVICE_NAME,
+      success,
+      durationMs,
+      circuitBreakerOpen,
+      errorMessage,
+      timestamp: new Date().toISOString(),
+    });
+    auditLogService
+      .logExternalService({
+        service: SERVICE_NAME,
+        action: methodName,
+        success,
+        responseTime: durationMs,
+        error: errorMessage,
+        metadata: {
+          circuitBreakerOpen,
+          complianceFramework: 'IRS-1075,FCRA',
+        },
+      })
+      .catch((err) => {
+        logger.warn('[fdshAdapter] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+  }
+
+  // ── Retry wrapper with audit on all three paths ───────────────────────────────
+
+  private async withAuditedRetry<T>(
+    methodName: string,
+    source: 'fdsh' | 'twn',
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const config = source === 'fdsh' ? this.fdshConfig : this.twnConfig;
+    const state = this.circuitBreakers[source];
+    const startTime = Date.now();
+
+    if (isCircuitOpen(state, config)) {
+      const errMsg = `${source.toUpperCase()} circuit breaker open — income verification unavailable`;
+      this.auditCall(methodName, false, Date.now() - startTime, true, errMsg);
+      throw new Error(`Circuit breaker open for ${config.serviceName}`);
+    }
+
+    try {
+      const result = await withRetry(fn, config, state);
+      this.auditCall(methodName, true, Date.now() - startTime, false);
+      return result;
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      this.auditCall(methodName, false, Date.now() - startTime, false, errMsg);
+      throw err;
+    }
+  }
+
+  // ── FDSH verification ─────────────────────────────────────────────────────────
+
+  /**
+   * Verify income via the Federal Data Services Hub (ARC-107).
+   *
+   * LIVE MODE — activated when FDSH_API_URL + FDSH_API_KEY are set:
+   *   Makes a real HTTPS call to the FDSH endpoint using the provided credentials.
+   *   Uses createAbortableRequest to prevent socket leaks on per-attempt timeout.
+   *
+   * GRACEFUL DEGRADATION — when FDSH_API_URL or FDSH_API_KEY are absent:
+   *   Logs a WARN to the audit ledger and returns a stub payload with
+   *   `stub: true` and `stubReason: 'fdsh-unconfigured'`. Does NOT throw.
+   *   Callers MUST check `result.stub === true` and route the affected case to
+   *   `pending_review` rather than auto-renewing on unverified data.
+   *
+   * Citation: 42 CFR § 435.945 — electronic data matches for Medicaid eligibility.
+   * Activation: set FDSH_API_URL and FDSH_API_KEY.
+   */
+  async verifyIncomeFdsh(
+    params: FdshVerifyParams,
+  ): Promise<ExternalIncomePayload> {
+    const readiness = await getIntegrationProductionGate({
+      sourceId: 'federal_data_hub',
+      product: 'jawn_iee',
+      capability: 'income_verification',
+    });
+    if (!readiness.allowed) {
+      logger.warn(
+        `[${SERVICE_NAME}] Governed FDSH readiness blocked the external call`,
+        {
+          stubMode: true,
+          reason: readiness.reason,
+        },
+      );
+      return {
+        verificationId: `FDSH-BLOCKED-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        success: false,
+        grossIncomeAmount: 0,
+        payFrequency: 'annual',
+        source: 'FDSH',
+        legalCitation: '42 CFR § 435.945 — electronic data matches via FDSH',
+        stub: true,
+        stubReason: `governed-readiness-blocked: ${readiness.reason}`,
+      };
+    }
+    // Circuit-breaker check runs first — even in unconfigured/stub mode.
+    // This preserves the documented fail-closed contract: a deliberately open
+    // circuit (e.g. repeated failures or forceOpenCircuitForTest()) must surface
+    // as a thrown error regardless of whether FDSH credentials are present.
+    const cbState = this.circuitBreakers['fdsh'];
+    if (isCircuitOpen(cbState, this.fdshConfig)) {
+      const cbStartTime = Date.now();
+      const errMsg = `FDSH circuit breaker open — income verification unavailable`;
+      this.auditCall(
+        'verifyIncomeFdsh',
+        false,
+        Date.now() - cbStartTime,
+        true,
+        errMsg,
+      );
+      throw new Error(
+        `Circuit breaker open for ${this.fdshConfig.serviceName}`,
+      );
+    }
+
+    const env = getEnv();
+    const fdshApiUrl = env.FDSH_API_URL;
+    const fdshApiKey = env.FDSH_API_KEY;
+    const isConfigured = !!(fdshApiUrl && fdshApiKey);
+
+    if (!isConfigured) {
+      const warnMsg =
+        '[ARC-107] FDSH income verification not configured — FDSH_API_URL and FDSH_API_KEY ' +
+        'are absent. Returning unconfigured-stub. Caller MUST route case to pending_review ' +
+        'per 42 CFR § 435.945. Set FDSH_API_URL and FDSH_API_KEY after CMS access is approved.';
+      logger.warn(`[${SERVICE_NAME}] ${warnMsg}`, {
+        firstName: params.firstName,
+        lastName: params.lastName,
+        stubMode: true,
+        stubReason: 'fdsh-unconfigured',
+        legalCitation: '42 CFR § 435.945 — electronic data matches via FDSH',
+        activationPath:
+          'Set FDSH_API_URL and FDSH_API_KEY after CMS access is approved',
+      });
+      auditLogService
+        .logExternalService({
+          service: SERVICE_NAME,
+          action: 'verifyIncomeFdsh',
+          success: false,
+          responseTime: 0,
+          error: 'fdsh-unconfigured',
+          metadata: {
+            complianceFramework: 'IRS-1075,FCRA',
+            stubMode: true,
+            stubReason: 'fdsh-unconfigured',
+            arc107: true,
+          },
+        })
+        .catch((err) => {
+          logger.warn('[fdshAdapter] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return {
+        verificationId: `FDSH-UNCFG-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        success: false,
+        grossIncomeAmount: 0,
+        payFrequency: 'annual',
+        source: 'FDSH' as const,
+        legalCitation: '42 CFR § 435.945 — electronic data matches via FDSH',
+        stub: true,
+        stubReason: 'fdsh-unconfigured',
+      };
+    }
+
+    return this.withAuditedRetry('verifyIncomeFdsh', 'fdsh', async () => {
+      const requestFn = createAbortableRequest((signal) =>
+        fetch(`${fdshApiUrl}/fdsh/income/v1/verify`, {
+          method: 'POST',
+          signal,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${fdshApiKey}`,
+            'X-FDSH-Correlation-ID': crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            ssn4: params.ssn4,
+            firstName: params.firstName,
+            lastName: params.lastName,
+            consentToken: params.consentToken,
+          }),
+        }),
+      );
+
+      const response = await requestFn();
+
+      if (!response.ok) {
+        const body = await response.text();
+        const httpErr = Object.assign(
+          new Error(`FDSH HTTP ${response.status}: ${body}`),
+          {
+            status: response.status,
+          },
+        );
+        throw httpErr;
+      }
+
+      const raw = (await response.json()) as unknown;
+      const validated = validateInboundShape(
+        FdshLiveResponseSchema,
+        raw,
+        'FDSH.LiveResponse',
+      );
+      if (!validated.success) {
+        logger.warn(
+          '[FdshAdapterService] FDSH live response schema drift detected — falling back to stub',
+          {
+            issueCount: validated.issues.length,
+            firstIssue: validated.issues[0]?.message,
+          },
+        );
+        return {
+          verificationId: `FDSH-DRIFT-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+          success: false,
+          grossIncomeAmount: 0,
+          payFrequency: 'annual',
+          source: 'FDSH' as const,
+          legalCitation: '42 CFR § 435.945 — electronic data matches via FDSH',
+          stub: true,
+          stubReason: 'fdsh-schema-drift',
+        };
+      }
+      const payload = validated.data;
+
+      return {
+        verificationId:
+          payload.verificationId ??
+          `FDSH-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        success: true,
+        grossIncomeAmount: payload.grossIncomeAmount,
+        payFrequency: payload.payFrequency,
+        socialSecurityAmount: payload.socialSecurityAmount,
+        taxExemptInterestAmount: payload.taxExemptInterestAmount,
+        foreignIncomeAmount: payload.foreignIncomeAmount,
+        source: 'FDSH' as const,
+        legalCitation: '42 CFR § 435.945 — electronic data matches via FDSH',
+        stub: false,
+      };
+    });
+  }
+
+  // ── TWN verification ──────────────────────────────────────────────────────────
+
+  /**
+   * Verify income via Equifax The Work Number.
+   * NOTE: TWN is fee-based as of July 1 2024; prefer FDSH / state wage API when possible.
+   * PRODUCTION: blocked — real API integration and data sharing agreement required.
+   * DEVELOPMENT: returns synthetic income payload for workflow testing.
+   *
+   * Citation: 7 CFR 273.2(f)(4) — third-party income verification for SNAP.
+   */
+  async verifyIncomeTwn(
+    params: TwnVerifyParams,
+  ): Promise<ExternalIncomePayload> {
+    void params;
+    throw new Error(
+      'TWN income verification is not configured. Configure the real Equifax TWN integration and data sharing agreement before use.',
+    );
+  }
+
+  // ── Normalization ─────────────────────────────────────────────────────────────
+
+  /**
+   * Convert an external income payload to the platform's MAGIIncomeComponents.
+   *
+   * BOUNDARY CONVERSION: dollars → integer cents via Math.round().
+   *   All subsequent arithmetic must use integer operations only.
+   *
+   * STRICT FREQUENCY MAPPING: payFrequency must be one of
+   *   {annual, monthly, biweekly, weekly} (case-insensitive).
+   *   ANY OTHER VALUE throws NormalizationError — no silent defaults.
+   *   The caller is responsible for catching this error and routing to HITL.
+   *
+   * @throws {NormalizationError} When payload.payFrequency is not a known value.
+   */
+  normalizeToMAGIComponents(
+    payload: ExternalIncomePayload,
+  ): MAGIIncomeComponents {
+    const rawFreq =
+      typeof payload.payFrequency === 'string'
+        ? payload.payFrequency.toLowerCase()
+        : '';
+    const freq = EXTERNAL_FREQ_MAP[rawFreq];
+
+    if (freq === undefined) {
+      throw new NormalizationError(
+        `normalizeToMAGIComponents: unrecognized payFrequency '${payload.payFrequency}'. ` +
+          `Known values: annual, monthly, biweekly, weekly. ` +
+          `Case must be routed to HITL — silent frequency guessing is prohibited ` +
+          `(wrong multiplier produces legally incorrect MAGI under 42 CFR § 435.603).`,
+      );
+    }
+
+    const adjustedGrossIncomeCents = Math.round(
+      payload.grossIncomeAmount * 100,
+    );
+    const nonTaxableSocialSecurityCents =
+      payload.socialSecurityAmount !== undefined
+        ? Math.round(payload.socialSecurityAmount * 100)
+        : undefined;
+    const taxExemptInterestCents =
+      payload.taxExemptInterestAmount !== undefined
+        ? Math.round(payload.taxExemptInterestAmount * 100)
+        : undefined;
+    const foreignIncomeCents =
+      payload.foreignIncomeAmount !== undefined
+        ? Math.round(payload.foreignIncomeAmount * 100)
+        : undefined;
+
+    return {
+      adjustedGrossIncomeCents,
+      nonTaxableSocialSecurityCents,
+      taxExemptInterestCents,
+      foreignIncomeCents,
+      frequency: freq,
+    };
+  }
+
+  // ── Health / availability ─────────────────────────────────────────────────────
+
+  isServiceAvailable(): {
+    fdsh: {
+      available: boolean;
+      circuitBreakerOpen: boolean;
+      consecutiveFailures: number;
+    };
+    twn: {
+      available: boolean;
+      circuitBreakerOpen: boolean;
+      consecutiveFailures: number;
+    };
+  } {
+    const status = (source: 'fdsh' | 'twn') => {
+      const cb = this.circuitBreakers[source];
+      const config = source === 'fdsh' ? this.fdshConfig : this.twnConfig;
+      const open = isCircuitOpen(cb, config);
+      return {
+        available: !open,
+        circuitBreakerOpen: cb.isOpen,
+        consecutiveFailures: cb.failures,
+      };
+    };
+    return { fdsh: status('fdsh'), twn: status('twn') };
+  }
+
+  // ── Test helpers (development / test use only) ────────────────────────────────
+
+  /** Force a circuit breaker open for unit testing of the HITL fallback path. */
+  forceOpenCircuitForTest(source: 'fdsh' | 'twn'): void {
+    this.circuitBreakers[source].isOpen = true;
+    this.circuitBreakers[source].failures = 5;
+    this.circuitBreakers[source].lastFailureTime = Date.now();
+  }
+
+  /** Reset a circuit breaker to closed state after a unit test. */
+  resetCircuitForTest(source: 'fdsh' | 'twn'): void {
+    this.circuitBreakers[source] = {
+      failures: 0,
+      lastFailureTime: 0,
+      isOpen: false,
+      lastSuccessTime: 0,
+    };
+  }
+}
+
+export const fdshAdapterService = new FdshAdapterService();

@@ -1,0 +1,418 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  getLifecycleOperation,
+  type LifecycleConnection,
+  LifecycleError,
+} from './lifecycle';
+import { publishApprovedRulesAsCode } from '../authority/referenceReconciliation';
+import {
+  draftSnapshotPayload,
+  snapshotDigest,
+  type GoverningSource,
+} from '../../../engine/policy/racGoverningSources';
+
+const digest = `sha256:${'a'.repeat(64)}`;
+const revision = 'b'.repeat(40);
+const governingSources: GoverningSource[] = [
+  {
+    sourceIdentity: 'fixture-statute',
+    locator: 'https://example.gov/statute/fixture',
+    authorityId: 'fixture-statute-authority',
+    sha256: digest,
+    citation: 'Fixture statute §1',
+    sourceType: 'statute',
+    role: 'establishes_requirement',
+    roleExplanation:
+      'This statute establishes the fixture eligibility requirement.',
+  },
+  {
+    sourceIdentity: 'fixture-regulation',
+    locator: 'https://example.gov/regulation/fixture',
+    authorityId: 'fixture-agency',
+    sha256: digest,
+    citation: 'Fixture regulation §2',
+    sourceType: 'regulation',
+    role: 'implements_requirement',
+    roleExplanation:
+      'This regulation implements the fixture statutory requirement.',
+  },
+];
+
+type Draft = Record<string, unknown> & {
+  id: string;
+  status: string;
+};
+
+function draft(overrides: Partial<Draft> = {}): Draft {
+  return {
+    id: 'draft-1',
+    rule_set: 'fixture_rule',
+    rule_type: 'decision_table',
+    owner_product: 'jawn_iee',
+    domain: 'benefits',
+    scope: 'jurisdiction_program',
+    jurisdiction_code: 'US',
+    program_code: 'SNAP',
+    version: 1,
+    representation: 'zen',
+    source_identity: 'fixture-source-2026',
+    source_locator: 'https://example.gov/fixture-source-2026',
+    authority_id: 'authority-fixture',
+    source_digest: digest,
+    citation: 'Fixture authority record',
+    governing_sources: governingSources,
+    formalization_revision: revision,
+    replay_evidence: {
+      fixtureId: 'fixture-1',
+      fixtureDigest: digest,
+      fixtureLocator: 'https://example.gov/fixture-1',
+      solverConfigurationId: 'z3-fixture-1',
+      approvedBy: 'reviewer-1',
+      approvedAt: '2026-01-03T00:00:00.000Z',
+      expectedOutcomes: ['SAT', 'UNSAT', 'UNKNOWN'],
+    },
+    effective_date: new Date('2026-01-01T00:00:00.000Z'),
+    expiration_date: null,
+    dependencies: [],
+    applicability: {},
+    payload: { zenGraph: { nodes: [] } },
+    status: 'approved_pending_reconciliation',
+    created_by: 'author-1',
+    submitted_at: new Date('2026-01-02T00:00:00.000Z'),
+    created_at: new Date('2026-01-02T00:00:00.000Z'),
+    updated_at: new Date('2026-01-02T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+function review(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    decision: 'approve',
+    reason: 'Reviewed fixture authority and executable representation.',
+    reviewer_id: 'reviewer-1',
+    created_at: new Date('2026-01-03T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+class FakeClient {
+  readonly queries: string[] = [];
+  readonly bindings: unknown[][] = [];
+  committed = false;
+  draftRow: Draft;
+  reviewRow: Record<string, unknown>;
+  projection: Record<string, unknown> | undefined;
+
+  constructor(
+    options: {
+      draft?: Partial<Draft>;
+      review?: Partial<Record<string, unknown>>;
+      projection?: Record<string, unknown>;
+    } = {},
+  ) {
+    this.draftRow = draft(options.draft);
+    this.reviewRow = review({
+      draft_snapshot_digest: snapshotDigest(
+        draftSnapshotPayload(this.draftRow),
+      ),
+      ...options.review,
+    });
+    this.projection = options.projection;
+  }
+
+  async query(
+    sql: unknown,
+    values: unknown[] = [],
+  ): Promise<{ rows: Record<string, unknown>[]; rowCount: number }> {
+    const text = String(sql);
+    this.queries.push(text);
+    this.bindings.push(values);
+    if (text === 'BEGIN') return { rows: [], rowCount: 0 };
+    if (text === 'COMMIT') {
+      this.committed = true;
+      return { rows: [], rowCount: 0 };
+    }
+    if (text === 'ROLLBACK') return { rows: [], rowCount: 0 };
+
+    if (
+      text.includes('FROM rac_rule_drafts') &&
+      text.includes("status = 'approved_pending_reconciliation'")
+    ) {
+      return {
+        rows:
+          this.draftRow.status === 'approved_pending_reconciliation'
+            ? [this.draftRow]
+            : [],
+        rowCount:
+          this.draftRow.status === 'approved_pending_reconciliation' ? 1 : 0,
+      };
+    }
+    if (text.includes('FROM rac_rule_reviews')) {
+      return { rows: [this.reviewRow], rowCount: 1 };
+    }
+    if (text.includes('SELECT EXISTS')) {
+      return { rows: [{ exists: false }], rowCount: 1 };
+    }
+    if (text.includes('FROM rac_rules') && text.includes('FOR UPDATE')) {
+      return {
+        rows: this.projection ? [this.projection] : [],
+        rowCount: this.projection ? 1 : 0,
+      };
+    }
+    if (text.includes('INSERT INTO rac_rules')) {
+      this.projection = {
+        jurisdiction_code: values[0],
+        program_code: values[1],
+        domain: values[2],
+        rule_type: values[3],
+        owner_product: values[4],
+        scope: values[5],
+        rule_id: values[6],
+        table_name: values[6],
+        version: values[7],
+        representation: values[20],
+        content: values[8],
+        effective_date: values[9],
+        expiration_date: values[10],
+        source_identity: values[11],
+        source_locator: values[12],
+        authority_id: values[13],
+        source_digest: values[14],
+        citation: values[15],
+        governing_sources: JSON.parse(String(values[16])),
+        formalization_revision: values[17],
+        replay_evidence: values[18],
+        dependencies: JSON.parse(String(values[19])),
+        status: 'approved',
+      };
+      return { rows: [], rowCount: 1 };
+    }
+    if (text.includes('UPDATE rac_rule_drafts')) {
+      if (this.draftRow.status !== 'approved_pending_reconciliation')
+        return { rows: [], rowCount: 0 };
+      this.draftRow.status = 'approved';
+      return { rows: [], rowCount: 1 };
+    }
+    throw new Error(`Unexpected SQL in test double: ${text}`);
+  }
+}
+
+function connection(client: FakeClient): LifecycleConnection {
+  return {
+    pool: {} as LifecycleConnection['pool'],
+    databaseUrl: 'postgresql://fixture@localhost/jawn_iee_fixture',
+    client: client as unknown as LifecycleConnection['client'],
+    operation: getLifecycleOperation('db:rules-as-code:publish'),
+    target: 'jawn_iee',
+    databaseIdentity: 'test',
+    databaseRole: 'jawn_reference_writer',
+  };
+}
+
+test('Rules as Code publication requires a current approving review', async () => {
+  const client = new FakeClient({ review: { decision: 'reject' } });
+  await assert.rejects(
+    () => publishApprovedRulesAsCode(connection(client)),
+    (error: unknown) =>
+      error instanceof LifecycleError &&
+      error.code === 'RULE_APPROVAL_EVIDENCE_MISSING' &&
+      client.queries.includes('ROLLBACK'),
+  );
+  assert.equal(client.committed, false);
+  assert.equal(client.draftRow.status, 'approved_pending_reconciliation');
+});
+
+test('Rules as Code publication rejects approval by the draft author', async () => {
+  const client = new FakeClient({ review: { reviewer_id: 'author-1' } });
+  await assert.rejects(
+    () => publishApprovedRulesAsCode(connection(client)),
+    (error: unknown) =>
+      error instanceof LifecycleError &&
+      error.code === 'RULE_APPROVAL_NOT_INDEPENDENT',
+  );
+  assert.equal(client.committed, false);
+  assert.ok(client.queries.includes('ROLLBACK'));
+  assert.equal(client.queries.some((sql) => sql.includes('INSERT INTO rac_rules')), false);
+  assert.equal(client.draftRow.status, 'approved_pending_reconciliation');
+});
+
+test('Rules as Code publication requires an identified author to establish independent review', async () => {
+  const client = new FakeClient({ draft: { created_by: '' } });
+  await assert.rejects(
+    () => publishApprovedRulesAsCode(connection(client)),
+    (error: unknown) =>
+      error instanceof LifecycleError &&
+      error.code === 'RULE_APPROVAL_NOT_INDEPENDENT',
+  );
+  assert.equal(client.committed, false);
+  assert.ok(client.queries.includes('ROLLBACK'));
+  assert.equal(client.queries.some((sql) => sql.includes('INSERT INTO rac_rules')), false);
+});
+
+test('Rules as Code publication binds status, representation, validation, and approval to their actual SQL columns', async () => {
+  const client = new FakeClient();
+  await publishApprovedRulesAsCode(connection(client));
+  const insertIndex = client.queries.findIndex((sql) => sql.includes('INSERT INTO rac_rules'));
+  assert.notEqual(insertIndex, -1);
+  const sql = client.queries[insertIndex]!;
+  const parameters = client.bindings[insertIndex]!;
+  const match = sql.match(/INSERT INTO rac_rules\s*\(([\s\S]+?)\)\s*VALUES\s*\(([\s\S]+)\)\s*$/u);
+  assert.ok(match, 'The publisher must issue its parameterized INSERT.');
+  const columns = match[1]!.split(',').map((value) => value.trim());
+  const expressions = match[2]!.split(',').map((value) => value.trim());
+  assert.equal(expressions.length, columns.length);
+  const expressionFor = (column: string) => {
+    const index = columns.indexOf(column);
+    assert.notEqual(index, -1, `Missing INSERT column ${column}`);
+    return expressions[index]!;
+  };
+  const parameterFor = (column: string) => {
+    const expression = expressionFor(column);
+    assert.match(expression, /^\$\d+$/u, `${column} must bind a parameter`);
+    return parameters[Number(expression.slice(1)) - 1];
+  };
+  assert.equal(expressionFor('status'), "'approved'");
+  assert.equal(parameterFor('representation'), 'zen');
+  assert.deepEqual(parameterFor('applicability'), {});
+  assert.equal(expressionFor('validation_errors'), 'NULL');
+  assert.equal(parameterFor('approved_by'), 'reviewer-1');
+  assert.deepEqual(parameterFor('approved_at'), client.reviewRow.created_at);
+  assert.equal(parameterFor('created_by'), 'author-1');
+  assert.deepEqual(parameterFor('created_at'), client.draftRow.created_at);
+  assert.equal(typeof parameterFor('governing_sources'), 'string');
+  assert.deepEqual(
+    JSON.parse(String(parameterFor('governing_sources'))),
+    governingSources,
+  );
+  assert.equal(typeof parameterFor('dependencies'), 'string');
+  assert.deepEqual(JSON.parse(String(parameterFor('dependencies'))), []);
+});
+
+test('Rules as Code publication rejects absent governing sources', async () => {
+  const client = new FakeClient({ draft: { governing_sources: null } });
+  await assert.rejects(
+    () => publishApprovedRulesAsCode(connection(client)),
+    (error: unknown) =>
+      error instanceof LifecycleError &&
+      error.code === 'RULE_GOVERNING_SOURCES_INVALID' &&
+      client.queries.includes('ROLLBACK'),
+  );
+  assert.equal(client.committed, false);
+});
+
+test('Rules as Code publication rejects a draft changed after its review', async () => {
+  const client = new FakeClient({
+    draft: {
+      payload: { zenGraph: { nodes: [{ id: 'changed-after-approval' }] } },
+    },
+    review: { draft_snapshot_digest: 'c'.repeat(64) },
+  });
+  await assert.rejects(
+    () => publishApprovedRulesAsCode(connection(client)),
+    (error: unknown) =>
+      error instanceof LifecycleError &&
+      error.code === 'RULE_APPROVAL_EVIDENCE_STALE',
+  );
+  assert.equal(client.committed, false);
+});
+
+test('Rules as Code publication rejects a changed reviewed source list', async () => {
+  const alteredSources = [
+    ...governingSources,
+    {
+      sourceIdentity: 'unreviewed-source',
+      locator: 'https://example.gov/unreviewed',
+      authorityId: 'unreviewed-authority',
+      sha256: digest,
+      citation: 'Unreviewed source §1',
+      sourceType: 'regulation',
+      role: 'interprets_requirement',
+      roleExplanation: 'This source was added after the reviewer decision.',
+    },
+  ];
+  const client = new FakeClient({
+    draft: { governing_sources: alteredSources },
+    review: {
+      draft_snapshot_digest: snapshotDigest(draftSnapshotPayload(draft())),
+    },
+  });
+  await assert.rejects(
+    () => publishApprovedRulesAsCode(connection(client)),
+    (error: unknown) =>
+      error instanceof LifecycleError &&
+      error.code === 'RULE_APPROVAL_EVIDENCE_STALE',
+  );
+  assert.equal(client.committed, false);
+});
+
+test('Rules as Code publisher publishes once and repeats as a no-op', async () => {
+  const client = new FakeClient();
+  const first = await publishApprovedRulesAsCode(connection(client));
+  assert.equal(first.changed, 1);
+  assert.equal(first.finalized, 1);
+  assert.equal(first.auditEvent, 'RULES_AS_CODE_PUBLISHED');
+  assert.equal(client.draftRow.status, 'approved');
+  assert.equal(client.committed, true);
+
+  client.committed = false;
+  const second = await publishApprovedRulesAsCode(connection(client));
+  assert.equal(second.changed, 0);
+  assert.equal(second.finalized, 0);
+  assert.equal(
+    client.queries.filter((query) => query.includes('INSERT INTO rac_rules'))
+      .length,
+    1,
+  );
+});
+
+test('Rules as Code publication rejects a conflicting projection without overwrite', async () => {
+  const client = new FakeClient({
+    projection: {
+      jurisdiction_code: 'US',
+      program_code: 'SNAP',
+      domain: 'benefits',
+      rule_type: 'decision_table',
+      owner_product: 'jawn_iee',
+      scope: 'jurisdiction_program',
+      rule_id: 'fixture_rule',
+      table_name: 'fixture_rule',
+      version: 1,
+      representation: 'zen',
+      content: { zenGraph: { nodes: [{ id: 'different-authority' }] } },
+      effective_date: new Date('2026-01-01T00:00:00.000Z'),
+      expiration_date: null,
+      source_identity: 'fixture-source-2026',
+      source_locator: 'https://example.gov/fixture-source-2026',
+      authority_id: 'authority-fixture',
+      source_digest: digest,
+      citation: 'Fixture authority record',
+      governing_sources: governingSources,
+      formalization_revision: revision,
+      replay_evidence: {
+        fixtureId: 'fixture-1',
+        fixtureDigest: digest,
+        fixtureLocator: 'https://example.gov/fixture-1',
+        solverConfigurationId: 'z3-fixture-1',
+        approvedBy: 'reviewer-1',
+        approvedAt: '2026-01-03T00:00:00.000Z',
+        expectedOutcomes: ['SAT', 'UNSAT', 'UNKNOWN'],
+      },
+      dependencies: [],
+      status: 'approved',
+    },
+  });
+
+  await assert.rejects(
+    () => publishApprovedRulesAsCode(connection(client)),
+    (error: unknown) =>
+      error instanceof LifecycleError &&
+      error.code === 'RULE_PROJECTION_CONFLICT',
+  );
+  assert.equal(client.committed, false);
+  assert.equal(client.draftRow.status, 'approved_pending_reconciliation');
+  assert.equal(
+    client.queries.some((query) => query.includes('INSERT INTO rac_rules')),
+    false,
+  );
+});

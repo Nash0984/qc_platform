@@ -1,0 +1,132 @@
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  date,
+  index,
+  serial,
+} from 'drizzle-orm/pg-core';
+import { tenants } from '../../users/auth/schema/tenancy.schema';
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: varchar('id').primaryKey(),
+    userId: varchar('user_id'),
+    username: text('username'),
+    userRole: text('user_role'),
+    action: text('action').notNull(),
+    resource: text('resource').notNull(),
+    resourceId: varchar('resource_id'),
+    details: jsonb('details'),
+    changesBefore: jsonb('changes_before'),
+    changesAfter: jsonb('changes_after'),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    sessionId: text('session_id'),
+    requestId: text('request_id'),
+    sensitiveDataAccessed: boolean('sensitive_data_accessed'),
+    piiFields: text('pii_fields').array(),
+    success: boolean('success').notNull().default(true),
+    errorMessage: text('error_message'),
+    countyId: varchar('county_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+    retentionCategory: text('retention_category'),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .notNull()
+      .default(false),
+    deletionApprovedBy: varchar('deletion_approved_by'),
+    deletionApprovedAt: timestamp('deletion_approved_at'),
+    sequenceNumber: serial('sequence_number'),
+    previousHash: text('previous_hash'),
+    entryHash: text('entry_hash').notNull().default(''),
+    hashSource: varchar('hash_source', { length: 16 }),
+    stateTenantId: varchar('state_tenant_id').references(() => tenants.id, {
+      onDelete: 'set null',
+    }),
+    officeId: varchar('office_id'),
+    deletionScheduledDate: date('deletion_scheduled_date'),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    legalHold: boolean('legal_hold').default(false),
+    filedAt: timestamp('filed_at'),
+    submittedAt: timestamp('submitted_at'),
+    serviceDate: timestamp('service_date'),
+    deletedAt: timestamp('deleted_at'),
+  },
+  (table) => [
+    index('idx_audit_user').on(table.userId),
+    index('idx_audit_action').on(table.action),
+    index('idx_audit_resource').on(table.resource, table.resourceId),
+    index('idx_audit_created').on(table.createdAt),
+    index('idx_audit_tenant_created').on(table.stateTenantId, table.createdAt),
+  ],
+);
+
+export const auditLogsArchive = pgTable(
+  'audit_logs_archive',
+  {
+    id: varchar('id').primaryKey(),
+    userId: varchar('user_id'),
+    username: text('username'),
+    userRole: text('user_role'),
+    action: text('action').notNull(),
+    resource: text('resource').notNull(),
+    resourceId: varchar('resource_id'),
+    details: jsonb('details'),
+    changesBefore: jsonb('changes_before'),
+    changesAfter: jsonb('changes_after'),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    sessionId: text('session_id'),
+    requestId: text('request_id'),
+    sensitiveDataAccessed: boolean('sensitive_data_accessed'),
+    piiFields: text('pii_fields').array(),
+    success: boolean('success').notNull().default(true),
+    errorMessage: text('error_message'),
+    countyId: varchar('county_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+    retentionCategory: text('retention_category'),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .notNull()
+      .default(false),
+    deletionApprovedBy: varchar('deletion_approved_by'),
+    deletionApprovedAt: timestamp('deletion_approved_at'),
+    sequenceNumber: integer('sequence_number'),
+    previousHash: text('previous_hash'),
+    entryHash: text('entry_hash').notNull().default(''),
+    hashSource: varchar('hash_source', { length: 16 }),
+    stateTenantId: varchar('state_tenant_id'),
+    officeId: varchar('office_id'),
+    deletionScheduledDate: date('deletion_scheduled_date'),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    legalHold: boolean('legal_hold').default(false),
+    filedAt: timestamp('filed_at'),
+    submittedAt: timestamp('submitted_at'),
+    serviceDate: timestamp('service_date'),
+    deletedAt: timestamp('deleted_at'),
+    archivedAt: timestamp('archived_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_audit_archive_created').on(table.createdAt),
+    index('idx_audit_archive_archived').on(table.archivedAt),
+    index('idx_audit_archive_user').on(table.userId),
+    index('idx_audit_archive_action').on(table.action),
+  ],
+);
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = typeof auditLogs.$inferInsert;
+export type AuditLogArchive = typeof auditLogsArchive.$inferSelect;
+export type InsertAuditLogArchive = typeof auditLogsArchive.$inferInsert;

@@ -1,0 +1,31 @@
+# jawn_iee database migrations
+
+`migrations/0000_jawn_iee_baseline.sql` is the clean-install baseline for the
+standalone `jawn_iee` product. It contains the complete ordered SQL from both
+retired migration lineages, including the former API migrations through 0046
+and the former product migrations through 0012.
+
+`migrations/0001_shared_development_reconciliation.sql` is retained as an
+append-only forward migration because it is part of the checked-in journal.
+Its historical name does not authorize shared-development operation: jawn_iee
+now accepts only its dedicated database identity. On a clean install it is
+intentionally idempotent after the baseline.
+
+Run it only through:
+
+```sh
+pnpm --filter @workspace/jawn_iee run db:migrate
+```
+
+The lifecycle command validates the dedicated database boundary, then invokes
+Drizzle against the ordered `migrations/` journal. The web process never runs
+migrations.
+
+The pre-release squash is represented by the checked-in baseline itself.
+Drizzle (drizzle-orm 0.45.2) records each applied migration's SHA-256 hash and
+timestamp in `drizzle.__drizzle_migrations`, but it decides what to run by
+timestamp only: a migration whose timestamp is newer than the last applied row
+runs, and stored hashes are not compared. No jawn-iee preflight compares them
+either. Editing an applied migration therefore does not stop `db:migrate`; it
+also does not re-run on databases that already applied it. Never replace a
+recorded hash with one for SQL that did not run.

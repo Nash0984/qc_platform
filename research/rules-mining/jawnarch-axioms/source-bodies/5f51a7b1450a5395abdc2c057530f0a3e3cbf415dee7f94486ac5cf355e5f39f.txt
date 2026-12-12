@@ -1,0 +1,262 @@
+/**
+ * adapterSubmit.ts — Shared helper for direct submission via state E&E adapters.
+ *
+ * This module is the single place where the adapter call is made. All intake
+ * POST routes import `tryAdapterSubmit` instead of duplicating the try/catch
+ * pattern inline.
+ *
+ * CONTRACT:
+ *   • Never throws. Any adapter error is caught, logged, and returned as
+ *     `{ submittedToAgency: false, directSubmissionFailed: true }`.
+ *   • Returns `{}` (empty object) when `canSubmitDirect` is false or no live
+ *     adapter is registered for the jurisdiction — callers spread the result
+ *     into the response body and get no extra fields in the no-op case.
+ *   • The local case record is ALWAYS preserved regardless of adapter outcome.
+ *     This function is called only AFTER the local DB write succeeds.
+ *   • On success, the adapter reference ID is persisted back to
+ *     `cases.applicationData` (fire-and-forget; a persistence failure does
+ *     NOT fail the HTTP response or roll back the submission).
+ *   • The adapter call is bounded by ADAPTER_SUBMIT_TIMEOUT_MS (default 2 000 ms).
+ *     If the adapter exceeds the deadline, `directSubmissionFailed: true` is
+ *     returned immediately so the applicant's confirmation screen is never held
+ *     hostage by a slow state system. See ADR-075 § Timeout decorator.
+ *   • On any failure (timeout or adapter error), retry state is written to
+ *     `cases.applicationData.directSubmission` (fire-and-forget) so the
+ *     `adapter-submit-retry` background sweep can re-attempt the submission
+ *     with exponential back-off. See ADR-075 § Retry queue.
+ *
+ * See ADR-075 for full design rationale.
+ */
+
+import type { ProgramCode } from '../../shared/schema/programs';
+import { canSubmitDirect } from '../../shared/constants/submissionCapabilities';
+import { stateLegacySystemRegistry } from '../../integrations/state/stateLegacySystem/registry';
+import { logger } from '../shared/logger.service';
+import { getDb } from '../infrastructure/database';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { eq, sql } from 'drizzle-orm';
+const ADAPTER_SUBMIT_MAX_RETRIES = 3;
+
+/**
+ * Logs a startup warning when ADAPTER_SUBMIT_TIMEOUT_MS is outside the
+ * recommended operating range (100 ms floor is already enforced; this warns
+ * when the value is suspiciously low (<500 ms) or very high (>10 000 ms)).
+ * Called once at application startup by app.ts.
+ */
+export function warnAdapterSubmitTimeoutBounds(): void {
+  const WARN_LOW_MS = 500;
+  const WARN_HIGH_MS = 10_000;
+  if (ADAPTER_SUBMIT_TIMEOUT_MS < WARN_LOW_MS) {
+    logger.warn(
+      `[adapterSubmit] ADAPTER_SUBMIT_TIMEOUT_MS=${ADAPTER_SUBMIT_TIMEOUT_MS} is below the recommended minimum (${WARN_LOW_MS} ms) — adapters may time out prematurely`,
+    );
+  } else if (ADAPTER_SUBMIT_TIMEOUT_MS > WARN_HIGH_MS) {
+    logger.warn(
+      `[adapterSubmit] ADAPTER_SUBMIT_TIMEOUT_MS=${ADAPTER_SUBMIT_TIMEOUT_MS} exceeds ${WARN_HIGH_MS} ms — applicant HTTP responses may be delayed by slow state adapters`,
+    );
+  }
+}
+
+export type DirectSubmissionResult = {
+  submittedToAgency?: boolean;
+  adapterReferenceId?: string;
+  directSubmissionFailed?: boolean;
+};
+
+/**
+ * How long (ms) to wait for an adapter's submitCase() before giving up.
+ *
+ * Configurable via ADAPTER_SUBMIT_TIMEOUT_MS environment variable.
+ * Default: 2 000 ms. Minimum enforced floor: 100 ms.
+ */
+export const ADAPTER_SUBMIT_TIMEOUT_MS = Math.max(
+  100,
+  parseInt(process.env['ADAPTER_SUBMIT_TIMEOUT_MS'] ?? '2000', 10) || 2000,
+);
+
+/**
+ * Returns a promise that rejects with a timeout sentinel after `ms` milliseconds.
+ * The NodeJS timer handle is unref'd so it never prevents process exit.
+ */
+function adapterTimeoutRace(ms: number): Promise<never> {
+  return new Promise<never>((_resolve, reject) => {
+    const timer = setTimeout(() => reject(new AdapterTimeoutError(ms)), ms);
+    if (typeof timer === 'object' && 'unref' in timer) timer.unref();
+  });
+}
+
+class AdapterTimeoutError extends Error {
+  readonly isTimeout = true;
+  constructor(ms: number) {
+    super(`Adapter submitCase() exceeded ${ms} ms deadline`);
+    this.name = 'AdapterTimeoutError';
+  }
+}
+
+/**
+ * Attempt direct submission to the state E&E adapter for the given program and
+ * jurisdiction. Never throws.
+ *
+ * The adapter call is raced against a configurable deadline
+ * (ADAPTER_SUBMIT_TIMEOUT_MS, default 2 000 ms). If the adapter does not
+ * respond in time, the function returns `{ directSubmissionFailed: true }`
+ * immediately so the applicant's HTTP response is not delayed.
+ *
+ * On success, persists `{ directSubmission: { submittedToAgency, adapterReferenceId,
+ * submittedAt } }` into `cases.applicationData` via a fire-and-forget JSONB merge.
+ *
+ * @param program       - Canonical `ProgramCode` (e.g. 'SNAP', 'MEDICAID')
+ * @param jurisdiction  - Jurisdiction code from `req.tenant?.tenant?.jurisdictionCode`
+ * @param caseId        - Numeric primary key of the newly-created case row
+ * @param eligibilityData - PII-masked application payload to forward to the adapter
+ * @param timeoutMs     - Override the deadline for this call (default: ADAPTER_SUBMIT_TIMEOUT_MS)
+ */
+export async function tryAdapterSubmit(
+  program: ProgramCode,
+  jurisdiction: string,
+  caseId: number,
+  eligibilityData: Record<string, unknown>,
+  timeoutMs: number = ADAPTER_SUBMIT_TIMEOUT_MS,
+  idempotencyKey?: string,
+  persistMetadata = true,
+): Promise<DirectSubmissionResult> {
+  if (!canSubmitDirect(program, jurisdiction)) return {};
+
+  const adapter = stateLegacySystemRegistry.getAdapter(jurisdiction);
+  if (!adapter) return {};
+
+  try {
+    const result = await Promise.race([
+      adapter.submitCase({
+        caseNumber: String(caseId),
+        idempotencyKey,
+        program,
+        action: 'NEW',
+        eligibilityData,
+      }),
+      adapterTimeoutRace(timeoutMs),
+    ]);
+
+    if (result.success) {
+      // Persist the adapter reference ID to cases.applicationData (fire-and-forget).
+      // A failure here does NOT roll back the submission or affect the HTTP response.
+      const submissionMeta = JSON.stringify({
+        submittedToAgency: true,
+        adapterReferenceId: result.referenceId,
+        submittedAt: new Date().toISOString(),
+      });
+      persistMetadata && getDb()
+        .update(cases)
+        .set({
+          applicationData: sql`jsonb_set(
+            COALESCE(${cases.applicationData}, '{}'::jsonb),
+            '{directSubmission}',
+            ${submissionMeta}::jsonb,
+            true
+          )`,
+        })
+        .where(eq(cases.id, caseId))
+        .catch((dbErr) =>
+          logger.error(
+            '[tryAdapterSubmit] adapterReferenceId persistence failed — adapter submission succeeded, local record intact',
+            { dbErr, caseId },
+          ),
+        );
+      return {
+        submittedToAgency: true,
+        adapterReferenceId: result.referenceId,
+      };
+    }
+
+    // Adapter reported failure (result.success === false) without throwing.
+    // Write retry state the same way as the catch branch below.
+    const RETRY_BASE_DELAY_MS_SYNC = 120_000;
+    const initialNextRetryAtSync = new Date(
+      Date.now() + RETRY_BASE_DELAY_MS_SYNC,
+    );
+    const retryStateSync = JSON.stringify({
+      failed: true,
+      retryCount: 0,
+      maxRetries: ADAPTER_SUBMIT_MAX_RETRIES,
+      nextRetryAt: initialNextRetryAtSync.toISOString(),
+      failedAt: new Date().toISOString(),
+      program,
+      jurisdiction,
+      eligibilityPayload: eligibilityData,
+    });
+
+    persistMetadata && getDb()
+      .update(cases)
+      .set({
+        applicationData: sql`jsonb_set(
+          COALESCE(${cases.applicationData}, '{}'::jsonb),
+          '{directSubmission}',
+          ${retryStateSync}::jsonb,
+          true
+        )`,
+      })
+      .where(eq(cases.id, caseId))
+      .catch((dbErr) =>
+        logger.error(
+          '[tryAdapterSubmit] Failed to write retry state to applicationData — submission will not be retried automatically',
+          { dbErr, caseId },
+        ),
+      );
+
+    logger.warn(
+      `[${program.toLowerCase()}] Adapter reported failure (result.success=false) — retry queued`,
+      { caseId, jurisdiction },
+    );
+
+    return { submittedToAgency: false, directSubmissionFailed: true };
+  } catch (adapterErr) {
+    if (adapterErr instanceof AdapterTimeoutError) {
+      logger.warn(
+        `[${program.toLowerCase()}] Adapter submitCase() timed out after ${timeoutMs} ms — returning directSubmissionFailed; local record intact`,
+        { caseId, jurisdiction, timeoutMs },
+      );
+    } else {
+      logger.error(
+        `[${program.toLowerCase()}] Direct adapter submission failed — local record intact`,
+        { adapterErr, caseId },
+      );
+    }
+
+    // Write retry state into applicationData so the adapter-submit-retry sweep
+    // can re-attempt the submission with exponential back-off (ADR-075 § Retry queue).
+    // The eligibilityData is PII-masked at the call site (per ADR-075 § tryAdapterSubmit).
+    // Fire-and-forget: a persistence failure here does NOT affect the HTTP response.
+    const RETRY_BASE_DELAY_MS = 120_000; // 2 minutes — matches handler default
+    const initialNextRetryAt = new Date(Date.now() + RETRY_BASE_DELAY_MS);
+    const retryState = JSON.stringify({
+      failed: true,
+      retryCount: 0,
+      maxRetries: ADAPTER_SUBMIT_MAX_RETRIES,
+      nextRetryAt: initialNextRetryAt.toISOString(),
+      failedAt: new Date().toISOString(),
+      program,
+      jurisdiction,
+      eligibilityPayload: eligibilityData,
+    });
+
+    persistMetadata && getDb()
+      .update(cases)
+      .set({
+        applicationData: sql`jsonb_set(
+          COALESCE(${cases.applicationData}, '{}'::jsonb),
+          '{directSubmission}',
+          ${retryState}::jsonb,
+          true
+        )`,
+      })
+      .where(eq(cases.id, caseId))
+      .catch((dbErr) =>
+        logger.error(
+          '[tryAdapterSubmit] Failed to write retry state to applicationData — submission will not be retried automatically',
+          { dbErr, caseId },
+        ),
+      );
+
+    return { submittedToAgency: false, directSubmissionFailed: true };
+  }
+}

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { evaluateSnapPurePrediction } from './snapErrorPrediction.service';
+import { evaluateMedicaidPurePrediction } from './medicaidErrorPrediction.service';
+import { evaluateTanfPurePrediction } from './tanfErrorPrediction.service';
+import { evaluateWicPurePrediction } from './wicErrorPrediction.service';
+import { evaluateLiheapPurePrediction } from './liheapErrorPrediction.service';
+import { evaluateVitaPurePrediction } from './vitaErrorPrediction.service';
+
+const elements = [{ code: 'M01', probability: 0.8 }, { code: 'M06', probability: 0.6 }];
+const tanfElements = [{ code: 'T01', probability: 0.8 }, { code: 'T04', probability: 0.6 }];
+const snapFeatureVector = {
+  jurisdictionCode: 'MD', unitMode: 'ratio' as const,
+  earned_by_hh_size: 0.5, unearned_by_hh_size: 0.1,
+  deductions_by_hh_size: 0.2, gross_by_hh_size: 0.6,
+  shelter_expenses: 900, shelter_to_gross_income_ratio: 0.4,
+  rawben_rel_max: 0.8, utilities: 1 as const, cert_HH_size_FS_n: 3,
+  children_j: 1, cat_stig: 1 as const,
+};
+
+test('IEE detailed model evaluators run finite pure domain scoring', () => {
+  const results = [
+    evaluateSnapPurePrediction({ jurisdictionCode: 'MD', featureVector: snapFeatureVector }),
+    evaluateMedicaidPurePrediction({ elements, features: { benefitAmountCents: 10000, householdSize: 2 } }),
+    evaluateTanfPurePrediction({ elements: tanfElements, features: { benefitAmountCents: 10000, householdSize: 2 } }),
+    evaluateWicPurePrediction({ elements: [{ code: 'W02', probability: 0.8 }], benefitAmountCents: 10000 }),
+    evaluateLiheapPurePrediction({ elements: [{ code: 'L01', probability: 0.8 }, { code: 'L03', probability: 0.5 }], benefitAmountCents: 10000 }),
+    evaluateVitaPurePrediction({ elements: [{ code: 'V01', probability: 0.8 }], features: { benefitAmountCents: 10000 } }),
+  ];
+  for (const result of results) {
+    for (const value of Object.values(result)) {
+      if (typeof value === 'number') assert.equal(Number.isFinite(value), true);
+    }
+  }
+});

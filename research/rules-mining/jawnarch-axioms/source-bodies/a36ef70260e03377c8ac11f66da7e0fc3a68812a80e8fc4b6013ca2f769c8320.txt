@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { serviceMetadata } from './app';
+
+test('root probe returns public jawn_iee liveness metadata', () => {
+  let statusCode: number | undefined;
+  let payload: unknown;
+  const res = {
+    status(code: number) {
+      statusCode = code;
+      return this;
+    },
+    json(body: unknown) {
+      payload = body;
+      return this;
+    },
+  };
+
+  serviceMetadata({} as never, res as never);
+
+  assert.equal(statusCode, 200);
+  assert.deepEqual(payload, { service: 'jawn_iee', status: 'healthy' });
+});

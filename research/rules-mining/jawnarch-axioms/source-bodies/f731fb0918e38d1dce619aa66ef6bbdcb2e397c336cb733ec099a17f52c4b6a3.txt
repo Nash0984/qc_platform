@@ -1,0 +1,531 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import {
+  fns310ElementsService,
+  FNS_310_ELEMENT_GROUPS,
+  FNS_310_ELEMENTS_SPECIFICATION,
+  ERROR_TO_ELEMENT_MAPPING,
+} from '../../documents/extraction/fns310Elements.service';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { requireAuth, requireStaff } from '../middleware/auth';
+import { logger } from '../shared/logger.service';
+
+import { safeError } from '../utils/safeErrorMessage';
+
+const router = Router();
+
+router.use(attachExecutionContext);
+
+// ---------------------------------------------------------------------------
+// Authoritative element code set — derived from FNS_310_ELEMENTS_SPECIFICATION.
+// All DB-path element responses are filtered to this set and enriched with
+// spec-derived fields (cfr, natureCodesAllowed, sourceDocument) so the API
+// contract is consistent regardless of whether rows come from the DB or the
+// in-memory spec fallback.
+// ---------------------------------------------------------------------------
+const AUTHORITATIVE_ELEMENT_CODES = new Set(
+  FNS_310_ELEMENTS_SPECIFICATION.map((s) => s.elementCode),
+);
+const SPEC_BY_CODE = new Map(
+  FNS_310_ELEMENTS_SPECIFICATION.map((s) => [s.elementCode, s]),
+);
+
+function enrichWithSpec<T extends { elementCode: string }>(
+  el: T,
+): T & {
+  cfr: string | null;
+  natureCodesAllowed: string[];
+  sourceDocument: string | null;
+} {
+  const spec = SPEC_BY_CODE.get(el.elementCode);
+  return {
+    ...el,
+    cfr:
+      spec?.cfr ??
+      ((el as Record<string, unknown>).cfr as string | null) ??
+      null,
+    natureCodesAllowed: spec?.natureCodesAllowed ?? [],
+    sourceDocument: spec?.sourceDocument ?? null,
+  };
+}
+
+/** @apiDoc {"title":"List Elements","auth":"staff","description":"Returns a list of elements records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/elements',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+
+      const elements =
+        await fns310ElementsService.getActiveElements(fiscalYear);
+
+      if (elements.length === 0) {
+        return res.status(503).json({
+          success: false,
+          availability: 'unavailable',
+          fiscalYear,
+          error:
+            'No reviewed FNS element publication is available for this fiscal year',
+        });
+      }
+
+      // Filter to authoritative FNS-380 codes only, then enrich with spec fields.
+      // This removes any legacy fabricated codes that may remain in the DB from
+      // prior seeding runs, and guarantees cfr/natureCodesAllowed/sourceDocument
+      // are always present regardless of DB vs spec-fallback path.
+      const authoritative = elements.filter((el) =>
+        AUTHORITATIVE_ELEMENT_CODES.has(el.elementCode),
+      );
+      const enrichedElements = authoritative.map(enrichWithSpec);
+
+      return res.json({
+        elements: enrichedElements,
+        source: 'database',
+        fiscalYear,
+      });
+    } catch (error) {
+      logger.error('[FNS310] Error getting elements:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve FNS 310 elements',
+        message: safeError(error, 'Internal server error'),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Element","auth":"staff","description":"Returns a single elements record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/elements/:code',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const code = String(req.params.code);
+      const fiscalYear = parseInt(
+        String(req.query.fiscalYear || new Date().getFullYear()),
+      );
+
+      const element = await fns310ElementsService.getElementByCode(
+        code,
+        fiscalYear,
+      );
+
+      if (!element) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Element not found' });
+      }
+
+      // Reject non-authoritative DB codes and enrich with spec fields.
+      if (!AUTHORITATIVE_ELEMENT_CODES.has(element.elementCode)) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Element not found' });
+      }
+
+      return res.json({ ...enrichWithSpec(element), source: 'database' });
+    } catch (error) {
+      logger.error('[FNS310] Error getting element by code:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve element' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Groups","auth":"staff","description":"Returns a list of groups records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/groups',
+  requireAuth,
+  requireStaff,
+  (req: Request, res: Response) => {
+    return res.json({
+      groups: Object.entries(FNS_310_ELEMENT_GROUPS).map(([key, value]) => ({
+        key,
+        name: value,
+      })),
+    });
+  },
+);
+
+/** @apiDoc {"title":"Get Group","auth":"staff","description":"Returns a single group record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/elements/group/:groupName',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const groupName = String(req.params.groupName);
+      const fiscalYear = parseInt(
+        String(req.query.fiscalYear || new Date().getFullYear()),
+      );
+
+      const elements = await fns310ElementsService.getElementsByGroup(
+        groupName,
+        fiscalYear,
+      );
+
+      if (elements.length === 0) {
+        return res.status(503).json({
+          success: false,
+          availability: 'unavailable',
+          fiscalYear,
+          error:
+            'No reviewed FNS element publication is available for this fiscal year',
+        });
+      }
+
+      // Filter to authoritative codes and enrich with spec fields.
+      const enrichedGroupElements = elements
+        .filter((el) => AUTHORITATIVE_ELEMENT_CODES.has(el.elementCode))
+        .map(enrichWithSpec);
+
+      return res.json({
+        elements: enrichedGroupElements,
+        source: 'database',
+      });
+    } catch (error) {
+      logger.error('[FNS310] Error getting elements by group:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve elements by group',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Legacy Mapping","auth":"role-restricted","description":"Returns a list of legacy mapping records in the Other domain. Requires appropriate role."} */
+router.get(
+  '/legacy-mapping',
+  requireAuth,
+  requireStaff,
+  (req: Request, res: Response) => {
+    return res.json({
+      mapping: ERROR_TO_ELEMENT_MAPPING,
+      description:
+        'Maps E01-E22 error codes to FNS-380 element codes (110-820)',
+    });
+  },
+);
+
+/** @apiDoc {"title":"List Negative Reviews","auth":"staff","description":"Returns a list of negative reviews records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/negative-reviews',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const reviews =
+        await fns310ElementsService.getNegativeReviews(fiscalYear);
+      return res.json({ reviews, source: 'database', fiscalYear });
+    } catch (error) {
+      logger.error('[FNS310] Error getting negative reviews:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve negative reviews' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Negative Review","auth":"staff","description":"Returns a single negative reviews record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/negative-reviews/:code',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const code = String(req.params.code);
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const review = await fns310ElementsService.getNegativeReviewByCode(
+        code,
+        fiscalYear,
+      );
+      if (!review)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Negative review not found' });
+      return res.json({ ...review, source: 'database' });
+    } catch (error) {
+      logger.error('[FNS310] Error getting negative review:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve negative review' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Field Procedures","auth":"staff","description":"Returns a list of field procedures records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/field-procedures',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const category = req.query.category as string;
+
+      const procedures = category
+        ? await fns310ElementsService.getFieldProceduresByCategory(
+            category,
+            fiscalYear,
+          )
+        : await fns310ElementsService.getFieldProcedures(fiscalYear);
+
+      return res.json({ procedures, source: 'database', fiscalYear });
+    } catch (error) {
+      logger.error('[FNS310] Error getting field procedures:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve field procedures' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Field Procedure","auth":"staff","description":"Returns a single field procedures record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/field-procedures/:code',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const code = String(req.params.code);
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const procedure = await fns310ElementsService.getFieldProcedureByCode(
+        code,
+        fiscalYear,
+      );
+      if (!procedure)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Field procedure not found' });
+      return res.json({ ...procedure, source: 'database' });
+    } catch (error) {
+      logger.error('[FNS310] Error getting field procedure:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve field procedure' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Arbitration","auth":"staff","description":"Returns a list of arbitration records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/arbitration',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const processes =
+        await fns310ElementsService.getArbitrationProcesses(fiscalYear);
+      return res.json({ processes, source: 'database', fiscalYear });
+    } catch (error) {
+      logger.error('[FNS310] Error getting arbitration processes:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve arbitration processes',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Arbitration","auth":"staff","description":"Returns a single arbitration record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/arbitration/:code',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const code = String(req.params.code);
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const process = await fns310ElementsService.getArbitrationByCode(
+        code,
+        fiscalYear,
+      );
+      if (!process)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Arbitration process not found' });
+      return res.json({ ...process, source: 'database' });
+    } catch (error) {
+      logger.error('[FNS310] Error getting arbitration process:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve arbitration process',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Sampling","auth":"staff","description":"Returns a list of sampling records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/sampling',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const category = req.query.category as string;
+
+      const topics = category
+        ? await fns310ElementsService.getSamplingByCategory(
+            category,
+            fiscalYear,
+          )
+        : await fns310ElementsService.getSamplingTopics(fiscalYear);
+
+      return res.json({ topics, source: 'database', fiscalYear });
+    } catch (error) {
+      logger.error('[FNS310] Error getting sampling topics:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve sampling topics' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Sampling","auth":"staff","description":"Returns a single sampling record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/sampling/:code',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const code = String(req.params.code);
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const topic = await fns310ElementsService.getSamplingByCode(
+        code,
+        fiscalYear,
+      );
+      if (!topic)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Sampling topic not found' });
+      return res.json({ ...topic, source: 'database' });
+    } catch (error) {
+      logger.error('[FNS310] Error getting sampling topic:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve sampling topic' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Citations","auth":"staff","description":"Returns a list of citations records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/citations',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const citations =
+        await fns310ElementsService.getFNS310CitationsFromDB(fiscalYear);
+      return res.json({ citations, source: 'database', fiscalYear });
+    } catch (error) {
+      logger.error('[FNS310] Error getting citations:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve citations' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Handbook Summary","auth":"staff","description":"Returns a list of handbook summary records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/handbook-summary',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+
+      const [
+        elements,
+        negativeReviews,
+        fieldProcedures,
+        arbitration,
+        sampling,
+      ] = await Promise.all([
+        fns310ElementsService.getActiveElements(fiscalYear),
+        fns310ElementsService.getNegativeReviews(fiscalYear),
+        fns310ElementsService.getFieldProcedures(fiscalYear),
+        fns310ElementsService.getArbitrationProcesses(fiscalYear),
+        fns310ElementsService.getSamplingTopics(fiscalYear),
+      ]);
+
+      return res.json({
+        fiscalYear,
+        source: 'database',
+        summary: {
+          errorElements: {
+            count: elements.length,
+            populated: elements.filter(
+              (e) =>
+                e.commonRootCauses &&
+                Array.isArray(e.commonRootCauses) &&
+                e.commonRootCauses.length > 0,
+            ).length,
+          },
+          negativeReviews: { count: negativeReviews.length },
+          fieldProcedures: { count: fieldProcedures.length },
+          arbitration: { count: arbitration.length },
+          sampling: { count: sampling.length },
+        },
+        elements,
+        negativeReviews,
+        fieldProcedures,
+        arbitration,
+        sampling,
+      });
+    } catch (error) {
+      logger.error('[FNS310] Error getting handbook summary:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve handbook summary' });
+    }
+  }),
+);
+
+export default router;

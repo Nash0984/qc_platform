@@ -1,0 +1,66 @@
+/**
+ * Public batch geocoding — no auth required. Resolves plain-text addresses
+ * to lat/lng using the shared mapsProvider service, for locator features
+ * that only have a street address on file (Office Locator, VITA Site
+ * Locator) and need coordinates to plot on the shared MapView.
+ *
+ * POST /api/public/geocode-batch { addresses: string[] }
+ *
+ * Each request resolves addresses through the provider; results are not
+ * retained between requests.
+ */
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { geocodeAddresses } from '../../integrations/google-maps/mapsProvider.service';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const router = Router();
+const routeLogger = createLogger('publicGeocode.routes');
+const MAX_ADDRESSES_PER_REQUEST = 50;
+
+/** @apiDoc {"title":"Batch Geocode Addresses","auth":"none","description":"Resolves a batch of plain-text addresses to lat/lng coordinates for map rendering. No authentication required."} */
+router.post(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const addresses = Array.isArray(req.body?.addresses)
+      ? req.body.addresses
+      : null;
+    if (!addresses || addresses.length === 0) {
+      res.status(400).json({
+        success: false,
+        error: 'addresses (non-empty array) is required',
+      });
+      return;
+    }
+    if (addresses.length > MAX_ADDRESSES_PER_REQUEST) {
+      res.status(400).json({
+        success: false,
+        error: `Too many addresses; max ${MAX_ADDRESSES_PER_REQUEST} per request`,
+      });
+      return;
+    }
+
+    try {
+      const results = await geocodeAddresses(
+        addresses.map((a: unknown) => String(a)),
+      );
+      res.json({
+        success: true,
+        results: results.map((point, i) => ({ address: addresses[i], point })),
+      });
+    } catch (error: unknown) {
+      routeLogger.error('Batch geocoding failed', {
+        action: 'geocodeAddresses',
+        count: addresses.length,
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to geocode addresses' });
+    }
+  }),
+);
+
+export default router;

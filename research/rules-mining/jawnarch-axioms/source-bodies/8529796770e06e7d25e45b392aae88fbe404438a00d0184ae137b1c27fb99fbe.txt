@@ -1,0 +1,369 @@
+/**
+ * Public EITC configuration endpoint.
+ *
+ * Serves EITC due-diligence reference data and federal/jurisdiction EITC tables
+ * through the public API contract consumed by the VITA atlas.
+ *
+ * These endpoints are intentionally public (no auth) because the underlying
+ * data is IRS-published statutory information — no PII, no FTI.
+ *
+ * GET /api/public/eitc-config/due-diligence  — §6695(g) requirements, Form 8867
+ *                                               Q&A, safe-harbor checklist, penalty amounts
+ * GET /api/public/eitc-config/federal-tables — TY2025/TY2026 EITC bracket params,
+ *                                               jurisdiction EITC rates, OBBBA changes
+ *
+ * Federal EITC amounts come from the versioned policy-parameters package.
+ * Jurisdiction EITC rates require applicable authority records from the IEE
+ * database. Missing records raise a manual-review error; no static rate table
+ * is substituted.
+ */
+
+import {Router} from 'express';
+import {z} from 'zod';
+import {asyncHandler} from '../middleware/errorHandler';
+import {db} from '../db';
+import {jurisdictionEitcRates} from '../../integrations/state/schema/taxVita.schema';
+import {
+  eq,
+  and,
+  desc,
+  asc,
+  sql,
+  lte,
+  gt,
+  or,
+  isNull,
+  isNotNull,
+} from 'drizzle-orm';
+import {logger} from '../shared/logger.service';
+import {
+  getFederalEitcParameters,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+import {
+  REQUIREMENTS,
+  FORM_8867_PARTS,
+  SAFE_HARBOR_ITEMS,
+} from '../../shared/config/eitcduediligence';
+import {
+  OBBBA_CHANGES,
+  type EitcBracketParams,
+  type StateEitcRow,
+} from '../../shared/config/eitcfederaltables';
+
+// ---------------------------------------------------------------------------
+// State name lookup — abbreviated code → full name.
+// Used when building StateEitcRow from jurisdiction_eitc_rates DB rows which
+// only store the 2-letter code.  Static map kept close to the query that
+// uses it so the dependency is visible at a glance.
+// ---------------------------------------------------------------------------
+const JURISDICTION_NAMES: Record<string, string> = {
+  CA: 'California',
+  CO: 'Colorado',
+  CT: 'Connecticut',
+  DC: 'Dist. of Columbia',
+  DE: 'Delaware',
+  HI: 'Hawaii',
+  IA: 'Iowa',
+  IL: 'Illinois',
+  IN: 'Indiana',
+  KS: 'Kansas',
+  KY: 'Kentucky',
+  LA: 'Louisiana',
+  MA: 'Massachusetts',
+  MD: 'Maryland',
+  ME: 'Maine',
+  MI: 'Michigan',
+  MN: 'Minnesota',
+  MO: 'Missouri',
+  MT: 'Montana',
+  NE: 'Nebraska',
+  NJ: 'New Jersey',
+  NM: 'New Mexico',
+  NY: 'New York',
+  OH: 'Ohio',
+  OK: 'Oklahoma',
+  OR: 'Oregon',
+  PA: 'Pennsylvania',
+  RI: 'Rhode Island',
+  SC: 'South Carolina',
+  UT: 'Utah',
+  VA: 'Virginia',
+  VT: 'Vermont',
+  WA: 'Washington',
+  WI: 'Wisconsin',
+};
+
+/** Label and color for a given qualifying-children count, matching static config. */
+const CHILDREN_META: Record<number, {label: string; color: string}> = {
+  0: {label: '0 Children', color: '#64748B'},
+  1: {label: '1 Child', color: '#0D9488'},
+  2: {label: '2 Children', color: '#D97706'},
+  3: {label: '3+ Children', color: '#1E3A5F'},
+};
+
+/**
+ * Formats a rateAsFraction value from the DB into a human-readable string.
+ *
+ *   0.5   → "50%"
+ *   0.415 → "41.5%"
+ *   0.0   → special-cased to "Own formula" for MN/WA, otherwise "0%"
+ *   1.25  → "125%" (SC)
+ */
+function formatRate(rateAsFraction: number, notes: string | null): string {
+  if (rateAsFraction === 0) {
+    if (notes && /own.*formula|own.*income|working families/i.test(notes)) {
+      return 'Own formula';
+    }
+    return '0%';
+  }
+  const pct = rateAsFraction * 100;
+  return `${pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)}%`;
+}
+
+// ---------------------------------------------------------------------------
+// DB query helpers — each returns the static fallback on empty results only.
+// Real DB errors are logged and re-thrown so asyncHandler returns 500.
+// ---------------------------------------------------------------------------
+
+/**
+ * Reads the current §6695(g) due-diligence penalty (in dollars) from the DB.
+ *
+ * Queries program_parameters using a raw parameterized SQL statement to avoid
+ * importing the full policy schema module, which is large enough to cause OOM
+ * in test environments that load every transitive import.  The query is fully
+ * parameterized and safe against injection.
+ *
+ * Selects the most-recent approved federal VITA row ordered by fiscal_year DESC,
+ * converts value_cents to dollars. Missing or ambiguous approved rows require
+ * manual review; no static policy value is substituted.
+ *
+ * A real DB error (connection failure, schema mismatch) is logged and re-thrown.
+ */
+async function fetchDueDiligencePenalty(): Promise<number> {
+  const asOfDate = '2025-12-31';
+  try {
+    const result = await db.execute<{value_cents: number | null}>(sql`
+      SELECT value_cents
+      FROM   program_parameters
+      WHERE  program_code       = 'VITA'
+        AND  parameter_key      = 'due_diligence_penalty_per_failure'
+        AND  status             = 'approved'
+        AND  jurisdiction_layer = 'federal'
+        AND  jurisdiction_code IS NULL
+        AND  effective_date <= ${asOfDate}::date
+        AND  (expires_at IS NULL OR expires_at > ${asOfDate}::date)
+      ORDER BY fiscal_year DESC
+      LIMIT 2
+    `);
+
+    // db.execute() returns { rows: T[] } in Drizzle's pg driver.
+    const rows: {value_cents: number | null}[] = Array.isArray(result)
+      ? (result as {value_cents: number | null}[])
+      : ((result as {rows?: {value_cents: number | null}[]}).rows ?? []);
+
+    if (rows.length !== 1) {
+      throw new ManualReviewRequiredError(
+        {
+          key: 'vita.due_diligence.penalty_per_failure',
+          jurisdictionCode: 'US',
+          asOfDate,
+        },
+        rows.length === 0 ? 'missing' : 'ambiguous',
+      );
+    }
+    const cents = rows[0]?.value_cents;
+    if (cents === null || cents === undefined || cents <= 0) {
+      throw new ManualReviewRequiredError(
+        {
+          key: 'vita.due_diligence.penalty_per_failure',
+          jurisdictionCode: 'US',
+          asOfDate,
+        },
+        'invalid',
+      );
+    }
+
+    return Math.round(cents / 100);
+  } catch (err) {
+    if (err instanceof ManualReviewRequiredError) throw err;
+    if (
+      err instanceof Error &&
+      err.message.includes('MANUAL_REVIEW_REQUIRED')
+    ) {
+      throw err;
+    }
+    logger.error(
+      {err},
+      '[publicEitcConfig] program_parameters due_diligence_penalty query failed — request will 500',
+    );
+    throw err;
+  }
+}
+
+/**
+ * Reads only approved and currently effective jurisdiction EITC rows.
+ * Missing or ambiguous policy data produces a manual-review error; it is never
+ * replaced with a static fallback.
+ */
+async function fetchJurisdictionEitcData(
+  taxYear: number,
+): Promise<StateEitcRow[]> {
+  try {
+    const asOfDate = new Date().toISOString().slice(0, 10);
+    const rows = await db
+      .select({
+        jurisdictionCode: jurisdictionEitcRates.jurisdictionCode,
+        taxYear: jurisdictionEitcRates.taxYear,
+        rateAsFraction: jurisdictionEitcRates.rateAsFraction,
+        isRefundable: jurisdictionEitcRates.isRefundable,
+        notes: jurisdictionEitcRates.notes,
+        statutoryCitation: jurisdictionEitcRates.statutoryCitation,
+      })
+      .from(jurisdictionEitcRates)
+      .where(
+        and(
+          eq(jurisdictionEitcRates.isActive, true),
+          eq(jurisdictionEitcRates.taxYear, taxYear),
+          isNotNull(jurisdictionEitcRates.approvedBy),
+          isNotNull(jurisdictionEitcRates.approvedAt),
+          lte(jurisdictionEitcRates.effectiveDate, asOfDate),
+          or(
+            isNull(jurisdictionEitcRates.expiresAt),
+            gt(jurisdictionEitcRates.expiresAt, asOfDate),
+          ),
+        ),
+      )
+      .orderBy(
+        asc(jurisdictionEitcRates.jurisdictionCode),
+        desc(jurisdictionEitcRates.taxYear),
+        desc(jurisdictionEitcRates.effectiveDate),
+      );
+
+    if (rows.length === 0) {
+      throw new ManualReviewRequiredError(
+        {
+          key: 'state.eitc.match_rate',
+          jurisdictionCode: 'US',
+          asOfDate,
+        },
+        'missing',
+      );
+    }
+
+    const seen = new Set<string>();
+    const deduped: typeof rows = [];
+    for (const row of rows) {
+      if (row.jurisdictionCode === 'US') continue;
+      if (!seen.has(row.jurisdictionCode)) {
+        seen.add(row.jurisdictionCode);
+        deduped.push(row);
+      }
+    }
+
+    if (deduped.length === 0) {
+      throw new ManualReviewRequiredError(
+        {
+          key: 'state.eitc.match_rate',
+          jurisdictionCode: 'US',
+          asOfDate,
+        },
+        'missing',
+      );
+    }
+
+    return deduped.map((row): StateEitcRow => ({
+      state: JURISDICTION_NAMES[row.jurisdictionCode] ?? row.jurisdictionCode,
+      abbr: row.jurisdictionCode,
+      rate: formatRate(row.rateAsFraction, row.notes ?? null),
+      refundable: row.isRefundable ? 'R' : 'NR',
+      note: row.notes ?? '',
+      citation: row.statutoryCitation ?? '',
+    }));
+  } catch (err) {
+    logger.error(
+      {err},
+      '[publicEitcConfig] jurisdiction_eitc_rates query failed — request will 500',
+    );
+    throw err;
+  }
+}
+
+/**
+ * Resolves federal EITC parameters from the versioned policy data for the
+ * requested tax year and adds presentation metadata for the atlas response.
+ */
+async function fetchFederalEitcParams(
+  taxYear: number,
+): Promise<Record<number, EitcBracketParams>> {
+  const values = getFederalEitcParameters(taxYear);
+  return Object.fromEntries(
+    [0, 1, 2, 3].map(childKey => {
+      const value = values[childKey]!;
+      const meta = CHILDREN_META[childKey]!;
+      return [
+        childKey,
+        {
+          phaseInRate: value.phaseInRate,
+          phaseOutRate: value.phaseOutRate,
+          phaseInEnd: value.earnedIncomeLimit,
+          phaseOutStart: value.phaseOutStart.other,
+          phaseOutEnd: value.phaseOutEnd.other,
+          maxCredit: value.maxCredit,
+          label: meta.label,
+          color: meta.color,
+        },
+      ];
+    }),
+  );
+}
+
+const router = Router();
+
+router.get(
+  '/due-diligence',
+  asyncHandler(async (_req, res) => {
+    const penaltyPerFailureTy2025 = await fetchDueDiligencePenalty();
+    res.json({
+      requirements: REQUIREMENTS,
+      form8867Parts: FORM_8867_PARTS,
+      safeHarborItems: SAFE_HARBOR_ITEMS,
+      penaltyPerFailureTy2025,
+    });
+  }),
+);
+
+router.get(
+  '/federal-tables',
+  asyncHandler(async (req, res) => {
+    const parsed = z
+      .object({
+        taxYear: z.coerce.number().int().min(2025).max(2026),
+      })
+      .safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'A supported taxYear query parameter is required.',
+        details: parsed.error.issues,
+      });
+    }
+
+    const {taxYear} = parsed.data;
+    const [jurisdictionEitcData, eitcParams, eitcParamsTy2026] =
+      await Promise.all([
+        fetchJurisdictionEitcData(taxYear),
+        fetchFederalEitcParams(2025),
+        fetchFederalEitcParams(2026),
+      ]);
+
+    res.json({
+      eitcParams,
+      eitcParamsTy2026,
+      jurisdictionEitcData,
+      obbbaChanges: OBBBA_CHANGES,
+    });
+  }),
+);
+
+export default router;

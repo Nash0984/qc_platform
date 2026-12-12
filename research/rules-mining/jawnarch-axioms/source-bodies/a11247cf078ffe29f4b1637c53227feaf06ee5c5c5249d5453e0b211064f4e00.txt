@@ -1,0 +1,384 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { masterService } from '../platform-health/master.service';
+import {
+  requireAuth,
+  requirePlatformAdmin,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import {
+  getAllIntegrationStatus,
+  integrationStatusEmitter,
+} from '../../integrations/employer/integrationResilience.service';
+import * as diagnosticsSvc from '../infrastructure/platformDiagnostics.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { envSchema, getEnv } from '../infrastructure/envConfig.service';
+
+const VALID_WINDOWS: Record<string, number> = { '1h': 1, '24h': 24, '7d': 168 };
+
+const routeLogger = createLogger('master');
+
+const router = Router();
+
+router.use(requireMinimumRole('program_admin'));
+
+interface _MunicipalityData {
+  code: string;
+  name: string;
+  programCount: number;
+}
+
+/** @apiDoc {"title":"List Municipalities","auth":"admin","description":"Returns a list of municipalities records in the Other domain. Requires program_admin or higher."} */
+router.get(
+  '/municipalities',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const municipalities = await diagnosticsSvc.getMunicipalitiesList();
+      res.json(municipalities);
+    } catch (error) {
+      routeLogger.error('Error fetching municipalities', {
+        action: 'fetchMunicipalities',
+        route: '/api/master/municipalities',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch municipalities',
+        code: 'MASTER_MUNICIPALITIES_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List System Health","auth":"admin","description":"Returns aggregated system health metrics. Requires program_admin or higher."} */
+router.get(
+  '/system-health',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const startTime = Date.now();
+      await diagnosticsSvc.pingDatabase();
+      const dbLatency = Date.now() - startTime;
+
+      const health = await diagnosticsSvc.getDbSystemHealth();
+      const metrics = masterService.getSystemMetrics();
+      const os = await import('os');
+      const cpus = os.cpus();
+      const cpuUsage =
+        cpus.length > 0
+          ? Math.round(
+              cpus.reduce((sum, cpu) => {
+                const total = Object.values(cpu.times).reduce(
+                  (a, b) => a + b,
+                  0,
+                );
+                return sum + ((total - cpu.times.idle) / total) * 100;
+              }, 0) / cpus.length,
+            )
+          : 0;
+      const totalMem = os.totalmem();
+      const freeMem = os.freemem();
+      const memoryUsage = Math.round(((totalMem - freeMem) / totalMem) * 100);
+
+      const dbConnections = Number(health.dbStats?.active_connections) || 0;
+      const totalDbConnections = Number(health.dbStats?.total_connections) || 0;
+      const statusStr =
+        dbLatency < 100 ? 'healthy' : dbLatency < 500 ? 'degraded' : 'down';
+      const latencyValue =
+        metrics.p95DurationMs > 0 ? metrics.p95DurationMs : dbLatency;
+      masterService.recordLatency(latencyValue);
+      masterService.recordCpu(cpuUsage);
+      masterService.recordMemory(memoryUsage);
+
+      const envParseResult = envSchema.safeParse(process.env);
+      const envHealth = envParseResult.success
+        ? { ok: true, errorCount: 0 }
+        : { ok: false, errorCount: envParseResult.error.issues.length };
+
+      res.json({
+        status: statusStr,
+        deployment:
+          getEnv().DEPLOYMENT_MODE ||
+          (getEnv().REPLIT_DEPLOYMENT === '1' ? 'replit' : 'local/preview'),
+        uptime: `${Math.floor(process.uptime() / 3600)}h ${Math.floor((process.uptime() % 3600) / 60)}m`,
+        lastRestart: new Date(
+          Date.now() - process.uptime() * 1000,
+        ).toISOString(),
+        apiLatencyMs:
+          metrics.p95DurationMs > 0 ? metrics.p95DurationMs : dbLatency,
+        activeDbQueries: dbConnections,
+        totalDbConnections,
+        activeConnections: dbConnections,
+        cpuUsage,
+        memoryUsage,
+        databaseConnections: dbConnections,
+        dbConnections,
+        maxDatabaseConnections: health.maxConnections,
+        cacheHitRate: Number(health.cacheStats?.cache_hit_rate) || 0,
+        dbMetrics: {
+          totalQueries: metrics.totalQueries,
+          slowQueries: metrics.slowQueries,
+          errorCount: metrics.errorCount,
+          avgDurationMs: metrics.avgDurationMs,
+          p95DurationMs: metrics.p95DurationMs,
+          queriesPerSecond: metrics.queriesPerSecond,
+        },
+        latencyHistory: masterService.getLatencyHistory(),
+        cpuHistory: masterService.getCpuHistory(),
+        memoryHistory: masterService.getMemoryHistory(),
+        envHealth,
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching system health', {
+        action: 'fetchSystemHealth',
+        route: '/api/master/system-health',
+        error: safeError(error, 'Internal server error'),
+      });
+      const fallbackEnvResult = envSchema.safeParse(process.env);
+      const fallbackEnvHealth = fallbackEnvResult.success
+        ? { ok: true, errorCount: 0 }
+        : { ok: false, errorCount: fallbackEnvResult.error.issues.length };
+      res.json({
+        status: 'down',
+        uptime: 'Unknown',
+        lastRestart: new Date().toISOString(),
+        apiLatencyMs: 0,
+        activeConnections: 0,
+        cpuUsage: 0,
+        memoryUsage: 0,
+        databaseConnections: 0,
+        dbConnections: 0,
+        cacheHitRate: 0,
+        envHealth: fallbackEnvHealth,
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Status","auth":"platform_master","description":"Returns a list of status records in the Other domain. Requires platform master access."} */
+router.get(
+  '/integrations/status',
+  requireAuth,
+  requirePlatformAdmin,
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const status = getAllIntegrationStatus();
+      res.json(status);
+    } catch (error) {
+      routeLogger.error('Error fetching integration status', {
+        action: 'fetchIntegrationStatus',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch integration status',
+        code: 'MASTER_INTEGRATIONS_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Integration Status SSE Stream","auth":"platform_master","description":"Server-Sent Events stream of integration circuit-breaker state. Emits the full status snapshot immediately on connect and again whenever a circuit breaker opens or closes. Gated by requirePlatformAdmin (AAL3 + platform_admin). Falls back to 60s REST polling on the client if the connection drops."} */
+router.get(
+  '/integrations/status/stream',
+  requireAuth,
+  requirePlatformAdmin,
+  (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    const sendSnapshot = (data: unknown) => {
+      try {
+        res.write(`data: ${JSON.stringify(data)}\n\n`);
+      } catch {
+        // connection already closed — ignore
+      }
+    };
+
+    sendSnapshot(getAllIntegrationStatus());
+
+    const keepAliveTimer = setInterval(() => {
+      try {
+        res.write(': keep-alive\n\n');
+      } catch {
+        clearInterval(keepAliveTimer);
+      }
+    }, 25_000);
+
+    const onStatusChanged = (snapshot: unknown) => {
+      sendSnapshot(snapshot);
+    };
+
+    integrationStatusEmitter.on('integrationStatusChanged', onStatusChanged);
+
+    req.on('close', () => {
+      clearInterval(keepAliveTimer);
+      integrationStatusEmitter.off('integrationStatusChanged', onStatusChanged);
+      routeLogger.debug('Integration SSE client disconnected', {
+        action: 'sseDisconnect',
+        route: '/api/master/integrations/status/stream',
+      });
+    });
+  },
+);
+
+/** @apiDoc {"title":"List Summary","auth":"admin","description":"Returns aggregated jurisdiction counts. Requires program_admin or higher."} */
+router.get(
+  '/jurisdictions/summary',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const raw = await diagnosticsSvc.getJurisdictionsSummary();
+      res.json({
+        total: parseInt(String(raw.total ?? '0')) || 0,
+        active: parseInt(String(raw.active ?? '0')) || 0,
+        pending: parseInt(String(raw.pending ?? '0')) || 0,
+        byLevel: {
+          state: parseInt(String(raw.state_count ?? '0')) || 0,
+          county: parseInt(String(raw.county_count ?? '0')) || 0,
+          municipal: parseInt(String(raw.municipal_count ?? '0')) || 0,
+          territory: parseInt(String(raw.territory_count ?? '0')) || 0,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching jurisdictions summary', {
+        action: 'fetchJurisdictionsSummary',
+        route: '/api/master/jurisdictions/summary',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch jurisdictions summary',
+        code: 'MASTER_JURISDICTIONS_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Summary","auth":"admin","description":"Returns aggregated program counts. Requires program_admin or higher."} */
+router.get(
+  '/programs/summary',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const summary = await diagnosticsSvc.getProgramsRuleSummary();
+      res.json(summary);
+    } catch (error) {
+      routeLogger.error('Error fetching programs summary', {
+        action: 'fetchProgramsSummary',
+        route: '/api/master/programs/summary',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch programs summary',
+        code: 'MASTER_PROGRAMS_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Summary","auth":"admin","description":"Returns aggregated user counts and role breakdown. Requires program_admin or higher."} */
+router.get(
+  '/users/summary',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const summary = await diagnosticsSvc.getUsersSummary();
+      const stats = summary.stats as Record<string, unknown>;
+      const byRole = summary.byRole as Record<string, number>;
+      const PUBLIC_ROLES = new Set(['applicant']);
+      let totalStaff = 0;
+      let totalPublic = 0;
+      for (const [role, count] of Object.entries(byRole)) {
+        if (PUBLIC_ROLES.has(role)) {
+          totalPublic += count;
+        } else {
+          totalStaff += count;
+        }
+      }
+      res.json({
+        total: parseInt(String(stats.total ?? '0')) || 0,
+        active: parseInt(String(stats.active_today ?? '0')) || 0,
+        newThisWeek: parseInt(String(stats.new_this_week ?? '0')) || 0,
+        byRole,
+        totalStaff,
+        totalPublic,
+        mfaEnrolled: parseInt(String(stats.mfa_enrolled ?? '0')) || 0,
+        mfaNotEnrolled: parseInt(String(stats.mfa_not_enrolled ?? '0')) || 0,
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching users summary', {
+        action: 'fetchUsersSummary',
+        route: '/api/master/users/summary',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch users summary',
+        code: 'MASTER_USERS_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List","auth":"admin","description":"Returns a list of list records in the Admin domain. Requires admin privileges."} */
+router.get(
+  '/programs/list',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const programs = await diagnosticsSvc.getActiveProgramsList();
+      res.json({ data: programs });
+    } catch (error) {
+      routeLogger.error('Error fetching programs list', {
+        action: 'fetchProgramsList',
+        route: '/api/master/programs/list',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch programs list',
+        code: 'MASTER_PROGRAMS_LIST_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Setup Status","auth":"platform_master","description":"Returns a checklist confirming DB connectivity, role existence, migration count, and first-tenant presence. Use after a fresh install to verify the deployment without shell access. Requires platform_admin."} */
+router.get(
+  '/setup-status',
+  requireAuth,
+  requirePlatformAdmin,
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const checks = await diagnosticsSvc.getSetupStatus();
+      const allPassed = checks.every((c) => c.ok);
+      res.json({ ok: allPassed, checks });
+    } catch (error) {
+      routeLogger.error('Error fetching setup status', {
+        action: 'fetchSetupStatus',
+        route: '/api/master/setup-status',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch setup status',
+        code: 'MASTER_SETUP_STATUS_ERROR',
+      });
+    }
+  }),
+);
+
+export default router;

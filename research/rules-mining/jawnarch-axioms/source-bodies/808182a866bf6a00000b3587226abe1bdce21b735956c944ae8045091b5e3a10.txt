@@ -1,0 +1,569 @@
+import type {
+  SolverResult,
+  VerificationStatus,
+} from '../../z3/z3Solver.service';
+import type { ViolationTraceResult } from '../violationTrace.service';
+
+export type OperationType =
+  | 'eligibility_verification'
+  | 'income_discrepancy_check'
+  | 'consistency_validation'
+  | 'duplicate_detection'
+  | 'intake_validation'
+  | 'benefit_screening'
+  | 'rag_verification'
+  | 'nudge_generation'
+  | 'tax_credit_eligibility'
+  | 'filing_status_verification'
+  | 'dependent_qualification'
+  | 'tax_calculation_verification'
+  | 'medicaid_reasonable_compat_check';
+
+export interface SymbolicVerificationResult {
+  solverRunId: string;
+  result: SolverResult;
+  status: VerificationStatus;
+  isSatisfied: boolean;
+  violations: RuleViolation[];
+  unsatCore: string[];
+  violationTraces: ViolationTraceResult[];
+  executionTimeMs: number;
+  constraintCount: number;
+  ruleCount: number;
+  assertionCount: number;
+}
+
+export interface RuleViolation {
+  ruleId: string;
+  ruleName: string;
+  eligibilityDomain: string;
+  statutoryCitation: string;
+  predicatesFailed: string[];
+  explanation: string;
+}
+
+export interface RulesAsCodeContext {
+  jurisdictionCode: string;
+  programCode: string;
+  formalRulesUsed: FormalRuleInfo[];
+  statutorySourcesReferenced: StatutorySourceInfo[];
+  ontologyTermsMatched: OntologyTermInfo[];
+  /**
+   * Calculated monthly benefit amount in integer cents (ADR-006).
+   * Populated by state rules engines (MD, PA, and all jurisdiction engines)
+   * when the household qualifies. Null for ineligible determinations, binary
+   * city programs (PHL), or any path that does not compute a dollar amount.
+   */
+  benefitAmountCents?: number | null;
+}
+
+export interface FormalRuleInfo {
+  ruleId: string;
+  ruleName: string;
+  eligibilityDomain: string;
+  z3Logic: string;
+  statutoryCitation: string;
+}
+
+export interface StatutorySourceInfo {
+  sourceId: string;
+  sourceName: string;
+  citation: string;
+  jurisdictionLevel: string;
+}
+
+export interface OntologyTermInfo {
+  termId: string;
+  termName: string;
+  definition: string;
+  category: string;
+}
+
+export interface HybridVerificationResult {
+  gatewayRunId: string;
+  caseId: string;
+  jurisdictionCode: string;
+  programCode: string;
+  operationType: OperationType;
+  timestamp: string;
+
+  neuralLayer: {
+    used: boolean;
+    extractedFactCount: number;
+    averageConfidence: number;
+    processingTimeMs: number;
+  };
+
+  symbolicLayer: SymbolicVerificationResult;
+
+  rulesAsCodeContext: RulesAsCodeContext;
+
+  rulesContext?: RulesAsCodeContext;
+  grade6Explanation?: string;
+  auditLogId?: string;
+  statutoryCitations?: string[];
+
+  decision: {
+    determination: 'eligible' | 'ineligible' | 'needs_review' | 'error';
+    isLegallyGrounded: boolean;
+    statutoryCitationsCount: number;
+    appealReady: boolean;
+    errorCategory?:
+      | 'missing_rules'
+      | 'solver_timeout'
+      | 'db_error'
+      | 'policy_unavailable'
+      | 'unknown';
+    /**
+     * Primary CFR citation extracted from the Z3 trace.
+     * Populated by the gateway and written to eligibility_determinations.cfr_citation.
+     * Task #1501.
+     */
+    primaryCfrCitation?: string;
+  };
+
+  auditTrail: AuditTrailEntry;
+  /**
+   * Integration names that returned stub data for this determination.
+   * Non-empty only when an upstream adapter signals `stub: true` and the
+   * caller forwards the source list via `verifyEligibility` options.
+   * Used to surface a "Stub data used" warning badge in the HITL review UI.
+   * Task #2508.
+   */
+  stubSources?: string[];
+}
+
+export interface AuditTrailEntry {
+  gatewayRunId: string;
+  neuralExtractionConfidence: number | null;
+  solverRunId: string;
+  ontologyTermsMatched: string[];
+  unsatCore: string[];
+  statutoryCitations: string[];
+  processingPath: string[];
+  totalProcessingTimeMs: number;
+}
+
+/**
+ * A structured inconsistency detected by the neural-symbolic consistency gate.
+ *
+ * Two classes are emitted:
+ *   - `eligibility_contradiction`: Z3 ruled UNSAT but neural content asserts eligibility.
+ *   - `statutory_mismatch`: Neural content cites a statutory provision not evaluated by Z3.
+ *
+ * Aligns with arXiv:2512.12109v2 §2.7 "legally operative justifications" and §3.2
+ * ABox/TBox/SMT pipeline requirements for juridical traceability (§2.3.5).
+ */
+export interface ConsistencyViolation {
+  type: 'eligibility_contradiction' | 'statutory_mismatch';
+  description: string;
+  z3Evidence: string;
+  neuralClaim: string;
+  statutoryCitation: string | null;
+}
+
+export interface HouseholdFactsInput {
+  /** @unit integer cents */
+  grossMonthlyIncomeCents?: number;
+  /** @unit integer cents */
+  netMonthlyIncomeCents?: number;
+  householdSize?: number;
+  /** @unit integer cents */
+  countableResourcesCents?: number;
+  hasElderlyMember?: boolean;
+  hasDisabledMember?: boolean;
+  isResident?: boolean;
+  stateOfResidence?: string;
+  citizenshipStatus?: string;
+  employmentHours?: number;
+  isABAWD?: boolean;
+  hasDependent?: boolean;
+  dependentAge?: number;
+  isStudent?: boolean;
+  studentWorkHours?: number;
+  /** @unit integer cents */
+  earnedIncomeCents?: number;
+  /** @unit integer cents */
+  shelterCostsCents?: number;
+  /** @unit integer cents */
+  dependentCareCostsCents?: number;
+  /** @unit integer cents */
+  medicalCostsCents?: number;
+  /** @unit integer cents */
+  childSupportPaidCents?: number;
+  age?: number;
+  isBlind?: boolean;
+  isDisabled?: boolean;
+  isCitizen?: boolean;
+  /** @unit integer cents */
+  countableMonthlyIncomeCents?: number;
+  isPregnant?: boolean;
+  isSSIRecipient?: boolean;
+  /** @unit integer cents */
+  magiAdjustmentsCents?: number;
+  /** @unit integer cents */
+  countableAssetsCents?: number;
+  /** @unit integer cents */
+  liquidAssetsCents?: number;
+  /** @unit integer cents */
+  vehicleValueCents?: number;
+  hasEarnedIncome?: boolean;
+  isWorkExempt?: boolean;
+  currentWorkHours?: number;
+  monthsReceived?: number;
+  hasChildUnder6?: boolean;
+  isCrisisSituation?: boolean;
+  /**
+   * NYC Emergency Assistance (One-Shot Deal) eviction criterion — NY SSL § 350-j.
+   * When true and income is within HRA One-Shot Deal limits, the household qualifies
+   * for emergency assistance from NYC HRA.  Collection applies only to households
+   * with jurisdictionCode 'NYC' or jurisdiction NYC; ignored by all other engines.
+   */
+  imminentEviction?: boolean;
+  hasArrearage?: boolean;
+  heatingFuelType?: string;
+  /** @unit integer cents */
+  adjustedGrossIncomeCents?: number;
+  /** @unit integer cents */
+  investmentIncomeCents?: number;
+  filingStatus?:
+    'single' | 'married_joint' | 'married_separate' | 'head_of_household';
+  numberOfQualifyingChildren?: number;
+  numberOfOtherDependents?: number;
+  /** @unit integer cents */
+  areaMedianIncomeCents?: number;
+  fplPercentage?: number;
+  smiPercentage?: number;
+  isNutritionalRisk?: boolean;
+  isCompetentProfessionalAuth?: boolean;
+  certificationPeriodMonths?: number;
+  childAgeUnder13?: boolean;
+  parentActivityStatus?: 'working' | 'training' | 'education' | 'none';
+  copaymentPercent?: number;
+  ssnVerified?: boolean;
+  energyCostResponsibility?: boolean;
+  heatingCoolingType?: string;
+  isQualifiedNoncitizen?: boolean;
+  /**
+   * Tribal TANF enrollment flag — 45 CFR § 286.1.
+   * When true, the PA/PHL TANF engine returns ineligible immediately citing
+   * 45 CFR § 286.1 and routes to PHL_TRIBAL_TANF navigation services.
+   * Collection is voluntary and Title VI-protected (may not affect other benefits).
+   */
+  tribalTanfEnrolled?: boolean;
+  isBreastfeeding?: boolean;
+  isPostpartum?: boolean;
+  isInfant?: boolean;
+  childAge?: number;
+  /** Full list of child ages for programs that filter by age range (e.g. SEBT ages 0–18). */
+  childrenAges?: number[];
+  isNewAdmission?: boolean;
+  isSponsoredImmigrant?: boolean;
+  /** @unit integer cents */
+  netCountableIncomeCents?: number;
+  isCouple?: boolean;
+  /** @unit integer cents */
+  familyAssetsCents?: number;
+  /** @unit integer cents */
+  utilityCostsCents?: number;
+  /**
+   * MAGI-computed annual income in integer cents.
+   * When present for MEDICAID program codes, the gateway maps this field to
+   * the Z3 predicate `magiIncome` required by axiom `fr_fed_medicaid_magi_138`:
+   *   (assert (<= magiIncome (* 1.38 federalPovertyLevel)))
+   * Passing `grossMonthlyIncomeCents` for MAGI determinations is prohibited.
+   * @unit integer cents (annual)
+   * @see 42 CFR § 435.603; 26 U.S.C. § 36B(d)(2)
+   */
+  magiIncomeCents?: number;
+
+  // ── PHL (Philadelphia) city-program fields ──────────────────────────────────
+  /**
+   * Years the applicant has owned and occupied the property as a primary residence.
+   * Required for PHL_LOOP axiom `fr_phl_loop_ownership_years` (yearsOwned ≥ 10).
+   * @see Philadelphia Code § 19-1303.8(2)(a)(i)
+   */
+  yearsOwned?: number;
+  /**
+   * Taxable assessed value of the property in integer cents.
+   * Required for PHL_LOOP axiom `fr_phl_loop_assessment_value_cap` (≤ $350,000).
+   * @unit integer cents
+   * @see Philadelphia Code § 19-1303.8(2)(a)(ii)
+   */
+  assessedValueCents?: number;
+  /**
+   * Whether the applicant is a current Philadelphia resident.
+   * Maps to the Z3 predicate `isPhiladelphiaResident` for PHL_CITY_ID.
+   * Defaults to `true` when jurisdictionCode = 'PHL' and field is absent.
+   * @see Philadelphia Code § 9-3201(3)
+   */
+  isPhiladelphiaResident?: boolean;
+  /**
+   * Philadelphia Wage Tax paid during the calendar year in integer cents.
+   * Required for PHL_WAGE_TAX_REFUND axiom `fr_phl_wage_tax_refund_payment`
+   * (wageTaxPaidCents > 0). No refund is available without a prior payment.
+   * @unit integer cents
+   * @see Philadelphia Code § 19-509(3)(b)
+   */
+  wageTaxPaidCents?: number;
+  /**
+   * Whether a utility shutoff notice is currently on file from the utility provider.
+   * Maps to the Z3 predicate `hasShutoffNotice` for PHL_UESF.
+   * Falls back to `isCrisisSituation` when absent.
+   * @see UESF Operating Agreement; 52 Pa. Code § 56.81
+   */
+  hasShutoffNotice?: boolean;
+  /**
+   * Whether the household's utility service has already been terminated.
+   * Maps to the Z3 predicate `utilityServiceTerminated` for PHL_UESF.
+   * @see UESF Operating Agreement; 52 Pa. Code § 56.81
+   */
+  utilityServiceTerminated?: boolean;
+  /**
+   * Whether the property is the applicant's primary residence.
+   * Required for PHL_LOOP (`fr_phl_loop_primary_residence`),
+   * PHL_TAX_FREEZE (`fr_phl_tax_freeze_primary_residence`), and
+   * PHL_BSRP (`fr_phl_bsrp_primary_residence`).
+   * Defaults to `true` when jurisdictionCode = 'PHL' and field is absent, consistent
+   * with the presumption that PHL applicants own the property they occupy.
+   * @see Philadelphia Code §§ 19-1303.8(2)(a), 19-1306(2)(a), 9-1703
+   */
+  isPrimaryResidence?: boolean;
+  /**
+   * Percentage increase in assessed property value since the prior assessment cycle.
+   * Required for PHL_LOOP axiom `fr_phl_loop_assessment_increase` (≥ 100%).
+   * A value of 100 means the assessment doubled; 50 means it rose by 50%.
+   * Defaults to 0 when absent (no increase → LOOP ineligible).
+   * @see Philadelphia Code § 19-1303.8(1)
+   */
+  assessedValueIncreasePct?: number;
+  /**
+   * Whether a parent/guardian has provided documented consent.
+   * Required for PHL_CITY_ID axiom `fr_phl_city_id_guardian_consent`
+   * (implication: age < 14 → guardianConsentPresent = true).
+   * Defaults to `false` when absent; applicants ≥ 14 are unaffected by the axiom.
+   * @see Philadelphia Code § 9-3201(4)
+   */
+  guardianConsentPresent?: boolean;
+  /**
+   * Whether the applicant holds an active Philadelphia Water Department account.
+   * Required for PHL_SPLASH axiom `fr_phl_splash_pwd_account`.
+   * Defaults to `false` when absent.
+   * @see Philadelphia Code § 14-306
+   */
+  isPwdAccountHolder?: boolean;
+  /**
+   * Whether the household currently receives SNAP, TANF, or SSI.
+   * Enables the categorical eligibility path for PHL_UESF
+   * (`fr_phl_uesf_income_175fpl` OR branch: `receivesSnapTanfSsi = true`).
+   * Defaults to `false` when absent.
+   * @see UESF Operating Agreement; 52 Pa. Code § 56.1 et seq.
+   */
+  receivesSnapTanfSsi?: boolean;
+  /**
+   * Whether the property is owner-occupied (applicant resides in and owns the property).
+   * Required for PHL_HOMESTEAD axiom `fr_phl_homestead_owner_occupied`.
+   * Falls back to `isPrimaryResidence` when absent; then defaults to `true`
+   * when jurisdictionCode = 'PHL'.
+   * @see Phila. Code § 19-1301.1(2)(a); PA Act 72 of 2004
+   */
+  isOwnerOccupied?: boolean;
+  /**
+   * Total qualified higher-education expenses paid during the tax year (in integer cents).
+   * Required for American Opportunity Tax Credit (AOTC) per-student expense test:
+   *   Z3 axiom `fr_tax_aotc_qualified_expenses` (IRC § 25A(b)(1)) asserts
+   *   qualifiedEducationExpenses > 0.
+   * Also required for Lifetime Learning Credit (LLC) per-IRC § 25A(c).
+   * Maps to the Z3 predicate `qualifiedEducationExpenses`.
+   * Collected via the VITA/MeF intake education step.
+   * When absent the predicate defaults to 0, causing both credits to fail the
+   * per-student expense test even if MAGI is within the phase-out range.
+   * @unit integer cents
+   * @see IRC § 25A(b)(1); IRS Pub 970 §2
+   */
+  qualifiedEducationExpensesCents?: number;
+
+  // ── CHI (Chicago / Cook County) city-program fields ────────────────────────
+  /**
+   * Gross annual household income in integer cents.
+   * Derived from grossMonthlyIncomeCents × 12 by the CHI derived-assertions
+   * function when absent. Mapped to Z3 predicate `annualHouseholdIncomeCents`
+   * for COOK_SENIOR_FREEZE income cap (35 ILCS 200/15-172; cap = $65,000/yr).
+   * @unit integer cents (ADR-006)
+   * @see MCC § 11-12-565(b)(2); MCC § 2-200-010(b)
+   */
+  grossAnnualIncomeCents?: number;
+  /**
+   * Applicant is a current City of Chicago resident.
+   * Maps to the Z3 predicate `isChicagoResident` for CHI programs.
+   * Falls back to `isResident` when absent; defaults to `true` for jurisdictionCode='CHI'.
+   * @see MCC § 11-12-565(b)(1); MCC § 2-8-130(b)(1)
+   */
+  isChicagoResident?: boolean;
+  /**
+   * Number of consecutive years the applicant has owned and occupied the property
+   * as a primary residence. Maps to the Z3 predicate `yearsAtResidence`.
+   * Required for COOK_SENIOR_FREEZE axiom `fr_chi_cook_senior_freeze_years` (≥ 1).
+   * @see 35 ILCS 200/15-172(c)
+   */
+  yearsAtResidence?: number;
+  /**
+   * Applicant has documentation of a qualifying acute crisis (eviction notice,
+   * utility shutoff, or inability to meet basic needs).
+   * Maps to the Z3 predicate `documentedEmergency` for CHI_EMERGENCY_AID.
+   * Required by axiom `fr_chi_emergency_aid_documented_emergency` (MCC § 2-200-010).
+   * Both this flag and the income test must be SAT for emergency aid eligibility.
+   * @see MCC § 2-200-010 (DFSS enabling ordinance)
+   */
+  documentedEmergency?: boolean;
+  /**
+   * Applicant has documentation of a qualifying disability (SSA disability award
+   * letter, VA disability rating ≥ 10%, or physician certification).
+   * Maps to the Z3 predicate `hasQualifyingDisability` for COOK_DISABILITY_EXEMPTION.
+   * Required by axiom `fr_cook_disability_exemption_eligibility` (35 ILCS 200/15-168).
+   * @see 35 ILCS 200/15-168
+   */
+  hasQualifyingDisability?: boolean;
+  /**
+   * Applicant is the City of Chicago Department of Water Management water/sewer
+   * account holder or co-applicant of record.
+   * Maps to the Z3 predicate `hasWaterSewerAccount` for CHI_UBR.
+   * Required by axiom `fr_chi_ubr_account_holder` (MCC § 11-12-545(d)(1)).
+   * Defaults to `false` when absent.
+   * @see MCC § 11-12-545(d)(1)
+   */
+  hasWaterSewerAccount?: boolean;
+
+  // ── Adjunct enrollment flags (WIC 7 CFR § 246.7(d)(2)(vi); Lifeline 47 CFR § 54.409(a)(2)) ──
+  /**
+   * Household is currently enrolled in SNAP.
+   * Confers WIC adjunct income-eligibility (7 CFR § 246.7(d)(2)(vi)) and
+   * Lifeline broadband subsidy eligibility regardless of income (adjunct path).
+   * Auto-populated from active case data by the eligibility screener; may also
+   * be supplied directly by screener callers when no live case record exists.
+   * @see 7 CFR § 246.7(d)(2)(vi); 47 CFR § 54.409(a)(2)
+   */
+  snapEnrolled?: boolean;
+  /**
+   * Household is currently enrolled in TANF.
+   * Confers WIC adjunct income-eligibility (7 CFR § 246.7(d)(2)(vi)).
+   * Auto-populated from active case data by the eligibility screener.
+   * @see 7 CFR § 246.7(d)(2)(vi)
+   */
+  tanfEnrolled?: boolean;
+  /**
+   * Household is currently enrolled in Medicaid.
+   * Confers WIC adjunct income-eligibility and Lifeline eligibility.
+   * @see 7 CFR § 246.7(d)(2)(vi); 47 CFR § 54.409(a)(2)
+   */
+  medicaidEnrolled?: boolean;
+  /**
+   * Household is currently enrolled in CHIP (Children's Health Insurance Program).
+   * Confers WIC adjunct income-eligibility in states that recognize CHIP as a
+   * categorical eligibility pathway (MD, PA, IN, MI, DC, NM).
+   * Auto-populated from active case data by the eligibility screener; may also
+   * be supplied directly by screener callers when no live case record exists.
+   * @see 7 CFR § 246.7(d)(2)(vi); 42 U.S.C. § 1397aa
+   */
+  chipEnrolled?: boolean;
+  /**
+   * Household is currently enrolled in SSI (Supplemental Security Income).
+   * @see 47 CFR § 54.409(a)(2)
+   */
+  ssiEnrolled?: boolean;
+  /**
+   * Household lives in federally-assisted public housing (FPHA).
+   * @see 47 CFR § 54.409(a)(2)
+   */
+  fphaEnrolled?: boolean;
+  /**
+   * Primary applicant receives Veterans Pension or Survivors Pension.
+   * @see 47 CFR § 54.409(a)(2)
+   */
+  veteransPensionEnrolled?: boolean;
+}
+
+export interface IncomeVerificationInput {
+  caseId: string;
+  /** @unit integer cents */
+  reportedIncomeCents: number;
+  /** @unit integer cents */
+  verifiedIncomeCents: number;
+  incomeSource: string;
+  verificationDate: string;
+  /** @unit integer cents */
+  discrepancyAmountCents?: number;
+}
+
+export interface ConsistencyCheckInput {
+  caseId: string;
+  checkType:
+    | 'income_totals'
+    | 'household_composition'
+    | 'documentation'
+    | 'resource_limits'
+    | 'work_requirements'
+    | 'citizenship'
+    | 'residency';
+  fieldValues: Record<string, unknown>;
+}
+
+export interface TaxCreditFactsInput {
+  taxYear: number;
+  filingStatus:
+    'single' | 'married_joint' | 'married_separate' | 'head_of_household';
+  /** @unit integer cents */
+  earnedIncomeCents: number;
+  /** @unit integer cents */
+  adjustedGrossIncomeCents: number;
+  /** @unit integer cents */
+  investmentIncomeCents?: number;
+  numberOfQualifyingChildren: number;
+  numberOfOtherDependents: number;
+  /** @unit integer cents */
+  qualifiedEducationExpensesCents?: number;
+  /** @unit integer cents — qualifying employment-related care expenses (IRC § 21(c)) */
+  qualifiedDependentCareExpensesCents?: number;
+  numberOfStudents?: number;
+  filerAge?: number;
+  spouseAge?: number;
+  usResidentMonths?: number;
+  stateOfResidence?: string;
+  ssn_verified?: boolean;
+  w2_verified?: boolean;
+  itin_only?: boolean;
+}
+
+export interface TaxCreditVerificationResult {
+  gatewayRunId: string;
+  caseId: string;
+  creditType: string;
+  operationType: OperationType;
+  timestamp: string;
+
+  creditEligibility: {
+    isEligible: boolean;
+    creditAmount: number;
+    phaseOutApplied: boolean;
+    phaseOutAmount?: number;
+  };
+
+  symbolicLayer: SymbolicVerificationResult;
+  rulesAsCodeContext: RulesAsCodeContext;
+
+  decision: {
+    determination:
+      'eligible' | 'ineligible' | 'partial' | 'needs_review' | 'error';
+    isLegallyGrounded: boolean;
+    ircCitationsCount: number;
+    appealReady: boolean;
+    /**
+     * Primary IRC/CFR citation extracted from the Z3 tax-credit trace.
+     * Populated by the gateway and surfaced to vitaTaxRulesEngine for writing to
+     * vita_intake_sessions.cfr_citation.  Task #1501.
+     */
+    primaryCfrCitation?: string;
+  };
+
+  auditTrail: AuditTrailEntry;
+}

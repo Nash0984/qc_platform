@@ -1,0 +1,62 @@
+import {
+  getNewYorkSnapGrossIncomeLimitPercent,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+
+export type NewYorkSnapHouseholdType =
+  | 'elderly_disabled_or_dependent_care'
+  | 'earned_income'
+  | 'other';
+
+export interface NewYorkSnapHouseholdFacts {
+  hasElderly?: boolean;
+  hasDisabled?: boolean;
+  dependentCareExpenses?: number;
+  earnedIncome: number;
+}
+
+export interface NewYorkSnapPolicy {
+  householdType: NewYorkSnapHouseholdType;
+  grossIncomeLimitPercent: number;
+}
+
+export function resolveNewYorkSnapPolicy(
+  jurisdictionCode: 'NY' | 'NYC',
+  facts: NewYorkSnapHouseholdFacts,
+  asOfDate: string,
+): NewYorkSnapPolicy {
+  const lookup = {
+    key: 'snap.bbce.gross_income_limit_percent_fpl_by_household_type',
+    jurisdictionCode,
+    asOfDate,
+  };
+  if (
+    facts.hasElderly === undefined ||
+    facts.hasDisabled === undefined ||
+    facts.dependentCareExpenses === undefined ||
+    !Number.isFinite(facts.dependentCareExpenses) ||
+    facts.dependentCareExpenses < 0 ||
+    !Number.isFinite(facts.earnedIncome) ||
+    facts.earnedIncome < 0
+  ) {
+    throw new ManualReviewRequiredError(lookup, 'missing');
+  }
+
+  const householdType: NewYorkSnapHouseholdType =
+    facts.hasElderly ||
+    facts.hasDisabled ||
+    facts.dependentCareExpenses > 0
+      ? 'elderly_disabled_or_dependent_care'
+      : facts.earnedIncome > 0
+        ? 'earned_income'
+        : 'other';
+
+  return {
+    householdType,
+    grossIncomeLimitPercent: getNewYorkSnapGrossIncomeLimitPercent(
+      jurisdictionCode,
+      householdType,
+      asOfDate,
+    ),
+  };
+}

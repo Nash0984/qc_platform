@@ -1,0 +1,31 @@
+/**
+ * seedPlainLanguagePolicyCatalog — no-op stub.
+ *
+ * Data has been promoted to migration 20260724150003_seed_plain_language_policy_catalog.sql.
+ * 15 form_standard rows + 5 header_pattern rows are applied at deploy time by
+ * the Drizzle migration runner, not by the seed runner.
+ *
+ * This stub is retained so that existing callers in seed-critical.ts and
+ * seed.ts continue to compile without modification.
+ *
+ * To add or update plain language standards: create a new numbered migration
+ * using ON CONFLICT (tenant_id, standard_code) DO UPDATE SET
+    kind = EXCLUDED.kind,
+    standard_name = EXCLUDED.standard_name,
+    standard_category = EXCLUDED.standard_category,
+    description = EXCLUDED.description,
+    compliance_criteria = EXCLUDED.compliance_criteria,
+    regulatory_citation = EXCLUDED.regulatory_citation,
+    severity = EXCLUDED.severity,
+    is_active = EXCLUDED.is_active or ON CONFLICT (standard_code) DO UPDATE SET.
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedPlainLanguagePolicyCatalog');
+
+export async function seedPlainLanguagePolicyCatalog(): Promise<void> {
+  logger.info(
+    '[seedPlainLanguagePolicyCatalog] no-op: data managed by migration 20260724150003',
+  );
+}

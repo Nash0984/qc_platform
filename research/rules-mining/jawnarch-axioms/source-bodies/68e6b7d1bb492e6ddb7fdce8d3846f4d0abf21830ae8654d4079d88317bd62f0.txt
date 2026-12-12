@@ -1,0 +1,180 @@
+# `programs/` — Benefit Program Rules Directory
+
+This directory contains all benefit-program rules engines, eligibility models, calculation services, and external-marketplace adapters. Each subdirectory is self-contained for one program or program family and encapsulates statutory rules, calculation logic, and database schemas specific to that program.
+
+---
+
+## Subdirectories
+
+| Directory                | Purpose                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| [`aca/`](#aca)           | Affordable Care Act marketplace plans, APTC calculation, and state-based marketplace adapters |
+| [`lifeline/`](#lifeline) | FCC Lifeline telecommunications subsidy intake                                                |
+| [`liheap/`](#liheap)     | LIHEAP energy assistance rules engine and SNAP E&T programs                                   |
+| [`medicaid/`](#medicaid) | Medicaid eligibility (MAGI and non-MAGI), managed care encounters, CHIP, and ex parte renewal |
+| [`snap/`](#snap)         | SNAP benefit calculation model, configuration, and ABAWD verification                         |
+| [`ssi/`](#ssi)           | SSI eligibility rules engine for aged, blind, and disabled individuals                        |
+| [`tanf/`](#tanf)         | TANF (TCA) eligibility, work requirements, and lifetime-limit enforcement                     |
+| [`vita/`](#vita)         | VITA tax preparation, EITC/CTC calculation, Form 1040/502 generation, and MeF e-filing        |
+
+---
+
+## `aca/`
+
+Services and adapters for Affordable Care Act eligibility, APTC calculation, and state-based marketplace integration.
+
+| File                             | What it does                                                                                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `acaMarketplacePlans.service.ts` | Interfaces with the CMS Marketplace API to browse available insurance plans, pre-computing after-credit prices using household APTC estimates.                    |
+| `acaReferralSweep.service.ts`    | Orchestrates the pre-transfer pipeline by computing APTC estimates and persisting them to referral records before triggering a marketplace account transfer.      |
+| `aptcCalculator.service.ts`      | Pure-logic service that calculates Advance Premium Tax Credit (APTC) amounts based on IRS Rev. Proc. 2024-35 tables and the SLCSP benchmark premium.              |
+| `slscpBenchmark.service.ts`      | Derives the Second Lowest Cost Silver Plan (SLCSP) premium used as the APTC calculation benchmark; routes lookups to federal or state-based marketplace adapters. |
+
+### `aca/sbm/` — State-Based Marketplace Adapters
+
+| File                                    | What it does                                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sbmAdapter.interface.ts`               | Defines the standard `SBMAdapter` interface all state-based marketplace adapters must implement for SLCSP premium lookups.                 |
+| `sbmRegistry.ts`                        | Central registry that routes SLCSP lookups to the correct state adapter for all 17 SBM states based on the household's state of residence. |
+| `accessHealthCt.adapter.ts`             | Connecticut — Access Health CT state marketplace adapter.                                                                                  |
+| `beWellnm.adapter.ts`                   | New Mexico — beWellnm state marketplace adapter.                                                                                           |
+| `connectForHealthColorado.adapter.ts`   | Colorado — Connect for Health Colorado state marketplace adapter.                                                                          |
+| `coveredCalifornia.adapter.ts`          | California — Covered California state marketplace adapter.                                                                                 |
+| `coverMe.adapter.ts`                    | Maine — CoverME.gov state marketplace adapter.                                                                                             |
+| `dcHealthLink.adapter.ts`               | Washington DC — DC Health Link state marketplace adapter.                                                                                  |
+| `getCoveredNj.adapter.ts`               | New Jersey — Get Covered NJ state marketplace adapter.                                                                                     |
+| `healthSourceRi.adapter.ts`             | Rhode Island — HealthSource RI state marketplace adapter.                                                                                  |
+| `kynect.adapter.ts`                     | Kentucky — Kynect state marketplace adapter.                                                                                               |
+| `marylandHealthConnection.adapter.ts`   | Maryland — Maryland Health Connection state marketplace adapter.                                                                           |
+| `massHealthConnector.adapter.ts`        | Massachusetts — Massachusetts Health Connector state marketplace adapter.                                                                  |
+| `mnsure.adapter.ts`                     | Minnesota — MNsure state marketplace adapter.                                                                                              |
+| `nyStateOfHealth.adapter.ts`            | New York — NY State of Health state marketplace adapter.                                                                                   |
+| `pennie.adapter.ts`                     | Pennsylvania — Pennie state marketplace adapter.                                                                                           |
+| `vermontHealthConnect.adapter.ts`       | Vermont — Vermont Health Connect state marketplace adapter.                                                                                |
+| `washingtonHealthplanfinder.adapter.ts` | Washington — Washington Healthplanfinder state marketplace adapter.                                                                        |
+| `yourHealthIdaho.adapter.ts`            | Idaho — Your Health Idaho state marketplace adapter.                                                                                       |
+
+---
+
+## `lifeline/`
+
+| File                             | What it does                                                                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lifelineApplication.service.ts` | Manages intake for the FCC Lifeline telecommunications subsidy program: encrypts PII, creates the case record, and stubs the National Lifeline Accountability Database (NLAD) integration pending live credentials. |
+
+---
+
+## `liheap/`
+
+Services for Low Income Home Energy Assistance Program (LIHEAP) eligibility determination and SNAP Employment & Training program management.
+
+| File                           | What it does                                                                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `energyRulesEngine.service.ts` | Calculates LIHEAP eligibility for regular, crisis, and arrearage assistance categories using the neuro-symbolic hybrid engine (Z3 formal verification) against statutory citations. |
+| `etPrograms.service.ts`        | Manages SNAP Employment and Training (E&T) opportunity programs, including listings, participant recommendations, and enrollment logging.                                           |
+
+### `liheap/schema/`
+
+| File                   | What it does                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `etPrograms.schema.ts` | Drizzle ORM table definitions for E&T opportunity programs and participant recommendation records. |
+
+---
+
+## `medicaid/`
+
+Services, models, and adapters implementing Medicaid eligibility determination, managed care encounter processing, CHIP plan choice, and the individual-level ex parte renewal sweep.
+
+| File                                               | What it does                                                                                                                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calculateMagi.ts`                                 | Central engine that computes Modified Adjusted Gross Income (MAGI) per 26 U.S.C. § 36B and 42 CFR § 435.603, including the mandatory 5% FPL income disregard.                                     |
+| `databaseDrivenLimits.service.ts`                  | Loads and serves income thresholds, FPL tables, and program income limits from the database so that policy parameters are configurable without code deploys.                                      |
+| `fosterCareChipTrigger.service.ts`                 | Triggers CHIP eligibility evaluation for children aging out of foster care per the Fostering Connections Act and ACA § 2004.                                                                      |
+| `immigrationEligibility.service.ts`                | Database-driven service that determines benefit eligibility based on immigration status, H.R.1 restrictions, and state CHIPRA elections (five-year bar, qualified aliens, PRWORA categories).     |
+| `magiHouseholdParser.service.ts`                   | Implements 42 CFR § 435.603(f) to parse complex household compositions (Tax Filer, Dependent, Non-Filer groups) and apply pregnancy household-size adjustments.                                   |
+| `managedCareEncounterIngestion.service.ts`         | Orchestrates the full MCO encounter ingestion pipeline: parse → validate → persist → discrepancy-flag → T-MSIS routing stub, per 42 CFR § 438.818.                                                |
+| `managedCareEncounterParser.service.ts`            | Parses HIPAA ASC X12 837P (professional) and 837I (institutional) transaction sets to extract encounter records with all § 438.818-required fields.                                               |
+| `managedCareEncounterValidation.service.ts`        | Validates parsed 837P/837I records against HIPAA segment requirements, eligibility cross-references, and certification period checks; returns HIPAA 999 rejection reason codes for failures.      |
+| `medicaidEnterpriseSystemCertification.service.ts` | Manages CMS Medicaid Enterprise System (MES) certification status records and supports the federal certification audit trail.                                                                     |
+| `medicaidExParteIndividualSweep.service.ts`        | Runs the individual-level (not household-level) Medicaid ex parte renewal sweep per CMS 42 CFR §§ 435.916 / 435.952, correcting the widespread state-level violation documented in GAO-24-106883. |
+| `medicaidRulesEngine.service.ts`                   | Maryland-specific Medicaid rules engine implementing both MAGI and Non-MAGI (SSI, ABD) eligibility pathways, state waivers, and cross-enrollment triggers to the ACA marketplace.                 |
+| `medicaidWorkHours.service.ts`                     | Tracks and validates monthly work hours for Medicaid work-requirement compliance, integrating with the case work-requirement service.                                                             |
+| `NonSNAPEligibilityModel.ts`                       | Generic framework for evaluating non-SNAP eligibility rules against household facts; used as a base by Medicaid and other non-SNAP program rule engines.                                          |
+
+### `medicaid/chip/`
+
+| File                        | What it does                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chipPlanChoice.service.ts` | Implements the CHIP plan-choice workflow for states delivering CHIP through managed care organizations, per 42 CFR § 457.1210 meaningful-choice requirements. |
+
+### `medicaid/mco/`
+
+| File                           | What it does                                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mcoPlanComparison.service.ts` | Provides comparative plan information for Medicaid enrollees choosing among MCO plans, per 42 CFR § 438.54 (default assignment) and § 438.10(f)(6) (comparative information requirements). |
+
+---
+
+## `snap/`
+
+Services and models implementing SNAP benefit calculation, configuration, and ABAWD work-requirement verification.
+
+| File                                | What it does                                                                                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `abawdVerification.service.ts`      | Handles work-requirement verification for Able-Bodied Adults Without Dependents (ABAWDs), including exemption category tracking and the 80-hours/month threshold.                                                               |
+| `snapAdapterConformance.service.ts` | Runs conformance tests against state eligibility adapter implementations to verify they produce correct SNAP outcomes against a suite of canonical test cases.                                                                  |
+| `snapBenefitConfig.service.ts`      | Database-backed loader for SNAP policy parameters: maximum allotments, Standard Utility Allowances (SUA), dependent-care deduction caps, and shelter deduction limits.                                                          |
+| `SNAPCalculationModel.ts`           | Implements the federal SNAP benefit formula including gross and net income tests, all statutory deductions (shelter, medical, dependent care), and the P.L. 119-21 §10104 prohibition on internet fees as a deductible expense. |
+
+### `snap/schema/`
+
+| File                     | What it does                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `benefits.schema.ts`     | Drizzle ORM tables for SNAP benefit allotment records and issuance history.                       |
+| `programRules.schema.ts` | Drizzle ORM tables for SNAP eligibility rule parameters loaded by `snapBenefitConfig.service.ts`. |
+
+---
+
+## `ssi/`
+
+| File                        | What it does                                                                                                                                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ssiRulesEngine.service.ts` | Implements federal SSI eligibility rules for aged (65+), blind, and disabled individuals, including the updated exclusion of food from In-Kind Support and Maintenance (ISM) calculations and the $2,000/$3,000 resource limits. |
+
+---
+
+## `tanf/`
+
+| File                         | What it does                                                                                                                                                                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tanfRulesEngine.service.ts` | Calculates eligibility and benefit amounts for Maryland's TANF (Temporary Cash Assistance) program; enforces work requirements, the 60-month federal lifetime limit, and Family Violence Option (FVO) waivers per 45 CFR § 260.52. |
+
+---
+
+## `vita/`
+
+Services, form generators, and utilities for the Volunteer Income Tax Assistance (VITA) program, covering EITC/CTC calculation, tax return preparation, Form 1040/502 generation, and IRS Modernized e-File (MeF) transmission.
+
+| File                                     | What it does                                                                                                                                                                                    |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eFileQueue.service.ts`                  | Manages the MeF submission queue: enqueues returns, tracks transmission status, and coordinates retries on IRS gateway errors.                                                                  |
+| `form1040Generator.service.ts`           | Generates completed IRS Form 1040 (U.S. Individual Income Tax Return) PDFs for VITA clients from the structured tax return data.                                                                |
+| `form1040PdfBuilder.ts`                  | Low-level PDF field-fill builder used by `form1040Generator.service.ts` to map tax data to Form 1040 PDF field coordinates.                                                                     |
+| `form1040XmlGenerator.service.ts`        | Generates IRS MeF-compliant XML for Form 1040 submissions, validated against the `efile-return-2024.xsd` schema before transmission.                                                            |
+| `form502Generator.service.ts`            | Generates completed Maryland Form 502 (state individual income tax return) PDFs for VITA clients.                                                                                               |
+| `form502XmlGenerator.service.ts`         | Generates Maryland iFile-compliant XML for Form 502 state submissions, validated against `md-ifile-502.xsd`.                                                                                    |
+| `form8879.service.ts`                    | IRS Form 8879 e-signature authorization service; captures and stores the ERO PIN and taxpayer authorization per IRS Publication 1345 §4.2.2 before any MeF submission.                          |
+| `mefConstants.ts`                        | Shared constants for IRS MeF submissions (schema version identifiers, transmission type codes, IRS endpoint URLs).                                                                              |
+| `modernizedEFileResiliency.state.ts`     | In-memory singleton tracking IRS MeF system availability; switches to resiliency mode after three consecutive heartbeat failures and fires a supervisor alert at the 4-hour mark (GAP-TAX-002). |
+| `modernizedEFileSessionPool.service.ts`  | Manages a pool of authenticated IRS MeF sessions within the IRS Publication 4164 concurrent-session limit (max 3 per ETIN); handles session refresh and graceful expiry.                        |
+| `modernizedEFileTransmission.service.ts` | Handles the actual authenticated transmission of tax return XML payloads to the IRS MeF gateway, including receipt acknowledgement and error parsing.                                           |
+| `tax.repository.ts`                      | Data-access layer for VITA tax return records; used by other VITA services to avoid direct ORM calls.                                                                                           |
+| `taxCalculation.service.ts`              | Orchestrates the full tax liability calculation: gross income, adjustments, deductions, and final tax owed or refund due.                                                                       |
+| `taxCreditCalculator.service.ts`         | Calculates refundable and non-refundable tax credits including EITC, CTC, ACTC, and Child and Dependent Care Credit per current IRS tables.                                                     |
+| `taxFormTypes.ts`                        | TypeScript structural contracts (interfaces) shared by all form generators and the eFile queue; no external API dependencies.                                                                   |
+| `taxReturn.service.ts`                   | Core CRUD and lifecycle service for VITA tax returns; encrypts SSN/DOB per IRS Publication 1075 and interfaces with the MeF submission queue.                                                   |
+| `taxXmlTypes.ts`                         | Shared XML generator type definitions (interfaces, enums) used by `form1040XmlGenerator.service.ts`, `form502XmlGenerator.service.ts`, and future XML form generators.                          |
+| `taxYearConfig.service.ts`               | Loads and manages tax-year-specific configuration (active filing year, standard deduction amounts, bracket thresholds) from the database.                                                       |
+| `vitaCertGate.service.ts`                | Enforces the IRS VITA certification gate: verifies that the preparer holds a valid IRS VITA certification before allowing access to tax preparation features.                                   |
+| `vitaSites.service.ts`                   | Returns VITA site locations and hours scoped to the current execution context (jurisdiction), used by the applicant-portal site-finder UI.                                                      |
+| `x12Transaction.service.ts`              | Logs and retrieves ASC X12 transaction records for VITA health-data exchange submissions (837/835 transactions co-located with VITA tax workflow).                                              |

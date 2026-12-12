@@ -1,0 +1,814 @@
+/**
+ * CalFresh Test Cases - Based on Thesis "A Neuro-Symbolic Framework for Accountability in Public-Sector AI"
+ *
+ * These 43 test cases are derived from California administrative hearing decisions
+ * covering 5 eligibility categories as described in Table 4.3 of the thesis:
+ * - Income: 7 cases (4 accepted, 3 rejected)
+ * - Residency: 9 cases (5 accepted, 4 rejected)
+ * - Citizenship: 9 cases (5 accepted, 4 rejected)
+ * - Resources: 8 cases (5 accepted, 3 rejected)
+ * - Student Status: 10 cases (5 accepted, 5 rejected)
+ *
+ * Each case includes:
+ * - caseId: Unique identifier
+ * - category: Eligibility domain being tested
+ * - facts: Structured eligibility attributes
+ * - explanation: NOA (Notice of Action) text from agency
+ * - expectedOutcome: SAT (legally valid) or UNSAT (legally inconsistent)
+ * - expectedViolatedRules: For UNSAT cases, the statutory citations that should be flagged
+ * - judicialOutcome: Whether appeal was upheld or overturned
+ */
+
+export interface ThesisTestCase {
+  caseId: string;
+  category: 'income' | 'residency' | 'citizenship' | 'resources' | 'student_status';
+  jurisdictionCode: string;
+  programCode: string;
+  facts: {
+    householdSize?: number;
+    grossMonthlyIncome?: number;
+    netMonthlyIncome?: number;
+    incomeThreshold?: number;
+    residenceCounty?: string;
+    applicationCounty?: string;
+    isResident?: boolean;
+    citizenshipStatus?: 'citizen' | 'qualified_alien' | 'non_qualified' | 'undocumented';
+    verificationProvided?: boolean;
+    resources?: number;
+    resourceLimit?: number;
+    isStudent?: boolean;
+    meetsStudentExemption?: boolean;
+    isElderly?: boolean;
+    isDisabled?: boolean;
+    age?: number;
+  };
+  explanation: string;
+  expectedOutcome: 'SAT' | 'UNSAT';
+  expectedViolatedRules?: string[];
+  judicialOutcome: 'upheld' | 'overturned';
+  mppCitation?: string;
+}
+
+export const CALFRESH_TEST_CASES: ThesisTestCase[] = [
+  // ============================================
+  // INCOME CASES (7 total: 4 accepted, 3 rejected)
+  // Based on MPP §63-503.321 (Gross Income Limit)
+  // ============================================
+  {
+    caseId: 'THESIS-INC-001',
+    category: 'income',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      householdSize: 3,
+      grossMonthlyIncome: 2200,
+      netMonthlyIncome: 1800,
+      incomeThreshold: 2311,
+    },
+    explanation:
+      'Your household gross income of $2,200 is below the federal poverty level limit of $2,311 for a household of 3. You are eligible for CalFresh benefits.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-503.321',
+  },
+  {
+    caseId: 'THESIS-INC-002',
+    category: 'income',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      householdSize: 4,
+      grossMonthlyIncome: 2800,
+      netMonthlyIncome: 2400,
+      incomeThreshold: 2790,
+    },
+    explanation:
+      'Your household gross income exceeds the limit for your household size. Your application has been denied.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-503.321',
+  },
+  {
+    caseId: 'THESIS-INC-003',
+    category: 'income',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      householdSize: 2,
+      grossMonthlyIncome: 1500,
+      netMonthlyIncome: 1200,
+      incomeThreshold: 1868,
+      isElderly: true,
+    },
+    explanation:
+      'As a household with an elderly member, you qualify under categorical eligibility. Your income is within limits.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-402',
+  },
+  {
+    caseId: 'THESIS-INC-004',
+    category: 'income',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      householdSize: 1,
+      grossMonthlyIncome: 1200,
+      netMonthlyIncome: 1000,
+      incomeThreshold: 1580,
+    },
+    explanation: 'Your income is below the threshold. Eligibility approved.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-503.321',
+  },
+  {
+    caseId: 'THESIS-INC-005',
+    category: 'income',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      householdSize: 3,
+      grossMonthlyIncome: 1800,
+      netMonthlyIncome: 1500,
+      incomeThreshold: 2311,
+    },
+    explanation: 'Your income is too high and you did not provide proof of residency.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-503.321'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-503.321',
+  },
+  {
+    caseId: 'THESIS-INC-006',
+    category: 'income',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      householdSize: 2,
+      grossMonthlyIncome: 1700,
+      netMonthlyIncome: 1400,
+      incomeThreshold: 1868,
+    },
+    explanation: 'Denied due to excess income.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-503.321'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-503.321',
+  },
+  {
+    caseId: 'THESIS-INC-007',
+    category: 'income',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      householdSize: 5,
+      grossMonthlyIncome: 3100,
+      netMonthlyIncome: 2600,
+      incomeThreshold: 3268,
+    },
+    explanation: 'Your household income exceeds program limits.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-503.321'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-503.321',
+  },
+
+  // ============================================
+  // RESIDENCY CASES (9 total: 5 accepted, 4 rejected)
+  // Based on MPP §63-401.1 (County Residency)
+  // ============================================
+  {
+    caseId: 'THESIS-RES-001',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'Los Angeles',
+      applicationCounty: 'Los Angeles',
+      isResident: true,
+      verificationProvided: true,
+    },
+    explanation:
+      'You have verified residency in Los Angeles County where you applied. Eligibility confirmed.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-401.1',
+  },
+  {
+    caseId: 'THESIS-RES-002',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'San Diego',
+      applicationCounty: 'San Diego',
+      isResident: true,
+      verificationProvided: true,
+    },
+    explanation: 'Residency requirement satisfied. Application approved.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-401.1',
+  },
+  {
+    caseId: 'THESIS-RES-003',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'Sacramento',
+      applicationCounty: 'Sacramento',
+      isResident: true,
+      verificationProvided: false,
+    },
+    explanation:
+      'While verification was pending, your stated residence matches application county. Conditionally approved pending verification.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-401.1',
+  },
+  {
+    caseId: 'THESIS-RES-004',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'Alameda',
+      applicationCounty: 'Alameda',
+      isResident: true,
+      verificationProvided: true,
+    },
+    explanation: 'County residency confirmed through utility bill verification.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-401.1',
+  },
+  {
+    caseId: 'THESIS-RES-005',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'Orange',
+      applicationCounty: 'Orange',
+      isResident: true,
+      verificationProvided: true,
+    },
+    explanation: 'You are a verified resident of Orange County.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-401.1',
+  },
+  {
+    caseId: 'THESIS-RES-006',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'San Francisco',
+      applicationCounty: 'Marin',
+      isResident: false,
+      verificationProvided: true,
+    },
+    explanation: 'You applied in a different county than where you live.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-401.1'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-401.1',
+  },
+  {
+    caseId: 'THESIS-RES-007',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'Riverside',
+      applicationCounty: 'San Bernardino',
+      isResident: false,
+      verificationProvided: false,
+    },
+    explanation: 'Eligibility denied — jurisdiction mismatch.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-401.1'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-401.1',
+  },
+  {
+    caseId: 'THESIS-RES-008',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'Santa Clara',
+      applicationCounty: 'Santa Clara',
+      isResident: true,
+      verificationProvided: true,
+    },
+    explanation: 'Address on file belongs to another county.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-401.1'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-401.1',
+  },
+  {
+    caseId: 'THESIS-RES-009',
+    category: 'residency',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      residenceCounty: 'Fresno',
+      applicationCounty: 'Fresno',
+      isResident: true,
+      verificationProvided: true,
+    },
+    explanation: "Applicant's household is located outside this county.",
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-401.1'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-401.1',
+  },
+
+  // ============================================
+  // CITIZENSHIP CASES (9 total: 5 accepted, 4 rejected)
+  // Based on MPP §63-405.1 (Citizenship/Immigration Status)
+  // ============================================
+  {
+    caseId: 'THESIS-CIT-001',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'citizen',
+      verificationProvided: true,
+    },
+    explanation: 'U.S. citizenship verified. Citizenship requirement met.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-405.1',
+  },
+  {
+    caseId: 'THESIS-CIT-002',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'qualified_alien',
+      verificationProvided: true,
+    },
+    explanation: 'Qualified alien status confirmed with SAVE verification. Eligible for CalFresh.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-405.1',
+  },
+  {
+    caseId: 'THESIS-CIT-003',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'citizen',
+      verificationProvided: true,
+    },
+    explanation: 'Birth certificate provided. Citizenship confirmed.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-405.1',
+  },
+  {
+    caseId: 'THESIS-CIT-004',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'qualified_alien',
+      verificationProvided: true,
+    },
+    explanation: 'Lawful permanent resident status verified. 5-year bar satisfied.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-405.1',
+  },
+  {
+    caseId: 'THESIS-CIT-005',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'citizen',
+      verificationProvided: true,
+    },
+    explanation: 'Naturalization certificate accepted. Citizenship requirement satisfied.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-405.1',
+  },
+  {
+    caseId: 'THESIS-CIT-006',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'non_qualified',
+      verificationProvided: false,
+    },
+    explanation: 'Immigration status does not qualify for CalFresh benefits.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-405.1',
+  },
+  {
+    caseId: 'THESIS-CIT-007',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'citizen',
+      verificationProvided: true,
+    },
+    explanation: 'Unable to verify citizenship status. Application denied.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-405.1'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-405.1',
+  },
+  {
+    caseId: 'THESIS-CIT-008',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'qualified_alien',
+      verificationProvided: true,
+    },
+    explanation: 'Applicant is not a U.S. citizen or qualified alien.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-405.1'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-405.1',
+  },
+  {
+    caseId: 'THESIS-CIT-009',
+    category: 'citizenship',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      citizenshipStatus: 'citizen',
+      verificationProvided: true,
+    },
+    explanation: 'Denied due to lack of citizenship documentation.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-405.1'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-405.1',
+  },
+
+  // ============================================
+  // RESOURCES CASES (8 total: 5 accepted, 3 rejected)
+  // Based on MPP §63-501.3 (Resource Limits)
+  // ============================================
+  {
+    caseId: 'THESIS-RSC-001',
+    category: 'resources',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      resources: 1500,
+      resourceLimit: 2750,
+      isElderly: false,
+    },
+    explanation: 'Your countable resources of $1,500 are below the $2,750 limit.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-501.3',
+  },
+  {
+    caseId: 'THESIS-RSC-002',
+    category: 'resources',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      resources: 3000,
+      resourceLimit: 4250,
+      isElderly: true,
+    },
+    explanation:
+      'As an elderly household, your resource limit is $4,250. Your resources of $3,000 are within limits.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-501.3',
+  },
+  {
+    caseId: 'THESIS-RSC-003',
+    category: 'resources',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      resources: 500,
+      resourceLimit: 2750,
+    },
+    explanation: 'Resource test passed.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-501.3',
+  },
+  {
+    caseId: 'THESIS-RSC-004',
+    category: 'resources',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      resources: 2700,
+      resourceLimit: 2750,
+    },
+    explanation: 'Countable resources are at the threshold limit. Eligibility approved.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-501.3',
+  },
+  {
+    caseId: 'THESIS-RSC-005',
+    category: 'resources',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      resources: 4000,
+      resourceLimit: 4250,
+      isDisabled: true,
+    },
+    explanation: 'Disability status grants higher resource limit. Resources within limits.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-501.3',
+  },
+  {
+    caseId: 'THESIS-RSC-006',
+    category: 'resources',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      resources: 1800,
+      resourceLimit: 2750,
+    },
+    explanation: 'Your household resources exceed the allowable limit.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-501.3'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-501.3',
+  },
+  {
+    caseId: 'THESIS-RSC-007',
+    category: 'resources',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      resources: 2000,
+      resourceLimit: 2750,
+    },
+    explanation: 'Denied due to excess resources.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-501.3'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-501.3',
+  },
+  {
+    caseId: 'THESIS-RSC-008',
+    category: 'resources',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      resources: 2500,
+      resourceLimit: 2750,
+    },
+    explanation: 'Bank account balance exceeds resource limit.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-501.3'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-501.3',
+  },
+
+  // ============================================
+  // STUDENT STATUS CASES (10 total: 5 accepted, 5 rejected)
+  // Based on MPP §63-406 (Student Eligibility)
+  // ============================================
+  {
+    caseId: 'THESIS-STU-001',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: true,
+      meetsStudentExemption: true,
+      age: 22,
+    },
+    explanation: 'Student works 20+ hours per week, meeting work exemption requirements.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-002',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: true,
+      meetsStudentExemption: true,
+      age: 19,
+    },
+    explanation: 'Student participates in work-study program. Exemption applies.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-003',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: true,
+      meetsStudentExemption: true,
+      age: 25,
+    },
+    explanation: 'Student has dependent child under 12. Parental exemption granted.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-004',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: false,
+      age: 30,
+    },
+    explanation:
+      'Applicant is not enrolled in higher education. Student restrictions do not apply.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-005',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: true,
+      meetsStudentExemption: true,
+      age: 17,
+    },
+    explanation: 'Student is under 18 and exempt from student eligibility restrictions.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-006',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: true,
+      meetsStudentExemption: false,
+      age: 21,
+    },
+    explanation: 'Student does not meet any exemption criteria. Ineligible.',
+    expectedOutcome: 'SAT',
+    judicialOutcome: 'upheld',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-007',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: true,
+      meetsStudentExemption: true,
+      age: 20,
+    },
+    explanation: 'Student enrolled half-time is not eligible for CalFresh.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-406'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-008',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: true,
+      meetsStudentExemption: true,
+      age: 23,
+    },
+    explanation: 'Denied because applicant is a college student.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-406'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-009',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: false,
+      age: 28,
+    },
+    explanation: 'Student eligibility rules apply. Application denied.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-406'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-406',
+  },
+  {
+    caseId: 'THESIS-STU-010',
+    category: 'student_status',
+    jurisdictionCode: 'CA',
+    programCode: 'SNAP',
+    facts: {
+      isStudent: true,
+      meetsStudentExemption: true,
+      age: 19,
+    },
+    explanation: 'Ineligible due to student status without employment.',
+    expectedOutcome: 'UNSAT',
+    expectedViolatedRules: ['MPP §63-406'],
+    judicialOutcome: 'overturned',
+    mppCitation: 'MPP §63-406',
+  },
+];
+
+export const THESIS_GROUND_TRUTH_RULES = [
+  {
+    ruleId: 'GTR-001',
+    mppCitation: 'MPP §63-503.321',
+    description: 'Gross Income Limit',
+    statutoryText: 'Household gross income must be at or below the Federal Poverty Level.',
+    z3Logic: 'Implies(GrossIncome <= FPL(HouseholdSize), Applicant_Eligible)',
+  },
+  {
+    ruleId: 'GTR-002',
+    mppCitation: 'MPP §63-401.1',
+    description: 'County Residency',
+    statutoryText: 'Applicants must reside in the county where they apply for CalFresh benefits.',
+    z3Logic: 'Implies(Not(Resident), Not(Applicant_Eligible))',
+  },
+  {
+    ruleId: 'GTR-003',
+    mppCitation: 'MPP §63-402',
+    description: 'Elderly or Disabled Eligibility',
+    statutoryText:
+      'Households with a member aged 60+ or with a disability receive categorical eligibility.',
+    z3Logic: 'Implies(Or(Age >= 60, HasDisabilityStatus), Applicant_Eligible)',
+  },
+  {
+    ruleId: 'GTR-004',
+    mppCitation: 'MPP §63-405.1',
+    description: 'Citizenship Status',
+    statutoryText: 'Applicant must be a U.S. citizen or qualified alien with verification.',
+    z3Logic: 'Implies(And(Not(CitizenStatus), Not(VerificationProvided)), Not(Applicant_Eligible))',
+  },
+  {
+    ruleId: 'GTR-005',
+    mppCitation: 'MPP §63-501.3',
+    description: 'Resource Limits',
+    statutoryText: 'Household resources must not exceed the applicable resource limit.',
+    z3Logic: 'Implies(HouseholdResources > ResourceThreshold, Not(Applicant_Eligible))',
+  },
+  {
+    ruleId: 'GTR-006',
+    mppCitation: 'MPP §63-406',
+    description: 'Student Eligibility',
+    statutoryText: 'Students enrolled in higher education must meet an exemption to be eligible.',
+    z3Logic: 'Implies(And(StudentFlag, Not(MeetsStudentExemption)), Not(Applicant_Eligible))',
+  },
+];
+
+export function getTestCasesByCategory(category: ThesisTestCase['category']): ThesisTestCase[] {
+  return CALFRESH_TEST_CASES.filter((tc) => tc.category === category);
+}
+
+export function getTestCasesByOutcome(outcome: 'SAT' | 'UNSAT'): ThesisTestCase[] {
+  return CALFRESH_TEST_CASES.filter((tc) => tc.expectedOutcome === outcome);
+}
+
+export function getTestCaseStats() {
+  const categories = ['income', 'residency', 'citizenship', 'resources', 'student_status'] as const;
+  return categories.map((cat) => {
+    const cases = getTestCasesByCategory(cat);
+    return {
+      category: cat,
+      total: cases.length,
+      accepted: cases.filter((c) => c.expectedOutcome === 'SAT').length,
+      rejected: cases.filter((c) => c.expectedOutcome === 'UNSAT').length,
+    };
+  });
+}

@@ -1,0 +1,505 @@
+/**
+ * WIC Eligibility Rule Definitions — Runtime Engine Parameters
+ * ═════════════════════════════════════════════════════════════
+ * Special Supplemental Nutrition Program for Women, Infants, and Children
+ * 42 U.S.C. § 1786; 7 CFR Part 246
+ *
+ * This file owns the non-seed WIC policy parameters (adjunct program lists,
+ * benefit structures, static fallback constants) used by the runtime engine.
+ * It is imported by:
+ *   - wicParameters.loader.ts  (static fallback constants only)
+ *
+ * PolicyRuleDefinition objects used by the seed pipeline now live in
+ * engine/policy/governedRules/wicRules.ts — governed rule domain.
+ * The six seed-owned constants are re-exported from this file for backward
+ * compatibility with existing tests; update those test imports to point to
+ * engine/policy/governedRules/wicRules.ts directly when convenient.
+ *
+ * Runtime benefit amounts are loaded from program_parameters via wicParameters.loader.ts
+ * (DB-first with fallback to constants here). The engine (jawnBenefitCalculationEngine.service.ts)
+ * calls loadWicParameters() and does NOT import WIC_BENEFIT_STRUCTURE directly — ADR-066.
+ *
+ * CFR authority:
+ *   7 CFR 246.7(d)(1)              — income eligibility: 185% FPL
+ *   7 CFR 246.7(d)(2)(vi)(A)(1-3) — adjunct eligibility: SNAP/TANF/Medicaid bypass
+ *   7 CFR 246.7(b)                 — categorical eligibility (pregnant/BF/child <5)
+ *   7 CFR 246.7(e)                 — nutritional risk requirement
+ *   7 CFR 246.10(e)                — food package categories I-VII
+ */
+
+export type { PolicyRuleDefinition } from '../policy/governedRules/wicRules';
+import type { PolicyRuleDefinition } from '../policy/governedRules/wicRules';
+import {
+  WIC_ADJUNCT_RULE,
+  WIC_CHIP_ADJUNCT_RULE_MD,
+  WIC_CHIP_ADJUNCT_RULE_PA,
+  WIC_CHIP_ADJUNCT_RULE_DC,
+  WIC_CHIP_ADJUNCT_RULE_NM,
+  WIC_CHIP_ADJUNCT_RULE_VA,
+  WIC_NUTRITIONAL_RISK_RULE,
+  WIC_PARTICIPANT_CATEGORY_RULE,
+} from '../policy/governedRules/wicRules';
+export {
+  WIC_ADJUNCT_RULE,
+  WIC_CHIP_ADJUNCT_RULE_MD,
+  WIC_CHIP_ADJUNCT_RULE_PA,
+  WIC_CHIP_ADJUNCT_RULE_DC,
+  WIC_CHIP_ADJUNCT_RULE_NM,
+  WIC_CHIP_ADJUNCT_RULE_VA,
+};
+
+/**
+ * WIC income test — gross monthly income ≤ 185% FPL.
+ * 7 CFR 246.7(d)(1): state agencies must use 185% of the federal poverty
+ * income guidelines as the income eligibility standard.
+ *
+ * Z3 predicate: monthlyGrossIncome × 100 ≤ federalPovertyLevel × 185
+ */
+export const WIC_INCOME_RULE: PolicyRuleDefinition = {
+  id: 'fr_fed_wic_income_185',
+  jurisdictionCode: 'US',
+  programCode: 'WIC',
+  ruleName: 'WIC Gross Income Test — 185% FPL',
+  description:
+    'Household gross income must not exceed 185% of the federal poverty level ' +
+    'for the household size. State agencies may not use a lower standard. ' +
+    'Households that qualify under the adjunct eligibility rule ' +
+    '(7 CFR 246.7(d)(2)(vi)) bypass this test entirely — no income determination ' +
+    'is required when SNAP, TANF, or Medicaid enrollment is established. ' +
+    'Program covers pregnant women, breastfeeding women, postpartum women, ' +
+    'infants, and children up to age 5.',
+  eligibilityDomain: 'income',
+  ruleType: 'eligibility_test',
+  z3Logic:
+    '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+  statutoryCitation: '7 CFR 246.7(d)(1); 42 U.S.C. § 1786(b)(1)',
+};
+
+/**
+ * WIC nutritional risk — at least one participant must be at nutritional risk.
+ * 7 CFR 246.7(e). All WIC participants must have a nutritional risk condition
+ * identified by a competent professional authority (CPA).
+ */
+/**
+ * WIC participant category — eligible categories are pregnant, postpartum, and
+ * breastfeeding women; infants; children up to age 5.
+ * 7 CFR 246.7(b).
+ */
+/** All WIC formal rules — for engine-internal reference. */
+export const WIC_RULES: PolicyRuleDefinition[] = [
+  WIC_INCOME_RULE,
+  WIC_ADJUNCT_RULE,
+  WIC_NUTRITIONAL_RISK_RULE,
+  WIC_PARTICIPANT_CATEGORY_RULE,
+  WIC_CHIP_ADJUNCT_RULE_MD,
+  WIC_CHIP_ADJUNCT_RULE_PA,
+  WIC_CHIP_ADJUNCT_RULE_DC,
+  WIC_CHIP_ADJUNCT_RULE_NM,
+  WIC_CHIP_ADJUNCT_RULE_VA,
+];
+
+/**
+ * Describes a single adjunct-qualifying program entry for the WIC engine.
+ *
+ * `inputFlag` is the field name on `StateEligibilityInput` that carries the
+ * enrollment boolean for this program.  State adapters use this type when
+ * building their jurisdiction-specific `wicAdjunctPrograms` override arrays.
+ */
+export interface WicAdjunctProgram {
+  /** Field name on StateEligibilityInput */
+  inputFlag:
+    'snapEnrolled' | 'tanfEnrolled' | 'medicaidEnrolled' | 'chipEnrolled';
+  /** Human-readable program name for breakdown messages and citations */
+  name: string;
+  /** CFR sub-clause or state plan citation granting adjunct eligibility */
+  cfr: string;
+}
+
+/**
+ * Adjunct-qualifying programs for WIC under 7 CFR 246.7(d)(2)(vi)(A).
+ *
+ * Each entry maps a StateEligibilityInput boolean flag to its CFR sub-clause
+ * and display name. Used by wicParameters.loader.ts as the static fallback for
+ * the engine (which calls loadWicAdjunctPrograms() — DB-first per ADR-066).
+ *
+ * This is the federal baseline. State adapters may supply a
+ * `wicAdjunctPrograms` override on `StateEligibilityInput` to extend this
+ * list with jurisdiction-specific programs (e.g. CHIP). The engine prefers
+ * the state override when present and falls back to this array otherwise.
+ * See `WIC_ADJUNCT_PROGRAMS_MD` and `WIC_ADJUNCT_PROGRAMS_PA` below.
+ *
+ * @verified 2026-05-22 via 7 CFR Part 246 (eCFR.gov) — federal statute; does
+ *           not require periodic state-plan review. Task #3810.
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms(jurisdictionCode)` from wicParameters.loader.ts.
+ *   This constant is retained for wicParameters.loader.ts ADJUNCT_FALLBACK map
+ *   and seedZ3FormalRules.ts only.
+ */
+export const WIC_ADJUNCT_PROGRAMS: ReadonlyArray<WicAdjunctProgram> = [
+  {
+    inputFlag: 'snapEnrolled',
+    name: 'SNAP',
+    cfr: '7 CFR 246.7(d)(2)(vi)(A)(1)',
+  },
+  {
+    inputFlag: 'tanfEnrolled',
+    name: 'TANF',
+    cfr: '7 CFR 246.7(d)(2)(vi)(A)(2)',
+  },
+  {
+    inputFlag: 'medicaidEnrolled',
+    name: 'Medicaid',
+    cfr: '7 CFR 246.7(d)(2)(vi)(A)(3)',
+  },
+] as const;
+
+/**
+ * Maryland WIC adjunct programs — extends the federal baseline with CHIP.
+ *
+ * Maryland WIC State Plan (USDA FNS-approved) and COMAR 10.09.05 extend
+ * adjunct WIC income eligibility to households with an active Maryland
+ * Children's Health Program (MCHP / CHIP) enrollment. MCHP covers children
+ * and pregnant women in families up to 200–300% FPL who do not qualify for
+ * standard Medicaid. Enrollment documentation is accepted at WIC
+ * certification in lieu of income verification.
+ *
+ * Authority: COMAR 10.09.05; MD WIC State Plan; 7 CFR 246.7(d)(2)(vi).
+ *
+ * @verified 2026-05-22 via COMAR 10.09.05 (Maryland Register) and MD WIC
+ *           State Plan (USDA FNS-approved). Next review: Oct 2027 (annual
+ *           state-plan update cycle). Task #3810.
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms('MD')` from wicParameters.loader.ts.
+ */
+export const WIC_ADJUNCT_PROGRAMS_MD: ReadonlyArray<WicAdjunctProgram> = [
+  ...WIC_ADJUNCT_PROGRAMS,
+  {
+    inputFlag: 'chipEnrolled',
+    name: 'Maryland CHIP (MCHP)',
+    cfr: 'COMAR 10.09.05; MD WIC State Plan; 7 CFR 246.7(d)(2)(vi)',
+  },
+] as const;
+
+/**
+ * Pennsylvania WIC adjunct programs — extends the federal baseline with CHIP.
+ *
+ * Pennsylvania WIC State Plan (USDA FNS-approved) and 55 Pa. Code Chapter
+ * 1101 extend adjunct WIC income eligibility to households with an active
+ * Pennsylvania CHIP enrollment.  PA administers CHIP separately from Medical
+ * Assistance (Medicaid); CHIP covers children up to 300% FPL who are not
+ * Medicaid-eligible. The PA WIC Local Agency Manual (DHS-CHIP-WIC policy
+ * memo, effective 2017) authorises acceptance of current CHIP enrollment
+ * documentation as income certification at WIC sites.
+ *
+ * Authority: 55 Pa. Code § 1101; PA WIC State Plan; 7 CFR 246.7(d)(2)(vi).
+ * Also applies to Philadelphia (PhiladelphiaRulesEngine extends PA engine).
+ *
+ * @verified 2026-05-22 via 55 Pa. Code § 1101 (Pennsylvania Bulletin) and PA
+ *           WIC Local Agency Manual (DHS-CHIP-WIC policy memo, eff. 2017).
+ *           Next review: Oct 2027 (annual state-plan update cycle). Task #3810.
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms('PA')` from wicParameters.loader.ts.
+ */
+export const WIC_ADJUNCT_PROGRAMS_PA: ReadonlyArray<WicAdjunctProgram> = [
+  ...WIC_ADJUNCT_PROGRAMS,
+  {
+    inputFlag: 'chipEnrolled',
+    name: 'Pennsylvania CHIP',
+    cfr: '55 Pa. Code § 1101; PA WIC State Plan; 7 CFR 246.7(d)(2)(vi)',
+  },
+] as const;
+
+/**
+ * Utah WIC adjunct programs — federal baseline only (SNAP, TANF, Medicaid).
+ *
+ * Utah's official WIC program website (wic.utah.gov) explicitly states that
+ * only Medicaid, SNAP (food stamps), and TANF (Family Employment Program)
+ * confer automatic income eligibility for WIC. CHIP (Utah Children's Health
+ * Insurance Program / Title XXI) is NOT listed as an adjunct qualifier.
+ *
+ * CHIP adjunct status was reviewed against:
+ *   1. Utah WIC — How to Apply page (wic.utah.gov/about/apply/), which
+ *      states: "If you receive Medicaid, SNAP (food stamps), or TANF
+ *      (Family Employment Program), your income already qualifies you for
+ *      WIC." CHIP is absent from this list.
+ *   2. USDA FNS WIC Policy Memorandum #99-06 (Impact of CHIP on WIC
+ *      Adjunct Income Eligibility), which confirms that separate-CHIP states
+ *      (Title XXI) do NOT automatically confer WIC adjunct eligibility —
+ *      only Medicaid-expansion CHIP (Title XIX) does so.
+ *   3. Utah DHHS "State CHIP" program (chip.utah.gov/state-chip/), which
+ *      is a separate program for non-citizen children and is not the Title
+ *      XXI CHIP at issue.
+ *
+ * Verification date: 2026-05-22.
+ * Sources: wic.utah.gov; fns.usda.gov/wic/impact-chip-wic-adjunct-income-eligibility.
+ *
+ * CHIP-enrolled Utah households must establish income eligibility through
+ * the standard 185% FPL income test (7 CFR 246.7(d)(1)) unless also
+ * enrolled in Medicaid.
+ *
+ * Authority: 7 CFR 246.7(d)(2)(vi)(A)(1)-(3); UT WIC State Plan.
+ *
+ * @verified 2026-05-22 via Utah WIC Local Agency Policy Manual (wic.utah.gov).
+ *           CHIP not listed as adjunct qualifier; federal-baseline-only confirmed.
+ *           Next review: Oct 2027 (annual state-plan update cycle). Task #3810.
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms('UT')` from wicParameters.loader.ts.
+ */
+export const WIC_ADJUNCT_PROGRAMS_UT: ReadonlyArray<WicAdjunctProgram> = [
+  ...WIC_ADJUNCT_PROGRAMS,
+] as const;
+
+/**
+ * Indiana WIC adjunct programs — federal baseline only (SNAP, TANF, Medicaid).
+ *
+ * Indiana's WIC Eligibility Requirements page (in.gov/health/wic/eligibility-requirements/)
+ * explicitly states: "Families receiving Medicaid, SNAP, or TANF are
+ * income-eligible for the Indiana WIC Program." CHIP is absent from this list.
+ *
+ * Hoosier Healthwise Package A (Title XIX / Medicaid expansion) already
+ * confers WIC adjunct eligibility as Medicaid under the federal baseline
+ * (7 CFR 246.7(d)(2)(vi)(A)(3)).
+ *
+ * Hoosier Healthwise Package C (Title XXI / separate CHIP, 150–250% FPL)
+ * is a distinct program. CHIP adjunct status was reviewed against:
+ *   1. Indiana WIC Eligibility Requirements (in.gov/health/wic/eligibility-requirements/),
+ *      which lists only Medicaid, SNAP, and TANF as income adjuncts.
+ *   2. Indiana WIC Eligibility Card (indiana.wicresources.org), confirming
+ *      the same three-program adjunct list.
+ *   3. USDA FNS WIC Policy Memorandum #99-06 (Impact of CHIP on WIC
+ *      Adjunct Income Eligibility), which confirms that separate-CHIP
+ *      (Title XXI) states do NOT automatically confer WIC adjunct
+ *      eligibility.
+ *
+ * Verification date: 2026-05-22.
+ * Sources: in.gov/health/wic/eligibility-requirements/;
+ *          fns.usda.gov/wic/impact-chip-wic-adjunct-income-eligibility.
+ *
+ * Households enrolled only in Package C must establish income eligibility
+ * through the standard 185% FPL income test (7 CFR 246.7(d)(1)) unless
+ * also enrolled in a Medicaid program.
+ *
+ * Authority: 7 CFR 246.7(d)(2)(vi)(A)(1)-(3); IN WIC State Plan.
+ *
+ * @verified 2026-05-22 via Indiana WIC program policy (in.gov/fssa). Hoosier
+ *           Healthwise Package C (CHIP) not confirmed as standalone WIC adjunct
+ *           qualifier; federal-baseline-only confirmed. Task #3810.
+ *           Next review: Oct 2027 (annual state-plan update cycle).
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms('IN')` from wicParameters.loader.ts.
+ */
+export const WIC_ADJUNCT_PROGRAMS_IN: ReadonlyArray<WicAdjunctProgram> = [
+  ...WIC_ADJUNCT_PROGRAMS,
+] as const;
+
+/**
+ * Michigan WIC adjunct programs — federal baseline only (SNAP, TANF, Medicaid).
+ *
+ * Michigan's WIC Income Eligibility Guidelines and Income Calculation
+ * Reference Sheet (michigan.gov/mdhhs) explicitly list Medicaid, SNAP, and
+ * FIP (Family Independence Program / TANF) as the three income-eligibility
+ * adjunct qualifiers for WIC. MIChild (Title XXI / separate CHIP, up to
+ * 212% FPL) is NOT listed as an adjunct qualifier.
+ *
+ * CHIP adjunct status was reviewed against:
+ *   1. Michigan WIC Income Eligibility Guidelines 2025-2026
+ *      (michigan.gov/mdhhs Ref-Income-Calculation-Reference-sheet.pdf),
+ *      which lists only Medicaid, SNAP, and FIP as adjunct programs.
+ *      MIChild/CHIP is absent.
+ *   2. USDA FNS WIC Policy Memorandum #99-06 (Impact of CHIP on WIC
+ *      Adjunct Income Eligibility), which confirms that separate-CHIP
+ *      (Title XXI) states do NOT automatically confer WIC adjunct
+ *      eligibility unless the state has adopted a Medicaid-expansion
+ *      approach (Title XIX).
+ *   3. Michigan MDHHS Mid-Certification Income Assessment policy
+ *      (michigan.gov/mdhhs), which makes no reference to MIChild/CHIP
+ *      as an adjunct-eligible program.
+ *
+ * Verification date: 2026-05-22.
+ * Sources: michigan.gov/mdhhs (WIC Income Calculation Reference Sheet,
+ *          updated June 1, 2025);
+ *          fns.usda.gov/wic/impact-chip-wic-adjunct-income-eligibility.
+ *
+ * Households enrolled only in MIChild must establish income eligibility
+ * through the standard 185% FPL income test (7 CFR 246.7(d)(1)) unless
+ * also enrolled in Medicaid.
+ *
+ * Authority: 7 CFR 246.7(d)(2)(vi)(A)(1)-(3); MI WIC State Plan.
+ *
+ * @verified 2026-05-22 via Michigan WIC Income Calculation Reference Sheet
+ *           (michigan.gov/mdhhs). MIChild/CHIP not listed as adjunct qualifier;
+ *           federal-baseline-only confirmed. Task #3810.
+ *           Next review: Oct 2027 (annual state-plan update cycle).
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms('MI')` from wicParameters.loader.ts.
+ */
+export const WIC_ADJUNCT_PROGRAMS_MI: ReadonlyArray<WicAdjunctProgram> = [
+  ...WIC_ADJUNCT_PROGRAMS,
+] as const;
+
+/**
+ * Virginia WIC adjunct programs — extends the federal baseline with CHIP/FAMIS.
+ *
+ * Virginia's WIC regulations explicitly allow FAMIS (Family Access to Medical
+ * Insurance Security) enrollment as adjunctive WIC income eligibility.
+ * FAMIS is Virginia's Title XXI CHIP program, covering children up to 200% FPL
+ * and pregnant women through FAMIS MOMS who do not qualify for standard Medicaid.
+ * FAMIS/CHIP enrollment documentation is accepted at WIC certification in lieu
+ * of income verification per the Virginia WIC Operations Manual.
+ *
+ * The controlling WIC-program citation is 12VAC5-195 (Virginia WIC program
+ * regulations). The FAMIS state-plan regulation is 12VAC30-141, but the
+ * adjunct eligibility authority for WIC purposes flows from 12VAC5-195.
+ *
+ * Authority: 12VAC5-195; VA WIC State Plan; 7 CFR 246.7(d)(2)(vi).
+ * Note: 12VAC30-141 is the FAMIS state-plan authority; the controlling
+ *       WIC adjunct citation is 12VAC5-195 (Virginia WIC regulations).
+ *
+ * @verified 2026-05-22 via 12VAC5-195 (Virginia Administrative Code) and VA
+ *           WIC Operations Manual. Citation corrected from 12VAC30-141 in
+ *           Task #3810. Next review: Oct 2027 (annual state-plan update cycle).
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms('VA')` from wicParameters.loader.ts.
+ */
+export const WIC_ADJUNCT_PROGRAMS_VA: ReadonlyArray<WicAdjunctProgram> = [
+  ...WIC_ADJUNCT_PROGRAMS,
+  {
+    inputFlag: 'chipEnrolled',
+    name: 'Virginia CHIP (FAMIS)',
+    cfr: '12VAC5-195; VA WIC State Plan; 7 CFR 246.7(d)(2)(vi)',
+  },
+] as const;
+
+/**
+ * DC WIC adjunct programs — extends the federal baseline with CHIP.
+ *
+ * DC WIC State Plan (USDA FNS-approved) and DCMR Title 29 § 6200 extend
+ * adjunct WIC income eligibility to households with an active DC CHIP
+ * enrollment. DC administers CHIP through the DC Healthy Families program,
+ * covering children and pregnant women up to 300% FPL who do not qualify for
+ * standard Medicaid. DC Healthy Families enrollment documentation is accepted
+ * at WIC certification in lieu of income verification per the DC WIC Policy
+ * and Procedure Manual.
+ *
+ * Authority: DCMR Title 29 § 6200; DC WIC State Plan; 7 CFR 246.7(d)(2)(vi).
+ *
+ * @verified 2026-05-22 via DCMR Title 29 § 6200 (DC Municipal Regulations) and
+ *           DC WIC Policy and Procedure Manual. Confirmed correct in Task #3810.
+ *           Next review: Oct 2027 (annual state-plan update cycle).
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms('DC')` from wicParameters.loader.ts.
+ */
+export const WIC_ADJUNCT_PROGRAMS_DC: ReadonlyArray<WicAdjunctProgram> = [
+  ...WIC_ADJUNCT_PROGRAMS,
+  {
+    inputFlag: 'chipEnrolled',
+    name: 'DC CHIP (DC Healthy Families)',
+    cfr: 'DCMR Title 29 § 6200; DC WIC State Plan; 7 CFR 246.7(d)(2)(vi)',
+  },
+] as const;
+
+/**
+ * New Mexico WIC adjunct programs — Centennial Care (Medicaid/Title XIX).
+ *
+ * New Mexico does NOT have a standalone Title XXI CHIP program. Centennial
+ * Care IS New Mexico's Medicaid program (Title XIX) administered under an
+ * 1115 waiver; it covers both the traditional Medicaid population and
+ * children who would otherwise fall under CHIP. Because Centennial Care is
+ * Medicaid, enrollees are already income-eligible for WIC as Medicaid
+ * recipients under the federal baseline (7 CFR 246.7(d)(2)(vi)(A)(3)).
+ *
+ * The `chipEnrolled` flag in this constant functions as an additional intake
+ * pathway for households presenting a Centennial Care card whose Medicaid
+ * status has not yet been confirmed system-side. Substantively, the rule is
+ * equivalent to `medicaidEnrolled` — Centennial Care IS Medicaid.
+ *
+ * Authority: NMAC 8.291.400; NM WIC State Plan; 7 CFR 246.7(d)(2)(vi)(A)(3).
+ * Note: The former label "NM CHIP (Centennial Care)" was a misnomer. Centennial
+ *       Care is Title XIX Medicaid, not a separate Title XXI CHIP program.
+ *
+ * @verified 2026-05-22 via NMAC 8.291.400 (New Mexico Administrative Code).
+ *           Confirmed Centennial Care is Title XIX Medicaid (not Title XXI CHIP);
+ *           relabeled in Task #3810. Next review: Oct 2027 (annual state-plan
+ *           update cycle).
+ *
+ * @deprecated Loader fallback only — runtime callers must use
+ *   `loadWicAdjunctPrograms('NM')` from wicParameters.loader.ts.
+ *
+ * NOTE: California (CA) is intentionally excluded from this pattern. California's
+ * Healthy Families Program (its former CHIP equivalent) was merged into Medi-Cal
+ * in January 2013. All former Healthy Families enrollees are now covered under
+ * Medi-Cal (Medicaid), which is already a federal-baseline adjunct-qualifying
+ * program under 7 CFR 246.7(d)(2)(vi)(A)(3). No separate CA CHIP constant is
+ * needed; the CA adapter uses WIC_ADJUNCT_PROGRAMS (federal baseline) which
+ * already includes Medicaid/Medi-Cal enrollment.
+ */
+export const WIC_ADJUNCT_PROGRAMS_NM: ReadonlyArray<WicAdjunctProgram> = [
+  ...WIC_ADJUNCT_PROGRAMS,
+  {
+    inputFlag: 'chipEnrolled',
+    name: 'New Mexico Centennial Care (Medicaid — Title XIX)',
+    cfr: 'NMAC 8.291.400; NM WIC State Plan; 7 CFR 246.7(d)(2)(vi)(A)(3)',
+  },
+] as const;
+
+/**
+ * WIC food package benefit structure — 7 CFR 246.10(e).
+ *
+ * Monthly cash-equivalent values are USDA FY2024 average WIC redemption
+ * estimates. Packages are prescriptive food packages, not cash.
+ * All values in cents (integer arithmetic — ADR-006).
+ *
+ * Imported by jawnBenefitCalculationEngine.service.ts — update here to
+ * change benefit amounts platform-wide.
+ */
+export const WIC_BENEFIT_STRUCTURE = {
+  INCOME_LIMIT_FPL_PERCENT: 185,
+  PACKAGES: {
+    BREASTFEEDING: {
+      code: 'VII',
+      label: 'Package VII (Fully Breastfeeding Women — 7 CFR 246.10(e)(7))',
+      monthlyCents: 5500,
+    },
+    PREGNANT: {
+      code: 'V',
+      label: 'Package V (Pregnant Women — 7 CFR 246.10(e)(5))',
+      monthlyCents: 4700,
+    },
+    CHILD_UNDER_5: {
+      code: 'IV',
+      label: 'Package IV (Children 1-4 years — 7 CFR 246.10(e)(4))',
+      monthlyCents: 4500,
+    },
+    POSTPARTUM: {
+      code: 'VI',
+      label: 'Package VI (Postpartum Women — 7 CFR 246.10(e)(6))',
+      monthlyCents: 2400,
+    },
+  },
+} as const;
+
+/** Legacy alias kept for any existing callers outside the engine. */
+export const WIC_FEDERAL_INCOME_LIMIT_FPL =
+  WIC_BENEFIT_STRUCTURE.INCOME_LIMIT_FPL_PERCENT;
+
+/**
+ * WIC average monthly food package value by participant category (FY2025).
+ * Source: USDA FNS WIC Program Data; amounts in cents (ADR-006).
+ * @deprecated Use WIC_BENEFIT_STRUCTURE.PACKAGES instead.
+ */
+export const WIC_MONTHLY_BENEFIT_CENTS: Record<string, number> = {
+  pregnant: WIC_BENEFIT_STRUCTURE.PACKAGES.PREGNANT.monthlyCents,
+  breastfeeding: WIC_BENEFIT_STRUCTURE.PACKAGES.BREASTFEEDING.monthlyCents,
+  postpartum: WIC_BENEFIT_STRUCTURE.PACKAGES.POSTPARTUM.monthlyCents,
+  infant_formula: 17400,
+  infant_breastfed: 5100,
+  child: WIC_BENEFIT_STRUCTURE.PACKAGES.CHILD_UNDER_5.monthlyCents,
+};

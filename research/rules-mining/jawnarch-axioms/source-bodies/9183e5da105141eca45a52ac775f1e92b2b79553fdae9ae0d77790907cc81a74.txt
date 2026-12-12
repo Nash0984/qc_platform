@@ -1,0 +1,21 @@
+const PLATFORM_ADMIN_ROLES = new Set(['program_admin', 'platform_admin']);
+
+export interface QCTenantAccessInput {
+  userRole: string;
+  userTenantId: string | null | undefined;
+  resourceTenantId: string | null | undefined;
+}
+
+/**
+ * QC resources are tenant-scoped unless the caller is an explicitly elevated
+ * platform administrator. A missing tenant is not an all-tenant grant.
+ */
+export function hasQCTenantAccess({
+  userRole,
+  userTenantId,
+  resourceTenantId,
+}: QCTenantAccessInput): boolean {
+  if (PLATFORM_ADMIN_ROLES.has(userRole)) return true;
+  if (!userTenantId || !resourceTenantId) return false;
+  return resourceTenantId === userTenantId;
+}

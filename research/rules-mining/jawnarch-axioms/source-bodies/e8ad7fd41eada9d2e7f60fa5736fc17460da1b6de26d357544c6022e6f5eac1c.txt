@@ -1,0 +1,429 @@
+/**
+ * GET /api/admin/security-posture/tenant-table-count
+ *
+ * Returns the live count of tables that contain a `tenant_id` column
+ * (i.e. tables that participate in multi-tenant isolation).  The value is
+ * derived from information_schema at query time so it stays accurate as new
+ * tables are added.
+ *
+ * Guard: program_admin+
+ */
+import { Router, type Request, type Response } from 'express';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { asyncHandler } from '../middleware/errorHandler';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+
+const log = createLogger('adminSecurityPosture');
+const router = Router();
+
+// security_admin is domain-isolated (no graph parents). Explicit requireRole is
+// required here — requireMinimumRole('program_admin') would silently deny it.
+router.use(requireAuth);
+router.use(
+  requireRole(
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+    'platform_admin',
+  ),
+);
+
+/** @apiDoc {"title":"List Tenant Table Count","auth":"user","description":"Returns a list of tenant table count records in the Admin domain. No authentication required."} */
+router.get(
+  '/tenant-table-count',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await db.execute(sql`
+        SELECT COUNT(DISTINCT table_name)::int AS tenant_table_count
+        FROM information_schema.columns
+        WHERE column_name = 'tenant_id'
+          AND table_schema = 'public'
+      `);
+      const count = Number(result.rows?.[0]?.tenant_table_count ?? 0);
+      res.json({ tenantTableCount: count });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to query tenant table count');
+      log.error('[adminSecurityPosture] GET /tenant-table-count failed', {
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'TENANT_TABLE_COUNT_QUERY_FAILED', detail: msg });
+    }
+  }),
+);
+
+/**
+ * GET /api/admin/security-posture/rbac-roles
+ * Full RBAC role hierarchy for the security posture page.
+ */
+/** @apiDoc {"title":"RBAC Roles","auth":"min_role:program_admin","description":"Returns the platform RBAC role hierarchy with level, type, description, and MFA requirements."} */
+router.get(
+  '/rbac-roles',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    res.json([
+      {
+        role: 'applicant',
+        level: 0,
+        type: 'Public',
+        description:
+          'Benefits applicants — document upload and status checks only',
+        mfa: 'Optional',
+      },
+      {
+        role: 'call_center_rep',
+        level: 1,
+        type: 'Lateral',
+        description:
+          'FNS-compliant read-only case status access; cannot make case changes',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'community_navigator',
+        level: 1,
+        type: 'Hierarchical',
+        description:
+          'SNAP Outreach-funded navigators; submit applications on behalf of clients',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'vita_site_coordinator',
+        level: 1,
+        type: 'Lateral',
+        description:
+          'IRS PWS VITA site administration; volunteer roster and QR queue management',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'eligibility_worker',
+        level: 2,
+        type: 'Hierarchical',
+        description:
+          'Eligibility Specialist I/II; case processing and determinations',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'training_staff',
+        level: 3,
+        type: 'Lateral',
+        description:
+          'QC training curriculum — isolated to training domain; cannot access case data',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'qc_reviewer',
+        level: 4,
+        type: 'Hierarchical',
+        description:
+          'Quality Control Specialist; PER validation and BAR access',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'supervisor',
+        level: 5,
+        type: 'Hierarchical',
+        description: 'Unit Supervisor; case assignment, coaching, audit access',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'hearing_officer',
+        level: 5,
+        type: 'Lateral',
+        description:
+          'Fair hearing docket management per 7 CFR 273.15 — cannot issue decisions',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'alj',
+        level: 6,
+        type: 'Lateral',
+        description:
+          'Administrative Law Judge — binding decisions per APA § 554',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'program_admin',
+        level: 6,
+        type: 'Hierarchical',
+        description:
+          'Program Administrator — benefit-program configuration scope',
+        mfa: 'Required (AAL2)',
+      },
+      {
+        role: 'jurisdiction_admin',
+        level: 7,
+        type: 'Hierarchical',
+        description: 'State/county administrator — full jurisdiction scope',
+        mfa: 'Required (AAL3)',
+      },
+      {
+        role: 'security_admin',
+        level: 7,
+        type: 'Lateral',
+        description:
+          'Security and compliance officer — audit and RBAC management',
+        mfa: 'Required (AAL3)',
+      },
+      {
+        role: 'platform_admin',
+        level: 8,
+        type: 'Hierarchical',
+        description: 'Cross-jurisdiction enterprise IT — full platform access',
+        mfa: 'Required (AAL3)',
+      },
+    ]);
+  }),
+);
+
+/**
+ * GET /api/admin/security-posture/risk-register
+ * Current platform risk register entries.
+ */
+/** @apiDoc {"title":"Risk Register","auth":"min_role:program_admin","description":"Returns the platform risk register: known gaps, mitigations, and citations."} */
+router.get(
+  '/risk-register',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    res.json([
+      {
+        id: 'RISK-001',
+        category: 'Configuration',
+        title: 'AV Scan Not Configured',
+        severity: 'medium',
+        status: 'gap',
+        description:
+          'AV_SCAN_URL is not set in the current deployment. File uploads pass through Multer MIME validation only. No ClamAV or equivalent scan runs.',
+        mitigation:
+          'Configure AV_SCAN_URL before processing public document uploads (NIST SI-3). avScanMiddleware is in place and fail-closed when configured.',
+        citation:
+          'threat_model.md §DoS — avScanMiddleware; NIST SP 800-53 SI-3',
+      },
+      {
+        id: 'RISK-002',
+        category: 'AI/ML',
+        title: 'No Adversarial Robustness Testing on Churn Model',
+        severity: 'low',
+        status: 'partial',
+        description:
+          'Statistical churn prediction model has no adversarial robustness testing for crafted inputs. Model scope enforcement and human review gate are in place.',
+        mitigation:
+          'Churn scores exposed only in outreach dashboard; cannot be used as grounds for adverse action. Human review guard prohibits setting isEligible programmatically.',
+        citation: 'SECURITY.md §10 RISK-AI-001; dutyOfCare.service.ts',
+      },
+      {
+        id: 'RISK-003',
+        category: 'AI/ML',
+        title: 'Gemini OCR Confidence Thresholds Not Independently Calibrated',
+        severity: 'low',
+        status: 'partial',
+        description:
+          'OCR confidence values are model-reported by Gemini, not independently validated. Mis-extracted values pass through the Anti-Corruption Layer.',
+        mitigation:
+          'ACL (normalizationRegistry.ts) rejects values failing type, range, or plausibility checks. Z3 SMT solver is the sole formal verification authority.',
+        citation: 'SECURITY.md §10; engine/hybrid/hybridGateway/index.ts',
+      },
+      {
+        id: 'RISK-004',
+        category: 'Key Management',
+        title: 'AUDIT_HMAC_KEY Fallback to ENCRYPTION_KEY',
+        severity: 'low',
+        status: 'mitigated',
+        description:
+          'If AUDIT_HMAC_KEY is not set, the service falls back to ENCRYPTION_KEY with a WARN log. NIST SP 800-53 AU-9 requires dedicated keys.',
+        mitigation:
+          'One-release grace period. WARN emitted on every write when fallback active. Set AUDIT_HMAC_KEY before production deployment to eliminate this finding.',
+        citation: 'auditLog.service.ts:100-114',
+      },
+      {
+        id: 'RISK-005',
+        category: 'PII Logging',
+        title: 'IP Addresses in Security Event Logs',
+        severity: 'low',
+        status: 'mitigated',
+        description:
+          'IP addresses are logged in rate-limiter and Twilio webhook security events. Appropriate for security event context; may require GDPR assessment for EU deployments.',
+        mitigation:
+          'Assessed as operationally necessary. GDPR Art. 5(1)(e) data minimization assessment required before EU deployment.',
+        citation: 'threat_model.md §Information Disclosure',
+      },
+    ]);
+  }),
+);
+
+/**
+ * GET /api/admin/security-posture/regulatory-matrix
+ * Regulatory framework compliance matrix.
+ */
+/** @apiDoc {"title":"Regulatory Matrix","auth":"min_role:program_admin","description":"Returns the regulatory compliance matrix: frameworks, versions, scope, and control implementation status."} */
+router.get(
+  '/regulatory-matrix',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    res.json([
+      {
+        framework: 'IRS Publication 1075',
+        version: 'Rev. 2016',
+        scope: 'Federal Tax Information (FTI)',
+        controls: [
+          {
+            id: '§4.3',
+            name: 'Multi-Factor Authentication',
+            status: 'implemented',
+            evidence:
+              'AAL3 WebAuthn/FIDO2 for Level 7+ roles; AAL2 for all staff — auth.ts:423',
+          },
+          {
+            id: '§7.3.1',
+            name: 'Audit Trail for FTI Access',
+            status: 'implemented',
+            evidence:
+              'HMAC-SHA256 per-row entry_hash; append-only triggers — auditLog.service.ts:116',
+          },
+          {
+            id: '§9.3.4',
+            name: 'Audit Log Retention',
+            status: 'implemented',
+            evidence:
+              'Append-only PostgreSQL ledger; no DELETE permitted by DB trigger',
+          },
+          {
+            id: '§9.4',
+            name: 'Encryption at Rest',
+            status: 'implemented',
+            evidence:
+              'AES-256-GCM field-level encryption with KMS envelope — encryption.service.ts:456',
+          },
+          {
+            id: '§9.3.7',
+            name: 'Breach Notification Timeline',
+            status: 'implemented',
+            evidence:
+              'INCIDENT_RESPONSE_PLAN.md; 24h IRS notification for P1 FTI incidents',
+          },
+        ],
+      },
+      {
+        framework: 'CMS MARS-E 2.2',
+        version: '2.2',
+        scope: 'Medicaid IT Systems',
+        controls: [
+          {
+            id: 'IA-2',
+            name: 'Multi-Factor Authentication',
+            status: 'implemented',
+            evidence:
+              'AAL2 globally enforced via requireAAL(2) at app.use("/api") — app.ts:394',
+          },
+          {
+            id: 'AC-2',
+            name: 'Role-Based Account Management',
+            status: 'implemented',
+            evidence:
+              '21 RBAC roles; requireMinimumRole() at every route — shared/permissions.ts',
+          },
+          {
+            id: 'AU-2',
+            name: 'Auditable Events',
+            status: 'implemented',
+            evidence:
+              'logRequest() at middleware layer; HMAC-SHA256 integrity per row',
+          },
+          {
+            id: 'SC-8',
+            name: 'Transmission Confidentiality',
+            status: 'implemented',
+            evidence:
+              'enforceHttpsProduction() middleware; mTLS for inter-service on Replit',
+          },
+        ],
+      },
+      {
+        framework: 'HIPAA § 164.312',
+        version: '2013 Omnibus',
+        scope: 'PHI-adjacent Health Data',
+        controls: [
+          {
+            id: '(a)(1)',
+            name: 'Unique User Identification',
+            status: 'implemented',
+            evidence:
+              'UUID session tokens; per-user audit trail; no shared credentials',
+          },
+          {
+            id: '(a)(2)(i)',
+            name: 'Emergency Access Procedure',
+            status: 'partial',
+            evidence:
+              'INCIDENT_RESPONSE_PLAN.md; break-glass not yet automated',
+          },
+          {
+            id: '(b)',
+            name: 'Audit Controls',
+            status: 'implemented',
+            evidence:
+              'Append-only audit_logs table; HMAC entry_hash; no DELETE trigger',
+          },
+          {
+            id: '(c)',
+            name: 'Integrity Controls',
+            status: 'implemented',
+            evidence:
+              'entry_hash covers all PII fields; mismatch = alert in auditLog.service.ts',
+          },
+          {
+            id: '(d)',
+            name: 'Authentication',
+            status: 'implemented',
+            evidence:
+              'Passport.js session; AAL2 for staff; MFA-required flag per role',
+          },
+        ],
+      },
+      {
+        framework: 'NIST SP 800-53 Rev. 5',
+        version: 'Rev. 5',
+        scope: 'Federal Information Systems',
+        controls: [
+          {
+            id: 'AC-3',
+            name: 'Access Enforcement',
+            status: 'implemented',
+            evidence:
+              'requireMinimumRole() chain; Drizzle RLS enforced at DB layer',
+          },
+          {
+            id: 'AU-9',
+            name: 'Protection of Audit Information',
+            status: 'partial',
+            evidence:
+              'HMAC-SHA256 per row; AUDIT_HMAC_KEY fallback to ENCRYPTION_KEY (RISK-004)',
+          },
+          {
+            id: 'SI-3',
+            name: 'Malicious Code Protection',
+            status: 'partial',
+            evidence:
+              'avScanMiddleware in place; AV_SCAN_URL not configured (RISK-001)',
+          },
+          {
+            id: 'SC-28',
+            name: 'Protection of Information at Rest',
+            status: 'implemented',
+            evidence:
+              'AES-256-GCM field-level encryption; KMS envelope; Software KMS in dev only',
+          },
+          {
+            id: 'IA-5',
+            name: 'Authenticator Management',
+            status: 'implemented',
+            evidence:
+              'bcrypt (14 rounds) for passwords; TOTP/WebAuthn for MFA; session rotation on auth',
+          },
+        ],
+      },
+    ]);
+  }),
+);
+
+export default router;
