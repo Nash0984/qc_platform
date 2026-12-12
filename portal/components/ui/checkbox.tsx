@@ -43,7 +43,6 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           {...props}
           ref={setRef}
           type="checkbox"
-          role="checkbox"
           className="usa-checkbox__input absolute inset-0 left-0 right-auto z-10 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
           data-state={
             checked === 'indeterminate'
