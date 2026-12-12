@@ -1,4 +1,4 @@
-# Image for Railway (docs/railway.md). Untested: it was written without a running Docker daemon.
+# Image for Railway (docs/railway.md) and Cloud Run (docs/cloud-run.md). It built without errors on Railway on December 12, 2026; its start was not tested with real settings.
 # Railway builds it because railway.json sets the builder to DOCKERFILE; the build steps below stand in for a build command.
 # 26.13.1 is the version in .nvmrc and satisfies "engines" in package.json (>=26.13.0).
 ARG NODE_VERSION=26.13.1

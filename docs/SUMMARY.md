@@ -4,6 +4,7 @@
 - [Architecture](ARCHITECTURE.md)
 - [Current site map and every RBAC role](SITE_MAP.md)
 - [Database](DATABASE.md)
+- [Running on Cloud Run](cloud-run.md)
 - [Running on Railway](railway.md)
 
 ## Sign-in and accounts
