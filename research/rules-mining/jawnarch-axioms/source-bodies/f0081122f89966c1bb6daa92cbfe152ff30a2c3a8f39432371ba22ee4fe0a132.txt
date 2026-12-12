@@ -1,8 +1,0 @@
-/** CT/IA/KS/MS/NE/NV/OK rule sources; database publication uses Rules as Code. */
-export { CT_AXIOMS } from '../authority/sources/axiomData/ct.rules';
-export { IA_AXIOMS } from '../authority/sources/axiomData/ia.rules';
-export { KS_AXIOMS } from '../authority/sources/axiomData/ks.rules';
-export { MS_AXIOMS } from '../authority/sources/axiomData/ms.rules';
-export { NE_AXIOMS } from '../authority/sources/axiomData/ne.rules';
-export { NV_AXIOMS } from '../authority/sources/axiomData/nv.rules';
-export { OK_AXIOMS } from '../authority/sources/axiomData/ok.rules';

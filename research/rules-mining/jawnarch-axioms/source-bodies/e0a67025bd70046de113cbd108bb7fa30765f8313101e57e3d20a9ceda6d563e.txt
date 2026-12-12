@@ -1,9 +1,0 @@
-# SSI — Supplemental Security Income
-
-**Governing agency:** Social Security Administration (SSA)
-**Key statute / CFR:** Social Security Act Title XVI (42 U.S.C. § 1381 et seq.); 20 CFR 416
-
-This directory computes SSI eligibility for aged, blind, and disabled individuals,
-applying the federal income and resource counting rules, deeming from ineligible spouses
-and parents, and the earned-income exclusion. SSI determinations also gate categorical
-Medicaid eligibility in many states.

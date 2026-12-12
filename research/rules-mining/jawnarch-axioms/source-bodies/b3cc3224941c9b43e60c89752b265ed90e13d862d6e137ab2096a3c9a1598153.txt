@@ -1,7 +1,0 @@
--- This restricted login has no legitimate group-role dependency. Its
--- attributes (LOGIN NOINHERIT NOBYPASSRLS) and the removal of every
--- membership it holds, including authority reachable by SET ROLE, are role
--- changes. Roles are server-wide objects, so db:authority:provision
--- (source/api/db/authority/databaseAuthority.ts) makes them, run by the
--- administrator. Migrations change schema only.
-SELECT 1;

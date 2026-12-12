@@ -1,9 +1,0 @@
-# LIHEAP — Low Income Home Energy Assistance Program
-
-**Governing agency:** HHS Administration for Children and Families (ACF)
-**Key statute / CFR:** Low Income Home Energy Assistance Act of 1981 (42 U.S.C. § 8621 et seq.); 45 CFR 96
-
-This directory computes LIHEAP eligibility using state-defined income limits (capped at 150%
-of poverty or 60% of state median income, whichever is higher), determines heating and cooling
-crisis assistance, and maps applicants to Emergency Telephone (ET) sub-programs. Benefits are
-block-grant funded, so payment amounts and priority rules vary by state energy plan.

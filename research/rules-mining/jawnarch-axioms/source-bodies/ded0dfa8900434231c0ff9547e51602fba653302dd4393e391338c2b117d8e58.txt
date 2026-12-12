@@ -1,4 +1,0 @@
--- Allow an IEE identity's non-authoritative onboarding context to be revoked
--- independently of the central identity and any product assignment.
-ALTER TABLE jawn_iee.jawn_iee_identity_contexts
-  ADD COLUMN IF NOT EXISTS revoked_at timestamp;
