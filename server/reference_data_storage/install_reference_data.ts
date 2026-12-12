@@ -27,6 +27,8 @@ export interface InstallOptions {
   /** A folder the server may write. The verified copy goes in a folder named for the archive SHA-256. */
   cacheDir: string;
   outboundHosts: readonly string[];
+  /** Milliseconds the download may take. From `referenceDataStorage.timeoutSeconds` in `server/config.ts`. */
+  timeoutMs: number;
   fetchImpl?: typeof fetch;
 }
 
@@ -97,6 +99,7 @@ export async function installReferenceData(
       expected: manifest.archive,
       destFile: archiveFile,
       outboundHosts: options.outboundHosts,
+      timeoutMs: options.timeoutMs,
       fetchImpl: options.fetchImpl,
     });
     // Only plain files and folders are unpacked. A link or device entry is dropped, and the check below then reports what is missing.

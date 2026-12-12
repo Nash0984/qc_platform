@@ -45,6 +45,9 @@ import {
 } from '../server/reference_data_storage/reference_manifest.js';
 import {verifyReferenceFiles} from '../server/reference_data_storage/verify_reference_files.js';
 
+/** A download limit long enough for a local fake bucket. */
+const TEST_TIMEOUT_MS = 30_000;
+
 const FILES: Record<string, string> = {
   'analysis/topology.json': '{"nodes":[]}\n',
   'research/rules-mining/corrections.json': '{"rows":[1,2,3]}\n',
@@ -196,6 +199,7 @@ test('fetch: the request is signed, goes to the path style address, and the arch
       expected: manifest.archive,
       destFile: dest,
       outboundHosts: [bucket.host],
+      timeoutMs: TEST_TIMEOUT_MS,
     });
     assert.deepEqual(readFileSync(dest), archive);
     assert.equal(bucket.requests.length, 1);
@@ -223,6 +227,7 @@ test('fetch: a host that is not on outboundHosts is refused before any request i
         expected: manifest.archive,
         destFile: join(await tempFolder(), 'a.tar.gz'),
         outboundHosts: [],
+        timeoutMs: TEST_TIMEOUT_MS,
       }),
     );
     assert.equal(bucket.requests.length, 0);
@@ -241,6 +246,7 @@ test('fetch: a bucket error, a changed archive and a missing credential each sto
       expected: manifest.archive,
       destFile: dest,
       outboundHosts: [bucket.host],
+      timeoutMs: TEST_TIMEOUT_MS,
     };
     await assert.rejects(
       fetchReferenceArchive({...base, objectKey: 'other.tar.gz'}),
@@ -278,6 +284,7 @@ test('fetch: a redirect from the bucket is not followed', async () => {
         expected: manifest.archive,
         destFile: join(await tempFolder(), 'a.tar.gz'),
         outboundHosts: [bucket.host],
+        timeoutMs: TEST_TIMEOUT_MS,
       }),
     );
     assert.equal(bucket.requests.length, 1);
@@ -295,6 +302,7 @@ test('install: downloads, unpacks and verifies once, then reuses the verified co
     access: accessFor(bucket),
     cacheDir,
     outboundHosts: [bucket.host],
+    timeoutMs: TEST_TIMEOUT_MS,
   };
   try {
     const first = await installReferenceData(options);
@@ -323,6 +331,7 @@ test('install: a cached file that was changed is replaced by a fresh download', 
     access: accessFor(bucket),
     cacheDir,
     outboundHosts: [bucket.host],
+    timeoutMs: TEST_TIMEOUT_MS,
   };
   try {
     const {root} = await installReferenceData(options);
@@ -356,6 +365,7 @@ test('install: an archive whose files differ from the manifest installs nothing 
         access: accessFor(bucket),
         cacheDir,
         outboundHosts: [bucket.host],
+        timeoutMs: TEST_TIMEOUT_MS,
       }),
       /1 reference file\(s\) do not match the manifest, for example settings\/sources\/rule\.txt \(content_differs\)/,
     );
@@ -398,6 +408,7 @@ test('fetch: an object larger than the manifest says is stopped and deleted, not
         expected: manifest.archive,
         destFile: dest,
         outboundHosts: [bucket.host],
+        timeoutMs: TEST_TIMEOUT_MS,
       }),
       /larger than the manifest says/,
     );
@@ -416,6 +427,7 @@ test('install: two starts at once on one cache folder both finish with a whole c
     access: accessFor(bucket),
     cacheDir,
     outboundHosts: [bucket.host],
+    timeoutMs: TEST_TIMEOUT_MS,
   };
   try {
     const [a, b] = await Promise.all([
@@ -439,6 +451,7 @@ test('install: a work folder left by a crash is removed after an hour, and a cop
     access: accessFor(bucket),
     cacheDir,
     outboundHosts: [bucket.host],
+    timeoutMs: TEST_TIMEOUT_MS,
   };
   try {
     const old = join(cacheDir, `${manifest.archive.sha256}.partial-crashed`);
@@ -460,6 +473,33 @@ test('install: a work folder left by a crash is removed after an hour, and a cop
       `${manifest.archive.sha256}.partial-running`,
     ]);
   } finally {
+    await bucket.close();
+  }
+});
+
+test('fetch: a bucket that accepts the request and then stops sending is given up on at the time limit, and no file is left', async () => {
+  const {manifest} = await fixture();
+  const bucket = await fakeBucket((_req, res) => {
+    res.writeHead(200, {'content-length': String(manifest.archive.bytes)});
+    res.write(Buffer.alloc(10));
+    // The response is never finished.
+  });
+  const dest = join(await tempFolder(), 'a.tar.gz');
+  try {
+    await assert.rejects(
+      fetchReferenceArchive({
+        access: accessFor(bucket),
+        objectKey: manifest.archive.objectKey,
+        expected: manifest.archive,
+        destFile: dest,
+        outboundHosts: [bucket.host],
+        timeoutMs: 300,
+      }),
+      /time|abort/i,
+    );
+    assert.equal(existsSync(dest), false);
+  } finally {
+    bucket.requests.forEach(r => r.socket.destroy());
     await bucket.close();
   }
 });

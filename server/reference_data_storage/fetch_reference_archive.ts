@@ -70,6 +70,8 @@ export interface FetchArchiveOptions {
   destFile: string;
   /** The deployment's `outboundHosts` list (X-21.1). The bucket host must be on it. */
   outboundHosts: readonly string[];
+  /** The whole download, headers and body, is stopped after this many milliseconds, so a bucket that stops sending cannot hold start-up forever. */
+  timeoutMs: number;
   /** Tests pass a local fake. Production uses the global fetch. */
   fetchImpl?: typeof fetch;
 }
@@ -78,7 +80,8 @@ export interface FetchArchiveOptions {
 export async function fetchReferenceArchive(
   options: FetchArchiveOptions,
 ): Promise<void> {
-  const {access, objectKey, expected, destFile, outboundHosts} = options;
+  const {access, objectKey, expected, destFile, outboundHosts, timeoutMs} =
+    options;
   const client = new AwsClient({
     accessKeyId: access.accessKeyId,
     secretAccessKey: access.secretAccessKey,
@@ -88,6 +91,7 @@ export async function fetchReferenceArchive(
   const guarded = guardFetch(outboundHosts, options.fetchImpl ?? fetch);
   const signed = await client.sign(objectUrl(access, objectKey), {
     method: 'GET',
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const response = await guarded(signed);
   if (!response.ok || !response.body) {

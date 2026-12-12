@@ -358,7 +358,7 @@ test('policyChat.search: off by default; an agency can turn it on; a wrong size,
   );
 });
 
-test('referenceDataStorage: reads the repository copy by default; an agency can read the bucket copy; a bucket without a name or cache folder, or a bad bucket name, is refused', () => {
+test('referenceDataStorage: reads the repository copy by default; the bucket copy is refused until start-up is wired to the loader; a bucket without a name or cache folder, or a bad bucket name, is refused', () => {
   const base = loadStateConfig('demo');
   assert.equal(
     base.referenceDataStorage.source,
@@ -367,12 +367,20 @@ test('referenceDataStorage: reads the repository copy by default; an agency can 
   );
   const withStorage = (referenceDataStorage: object) =>
     AgencyConfigSchema.parse({...base, referenceDataStorage});
-  const bucket = withStorage({
-    source: 'bucket',
-    bucket: 'qc-reference-data',
-    cacheDir: '/var/cache/qc-platform/reference-data',
-  });
-  assert.equal(bucket.referenceDataStorage.source, 'bucket');
+  assert.equal(base.referenceDataStorage.timeoutSeconds, 600);
+  assert.throws(
+    () =>
+      withStorage({
+        source: 'bucket',
+        bucket: 'qc-reference-data',
+        cacheDir: '/var/cache/qc-platform/reference-data',
+      }),
+    /Bucket storage is not switched on yet/,
+  );
+  assert.throws(
+    () => withStorage({source: 'repo', timeoutSeconds: 0}),
+    /too small|>=1|at least 1/i,
+  );
   assert.throws(
     () => withStorage({source: 'bucket', bucket: 'qc-reference-data'}),
     /Set bucket and cacheDir when source is bucket/,
