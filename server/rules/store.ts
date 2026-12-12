@@ -9,6 +9,7 @@
  * Data handled: none - rule records only.
  * Access: enforced by caller; this file does no permission check.
  */
+import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
 import {readFileSync, readdirSync} from 'node:fs';
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
@@ -41,9 +42,8 @@ function savedSourceOccurrences(rule: RuleRecord): RuleRecord {
   if (!sourcePath) return rule;
   savedSourceOccurrenceIndex ??= JSON.parse(
     readFileSync(
-      new URL(
-        '../../research/rules-mining/jawnarch-axioms/source-occurrences.json',
-        import.meta.url,
+      referenceDataPath(
+        'research/rules-mining/jawnarch-axioms/source-occurrences.json',
       ),
       'utf8',
     ),

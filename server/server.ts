@@ -17,6 +17,7 @@ import {openDbFromEnv} from './db/client.js';
 import {loadDataKey} from './auth/crypto.js';
 import {parseRedirectHosts} from './http/primary_host_redirect.js';
 import {webRootFromEnv} from './routes/web.js';
+import {startReferenceData} from './reference_data_storage/start_reference_data.js';
 
 if (process.env.NODE_ENV === 'production' && !process.env.QCP_STATE) {
   console.error(
@@ -25,6 +26,17 @@ if (process.env.NODE_ENV === 'production' && !process.env.QCP_STATE) {
   process.exit(1);
 }
 const cfg = loadStateConfig();
+// Reference data (research, analysis, source documents): the repository copy by default, or the verified copy from the bucket.
+try {
+  const reference = await startReferenceData(cfg, process.env);
+  if (reference.source === 'bucket')
+    console.log(
+      `Reference data ready in ${reference.root} (${reference.downloaded ? 'downloaded from the bucket' : 'reused from the cache'}).`,
+    );
+} catch (e) {
+  console.error(`Refusing to start: ${(e as Error).message}`);
+  process.exit(1);
+}
 if (!cfg.brand.jurisdictionId && !cfg.brand.federalOnly) {
   const msg =
     "brand.jurisdictionId is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state's options and waivers) would be silently ignored.";

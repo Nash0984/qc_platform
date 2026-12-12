@@ -15,7 +15,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {agencyDay, apiEnv} from './support.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {SOURCES_DIR, loadSourceManifest} from '../server/rules/sources.js';
+import {sourcesDir, loadSourceManifest} from '../server/rules/sources.js';
 
 type W = Awaited<ReturnType<typeof world>>;
 
@@ -385,7 +385,7 @@ test('CON: the default consent wording is the IRS statements read from the store
   assert.equal(s.consentUseWording, '');
   assert.equal(s.consentDiscloseWording, '');
   const doc = loadSourceManifest().find(d => d.id === 'irs-rev-proc-2013-14');
-  const text = readFileSync(join(SOURCES_DIR, doc!.file!), 'utf8');
+  const text = readFileSync(join(sourcesDir(), doc!.file!), 'utf8');
   const at = (head: string) => text.indexOf('\n' + head + ' ');
   const {use, disclose} = s.consentWordingDefaults;
   // 5.04(1)(a): both paragraphs, word for word, between headings (a) and (b).

@@ -10,6 +10,7 @@
  * Workbook rows remain separate source versions unless their normalized rule
  * version hash matches a registry rule exactly.
  */
+import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
@@ -144,9 +145,8 @@ function load(): JawnarchCapturedRule[] {
   if (cached && cachedTree === currentJurisdictions()) return cached;
   const raw: unknown = JSON.parse(
     readFileSync(
-      new URL(
-        '../../research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json',
-        import.meta.url,
+      referenceDataPath(
+        'research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json',
       ),
       'utf8',
     ),
