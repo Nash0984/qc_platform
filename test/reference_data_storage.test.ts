@@ -45,6 +45,7 @@ import {
   useReferenceDataRoot,
 } from '../server/reference_data_storage/reference_data_location.js';
 import {startReferenceData} from '../server/reference_data_storage/start_reference_data.js';
+import {taxRuleCorrectionBundle} from '../server/rules/tax_rule_corrections.js';
 import {installReferenceData} from '../server/reference_data_storage/install_reference_data.js';
 import {
   parseReferenceManifest,
@@ -647,5 +648,26 @@ test('start: source bucket installs the verified copy and the readers then read 
   } finally {
     useReferenceDataRoot(undefined);
     await bucket.close();
+  }
+});
+
+test('location: a reader that cached the repository copy reads again when start-up changes the folder', async () => {
+  useReferenceDataRoot(undefined);
+  // The repository copy lists corrections, so with no captured rules the bundle refuses. This also fills the cache.
+  assert.throws(
+    () => taxRuleCorrectionBundle([]),
+    /corrected proposal for .* is unavailable/,
+  );
+  const root = await tempFolder();
+  mkdirSync(join(root, 'research/rules-mining'), {recursive: true});
+  writeFileSync(
+    join(root, 'research/rules-mining/tax-rule-corrections.json'),
+    JSON.stringify({corrections: []}),
+  );
+  try {
+    useReferenceDataRoot(root);
+    assert.deepEqual(taxRuleCorrectionBundle([]), []);
+  } finally {
+    useReferenceDataRoot(undefined);
   }
 });
