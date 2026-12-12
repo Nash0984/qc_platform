@@ -215,7 +215,9 @@ test('requirements: a new candidate needs independent approval and a verbatim st
       maxAgeDays: 60,
     },
   );
-  const reqs = await w.requirements.listRequirements(policy);
+  const reqs = (await w.requirements.listRequirements(policy)).filter(
+    r => r.code === 'EXEMPT.WRK',
+  );
   assert.equal(reqs.length, 1);
   assert.equal(reqs[0].status, 'candidate');
   assert.equal(reqs[0].origin, 'authored');
@@ -224,7 +226,11 @@ test('requirements: a new candidate needs independent approval and a verbatim st
     [],
     'nothing unreviewed is treated as required',
   );
-  assert.equal((await w.docs.checklist(r1, mine[0])).notInForce.length, 1);
+  assert.equal(
+    (await w.docs.checklist(r1, mine[0])).notInForce.length,
+    1 + loadStateConfig('demo').documents.requirementDefaults.length,
+    'the new candidate and each unapproved default are listed as not in force',
+  );
 
   const wrk = reqs[0];
   await assert.rejects(
