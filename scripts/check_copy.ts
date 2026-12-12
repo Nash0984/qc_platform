@@ -143,6 +143,15 @@ function walk(root: string, dir: string, keep: (name: string) => boolean) {
   return out.sort((a, b) => a.localeCompare(b));
 }
 
+/** True for a string written as a JSX child, such as <p>{'Text.'}</p>. `readChildren` reads it with the text around it, so the generic string check skips it. */
+function isReadAsChild(node: ts.Node): boolean {
+  return (
+    ts.isJsxExpression(node.parent) &&
+    (ts.isJsxElement(node.parent.parent) ||
+      ts.isJsxFragment(node.parent.parent))
+  );
+}
+
 /** Long sentences in the text a screen shows. components/ui keeps its authors' text (REUSE.toml). */
 function scanShown(root: string, counts: Counts) {
   const files = walk(
@@ -208,6 +217,7 @@ function scanShown(root: string, counts: Counts) {
         (ts.isStringLiteral(node) ||
           ts.isNoSubstitutionTemplateLiteral(node)) &&
         !ts.isJsxAttribute(node.parent) &&
+        !isReadAsChild(node) &&
         SENTENCE_LIKE.test(node.text.trim()) &&
         node.text.trim().includes(' ')
       )
@@ -263,7 +273,7 @@ export function paragraphs(markdown: string): string[] {
   return out;
 }
 
-/** Long sentences and words to avoid in the pages of docs/. */
+/** Long sentences and words to avoid in the pages of docs/. Unlike a screen, a docs bullet or paragraph counts without a closing full stop: a reader meets it as one sentence, and many bullets in these pages carry no full stop. */
 function scanDocs(root: string, counts: Counts) {
   for (const file of walk(root, 'docs', n => n.endsWith('.md'))) {
     if (exempt(file)) continue;
