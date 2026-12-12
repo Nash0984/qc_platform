@@ -1,0 +1,531 @@
+import type { Request, Response, NextFunction } from 'express';
+import { auditLogService as auditService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../shared/logger.service';
+import { formatApiError } from '../utils/apiStandardization';
+import { PiiMaskingUtils } from '../utils/piiMasking';
+import { getEnv } from '../infrastructure/envConfig.service';
+import { fireDatabaseUnavailableAlert } from './databaseUnavailableAlert';
+
+/**
+ * Extract case IDs that were in-flight for a given request.
+ * Checks route params (`:id`, `:caseId`), query string (`caseId`), and body.
+ * Returns a deduplicated array of valid positive integer case IDs.
+ */
+function extractRequestCaseIds(req: Request): number[] {
+  const raw: unknown[] = [
+    req.params?.id,
+    req.params?.caseId,
+    req.query?.caseId,
+    (req.body as Record<string, unknown> | null)?.caseId,
+  ];
+  const ids = new Set<number>();
+  for (const v of raw) {
+    if (v === undefined || v === null) continue;
+    const n = typeof v === 'number' ? v : parseInt(String(v), 10);
+    if (Number.isInteger(n) && n > 0) ids.add(n);
+  }
+  return Array.from(ids);
+}
+
+const captureException = (err: Error, context?: Record<string, unknown>) =>
+  logger.error('Exception captured', { error: err, context });
+const _setSentryUser = (_user: { id?: string; email?: string }) => {};
+const _addBreadcrumb = (_crumb: Record<string, unknown>) => {};
+const metricsService = {
+  incrementCounter: (_name: string, _labels?: Record<string, string>) => {},
+  recordHistogram: (
+    _name: string,
+    _value: number,
+    _labels?: Record<string, string>,
+  ) => {},
+};
+
+export enum ErrorCode {
+  VALIDATION_ERROR = 'VALIDATION_ERROR',
+  AUTHENTICATION_REQUIRED = 'AUTHENTICATION_REQUIRED',
+  INSUFFICIENT_PERMISSIONS = 'INSUFFICIENT_PERMISSIONS',
+  RESOURCE_NOT_FOUND = 'RESOURCE_NOT_FOUND',
+  RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED',
+  DATABASE_ERROR = 'DATABASE_ERROR',
+  EXTERNAL_SERVICE_ERROR = 'EXTERNAL_SERVICE_ERROR',
+  INTERNAL_ERROR = 'INTERNAL_ERROR',
+  DUPLICATE_RESOURCE = 'DUPLICATE_RESOURCE',
+  FOREIGN_KEY_VIOLATION = 'FOREIGN_KEY_VIOLATION',
+  SERVICE_UNAVAILABLE = 'SERVICE_UNAVAILABLE',
+}
+
+export interface AppError extends Error {
+  statusCode?: number;
+  isOperational?: boolean;
+  details?: unknown;
+  code?: string;
+  errorCode?: ErrorCode;
+}
+
+class ErrorHandler {
+  private auditService = auditService;
+
+  /**
+   * Custom error class for operational errors
+   */
+  static createError(
+    message: string,
+    statusCode: number = 500,
+    isOperational: boolean = true,
+    details?: unknown,
+    errorCode?: ErrorCode,
+  ): AppError {
+    const error = new Error(message) as AppError;
+    error.statusCode = statusCode;
+    error.isOperational = isOperational;
+    error.details = details;
+    error.errorCode =
+      errorCode || ErrorHandler.inferErrorCode(statusCode, message);
+    return error;
+  }
+
+  private static inferErrorCode(
+    statusCode: number,
+    message: string,
+  ): ErrorCode {
+    if (message.includes('duplicate key')) return ErrorCode.DUPLICATE_RESOURCE;
+    if (message.includes('foreign key')) return ErrorCode.FOREIGN_KEY_VIOLATION;
+    switch (statusCode) {
+      case 400:
+        return ErrorCode.VALIDATION_ERROR;
+      case 401:
+        return ErrorCode.AUTHENTICATION_REQUIRED;
+      case 403:
+        return ErrorCode.INSUFFICIENT_PERMISSIONS;
+      case 404:
+        return ErrorCode.RESOURCE_NOT_FOUND;
+      case 429:
+        return ErrorCode.RATE_LIMIT_EXCEEDED;
+      case 503:
+        return ErrorCode.SERVICE_UNAVAILABLE;
+      default:
+        return statusCode >= 500
+          ? ErrorCode.INTERNAL_ERROR
+          : ErrorCode.VALIDATION_ERROR;
+    }
+  }
+
+  /**
+   * Determine if error is trusted (operational) or not
+   */
+  private isTrustedError(error: AppError): boolean {
+    return error.isOperational || false;
+  }
+
+  /**
+   * Format error response based on environment
+   */
+  private formatErrorResponse(error: AppError, isDevelopment: boolean) {
+    const statusCode = error.statusCode || 500;
+    const message = this.sanitizeErrorMessage(error.message, statusCode);
+
+    const errorCode =
+      error.errorCode || ErrorHandler.inferErrorCode(statusCode, error.message);
+
+    const apiEnvelope = formatApiError(
+      message,
+      isDevelopment ? error.stack || error.message : undefined,
+    );
+
+    const response: Record<string, unknown> = {
+      status: 'error',
+      statusCode,
+      errorCode,
+      message: apiEnvelope.message,
+      timestamp: new Date().toISOString(),
+    };
+
+    if (apiEnvelope.exception !== undefined) {
+      response.exception = apiEnvelope.exception;
+    }
+
+    // Include stack trace and details in development
+    if (isDevelopment) {
+      response.stack = error.stack;
+      response.details = error.details;
+    } else if (error.isOperational) {
+      // Only include safe details in production for operational errors
+      response.details = this.sanitizeDetails(error.details);
+    }
+
+    return response;
+  }
+
+  /**
+   * Sanitize error message to avoid exposing sensitive information
+   */
+  private sanitizeErrorMessage(message: string, statusCode: number): string {
+    // Don't expose database errors to users
+    if (message.includes('duplicate key') || message.includes('foreign key')) {
+      return 'A database constraint was violated. Please check your input.';
+    }
+
+    if (message.includes('ECONNREFUSED') || message.includes('ETIMEDOUT')) {
+      return 'A service is temporarily unavailable. Please try again later.';
+    }
+
+    if (message.includes('API key') || message.includes('API_KEY')) {
+      return 'Authentication with external service failed.';
+    }
+
+    // Generic messages for server errors
+    if (statusCode >= 500 && !message.includes('temporarily')) {
+      return 'An internal server error occurred. Please try again later.';
+    }
+
+    // Scrub any residual PII/FTI patterns before the message leaves the server
+    return PiiMaskingUtils.scrubMessage(message);
+  }
+
+  /**
+   * Sanitize error details to remove sensitive information
+   */
+  private sanitizeDetails(details: unknown): unknown {
+    if (!details) return undefined;
+
+    // Only process if details is an object
+    if (typeof details !== 'object' || details === null) {
+      return details;
+    }
+
+    // Remove sensitive fields
+    const sanitized = { ...(details as Record<string, unknown>) };
+    const sensitiveFields = ['password', 'apiKey', 'token', 'secret', 'key'];
+
+    for (const field of sensitiveFields) {
+      if (sanitized[field]) {
+        delete sanitized[field];
+      }
+    }
+
+    return sanitized;
+  }
+
+  /**
+   * Main error handling middleware
+   */
+  public handle() {
+    return async (
+      err: AppError,
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      // If response was already sent, delegate to default Express error handler
+      if (res.headersSent) {
+        return next(err);
+      }
+
+      const isDevelopment = false;
+      const statusCode = err.statusCode || 500;
+
+      // A root/health probe and other anonymous misses have no tenant scope and
+      // are not compliance audit events. More importantly, never attempt an
+      // INSERT with a NULL tenant against the forced-RLS audit table. For an
+      // authenticated failure, retain the request and its real tenant so the
+      // audit write uses the connection-pinned RLS context established by
+      // enforceTenantIsolation. We deliberately do not invent a tenant when
+      // that context is absent; the explicit persistence-failure log below is
+      // an operator-visible compliance signal.
+      if (req.user) {
+        try {
+          await this.auditService.logError({
+            message: err.message,
+            statusCode,
+            method: req.method,
+            path: req.path,
+            body: isDevelopment ? req.body : undefined,
+            query: req.query,
+            ip: req.ip,
+            userAgent: req.get('user-agent'),
+            userId: req.user.id || undefined,
+            stack: err.stack,
+            details: err.details,
+            req,
+            tenantId: req.tenant?.tenant.id ?? req.user.tenantId ?? null,
+          });
+        } catch (auditError) {
+          logger.error('Authenticated error audit persistence failed', {
+            service: 'errorHandler',
+            action: 'auditLog',
+            statusCode,
+            path: req.path,
+            userId: req.user.id,
+            tenantId: req.tenant?.tenant.id ?? req.user.tenantId ?? null,
+            error:
+              auditError instanceof Error
+                ? auditError.message
+                : String(auditError),
+          });
+        }
+      }
+
+      // Log to console in development
+      if (isDevelopment) {
+        logger.error('Error occurred', {
+          service: 'errorHandler',
+          action: 'handleError',
+          error: err instanceof Error ? err.message : String(err),
+          stack: err instanceof Error ? err.stack : undefined,
+        });
+      }
+
+      // Fire an incident alert for DATABASE_UNAVAILABLE errors (ADR-010 fail-closed loaders).
+      // These errors block benefit calculation for all active cases and require immediate
+      // on-call attention.  Alert dispatch is best-effort and must never suppress the response.
+      if (err.message && err.message.startsWith('DATABASE_UNAVAILABLE')) {
+        const affectedCaseIds = extractRequestCaseIds(req);
+        void fireDatabaseUnavailableAlert(err.message, affectedCaseIds);
+      }
+
+      // Send error response
+      const response = this.formatErrorResponse(err, isDevelopment);
+      res.status(statusCode).json(response);
+
+      // If it's not a trusted error, we should potentially restart the process
+      if (!this.isTrustedError(err) && statusCode >= 500) {
+        logger.error('FATAL ERROR: Untrusted error occurred', {
+          service: 'errorHandler',
+          action: 'untrustedError',
+          error: err instanceof Error ? err.message : String(err),
+          stack: err instanceof Error ? err.stack : undefined,
+        });
+        // In production, you might want to gracefully shut down
+        // process.exit(1);
+      }
+    };
+  }
+
+  /**
+   * Handle 404 errors
+   */
+  public handle404() {
+    return (req: Request, res: Response, next: NextFunction) => {
+      const error = ErrorHandler.createError(
+        `Cannot ${req.method} ${req.path}`,
+        404,
+        true,
+        {
+          method: req.method,
+          path: req.path,
+        },
+      );
+      next(error);
+    };
+  }
+
+  /**
+   * Handle async route errors with Sentry integration
+   */
+  public static asyncHandler(
+    fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>,
+  ) {
+    return (req: Request, res: Response, next: NextFunction) => {
+      Promise.resolve(fn(req, res, next)).catch((error: unknown) => {
+        const appError: AppError =
+          error instanceof Error && 'statusCode' in error
+            ? (error as AppError)
+            : (Object.assign(
+                new Error(
+                  error instanceof Error ? error.message : String(error),
+                ),
+                {
+                  statusCode: 500,
+                  isOperational: false,
+                },
+              ) as AppError);
+
+        const statusCode = appError.statusCode || 500;
+        const tenantId = req.tenant?.tenant?.id || null;
+
+        const errorInstance =
+          error instanceof Error ? error : new Error(String(error));
+        const contextData: Record<string, unknown> = {
+          level: statusCode < 500 ? 'warning' : 'error',
+          tags: {
+            method: req.method,
+            endpoint: req.path,
+            statusCode: String(statusCode),
+            tenantId: tenantId || 'none',
+          },
+          extra: {
+            url: req.url,
+            headers: {
+              ...req.headers,
+              authorization: undefined,
+              cookie: undefined,
+            },
+            query: req.query,
+            params: req.params,
+            errorDetails: appError.details,
+            tenantName: req.tenant?.tenant?.name,
+          },
+          user: req.user
+            ? {
+                id: req.user.id,
+                username: req.user.username,
+              }
+            : undefined,
+          tenant: tenantId
+            ? {
+                id: tenantId,
+                name: req.tenant?.tenant?.name,
+              }
+            : undefined,
+        };
+
+        captureException(errorInstance, contextData);
+
+        metricsService.incrementCounter('error_total', {
+          errorType: (error instanceof Error ? error.name : 'Error') || 'Error',
+          endpoint: req.path,
+          method: req.method,
+          statusCode: String(statusCode),
+        });
+
+        // Log audit error separately
+        Promise.resolve().catch((auditErr: Error) =>
+          logger.error('Failed to create security incident', {
+            service: 'errorHandler',
+            action: 'createIncident',
+            error:
+              auditErr instanceof Error ? auditErr.message : String(auditErr),
+          }),
+        );
+
+        next(error);
+      });
+    };
+  }
+
+  /**
+   * Validation error handler
+   */
+  public static validationError(message: string, details?: unknown): AppError {
+    return ErrorHandler.createError(
+      message,
+      400,
+      true,
+      details,
+      ErrorCode.VALIDATION_ERROR,
+    );
+  }
+
+  public static authenticationError(
+    message: string = 'Authentication required',
+  ): AppError {
+    return ErrorHandler.createError(
+      message,
+      401,
+      true,
+      undefined,
+      ErrorCode.AUTHENTICATION_REQUIRED,
+    );
+  }
+
+  public static authorizationError(
+    message: string = 'Insufficient permissions',
+  ): AppError {
+    return ErrorHandler.createError(
+      message,
+      403,
+      true,
+      undefined,
+      ErrorCode.INSUFFICIENT_PERMISSIONS,
+    );
+  }
+
+  public static notFoundError(resource: string): AppError {
+    return ErrorHandler.createError(
+      `${resource} not found`,
+      404,
+      true,
+      undefined,
+      ErrorCode.RESOURCE_NOT_FOUND,
+    );
+  }
+
+  public static rateLimitError(
+    message: string = 'Too many requests',
+  ): AppError {
+    return ErrorHandler.createError(
+      message,
+      429,
+      true,
+      undefined,
+      ErrorCode.RATE_LIMIT_EXCEEDED,
+    );
+  }
+
+  public static databaseError(originalError: unknown): AppError {
+    const message = 'Database operation failed';
+    const errorMessage =
+      originalError instanceof Error
+        ? originalError.message
+        : String(originalError);
+    return ErrorHandler.createError(
+      message,
+      500,
+      false,
+      {
+        originalError: errorMessage,
+      },
+      ErrorCode.DATABASE_ERROR,
+    );
+  }
+
+  public static externalServiceError(
+    service: string,
+    originalError?: unknown,
+  ): AppError {
+    const message = `External service ${service} is unavailable`;
+    const errorMessage =
+      originalError instanceof Error
+        ? originalError.message
+        : originalError
+          ? String(originalError)
+          : undefined;
+    return ErrorHandler.createError(
+      message,
+      503,
+      true,
+      {
+        service,
+        originalError: errorMessage,
+      },
+      ErrorCode.EXTERNAL_SERVICE_ERROR,
+    );
+  }
+
+  public static auditStorageUnavailableError(): AppError {
+    return ErrorHandler.createError(
+      'Audit storage is temporarily unavailable. Please try again later.',
+      503,
+      true,
+      undefined,
+      ErrorCode.SERVICE_UNAVAILABLE,
+    );
+  }
+}
+
+// Export singleton instance
+export const errorHandler = new ErrorHandler();
+
+// Export error creation methods
+export const {
+  createError,
+  asyncHandler,
+  validationError,
+  authenticationError,
+  authorizationError,
+  notFoundError,
+  rateLimitError,
+  databaseError,
+  externalServiceError,
+  auditStorageUnavailableError,
+} = ErrorHandler;

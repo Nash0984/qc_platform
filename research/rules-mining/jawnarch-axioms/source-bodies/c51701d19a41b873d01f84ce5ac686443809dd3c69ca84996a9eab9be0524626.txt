@@ -1,0 +1,97 @@
+/**
+ * Callback Requests Schema — IVR / CTI inbound call queue
+ *
+ * Stores callback requests created when a caller cannot be matched to an active
+ * case or explicitly requests a return call from a eligibility-worker.
+ *
+ * PII design: raw phone numbers are NEVER stored. Only an HMAC-SHA256 hash of
+ * the caller's number (keyed by AUDIT_HMAC_KEY) is persisted, so the record is
+ * linkable to the same caller within a session but cannot be reverse-engineered.
+ *
+ * Intelligence columns (GAP-CTI-002):
+ *   intent_signal   — predicted call purpose (recertification, appeal, etc.)
+ *   priority_score  — 0-10 triage score for queue ordering
+ *   program_code    — benefit program code for skill-based routing
+ *   ai_brief        — Gemini-generated eligibility worker whisper JSON
+ *   caller_history_count — prior inbound calls in last 90 days from this ANI
+ *   suggested_queue — routing destination computed by intent engine
+ */
+
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  varchar,
+  text,
+  timestamp,
+  index,
+  integer,
+  jsonb,
+} from 'drizzle-orm/pg-core';
+import { programCodeEnum } from '../../../shared/schema/programs';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { users } from '../../../shared/models/auth';
+
+export const callbackRequests = pgTable(
+  'callback_requests',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+    /** HMAC-SHA256 of the raw caller phone number — no plaintext PII stored */
+    phoneNumberHash: varchar('phone_number_hash', { length: 64 }).notNull(),
+    /** UUID of the matched client_cases row, if the caller was identified */
+    caseId: varchar('case_id', { length: 64 }),
+    requestedAt: timestamp('requested_at').notNull().defaultNow(),
+    /** pending | completed | missed */
+    status: text('status').notNull().default('pending'),
+    /** User ID of the eligibility worker who completed the callback, if any */
+    eligibilityWorkerId: varchar('eligibility_worker_id', {
+      length: 64,
+    }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    completedAt: timestamp('completed_at'),
+    /** Twilio CallSid of the original inbound call */
+    callSid: varchar('call_sid', { length: 64 }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+
+    // ── Intelligence columns ─────────────────────────────────────────────────
+    /**
+     * Predicted call intent: recertification | status_check | denial_appeal |
+     * benefit_amount | document_upload | general_inquiry | unknown
+     */
+    intentSignal: text('intent_signal').default('unknown'),
+    /** 0-10 triage priority score (higher = more urgent) */
+    priorityScore: integer('priority_score').default(5),
+    /** Benefit program code for skill-based routing, e.g. SNAP, MEDICAID, TANF */
+    programCode: programCodeEnum('program_code'),
+    /**
+     * Gemini-generated eligibility worker brief stored as JSON:
+     * { headline, bullets[], urgency, actionItems[], aiGenerated, confidence }
+     * Never sent to Twilio. Served only to authenticated eligibility workers via SSE.
+     */
+    aiBrief: jsonb('ai_brief'),
+    /** Number of prior inbound calls from this ANI hash in last 90 days */
+    callerHistoryCount: integer('caller_history_count').default(0),
+    /**
+     * Suggested queue destination computed by intent engine:
+     * snap_renewal | medicaid_renewal | appeals | general | priority_reentry
+     */
+    suggestedQueue: text('suggested_queue').default('general'),
+    /** Assigned eligibility worker's worker ID for TaskRouter warm transfer */
+    assignedWorkerId: varchar('assigned_worker_id', { length: 64 }),
+    /** ISO timestamp when AI brief was generated */
+    briefGeneratedAt: timestamp('brief_generated_at'),
+  },
+  (table) => [
+    index('idx_callback_requests_tenant').on(table.tenantId),
+    index('idx_callback_requests_status').on(table.status),
+    index('idx_callback_requests_requested_at').on(table.requestedAt),
+    index('idx_callback_requests_priority').on(table.priorityScore),
+    index('idx_callback_requests_queue').on(table.suggestedQueue),
+  ],
+);
+
+export type CallbackRequest = typeof callbackRequests.$inferSelect;
+export type InsertCallbackRequest = typeof callbackRequests.$inferInsert;

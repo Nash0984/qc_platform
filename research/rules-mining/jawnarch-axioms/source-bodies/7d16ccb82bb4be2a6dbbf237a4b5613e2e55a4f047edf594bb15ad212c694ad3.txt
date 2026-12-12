@@ -1,0 +1,199 @@
+/**
+ * adminLegalHolds.routes — Legal hold management API.
+ *
+ * POST /api/admin/legal-holds
+ *   Place a new legal hold on a case or document. platform_admin only.
+ *   Prevents the document-retention scheduler from flagging the resource
+ *   for purge while the hold is active.
+ *
+ * GET /api/admin/legal-holds
+ *   List all active legal holds with expiry and reason. platform_admin only.
+ *
+ * Compliance anchors:
+ *   HIPAA §164.310(d)(2) — PHI must not be destroyed under an active hold
+ *   NIST 800-53 AU-9     — Audit information protected from deletion
+ *   IRS Pub 1075 §7      — FTI subject to tax audit cannot be purged
+ *   GDPR Art. 17(3)(b)   — Right-to-erasure does not apply to legal holds
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { asyncHandler } from '../middleware/errorHandler';
+import { legalHoldService } from '../../compliance/legalHold/legalHold.service';
+import { db } from '../db';
+import { legalHolds } from '../../compliance/reporting/schema/compliance.schema';
+import { eq, desc } from 'drizzle-orm';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const log = createLogger('adminLegalHolds');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('platform_admin'));
+
+const CreateLegalHoldSchema = z.object({
+  resourceType: z.string().min(1).max(100),
+  resourceId: z.string().min(1).max(255),
+  holdType: z.enum([
+    'LITIGATION',
+    'REGULATORY',
+    'TAX_AUDIT',
+    'GDPR_REQUEST',
+    'MANUAL',
+  ]),
+  holdReason: z.string().min(1).max(2000),
+  expiresAt: z.string().datetime().optional(),
+  tenantId: z.string().uuid().optional(),
+});
+
+/**
+ * POST /api/admin/legal-holds
+ *
+ * Place a new legal hold on a resource (case, document, gdpr_consent, etc.).
+ * While the hold is active the document-retention scheduler will skip the
+ * resource and log a DOCUMENT_RETENTION_SKIPPED_LEGAL_HOLD audit event.
+ *
+ * Request body: { resourceType, resourceId, holdType, holdReason, expiresAt?, tenantId? }
+ * Response 201: the created legal hold record
+ */
+/** @apiDoc {"title":"Create Legal Hold","auth":"platform_admin","description":"Places a legal hold on a case or document, preventing the document retention scheduler from flagging it for purge. Requires platform_admin role. Emits LEGAL_HOLD_CREATED audit event.","requestShape":{"resourceType":"string (required)","resourceId":"string (required)","holdType":"LITIGATION | REGULATORY | TAX_AUDIT | GDPR_REQUEST | MANUAL","holdReason":"string (required)","expiresAt":"ISO 8601 datetime (optional)","tenantId":"UUID (optional)"}} */
+router.post(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = CreateLegalHoldSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'INVALID_REQUEST',
+        detail: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    const {
+      resourceType,
+      resourceId,
+      holdType,
+      holdReason,
+      expiresAt,
+      tenantId,
+    } = parsed.data;
+    const actorId =
+      (req as Request & { user?: { id?: string } }).user?.id ?? 'unknown';
+
+    try {
+      const hold = await legalHoldService.createLegalHold({
+        resourceType,
+        resourceId,
+        holdType,
+        holdReason,
+        createdBy: actorId,
+        tenantId: tenantId ?? null,
+        expiresAt: expiresAt ? new Date(expiresAt) : undefined,
+      });
+
+      await auditLogService
+        .log({
+          userId: actorId,
+          action: 'LEGAL_HOLD_CREATED',
+          resource: resourceType,
+          resourceId,
+          details: {
+            holdId: hold.id,
+            holdType,
+            holdReason,
+            expiresAt: hold.expiresAt?.toISOString() ?? null,
+            tenantId: hold.tenantId ?? null,
+            legalCitation:
+              'HIPAA §164.310(d)(2); NIST 800-53 AU-9; IRS Pub 1075 §7',
+          },
+          sensitiveDataAccessed: true,
+        })
+        .catch((err) => {
+          log.warn(
+            '[adminLegalHolds] Audit log write failed for LEGAL_HOLD_CREATED',
+            {
+              error: err instanceof Error ? err.message : String(err),
+            },
+          );
+        });
+
+      log.info('[adminLegalHolds] Legal hold created', {
+        holdId: hold.id,
+        resourceType,
+        resourceId,
+        holdType,
+        actorId,
+      });
+
+      res.status(201).json({ success: true, data: hold });
+    } catch (err) {
+      const detail = safeError(err, 'Failed to create legal hold');
+      log.error('[adminLegalHolds] Failed to create legal hold', {
+        error: detail,
+        actorId,
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'LEGAL_HOLD_CREATE_FAILED', detail });
+    }
+  }),
+);
+
+/**
+ * GET /api/admin/legal-holds
+ *
+ * List all active legal holds. Supports optional query filters:
+ *   ?resourceType=document   — filter by resource type
+ *   ?resourceId=doc-abc-123  — filter by resource ID
+ *   ?includeReleased=true    — include released (inactive) holds in results
+ *
+ * Response 200: { success: true, data: LegalHold[], total: number }
+ */
+/** @apiDoc {"title":"List Legal Holds","auth":"platform_admin","description":"Returns all active legal holds with expiry and reason. Optionally include released holds via ?includeReleased=true. Requires platform_admin role."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    try {
+      const includeReleased = req.query.includeReleased === 'true';
+
+      let query = db.select().from(legalHolds).$dynamic();
+
+      if (!includeReleased) {
+        query = query.where(eq(legalHolds.isActive, true));
+      }
+
+      const rows = await query.orderBy(desc(legalHolds.createdAt));
+
+      let filtered = rows;
+      if (
+        typeof req.query.resourceType === 'string' &&
+        req.query.resourceType
+      ) {
+        filtered = filtered.filter(
+          (r) => r.resourceType === req.query.resourceType,
+        );
+      }
+      if (typeof req.query.resourceId === 'string' && req.query.resourceId) {
+        filtered = filtered.filter(
+          (r) => r.resourceId === req.query.resourceId,
+        );
+      }
+
+      res.json({ success: true, data: filtered, total: filtered.length });
+    } catch (err) {
+      const detail = safeError(err, 'Failed to list legal holds');
+      log.error('[adminLegalHolds] Failed to list legal holds', {
+        error: detail,
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'LEGAL_HOLDS_LIST_FAILED', detail });
+    }
+  }),
+);
+
+export default router;

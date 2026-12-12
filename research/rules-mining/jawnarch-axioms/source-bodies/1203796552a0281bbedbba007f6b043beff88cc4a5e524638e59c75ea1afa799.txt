@@ -1,0 +1,643 @@
+import { TX_AXIOMS } from './tx.rules';
+import { FL_AXIOMS } from './fl.rules';
+import { OH_AXIOMS } from './oh.rules';
+
+/** Pure policy source data extracted from seedTxFlOhIlZ3Axioms.ts. */
+
+export interface TxFlOhIlAxiomSeed {
+  id: string;
+  tenantId: string;
+  jurisdictionCode: string;
+  programCode: string;
+  ruleName: string;
+  description: string;
+  eligibilityDomain: string;
+  ruleType: string;
+  z3Logic: string;
+  statutoryCitation: string;
+  effectiveDate: Date;
+}
+
+const FY2026 = new Date('2025-10-01');
+
+export const TX_FL_OH_IL_AXIOMS: TxFlOhIlAxiomSeed[] = [
+  ...TX_AXIOMS,
+  ...FL_AXIOMS,
+  ...OH_AXIOMS,
+  {
+    id: 'fr_il_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_tanf',
+    ruleName:
+      'Illinois TANF — Federal 60-Month Lifetime Limit (305 ILCS 5/4-17)',
+    description:
+      'Illinois TANF conforms to the federal 60-month lifetime limit for TANF-funded cash assistance. ' +
+      'Illinois does not impose a shorter state time limit; 305 ILCS 5/4-17 mirrors the federal ' +
+      'ceiling at 42 USC 608(a)(7). Countable months are tracked in the IES (Illinois IDHS system).',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      '305 ILCS 5/4-17; 89 Ill. Adm. Code § 112.251; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_tanf',
+    ruleName:
+      'Illinois TANF — Gross Income Test Against Payment Standard (89 Ill. Adm. Code § 112.251)',
+    description:
+      'Illinois TANF gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=IL). Payment levels verified against IDHS MR #25.39 ' +
+      '(eff. Oct 1, 2025; 35% of 2025 FPL per Illinois PA 103-0008; 89 Ill. Adm. Code § 112.251). ' +
+      'Adult+Child levels: HH-1=$456, HH-2=$617, HH-3=$777, HH-4=$938, HH-5=$1,098, ' +
+      'HH-6=$1,259, HH-7=$1,419, HH-8=$1,580. @verified 2026-07-24. ' +
+      'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation:
+      '89 Ill. Adm. Code § 112.251; 305 ILCS 5/4-1; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_snap_bbce_165fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_snap',
+    ruleName:
+      'Illinois SNAP — BBCE Gross Income Test (165% FPL; 305 ILCS 5/11-16.1)',
+    description:
+      'Illinois SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '165% of the Federal Poverty Level — higher than the federal 130% FPL standard. ' +
+      'BBCE eliminates the asset test for qualifying households (7 CFR 273.2(j)). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 165 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 165 federalPovertyLevel)))',
+    statutoryCitation:
+      '305 ILCS 5/11-16.1; 7 CFR 273.2(j); 89 Ill. Adm. Code § 120.4',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_snap_net_income_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_snap',
+    ruleName:
+      'Illinois SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Illinois SNAP net monthly income (after all allowable deductions) must not exceed 100% of ' +
+      'the Federal Poverty Level. Illinois applies the standard federal net income test even under ' +
+      'BBCE — BBCE eliminates assets but not the net income floor. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 305 ILCS 5/11-16.1',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_tanf_no_asset_test',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — No Asset / Resource Test (1 Tex. Admin. Code § 372.303)',
+    description:
+      'Texas TANF does not apply a separate asset or resource test to TANF-funded cash-assistance ' +
+      'households. The eligibility determination relies solely on the income test and time-limit ' +
+      'rules. The solver asserts tanfAssetTestApplies = 0 to confirm no asset test is applied. ' +
+      '42 USC 608(a)(2) permits states to define countable resources; Texas elected to waive the test.',
+    eligibilityDomain: 'assets',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (= tanfAssetTestApplies 0))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.303; 42 USC 608(a)(2); HHSC TANF Policy § 2200',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_fl_tanf_asset_standard',
+    tenantId: 'us',
+    jurisdictionCode: 'fl',
+    programCode: 'fl_tanf',
+    ruleName:
+      'Florida TCA — Asset Test Standard Limit $2,000 (Fla. Stat. § 414.0252(2)(a))',
+    description:
+      'Florida Temporary Cash Assistance imposes a countable-asset limit of $2,000 (200,000 cents) ' +
+      'for households that do not include an elderly or disabled member. Countable assets include ' +
+      'liquid resources (checking, savings) and non-exempt vehicles above the first $8,500 FMV. ' +
+      'ADR-006 integer mandate: asset values stored in cents; limit encoded as 200,000.',
+    eligibilityDomain: 'assets',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= countableAssets 200000))',
+    statutoryCitation:
+      'Fla. Stat. § 414.0252(2)(a); Fla. Admin. Code § 65A-4.210; 42 USC 608(a)(2)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_fl_tanf_asset_elderly',
+    tenantId: 'us',
+    jurisdictionCode: 'fl',
+    programCode: 'fl_tanf',
+    ruleName:
+      'Florida TCA — Asset Test Elderly/Disabled Extension $3,000 (Fla. Stat. § 414.0252(2)(b))',
+    description:
+      'Florida TCA raises the countable-asset ceiling to $3,000 (300,000 cents) when the household ' +
+      'includes an elderly (age 60+) or certified-disabled member. ' +
+      'Z3 encodes: if householdHasElderly = 1 then countableAssets must be ≤ 300,000 cents. ' +
+      'When householdHasElderly = 0 the first disjunct is satisfied and no asset constraint fires.',
+    eligibilityDomain: 'assets',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (or (= householdHasElderly 0) (<= countableAssets 300000)))',
+    statutoryCitation:
+      'Fla. Stat. § 414.0252(2)(b); Fla. Admin. Code § 65A-4.210(2); 42 USC 608(a)(2)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_tanf_asset_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'oh',
+    programCode: 'oh_tanf',
+    ruleName:
+      'Ohio Works First — Asset / Resource Limit $1,000 (OAC § 5101:1-23-20(B))',
+    description:
+      'Ohio Works First limits countable liquid assets (cash, bank accounts, non-exempt vehicles) ' +
+      'to $1,000 (100,000 cents) per assistance group. One vehicle is fully excluded; real property ' +
+      'used as a primary residence is excluded. Amounts are source-cited from OAC § 5101:1-23-20 ' +
+      'and pending FY2026 ODJFS schedule verification. ADR-006 integer mandate: 100,000 cents = $1,000.',
+    eligibilityDomain: 'assets',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= owfCountableAssets 100000))',
+    statutoryCitation: 'OAC § 5101:1-23-20(B); ORC § 5107.10; 42 USC 608(a)(2)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_tanf_asset_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_tanf',
+    ruleName:
+      'Illinois TANF — Countable Asset Limit $2,500 (89 Ill. Adm. Code § 112.60)',
+    description:
+      'Illinois TANF limits countable assets (liquid resources excluding primary home and one vehicle) ' +
+      'to $2,500 (250,000 cents) per assistance unit. Source: 89 Ill. Adm. Code § 112.60. ' +
+      'Asset limit is stable and not subject to annual FPL adjustment. ADR-006 integer mandate: 250,000 cents = $2,500.',
+    eligibilityDomain: 'assets',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= countableAssets 250000))',
+    statutoryCitation:
+      '89 Ill. Adm. Code § 112.60; 305 ILCS 5/4-1.2; 42 USC 608(a)(2)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_tanf_work_exempt_disability',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — Work Exemption: Certified Disability (1 Tex. Admin. Code § 372.321(c)(1))',
+    description:
+      'Texas TANF exempts an adult recipient from work-participation requirements when the household ' +
+      'has a certified disability on file (documented by a licensed medical professional). ' +
+      'Z3 encodes: hasCertifiedDisability = 1 → workParticipationExempt must be 1. ' +
+      'When hasCertifiedDisability = 0, the first disjunct is satisfied and no exemption is required.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1)))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.321(c)(1); 42 USC 607(b)(5)(A)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_tanf_work_exempt_infant',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — Work Exemption: Caretaker of Child Under 12 Months (1 Tex. Admin. Code § 372.321(c)(4))',
+    description:
+      'Texas TANF exempts a single caretaker from work-participation requirements when the youngest ' +
+      'child in the household is under 12 months of age (infantAgeMonths ≤ 11). ' +
+      'Z3 encodes: (infantAgeMonths ≤ 11) → workParticipationExempt must be 1. ' +
+      'Encoded as: (or (> infantAgeMonths 11) (= workParticipationExempt 1)).',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1)))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.321(c)(4); 42 USC 607(b)(5)(B)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_fl_tanf_work_exempt_disability',
+    tenantId: 'us',
+    jurisdictionCode: 'fl',
+    programCode: 'fl_tanf',
+    ruleName:
+      'Florida TCA — Work Exemption: Certified Disability (Fla. Stat. § 414.045(2)(b))',
+    description:
+      'Florida TCA exempts an adult recipient from work-participation requirements when the participant ' +
+      'has a certified physical or mental disability verified by Florida DCF. ' +
+      'Z3 encodes: hasCertifiedDisability = 1 → workParticipationExempt must be 1.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1)))',
+    statutoryCitation:
+      'Fla. Stat. § 414.045(2)(b); Fla. Admin. Code § 65A-4.205(3)(a); 42 USC 607(b)(5)(A)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_fl_tanf_work_exempt_infant',
+    tenantId: 'us',
+    jurisdictionCode: 'fl',
+    programCode: 'fl_tanf',
+    ruleName:
+      'Florida TCA — Work Exemption: Caretaker of Child Under 12 Months (Fla. Stat. § 414.045(2)(c))',
+    description:
+      'Florida TCA exempts a single caretaker from work-participation requirements when caring for ' +
+      'a child under 12 months of age. Florida DCF allows up to 12 months of infant-exemption per child. ' +
+      'Z3 encodes: (infantAgeMonths ≤ 11) → workParticipationExempt must be 1.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1)))',
+    statutoryCitation:
+      'Fla. Stat. § 414.045(2)(c); Fla. Admin. Code § 65A-4.205(3)(b); 42 USC 607(b)(5)(B)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_tanf_work_exempt_disability',
+    tenantId: 'us',
+    jurisdictionCode: 'oh',
+    programCode: 'oh_tanf',
+    ruleName:
+      'Ohio Works First — Work Exemption: Certified Disability (OAC § 5101:1-3-04(B)(1))',
+    description:
+      'Ohio Works First exempts an adult participant from work-participation requirements when a ' +
+      'certified physical or mental disability is documented and verified by Ohio ODJFS. ' +
+      'Z3 encodes: hasCertifiedDisability = 1 → workParticipationExempt must be 1.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1)))',
+    statutoryCitation:
+      'OAC § 5101:1-3-04(B)(1); ORC § 5107.14(B)(1); 42 USC 607(b)(5)(A)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_tanf_work_exempt_infant',
+    tenantId: 'us',
+    jurisdictionCode: 'oh',
+    programCode: 'oh_tanf',
+    ruleName:
+      'Ohio Works First — Work Exemption: Caretaker of Child Under 12 Months (OAC § 5101:1-3-04(B)(3))',
+    description:
+      'Ohio Works First exempts a single caretaker from work-participation requirements when caring ' +
+      'for a child under 12 months of age. ' +
+      'Z3 encodes: (infantAgeMonths ≤ 11) → workParticipationExempt must be 1.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1)))',
+    statutoryCitation:
+      'OAC § 5101:1-3-04(B)(3); ORC § 5107.14(B)(3); 42 USC 607(b)(5)(B)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_tanf_work_exempt_disability',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_tanf',
+    ruleName:
+      'Illinois TANF — Work Exemption: Certified Disability (89 Ill. Adm. Code § 112.80(c)(1))',
+    description:
+      'Illinois TANF exempts an adult recipient from work-participation requirements when a certified ' +
+      'disability is documented and verified by Illinois IDHS. ' +
+      'Z3 encodes: hasCertifiedDisability = 1 → workParticipationExempt must be 1.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1)))',
+    statutoryCitation:
+      '89 Ill. Adm. Code § 112.80(c)(1); 305 ILCS 5/4-14(a)(1); 42 USC 607(b)(5)(A)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_tanf_work_exempt_infant',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_tanf',
+    ruleName:
+      'Illinois TANF — Work Exemption: Caretaker of Child Under 12 Months (89 Ill. Adm. Code § 112.80(c)(4))',
+    description:
+      'Illinois TANF exempts a single caretaker from work-participation requirements when caring for ' +
+      'a child under 12 months of age. Illinois IDHS tracks infant age in whole months. ' +
+      'Z3 encodes: (infantAgeMonths ≤ 11) → workParticipationExempt must be 1.',
+    eligibilityDomain: 'work_requirements',
+    ruleType: 'exemption',
+    z3Logic:
+      '(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1)))',
+    statutoryCitation:
+      '89 Ill. Adm. Code § 112.80(c)(4); 305 ILCS 5/4-14(a)(4); 42 USC 607(b)(5)(B)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_tanf_sanction_full',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — Full-Family Sanction for Non-Compliance (1 Tex. Admin. Code § 372.361)',
+    description:
+      'Texas applies a full-family sanction when any adult member fails to comply with work-participation ' +
+      'requirements without good cause — the entire household loses TANF-funded cash assistance. ' +
+      'Z3 encodes: tanfSanctionApplied = 1 → tanfGrantCents must be 0. ' +
+      'When tanfSanctionApplied = 0 the grant may be any positive amount.',
+    eligibilityDomain: 'sanctions',
+    ruleType: 'sanction',
+    z3Logic: '(assert (or (= tanfSanctionApplied 0) (= tanfGrantCents 0)))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.361; 42 USC 607(e)(1); 45 CFR 261.54',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_fl_tanf_sanction_partial',
+    tenantId: 'us',
+    jurisdictionCode: 'fl',
+    programCode: 'fl_tanf',
+    ruleName:
+      'Florida TCA — Partial Sanction: Non-Compliant Adult Share Removed (Fla. Stat. § 414.065(4)(b))',
+    description:
+      "Florida TCA removes the non-compliant adult's share of the grant while continuing assistance " +
+      'for any children. For first-time violations the sanction removes the adult portion (tanfAdultShareCents). ' +
+      'Z3 encodes: tanfAdultSanctioned = 1 → tanfAdultShareCents must be 0. ' +
+      'When tanfAdultSanctioned = 0 the adult share may be any positive amount.',
+    eligibilityDomain: 'sanctions',
+    ruleType: 'sanction',
+    z3Logic:
+      '(assert (or (= tanfAdultSanctioned 0) (= tanfAdultShareCents 0)))',
+    statutoryCitation:
+      'Fla. Stat. § 414.065(4)(b); Fla. Admin. Code § 65A-4.213(1); 42 USC 607(e)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_tanf_sanction_adult',
+    tenantId: 'us',
+    jurisdictionCode: 'oh',
+    programCode: 'oh_tanf',
+    ruleName:
+      'Ohio Works First — Adult-Removal Sanction; Child-Only Grant Continues (OAC § 5101:1-23-20.1)',
+    description:
+      'Ohio Works First removes the non-compliant adult from the assistance group when work ' +
+      'requirements are violated without good cause. The remaining children continue to receive ' +
+      'a child-only OWF grant. ' +
+      'Z3 encodes: owfSanctionApplied = 1 → owfAdultBenefitCents must be 0.',
+    eligibilityDomain: 'sanctions',
+    ruleType: 'sanction',
+    z3Logic:
+      '(assert (or (= owfSanctionApplied 0) (= owfAdultBenefitCents 0)))',
+    statutoryCitation: 'OAC § 5101:1-23-20.1; ORC § 5107.26; 42 USC 607(e)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_tanf_sanction_graduated',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_tanf',
+    ruleName:
+      'Illinois TANF — Graduated Sanction: Minimum 3-Month Sanction Duration (89 Ill. Adm. Code § 112.105)',
+    description:
+      'Illinois TANF applies graduated sanctions for work non-compliance. A first violation results ' +
+      'in a minimum 3-month sanction period before reinstatement can be requested. ' +
+      'Z3 encodes: tanfSanctionApplied = 1 → tanfSanctionDurationMonths must be ≥ 3. ' +
+      'When tanfSanctionApplied = 0, no minimum duration constraint fires.',
+    eligibilityDomain: 'sanctions',
+    ruleType: 'sanction',
+    z3Logic:
+      '(assert (or (= tanfSanctionApplied 0) (>= tanfSanctionDurationMonths 3)))',
+    statutoryCitation:
+      '89 Ill. Adm. Code § 112.105; 305 ILCS 5/4-17.3(a); 42 USC 607(e)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_tanf_eid_phase1_100pct',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — EID Phase 1: 100% Earned Income Disregard, Months 1–12 (1 Tex. Admin. Code § 372.311)',
+    description:
+      'Texas TANF disregards 100% of earned income during the first 12 months of employment ' +
+      '(Phase 1 of the transitional EID period). countableIncome may not exceed gross income ' +
+      'minus all earned income. ' +
+      'Z3 encodes: txEidPhase = 1 → countableIncome ≤ (monthlyGrossIncome − monthlyEarnedIncome). ' +
+      'When txEidPhase = 2 the first disjunct is satisfied and this constraint does not fire. ' +
+      'Integer arithmetic per ADR-006; all monetary variables in cents.',
+    eligibilityDomain: 'income',
+    ruleType: 'earned_income_disregard',
+    z3Logic:
+      '(assert (or (= txEidPhase 2) (<= countableIncome (- monthlyGrossIncome monthlyEarnedIncome))))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.311; 42 USC 608(a)(11); 45 CFR 261.61',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_tanf_eid_phase2_50pct',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — EID Phase 2: 50% Earned Income Disregard, Months 13–18 (1 Tex. Admin. Code § 372.311)',
+    description:
+      'Texas TANF disregards 50% of earned income during months 13–18 of employment ' +
+      '(Phase 2 of the transitional EID period). countableIncome may not exceed gross minus ' +
+      'half of earned income. ' +
+      'Z3 encodes: txEidPhase = 2 → 2·countableIncome ≤ 2·monthlyGrossIncome − monthlyEarnedIncome. ' +
+      'Cross-multiply by 2 avoids integer division per ADR-006. ' +
+      'When txEidPhase = 1 the first disjunct is satisfied and this constraint does not fire.',
+    eligibilityDomain: 'income',
+    ruleType: 'earned_income_disregard',
+    z3Logic:
+      '(assert (or (= txEidPhase 1) (<= (* 2 countableIncome) (- (* 2 monthlyGrossIncome) monthlyEarnedIncome))))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.311; 42 USC 608(a)(11); 45 CFR 261.61',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_fl_tanf_eid_200_plus_50pct',
+    tenantId: 'us',
+    jurisdictionCode: 'fl',
+    programCode: 'fl_tanf',
+    ruleName:
+      'Florida TCA — Earned Income Disregard: $200 Flat + 50% of Earned Income (Fla. Admin. Code § 65A-4.203)',
+    description:
+      'Florida TCA disregards the first $200 (20,000 cents) of monthly earned income plus 50% of ' +
+      'any additional earned income when calculating the countable income used for the payment standard test. ' +
+      'disregard = 20,000 cents + earnedIncome/2. ' +
+      'Cross-multiply by 2 to avoid integer division per ADR-006: ' +
+      '2·countableIncome + monthlyEarnedIncome + 40,000 ≤ 2·monthlyGrossIncome. ' +
+      'All monetary variables in cents.',
+    eligibilityDomain: 'income',
+    ruleType: 'earned_income_disregard',
+    z3Logic:
+      '(assert (<= (+ (* 2 countableIncome) monthlyEarnedIncome 40000) (* 2 monthlyGrossIncome)))',
+    statutoryCitation:
+      'Fla. Admin. Code § 65A-4.203; Fla. Stat. § 414.0252(3); 42 USC 608(a)(11)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_tanf_eid_250_plus_50pct',
+    tenantId: 'us',
+    jurisdictionCode: 'oh',
+    programCode: 'oh_tanf',
+    ruleName:
+      'Ohio Works First — Earned Income Disregard: $250 Flat + 50% of Earned Income (OAC § 5101:1-23-10)',
+    description:
+      'Ohio Works First disregards the first $250 (25,000 cents) of monthly earned income plus 50% of ' +
+      'any additional earned income when calculating countable income for the payment standard test. ' +
+      'disregard = 25,000 cents + earnedIncome/2. ' +
+      'Cross-multiply by 2 to avoid integer division per ADR-006: ' +
+      '2·countableIncome + monthlyEarnedIncome + 50,000 ≤ 2·monthlyGrossIncome. ' +
+      'All monetary variables in cents. ' +
+      '@source-cited, pending-fy2026-verification — ODJFS may update the flat-dollar amount annually.',
+    eligibilityDomain: 'income',
+    ruleType: 'earned_income_disregard',
+    z3Logic:
+      '(assert (<= (+ (* 2 countableIncome) monthlyEarnedIncome 50000) (* 2 monthlyGrossIncome)))',
+    statutoryCitation:
+      'OAC § 5101:1-23-10; ORC § 5107.10(C); 42 USC 608(a)(11); 45 CFR 261.61',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_tanf_eid_200_plus_third',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_tanf',
+    ruleName:
+      'Illinois TANF — Earned Income Disregard: $200 Flat + 1/3 of Earned Income (89 Ill. Adm. Code § 112.90)',
+    description:
+      'Illinois TANF disregards the first $200 (20,000 cents) of monthly earned income plus 1/3 of ' +
+      'any additional earned income when calculating countable income for the IDHS payment standard test. ' +
+      'disregard = 20,000 cents + earnedIncome/3. ' +
+      'Cross-multiply by 3 to avoid integer division per ADR-006: ' +
+      '3·countableIncome + monthlyEarnedIncome + 60,000 ≤ 3·monthlyGrossIncome. ' +
+      'All monetary variables in cents. ' +
+      '@source-cited — The $200 flat disregard amount is confirmed stable per 89 Ill. Adm. Code § 112.90; ' +
+      'updated per IDHS MR #25.39 IED schedule (eff. Oct 1, 2025). @verified 2026-07-24.',
+    eligibilityDomain: 'income',
+    ruleType: 'earned_income_disregard',
+    z3Logic:
+      '(assert (<= (+ (* 3 countableIncome) monthlyEarnedIncome 60000) (* 3 monthlyGrossIncome)))',
+    statutoryCitation:
+      '89 Ill. Adm. Code § 112.90; 305 ILCS 5/4-1.2(b); 42 USC 608(a)(11); 45 CFR 261.61',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_tanf_benefit_cap',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — Monthly Benefit Cap: Amount Must Not Exceed Payment Standard (1 Tex. Admin. Code § 372.323)',
+    description:
+      'Texas TANF monthly cash benefit (tanfMonthlyCents) must not exceed the maximum payment ' +
+      'standard for the household size (tanfMaxBenefitCents). The payment standard is derived from ' +
+      'the FY1996-frozen HHSC schedule. ' +
+      'Z3 encodes: tanfMonthlyCents ≤ tanfMaxBenefitCents. ' +
+      'Values stored in cents per ADR-006.',
+    eligibilityDomain: 'benefit_calculation',
+    ruleType: 'benefit_cap',
+    z3Logic: '(assert (<= tanfMonthlyCents tanfMaxBenefitCents))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.323; 42 USC 608(a)(1); 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_fl_tanf_benefit_cap',
+    tenantId: 'us',
+    jurisdictionCode: 'fl',
+    programCode: 'fl_tanf',
+    ruleName:
+      'Florida TCA — Monthly Benefit Cap: Amount Must Not Exceed Payment Standard (Fla. Admin. Code § 65A-4.201)',
+    description:
+      'Florida Temporary Cash Assistance monthly benefit (tanfMonthlyCents) must not exceed the ' +
+      'DCF payment standard for the household size (tanfMaxBenefitCents). The payment standard is ' +
+      'derived from the FY1996-frozen DCF schedule. ' +
+      'Z3 encodes: tanfMonthlyCents ≤ tanfMaxBenefitCents. ' +
+      'Values stored in cents per ADR-006.',
+    eligibilityDomain: 'benefit_calculation',
+    ruleType: 'benefit_cap',
+    z3Logic: '(assert (<= tanfMonthlyCents tanfMaxBenefitCents))',
+    statutoryCitation:
+      'Fla. Admin. Code § 65A-4.201; Fla. Stat. § 414.105; 42 USC 608(a)(1); 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_tanf_benefit_cap',
+    tenantId: 'us',
+    jurisdictionCode: 'oh',
+    programCode: 'oh_tanf',
+    ruleName:
+      'Ohio Works First — Monthly Benefit Cap: Amount Must Not Exceed OWF Payment Standard (OAC § 5101:1-23-20)',
+    description:
+      'Ohio Works First monthly cash benefit (owfMonthlyCents) must not exceed the ODJFS OWF ' +
+      'payment standard for the assistance group size (owfMaxBenefitCents). ' +
+      'Z3 encodes: owfMonthlyCents ≤ owfMaxBenefitCents. ' +
+      'Values stored in cents per ADR-006. ' +
+      '@source-cited, pending-fy2026-verification — ODJFS publishes updated schedules annually.',
+    eligibilityDomain: 'benefit_calculation',
+    ruleType: 'benefit_cap',
+    z3Logic: '(assert (<= owfMonthlyCents owfMaxBenefitCents))',
+    statutoryCitation:
+      'OAC § 5101:1-23-20; ORC § 5107.02(B); 42 USC 608(a)(1); 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_il_tanf_benefit_cap',
+    tenantId: 'us',
+    jurisdictionCode: 'il',
+    programCode: 'il_tanf',
+    ruleName:
+      'Illinois TANF — Monthly Benefit Cap: Amount Must Not Exceed IDHS Payment Standard (89 Ill. Adm. Code § 112.251)',
+    description:
+      'Illinois TANF monthly cash benefit (tanfMonthlyCents) must not exceed the IDHS payment ' +
+      'standard for the assistance unit size (tanfMaxBenefitCents). ' +
+      'tanfMaxBenefitCents is loaded from tanf_income_limits (jurisdictionCode=IL) at runtime; ' +
+      'verified amounts per IDHS MR #25.39 (35% of 2025 FPL, eff. Oct 1, 2025): ' +
+      'HH-1=$456, HH-2=$617, HH-3=$777, HH-4=$938, HH-5=$1,098, HH-6=$1,259, HH-7=$1,419, HH-8=$1,580. ' +
+      'Z3 encodes: tanfMonthlyCents ≤ tanfMaxBenefitCents. ' +
+      'Values stored in cents per ADR-006. @verified 2026-07-24.',
+    eligibilityDomain: 'benefit_calculation',
+    ruleType: 'benefit_cap',
+    z3Logic: '(assert (<= tanfMonthlyCents tanfMaxBenefitCents))',
+    statutoryCitation:
+      '89 Ill. Adm. Code § 112.251; 305 ILCS 5/4-1; 42 USC 608(a)(1); 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_oh_snap_gross_130fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'oh',
+    programCode: 'oh_snap',
+    ruleName: 'Ohio SNAP — Standard 130% FPL Gross Income Test (7 CFR 273.9)',
+    description:
+      'Ohio SNAP uses the standard federal 130% FPL gross income test — Ohio has not elected ' +
+      'BBCE for income-eligibility purposes. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.9(a); 7 U.S.C. § 2014(c); OAC § 5101:4-1-01',
+    effectiveDate: FY2026,
+  },
+];

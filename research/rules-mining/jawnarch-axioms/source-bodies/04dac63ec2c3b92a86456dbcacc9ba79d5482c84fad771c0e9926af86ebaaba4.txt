@@ -1,0 +1,29 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_CO_CCDF_VARIANT_2_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_co_ccdf_185fpl_full',
+    tenantId: 'us',
+    jurisdictionCode: 'co',
+    programCode: 'CCDF',
+    ruleName:
+      'CO CCAP Income Test — 185% FPL (9 CCR 2503-9; CO CDHS CCDF State Plan FY2024-2025)',
+    description:
+      'Colorado Child Care Assistance Program (CCAP/CCDF): household gross monthly income must ' +
+      'not exceed 185% of the Federal Poverty Level for the household size. ' +
+      'Source-verified against 9 CCR 2503-9 and the CO CDHS CCDF State Plan FY2024-2025 ' +
+      '(ACF approval date 2024-09-30). CO CDHS administers; county departments handle local intake. ' +
+      'The Z3 cross-multiply pattern avoids floating-point arithmetic (ADR-006): ' +
+      '100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel. ' +
+      'federalPovertyLevel is injected at runtime by DerivedAssertionProvider. ' +
+      'Promoted from L1 (fr_co_ccdf_185fpl) → FULL by Task #6303.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation:
+      '9 CCR 2503-9; CO CDHS Child Care Assistance Program CCDF State Plan FY2024-2025; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

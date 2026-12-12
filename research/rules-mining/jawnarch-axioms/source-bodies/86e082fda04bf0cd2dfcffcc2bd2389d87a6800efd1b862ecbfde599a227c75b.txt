@@ -1,0 +1,461 @@
+/**
+ * Jurisdiction EITC Tables — Versioned Source of Truth
+ *
+ * This file is the single authoritative source for jurisdiction EITC/state CTC
+ * parameters used by BOTH:
+ *   1. api/db/seeds/seedStateEitcRates.ts  — `state_eitc_rates` table
+ *   2. api/db/seeds/seedStateEitcRates.ts  — `state_tax_credits` table (Atlas data path)
+ *   3. api/db/authority/sources/seedZ3FormalRules.ts   — `formal_rules` table (Z3 axioms)
+ *
+ * Annual update procedure:
+ *   1. Bump JURISDICTION_EITC_TAX_YEAR.
+ *   2. Update rateAsFraction for any state that changed its percentage.
+ *   3. Update CA_CALEITC_AGI_CEILING_* and CA_YCTC_AGI_CEILING_* from FTB
+ *      instructions for the new tax year.
+ *   4. Update FEDERAL_EITC_AGI_CEILING_* from IRS Rev. Proc. for the new year.
+ *   5. Add a reviewed database migration for state_eitc_rates and state_tax_credits.
+ *   6. Add a reviewed database migration for formal_rules metadata.
+ *   7. Run: npm run check:eitc-year to confirm staleness guard passes.
+ *
+ * Sources:
+ *   - NCSL State Earned Income Tax Credit table (2025 edition)
+ *   - IRS Rev. Proc. 2024-61 (TY2025 inflation adjustments)
+ *   - FTB 2025 Publication 1005 (CalEITC/YCTC parameters)
+ *
+ * Data path note:
+ *   seedStateEitcRates.ts writes to BOTH state_eitc_rates (engine lookups)
+ *   AND state_tax_credits (EITC Policy Atlas display). The Atlas page reads
+ *   from state_tax_credits via GET /api/admin/tax-parameters/state-credits.
+ *   Both tables are driven by this single source file — never update one
+ *   table directly.
+ */
+
+// ── Tax year covered by this file ─────────────────────────────────────────────
+export const JURISDICTION_EITC_TAX_YEAR = 2025;
+
+// ── Federal EITC AGI ceilings (IRC § 32(b)(2)(A)) ────────────────────────────
+// Used by states whose EITC mirrors federal income limits (MD, DC, VA, MI,
+// NM, IN). Source: IRS Rev. Proc. 2024-61.
+// Highest single-filer ceiling: $59,899 (3+ qualifying children, TY2025).
+export const FEDERAL_EITC_AGI_CEILING_DOLLARS = 59899;
+export const FEDERAL_EITC_AGI_CEILING_CENTS = 5989900;
+
+// ── California CalEITC AGI ceiling (Cal. Rev. & Tax. Code § 17052(b)) ─────────
+// CalEITC has its own income limits completely independent of federal EITC.
+// Source: FTB Form 3514 (TY2025); Cal. Rev. & Tax. Code § 17052(b).
+// TY2025 ceiling: $32,900 (3+ qualifying children upper limit per FTB Form 3514).
+// Prior value of $30,950 was the YCTC ceiling, not the CalEITC ceiling.
+export const CA_CALEITC_AGI_CEILING_DOLLARS = 32900;
+export const CA_CALEITC_AGI_CEILING_CENTS = 3290000;
+
+// ── California YCTC AGI ceiling (Cal. Rev. & Tax. Code § 17052.1) ─────────────
+// Young Child Tax Credit ceiling mirrors the CalEITC income limit.
+// Source: FTB 2025 instructions; Cal. Rev. & Tax. Code § 17052.1.
+export const CA_YCTC_AGI_CEILING_DOLLARS = 30931;
+export const CA_YCTC_AGI_CEILING_CENTS = 3093100;
+
+// ── Per-jurisdiction EITC rate table ─────────────────────────────────────────
+
+export interface StateEitcTableEntry {
+  jurisdictionCode: string;
+  taxYear: number;
+  rateAsFraction: number;
+  /** Whether the jurisdiction EITC is refundable (true) or non-refundable (false). */
+  isRefundable: boolean;
+  statutoryCitation: string | null;
+  effectiveDate: string;
+  notes: string | null;
+}
+
+/**
+ * JURISDICTION_EITC_TABLE covers all JAWN jurisdictions plus the 30+ US states with
+ * active jurisdiction EITC programs as of TY2025 (NCSL 2025 edition).
+ *
+ * States confirmed to have NO jurisdiction EITC and NOT included here:
+ *   AK, AL, AR, AZ, FL, GA, ID, MS, NC, ND, NH, NV, SD, TN, TX, WY.
+ *   These states either have no income tax or have not enacted an EITC supplement.
+ *
+ * Special cases:
+ *   - MN: Minnesota Working Family Credit uses its own formula (not a federal %
+ *     mirror). rateAsFraction=0; notes explain separate calculation.
+ *   - WA: Washington Working Families Tax Credit uses its own formula (no income
+ *     tax). rateAsFraction=0; notes explain separate calculation.
+ *   - SC: Rate is 125% of federal EITC, nonrefundable. rateAsFraction=1.25 is
+ *     intentional and correct — SC's credit exceeds 100% of federal.
+ *   - PA: Pennsylvania does NOT have a personal income EITC equivalent to the
+ *     federal credit. The prior citation § 7308 was the low-income exclusion,
+ *     not an EITC. The PA "EITC" is a business-side educational improvement
+ *     tax credit (§ 1511 et seq.). Row retained as JAWN jurisdiction placeholder
+ *     with rateAsFraction=0. Ref: STATUTORY_BASIS_VERIFICATION.md.
+ *   - UT / US: No jurisdiction EITC; rows retained as JAWN jurisdiction placeholders.
+ *
+ * Michigan note: PA 4 of 2023 (signed Feb 13, 2023) raised MI EITC from 6% to
+ * 30% of the federal credit, retroactive to TY2022.
+ */
+export const JURISDICTION_EITC_TABLE: StateEitcTableEntry[] = [
+  // ── JAWN core jurisdictions ──────────────────────────────────────────────
+  {
+    jurisdictionCode: 'MD',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.5,
+    isRefundable: true,
+    statutoryCitation: 'Md. Tax-Gen. § 10-704',
+    effectiveDate: '2025-01-01',
+    notes:
+      'Maryland: 50% of federal EITC, fully refundable. Rate effective TY2023+.',
+  },
+  {
+    // CalEITC uses its own income-based rate schedule (FTB Form 3514 / Cal. Rev. & Tax. Code § 17052),
+    // NOT a percentage of the federal EITC. rateAsFraction=0 indicates no federal-mirror rate applies.
+    // The actual credit is computed by computeCalEitc() (api/config/calEitcTable.ts) using the FTB
+    // Form 3514 TY2025 piecewise-linear schedule. state_tax_credits.formula_type='own_formula'
+    // routes the VITA engine to that calculator.
+    // TY2025: max credit $3,756 (3+ children), income limit $32,900.
+    // YCTC (Cal. Rev. & Tax. Code § 17052.1): max credit $1,154, ceiling $30,931.
+    // Source: Cal. Rev. & Tax. Code § 17052; FTB Form 3514 (TY2025). @verified 2026-07-24.
+    // Prior rateAsFraction=0.4 was a rough approximation; corrected per own-formula pattern
+    // (same as MN Working Family Credit and WA Working Families Tax Credit).
+    jurisdictionCode: 'CA',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0,
+    isRefundable: true,
+    statutoryCitation: 'Cal. Rev. & Tax. Code § 17052',
+    effectiveDate: '2025-01-01',
+    notes:
+      `CalEITC — California Earned Income Tax Credit uses its own income-based rate schedule ` +
+      `(FTB Form 3514 / Cal. Rev. & Tax. Code § 17052), NOT a percentage of the federal EITC. ` +
+      `rateAsFraction=0 indicates no federal-mirror rate applies. ` +
+      `TY${JURISDICTION_EITC_TAX_YEAR}: max credit $3,756 (3+ children), income limit ` +
+      `$${CA_CALEITC_AGI_CEILING_DOLLARS}. YCTC ceiling $${CA_YCTC_AGI_CEILING_DOLLARS}. ` +
+      `Credit computed by computeCalEitc() (api/config/calEitcTable.ts). Fully refundable ` +
+      `(Cal. Rev. & Tax. Code § 17052(h)). @verified 2026-07-24.`,
+  },
+  {
+    jurisdictionCode: 'DC',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.7,
+    isRefundable: true,
+    statutoryCitation: 'D.C. Code § 47-1806.04',
+    effectiveDate: '2025-01-01',
+    notes: 'DC: 70% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'VA',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.15,
+    isRefundable: true,
+    statutoryCitation: 'Va. Code § 58.1-339.8',
+    effectiveDate: '2022-01-01',
+    notes:
+      'Virginia: 15% of federal EITC, refundable effective TY2022 (Va. Code § 58.1-339.8 as amended).',
+  },
+  {
+    // CITATION CORRECTION: The prior citation § 7308 is the low-income exclusion,
+    // NOT a personal EITC. Pennsylvania does not have a personal income EITC
+    // equivalent to the federal credit. The PA "EITC" (§ 1511 et seq.) is a
+    // business-side educational improvement tax credit, not a household benefit.
+    // Row retained as JAWN jurisdiction placeholder. Do not set rateAsFraction > 0
+    // without legislative basis. Source: STATUTORY_BASIS_VERIFICATION.md.
+    jurisdictionCode: 'PA',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0,
+    isRefundable: false,
+    statutoryCitation: null,
+    effectiveDate: '2025-01-01',
+    notes:
+      'Pennsylvania does not have a personal income EITC equivalent to the federal credit. ' +
+      'The PA Educational Improvement Tax Credit (72 P.S. § 1511 et seq.) is a business-side ' +
+      'credit, not a household benefit. The prior citation § 7308 was the low-income exclusion. ' +
+      'This row is a JAWN jurisdiction placeholder only. ' +
+      'Source: STATUTORY_BASIS_VERIFICATION.md.',
+  },
+  {
+    jurisdictionCode: 'MI',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.3,
+    isRefundable: true,
+    statutoryCitation: 'MCL § 206.254',
+    effectiveDate: '2023-01-01',
+    notes:
+      'Michigan raised from 6% to 30% of federal EITC effective TY2022 ' +
+      '(Public Act 4 of 2023, signed Feb 13, 2023); fully refundable.',
+  },
+  {
+    jurisdictionCode: 'NJ',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.4,
+    isRefundable: true,
+    statutoryCitation: 'N.J.S.A. 54A:4-7',
+    effectiveDate: '2025-01-01',
+    notes: 'New Jersey: 40% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'NY',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.3,
+    isRefundable: true,
+    statutoryCitation: 'N.Y. Tax Law § 606(d)',
+    effectiveDate: '2025-01-01',
+    notes:
+      'New York: 30% of federal EITC; NYC residents may claim additional NYC ' +
+      'credit (N.Y.C. Admin. Code § 11-1706).',
+  },
+  {
+    jurisdictionCode: 'NM',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.25,
+    isRefundable: true,
+    statutoryCitation: 'NMSA § 7-2-18.15',
+    effectiveDate: '2025-01-01',
+    notes: 'New Mexico: 25% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'IN',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.09,
+    isRefundable: false,
+    statutoryCitation: 'IC 6-3.1-21',
+    effectiveDate: '2025-01-01',
+    notes: 'Indiana: 9% of federal EITC, nonrefundable.',
+  },
+  {
+    jurisdictionCode: 'UT',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0,
+    isRefundable: false,
+    statutoryCitation: null,
+    effectiveDate: '2025-01-01',
+    notes: `Utah has no jurisdiction EITC as of TY${JURISDICTION_EITC_TAX_YEAR}.`,
+  },
+  {
+    jurisdictionCode: 'US',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0,
+    isRefundable: false,
+    statutoryCitation: null,
+    effectiveDate: '2025-01-01',
+    notes: 'Federal-only pseudo-jurisdiction — no jurisdiction EITC.',
+  },
+
+  // ── Additional states with EITC programs (NCSL 2025 edition) ─────────────
+  {
+    // Delaware HB 128 (signed June 30, 2023) created a jurisdiction EITC equal to 20%
+    // of the federal credit, fully refundable, effective TY2023.
+    // Del. Code tit. 30, § 1154.
+    jurisdictionCode: 'DE',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.2,
+    isRefundable: true,
+    statutoryCitation: 'Del. Code tit. 30, § 1154',
+    effectiveDate: '2023-01-01',
+    notes:
+      'Delaware: 20% of federal EITC, fully refundable. Enacted HB 128 (signed Jun 30, 2023), effective TY2023.',
+  },
+  {
+    jurisdictionCode: 'CO',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.38,
+    isRefundable: true,
+    statutoryCitation: 'C.R.S. § 39-22-119',
+    effectiveDate: '2025-01-01',
+    notes: 'Colorado: 38% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'CT',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.415,
+    isRefundable: true,
+    statutoryCitation: 'Conn. Gen. Stat. § 12-704e',
+    effectiveDate: '2025-01-01',
+    notes: 'Connecticut: 41.5% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'HI',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.2,
+    isRefundable: false,
+    statutoryCitation: 'HRS § 235-55.85',
+    effectiveDate: '2025-01-01',
+    notes: 'Hawaii: 20% of federal EITC, nonrefundable.',
+  },
+  {
+    jurisdictionCode: 'IA',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.15,
+    isRefundable: true,
+    statutoryCitation: 'Iowa Code § 422.12B',
+    effectiveDate: '2025-01-01',
+    notes: 'Iowa: 15% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'IL',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.2,
+    isRefundable: true,
+    statutoryCitation: '35 ILCS 5/212',
+    effectiveDate: '2025-01-01',
+    notes: 'Illinois: 20% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'KS',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.17,
+    isRefundable: false,
+    statutoryCitation: 'K.S.A. § 79-32,205',
+    effectiveDate: '2025-01-01',
+    notes: 'Kansas: 17% of federal EITC, nonrefundable.',
+  },
+  {
+    jurisdictionCode: 'LA',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.05,
+    isRefundable: true,
+    statutoryCitation: 'La. R.S. 47:297.8',
+    effectiveDate: '2025-01-01',
+    notes: 'Louisiana: 5% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'MA',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.3,
+    isRefundable: true,
+    statutoryCitation: 'M.G.L. c. 62, § 6(h)',
+    effectiveDate: '2025-01-01',
+    notes: 'Massachusetts: 30% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'ME',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.25,
+    isRefundable: true,
+    statutoryCitation: '36 M.R.S. § 5219-S',
+    effectiveDate: '2025-01-01',
+    notes: 'Maine: 25% of federal EITC, fully refundable.',
+  },
+  {
+    // Minnesota Working Family Credit uses its own formula — not a simple
+    // percentage of the federal EITC. rateAsFraction=0 indicates no federal-mirror
+    // percentage; the actual credit is calculated separately under Minn. Stat. § 290.0661.
+    jurisdictionCode: 'MN',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0,
+    isRefundable: true,
+    statutoryCitation: 'Minn. Stat. § 290.0661',
+    effectiveDate: '2025-01-01',
+    notes:
+      'Minnesota Working Family Credit — uses its own income-based formula, NOT a percentage ' +
+      'of the federal EITC. rateAsFraction=0 indicates no federal-mirror rate applies. ' +
+      'Credit is fully refundable. See Minn. Stat. § 290.0661 for the actual formula.',
+  },
+  {
+    jurisdictionCode: 'MO',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.1,
+    isRefundable: false,
+    statutoryCitation: 'Mo. Rev. Stat. § 143.177',
+    effectiveDate: '2025-01-01',
+    notes: 'Missouri: 10% of federal EITC, nonrefundable.',
+  },
+  {
+    jurisdictionCode: 'MT',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.03,
+    isRefundable: true,
+    statutoryCitation: 'MCA § 15-30-2320',
+    effectiveDate: '2025-01-01',
+    notes:
+      'Montana: 3% of federal EITC, fully refundable (lowest rate in nation).',
+  },
+  {
+    jurisdictionCode: 'NE',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.1,
+    isRefundable: true,
+    statutoryCitation: 'Neb. Rev. Stat. § 77-2715.07',
+    effectiveDate: '2025-01-01',
+    notes: 'Nebraska: 10% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'OH',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.3,
+    isRefundable: true,
+    statutoryCitation: 'R.C. § 5747.71',
+    effectiveDate: '2025-01-01',
+    notes: 'Ohio: 30% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'OK',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.05,
+    isRefundable: true,
+    statutoryCitation: '68 O.S. § 2357.43',
+    effectiveDate: '2025-01-01',
+    notes: 'Oklahoma: 5% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'OR',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.09,
+    isRefundable: true,
+    statutoryCitation: 'ORS § 315.262',
+    effectiveDate: '2025-01-01',
+    notes: 'Oregon: 9% of federal EITC, fully refundable.',
+  },
+  {
+    jurisdictionCode: 'RI',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.16,
+    isRefundable: true,
+    statutoryCitation: 'R.I. Gen. Laws § 44-30-2.6',
+    effectiveDate: '2025-01-01',
+    notes: 'Rhode Island: 16% of federal EITC, fully refundable.',
+  },
+  {
+    // SC rate is 125% of federal EITC. rateAsFraction=1.25 is intentional and correct —
+    // South Carolina's credit exceeds 100% of the federal amount. Nonrefundable.
+    jurisdictionCode: 'SC',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 1.25,
+    isRefundable: false,
+    statutoryCitation: 'S.C. Code § 12-6-3330',
+    effectiveDate: '2025-01-01',
+    notes:
+      'South Carolina: 125% of federal EITC, nonrefundable. ' +
+      'rateAsFraction=1.25 is intentional — SC credit exceeds 100% of federal amount.',
+  },
+  {
+    jurisdictionCode: 'VT',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.36,
+    isRefundable: true,
+    statutoryCitation: '32 V.S.A. § 5828b',
+    effectiveDate: '2025-01-01',
+    notes: 'Vermont: 36% of federal EITC, fully refundable.',
+  },
+  {
+    // Washington has no state income tax. The Working Families Tax Credit (WFTC)
+    // uses its own formula — not a percentage of federal EITC. rateAsFraction=0
+    // indicates no federal-mirror percentage; the actual credit is calculated
+    // separately under RCW § 82.08.0206.
+    jurisdictionCode: 'WA',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0,
+    isRefundable: true,
+    statutoryCitation: 'RCW § 82.08.0206',
+    effectiveDate: '2025-01-01',
+    notes:
+      'Washington Working Families Tax Credit — uses its own formula, NOT a percentage of the ' +
+      'federal EITC (WA has no state income tax). rateAsFraction=0 indicates no federal-mirror ' +
+      'rate applies. Credit is fully refundable. See RCW § 82.08.0206 for the actual formula.',
+  },
+  {
+    jurisdictionCode: 'WI',
+    taxYear: JURISDICTION_EITC_TAX_YEAR,
+    rateAsFraction: 0.04,
+    isRefundable: true,
+    statutoryCitation: 'Wis. Stat. § 71.07(9e)',
+    effectiveDate: '2025-01-01',
+    notes: 'Wisconsin: 4% of federal EITC, fully refundable.',
+  },
+];

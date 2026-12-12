@@ -1,0 +1,238 @@
+/**
+ * z3ProofExport.handler — Proof-export pipeline and axiom review endpoints.
+ *
+ * Exposes three functional areas under the `/api/admin/z3-proof-export`
+ * and `/api/admin/axiom-review` mount paths:
+ *
+ *   GET  /api/admin/z3-proof-export/:runId
+ *     Download a standalone SMT-LIB 2.6 proof file for a completed solver run.
+ *     The file bundles the TBox axioms (from the approved RAC projection) and ABox assertions
+ *     (from case_assertions) into a single `<runId>.smt2` attachment.
+ *
+ *   GET  /api/admin/axiom-review/pending
+ *     Historical compatibility endpoint. Rule authoring is retired.
+ *
+ *   PATCH /api/admin/axiom-review/:id/approve
+ *     Historical compatibility endpoint. Rule authoring is retired.
+ *
+ *   PATCH /api/admin/axiom-review/:id/reject
+ *     Historical compatibility endpoint. Rule authoring is retired.
+ *
+ * Auth guard: platform_admin (all four endpoints).
+ *
+ * @module
+ */
+
+import type { Request, Response } from 'express';
+import { eq, inArray, sql } from 'drizzle-orm';
+import { getDb } from '../infrastructure/database';
+import {
+  caseAssertions,
+  solverRuns,
+} from '../../engine/policy/schema/policy.schema';
+import { generateSmtLib } from '../../engine/z3/generateSmtLib';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const log = createLogger('z3ProofExport');
+
+// ---------------------------------------------------------------------------
+// Gap 1 — Proof-export endpoint
+// ---------------------------------------------------------------------------
+
+/**
+ * Assemble a standalone SMT-LIB 2.6 proof document from a solver run.
+ *
+ * The document contains:
+ *   - A header with the run metadata.
+ *   - TBox section: one SMT-LIB program per approved, effective RAC rule referenced
+ *     by projection id. The rule's content.z3Logic is generated on-the-fly.
+ *   - ABox section: one SMT-LIB assert per case_assertion in aboxAssertionIds
+ *     (using the precomputed z3_assertion string).
+ *   - A final `(check-sat)` invocation.
+ */
+export async function handleProofExport(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const runId = req.params['runId'] as string;
+  const db = getDb();
+
+  try {
+    const [run] = await db
+      .select({
+        id: solverRuns.id,
+        caseId: solverRuns.caseId,
+        jurisdictionCode: solverRuns.jurisdictionCode,
+        programCode: solverRuns.programCode,
+        tboxRuleIds: solverRuns.tboxRuleIds,
+        aboxAssertionIds: solverRuns.aboxAssertionIds,
+        solverResult: solverRuns.solverResult,
+        isSatisfied: solverRuns.isSatisfied,
+        solverTimeMs: solverRuns.solverTimeMs,
+        createdAt: solverRuns.createdAt,
+      })
+      .from(solverRuns)
+      .where(eq(solverRuns.id, runId))
+      .limit(1);
+
+    if (!run) {
+      res.status(404).json({ error: 'SOLVER_RUN_NOT_FOUND', runId });
+      return;
+    }
+
+    const tboxIds: string[] = Array.isArray(run.tboxRuleIds)
+      ? (run.tboxRuleIds as string[])
+      : [];
+    const aboxIds: string[] = Array.isArray(run.aboxAssertionIds)
+      ? (run.aboxAssertionIds as string[])
+      : [];
+
+    const lines: string[] = [];
+
+    lines.push(
+      '; =====================================================================',
+    );
+    lines.push(`; JAWN Z3 Proof Export`);
+    lines.push(`; run_id        : ${run.id}`);
+    lines.push(`; case_id       : ${run.caseId}`);
+    lines.push(`; program       : ${run.programCode}`);
+    lines.push(`; state         : ${run.jurisdictionCode}`);
+    lines.push(`; solver_result : ${run.solverResult}`);
+    lines.push(`; is_satisfied  : ${run.isSatisfied}`);
+    lines.push(`; solver_ms     : ${run.solverTimeMs ?? 'n/a'}`);
+    lines.push(`; generated_at  : ${new Date().toISOString()}`);
+    lines.push(
+      '; =====================================================================',
+    );
+    lines.push('');
+
+    if (tboxIds.length > 0) {
+      const effectiveAt = run.createdAt ?? new Date();
+      const tboxResult = await db.execute(sql`
+        SELECT id::text AS projection_id, rule_id, content, citation
+        FROM jawn_iee.rac_rules
+        WHERE id::text = ANY(${tboxIds}::text[])
+          AND representation = 'z3'
+          AND status = 'approved'
+          AND effective_date <= ${effectiveAt}
+          AND (expiration_date IS NULL OR expiration_date > ${effectiveAt})
+        ORDER BY rule_id, version, id
+      `);
+      const tboxRules = tboxResult.rows.map((row) => {
+        const record = row as Record<string, unknown>;
+        const content = record.content;
+        const z3Logic =
+          typeof content === 'object' &&
+          content !== null &&
+          !Array.isArray(content) &&
+          typeof (content as Record<string, unknown>).z3Logic === 'string'
+            ? (content as Record<string, string>).z3Logic
+            : null;
+        return {
+          id: String(record.projection_id),
+          ruleName: String(record.rule_id),
+          z3Logic,
+          citation: String(record.citation ?? 'No citation'),
+        };
+      });
+
+      lines.push('; --- TBox (formal axioms) ---');
+      lines.push('');
+
+      for (const rule of tboxRules) {
+        if (rule.z3Logic) {
+          const smt = generateSmtLib(
+            rule.z3Logic,
+            rule.ruleName,
+            rule.citation,
+            [],
+          );
+          lines.push(`; Rule: ${rule.ruleName} (${rule.citation})`);
+          lines.push(smt);
+        } else {
+          lines.push(`; Rule: ${rule.ruleName} — no z3Logic available`);
+        }
+        lines.push('');
+      }
+    }
+
+    if (aboxIds.length > 0) {
+      const aboxRows = await db
+        .select({
+          id: caseAssertions.id,
+          predicateName: caseAssertions.predicateName,
+          predicateValue: caseAssertions.predicateValue,
+          z3Assertion: caseAssertions.z3Assertion,
+        })
+        .from(caseAssertions)
+        .where(inArray(caseAssertions.id, aboxIds as unknown as number[]));
+
+      lines.push('; --- ABox (case assertions) ---');
+      lines.push('(set-logic QF_LIA)');
+      lines.push('');
+
+      for (const assertion of aboxRows) {
+        const comment = `; ${assertion.predicateName} = ${assertion.predicateValue}`;
+        lines.push(comment);
+        if (assertion.z3Assertion) {
+          lines.push(assertion.z3Assertion);
+        }
+      }
+      lines.push('');
+      lines.push('(check-sat)');
+    } else {
+      lines.push('; ABox: no case assertions recorded for this run');
+      lines.push('(check-sat)');
+    }
+
+    const body = lines.join('\n');
+    const filename = `proof-${runId}.smt2`;
+
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(body);
+  } catch (err) {
+    const msg = safeError(err, 'Proof export failed');
+    log.error('[z3ProofExport] GET /:runId failed', { runId, error: msg });
+    res.status(500).json({ error: 'PROOF_EXPORT_FAILED', detail: msg });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Historical compatibility endpoints
+// ---------------------------------------------------------------------------
+
+export const RETIRED_LEGACY_RULE_AUTHORITY = 'RETIRED_LEGACY_RULE_AUTHORITY';
+
+function retiredLegacyRuleAuthority(res: Response): void {
+  res.status(410).json({
+    error: RETIRED_LEGACY_RULE_AUTHORITY,
+    detail:
+      'Legacy axiom authoring is retired; use the approved RAC rule authority.',
+  });
+}
+
+/** Read-only historical compatibility endpoint; legacy authoring is retired. */
+export async function handleListPending(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  retiredLegacyRuleAuthority(res);
+}
+
+/** PATCH /api/admin/axiom-review/:id/approve — retired compatibility endpoint. */
+export async function handleApproveAxiom(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  retiredLegacyRuleAuthority(res);
+}
+
+/** PATCH /api/admin/axiom-review/:id/reject — retired compatibility endpoint. */
+export async function handleRejectAxiom(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  retiredLegacyRuleAuthority(res);
+}

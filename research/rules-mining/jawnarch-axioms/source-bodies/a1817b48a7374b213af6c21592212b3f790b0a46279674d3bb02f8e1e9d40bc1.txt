@@ -1,0 +1,1503 @@
+medicaid.income_limit_pct:
+  description: MEDICAID income_limit_pct
+  values:
+    - end_date: null
+      jurisdiction_code: AK
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Alaska (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AZ
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Arizona (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AR
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Arkansas (ACA expansion
+        — private option)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — California (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CO
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Colorado (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CT
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Connecticut (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DE
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Delaware (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: HI
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Hawaii (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ID
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Idaho (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IL
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Illinois (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Indiana (ACA expansion —
+        HIP 2.0)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IA
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Iowa (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: KY
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Kentucky (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: LA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Louisiana (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ME
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Maine (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MD
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Maryland (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Massachusetts (133%
+        statutory; + 5% income disregard = 138% effective)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 133
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Michigan (ACA expansion
+        — Healthy Michigan Plan)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Minnesota (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MO
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Missouri (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MT
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Montana (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NE
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Nebraska (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NV
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Nevada (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NH
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Hampshire (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NJ
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Jersey (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NM
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Mexico (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NY
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — New York (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — North Carolina (ACA
+        expansion eff. Dec 2023)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ND
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — North Dakota (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OH
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Ohio (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OK
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Oklahoma (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OR
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Oregon (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: PA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Pennsylvania (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: RI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Rhode Island (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SD
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — South Dakota (ACA
+        expansion eff. Jul 2023)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: UT
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Utah (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VT
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Vermont (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VA
+      jurisdiction_layer: state
+      source_publication: CMS Medicaid & CHIP Eligibility Levels FY2026 — Virginia (ACA expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Washington (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WV
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — West Virginia (ACA
+        expansion)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — District of Columbia
+        (215% FPL — above federal ACA floor)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR 435.119; D.C. Code § 4-1345
+      value_cents: null
+      value_percent: 215
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Tennessee (TennCare §
+        1115 waiver, caretaker relatives at 106% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1315; 42 CFR 435.119
+      value_cents: null
+      value_percent: 106
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Wisconsin (BadgerCare
+        Plus § 1115 waiver SPA #11-006, 100% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1315; 42 CFR 435.119
+      value_cents: null
+      value_percent: 100
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AL
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Alabama (non-expansion —
+        parents at 18% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(I); 42 CFR 435.110
+      value_cents: null
+      value_percent: 18
+      value_text: null
+    - end_date: null
+      jurisdiction_code: FL
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Florida (non-expansion —
+        parents at 26% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(I); 42 CFR 435.110
+      value_cents: null
+      value_percent: 26
+      value_text: null
+    - end_date: null
+      jurisdiction_code: GA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Georgia (Pathways to
+        Coverage § 1115 waiver — working adults at 100% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1315; 42 CFR 435.119
+      value_cents: null
+      value_percent: 100
+      value_text: null
+    - end_date: null
+      jurisdiction_code: KS
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Kansas (non-expansion —
+        parents at 33% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(I); 42 CFR 435.110
+      value_cents: null
+      value_percent: 33
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MS
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Mississippi
+        (non-expansion — parents at 27% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(I); 42 CFR 435.110
+      value_cents: null
+      value_percent: 27
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — South Carolina
+        (non-expansion — parents at 67% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(I); 42 CFR 435.110
+      value_cents: null
+      value_percent: 67
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TX
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Texas (non-expansion —
+        parents at 15% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(I); 42 CFR 435.110
+      value_cents: null
+      value_percent: 15
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WY
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Wyoming (non-expansion —
+        parents at 54% FPL)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(I); 42 CFR 435.110
+      value_cents: null
+      value_percent: 54
+      value_text: null
+
+medicaid.pregnant_income_limit_fpl_pct:
+  description: MEDICAID medicaid.pregnant_income_limit_fpl_pct
+  values:
+    - end_date: null
+      jurisdiction_code: UT
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Utah
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 141
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Indiana
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 204
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Michigan
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 195
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MD
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Maryland
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 264
+      value_text: null
+    - end_date: null
+      jurisdiction_code: PA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Pennsylvania
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 220
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Virginia
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 148
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — California
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 213
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — District of Columbia
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 319
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NM
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Mexico
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 250
+      value_text: null
+    - end_date: null
+      jurisdiction_code: GA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Georgia
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 211
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Washington
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 193
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CO
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Colorado
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 195
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NJ
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Jersey
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DE
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Delaware
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 212
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Massachusetts
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — North Carolina
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 196
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Tennessee
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 195
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AZ
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Arizona
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 156
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Minnesota
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 278
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Wisconsin
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 300
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MT
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Montana
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OR
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Oregon
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 190
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WY
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Wyoming
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 133
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ND
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — North Dakota
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 133
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SD
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — South Dakota
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 133
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VT
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Vermont
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WV
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — West Virginia
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: KY
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Kentucky
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MO
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Missouri
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 196
+      value_text: null
+    - end_date: null
+      jurisdiction_code: LA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Louisiana
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — South Carolina
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 194
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AL
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Alabama
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 146
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NH
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Hampshire
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 196
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ME
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Maine
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AK
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Alaska
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 175
+      value_text: null
+    - end_date: null
+      jurisdiction_code: HI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Hawaii
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 191
+      value_text: null
+    - end_date: null
+      jurisdiction_code: RI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Rhode Island
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 253
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TX
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Texas
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 198
+      value_text: null
+    - end_date: null
+      jurisdiction_code: FL
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Florida
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 196
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OH
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Ohio
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 205
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IL
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Illinois
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 208
+      value_text: null
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Federal Baseline
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(IV); 42 CFR 435.116
+      value_cents: null
+      value_percent: 138
+      value_text: null
+
+medicaid.children_income_limit_fpl_pct:
+  description: MEDICAID medicaid.children_income_limit_fpl_pct
+  values:
+    - end_date: null
+      jurisdiction_code: UT
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Utah
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Indiana
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 255
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Michigan
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 217
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MD
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Maryland
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 322
+      value_text: null
+    - end_date: null
+      jurisdiction_code: PA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Pennsylvania
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 324
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Virginia
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 148
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — California
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 266
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — District of Columbia
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 324
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NM
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Mexico
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 300
+      value_text: null
+    - end_date: null
+      jurisdiction_code: GA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Georgia
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 211
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Washington
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 312
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CO
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Colorado
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 260
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NJ
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Jersey
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 350
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DE
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Delaware
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 212
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Massachusetts
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 300
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — North Carolina
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 211
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Tennessee
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 250
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AZ
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Arizona
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MN
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Minnesota
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 280
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Wisconsin
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 300
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MT
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Montana
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 261
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OR
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Oregon
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 305
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WY
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Wyoming
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ND
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — North Dakota
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 175
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SD
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — South Dakota
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VT
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Vermont
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 312
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WV
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — West Virginia
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 300
+      value_text: null
+    - end_date: null
+      jurisdiction_code: KY
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Kentucky
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 218
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MO
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Missouri
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 300
+      value_text: null
+    - end_date: null
+      jurisdiction_code: LA
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Louisiana
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 209
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SC
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — South Carolina
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 208
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AL
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Alabama
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 312
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NH
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — New Hampshire
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 318
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ME
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Maine
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AK
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Alaska
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 175
+      value_text: null
+    - end_date: null
+      jurisdiction_code: HI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Hawaii
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 317
+      value_text: null
+    - end_date: null
+      jurisdiction_code: RI
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Rhode Island
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 261
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TX
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Texas
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 206
+      value_text: null
+    - end_date: null
+      jurisdiction_code: FL
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Florida
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 210
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OH
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Ohio
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 211
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IL
+      jurisdiction_layer: state
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Illinois
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 209
+      value_text: null
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        CMS Medicaid & CHIP Eligibility Levels FY2026 — Federal Baseline
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1396a(a)(10)(A)(i)(VI)-(VII); 42 CFR 435.118
+      value_cents: null
+      value_percent: 200
+      value_text: null

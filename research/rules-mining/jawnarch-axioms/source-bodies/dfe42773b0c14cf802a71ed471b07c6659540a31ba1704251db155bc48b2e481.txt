@@ -1,0 +1,693 @@
+// @control(NIST-800-53/CM-3): Configuration change control — statutory source changes require jurisdiction context
+// @control(NIST-800-53/SA-8): Security engineering principles — policy authoring restricted by execution context
+// @control(7CFR/275.1): Statutory sources for SNAP policy maintained and versioned per FNS requirements
+import { db, tenantContextStore } from '../../api/db';
+import {
+  sql,
+  eq,
+  and,
+  or,
+  ilike,
+  desc,
+  asc,
+  count,
+  inArray,
+  type SQL,
+} from 'drizzle-orm';
+import { jurisdictionCodeEq } from '../z3/jurisdictionCodeEq';
+import { requireExecutionContext } from './../../api/middleware/executionContext.ts';
+import { randomUUID } from 'crypto';
+import type { ProgramCode } from '../../shared/schema/programs';
+import {
+  policySources,
+  statutorySources,
+  formalRules,
+  ruleFragments,
+} from './schema/policy.schema';
+import {
+  rulesAsCodeDrafts,
+  rulesAsCodeReviews,
+} from './zenRuleEngine/rulesAsCodeDrafts.schema';
+import { rejectDirectReferenceWrite } from '../../api/db/authority/referenceReconciliation';
+
+class MissingJurisdictionError extends Error {
+  constructor(operation: string) {
+    super(
+      `${operation}: jurisdiction is required but could not be resolved from explicit argument or ` +
+        'execution context (jurisdictionCode/jurisdictionId). Pass jurisdiction explicitly or establish an ' +
+        'execution context before calling.',
+    );
+    this.name = 'MissingJurisdictionError';
+  }
+}
+
+const sanitize = (s: string) =>
+  s.replace(/[^a-zA-Z0-9_\s.-]/g, '').substring(0, 50);
+
+/**
+ * Keep the direct-writer prohibition in the service layer as well as at the
+ * HTTP boundary. This prevents an internal caller from reintroducing an
+ * unscoped policy writer without going through the governed reconciler.
+ */
+function requireTenantScopedWrite(operation: string): never {
+  const context = tenantContextStore.getStore();
+  if (!context?.tenantId || !context.jurisdictionId) {
+    throw new Error(
+      `${operation}: tenant and jurisdiction context are required for policy writes; request rejected`,
+    );
+  }
+  return rejectDirectReferenceWrite(operation);
+}
+
+export const policyAuthoringService = {
+  async listPolicySources(params: {
+    jurisdiction?: string;
+    sourceType?: string;
+    status?: string;
+  }) {
+    const allowedSourceTypes = [
+      'federal',
+      'state',
+      'regulatory',
+      'policy',
+      'cfr',
+      'usc',
+      'comar',
+    ];
+    const conditions: SQL[] = [];
+
+    if (params.jurisdiction) {
+      const j = sanitize(params.jurisdiction).toUpperCase();
+      if (j.length > 0 && j.length <= 5)
+        conditions.push(eq(policySources.jurisdiction, j));
+    }
+    if (params.sourceType) {
+      const st = sanitize(params.sourceType).toLowerCase();
+      if (allowedSourceTypes.includes(st))
+        conditions.push(eq(policySources.sourceType, st));
+    }
+    if (params.status === 'active') {
+      conditions.push(eq(policySources.isActive, true));
+    }
+
+    return db
+      .select({
+        id: policySources.id,
+        name: policySources.name,
+        sourceType: policySources.sourceType,
+        jurisdiction: policySources.jurisdiction,
+        description: policySources.description,
+        syncStatus: policySources.syncStatus,
+        isActive: policySources.isActive,
+        documentCount: policySources.documentCount,
+        priority: policySources.priority,
+        racStatus: policySources.racStatus,
+        racCodeLocation: policySources.racCodeLocation,
+        createdAt: policySources.createdAt,
+        updatedAt: policySources.updatedAt,
+      })
+      .from(policySources)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(policySources.priority), asc(policySources.name));
+  },
+
+  async listStatutorySources(params: {
+    jurisdictionCode?: string;
+    program?: string;
+    sourceType?: string;
+    search?: string;
+    limit?: number;
+  }) {
+    const allowedSourceTypes = [
+      'federal',
+      'state',
+      'regulatory',
+      'policy',
+      'cfr',
+      'usc',
+      'comar',
+    ];
+    const conditions: SQL[] = [];
+
+    if (params.jurisdictionCode) {
+      const sc = sanitize(params.jurisdictionCode).toUpperCase();
+      if (sc.length > 0 && sc.length <= 5)
+        conditions.push(eq(statutorySources.jurisdictionCode, sc));
+    }
+    if (params.program) {
+      const p = sanitize(params.program).toUpperCase();
+      if (p.length > 0 && p.length <= 20)
+        conditions.push(eq(statutorySources.programCode, p as ProgramCode));
+    }
+    if (params.sourceType) {
+      const st = sanitize(params.sourceType).toLowerCase();
+      if (allowedSourceTypes.includes(st))
+        conditions.push(eq(statutorySources.sourceType, st));
+    }
+    if (params.search) {
+      const s = sanitize(params.search);
+      if (s.length > 0) {
+        const pattern = `%${s}%`;
+        conditions.push(
+          or(
+            ilike(statutorySources.title, pattern),
+            ilike(statutorySources.citation, pattern),
+            ilike(statutorySources.fullText, pattern),
+          ) as SQL,
+        );
+      }
+    }
+
+    const limit = Math.min(Math.max(params.limit ?? 50, 1), 100);
+
+    return db
+      .select({
+        id: statutorySources.id,
+        jurisdictionCode: statutorySources.jurisdictionCode,
+        programCode: statutorySources.programCode,
+        sourceType: statutorySources.sourceType,
+        citation: statutorySources.citation,
+        title: statutorySources.title,
+        excerpt: sql<string>`SUBSTRING(${statutorySources.fullText}, 1, 500)`,
+        effectiveDate: statutorySources.effectiveDate,
+        expirationDate: statutorySources.expirationDate,
+        version: statutorySources.version,
+        isActive: statutorySources.isActive,
+        sourceUrl: statutorySources.sourceUrl,
+        createdAt: statutorySources.createdAt,
+        updatedAt: statutorySources.updatedAt,
+      })
+      .from(statutorySources)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(
+        desc(statutorySources.effectiveDate),
+        asc(statutorySources.citation),
+      )
+      .limit(limit);
+  },
+
+  async getStatutorySourceById(id: string) {
+    return db
+      .select()
+      .from(statutorySources)
+      .where(eq(statutorySources.id, id));
+  },
+
+  async checkDuplicateDocument(hash: string) {
+    return db
+      .select({ id: statutorySources.id, version: statutorySources.version })
+      .from(statutorySources)
+      .where(eq(statutorySources.documentHash, hash));
+  },
+
+  async createStatutorySource(data: {
+    jurisdiction?: string;
+    program: string;
+    documentType: string;
+    citation: string;
+    title: string;
+    extractedText: string;
+    effectiveDate?: Date | null;
+    parentCitation?: string | null;
+    documentHash: string;
+    metadata: Record<string, unknown>;
+  }) {
+    requireTenantScopedWrite('createStatutorySource');
+    let jurisdiction = data.jurisdiction;
+    if (!jurisdiction) {
+      const ctx = requireExecutionContext();
+      if (!ctx.jurisdictionCode && !ctx.jurisdictionId) {
+        throw new MissingJurisdictionError('createStatutorySource');
+      }
+      jurisdiction = ctx.jurisdictionCode || ctx.jurisdictionId || undefined;
+    }
+
+    return db
+      .insert(statutorySources)
+      .values({
+        id: randomUUID(),
+        jurisdictionCode: jurisdiction,
+        programCode: data.program as ProgramCode,
+        sourceType: data.documentType,
+        citation: data.citation,
+        title: data.title,
+        fullText: data.extractedText,
+        effectiveDate: data.effectiveDate ?? null,
+        parentCitation: data.parentCitation ?? null,
+        documentHash: data.documentHash,
+        version: '1.0',
+        isActive: true,
+        metadata: data.metadata,
+      })
+      .returning({
+        id: statutorySources.id,
+        citation: statutorySources.citation,
+        title: statutorySources.title,
+        sourceType: statutorySources.sourceType,
+      });
+  },
+
+  async checkSnapshotLinked(id: string) {
+    // NOTE: policy_snapshots has no statutory_source_id column in the Drizzle schema.
+    // This raw query reflects the original intent; a schema migration is needed to add
+    // the column before this can be converted to ORM. See GAP-RAC-003.
+    const result = await db.execute(sql`
+      SELECT id FROM policy_snapshots WHERE statutory_source_id = ${id} LIMIT 1
+    `);
+    return result.rows;
+  },
+
+  async getStatutorySourceVersion(id: string) {
+    return db
+      .select({
+        version: statutorySources.version,
+        fullText: statutorySources.fullText,
+        documentHash: statutorySources.documentHash,
+      })
+      .from(statutorySources)
+      .where(eq(statutorySources.id, id));
+  },
+
+  async updateStatutorySource(
+    id: string,
+    data: {
+      title?: string;
+      fullText?: string;
+      effectiveDate?: Date | null;
+      expirationDate?: Date | null;
+      isActive?: boolean;
+      crossReferences?: string;
+      newVersion: string;
+      newHash: string;
+      editorMetadata: Record<string, unknown>;
+    },
+  ) {
+    requireTenantScopedWrite('updateStatutorySource');
+    // Kept as raw SQL: uses PostgreSQL COALESCE partial-update pattern and JSONB merge (||)
+    // which are not cleanly expressible in Drizzle without multiple round-trips.
+    const result = await db.execute(sql`
+      UPDATE statutory_sources SET
+        title = COALESCE(${data.title ?? null}, title),
+        full_text = COALESCE(${data.fullText ?? null}, full_text),
+        effective_date = COALESCE(${data.effectiveDate ?? null}, effective_date),
+        expiration_date = ${data.expirationDate ?? null},
+        is_active = COALESCE(${data.isActive ?? null}, is_active),
+        cross_references = COALESCE(${data.crossReferences ?? null}, cross_references),
+        version = ${data.newVersion},
+        document_hash = ${data.newHash},
+        metadata = metadata || ${JSON.stringify(data.editorMetadata)}::jsonb,
+        updated_at = NOW()
+      WHERE id = ${id}
+      RETURNING id, citation, title, version
+    `);
+    return result.rows;
+  },
+
+  async supersedeStatutorySource(
+    id: string,
+    data: {
+      supersededBy?: string;
+      reason?: string;
+      userId?: string;
+    },
+  ) {
+    requireTenantScopedWrite('supersedeStatutorySource');
+    // Kept as raw SQL: JSONB merge (||) with dynamic object
+    await db.execute(sql`
+      UPDATE statutory_sources SET
+        is_active = false,
+        expiration_date = NOW(),
+        metadata = metadata || ${JSON.stringify({
+          supersededBy: data.supersededBy,
+          supersededReason: data.reason,
+          supersededByUser: data.userId,
+          supersededAt: new Date().toISOString(),
+        })}::jsonb,
+        updated_at = NOW()
+      WHERE id = ${id}
+    `);
+  },
+
+  async getStatutorySourceStats() {
+    // Kept as raw SQL: uses COUNT(*) FILTER (WHERE ...) — PostgreSQL-specific aggregate syntax
+    // not supported in Drizzle's type-safe layer.
+    const statsResult = await db.execute(sql`
+      SELECT
+        COUNT(*) as total_documents,
+        COUNT(*) FILTER (WHERE is_active = true) as active_documents,
+        COUNT(*) FILTER (WHERE is_active = false) as superseded_documents,
+        COUNT(DISTINCT state_code) as jurisdictions,
+        COUNT(DISTINCT program_code) as programs,
+        COUNT(DISTINCT source_type) as document_types,
+        MAX(updated_at) as last_update
+      FROM statutory_sources
+    `);
+    const byType = await db.execute(sql`
+      SELECT source_type, COUNT(*) as count
+      FROM statutory_sources WHERE is_active = true
+      GROUP BY source_type ORDER BY count DESC
+    `);
+    const byProgram = await db.execute(sql`
+      SELECT program_code, COUNT(*) as count
+      FROM statutory_sources WHERE is_active = true
+      GROUP BY program_code ORDER BY count DESC
+    `);
+    const byJurisdiction = await db.execute(sql`
+      SELECT state_code, COUNT(*) as count
+      FROM statutory_sources WHERE is_active = true
+      GROUP BY jurisdiction_code ORDER BY count DESC
+    `);
+    return {
+      summary: statsResult.rows[0],
+      byType: byType.rows,
+      byProgram: byProgram.rows,
+      byJurisdiction: byJurisdiction.rows,
+    };
+  },
+
+  async getRecentStatutorySources(limit: number) {
+    return db
+      .select({
+        id: statutorySources.id,
+        jurisdictionCode: statutorySources.jurisdictionCode,
+        programCode: statutorySources.programCode,
+        sourceType: statutorySources.sourceType,
+        citation: statutorySources.citation,
+        title: statutorySources.title,
+        effectiveDate: statutorySources.effectiveDate,
+        version: statutorySources.version,
+        uploadedBy: sql<
+          string | null
+        >`${statutorySources.metadata}->>'uploadedByName'`,
+        createdAt: statutorySources.createdAt,
+        updatedAt: statutorySources.updatedAt,
+      })
+      .from(statutorySources)
+      .where(eq(statutorySources.isActive, true))
+      .orderBy(desc(statutorySources.createdAt))
+      .limit(Math.min(limit, 50));
+  },
+
+  async getStatutorySourceForSegmentation(id: string) {
+    return db
+      .select({
+        id: statutorySources.id,
+        jurisdictionCode: statutorySources.jurisdictionCode,
+        programCode: statutorySources.programCode,
+        citation: statutorySources.citation,
+        title: statutorySources.title,
+        fullText: statutorySources.fullText,
+      })
+      .from(statutorySources)
+      .where(eq(statutorySources.id, id));
+  },
+
+  async insertRuleFragment(data: {
+    sourceId: string;
+    clauseText: string;
+    eligibilityDomain: string;
+    ruleType: string;
+  }) {
+    requireTenantScopedWrite('insertRuleFragment');
+    return db
+      .insert(ruleFragments)
+      .values({
+        id: randomUUID(),
+        originalText: data.clauseText,
+        statutorySourceId: data.sourceId,
+        clauseText: data.clauseText,
+        eligibilityDomain: data.eligibilityDomain || 'other',
+        ruleType: data.ruleType || 'requirement',
+        needsReview: true,
+      })
+      .returning({ id: ruleFragments.id });
+  },
+
+  async markStatutorySourceSegmented(
+    id: string,
+    metadata: Record<string, unknown>,
+  ) {
+    requireTenantScopedWrite('markStatutorySourceSegmented');
+    // Kept as raw SQL: JSONB merge (COALESCE ... || ...) to preserve existing metadata keys
+    await db.execute(sql`
+      UPDATE statutory_sources SET
+        metadata = COALESCE(metadata, '{}'::jsonb) || ${JSON.stringify(metadata)}::jsonb,
+        updated_at = NOW()
+      WHERE id = ${id}
+    `);
+  },
+
+  async getRuleFragmentById(fragmentId: string) {
+    return db
+      .select({
+        id: ruleFragments.id,
+        jurisdictionCode: ruleFragments.jurisdictionCode,
+        programCode: ruleFragments.programCode,
+      })
+      .from(ruleFragments)
+      .where(eq(ruleFragments.id, fragmentId));
+  },
+
+  async getRuleFragmentsForExtraction(sourceId: string) {
+    return db
+      .select({
+        id: ruleFragments.id,
+        jurisdictionCode: ruleFragments.jurisdictionCode,
+        programCode: ruleFragments.programCode,
+      })
+      .from(ruleFragments)
+      .where(
+        and(
+          eq(ruleFragments.statutorySourceId, sourceId),
+          eq(ruleFragments.needsReview, true),
+        ),
+      );
+  },
+
+  async listFormalRules(params: {
+    jurisdictionCode?: string;
+    program?: string;
+    status?: string;
+    valid?: string;
+  }) {
+    const allowedStatuses = [
+      'draft',
+      'approved',
+      'rejected',
+      'pending',
+      'active',
+      'archived',
+    ];
+    const conditions: SQL[] = [];
+
+    if (params.jurisdictionCode) {
+      const sc = sanitize(params.jurisdictionCode).toLowerCase();
+      if (sc.length > 0 && sc.length <= 5)
+        conditions.push(jurisdictionCodeEq(sc));
+    }
+    if (params.program) {
+      const p = sanitize(params.program).toUpperCase();
+      if (p.length > 0 && p.length <= 20)
+        conditions.push(eq(formalRules.programCode, p));
+    }
+    if (params.status) {
+      const st = sanitize(params.status).toLowerCase();
+      if (allowedStatuses.includes(st))
+        conditions.push(eq(formalRules.status, st));
+    }
+    if (params.valid === 'true') {
+      conditions.push(eq(formalRules.isValid, true));
+    } else if (params.valid === 'false') {
+      conditions.push(eq(formalRules.isValid, false));
+    }
+
+    return db
+      .select({
+        id: formalRules.id,
+        ruleName: formalRules.ruleName,
+        eligibilityDomain: formalRules.eligibilityDomain,
+        z3Logic: formalRules.z3Logic,
+        statutoryCitation: formalRules.statutoryCitation,
+        version: formalRules.version,
+        status: formalRules.status,
+        isValid: formalRules.isValid,
+        extractionConfidence: formalRules.extractionConfidence,
+        createdAt: formalRules.createdAt,
+        updatedAt: formalRules.updatedAt,
+        clauseText: ruleFragments.clauseText,
+        statutorySourceId: ruleFragments.statutorySourceId,
+      })
+      .from(formalRules)
+      .leftJoin(ruleFragments, eq(formalRules.ruleFragmentId, ruleFragments.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(formalRules.createdAt))
+      .limit(100);
+  },
+
+  async checkFormalRuleAuthor(ruleId: string) {
+    // Fixed: original raw SQL queried `created_by_user_id` which does not exist in the schema.
+    // The correct column is `created_by` (Drizzle field: createdBy).
+    return db
+      .select({ createdBy: formalRules.createdBy })
+      .from(formalRules)
+      .where(eq(formalRules.id, ruleId))
+      .limit(1);
+  },
+
+  async approveFormalRule(ruleId: string, userId: string) {
+    requireTenantScopedWrite('approveFormalRule');
+    const result = await db
+      .update(formalRules)
+      .set({
+        status: 'approved',
+        approvedBy: userId,
+        approvedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(formalRules.id, ruleId), eq(formalRules.isValid, true)))
+      .returning({
+        id: formalRules.id,
+        ruleName: formalRules.ruleName,
+        status: formalRules.status,
+        jurisdictionCode: formalRules.jurisdictionCode,
+      });
+    return result;
+  },
+
+  async getPipelineStats() {
+    const [
+      [sourcesRow],
+      [fragmentsRow],
+      [pendingFragmentsRow],
+      [totalRulesRow],
+      [activeRulesRow],
+      [pendingRulesRow],
+      [invalidRulesRow],
+    ] = await Promise.all([
+      db
+        .select({ count: count() })
+        .from(statutorySources)
+        .where(eq(statutorySources.isActive, true)),
+      db.select({ count: count() }).from(ruleFragments),
+      db
+        .select({ count: count() })
+        .from(ruleFragments)
+        .where(eq(ruleFragments.needsReview, true)),
+      db.select({ count: count() }).from(formalRules),
+      db
+        .select({ count: count() })
+        .from(formalRules)
+        .where(
+          and(
+            eq(formalRules.status, 'approved'),
+            eq(formalRules.isValid, true),
+          ),
+        ),
+      db
+        .select({ count: count() })
+        .from(formalRules)
+        .where(eq(formalRules.status, 'pending_review')),
+      db
+        .select({ count: count() })
+        .from(formalRules)
+        .where(eq(formalRules.isValid, false)),
+    ]);
+    return [
+      {
+        total_sources: sourcesRow.count,
+        total_fragments: fragmentsRow.count,
+        pending_fragments: pendingFragmentsRow.count,
+        total_formal_rules: totalRulesRow.count,
+        active_rules: activeRulesRow.count,
+        rules_pending_review: pendingRulesRow.count,
+        invalid_rules: invalidRulesRow.count,
+      },
+    ];
+  },
+
+  async getRacDrafts() {
+    return db
+      .select({
+        id: rulesAsCodeDrafts.id,
+        ruleName: rulesAsCodeDrafts.ruleSet,
+        programCode: rulesAsCodeDrafts.programCode,
+        jurisdictionCode: rulesAsCodeDrafts.jurisdictionCode,
+        createdAt: rulesAsCodeDrafts.createdAt,
+        metadata: rulesAsCodeDrafts.payload,
+      })
+      .from(rulesAsCodeDrafts)
+      .where(
+        inArray(rulesAsCodeDrafts.status, [
+          'draft',
+          'in_review',
+          'approved_pending_reconciliation',
+        ]),
+      )
+      .orderBy(desc(rulesAsCodeDrafts.createdAt))
+      .limit(50);
+  },
+
+  async commitRacDraft(
+    id: string,
+    reviewerId: string,
+    scheduledEffectiveDate?: string | null,
+  ) {
+    requireTenantScopedWrite('commitRacDraft');
+    return db.transaction(async (tx) => {
+      const [result] = await tx
+        .update(rulesAsCodeDrafts)
+        .set({
+          status: 'approved_pending_reconciliation',
+          submittedAt: new Date(),
+          updatedAt: new Date(),
+          payload: sql`
+            ${rulesAsCodeDrafts.payload} || jsonb_build_object(
+              'approvedBy', ${reviewerId}::text,
+              'approvedAt', NOW()::text,
+              'scheduledEffectiveDate', ${scheduledEffectiveDate ?? null}::text
+            )
+          `,
+        })
+        .where(
+          and(
+            eq(rulesAsCodeDrafts.id, id),
+            inArray(rulesAsCodeDrafts.status, ['draft', 'in_review']),
+          ),
+        )
+        .returning({
+          id: rulesAsCodeDrafts.id,
+          ruleName: rulesAsCodeDrafts.ruleSet,
+          jurisdictionCode: rulesAsCodeDrafts.jurisdictionCode,
+        });
+      if (!result) return [];
+      await tx.insert(rulesAsCodeReviews).values({
+        draftId: result.id,
+        decision: 'approve',
+        reason: `Approved for lifecycle reconciliation by ${reviewerId}.`,
+        reviewerId,
+      });
+      return [result];
+    });
+  },
+
+  async reviewRuleFragment(fragmentId: string, reviewerId: string) {
+    requireTenantScopedWrite('reviewRuleFragment');
+    return db
+      .update(ruleFragments)
+      .set({
+        needsReview: false,
+        humanValidated: true,
+        validatedBy: reviewerId,
+        validatedAt: new Date(),
+        reviewedBy: reviewerId,
+        updatedAt: new Date(),
+      })
+      .where(eq(ruleFragments.id, fragmentId))
+      .returning({
+        id: ruleFragments.id,
+        clauseText: ruleFragments.clauseText,
+        eligibilityDomain: ruleFragments.eligibilityDomain,
+        humanValidated: ruleFragments.humanValidated,
+      });
+  },
+};

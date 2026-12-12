@@ -1,0 +1,25 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_NJ_CCDF_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_nj_ccdf_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nj',
+    programCode: 'ccdf_nj',
+    ruleName: 'NJ CCDF Income Test — 200% FPL @needs-research (N.J.A.C. 10:15)',
+    description:
+      'New Jersey Child Care Assistance (CCDF): household gross monthly income estimated at ' +
+      'not exceeding 200% of the Federal Poverty Level for the household size. @needs-research ' +
+      '— verify against direct NJ DHS CCDF State Plan FY2024-2025 before production use. ' +
+      'This axiom provides L1 SCREEN-level coverage; full Z3 adapter pending. ' +
+      '100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel (ADR-006 integer cross-multiply).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation:
+      'N.J.A.C. 10:15; NJ DHS CCDF State Plan FY2024-2025 @needs-research; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

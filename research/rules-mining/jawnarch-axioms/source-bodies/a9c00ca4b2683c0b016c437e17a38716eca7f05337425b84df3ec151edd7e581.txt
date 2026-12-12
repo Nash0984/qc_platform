@@ -1,0 +1,203 @@
+import { eq, asc, and, gt, SQL } from 'drizzle-orm';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { caseStatusEnum, programEnum } from '../../shared/schema/enums';
+import { db, tenantContextStore } from '../db';
+import { BaseRepository } from '../shared/base.repository';
+import { asType } from '../utils/typeUtils';
+import { requireExecutionContext } from '../middleware/executionContext';
+
+export type CaseStatus = (typeof caseStatusEnum.enumValues)[number];
+export type CaseProgram = (typeof programEnum.enumValues)[number];
+
+const CASE_STAFF_ROLES = new Set([
+  'eligibility_worker',
+  'municipal_eligibility_worker',
+  'qc_reviewer',
+  'supervisor',
+  'program_admin',
+  'jurisdiction_admin',
+]);
+
+function requireTenantRlsDb() {
+  const rlsDb = tenantContextStore.getStore()?.rlsDb;
+  if (!rlsDb) {
+    throw new Error('Access denied - tenant RLS context is required');
+  }
+  return rlsDb;
+}
+
+export class CasesRepository extends BaseRepository<typeof cases> {
+  constructor() {
+    super(cases);
+  }
+
+  async findByStatus(
+    status: CaseStatus,
+  ): Promise<(typeof cases.$inferSelect)[]> {
+    return this.findMany([eq(cases.status, status)]);
+  }
+
+  async findByProgram(
+    program: CaseProgram,
+  ): Promise<(typeof cases.$inferSelect)[]> {
+    return this.findMany([eq(cases.program, program)]);
+  }
+
+  async findByHousehold(
+    householdId: number,
+  ): Promise<(typeof cases.$inferSelect)[]> {
+    return this.findMany([eq(cases.householdId, householdId)]);
+  }
+
+  async findAllScoped(
+    callerFilters: SQL[] = [],
+    limit = 50,
+    offset = 0,
+  ): Promise<(typeof cases.$inferSelect)[]> {
+    return this.findPaginated(callerFilters, limit, offset);
+  }
+
+  async findOneById(id: number): Promise<typeof cases.$inferSelect | null> {
+    return this.findOne([eq(cases.id, id)]) as Promise<
+      typeof cases.$inferSelect | null
+    >;
+  }
+
+  /**
+   * Paginated list with consistent asc(id) ordering in both offset and cursor modes.
+   * Using the same sort key in both modes allows nextCursor produced from an offset page
+   * to be safely used to continue a cursor-based traversal.
+   *
+   * Cursor mode: pass `cursor` (last seen case id). Results begin strictly after that id.
+   *   `offset` is ignored.
+   *
+   * Offset mode: pass `offset`. Results ordered asc by id.
+   *
+   * Callers should request limit+1 rows and slice to detect hasMore.
+   */
+  async findPaginated(
+    callerFilters: SQL[] = [],
+    limit = 50,
+    offset = 0,
+    cursor?: number,
+  ): Promise<(typeof cases.$inferSelect)[]> {
+    if (cursor !== undefined) {
+      const cursorFilters = [...callerFilters, gt(cases.id, cursor)];
+      const where = this.withScope(cursorFilters);
+      const query = db.select().from(cases).orderBy(asc(cases.id)).limit(limit);
+      return (where ? query.where(where) : query) as Promise<
+        (typeof cases.$inferSelect)[]
+      >;
+    }
+
+    const where = this.withScope(callerFilters);
+    const query = db
+      .select()
+      .from(cases)
+      .orderBy(asc(cases.id))
+      .limit(limit)
+      .offset(offset);
+    return (where ? query.where(where) : query) as Promise<
+      (typeof cases.$inferSelect)[]
+    >;
+  }
+
+  /**
+   * T018: Staff-specific case listing with mandatory tenant scoping via ALS.
+   *
+   * Cursor mode: pass `cursor` (last seen case id). Results begin strictly after that id.
+   *   `offset` is ignored.
+   *
+   * Offset mode: pass `offset`. Results ordered asc by id (same ordering as cursor mode,
+   *   so nextCursor derived from an offset page can continue a cursor-based traversal).
+   *
+   * Callers should request limit+1 rows and slice to detect hasMore.
+   */
+  async findCasesForStaff(
+    filters: { status?: string; program?: string },
+    userRole: string,
+    limit = 50,
+    offset = 0,
+    cursor?: number,
+  ): Promise<(typeof cases.$inferSelect)[]> {
+    const ctx = requireExecutionContext();
+    if (!CASE_STAFF_ROLES.has(userRole)) {
+      throw new Error(
+        'Access denied - role does not grant operational case access',
+      );
+    }
+
+    const conditions: SQL[] = [];
+    if (filters.status && filters.status !== 'all')
+      conditions.push(
+        eq(
+          cases.status,
+          asType<(typeof cases.status._)['data']>(filters.status),
+        ),
+      );
+    if (filters.program && filters.program !== 'all')
+      conditions.push(
+        eq(
+          cases.program,
+          asType<(typeof cases.program._)['data']>(filters.program),
+        ),
+      );
+
+    if (ctx.tenantId === 'us' || ctx.tenantId === 'FEDERAL') {
+      throw new Error('Access denied - staff must have tenant assignment');
+    }
+    conditions.push(eq(cases.tenantId, ctx.tenantId));
+
+    if (cursor !== undefined) {
+      conditions.push(gt(cases.id, cursor));
+    }
+
+    // Both cursor and offset modes use asc(id) so nextCursor derived from any offset page
+    // is a valid continuation point for cursor-based traversal.
+    const baseQuery = requireTenantRlsDb()
+      .select()
+      .from(cases)
+      .orderBy(asc(cases.id))
+      .limit(limit);
+    const withOffset =
+      cursor === undefined ? baseQuery.offset(offset) : baseQuery;
+
+    if (conditions.length > 0) {
+      return withOffset.where(and(...conditions));
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- drizzle query builder union type requires escape hatch
+    return withOffset as any;
+  }
+
+  /**
+   * T018: Staff-specific single case lookup with mandatory tenant validation via ALS.
+   */
+  async findCaseForStaff(
+    caseId: number,
+    userRole: string,
+  ): Promise<typeof cases.$inferSelect | null> {
+    const ctx = requireExecutionContext();
+    if (!CASE_STAFF_ROLES.has(userRole)) {
+      throw new Error(
+        'Access denied - role does not grant operational case access',
+      );
+    }
+    if (ctx.tenantId === 'us' || ctx.tenantId === 'FEDERAL') {
+      throw new Error('Access denied - staff must have tenant assignment');
+    }
+
+    const [caseData] = await requireTenantRlsDb()
+      .select()
+      .from(cases)
+      .where(and(eq(cases.id, caseId), eq(cases.tenantId, ctx.tenantId)));
+    if (!caseData) return null;
+
+    if (!caseData.tenantId || caseData.tenantId !== ctx.tenantId) {
+      throw new Error('Access denied - case belongs to different tenant');
+    }
+
+    return caseData;
+  }
+}
+
+export const casesRepository = new CasesRepository();

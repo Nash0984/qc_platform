@@ -1,0 +1,44 @@
+/**
+ * Lifeline NLAD Queue — persists structured NLAD submission payloads
+ * for future batch submission to the National Lifeline Accountability Database.
+ *
+ * MOU with FCC pending — rows remain `pending` until the MOU is executed
+ * and a batch-drain job processes them. DO NOT read from this table to call
+ * the live NLAD API until FCC credentials are provisioned.
+ *
+ * 47 CFR § 54.409 — Lifeline eligibility.
+ * 47 CFR § 54.410 — Lifeline certification requirements.
+ */
+import {
+  pgTable,
+  serial,
+  integer,
+  text,
+  jsonb,
+  timestamp,
+  uniqueIndex,
+  index,
+} from 'drizzle-orm/pg-core';
+import { cases } from '../../../cases/determinations/schema/eligibility.schema';
+
+export const lifelineNladQueue = pgTable(
+  'lifeline_nlad_queue',
+  {
+    id: serial('id').primaryKey(),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    tenantId: text('tenant_id').notNull(),
+    nladPayload: jsonb('nlad_payload').notNull(),
+    status: text('status').notNull().default('pending'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    submittedAt: timestamp('submitted_at'),
+  },
+  (table) => [
+    uniqueIndex('lifeline_nlad_queue_case_id_idx').on(table.caseId),
+    index('lifeline_nlad_queue_status_idx').on(table.status),
+  ],
+);
+
+export type LifelineNladQueueRow = typeof lifelineNladQueue.$inferSelect;
+export type LifelineNladQueueInsert = typeof lifelineNladQueue.$inferInsert;

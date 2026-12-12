@@ -1,0 +1,19 @@
+/**
+ * @deprecated Use `getStateLegislatureScraper('MD')` from stateLegislatureScraper.service.ts.
+ *
+ * Backward-compatibility shim. All scraping logic now lives in the
+ * jurisdiction-agnostic StateLegislatureScraper. New code should call
+ * getStateLegislatureScraper(jurisdictionCode) directly.
+ */
+import {
+  getStateLegislatureScraper,
+  StateLegislatureScraper,
+  type ScrapeResult,
+} from './stateLegislatureScraper.service';
+
+export {
+  StateLegislatureScraper as MarylandLegislatureScraper,
+  type ScrapeResult,
+};
+
+export const marylandLegislatureScraper = getStateLegislatureScraper('MD');

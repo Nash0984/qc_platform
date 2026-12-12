@@ -1,0 +1,85 @@
+// @control(NIST-800-53/AC-3): Routes call-center interactions to authorized eligibility workers; enforces role-based case access
+import { db } from '../../api/db';
+import { cases } from './schema/eligibility.schema';
+import { callLogs, callScripts } from './schema/callCenter.schema';
+import { eq, and, desc, ilike, or, sql, count } from 'drizzle-orm';
+
+export async function getCallsCountToday(today: Date) {
+  const [result] = await db
+    .select({ count: count() })
+    .from(callLogs)
+    .where(sql`${callLogs.callStart} >= ${today}`);
+  return Number(result?.count ?? 0);
+}
+
+export async function getRepCallsToday(repId: string, today: Date) {
+  const [totalCalls] = await db
+    .select({ count: count() })
+    .from(callLogs)
+    .where(
+      and(eq(callLogs.repId, repId), sql`${callLogs.callStart} >= ${today}`),
+    );
+
+  const logs = await db
+    .select({
+      durationSeconds: callLogs.durationSeconds,
+      firstCallResolution: callLogs.firstCallResolution,
+      satisfactionScore: callLogs.satisfactionScore,
+      outcome: callLogs.outcome,
+    })
+    .from(callLogs)
+    .where(
+      and(eq(callLogs.repId, repId), sql`${callLogs.callStart} >= ${today}`),
+    );
+
+  return { count: Number(totalCalls?.count ?? 0), logs };
+}
+
+export async function getRepCallLogs(repId: string, startDate: Date) {
+  return db
+    .select()
+    .from(callLogs)
+    .where(
+      and(
+        eq(callLogs.repId, repId),
+        sql`${callLogs.callStart} >= ${startDate}`,
+      ),
+    )
+    .orderBy(desc(callLogs.callStart));
+}
+
+export async function lookupCaseForCallCenter(q: string) {
+  const matches = await db
+    .select({
+      id: cases.id,
+      caseNumber: cases.caseNumber,
+      program: cases.program,
+      status: cases.status,
+      benefitAmount: cases.benefitAmount,
+      expirationDate: cases.expirationDate,
+      clientName: cases.clientName,
+    })
+    .from(cases)
+    .where(
+      or(
+        ilike(cases.caseNumber, `%${q}%`),
+        ilike(cases.clientName, `%${q}%`),
+        ilike(cases.clientIdentifier, `%${q}%`),
+      ),
+    )
+    .limit(1);
+  return matches[0] ?? null;
+}
+
+export async function insertCallLog(data: typeof callLogs.$inferInsert) {
+  const [inserted] = await db.insert(callLogs).values(data).returning();
+  return inserted;
+}
+
+export async function getActiveCallScripts() {
+  return db
+    .select()
+    .from(callScripts)
+    .where(eq(callScripts.isActive, true))
+    .orderBy(callScripts.title);
+}

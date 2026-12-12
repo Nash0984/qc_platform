@@ -1,0 +1,127 @@
+/**
+ * nj.rules.ts — Z3 SMT-LIB formal rules for New Jersey (NJ) benefit programs.
+ * Layer 2 rules for Task #6211 (closes GAP-JUR-004).
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: New Jersey operates BBCE raising the gross income limit to 185% FPL.
+ *   The resource test is eliminated for BBCE households.
+ *   Authority: N.J.A.C. 10:87-3.
+ *
+ * TANF (WorkFirst NJ): New Jersey WorkFirst NJ income ceiling is approximately
+ *   30% FPL (the payment standard used as need standard). 60-month federal lifetime
+ *   limit applies. Authority: N.J.A.C. 10:90-3.2.
+ *
+ * MEDICAID: New Jersey adopted full ACA Medicaid expansion in 2014 (NJ FamilyCare).
+ *   Adults 19-64 covered at 138% FPL MAGI.
+ *   Authority: N.J.S.A. 30:4D-6; N.J.A.C. 10:69-1.1.
+ *
+ * @see server/db/seeds/seedZ3Axioms.ts
+ * @see server/domain/policyAndRules/adapters/jurisdictionRulesEngines.service.ts (NewJerseyRulesEngine)
+ */
+
+import type {StateAxiomSeed} from './ga.rules';
+import {FY2026} from './ga.rules';
+
+/**
+ * New Jersey Z3 SMT-LIB axioms.
+ * Covers: nj_snap (2), nj_tanf (2), nj_medicaid (1).
+ */
+export const NJ_AXIOMS: StateAxiomSeed[] = [
+  // ── NEW JERSEY SNAP (nj_snap) ─────────────────────────────────────────────
+  {
+    id: 'fr_nj_snap_gross_income_185fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'NJ',
+    programCode: 'nj_snap',
+    ruleName:
+      'New Jersey SNAP — Gross Income Test (185% FPL BBCE; N.J.A.C. 10:87-3)',
+    description:
+      'New Jersey SNAP gross monthly income test under broad-based categorical eligibility ' +
+      '(BBCE): income must not exceed 185% of the Federal Poverty Level. NJ expanded the ' +
+      'federal 130% FPL floor via BBCE statewide, also waiving the resource test. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation:
+      'N.J.A.C. 10:87-3; N.J.S.A. 44:10-48; 7 CFR 273.10(e)(1)(i)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nj_snap_resource_waived_bbce',
+    tenantId: 'US',
+    jurisdictionCode: 'NJ',
+    programCode: 'nj_snap',
+    ruleName:
+      'New Jersey SNAP — Resource Test Waived under BBCE (N.J.A.C. 10:87-3)',
+    description:
+      'New Jersey SNAP BBCE policy waives the standard resource test for households with income ' +
+      'at or below 185% FPL. Encoded as a formal axiom for audit completeness.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert true)',
+    statutoryCitation: 'N.J.A.C. 10:87-3; 7 CFR 273.2(j)(2)(i)',
+    effectiveDate: FY2026,
+  },
+
+  // ── NEW JERSEY TANF / WORKFIRST NJ (nj_tanf) ─────────────────────────────
+  {
+    id: 'fr_nj_tanf_lifetime_limit',
+    tenantId: 'US',
+    jurisdictionCode: 'NJ',
+    programCode: 'nj_tanf',
+    ruleName:
+      'New Jersey WorkFirst NJ — 60-Month Lifetime Limit (N.J.A.C. 10:90-3.2)',
+    description:
+      'New Jersey WorkFirst NJ (TANF) countable months must not exceed 60 months over a lifetime, ' +
+      'conforming to the federal ceiling per 45 CFR 264.0(b)(1).',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      'N.J.A.C. 10:90-3.2; N.J.S.A. 44:10-48; 45 CFR 264.0(b)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nj_tanf_income_30fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'NJ',
+    programCode: 'nj_tanf',
+    ruleName:
+      'New Jersey WorkFirst NJ — Income Screen (~30% FPL; N.J.A.C. 10:90-3.2)',
+    description:
+      'New Jersey WorkFirst NJ payment standard income ceiling: gross monthly income must not ' +
+      'exceed approximately 30% of the Federal Poverty Level (based on the WorkFirst NJ payment ' +
+      'standard table per N.J.A.C. 10:90-3.2). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 30 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 30 federalPovertyLevel)))',
+    statutoryCitation: 'N.J.A.C. 10:90-3.2; N.J.S.A. 44:10-48; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── NEW JERSEY MEDICAID / NJ FAMILYCARE (nj_medicaid) ────────────────────
+  {
+    id: 'fr_nj_medicaid_magi_138fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'NJ',
+    programCode: 'nj_medicaid',
+    ruleName:
+      'New Jersey FamilyCare — MAGI Income Test (138% FPL; N.J.A.C. 10:69-1.1)',
+    description:
+      'New Jersey FamilyCare (Medicaid) ACA expansion: MAGI must not exceed 138% of the ' +
+      'Federal Poverty Level. New Jersey adopted full ACA Medicaid expansion in 2014. ' +
+      'The 5% income disregard is folded into the 138% threshold per CMS guidance. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation:
+      'N.J.S.A. 30:4D-6; N.J.A.C. 10:69-1.1; 42 CFR 435.603(d)(3)',
+    effectiveDate: FY2026,
+  },
+];

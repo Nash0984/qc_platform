@@ -1,0 +1,11 @@
+{
+  "recordType": "historical-runtime-value",
+  "runtimeAuthority": false,
+  "valueDollars": 67000,
+  "unit": "annual_income_usd",
+  "formerSourceClaim": "Former code attributed this value to IRS Publication 3676-B for FY2026; the citation and effective period were not independently verified in this task.",
+  "formerConsumers": [
+    "jawn_iee VITA eligibility",
+    "jawn-benefits-portal validation constants"
+  ]
+}

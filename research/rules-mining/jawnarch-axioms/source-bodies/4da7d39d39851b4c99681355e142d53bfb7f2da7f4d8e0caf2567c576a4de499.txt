@@ -1,0 +1,11 @@
+import type { RequestHandler } from 'express';
+
+// Draft recovery and ownership rules cannot authorize access to saved
+// household/application data. Keep existing records intact while access is
+// paused, including writes that could change or submit someone else's draft.
+export const denyUnreviewedSavedSessionAccess: RequestHandler = (_req, res) => {
+  res.status(403).json({
+    error: 'Saved-session access is unavailable pending authorization review',
+    code: 'SAVED_SESSION_ACCESS_PAUSED',
+  });
+};

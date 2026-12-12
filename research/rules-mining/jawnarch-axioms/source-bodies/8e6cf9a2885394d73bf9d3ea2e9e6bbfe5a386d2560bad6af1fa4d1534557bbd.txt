@@ -1,0 +1,1034 @@
+import { randomInt } from 'crypto';
+import { db } from '../../api/db';
+import { x12TransactionLog } from '../../integrations/state/schema/healthDataExchange.schema';
+import { and, eq, desc } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const log = logger.child({
+  domain: 'externalIntegration',
+  service: 'X12TransactionService',
+});
+
+export class IntegrationNotConfiguredError extends Error {
+  readonly missingVars: string[];
+  constructor(integration: string, missingVars: string[]) {
+    super(
+      `${integration} integration not configured. Missing env vars: ${missingVars.join(', ')}`,
+    );
+    this.name = 'IntegrationNotConfiguredError';
+    this.missingVars = missingVars;
+  }
+}
+
+export interface X12Address {
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  zip: string;
+}
+
+export interface EnrollmentMember {
+  memberId: string;
+  firstName: string;
+  lastName: string;
+  middleName?: string;
+  dateOfBirth: string;
+  gender: 'M' | 'F' | 'U';
+  ssn?: string;
+  relationshipCode: '18' | '01' | '19' | '53';
+  maintenanceTypeCode: '001' | '002' | '021' | '024';
+  maintenanceReasonCode: string;
+  eligibilityBeginDate: string;
+  eligibilityEndDate?: string;
+  address?: X12Address;
+  benefitStatusCode: 'A' | 'C' | 'S' | 'T';
+  handicapIndicator?: boolean;
+  studentStatusCode?: 'F' | 'P' | 'N';
+  cobPayerName?: string;
+  cobPayerId?: string;
+  cobGroupNumber?: string;
+}
+
+export interface EnrollmentRecord {
+  sponsorName: string;
+  sponsorId: string;
+  payerName: string;
+  payerId: string;
+  referenceNumber: string;
+  members: EnrollmentMember[];
+  transactionDate?: Date;
+  programCode?: string;
+}
+
+export interface X12TransactionSet {
+  raw: string;
+  controlNumber: string;
+  isaControlNumber: string;
+  gsControlNumber: string;
+  memberCount: number;
+  segmentCount: number;
+}
+
+export interface X12ParseResult {
+  success: boolean;
+  enrollmentRecord?: EnrollmentRecord;
+  errors: string[];
+  controlNumber?: string;
+}
+
+export interface EligibilityInquiry {
+  memberId: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  serviceTypeCode?: string;
+  providerNpi?: string;
+  providerLastName?: string;
+  informationReceiverName?: string;
+  serviceDate?: Date;
+  traceNumber?: string;
+}
+
+export interface EligibilityBenefit {
+  benefitCode: string;
+  coverageLevel?: string;
+  serviceTypeCode?: string;
+  insuranceTypeCode?: string;
+  planCoverage?: string;
+  active: boolean;
+  eligibilityDate?: string;
+  termDate?: string;
+  monetaryAmount?: number;
+  benefitPercent?: number;
+  quantityAmount?: number;
+  quantityQualifier?: string;
+  authRequired?: boolean;
+  networkIndicator?: string;
+}
+
+export interface EligibilityResponse {
+  success: boolean;
+  controlNumber?: string;
+  memberId?: string;
+  firstName?: string;
+  lastName?: string;
+  dateOfBirth?: string;
+  active: boolean;
+  benefits: EligibilityBenefit[];
+  effectiveDate?: string;
+  termDate?: string;
+  planName?: string;
+  payerName?: string;
+  errors: string[];
+}
+
+export interface EligibilityTransactionSet {
+  raw: string;
+  controlNumber: string;
+  isaControlNumber: string;
+  gsControlNumber: string;
+  segmentCount: number;
+}
+
+function padRight(val: string, len: number, char = ' '): string {
+  return val.slice(0, len).padEnd(len, char);
+}
+
+function padLeft(val: string | number, len: number, char = '0'): string {
+  return String(val).slice(0, len).padStart(len, char);
+}
+
+function formatDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+}
+
+function formatTime(date: Date): string {
+  const h = String(date.getHours()).padStart(2, '0');
+  const m = String(date.getMinutes()).padStart(2, '0');
+  return `${h}${m}`;
+}
+
+function requireX12Config(): { senderId: string; receiverId: string } {
+  const senderId = getEnv().X12_PARTNER_ISA_ID;
+  const receiverId = getEnv().X12_RECEIVER_ISA_ID;
+  if (!senderId || !receiverId) {
+    throw new IntegrationNotConfiguredError('X12 EDI', [
+      'X12_PARTNER_ISA_ID',
+      'X12_RECEIVER_ISA_ID',
+    ]);
+  }
+  return { senderId, receiverId };
+}
+
+function randomControlNumber(digits: number = 9): string {
+  const min = Math.pow(10, digits - 1);
+  const max = Math.pow(10, digits) - 1;
+  return randomInt(min, max).toString();
+}
+
+class X12TransactionService {
+  private readonly segmentTerminator = '~';
+  private readonly elementSeparator = '*';
+  private readonly subelementSeparator = ':';
+  private readonly repetitionSeparator = '^';
+
+  buildEnrollmentTransaction(record: EnrollmentRecord): X12TransactionSet {
+    requireX12Config();
+    const { senderId, receiverId } = {
+      senderId: getEnv().X12_PARTNER_ISA_ID!,
+      receiverId: getEnv().X12_RECEIVER_ISA_ID!,
+    };
+
+    const now = record.transactionDate ?? new Date();
+    const isaControlNum = randomControlNumber(9);
+    const gsControlNum = randomControlNumber(9);
+    const stControlNum = padLeft(randomControlNumber(4), 9);
+
+    const segments: string[] = [];
+
+    const isa = [
+      'ISA',
+      '00',
+      padRight('', 10),
+      '00',
+      padRight('', 10),
+      'ZZ',
+      padRight(senderId, 15),
+      'ZZ',
+      padRight(receiverId, 15),
+      formatDate(now).slice(2),
+      formatTime(now),
+      this.repetitionSeparator,
+      '00501',
+      isaControlNum,
+      '0',
+      'P',
+      this.subelementSeparator,
+    ].join(this.elementSeparator);
+    segments.push(isa);
+
+    const gs = [
+      'GS',
+      'BE',
+      senderId.trim(),
+      receiverId.trim(),
+      formatDate(now),
+      formatTime(now),
+      gsControlNum,
+      'X',
+      '005010X220A1',
+    ].join(this.elementSeparator);
+    segments.push(gs);
+
+    const st = ['ST', '834', stControlNum, '005010X220A1'].join(
+      this.elementSeparator,
+    );
+    segments.push(st);
+
+    const bgn = [
+      'BGN',
+      '00',
+      record.referenceNumber.slice(0, 50),
+      formatDate(now),
+      formatTime(now),
+      '',
+      '',
+      '2',
+      '4',
+    ].join(this.elementSeparator);
+    segments.push(bgn);
+
+    const n1Sponsor = [
+      'N1',
+      'P5',
+      record.sponsorName.slice(0, 60),
+      'FI',
+      record.sponsorId.slice(0, 80),
+    ].join(this.elementSeparator);
+    segments.push(n1Sponsor);
+
+    const n1Payer = [
+      'N1',
+      'IN',
+      record.payerName.slice(0, 60),
+      'XV',
+      record.payerId.slice(0, 80),
+    ].join(this.elementSeparator);
+    segments.push(n1Payer);
+
+    for (const member of record.members) {
+      auditLogService
+        .logSensitiveAccess('system', 'X12EnrollmentMember', member.memberId, [
+          'ssn',
+          'dateOfBirth',
+        ])
+        .catch((err) => {
+          logger.warn('[x12Transaction] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const ins = [
+        'INS',
+        member.relationshipCode === '18' ? 'Y' : 'N',
+        member.relationshipCode,
+        member.maintenanceTypeCode,
+        member.maintenanceReasonCode.slice(0, 3),
+        member.benefitStatusCode,
+        '',
+        '',
+        member.handicapIndicator ? 'Y' : 'N',
+        member.studentStatusCode ?? '',
+      ].join(this.elementSeparator);
+      segments.push(ins);
+
+      const ref = ['REF', '0F', member.memberId.slice(0, 50)].join(
+        this.elementSeparator,
+      );
+      segments.push(ref);
+
+      if (member.ssn) {
+        const refSsn = [
+          'REF',
+          '3H',
+          member.ssn.replace(/\D/g, '').slice(0, 9),
+        ].join(this.elementSeparator);
+        segments.push(refSsn);
+      }
+
+      const dtpBegin = [
+        'DTP',
+        '356',
+        'D8',
+        member.eligibilityBeginDate.replace(/-/g, '').slice(0, 8),
+      ].join(this.elementSeparator);
+      segments.push(dtpBegin);
+
+      if (member.eligibilityEndDate) {
+        const dtpEnd = [
+          'DTP',
+          '357',
+          'D8',
+          member.eligibilityEndDate.replace(/-/g, '').slice(0, 8),
+        ].join(this.elementSeparator);
+        segments.push(dtpEnd);
+      }
+
+      const nm1 = [
+        'NM1',
+        'IL',
+        '1',
+        member.lastName.slice(0, 60),
+        member.firstName.slice(0, 35),
+        member.middleName?.slice(0, 25) ?? '',
+        '',
+        '',
+        '34',
+        member.ssn?.replace(/\D/g, '') ?? member.memberId,
+      ].join(this.elementSeparator);
+      segments.push(nm1);
+
+      const dmg = [
+        'DMG',
+        'D8',
+        member.dateOfBirth.replace(/-/g, '').slice(0, 8),
+        member.gender,
+      ].join(this.elementSeparator);
+      segments.push(dmg);
+
+      if (member.address) {
+        const n3 = [
+          'N3',
+          member.address.line1.slice(0, 55),
+          member.address.line2?.slice(0, 55) ?? '',
+        ].join(this.elementSeparator);
+        const n4 = [
+          'N4',
+          member.address.city.slice(0, 30),
+          member.address.state.slice(0, 2),
+          member.address.zip.replace(/\D/g, '').slice(0, 9),
+        ].join(this.elementSeparator);
+        segments.push(n3, n4);
+      }
+
+      const hd = [
+        'HD',
+        member.maintenanceTypeCode,
+        '',
+        record.programCode?.slice(0, 3) ?? 'HLT',
+        '',
+        'IND',
+      ].join(this.elementSeparator);
+      segments.push(hd);
+
+      if (member.cobPayerName && member.cobPayerId) {
+        const cobN1 = [
+          'N1',
+          'IN',
+          member.cobPayerName.slice(0, 60),
+          'XV',
+          member.cobPayerId.slice(0, 80),
+        ].join(this.elementSeparator);
+        const cob = ['COB', '1', member.cobGroupNumber ?? ''].join(
+          this.elementSeparator,
+        );
+        segments.push(cobN1, cob);
+      }
+    }
+
+    // SE01 = count of segments from ST through SE inclusive (X12 envelope rule).
+    // segments currently = [ISA, GS, ST, ...transaction body].
+    // subtract 2 (ISA + GS), add 1 for SE itself = segments.length - 1.
+    const stToSeSegmentCount = segments.length - 2 + 1;
+    const se = ['SE', String(stToSeSegmentCount), stControlNum].join(
+      this.elementSeparator,
+    );
+    segments.push(se);
+
+    const ge = ['GE', '1', gsControlNum].join(this.elementSeparator);
+    segments.push(ge);
+
+    const iea = ['IEA', '1', isaControlNum].join(this.elementSeparator);
+    segments.push(iea);
+
+    const raw = segments.map((s) => s + this.segmentTerminator).join('\n');
+
+    return {
+      raw,
+      controlNumber: stControlNum,
+      isaControlNumber: isaControlNum,
+      gsControlNumber: gsControlNum,
+      memberCount: record.members.length,
+      segmentCount: segments.length,
+    };
+  }
+
+  parseEnrollmentTransaction(raw: string): X12ParseResult {
+    auditLogService
+      .logSensitiveAccess(
+        'system',
+        'X12EnrollmentParse',
+        'enrollment-transaction',
+        ['ssn', 'dateOfBirth'],
+      )
+      .catch((err) => {
+        logger.warn('[x12Transaction] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    const errors: string[] = [];
+    let controlNumber: string | undefined;
+
+    const segments = raw
+      .split(/[~\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (segments.length === 0) {
+      return { success: false, errors: ['Empty X12 payload'] };
+    }
+
+    const isaSegment = segments[0];
+    if (!isaSegment.startsWith('ISA')) {
+      return { success: false, errors: ['Missing ISA segment'] };
+    }
+
+    const elementSep = isaSegment[3];
+    const parse = (seg: string): string[] => seg.split(elementSep);
+    const isaEls = parse(isaSegment);
+
+    const lastSeg = segments[segments.length - 1];
+    if (!lastSeg.startsWith('IEA')) {
+      errors.push('Missing IEA segment (envelope not closed)');
+    }
+
+    const isaControlNum = isaEls[13]?.trim();
+    const ieaSegment = segments.find((s) => s.startsWith('IEA'));
+    if (ieaSegment) {
+      const ieaEls = parse(ieaSegment);
+      if (ieaEls[2]?.trim() !== isaControlNum) {
+        errors.push(
+          `ISA/IEA control number mismatch: ISA13=${isaControlNum}, IEA02=${ieaEls[2]?.trim()}`,
+        );
+      }
+    }
+
+    const gsSegment = segments.find((s) => s.startsWith('GS'));
+    const geSegment = segments.find((s) => s.startsWith('GE'));
+    if (!gsSegment) {
+      errors.push('Missing GS segment (functional group header absent)');
+    }
+    if (!geSegment) {
+      errors.push('Missing GE segment (functional group trailer absent)');
+    }
+    if (gsSegment && geSegment) {
+      const gsEls = parse(gsSegment);
+      const geEls = parse(geSegment);
+      if (gsEls[6]?.trim() !== geEls[2]?.trim()) {
+        errors.push(
+          `GS/GE group control number mismatch: GS06=${gsEls[6]?.trim()}, GE02=${geEls[2]?.trim()}`,
+        );
+      }
+    }
+
+    const stSegment = segments.find((s) => s.startsWith('ST'));
+    const seSegment = segments.find((s) => s.startsWith('SE'));
+    if (!stSegment) {
+      errors.push('Missing ST segment (transaction set header absent)');
+    }
+    if (!seSegment) {
+      errors.push('Missing SE segment (transaction set trailer absent)');
+    }
+
+    let stControlNum: string | undefined;
+    let declaredSegmentCount: number | undefined;
+
+    if (stSegment) {
+      const stEls = parse(stSegment);
+      if (stEls[1] !== '834') {
+        errors.push(`Expected transaction type 834, got ${stEls[1]}`);
+      }
+      stControlNum = stEls[2];
+      controlNumber = stControlNum;
+    }
+
+    if (seSegment) {
+      const seEls = parse(seSegment);
+      declaredSegmentCount = parseInt(seEls[1] ?? '0', 10);
+      if (stControlNum && seEls[2]?.trim() !== stControlNum?.trim()) {
+        errors.push(
+          `ST/SE transaction set control number mismatch: ST02=${stControlNum}, SE02=${seEls[2]?.trim()}`,
+        );
+      }
+    }
+
+    if (stSegment && seSegment && declaredSegmentCount !== undefined) {
+      const stIdx = segments.indexOf(stSegment);
+      const seIdx = segments.indexOf(seSegment);
+      const actualCount = seIdx - stIdx + 1;
+      if (actualCount !== declaredSegmentCount) {
+        errors.push(
+          `SE01 segment count mismatch: declared=${declaredSegmentCount}, actual=${actualCount}`,
+        );
+      }
+    }
+
+    const requiredEnvelopeSegments = [
+      'ISA',
+      'GS',
+      'ST',
+      'BGN',
+      'SE',
+      'GE',
+      'IEA',
+    ];
+    for (const reqId of requiredEnvelopeSegments) {
+      if (
+        !segments.some((s) => s.startsWith(reqId + elementSep) || s === reqId)
+      ) {
+        errors.push(`Required segment ${reqId} not found`);
+      }
+    }
+
+    let sponsorName = '';
+    let sponsorId = '';
+    let payerName = '';
+    let payerId = '';
+    let referenceNumber = '';
+    const members: EnrollmentMember[] = [];
+    let currentMember: Partial<EnrollmentMember> | null = null;
+    let inMemberLoop = false;
+
+    for (const seg of segments) {
+      const els = parse(seg);
+      const id = els[0];
+
+      switch (id) {
+        case 'BGN':
+          referenceNumber = els[2] ?? '';
+          break;
+        case 'N1':
+          if (els[1] === 'P5') {
+            sponsorName = els[2] ?? '';
+            sponsorId = els[4] ?? '';
+          }
+          if (els[1] === 'IN' && !inMemberLoop) {
+            payerName = els[2] ?? '';
+            payerId = els[4] ?? '';
+          }
+          if (els[1] === 'IN' && inMemberLoop && currentMember) {
+            currentMember.cobPayerName = els[2] ?? undefined;
+            currentMember.cobPayerId = els[4] ?? undefined;
+          }
+          break;
+        case 'INS':
+          inMemberLoop = true;
+          if (currentMember) members.push(currentMember as EnrollmentMember);
+          currentMember = {
+            relationshipCode:
+              (els[2] as EnrollmentMember['relationshipCode']) ?? '18',
+            maintenanceTypeCode:
+              (els[3] as EnrollmentMember['maintenanceTypeCode']) ?? '001',
+            maintenanceReasonCode: els[4] ?? '',
+            benefitStatusCode:
+              (els[5] as EnrollmentMember['benefitStatusCode']) ?? 'A',
+            memberId: '',
+            firstName: '',
+            lastName: '',
+            dateOfBirth: '',
+            gender: 'U',
+          };
+          break;
+        case 'REF':
+          if (currentMember && els[1] === '0F')
+            currentMember.memberId = els[2] ?? '';
+          if (currentMember && els[1] === '3H')
+            currentMember.ssn = els[2] ?? '';
+          break;
+        case 'DTP':
+          if (currentMember && els[1] === '356')
+            currentMember.eligibilityBeginDate = els[3] ?? '';
+          if (currentMember && els[1] === '357')
+            currentMember.eligibilityEndDate = els[3] ?? '';
+          break;
+        case 'NM1':
+          if (currentMember && els[1] === 'IL') {
+            currentMember.lastName = els[3] ?? '';
+            currentMember.firstName = els[4] ?? '';
+            currentMember.middleName = els[5] || undefined;
+          }
+          break;
+        case 'DMG':
+          if (currentMember) {
+            currentMember.dateOfBirth = els[2] ?? '';
+            currentMember.gender = (els[3] as 'M' | 'F' | 'U') ?? 'U';
+          }
+          break;
+        case 'SE':
+          if (currentMember) {
+            members.push(currentMember as EnrollmentMember);
+            currentMember = null;
+          }
+          break;
+      }
+    }
+
+    if (currentMember) members.push(currentMember as EnrollmentMember);
+
+    if (members.length === 0 && !errors.some((e) => e.includes('834'))) {
+      errors.push('No INS member segments found');
+    }
+
+    const enrollmentRecord: EnrollmentRecord = {
+      sponsorName,
+      sponsorId,
+      payerName,
+      payerId,
+      referenceNumber,
+      members,
+    };
+
+    return {
+      success: errors.length === 0,
+      enrollmentRecord,
+      errors,
+      controlNumber,
+    };
+  }
+
+  /**
+   * Generate an X12 005010X279A1 270 Eligibility Inquiry.
+   * Compliant with ANSI ASC X12 Health Care Eligibility Benefit Inquiry.
+   *
+   * Hierarchy: 2000A (Information Source) → 2000B (Information Receiver) → 2000C (Subscriber)
+   * Functional group ID "HS" per HIPAA 270 companion guide.
+   */
+  generate270(
+    inquiry: EligibilityInquiry,
+    opts?: { payerName?: string; payerId?: string },
+  ): EligibilityTransactionSet {
+    requireX12Config();
+    const { senderId, receiverId } = {
+      senderId: getEnv().X12_PARTNER_ISA_ID!,
+      receiverId: getEnv().X12_RECEIVER_ISA_ID!,
+    };
+
+    const now = new Date();
+    const isaControlNum = randomControlNumber(9);
+    const gsControlNum = randomControlNumber(9);
+    const stControlNum = padLeft(randomControlNumber(4), 9);
+    const traceNum = inquiry.traceNumber ?? randomControlNumber(9);
+    const serviceDate = inquiry.serviceDate
+      ? formatDate(inquiry.serviceDate)
+      : formatDate(now);
+    const payerName = (opts?.payerName ?? 'STATE MEDICAID AGENCY').slice(0, 60);
+    const payerId = (opts?.payerId ?? receiverId).slice(0, 80);
+    const infoReceiverName = (
+      inquiry.informationReceiverName ?? senderId
+    ).slice(0, 60);
+    const serviceTypeCode = inquiry.serviceTypeCode ?? '30';
+
+    const E = this.elementSeparator;
+    const T = this.segmentTerminator;
+
+    const segments: string[] = [];
+
+    segments.push(
+      [
+        'ISA',
+        '00',
+        padRight('', 10),
+        '00',
+        padRight('', 10),
+        'ZZ',
+        padRight(senderId, 15),
+        'ZZ',
+        padRight(receiverId, 15),
+        formatDate(now).slice(2),
+        formatTime(now),
+        this.repetitionSeparator,
+        '00501',
+        isaControlNum,
+        '0',
+        'P',
+        this.subelementSeparator,
+      ].join(E),
+    );
+
+    segments.push(
+      [
+        'GS',
+        'HS',
+        senderId.trim(),
+        receiverId.trim(),
+        formatDate(now),
+        formatTime(now),
+        gsControlNum,
+        'X',
+        '005010X279A1',
+      ].join(E),
+    );
+
+    segments.push(['ST', '270', stControlNum, '005010X279A1'].join(E));
+
+    segments.push(
+      ['BHT', '0022', '13', traceNum, formatDate(now), formatTime(now)].join(E),
+    );
+
+    segments.push(['HL', '1', '', '20', '1'].join(E));
+    segments.push(
+      ['NM1', 'PR', '2', payerName, '', '', '', '', 'PI', payerId].join(E),
+    );
+
+    segments.push(['HL', '2', '1', '21', '1'].join(E));
+    segments.push(
+      [
+        'NM1',
+        '1P',
+        '2',
+        infoReceiverName,
+        '',
+        '',
+        '',
+        '',
+        inquiry.providerNpi ? 'XX' : 'SV',
+        inquiry.providerNpi ?? senderId.trim(),
+      ].join(E),
+    );
+
+    segments.push(['HL', '3', '2', '22', '0'].join(E));
+    segments.push(
+      ['TRN', '1', traceNum, '9' + senderId.trim().replace(/\s/g, '')].join(E),
+    );
+    segments.push(
+      [
+        'NM1',
+        'IL',
+        '1',
+        inquiry.lastName.slice(0, 35),
+        inquiry.firstName.slice(0, 25),
+        '',
+        '',
+        '',
+        'MI',
+        inquiry.memberId.slice(0, 80),
+      ].join(E),
+    );
+    if (inquiry.dateOfBirth) {
+      auditLogService
+        .logSensitiveAccess(
+          'system',
+          'X12EligibilityInquiry',
+          inquiry.memberId,
+          ['dateOfBirth'],
+        )
+        .catch((err) => {
+          logger.warn('[x12Transaction] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      segments.push(
+        ['DMG', 'D8', inquiry.dateOfBirth.replace(/-/g, ''), ''].join(E),
+      );
+    }
+    segments.push(['DTP', '291', 'D8', serviceDate].join(E));
+    segments.push(['EQ', serviceTypeCode].join(E));
+
+    const stToSeCount = segments.length - 2 + 1;
+    segments.push(['SE', String(stToSeCount), stControlNum].join(E));
+    segments.push(['GE', '1', gsControlNum].join(E));
+    segments.push(['IEA', '1', isaControlNum].join(E));
+
+    const raw = segments.map((s) => s + T).join('\n');
+    return {
+      raw,
+      controlNumber: stControlNum,
+      isaControlNumber: isaControlNum,
+      gsControlNumber: gsControlNum,
+      segmentCount: segments.length,
+    };
+  }
+
+  /**
+   * Parse an X12 005010X279A1 271 Eligibility Response.
+   * Extracts EB (eligibility benefit) loops, member demographics, coverage dates,
+   * and active/inactive status per the ANSI companion guide.
+   */
+  parse271(raw: string): EligibilityResponse {
+    const errors: string[] = [];
+    const benefits: EligibilityBenefit[] = [];
+    let controlNumber: string | undefined;
+    let memberId: string | undefined;
+    let firstName: string | undefined;
+    let lastName: string | undefined;
+    let dateOfBirth: string | undefined;
+    let effectiveDate: string | undefined;
+    let termDate: string | undefined;
+    let planName: string | undefined;
+    let payerName: string | undefined;
+    let active = false;
+
+    const allSegments = raw
+      .split(/[~\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (allSegments.length === 0) {
+      return {
+        success: false,
+        active: false,
+        benefits: [],
+        errors: ['Empty X12 payload'],
+      };
+    }
+
+    const isaSegment = allSegments[0];
+    if (!isaSegment.startsWith('ISA')) {
+      return {
+        success: false,
+        active: false,
+        benefits: [],
+        errors: ['Missing ISA segment'],
+      };
+    }
+
+    const elementSep = isaSegment[3];
+    const parse = (seg: string): string[] => seg.split(elementSep);
+
+    const isaEls = parse(isaSegment);
+    const isaControlNum = isaEls[13]?.trim();
+    const ieaSeg = allSegments.find((s) => s.startsWith('IEA'));
+    if (ieaSeg) {
+      const ieaEls = parse(ieaSeg);
+      if (ieaEls[2]?.trim() !== isaControlNum) {
+        errors.push(`ISA/IEA control number mismatch`);
+      }
+    } else {
+      errors.push('Missing IEA segment');
+    }
+
+    const stSeg = allSegments.find((s) => s.startsWith('ST'));
+    if (!stSeg) {
+      errors.push('Missing ST segment');
+    } else {
+      const stEls = parse(stSeg);
+      if (stEls[1] !== '271') {
+        errors.push(`Expected transaction type 271, got ${stEls[1]}`);
+      }
+      controlNumber = stEls[2];
+    }
+
+    let currentEB: Partial<EligibilityBenefit> | null = null;
+
+    for (const seg of allSegments) {
+      const els = parse(seg);
+      const id = els[0];
+
+      switch (id) {
+        case 'NM1':
+          if (els[1] === 'IL') {
+            lastName = els[3] ?? undefined;
+            firstName = els[4] ?? undefined;
+            memberId = els[9] ?? undefined;
+          }
+          if (els[1] === 'PR') {
+            payerName = els[3] ?? undefined;
+          }
+          break;
+
+        case 'DMG':
+          dateOfBirth = els[2] ?? undefined;
+          break;
+
+        case 'DTP':
+          if (els[1] === '291' || els[1] === '346')
+            effectiveDate = els[3] ?? undefined;
+          if (els[1] === '782') termDate = els[3] ?? undefined;
+          break;
+
+        case 'EB': {
+          if (currentEB) benefits.push(currentEB as EligibilityBenefit);
+          const benefitCode = els[1] ?? '';
+          const isActive = benefitCode === '1';
+          if (isActive) active = true;
+          currentEB = {
+            benefitCode,
+            active: isActive || benefitCode === 'W',
+            coverageLevel: els[2] ?? undefined,
+            serviceTypeCode: els[3] ?? undefined,
+            insuranceTypeCode: els[4] ?? undefined,
+            planCoverage: els[5] ?? undefined,
+            eligibilityDate: undefined,
+            termDate: undefined,
+          };
+          if (els[6]) {
+            const pct = parseFloat(els[6]);
+            if (!isNaN(pct)) currentEB.benefitPercent = pct;
+          }
+          if (els[7]) {
+            const amt = parseFloat(els[7]);
+            if (!isNaN(amt)) currentEB.monetaryAmount = amt;
+          }
+          if (!planName && els[5]) planName = els[5];
+          break;
+        }
+
+        case 'LS':
+        case 'LE':
+          break;
+
+        case 'MSG':
+          break;
+
+        case 'III':
+          if (currentEB && els[1] === 'ZZ' && els[2] === 'Y') {
+            currentEB.authRequired = true;
+          }
+          break;
+
+        default:
+          break;
+      }
+    }
+
+    if (currentEB) benefits.push(currentEB as EligibilityBenefit);
+
+    return {
+      success: errors.length === 0,
+      controlNumber,
+      memberId,
+      firstName,
+      lastName,
+      dateOfBirth,
+      active,
+      benefits,
+      effectiveDate,
+      termDate,
+      planName,
+      payerName,
+      errors,
+    };
+  }
+
+  async logTransaction(
+    transactionSet: X12TransactionSet,
+    direction: 'outbound' | 'inbound',
+    opts?: {
+      caseId?: string;
+      householdId?: string;
+      tenantId?: string;
+      status?: string;
+      parseErrors?: string[];
+    },
+  ): Promise<string> {
+    const [record] = await db
+      .insert(x12TransactionLog)
+      .values({
+        transactionSetId: transactionSet.controlNumber,
+        controlNumber: transactionSet.controlNumber,
+        transactionType: '834',
+        direction,
+        isaControlNumber: transactionSet.isaControlNumber,
+        gsControlNumber: transactionSet.gsControlNumber,
+        senderId: getEnv().X12_PARTNER_ISA_ID,
+        receiverId: getEnv().X12_RECEIVER_ISA_ID,
+        memberCount: transactionSet.memberCount,
+        status: opts?.status ?? 'queued',
+        rawPayload: transactionSet.raw,
+        parseErrors: opts?.parseErrors ? { errors: opts.parseErrors } : null,
+        caseId: opts?.caseId,
+        householdId: opts?.householdId,
+        tenantId: opts?.tenantId,
+        processedAt: opts?.status === 'accepted' ? new Date() : undefined,
+      })
+      .returning({ id: x12TransactionLog.id });
+
+    log.info('X12 834 transaction logged', {
+      id: record.id,
+      direction,
+      controlNumber: transactionSet.controlNumber,
+      memberCount: transactionSet.memberCount,
+    });
+
+    return record.id;
+  }
+
+  async getTransactionsByCase(
+    caseId: string,
+    opts?: { limit?: number; tenantId?: string },
+  ): Promise<(typeof x12TransactionLog.$inferSelect)[]> {
+    const condition =
+      opts?.tenantId != null
+        ? and(
+            eq(x12TransactionLog.caseId, caseId),
+            eq(x12TransactionLog.tenantId, opts.tenantId),
+          )
+        : eq(x12TransactionLog.caseId, caseId);
+    return db
+      .select()
+      .from(x12TransactionLog)
+      .where(condition)
+      .orderBy(desc(x12TransactionLog.createdAt))
+      .limit(opts?.limit ?? 50);
+  }
+
+  async getTransactionById(
+    id: string,
+  ): Promise<typeof x12TransactionLog.$inferSelect | null> {
+    const [record] = await db
+      .select()
+      .from(x12TransactionLog)
+      .where(eq(x12TransactionLog.id, id))
+      .limit(1);
+    return record ?? null;
+  }
+}
+
+export const x12TransactionService = new X12TransactionService();

@@ -1,0 +1,138 @@
+import { db } from '../../../api/db';
+import { provisionOntologyMappings, lawProvisions } from '../schema/policy.schema';
+import { eq, desc, and, count, type SQLWrapper } from 'drizzle-orm';
+
+class ProvisionMappingsService {
+  async getPendingMappings(priority?: string) {
+    const conditions: (SQLWrapper | undefined)[] = [
+      eq(provisionOntologyMappings.reviewStatus, 'pending'),
+    ];
+    if (priority && priority !== 'all') {
+      conditions.push(eq(provisionOntologyMappings.priorityLevel, priority));
+    }
+    const results = await db
+      .select()
+      .from(provisionOntologyMappings)
+      .where(and(...conditions))
+      .orderBy(desc(provisionOntologyMappings.createdAt))
+      .limit(100);
+
+    return Promise.all(
+      results.map(async (mapping) => {
+        let provision = null;
+        if (mapping.lawProvisionId) {
+          const provisions = await db
+            .select()
+            .from(lawProvisions)
+            .where(eq(lawProvisions.id, mapping.lawProvisionId))
+            .limit(1);
+          provision = provisions[0] ?? null;
+        }
+        return { mapping, provision };
+      }),
+    );
+  }
+
+  async getMappingStats() {
+    const [pending] = await db
+      .select({ count: count() })
+      .from(provisionOntologyMappings)
+      .where(eq(provisionOntologyMappings.reviewStatus, 'pending'));
+    const [approved] = await db
+      .select({ count: count() })
+      .from(provisionOntologyMappings)
+      .where(eq(provisionOntologyMappings.reviewStatus, 'approved'));
+    const [rejected] = await db
+      .select({ count: count() })
+      .from(provisionOntologyMappings)
+      .where(eq(provisionOntologyMappings.reviewStatus, 'rejected'));
+    const [total] = await db
+      .select({ count: count() })
+      .from(provisionOntologyMappings);
+    return {
+      pending: pending.count,
+      approved: approved.count,
+      rejected: rejected.count,
+      total: total.count,
+    };
+  }
+
+  async getApprovedMappings() {
+    return db
+      .select()
+      .from(provisionOntologyMappings)
+      .where(eq(provisionOntologyMappings.reviewStatus, 'approved'))
+      .orderBy(desc(provisionOntologyMappings.reviewedAt))
+      .limit(100);
+  }
+
+  async getMappingById(id: string) {
+    const results = await db
+      .select()
+      .from(provisionOntologyMappings)
+      .where(eq(provisionOntologyMappings.id, id))
+      .limit(1);
+    if (results.length === 0) return null;
+    const mapping = results[0];
+    let provision = null;
+    if (mapping.lawProvisionId) {
+      const provisions = await db
+        .select()
+        .from(lawProvisions)
+        .where(eq(lawProvisions.id, mapping.lawProvisionId))
+        .limit(1);
+      provision = provisions[0] ?? null;
+    }
+    return { mapping, provision };
+  }
+
+  async approveMapping(id: string, userId: string) {
+    const [updated] = await db
+      .update(provisionOntologyMappings)
+      .set({
+        reviewStatus: 'approved',
+        reviewedBy: userId,
+        reviewedAt: new Date(),
+        appliedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(provisionOntologyMappings.id, id))
+      .returning();
+    return updated ?? null;
+  }
+
+  async rejectMapping(id: string, userId: string, reason?: string) {
+    const [updated] = await db
+      .update(provisionOntologyMappings)
+      .set({
+        reviewStatus: 'rejected',
+        reviewedBy: userId,
+        reviewedAt: new Date(),
+        rejectionReason: reason ?? null,
+        updatedAt: new Date(),
+      })
+      .where(eq(provisionOntologyMappings.id, id))
+      .returning();
+    return updated ?? null;
+  }
+
+  async bulkApproveMapping(ids: string[], userId: string) {
+    let approvedCount = 0;
+    for (const id of ids) {
+      await db
+        .update(provisionOntologyMappings)
+        .set({
+          reviewStatus: 'approved',
+          reviewedBy: userId,
+          reviewedAt: new Date(),
+          appliedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(provisionOntologyMappings.id, id));
+      approvedCount++;
+    }
+    return { approvedCount };
+  }
+}
+
+export const provisionMappingsService = new ProvisionMappingsService();

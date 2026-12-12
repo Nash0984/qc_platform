@@ -1,0 +1,11 @@
+import { resolveIeeDevelopmentDatabaseConfig } from './db/developmentDatabaseConfig';
+
+// Replace the Replit-managed administrator URL before loading the API. The
+// server receives only the restricted runtime URL and the pinned physical DB.
+const databaseConfig = resolveIeeDevelopmentDatabaseConfig(process.env);
+process.env.DATABASE_URL = databaseConfig.databaseUrl;
+process.env.JAWN_IEE_PHYSICAL_DATABASE_NAME =
+  databaseConfig.physicalDatabaseName;
+delete process.env.JAWN_IEE_RUNTIME_PASSWORD;
+
+await import('./index');

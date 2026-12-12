@@ -1,0 +1,400 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFAssetLimitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardFlatCentsFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+} from '../jurisdictionRulesEngines.shared';
+
+export class WashingtonRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    const snapData = await loadSNAPDataBundle(
+      'WA',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+    );
+    breakdown.push(`Washington Basic Food (SNAP) Eligibility`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+    );
+
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('WA');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+
+    breakdown.push(
+      `Gross income limit (200% FPL — BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (100% FPL): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 200% FPL BBCE limit`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed (BBCE 200% FPL)`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses) {
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    }
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      const excessShelter = Math.max(
+        0,
+        input.shelterCosts - Math.floor(incomeAfterDeductions / 2),
+      );
+      shelterDeduction = Math.min(
+        excessShelter,
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap,
+      );
+    }
+
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    breakdown.push(`Net income: $${(netIncome / 100).toFixed(2)}`);
+
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment - Math.floor(netIncome * 0.3),
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'WA',
+      stateProgramName: 'Washington Basic Food',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Washington Basic Food'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'WAC 388-489',
+          title: 'Washington Basic Food',
+          description: '200% FPL BBCE; resource test waived',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Washington WorkFirst (TANF) Eligibility`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'WA',
+      input.householdSize,
+    );
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('WA');
+    const incomeLimit =
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100;
+    // ADR-010 fail-closed: asset limit loaded from program_parameters DB table.
+    // Seeded by seedProgramParameters.ts (TANF/asset_limit_cents/WA). (WAC 388-470-0015)
+    const assetLimit = await loadTANFAssetLimitFromDB('WA');
+
+    breakdown.push(
+      `Income limit (~30% FPL): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ~30% FPL WorkFirst limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    let assetsPassed = true;
+    if (input.assets !== undefined && input.assets > assetLimit) {
+      assetsPassed = false;
+      ineligibilityReasons.push(`Assets exceed $1,000 limit`);
+      breakdown.push(`✗ Asset test failed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`WorkFirst requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible = incomePassed && assetsPassed && hasChildren;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidFlatCents =
+        await loadTANFEarnedIncomeDisregardFlatCentsFromDB('WA'); // DB-driven, ADR-010; WAC 388-450-0170 (eff. Aug 1, 2024)
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('WA'); // DB-driven, ADR-010; 45 CFR § 260.30
+      const eidDisregardWA =
+        Math.min(eidFlatCents, input.earnedIncome) +
+        Math.floor(
+          Math.max(0, input.earnedIncome - eidFlatCents) * (eidGrossPct / 100),
+        );
+      monthlyBenefit = Math.max(
+        0,
+        maxBenefit - Math.max(0, input.grossMonthlyIncome - eidDisregardWA),
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'WA',
+      stateProgramName: 'Washington WorkFirst',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Washington WorkFirst'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      assetTest: {
+        passed: assetsPassed,
+        limit: assetLimit,
+        actual: input.assets || 0,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'RCW 74.08A; WAC 388-478-0006',
+          title: 'WorkFirst',
+          description: '~30% FPL income limit; 60-month lifetime limit',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Washington Apple Health (Medicaid) Eligibility`);
+
+    let incomeLimit: number;
+    let category: string;
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('WA'),
+        )) * 100;
+      category = 'Pregnant Women (193% FPL)';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('WA'),
+        )) * 100;
+      category = 'Children (312% FPL — Apple Health for Kids)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('WA'),
+        )) * 100;
+      category = 'Adults (138% FPL — ACA expansion)';
+    }
+
+    breakdown.push(`Category: ${category}`);
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`MAGI income: $${(magiIncome / 100).toFixed(2)}`);
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI income exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'WA',
+      stateProgramName: 'Washington Apple Health',
+      reason: incomePassed
+        ? `Eligible for Apple Health (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'WAC 182-505-0100',
+          title: 'Apple Health',
+          description: '138% FPL ACA expansion; 312% children; 193% pregnant',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'WA' });
+  }
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'WA' });
+  }
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'WA' });
+  }
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'WA' });
+  }
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // WA LIHEAP: 150% FPL income test per WA Commerce LIHEAP State Plan CY2026; RCW 70.164; 42 U.S.C. § 8624(b)(2).
+    // Washington uses the 150% FPL ceiling approach rather than 60% SMI.
+    // Community Action Agencies administer locally; weatherization linkage program also available.
+    const incomeLimitCents =
+      (await getMonthlyFPLPercent(input.householdSize, 150)) * 100;
+    const incomePassed = input.grossMonthlyIncome <= incomeLimitCents;
+    const breakdown: string[] = [
+      'Washington LIHEAP Eligibility — 150% FPL Threshold (WA Commerce LIHEAP State Plan CY2026; RCW 70.164)',
+      `Household size: ${input.householdSize}`,
+      `150% FPL monthly threshold: $${(incomeLimitCents / 100).toFixed(2)}`,
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+      incomePassed ? '✓ Income test passed' : '✗ Income test failed',
+    ];
+    return {
+      isEligible: incomePassed,
+      program: 'LIHEAP',
+      jurisdictionCode: 'WA',
+      stateProgramName: 'Washington LIHEAP',
+      monthlyBenefit: 0,
+      reason: incomePassed
+        ? 'Eligible for Washington LIHEAP'
+        : 'Gross income exceeds 150% FPL threshold (WA Commerce LIHEAP State Plan CY2026)',
+      ineligibilityReasons: incomePassed
+        ? undefined
+        : [
+            'Gross income exceeds 150% FPL threshold (WA Commerce LIHEAP State Plan CY2026; RCW 70.164)',
+          ],
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimitCents,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'WA Commerce LIHEAP State Plan CY2026; RCW 70.164; 42 U.S.C. § 8624(b)(2)',
+          title: 'Washington LIHEAP Income Test — 150% FPL',
+          description:
+            'Washington LIHEAP gross income must not exceed 150% Federal Poverty Level',
+        },
+      ],
+    };
+  }
+}
+
+// ============================================================================
+// Colorado Rules Engine (Task #6211 — GAP-JUR-003)
+// SNAP: 200% FPL BBCE. TANF: 130% FPL / 48-month limit. Medicaid: 138% FPL.
+// Authority: 9 CCR 2503-6 § 3.400; CRS § 26-2-714; 10 CCR 2505-10 § 8.100.
+// ============================================================================
+export const washingtonRulesEngine = new WashingtonRulesEngine();

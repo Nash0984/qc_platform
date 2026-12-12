@@ -1,0 +1,765 @@
+/**
+ * System configuration routes — /api/system/*
+ *
+ * Admin-only endpoints for adjusting live platform settings that previously
+ * required a server restart (e.g. Redis TTL). Changes take effect immediately
+ * via the in-process masterService cache; the new value is persisted to
+ * admin_config_settings so it survives restarts.
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { sql, inArray, isNull, eq, and } from 'drizzle-orm';
+import { getEnv } from '../infrastructure/envConfig.service';
+import { adminConfigSettings } from '../../users/auth/schema/platform.schema';
+import { asyncHandler } from '../middleware/errorHandler';
+import {
+  requireAuth,
+  requirePlatformAdmin,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { masterService } from '../platform-health/master.service';
+import { db } from '../db';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import {
+  OPS_SETTINGS_REGISTRY,
+  OPS_CATEGORY_LABELS,
+  OPS_CATEGORIES,
+  type OpsSetting,
+} from '../infrastructure/config/opsSettingsRegistry.data.ts';
+
+const routeLogger = createLogger('system.routes');
+
+const router = Router();
+
+const LATENCY_TTL_CATEGORY = 'system';
+const LATENCY_TTL_SETTING_KEY = 'latency_ttl_seconds';
+
+const AIVE_BADGE_INTERVAL_CATEGORY = 'system';
+const AIVE_BADGE_INTERVAL_SETTING_KEY = 'aive_badge_refresh_interval_minutes';
+const AIVE_BADGE_INTERVAL_DEFAULT_MINUTES = 5;
+
+const PatchLatencyTtlBody = z.object({
+  ttlSeconds: z
+    .number({
+      required_error: 'ttlSeconds is required',
+      invalid_type_error: 'ttlSeconds must be a number',
+    })
+    .int('ttlSeconds must be an integer')
+    .min(0, 'ttlSeconds must be >= 0 (use 0 to disable TTL)'),
+});
+
+/** @apiDoc {"title":"Get Latency TTL Setting","auth":"platform_master","description":"Returns the current Redis latency-history TTL configuration, including the active value, its source (db/env/default), and audit metadata."} */
+router.get(
+  '/latency-ttl',
+  requireAuth,
+  requirePlatformAdmin,
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await db.execute<{
+        setting_value: unknown;
+        updated_at: unknown;
+        last_modified_by: unknown;
+      }>(sql`
+        SELECT setting_value, updated_at, last_modified_by
+        FROM admin_config_settings
+        WHERE category = ${LATENCY_TTL_CATEGORY}
+          AND setting_key = ${LATENCY_TTL_SETTING_KEY}
+          AND is_active = true
+        LIMIT 1
+      `);
+
+      const row = (result.rows ?? [])[0] ?? null;
+      const dbValue = row
+        ? (() => {
+            const raw = row.setting_value;
+            const parsed =
+              typeof raw === 'number' ? raw : parseInt(String(raw), 10);
+            return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+          })()
+        : null;
+
+      const effectiveTtl = masterService.getLatencyTtlSeconds();
+      const source =
+        masterService.getLatencyTtlOverride() !== null
+          ? 'db'
+          : getEnv().LATENCY_HISTORY_TTL_SECONDS !== undefined
+            ? 'env'
+            : 'default';
+
+      res.json({
+        ttlSeconds: effectiveTtl,
+        source,
+        dbValue,
+        updatedAt: row?.updated_at ?? null,
+        lastModifiedBy: row?.last_modified_by ?? null,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to read latency TTL config', {
+        error: safeError(error, 'read failed'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to read latency TTL config' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Latency TTL Setting","auth":"platform_master","description":"Sets the Redis latency-history TTL in seconds. Change takes effect immediately in-process and is persisted to the database for restart durability.","requestShape":{"ttlSeconds":"required"}} */
+router.patch(
+  '/latency-ttl',
+  requireAuth,
+  requirePlatformAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = PatchLatencyTtlBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const { ttlSeconds } = parsed.data;
+    const modifiedBy = (req.user as { id?: string } | undefined)?.id ?? null;
+
+    try {
+      const existing = await db.execute<{ id: number }>(sql`
+        SELECT id FROM admin_config_settings
+        WHERE category = ${LATENCY_TTL_CATEGORY}
+          AND setting_key = ${LATENCY_TTL_SETTING_KEY}
+        LIMIT 1
+      `);
+
+      const existingRow = (existing.rows ?? [])[0];
+
+      if (existingRow) {
+        await db.execute(sql`
+          UPDATE admin_config_settings
+          SET setting_value    = ${ttlSeconds}::jsonb,
+              last_modified_by = ${modifiedBy},
+              is_active        = true,
+              updated_at       = NOW()
+          WHERE id = ${existingRow.id}
+        `);
+      } else {
+        await db.execute(sql`
+          INSERT INTO admin_config_settings
+            (category, setting_key, setting_value, setting_type, display_name, description,
+             is_active, last_modified_by, created_at, updated_at)
+          VALUES (
+            ${LATENCY_TTL_CATEGORY},
+            ${LATENCY_TTL_SETTING_KEY},
+            ${ttlSeconds}::jsonb,
+            'number',
+            'Redis Latency History TTL',
+            'How many seconds the ibp:latency_history Redis key is retained. 0 = no expiry.',
+            true,
+            ${modifiedBy},
+            NOW(),
+            NOW()
+          )
+        `);
+      }
+
+      masterService.setLatencyTtlOverride(ttlSeconds);
+
+      routeLogger.info('Latency TTL updated', { ttlSeconds, modifiedBy });
+
+      auditLogService
+        .log({
+          userId: modifiedBy ?? 'system',
+          action: 'system_config_update',
+          resource: 'admin_config_settings',
+          resourceId: `${LATENCY_TTL_CATEGORY}:${LATENCY_TTL_SETTING_KEY}`,
+          details: { ttlSeconds, setting: LATENCY_TTL_SETTING_KEY },
+          success: true,
+        })
+        .catch((err: unknown) => {
+          routeLogger.warn('Audit log write failed for latency TTL update', {
+            error: safeError(err, 'audit log write failed'),
+          });
+        });
+
+      res.json({
+        success: true,
+        ttlSeconds,
+        message: `Redis latency history TTL updated to ${ttlSeconds} s`,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to update latency TTL', {
+        error: safeError(error, 'update failed'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update latency TTL config' });
+    }
+  }),
+);
+
+const PatchAiveBadgeIntervalBody = z.object({
+  intervalMinutes: z
+    .number({
+      required_error: 'intervalMinutes is required',
+      invalid_type_error: 'intervalMinutes must be a number',
+    })
+    .int('intervalMinutes must be an integer')
+    .min(1, 'intervalMinutes must be >= 1')
+    .max(1440, 'intervalMinutes must be <= 1440 (24 hours)'),
+});
+
+/** @apiDoc {"title":"Get AIVE Badge Refresh Interval","auth":"min_role:program_admin","description":"Returns the current polling interval (in minutes) for the AI accuracy badge in the navigation shell, along with its source and audit metadata."} */
+router.get(
+  '/aive-badge-interval',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const result = await db.execute<{
+        setting_value: unknown;
+        updated_at: unknown;
+        last_modified_by: unknown;
+      }>(sql`
+        SELECT setting_value, updated_at, last_modified_by
+        FROM admin_config_settings
+        WHERE category = ${AIVE_BADGE_INTERVAL_CATEGORY}
+          AND setting_key = ${AIVE_BADGE_INTERVAL_SETTING_KEY}
+          AND is_active = true
+        LIMIT 1
+      `);
+
+      const row = (result.rows ?? [])[0] ?? null;
+      const dbValue = row
+        ? (() => {
+            const raw = row.setting_value;
+            const parsed =
+              typeof raw === 'number' ? raw : parseInt(String(raw), 10);
+            return Number.isFinite(parsed) && parsed >= 1 ? parsed : null;
+          })()
+        : null;
+
+      res.json({
+        intervalMinutes: dbValue ?? AIVE_BADGE_INTERVAL_DEFAULT_MINUTES,
+        source: dbValue !== null ? 'db' : 'default',
+        dbValue,
+        updatedAt: row?.updated_at ?? null,
+        lastModifiedBy: row?.last_modified_by ?? null,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to read AIVE badge interval config', {
+        error: safeError(error, 'read failed'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to read AIVE badge interval config',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update AIVE Badge Refresh Interval","auth":"platform_master","description":"Sets how often (in minutes) the AI accuracy badge polls for new test run results. Change takes effect immediately and is persisted to the database.","requestShape":{"intervalMinutes":"required"}} */
+router.patch(
+  '/aive-badge-interval',
+  requireAuth,
+  requirePlatformAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = PatchAiveBadgeIntervalBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const { intervalMinutes } = parsed.data;
+    const modifiedBy = (req.user as { id?: string } | undefined)?.id ?? null;
+
+    try {
+      const existing = await db.execute<{ id: number }>(sql`
+        SELECT id FROM admin_config_settings
+        WHERE category = ${AIVE_BADGE_INTERVAL_CATEGORY}
+          AND setting_key = ${AIVE_BADGE_INTERVAL_SETTING_KEY}
+        LIMIT 1
+      `);
+
+      const existingRow = (existing.rows ?? [])[0];
+
+      if (existingRow) {
+        await db.execute(sql`
+          UPDATE admin_config_settings
+          SET setting_value    = ${intervalMinutes}::jsonb,
+              last_modified_by = ${modifiedBy},
+              is_active        = true,
+              updated_at       = NOW()
+          WHERE id = ${existingRow.id}
+        `);
+      } else {
+        await db.execute(sql`
+          INSERT INTO admin_config_settings
+            (category, setting_key, setting_value, setting_type, display_name, description,
+             is_active, last_modified_by, created_at, updated_at)
+          VALUES (
+            ${AIVE_BADGE_INTERVAL_CATEGORY},
+            ${AIVE_BADGE_INTERVAL_SETTING_KEY},
+            ${intervalMinutes}::jsonb,
+            'number',
+            'AIVE Badge Refresh Interval',
+            'How often (in minutes) the AI accuracy badge in the navigation shell polls for new test run results. Default: 5 minutes.',
+            true,
+            ${modifiedBy},
+            NOW(),
+            NOW()
+          )
+        `);
+      }
+
+      routeLogger.info('AIVE badge interval updated', {
+        intervalMinutes,
+        modifiedBy,
+      });
+
+      auditLogService
+        .log({
+          userId: modifiedBy ?? 'system',
+          action: 'system_config_update',
+          resource: 'admin_config_settings',
+          resourceId: `${AIVE_BADGE_INTERVAL_CATEGORY}:${AIVE_BADGE_INTERVAL_SETTING_KEY}`,
+          details: {
+            intervalMinutes,
+            setting: AIVE_BADGE_INTERVAL_SETTING_KEY,
+          },
+          success: true,
+        })
+        .catch((err: unknown) => {
+          routeLogger.warn(
+            'Audit log write failed for AIVE badge interval update',
+            {
+              error: safeError(err, 'audit log write failed'),
+            },
+          );
+        });
+
+      res.json({
+        success: true,
+        intervalMinutes,
+        message: `AIVE badge refresh interval updated to ${intervalMinutes} minute(s)`,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to update AIVE badge interval', {
+        error: safeError(error, 'update failed'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to update AIVE badge interval config',
+      });
+    }
+  }),
+);
+
+// ─── Operational Settings ────────────────────────────────────────────────────
+// GET    /api/system/ops-settings     → list all settings with current values
+// PATCH  /api/system/ops-settings     → update a single setting
+// DELETE /api/system/ops-settings     → remove a DB override (reset to default)
+//
+// Access: platform_admin only (requirePlatformAdmin).
+// Settings are stored as global (tenant_id IS NULL) rows in admin_config_settings.
+// Value resolution order: DB row → process.env → registry default.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Returns a semantic warning string when `value` is in a risky zone for `entry`,
+ * or `undefined` when the value is safe. Only applies to numeric settings.
+ */
+function computeWarning(
+  entry: OpsSetting,
+  value: number | boolean | string,
+): string | undefined {
+  if (typeof value !== 'number') return undefined;
+  if (entry.warnAbove !== undefined && value > entry.warnAbove) {
+    return (
+      entry.warnMessage ??
+      `${entry.displayName} is set above the recommended threshold of ${entry.warnAbove}.`
+    );
+  }
+  if (entry.warnBelow !== undefined && value < entry.warnBelow) {
+    return (
+      entry.warnMessage ??
+      `${entry.displayName} is set below the recommended threshold of ${entry.warnBelow}.`
+    );
+  }
+  return undefined;
+}
+
+/** @apiDoc {"title":"List Operational Settings","auth":"platform_master","description":"Returns every platform-operator-tier operational threshold with its current resolved value, source (db/env/default), and registry metadata."} */
+router.get(
+  '/ops-settings',
+  requireAuth,
+  requirePlatformAdmin,
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const rows = await db
+        .select({
+          category: adminConfigSettings.category,
+          settingKey: adminConfigSettings.settingKey,
+          settingValue: adminConfigSettings.settingValue,
+          updatedAt: adminConfigSettings.updatedAt,
+          lastModifiedBy: adminConfigSettings.lastModifiedBy,
+        })
+        .from(adminConfigSettings)
+        .where(
+          and(
+            inArray(adminConfigSettings.category, OPS_CATEGORIES),
+            isNull(adminConfigSettings.tenantId),
+            eq(adminConfigSettings.isActive, true),
+          ),
+        );
+
+      const dbMap = new Map<
+        string,
+        {
+          value: unknown;
+          updatedAt: string | null;
+          lastModifiedBy: string | null;
+        }
+      >();
+      for (const row of rows) {
+        dbMap.set(`${row.category}:${row.settingKey}`, {
+          value: row.settingValue,
+          updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
+          lastModifiedBy: row.lastModifiedBy ?? null,
+        });
+      }
+
+      const settings = OPS_SETTINGS_REGISTRY.map((s) => {
+        const dbEntry = dbMap.get(`${s.category}:${s.key}`);
+
+        let currentValue: number | boolean | string = s.defaultValue;
+        let source: 'db' | 'env' | 'default' = 'default';
+
+        if (dbEntry !== undefined) {
+          const raw = dbEntry.value;
+          if (s.type === 'boolean') {
+            currentValue = raw === true || raw === 'true' || raw === 1;
+          } else if (s.type === 'number') {
+            const n = typeof raw === 'number' ? raw : Number(raw);
+            currentValue = Number.isFinite(n) ? n : s.defaultValue;
+          } else {
+            currentValue = raw != null ? String(raw) : String(s.defaultValue);
+          }
+          source = 'db';
+        } else {
+          const envVal = process.env[s.envVar];
+          if (envVal !== undefined) {
+            if (s.type === 'boolean') {
+              currentValue = envVal === '1' || envVal === 'true';
+            } else if (s.type === 'number') {
+              const n = Number(envVal);
+              currentValue = Number.isFinite(n) ? n : s.defaultValue;
+            } else {
+              currentValue = envVal;
+            }
+            source = 'env';
+          }
+        }
+
+        const warning = computeWarning(s, currentValue);
+
+        return {
+          category: s.category,
+          key: s.key,
+          displayName: s.displayName,
+          description: s.description,
+          envVar: s.envVar,
+          type: s.type,
+          defaultValue: s.defaultValue,
+          currentValue,
+          source,
+          dbValue: dbEntry?.value ?? null,
+          updatedAt: dbEntry?.updatedAt ?? null,
+          lastModifiedBy: dbEntry?.lastModifiedBy ?? null,
+          ...(s.min !== undefined ? { min: s.min } : {}),
+          ...(s.max !== undefined ? { max: s.max } : {}),
+          ...(s.options ? { options: s.options } : {}),
+          ...(warning !== undefined ? { warning } : {}),
+        };
+      });
+
+      res.json({
+        settings,
+        categoryLabels: OPS_CATEGORY_LABELS,
+        categories: OPS_CATEGORIES,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to read ops settings', {
+        error: safeError(error, 'read failed'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to read operational settings' });
+    }
+  }),
+);
+
+const PatchOpsSettingBody = z.object({
+  category: z.string().min(1),
+  key: z.string().min(1),
+  value: z.union([z.number(), z.boolean(), z.string()]),
+});
+
+/** @apiDoc {"title":"Update Operational Setting","auth":"platform_master","description":"Persists a platform-operator operational setting override to the database. Change resolves immediately on next read of the affected service.","requestShape":{"category":"required","key":"required","value":"required"}} */
+router.patch(
+  '/ops-settings',
+  requireAuth,
+  requirePlatformAdmin,
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = PatchOpsSettingBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const { category, key, value } = parsed.data;
+    const modifiedBy = (req.user as { id?: string } | undefined)?.id ?? null;
+
+    const registryEntry = OPS_SETTINGS_REGISTRY.find(
+      (s) => s.category === category && s.key === key,
+    );
+    if (!registryEntry) {
+      res.status(404).json({
+        success: false,
+        error: `No registered setting: ${category}:${key}`,
+      });
+      return;
+    }
+
+    // Type-validate the incoming value against the registry entry
+    if (registryEntry.type === 'number') {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        res
+          .status(400)
+          .json({ success: false, error: 'Value must be a finite number' });
+        return;
+      }
+      if (
+        registryEntry.min !== undefined &&
+        (value as number) < registryEntry.min
+      ) {
+        res.status(400).json({
+          success: false,
+          error: `Value must be ≥ ${registryEntry.min}`,
+        });
+        return;
+      }
+      if (
+        registryEntry.max !== undefined &&
+        (value as number) > registryEntry.max
+      ) {
+        res.status(400).json({
+          success: false,
+          error: `Value must be ≤ ${registryEntry.max}`,
+        });
+        return;
+      }
+    } else if (registryEntry.type === 'boolean' && typeof value !== 'boolean') {
+      res
+        .status(400)
+        .json({ success: false, error: 'Value must be a boolean' });
+      return;
+    }
+
+    const jsonValue = JSON.stringify(value);
+
+    try {
+      const existing = await db.execute<{ id: number }>(sql`
+        SELECT id FROM admin_config_settings
+        WHERE category = ${category}
+          AND setting_key = ${key}
+          AND tenant_id IS NULL
+        LIMIT 1
+      `);
+
+      const existingRow = (existing.rows ?? [])[0];
+
+      if (existingRow) {
+        await db.execute(sql`
+          UPDATE admin_config_settings
+          SET setting_value    = ${jsonValue}::jsonb,
+              last_modified_by = ${modifiedBy},
+              is_active        = true,
+              updated_at       = NOW()
+          WHERE id = ${existingRow.id}
+        `);
+      } else {
+        await db.execute(sql`
+          INSERT INTO admin_config_settings
+            (category, setting_key, setting_value, setting_type, display_name, description,
+             is_active, last_modified_by, created_at, updated_at)
+          VALUES (
+            ${category},
+            ${key},
+            ${jsonValue}::jsonb,
+            ${registryEntry.type},
+            ${registryEntry.displayName},
+            ${registryEntry.description},
+            true,
+            ${modifiedBy},
+            NOW(),
+            NOW()
+          )
+        `);
+      }
+
+      auditLogService
+        .log({
+          userId: modifiedBy ?? 'system',
+          action: 'system_config_update',
+          resource: 'admin_config_settings',
+          resourceId: `${category}:${key}`,
+          details: { category, key, value, setting: registryEntry.displayName },
+          success: true,
+        })
+        .catch((err: unknown) => {
+          routeLogger.warn('Audit log write failed for ops setting update', {
+            error: safeError(err, 'audit log write failed'),
+          });
+        });
+
+      routeLogger.info('Ops setting updated', {
+        category,
+        key,
+        value,
+        modifiedBy,
+      });
+
+      const warning = computeWarning(registryEntry, value);
+
+      const responseBody: Record<string, unknown> = {
+        success: true,
+        category,
+        key,
+        value,
+        message: `${registryEntry.displayName} updated`,
+      };
+      if (warning !== undefined) {
+        responseBody.warning = warning;
+      }
+
+      res.json(responseBody);
+    } catch (error) {
+      routeLogger.error('Failed to update ops setting', {
+        error: safeError(error, 'update failed'),
+        category,
+        key,
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to update operational setting',
+      });
+    }
+  }),
+);
+
+const DeleteOpsSettingBody = z.object({
+  category: z.string().min(1),
+  key: z.string().min(1),
+});
+
+/** @apiDoc {"title":"Reset Operational Setting to Default","auth":"platform_master","description":"Removes the DB override row for a platform operational setting, returning it to its default (or env-var) value. The action is audit-logged as system_config_reset.","requestShape":{"category":"required","key":"required"}} */
+router.delete(
+  '/ops-settings',
+  requireAuth,
+  requirePlatformAdmin,
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = DeleteOpsSettingBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const { category, key } = parsed.data;
+    const modifiedBy = (req.user as { id?: string } | undefined)?.id ?? null;
+
+    const registryEntry = OPS_SETTINGS_REGISTRY.find(
+      (s) => s.category === category && s.key === key,
+    );
+    if (!registryEntry) {
+      res.status(404).json({
+        success: false,
+        error: `No registered setting: ${category}:${key}`,
+      });
+      return;
+    }
+
+    try {
+      const result = await db.execute<{ id: number }>(sql`
+        DELETE FROM admin_config_settings
+        WHERE category    = ${category}
+          AND setting_key = ${key}
+          AND tenant_id IS NULL
+        RETURNING id
+      `);
+
+      const deleted = (result.rows ?? []).length;
+
+      auditLogService
+        .log({
+          userId: modifiedBy ?? 'system',
+          action: 'system_config_reset',
+          resource: 'admin_config_settings',
+          resourceId: `${category}:${key}`,
+          details: {
+            category,
+            key,
+            setting: registryEntry.displayName,
+            defaultValue: registryEntry.defaultValue,
+            rowsDeleted: deleted,
+          },
+          success: true,
+        })
+        .catch((err: unknown) => {
+          routeLogger.warn('Audit log write failed for ops setting reset', {
+            error: safeError(err, 'audit log write failed'),
+          });
+        });
+
+      routeLogger.info('Ops setting reset to default', {
+        category,
+        key,
+        deleted,
+        modifiedBy,
+      });
+
+      res.json({
+        success: true,
+        category,
+        key,
+        defaultValue: registryEntry.defaultValue,
+        message: `${registryEntry.displayName} reset to default`,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to reset ops setting', {
+        error: safeError(error, 'reset failed'),
+        category,
+        key,
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to reset operational setting' });
+    }
+  }),
+);
+
+export default router;

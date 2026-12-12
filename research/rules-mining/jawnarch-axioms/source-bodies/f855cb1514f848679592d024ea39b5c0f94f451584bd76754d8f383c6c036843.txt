@@ -1,0 +1,708 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import { createServer } from 'node:http';
+import express from 'express';
+import type {
+  Request,
+  Response,
+  NextFunction,
+  RequestHandler,
+} from 'express';
+import { getPermissionsForRole } from '../shared/permissions';
+import { identityAdminRouteBindings } from './routes/admin/identityAdmin.authorization';
+
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL = 'postgresql://jawn_iee_runtime@localhost/jawn_iee';
+process.env.SESSION_SECRET = 'runtime-route-coverage-test-secret';
+
+const [
+  { app },
+  { requireAAL, requireAuth, requireIdleTimeout },
+  { requireIeeProductPrincipal, isIeeRouteAuthorizationBindingHandler },
+  { enforceTenantIsolation },
+   { denyUnreviewedSavedSessionAccess },
+  { consentService },
+  { denyUnverifiedVitaConsentAccess },
+  { linkDocumentsToApplication },
+  { caseOwnershipService },
+  { intelligentDocumentStoreService },
+] = await Promise.all([
+  import('./app'),
+  import('./middleware/auth'),
+  import('./middleware/productRouteBinding'),
+  import('./middleware/tenantMiddleware'),
+   import('./middleware/savedSessionAccess'),
+  import('../compliance/pii/consent.service'),
+  import('./routes/consent.routes'),
+  import('./routes/documents/intelligentUpload.routes'),
+  import('../cases/determinations/caseOwnership.service'),
+  import('../documents/classification/intelligentDocumentStore.service'),
+]);
+
+async function withHttpApp<T>(
+  run: (baseUrl: string) => Promise<T>,
+  httpApp = app,
+): Promise<T> {
+  const server = createServer(httpApp);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    return await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  }
+}
+
+test('anonymous VITA consent lookup cannot read session consent records', async () => {
+  const read = mock.method(consentService, 'getConsentsByVitaSession', async () => []);
+  try {
+    await withHttpApp(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/consent/client-consents/vita-session/other-session`);
+      assert.equal(response.status, 403);
+      assert.equal(read.mock.callCount(), 0);
+    });
+  } finally {
+    read.mock.restore();
+  }
+});
+
+test('public filing remains registered, but numeric SSI and Lifeline status reads require login', async () => {
+  await withHttpApp(async (baseUrl) => {
+    for (const program of ['ssi', 'lifeline']) {
+      const response = await fetch(`${baseUrl}/api/applications/${program}/42`);
+      assert.equal(response.status, 401, `${program} case status must not be public`);
+    }
+    // Anonymous browser submissions still need a same-origin CSRF token even
+    // though they do not need a signed-in account.
+    const csrfResponse = await fetch(`${baseUrl}/api/csrf-token`);
+    assert.equal(csrfResponse.status, 200);
+    const { csrfToken } = await csrfResponse.json() as { csrfToken: string };
+    assert.ok(csrfToken);
+    const filing = await fetch(`${baseUrl}/api/applications/lifeline`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-csrf-token': csrfToken,
+        cookie: `__csrf=${csrfToken}`,
+      },
+      body: '{}',
+    });
+    assert.equal(filing.status, 400, 'unauthenticated filing must still reach body validation');
+  });
+});
+
+test('unconfigured life event webhook rejects before accepting even an invalid event', async () => {
+  const previous = process.env.LIFE_EVENTS_WEBHOOK_SECRET;
+  delete process.env.LIFE_EVENTS_WEBHOOK_SECRET;
+  try {
+    await withHttpApp(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/integrations/life-events`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(response.status, 503);
+    });
+  } finally {
+    if (previous === undefined) delete process.env.LIFE_EVENTS_WEBHOOK_SECRET;
+    else process.env.LIFE_EVENTS_WEBHOOK_SECRET = previous;
+  }
+});
+
+test('life event webhook rejects bad credentials but admits the configured machine credential', async () => {
+  const previous = process.env.LIFE_EVENTS_WEBHOOK_SECRET;
+  process.env.LIFE_EVENTS_WEBHOOK_SECRET = 'request-test-only-secret';
+  try {
+    await withHttpApp(async (baseUrl) => {
+      const post = (authorization?: string) => fetch(`${baseUrl}/api/integrations/life-events`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authorization ? { Authorization: authorization } : {}),
+        },
+        body: '{}',
+      });
+      assert.equal((await post()).status, 401);
+      assert.equal((await post('request-test-only-secret')).status, 401);
+      assert.equal((await post('Bearer incorrect')).status, 401);
+      // The malformed body is rejected by the handler, not by authentication.
+      assert.equal((await post('Bearer request-test-only-secret')).status, 400);
+    });
+  } finally {
+    if (previous === undefined) delete process.env.LIFE_EVENTS_WEBHOOK_SECRET;
+    else process.env.LIFE_EVENTS_WEBHOOK_SECRET = previous;
+  }
+});
+
+test('document-link request denies a case outside the applicant authority before any document write', async () => {
+  const access = mock.method(
+    caseOwnershipService,
+    'verifyClientCaseAccess',
+    async () => ({ authorized: false, reason: 'Case not found' }),
+  );
+  const eligible = mock.method(intelligentDocumentStoreService, 'getEligibleDocumentsForLinking');
+  const update = mock.method(intelligentDocumentStoreService, 'updateDocumentCase');
+  const create = mock.method(intelligentDocumentStoreService, 'createVerificationRequirementMet');
+  try {
+    const documentApp = express();
+    documentApp.use(express.json());
+    documentApp.post('/api/documents/link-to-application', (req, res, next) => {
+      req.user = { id: 'other-user' } as Request['user'];
+      void linkDocumentsToApplication(req, res, next).catch(next);
+    });
+    await withHttpApp(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/documents/link-to-application`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ caseId: 123 }),
+      });
+      assert.equal(response.status, 404);
+      assert.equal(access.mock.callCount(), 1);
+      assert.equal(eligible.mock.callCount(), 0);
+      assert.equal(update.mock.callCount(), 0);
+      assert.equal(create.mock.callCount(), 0);
+    }, documentApp);
+  } finally {
+    access.mock.restore();
+    eligible.mock.restore();
+    update.mock.restore();
+    create.mock.restore();
+  }
+});
+
+// These mounts are registered before app.ts's requireAAL(2) layer and have
+// their own documented public or non-session authentication boundary.
+const preAalClassifiedMounts = new Set([
+  '/api/csp-report',
+  '/api/tax-cross-enrollment',
+  '/v1/case-data',
+  '/v1/rac-z3',
+  '/api/stats/meridian-deck',
+  '/api/auth',
+  '/api/internal',
+  '/api/phone/twilio',
+  '/api/sms',
+  '/api/phone/ivr',
+  '/api/docassemble',
+]);
+
+// Direct pre-AAL handlers are classified from app.ts registration, including
+// intentional public probes and endpoints with handler-level/role gates.
+const preAalClassifiedDirectRoutes = new Set([
+  'GET /api/csrf-token',
+  'GET /api/docs',
+  'GET /api/health',
+  'GET /api/health/ready',
+  'GET /api/health/startup',
+  'GET /api/health/tls',
+  'GET /api/health/tls/attestation',
+  'POST /api/health/tls/attestation',
+  'GET /api/health/compliance',
+  'GET /api/health/simple',
+  'GET /api/health/smtp',
+  'GET /api/health/gemini',
+  'GET /api/health/pool',
+  'GET /api/health/metrics',
+  'GET /api/admin/z3-status',
+  'PATCH /api/admin/z3-skip-events/:id/acknowledge',
+  'POST /api/admin/z3-status/reset',
+  'PATCH /api/admin/z3-pool/resize',
+  'GET /api/qc/health',
+]);
+
+interface RuntimeLayer {
+  name?: string;
+  regexp?: RegExp;
+  keys?: Array<{ name: string | number }>;
+  route?: {
+    path: string | string[];
+    methods: Record<string, boolean>;
+    stack?: Array<{ handle: RequestHandler }>;
+  };
+  handle?: RequestHandler & {
+    stack?: RuntimeLayer[];
+  };
+}
+
+function mountPrefix(layer: RuntimeLayer): string {
+  const source = layer.regexp?.source;
+  assert(source, 'mounted Express router should expose its runtime mount regexp');
+  if (source === '^\\/?(?=\\/|$)') return '';
+
+  let prefix = source;
+  if (prefix.startsWith('^\\/')) prefix = prefix.slice(3);
+  else if (prefix.startsWith('^/')) prefix = prefix.slice(2);
+  const terminal = '\\/?(?=\\/|$)';
+  if (prefix.endsWith(terminal)) prefix = prefix.slice(0, -terminal.length);
+  let keyIndex = 0;
+  prefix = prefix.replaceAll('([^\\\\/]+?)', () => {
+    const key = layer.keys?.[keyIndex++]?.name;
+    return `:${key ?? 'param'}`;
+  });
+  return `/${prefix
+    .replaceAll('\\/', '/')
+    .replaceAll('\\.', '.')
+    .replaceAll('\\-', '-')}`;
+}
+
+interface RegisteredRoute {
+  method: string;
+  path: string;
+  outerIndex: number;
+  outerMount: string;
+  precedingHandlers: Function[];
+  routeHandlersBeforeEndpoint: Function[];
+  terminalHandler?: Function;
+}
+
+function registeredRoutes(stack: RuntimeLayer[]): RegisteredRoute[] {
+  const found: RegisteredRoute[] = [];
+
+  function visit(
+    layers: RuntimeLayer[],
+    prefix: string,
+    outerIndex: number,
+    outerMount: string,
+    inheritedHandlers: Array<{ prefix: string; handler: Function }>,
+    rootStack = false,
+  ): void {
+    let precedingHandlers = [...inheritedHandlers];
+    for (const [index, layer] of layers.entries()) {
+      const routeOuterIndex = rootStack ? index : outerIndex;
+      if (layer.route) {
+        const paths = Array.isArray(layer.route.path)
+          ? layer.route.path
+          : [layer.route.path];
+        const methods = Object.entries(layer.route.methods)
+          .filter(([, enabled]) => enabled)
+          .map(([method]) => method.toUpperCase());
+        for (const routePath of paths) {
+          for (const method of methods) {
+            const fullPath = `${prefix}${routePath}` || '/';
+            const reachablePrecedingHandlers = precedingHandlers
+              .filter(({ prefix: candidatePrefix }) =>
+                matchesMount(candidatePrefix, fullPath),
+              )
+              .map(({ handler }) => handler);
+            found.push({
+              method,
+              path: fullPath,
+              outerIndex: routeOuterIndex,
+              outerMount,
+              precedingHandlers: reachablePrecedingHandlers,
+              // A route-local guard must run before its endpoint handler;
+              // handlers mounted after that endpoint cannot protect it.
+              routeHandlersBeforeEndpoint: (layer.route.stack ?? [])
+                .slice(0, -1)
+                .map(({ handle }) => handle),
+              terminalHandler: layer.route.stack?.at(-1)?.handle,
+            });
+          }
+        }
+      } else if (layer.handle?.stack) {
+        const childPrefix = joinMount(prefix, mountPrefix(layer));
+        visit(
+          layer.handle.stack,
+          childPrefix,
+          routeOuterIndex,
+          rootStack ? mountPrefix(layer) : outerMount,
+          precedingHandlers,
+        );
+      } else if (layer.handle) {
+        precedingHandlers.push({
+          prefix: joinMount(prefix, mountPrefix(layer)),
+          handler: layer.handle,
+        });
+      }
+    }
+  }
+
+  visit(stack, '', -1, '', [], true);
+  return found;
+}
+
+function joinMount(parent: string, child: string): string {
+  if (!child) return parent;
+  return `${parent}${child}`;
+}
+
+function matchesMount(mount: string, path: string): boolean {
+  const normalizedMount = mount.replace(/\/+$/, '');
+  return (
+    normalizedMount === '' ||
+    path === normalizedMount ||
+    path.startsWith(`${normalizedMount}/`)
+  );
+}
+
+function hasReachableHandler(
+  route: RegisteredRoute,
+  handler: Function,
+): boolean {
+  return (
+    route.precedingHandlers.includes(handler) ||
+    route.routeHandlersBeforeEndpoint.includes(handler)
+  );
+}
+
+function hasExplicitTerminalDenial(route: RegisteredRoute): boolean {
+  return (
+    route.terminalHandler === denyUnreviewedSavedSessionAccess ||
+    route.terminalHandler === denyUnverifiedVitaConsentAccess ||
+    hasReachableHandler(route, denyUnreviewedSavedSessionAccess)
+  );
+}
+
+test('general public screening is registered separately from local advisory screening', () => {
+  const stack = (app as unknown as { _router: { stack: RuntimeLayer[] } })
+    ._router.stack;
+  const hybridSummary = registeredRoutes(stack).filter(
+    (route) =>
+      route.method === 'POST' &&
+      route.path === '/api/benefit-screening/hybrid-summary',
+  );
+  assert.equal(hybridSummary.length, 1);
+  assert.equal(hybridSummary[0].outerMount, '/api/benefit-screening');
+  assert.equal(hasReachableHandler(hybridSummary[0], requireAuth), false);
+  assert.equal(hasExplicitTerminalDenial(hybridSummary[0]), false);
+});
+
+test('dead router mounts are absent from the runtime registration stack', () => {
+  const removedMounts = new Set([
+    '/api/dev',
+    '/api/document-processing',
+    '/api/tenant',
+  ]);
+  const stack = (app as unknown as { _router: { stack: RuntimeLayer[] } })
+    ._router.stack;
+  assert.deepEqual(
+    stack
+      .map(mountPrefix)
+      .filter((prefix) => removedMounts.has(prefix)),
+    [],
+    'empty routers must not install auth-only phantom API mounts',
+  );
+});
+
+test('CMS aggregate alias has one reachable registration', async () => {
+  const cmsRouter = (
+    await import('./routes/cmsAggregateReporting.routes')
+  ).default as unknown as { stack: RuntimeLayer[] };
+  const aggregateAliasRegistrations = cmsRouter.stack.filter(
+    (layer) =>
+      layer.route?.path === '/aggregate-report' &&
+      layer.route.methods.get,
+  );
+  assert.equal(
+    aggregateAliasRegistrations.length,
+    1,
+    'the first aggregate alias already owns this path; later duplicate is unreachable',
+  );
+});
+
+test('app-owned health probes are not shadowed by later router duplicates', async () => {
+  const healthRouter = (
+    await import('./routes/healthBreakers.routes')
+  ).default as unknown as { stack: RuntimeLayer[] };
+  const routerHealthGets = healthRouter.stack.filter(
+    (layer) =>
+      layer.route?.methods.get &&
+      (layer.route.path === '/pool' || layer.route.path === '/ready'),
+  );
+  assert.equal(routerHealthGets.length, 0);
+
+  const stack = (app as unknown as { _router: { stack: RuntimeLayer[] } })
+    ._router.stack;
+  const routes = registeredRoutes(stack);
+  for (const path of ['/api/health/pool', '/api/health/ready']) {
+    assert.equal(
+      routes.filter((route) => route.method === 'GET' && route.path === path)
+        .length,
+      1,
+      `${path} must retain its single app-level owner`,
+    );
+  }
+});
+
+test('phantom sitemap redirects retain their complete literal route set', () => {
+  const sitemapPaths = [
+    '/sitemap_index.xml',
+    '/sitemap-index.xml',
+    '/sitemaps.xml',
+    '/sitemap1.xml',
+    '/post-sitemap.xml',
+    '/page-sitemap.xml',
+    '/news-sitemap.xml',
+    '/product-sitemap.xml',
+  ];
+  const stack = (app as unknown as { _router: { stack: RuntimeLayer[] } })
+    ._router.stack;
+  const routes = registeredRoutes(stack);
+  for (const path of sitemapPaths) {
+    assert.equal(
+      routes.filter((route) => route.method === 'GET' && route.path === path)
+        .length,
+      1,
+      `${path} must remain registered exactly once`,
+    );
+  }
+});
+
+test('production Express stack distinguishes public registrations from authenticated group mounts', () => {
+  const stack = (app as unknown as { _router: { stack: RuntimeLayer[] } })
+    ._router.stack;
+  const aalHandlerSource = requireAAL(2).toString();
+  const aalGateIndex = stack.findIndex(
+    (layer) =>
+      mountPrefix(layer) === '/api' &&
+      layer.handle?.toString() === aalHandlerSource,
+  );
+  assert.notEqual(
+    aalGateIndex,
+    -1,
+    'production app must retain its /api requireAAL(2) middleware boundary',
+  );
+
+  const routes = registeredRoutes(stack).filter(
+    ({ path }) => path === '/api' || path.startsWith('/api/') || path.startsWith('/v1/'),
+  );
+  assert.ok(routes.length > 100, 'route inventory must come from the mounted Express stack');
+
+  const afterAal = routes.filter(({ outerIndex }) => outerIndex > aalGateIndex);
+  const unclassifiedBeforeAal: string[] = [];
+  const afterAalWithoutSessionAuth: RegisteredRoute[] = [];
+  const afterAalWithIncompleteProductChain: RegisteredRoute[] = [];
+
+  for (const route of routes) {
+    const directKey = `${route.method} ${route.path}`;
+    if (route.outerIndex < aalGateIndex) {
+      if (
+        !preAalClassifiedMounts.has(route.outerMount) &&
+        !preAalClassifiedDirectRoutes.has(directKey)
+      ) {
+        unclassifiedBeforeAal.push(
+          `${directKey} (mount ${route.outerMount || '<direct>'})`,
+        );
+      }
+      continue;
+    }
+
+    // AAL is not authentication: requireAAL(2) calls next() without a user.
+    // Public intake and independently authenticated API-key routes are also
+    // registered after this layer. Their registration position cannot turn
+    // them into session-authenticated routes.
+    if (!hasReachableHandler(route, requireAuth) &&
+        !hasExplicitTerminalDenial(route)) {
+      afterAalWithoutSessionAuth.push(route);
+      continue;
+    }
+
+    // Check the shared authenticated-group tuple only for group-mounted
+    // principals. A route-local principal may use a different, explicit
+    // tenant/ownership check (such as the application status routes).
+    const isIdentityAdmin = route.path.startsWith(
+      '/api/admin/identity-admin/',
+    );
+    if (
+      !isIdentityAdmin &&
+      route.precedingHandlers.includes(requireIeeProductPrincipal) &&
+      (!hasReachableHandler(route, requireIdleTimeout) ||
+        !hasReachableHandler(route, enforceTenantIsolation))
+    ) {
+      afterAalWithIncompleteProductChain.push(route);
+    }
+  }
+
+  const incompleteChainSamples = afterAalWithIncompleteProductChain
+    .map((route) => `${route.method} ${route.path} (mount ${route.outerMount})`);
+
+  assert.equal(
+    unclassifiedBeforeAal.length,
+    0,
+    `${unclassifiedBeforeAal.length} pre-AAL backend routes lack an exact public/independent-auth classification:\n${unclassifiedBeforeAal.join('\n')}`,
+  );
+  // Classification by position is invalid: this set includes public filing,
+  // machine-key endpoints, route-local role guards, and still-unresolved
+  // candidates. Keep each sensitive path's guard assertion explicit instead
+  // of silently treating this entire set as either safe or protected.
+  assert.ok(
+    afterAalWithoutSessionAuth.some(
+      (route) => route.method === 'POST' && route.path === '/api/applications/snap',
+    ),
+    'public SNAP filing must not inherit session authentication from AAL',
+  );
+  for (const path of [
+    '/api/applications/ssi/:applicationId',
+    '/api/applications/lifeline/:applicationId',
+    '/api/applications/multi-benefit/:applicationId/status',
+  ]) {
+    const matching = afterAal.filter(
+      (route) => route.method === 'GET' && route.path === path,
+    );
+    assert.equal(matching.length, 1, `${path} must have exactly one live GET`);
+    assert.ok(
+      hasReachableHandler(matching[0], requireAuth) &&
+        hasReachableHandler(matching[0], requireIeeProductPrincipal),
+      `${path} must require a real product-bound session before case status`,
+    );
+  }
+  assert.equal(
+    afterAalWithIncompleteProductChain.length,
+    0,
+    `${afterAalWithIncompleteProductChain.length} authenticated after-AAL leaves have requireIeeProductPrincipal but lack the expected idle/tenant middleware:\n${incompleteChainSamples.join('\n')}`,
+  );
+
+});
+
+test('every mounted identity-admin endpoint has an exact fail-closed binding', () => {
+  const stack = (app as unknown as { _router: { stack: RuntimeLayer[] } })
+    ._router.stack;
+  const identityAdminRoutes = registeredRoutes(stack).filter(
+    ({ outerMount }) => outerMount === '/api/admin/identity-admin',
+  );
+  assert.equal(identityAdminRoutes.length, identityAdminRouteBindings.length);
+  const unboundIdentityAdminRoutes = identityAdminRoutes.filter((route) => {
+    const localPath = route.path.slice('/api/admin/identity-admin'.length) || '/';
+    const hasBinding = identityAdminRouteBindings.some((binding) => {
+      const patternParts = binding.path.split('/').filter(Boolean);
+      const routeParts = localPath.split('/').filter(Boolean);
+      return (
+        binding.method === route.method &&
+        patternParts.length === routeParts.length &&
+        patternParts.every((part, index) =>
+          part.startsWith(':') ? Boolean(routeParts[index]) : part === routeParts[index],
+        )
+      );
+    });
+    return (
+      !hasBinding ||
+      !route.precedingHandlers.some(isIeeRouteAuthorizationBindingHandler)
+    );
+  });
+  assert.deepEqual(
+    unboundIdentityAdminRoutes.map((route) => `${route.method} ${route.path}`),
+    [],
+    'every identity-admin endpoint must have its exact runtime route binding',
+  );
+});
+
+test('requireAuth denies an anonymous request without relying on app DB state', async () => {
+  let status = 200;
+  let body: unknown;
+  const req = {
+    originalUrl: '/api/cases',
+    headers: {},
+  } as unknown as Request;
+  const res = {
+    status(code: number) {
+      status = code;
+      return this;
+    },
+    json(value: unknown) {
+      body = value;
+      return this;
+    },
+  } as unknown as Response;
+
+  await requireAuth(req, res, (() => {
+    assert.fail('anonymous request must not reach the protected route');
+  }) as NextFunction);
+
+  assert.equal(status, 401);
+  assert.deepEqual(body, {
+    error: 'Authentication required',
+    message: 'Please log in to access this resource',
+  });
+});
+
+test('requireAuth rejects an expired absolute session before user hydration', async () => {
+  let status = 200;
+  let body: unknown;
+  let destroyed = false;
+  const req = {
+    originalUrl: '/api/cases',
+    headers: {},
+    session: {
+      userId: 'expired-user',
+      absoluteExpiry: Date.now() - 1,
+      destroy(callback: (error?: Error) => void) {
+        destroyed = true;
+        callback();
+      },
+    },
+  } as unknown as Request;
+  const res = {
+    status(code: number) {
+      status = code;
+      return this;
+    },
+    json(value: unknown) {
+      body = value;
+      return this;
+    },
+  } as unknown as Response;
+
+  await requireAuth(req, res, (() => {
+    assert.fail('expired session must not reach the protected route');
+  }) as NextFunction);
+
+  assert.equal(status, 401);
+  assert.equal(destroyed, true);
+  assert.deepEqual(body, {
+    error: 'Session expired',
+    code: 'SESSION_EXPIRED_ABSOLUTE',
+    message:
+      'Your session has reached its maximum duration. Please log in again.',
+  });
+});
+
+test('AAL3 route policy rejects a valid jawn_iee principal at AAL2', async () => {
+  let status = 200;
+  let body: unknown;
+  const user = {
+    id: 'assurance-test-user',
+    role: 'platform_admin',
+    productAuthorization: {
+      productId: 'jawn_iee',
+      principalId: 'assurance-test-user',
+      role: 'platform_admin',
+      authorityRole: 'platform_admin',
+      requiredAal: 3,
+      tenantId: 'tenant-1',
+      permissions: getPermissionsForRole('platform_admin'),
+      scope: { tenantId: 'tenant-1' },
+    },
+  };
+  const req = {
+    originalUrl: '/api/sensitive-export',
+    user,
+    session: { aal: 2 },
+  } as unknown as Request;
+  const res = {
+    status(code: number) {
+      status = code;
+      return this;
+    },
+    json(value: unknown) {
+      body = value;
+      return this;
+    },
+  } as unknown as Response;
+
+  await requireAAL(3)(req, res, (() => {
+    assert.fail('AAL2 principal must not reach an AAL3 route');
+  }) as NextFunction);
+
+  assert.equal(status, 403);
+  assert.deepEqual(body, {
+    error: 'AAL3 required',
+    code: 'INSUFFICIENT_AAL',
+    message:
+      'This action requires hardware-bound FIDO2 authentication. Please verify with your security key at POST /api/auth/webauthn/authentication/verify.',
+    currentAAL: 2,
+    requiredAAL: 3,
+  });
+});

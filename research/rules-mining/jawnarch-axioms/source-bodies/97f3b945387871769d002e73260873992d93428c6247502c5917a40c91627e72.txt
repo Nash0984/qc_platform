@@ -1,0 +1,422 @@
+/**
+ * TANF Federal Reporting Routes — ACF-199 and ACF-196R
+ *
+ * 45 CFR § 265   — TANF reporting requirements
+ * 45 CFR § 265.3 — Quarterly data reports (ACF-199)
+ * 45 CFR § 265.9 — Expenditure reports (ACF-196R)
+ *
+ * Access: program_admin and jurisdiction_admin roles only.
+ * All extract generation events are written to the cryptographic audit ledger.
+ */
+
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { z } from 'zod';
+import {
+  tanfFederalReportingService,
+  type ReportingQuarter,
+} from '../../compliance/reporting/tanfFederalReporting.service';
+import { SUPPORTED_JURISDICTIONS } from '../../engine/policy/adapters/jurisdictionRulesEngines.service';
+
+const routeLogger = createLogger('tanfFederalReporting');
+
+const GenerateExtractSchema = z.object({
+  jurisdictionCode: z.string().min(2).max(10),
+  fiscalYear: z.number().int().min(2000).max(2100),
+  quarter: z.enum(['Q1', 'Q2', 'Q3', 'Q4']),
+  format: z.enum(['csv', 'fixed-width']).optional().default('csv'),
+});
+
+const ListExtractSchema = z.object({
+  extractType: z.enum(['acf199', 'acf196r']).optional(),
+  jurisdictionCode: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+const RecordSubmissionSchema = z.object({
+  runId: z.number().int().positive(),
+  submissionMethod: z
+    .enum(['manual_upload', 'api', 'sftp', 'email', 'other'])
+    .optional()
+    .default('manual_upload'),
+  hhsConfirmationNumber: z.string().max(128).optional(),
+  submissionStatus: z
+    .enum(['pending', 'accepted', 'rejected', 'under_review'])
+    .optional()
+    .default('pending'),
+  notes: z.string().max(2000).optional(),
+});
+
+const ListSubmissionsSchema = z.object({
+  runId: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(attachExecutionContext);
+router.use(requireMinimumRole('program_admin'));
+
+/**
+ * GET /api/tanf-federal-reporting/runs
+ * List extract generation runs with optional filters.
+ */
+/** @apiDoc {"title":"List Runs","auth":"user","description":"Returns a list of runs records in the Other domain. No authentication required."} */
+router.get(
+  '/runs',
+  asyncHandler(async (req, res) => {
+    const parsed = ListExtractSchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid query parameters',
+        details: parsed.error.issues,
+      });
+    }
+    try {
+      const runs = await tanfFederalReportingService.listExtractRuns({
+        extractType: parsed.data.extractType,
+        jurisdictionCode: parsed.data.jurisdictionCode,
+        limit: parsed.data.limit,
+      });
+      return res.json({ success: true, data: runs });
+    } catch (err) {
+      routeLogger.error('Error listing extract runs', {
+        error: safeError(err, 'Internal error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: safeError(err, 'Failed to list extract runs'),
+      });
+    }
+  }),
+);
+
+/**
+ * GET /api/tanf-federal-reporting/jurisdictions
+ * List supported jurisdictions for TANF reporting.
+ */
+/** @apiDoc {"title":"List Jurisdictions","auth":"user","description":"Returns a list of jurisdictions records in the Other domain. No authentication required."} */
+router.get(
+  '/jurisdictions',
+  asyncHandler(async (_req, res) => {
+    return res.json({
+      success: true,
+      data: SUPPORTED_JURISDICTIONS,
+    });
+  }),
+);
+
+/**
+ * POST /api/tanf-federal-reporting/acf199/generate
+ * Generate a new ACF-199 quarterly extract for the specified jurisdiction and quarter.
+ * Writes to audit ledger citing 45 CFR § 265.3.
+ */
+/** @apiDoc {"title":"Generate Acf199","auth":"user","description":"Generates a new generate artifact. Requires authentication.","requestShape":{"jurisdictionCode":"required","fiscalYear":"required","quarter":"required","format":"required"}} */
+router.post(
+  '/acf199/generate',
+  asyncHandler(async (req, res) => {
+    const parsed = GenerateExtractSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+    try {
+      const { jurisdictionCode, fiscalYear, quarter, format } = parsed.data;
+      const result = await tanfFederalReportingService.generateAcf199Extract({
+        jurisdictionCode,
+        fiscalYear,
+        quarter: quarter as ReportingQuarter,
+        format,
+        generatedByUserId: req.user?.id,
+        generatedByUsername: req.user?.username,
+      });
+      try {
+        await auditLogService.log({
+          action: 'tanf_acf199_extract_generated',
+          userId: String(req.user?.id ?? 'unknown'),
+          resource: 'tanf_federal_report',
+          resourceId: String(result.runId),
+          details: {
+            jurisdictionCode,
+            fiscalYear,
+            quarter,
+            recordCount: result.recordCount,
+          },
+        });
+      } catch {
+        // audit failure must not block extract generation
+      }
+      return res.json({
+        success: true,
+        data: {
+          runId: result.runId,
+          recordCount: result.recordCount,
+          extractType: 'acf199',
+          jurisdictionCode,
+          fiscalYear,
+          quarter,
+          statutoryCitation: '45 CFR § 265.3',
+          workParticipationRatePct: result.workParticipationRatePct,
+          workParticipationWarning: result.workParticipationWarning,
+        },
+      });
+    } catch (err) {
+      routeLogger.error('Error generating ACF-199 extract', {
+        error: safeError(err, 'Internal error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: safeError(err, 'Failed to generate ACF-199 extract'),
+      });
+    }
+  }),
+);
+
+/**
+ * GET /api/tanf-federal-reporting/acf199/:runId/download
+ * Download a previously generated ACF-199 extract.
+ *
+ * Automatically serves fixed-width TDRS format (.dat) when the run was
+ * generated with format='fixed-width', otherwise serves CSV (.csv).
+ * The Content-Disposition filename extension reflects the actual format.
+ */
+/** @apiDoc {"title":"Get Download","auth":"user","description":"Returns a single download record by the provided identifier. No authentication required."} */
+router.get(
+  '/acf199/:runId/download',
+  asyncHandler(async (req, res) => {
+    const runId = parseInt(String(req.params.runId), 10);
+    if (isNaN(runId) || runId <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid run ID' });
+    }
+    try {
+      const result = await tanfFederalReportingService.downloadAcf199Csv(runId);
+      const isFixedWidth = result.format === 'fixed-width';
+      const ext = isFixedWidth ? 'dat' : 'csv';
+      res.setHeader(
+        'Content-Type',
+        isFixedWidth ? 'application/octet-stream' : 'text/csv',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="ACF199_run${runId}.${ext}"`,
+      );
+      return res.send(result.content);
+    } catch (err) {
+      routeLogger.error('Error downloading ACF-199 extract', {
+        runId,
+        error: safeError(err, 'Internal error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: safeError(err, 'Failed to download ACF-199 extract'),
+      });
+    }
+  }),
+);
+
+/**
+ * POST /api/tanf-federal-reporting/acf196r/generate
+ * Generate a new ACF-196R quarterly expenditure summary.
+ * Writes to audit ledger citing 45 CFR § 265.9.
+ */
+/** @apiDoc {"title":"Generate Acf196r","auth":"user","description":"Generates a new generate artifact. Requires authentication.","requestShape":{"jurisdictionCode":"required","fiscalYear":"required","quarter":"required","format":"required"}} */
+router.post(
+  '/acf196r/generate',
+  asyncHandler(async (req, res) => {
+    const parsed = GenerateExtractSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+    try {
+      const { jurisdictionCode, fiscalYear, quarter, format } = parsed.data;
+      const result = await tanfFederalReportingService.generateAcf196rExtract({
+        jurisdictionCode,
+        fiscalYear,
+        quarter: quarter as ReportingQuarter,
+        format,
+        generatedByUserId: req.user?.id,
+        generatedByUsername: req.user?.username,
+      });
+      try {
+        await auditLogService.log({
+          action: 'tanf_acf196r_extract_generated',
+          userId: String(req.user?.id ?? 'unknown'),
+          resource: 'tanf_federal_report',
+          resourceId: String(result.runId),
+          details: { jurisdictionCode, fiscalYear, quarter },
+        });
+      } catch {
+        // audit failure must not block extract generation
+      }
+      return res.json({
+        success: true,
+        data: {
+          runId: result.runId,
+          extractType: 'acf196r',
+          jurisdictionCode,
+          fiscalYear,
+          quarter,
+          statutoryCitation: '45 CFR § 265.9',
+          workParticipationRatePct: result.workParticipationRatePct,
+          workParticipationWarning: result.workParticipationWarning,
+        },
+      });
+    } catch (err) {
+      routeLogger.error('Error generating ACF-196R extract', {
+        error: safeError(err, 'Internal error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: safeError(err, 'Failed to generate ACF-196R extract'),
+      });
+    }
+  }),
+);
+
+/**
+ * GET /api/tanf-federal-reporting/acf196r/:runId/download
+ * Download a previously generated ACF-196R extract as CSV.
+ */
+/** @apiDoc {"title":"Get Download","auth":"user","description":"Returns a single download record by the provided identifier. No authentication required."} */
+router.get(
+  '/acf196r/:runId/download',
+  asyncHandler(async (req, res) => {
+    const runId = parseInt(String(req.params.runId), 10);
+    if (isNaN(runId) || runId <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid run ID' });
+    }
+    try {
+      const csv = await tanfFederalReportingService.downloadAcf196rCsv(runId);
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="ACF196R_run${runId}.csv"`,
+      );
+      return res.send(csv);
+    } catch (err) {
+      routeLogger.error('Error downloading ACF-196R CSV', {
+        runId,
+        error: safeError(err, 'Internal error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: safeError(err, 'Failed to download ACF-196R extract'),
+      });
+    }
+  }),
+);
+
+/**
+ * POST /api/tanf-federal-reporting/submissions
+ * Record a submission event for an extract run.
+ * Body: { runId, submissionMethod?, hhsConfirmationNumber?, submissionStatus?, notes? }
+ */
+/** @apiDoc {"title":"Create Submission","auth":"user","description":"Creates a new submissions record. No authentication required.","requestShape":{"runId":"required","submissionMethod":"required","hhsConfirmationNumber":"required","submissionStatus":"required","notes":"required"}} */
+router.post(
+  '/submissions',
+  asyncHandler(async (req, res) => {
+    const parsed = RecordSubmissionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+    try {
+      const {
+        runId,
+        submissionMethod,
+        hhsConfirmationNumber,
+        submissionStatus,
+        notes,
+      } = parsed.data;
+      const submission = await tanfFederalReportingService.recordSubmission({
+        runId,
+        submissionMethod,
+        hhsConfirmationNumber,
+        submissionStatus,
+        notes,
+        submittedByUserId: req.user?.id,
+        submittedByUsername: req.user?.username,
+      });
+      try {
+        await auditLogService.log({
+          action: 'tanf_submission_recorded',
+          userId: String(req.user?.id ?? 'unknown'),
+          resource: 'tanf_federal_report',
+          resourceId: String(runId),
+          details: {
+            submissionMethod,
+            submissionStatus,
+            hhsConfirmationNumber,
+          },
+        });
+      } catch {
+        // audit failure must not block submission recording
+      }
+      return res.status(201).json({ success: true, data: submission });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const statusCode = msg.includes('not found') ? 404 : 500;
+      routeLogger.error('Error recording TANF submission', {
+        error: safeError(err, 'Internal error'),
+      });
+      return res.status(statusCode).json({
+        success: false,
+        error: safeError(err, 'Failed to record submission'),
+      });
+    }
+  }),
+);
+
+/**
+ * GET /api/tanf-federal-reporting/submissions
+ * List submission log entries, optionally filtered by runId.
+ * Query params: runId?, limit?
+ */
+/** @apiDoc {"title":"List Submissions","auth":"user","description":"Returns a list of submissions records in the Other domain. No authentication required."} */
+router.get(
+  '/submissions',
+  asyncHandler(async (req, res) => {
+    const parsed = ListSubmissionsSchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid query parameters',
+        details: parsed.error.issues,
+      });
+    }
+    try {
+      const submissions = await tanfFederalReportingService.listSubmissions({
+        runId: parsed.data.runId,
+        limit: parsed.data.limit,
+      });
+      return res.json({ success: true, data: submissions });
+    } catch (err) {
+      routeLogger.error('Error listing TANF submissions', {
+        error: safeError(err, 'Internal error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: safeError(err, 'Failed to list submissions'),
+      });
+    }
+  }),
+);
+
+export default router;

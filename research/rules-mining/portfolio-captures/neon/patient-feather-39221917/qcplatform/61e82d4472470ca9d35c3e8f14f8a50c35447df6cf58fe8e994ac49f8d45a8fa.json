@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "patient-feather-39221917",
+    "branchId": "br-fragrant-fog-b7sazagf",
+    "database": "qcplatform"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/patient-feather-39221917/qcplatform-1950.json",
+  "rawCaptureSha256": "61e82d4472470ca9d35c3e8f14f8a50c35447df6cf58fe8e994ac49f8d45a8fa",
+  "sourceObjectCount": 2493,
+  "offset": 1950,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_batches_rows_received_not_null",
+      "signature": "44236",
+      "definition": "NOT NULL rows_received",
+      "definitionSha256": "7cdce406130c23734acbc7d943a738d314817501e1fdc8aa4f7a4b5b1ef42a98",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_agency_id_not_null",
+      "signature": "44209",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_amount_cents_check",
+      "signature": "44205",
+      "definition": "CHECK (amount_cents >= 0)",
+      "definitionSha256": "475177d4eb32b85facb3ec4e77522a6198b78fab1417648fee110b91746237e3",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_amount_cents_not_null",
+      "signature": "44213",
+      "definition": "NOT NULL amount_cents",
+      "definitionSha256": "735e93e9cd6c7948f71a42a583113806efb0e7d10c4423127480bbdcaf2c4156",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_case_id_employer_period_month_key",
+      "signature": "44223",
+      "definition": "UNIQUE (case_id, employer, period_month)",
+      "definitionSha256": "bc7a006d2ce7610d2bf070111b8f58046b6787ad5e0da0aacdb9d07ed349385d",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_case_id_fkey",
+      "signature": "44224",
+      "definition": "FOREIGN KEY (case_id) REFERENCES cases(id)",
+      "definitionSha256": "31f65f5d0984fade5262b8ad322189d3419da65a0efb117d49da899c85947b45",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_case_id_not_null",
+      "signature": "44210",
+      "definition": "NOT NULL case_id",
+      "definitionSha256": "7df391dbc8ed38c421b8d3f9c5278c2de820bd2a7a0d22c24bd1bb0d97af9920",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_data_source_check",
+      "signature": "44206",
+      "definition": "CHECK (data_source = ANY (ARRAY['case'::text, 'irs'::text, 'ssa'::text]))",
+      "definitionSha256": "6785823eabfd561fdf520443f938ffe827e2b097ea0b166a004ba32f79a4aa58",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_data_source_not_null",
+      "signature": "44214",
+      "definition": "NOT NULL data_source",
+      "definitionSha256": "5c68a8232e3a00f8f53616c52bee3835742bdd7455c4c69efe92a6b8f5c626c5",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_employer_not_null",
+      "signature": "44211",
+      "definition": "NOT NULL employer",
+      "definitionSha256": "f2e4f89ad56032795bf36df1956666e8026536d987667bea1b9073daf2e08171",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_id_not_null",
+      "signature": "44208",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_load_route_check",
+      "signature": "44207",
+      "definition": "CHECK (load_route = ANY (ARRAY['file'::text, 'feed'::text, 'reviewer'::text]))",
+      "definitionSha256": "3ac02e6fa6bcb9c7a79aab1a4fefad4ba8da91a57bc57adf27e6eca648c6fc18",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_load_route_not_null",
+      "signature": "44215",
+      "definition": "NOT NULL load_route",
+      "definitionSha256": "08f27a611b6fa7f46941c5b324cadc704c6bfb0e546d23ff902488fa3d72db10",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_loaded_at_not_null",
+      "signature": "44217",
+      "definition": "NOT NULL loaded_at",
+      "definitionSha256": "1d858cf8010a0e09dd458d54428056ef532220c64de3ad47cd719e71ab155dc0",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_loaded_by_not_null",
+      "signature": "44216",
+      "definition": "NOT NULL loaded_by",
+      "definitionSha256": "89165f59bb81b5cd66cb3e7314a13e0901a04ad7a6ddd69c3ba4e1c1b0a8516e",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_period_month_check",
+      "signature": "44204",
+      "definition": "CHECK (period_month ~ '^\\d{4}-(0[1-9]|1[0-2])$'::text)",
+      "definitionSha256": "1fb81077487c61fadad4fb3bc8a525c5025d470366bff4903e2faea5663c78a3",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_period_month_not_null",
+      "signature": "44212",
+      "definition": "NOT NULL period_month",
+      "definitionSha256": "ad264f152e34f15cf903e103eea8ec702cd10c1b34a760cbde62150ae0a608b5",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "wage_records_pkey",
+      "signature": "44221",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials_agency_id_not_null",
+      "signature": "44573",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials_counter_not_null",
+      "signature": "41122",
+      "definition": "NOT NULL counter",
+      "definitionSha256": "10ccaaeb1254869aed0687a89ba6b9aab1d568604b0d4503e6bd60ed95e1edb7",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials_created_at_not_null",
+      "signature": "41123",
+      "definition": "NOT NULL created_at",
+      "definitionSha256": "2af743a020ee4a6018285c0ec6165c67ece56507fc3276ac26cc9ac85ac9e55b",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials_id_not_null",
+      "signature": "41119",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials_pkey",
+      "signature": "41127",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials_public_key_not_null",
+      "signature": "41121",
+      "definition": "NOT NULL public_key",
+      "definitionSha256": "d1f6bee67114037964fe2bc1ed829327fb96b3298a7b02f30d2ee399850a061a",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials_user_id_fkey",
+      "signature": "41128",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+      "definitionSha256": "35bba6df01802e7850bd1a753b95ff643a2a01ec56aa476981cbe9dc42705cf3",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials_user_id_not_null",
+      "signature": "41120",
+      "definition": "NOT NULL user_id",
+      "definitionSha256": "f1e5efd48d38e86b3914417bf450892b9182426168f134abb361ddd83dc0a746",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "workflow_marks_idx_not_null",
+      "signature": "42154",
+      "definition": "NOT NULL idx",
+      "definitionSha256": "5e7e963fbfc5e82e75d1d1ff9eda3932a7b2864d16f8a6ebc4811654508be28f",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "workflow_marks_kind_not_null",
+      "signature": "42153",
+      "definition": "NOT NULL kind",
+      "definitionSha256": "fad9a10b91a3fbeafe30a0577b442553c1986b3244368a78ac1323ce02015690",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "workflow_marks_pkey",
+      "signature": "42158",
+      "definition": "PRIMARY KEY (kind)",
+      "definitionSha256": "42da7b0f05a8185a4086518876e8a95cb318957d7824cab1ee1c0520bf7926cf",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_changes_approved_by",
+      "signature": "43025",
+      "definition": "CREATE INDEX access_changes_approved_by ON public.access_changes USING btree (approved_by) WHERE (approved_by IS NOT NULL)",
+      "definitionSha256": "694b18c4bbab7078126da2ec2812ea0f9e84bd18dee9f47b057d2de8220792c0",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_changes_concurred_by",
+      "signature": "43026",
+      "definition": "CREATE INDEX access_changes_concurred_by ON public.access_changes USING btree (concurred_by) WHERE (concurred_by IS NOT NULL)",
+      "definitionSha256": "8387eb94ee79ee05e4da325e4130840a4a4ee3fc38137becc6eff79d0846d6d1",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_changes_pkey",
+      "signature": "42995",
+      "definition": "CREATE UNIQUE INDEX access_changes_pkey ON public.access_changes USING btree (id)",
+      "definitionSha256": "6965ca07a7afb6cab2b33fb13a0e96fccfbf4f0614bd44b14e91603f890e9c8c",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_changes_proposed_by",
+      "signature": "43024",
+      "definition": "CREATE INDEX access_changes_proposed_by ON public.access_changes USING btree (proposed_by)",
+      "definitionSha256": "1384176c662673b3fe00b45d8d661306b6f51ff415000b5b1f0c385d383d771b",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_changes_rejected_by",
+      "signature": "43027",
+      "definition": "CREATE INDEX access_changes_rejected_by ON public.access_changes USING btree (rejected_by) WHERE (rejected_by IS NOT NULL)",
+      "definitionSha256": "f0e6e6917a5743564db9733a1405cc6a5232f6507b780458a29b44bf3293f74a",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_changes_rollback_of",
+      "signature": "43028",
+      "definition": "CREATE INDEX access_changes_rollback_of ON public.access_changes USING btree (rollback_of) WHERE (rollback_of IS NOT NULL)",
+      "definitionSha256": "79be6426b4106ab624536f4050129f35b4d4a3e9db3e773baa6650fbca7c1d16",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_changes_status",
+      "signature": "43023",
+      "definition": "CREATE INDEX access_changes_status ON public.access_changes USING btree (agency_id, status)",
+      "definitionSha256": "f73b831d3493e38e34cf9cc9497ea9f760e20e678bfc6e92ad9396777270bde3",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_changes_version",
+      "signature": "43022",
+      "definition": "CREATE UNIQUE INDEX access_changes_version ON public.access_changes USING btree (agency_id, version) WHERE (version IS NOT NULL)",
+      "definitionSha256": "edea33f0866e0cd3028b26831f3bdcc4dc96e8132c037cce6ce073fd4ead6254",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_review_items_pkey",
+      "signature": "44523",
+      "definition": "CREATE UNIQUE INDEX access_review_items_pkey ON public.access_review_items USING btree (review_id, user_id)",
+      "definitionSha256": "8c232120afb30ce90b6195650543ff54dd852fb438ec8d019b36f8a4c8657093",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_reviews_pkey",
+      "signature": "44506",
+      "definition": "CREATE UNIQUE INDEX access_reviews_pkey ON public.access_reviews USING btree (id)",
+      "definitionSha256": "c8b49dc34d393447dd6e188a287705c36a5974b47152a21ff228cd118f5a4a2d",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "access_reviews_scope",
+      "signature": "44508",
+      "definition": "CREATE INDEX access_reviews_scope ON public.access_reviews USING btree (agency_id, scope, opened_at DESC)",
+      "definitionSha256": "2ab61fb50c2da29101547d7c89a632448112a7db233ff880c21b2f056503f41d",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "account_notices_once",
+      "signature": "41065",
+      "definition": "CREATE UNIQUE INDEX account_notices_once ON public.account_notices USING btree (agency_id, dedupe_key) WHERE (dedupe_key IS NOT NULL)",
+      "definitionSha256": "71f6d6d933180c587a403da086f032ac42989cfb23fd4399446595f0cd44d30f",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "account_notices_pkey",
+      "signature": "41058",
+      "definition": "CREATE UNIQUE INDEX account_notices_pkey ON public.account_notices USING btree (id)",
+      "definitionSha256": "4bc25b5f278d8eeac7af4e78c9dadedaf4039648fbbc301638984c7e9e2b79ef",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "account_notices_user",
+      "signature": "41066",
+      "definition": "CREATE INDEX account_notices_user ON public.account_notices USING btree (agency_id, user_id) WHERE (read_at IS NULL)",
+      "definitionSha256": "79a5f7b51a3be30f157d6aadb8f1a9c5276ea6de751187172048966ba1f7230d",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "alert_actions_alert",
+      "signature": "42970",
+      "definition": "CREATE INDEX alert_actions_alert ON public.alert_actions USING btree (alert_id)",
+      "definitionSha256": "46173033a1f980dfed95fdf8385dbc72ef402ed89a2297c06116a627c3fd9ba4",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "alert_actions_pkey",
+      "signature": "41708",
+      "definition": "CREATE UNIQUE INDEX alert_actions_pkey ON public.alert_actions USING btree (id)",
+      "definitionSha256": "36a6d4e98bf5fcae526eef501c78069906ce2e53a422926c8cf729c02be7ef98",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "alert_emails_pkey",
+      "signature": "41744",
+      "definition": "CREATE UNIQUE INDEX alert_emails_pkey ON public.alert_emails USING btree (id)",
+      "definitionSha256": "2bfb13ba91756685a9e5a371347d72ea9364c2393bd73db910593358b91bcae5",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "alert_preferences_pkey",
+      "signature": "41727",
+      "definition": "CREATE UNIQUE INDEX alert_preferences_pkey ON public.alert_preferences USING btree (agency_id, user_id)",
+      "definitionSha256": "d965ea578cc0555c0c87a6b2fb888a3aa48ba59a7ae24e88b71cc3e170f8888b",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "alert_rules_agency_id_name_key",
+      "signature": "41665",
+      "definition": "CREATE UNIQUE INDEX alert_rules_agency_id_name_key ON public.alert_rules USING btree (agency_id, name)",
+      "definitionSha256": "f96f5537fb0f84871d827cc8a95894c022538d7d380e97a7a9933ea177bfa1d5",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "alert_rules_pkey",
+      "signature": "41663",
+      "definition": "CREATE UNIQUE INDEX alert_rules_pkey ON public.alert_rules USING btree (id)",
+      "definitionSha256": "f20ec86850c4352238be5aa3e004d128a8ed094386f2f0904aefd1bed125a6ab",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "alerts_one_live",
+      "signature": "41693",
+      "definition": "CREATE UNIQUE INDEX alerts_one_live ON public.alerts USING btree (agency_id, rule_id, case_id, recipient_id) WHERE (resolved_at IS NULL)",
+      "definitionSha256": "d645920a9b6ee0cdf41b960fd4ac4bd407c8db3ebf4007e61427307ef23f267c",
+      "observedAt": "2026-11-12T22:47:18.549Z",
+      "transactionSnapshot": "47108:47108:"
+    }
+  ]
+}

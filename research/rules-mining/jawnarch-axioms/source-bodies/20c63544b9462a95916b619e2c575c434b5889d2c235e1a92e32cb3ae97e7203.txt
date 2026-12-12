@@ -1,0 +1,205 @@
+/**
+ * seedChipPrograms — CHIP benefit_programs rows for all 8 CHIP codes
+ *
+ * The CHIP program codes (chip, md_chip, in_chip, mi_chip, dc_chip,
+ * nm_chip, pa_chip, va_chip) are seeded here as benefit_programs rows.
+ * Without these rows the programs are excluded from
+ * `getEnabledBenefitProgramCodes()`, the eligibility radar's
+ * available-programs response, and cross-enrollment suggestions.
+ *
+ * Note: The federal `CHIP` row (jurisdiction='us') is also included here
+ * so this file is the single authoritative source for all CHIP program rows.
+ *
+ * This seed also backfills `program_type = 'chip'` on the existing federal CHIP
+ * row, which may have been inserted with program_type = NULL before the enum
+ * value existed.
+ *
+ * All inserts are idempotent (ON CONFLICT (code) DO UPDATE SET name, description).
+ *
+ * Authorities:
+ *   chip (federal) — 42 U.S.C. § 1397aa (Title XXI Social Security Act — CHIP)
+ *   md_chip        — 42 U.S.C. § 1397aa; Maryland COMAR 10.09.56 (MCHP)
+ *   in_chip        — 42 U.S.C. § 1397aa; 405 IAC 2-3 (Hoosier Healthwise)
+ *   mi_chip        — 42 U.S.C. § 1397aa; Mich Admin Code R 400.1301 (MIChild)
+ *   dc_chip        — 42 U.S.C. § 1397aa; DCMR Title 29 § 6200 (DC Healthy Families)
+ *   nm_chip        — 42 U.S.C. § 1397aa; 8.291 NMAC (New Mexico Centennial Care CHIP)
+ *   pa_chip        — 42 U.S.C. § 1397aa; 40 Pa. Code Ch. 25 (PA CHIP)
+ *   va_chip        — 42 U.S.C. § 1397aa; 12VAC5-195 (Virginia FAMIS)
+ */
+
+import { db } from '../../infrastructure/database';
+import { benefitPrograms } from '../../../programs/catalog/benefitPrograms.schema';
+import { and, eq, isNull, ne, or } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+import { assertProgramJurisdictions } from './seedUtils';
+
+interface ChipProgramSeed {
+  code: string;
+  name: string;
+  description: string;
+  jurisdiction: string;
+  programType: string;
+}
+
+const CHIP_PROGRAMS: ChipProgramSeed[] = [
+  {
+    code: 'CHIP',
+    name: "Children's Health Insurance Program (CHIP)",
+    description:
+      'Federal CHIP: low-cost or free health coverage for children in families that earn too much ' +
+      'for Medicaid but cannot afford private coverage. Federal floor: household income ≤ 200% FPL; ' +
+      'states may extend eligibility to 300–400% FPL. ' +
+      '42 U.S.C. § 1397aa; 42 CFR 457.310.',
+    jurisdiction: 'us',
+    programType: 'chip',
+  },
+  {
+    code: 'MD_CHIP',
+    name: "Maryland CHIP (Maryland Children's Health Program — MCHP)",
+    description:
+      "Maryland Children's Health Program (MCHP): comprehensive health coverage for uninsured " +
+      'children in households at income ≤ 300% FPL who are ineligible for Medicaid. ' +
+      'Covers dental, vision, prescription drugs, and preventive care. ' +
+      '42 U.S.C. § 1397aa; Maryland COMAR 10.09.56.',
+    jurisdiction: 'md',
+    programType: 'md_chip',
+  },
+  {
+    code: 'IN_CHIP',
+    name: 'Indiana CHIP (Hoosier Healthwise)',
+    description:
+      'Indiana Hoosier Healthwise: comprehensive managed care coverage for children and pregnant ' +
+      'women in households at income ≤ 200% FPL who do not qualify for full Medicaid. ' +
+      'Administered by the Indiana Family and Social Services Administration (FSSA). ' +
+      '42 U.S.C. § 1397aa; 405 IAC 2-3.',
+    jurisdiction: 'in',
+    programType: 'in_chip',
+  },
+  {
+    code: 'MI_CHIP',
+    name: 'Michigan CHIP (MIChild)',
+    description:
+      'MIChild: low-cost health coverage for uninsured children under age 19 in households at ' +
+      'income ≤ 212% FPL (above Medicaid income threshold). Requires a small monthly premium ' +
+      'and copays for some services. Administered by Michigan DHHS. ' +
+      '42 U.S.C. § 1397aa; Mich Admin Code R 400.1301.',
+    jurisdiction: 'mi',
+    programType: 'mi_chip',
+  },
+  {
+    code: 'DC_CHIP',
+    name: 'DC CHIP (DC Healthy Families)',
+    description:
+      'DC Healthy Families: comprehensive health coverage for uninsured DC residents including ' +
+      'children and adults in households at income ≤ 200% FPL (children ≤ 300% FPL). ' +
+      'Operates as an expansion of the DC Medicaid program. ' +
+      '42 U.S.C. § 1397aa; DCMR Title 29 § 6200.',
+    jurisdiction: 'dc',
+    programType: 'dc_chip',
+  },
+  {
+    code: 'NM_CHIP',
+    name: 'New Mexico CHIP (Centennial Care)',
+    description:
+      'New Mexico Centennial Care CHIP: managed care coverage for uninsured children under age 19 ' +
+      'in households at income ≤ 235% FPL who are ineligible for full Medicaid. ' +
+      'Administered by New Mexico HSD under Centennial Care managed care contracts. ' +
+      '42 U.S.C. § 1397aa; 8.291 NMAC.',
+    jurisdiction: 'nm',
+    programType: 'nm_chip',
+  },
+  {
+    code: 'PA_CHIP',
+    name: "Pennsylvania CHIP (Children's Health Insurance)",
+    description:
+      "Pennsylvania Children's Health Insurance Program: comprehensive health coverage for " +
+      'uninsured children under age 19 in households at income ≤ 300% FPL who do not qualify for ' +
+      'Medicaid. Premiums and copays apply on a sliding scale based on income. ' +
+      '42 U.S.C. § 1397aa; 40 Pa. Code Ch. 25.',
+    jurisdiction: 'pa',
+    programType: 'pa_chip',
+  },
+  {
+    code: 'VA_CHIP',
+    name: 'Virginia FAMIS (Family Access to Medical Insurance Security Plan)',
+    description:
+      'Virginia FAMIS (Family Access to Medical Insurance Security Plan): comprehensive health ' +
+      'coverage for uninsured children under age 19 in households at income ≤ 200% FPL who do ' +
+      'not qualify for full Medicaid. Administered by the Virginia Department of Medical Assistance ' +
+      'Services (DMAS). Enrollment in FAMIS is accepted by Virginia WIC sites as income certification ' +
+      'under the VA WIC State Plan and 12VAC5-195. ' +
+      '42 U.S.C. § 1397aa; 12VAC5-195 (Virginia WIC Program Regulations).',
+    jurisdiction: 'va',
+    programType: 'va_chip',
+  },
+];
+
+export async function seedChipPrograms(): Promise<void> {
+  let inserted = 0;
+
+  for (const prog of CHIP_PROGRAMS) {
+    const rows = await db
+      .insert(benefitPrograms)
+      .values({
+        tenantId: 'us',
+        code: prog.code,
+        name: prog.name,
+        description: prog.description,
+        jurisdiction:
+          prog.jurisdiction as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+        isActive: true,
+        programType:
+          prog.programType as (typeof benefitPrograms.$inferInsert)['programType'],
+        hasBenefitVerification: true,
+      })
+      .onConflictDoUpdate({
+        target: benefitPrograms.code,
+        set: {
+          name: prog.name,
+          description: prog.description,
+        },
+      })
+      .returning({ id: benefitPrograms.id });
+    if (rows.length > 0) inserted++;
+  }
+
+  // Backfill: correct the federal CHIP row if program_type was inserted as NULL
+  // before the 'chip' enum value existed.
+  await db
+    .update(benefitPrograms)
+    .set({
+      programType:
+        'chip' as (typeof benefitPrograms.$inferInsert)['programType'],
+    })
+    .where(
+      and(
+        eq(benefitPrograms.code, 'CHIP'),
+        or(
+          isNull(benefitPrograms.programType),
+          ne(
+            benefitPrograms.programType,
+            'chip' as Exclude<
+              (typeof benefitPrograms.$inferInsert)['programType'],
+              undefined | null
+            >,
+          ),
+        ),
+      ),
+    );
+
+  logger.info(
+    `[seedChipPrograms] ${CHIP_PROGRAMS.length} CHIP program rows attempted, ` +
+      `${inserted} upserted (${CHIP_PROGRAMS.length - inserted} already present). ` +
+      `Codes: ${CHIP_PROGRAMS.map((p) => p.code).join(', ')}.`,
+  );
+
+  await assertProgramJurisdictions('seedChipPrograms', [
+    { prefix: 'MD_', expectedJurisdiction: 'md' },
+    { prefix: 'IN_', expectedJurisdiction: 'in' },
+    { prefix: 'MI_', expectedJurisdiction: 'mi' },
+    { prefix: 'DC_', expectedJurisdiction: 'dc' },
+    { prefix: 'NM_', expectedJurisdiction: 'nm' },
+    { prefix: 'PA_', expectedJurisdiction: 'pa' },
+    { prefix: 'VA_', expectedJurisdiction: 'va' },
+  ]);
+}

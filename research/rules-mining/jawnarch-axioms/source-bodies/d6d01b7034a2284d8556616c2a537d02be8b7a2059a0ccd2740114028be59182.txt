@@ -1,0 +1,9 @@
+# SNAP — Supplemental Nutrition Assistance Program
+
+**Governing agency:** USDA Food and Nutrition Service (FNS)
+**Key statute / CFR:** Food and Nutrition Act of 2008 (7 U.S.C. § 2011 et seq.); 7 CFR 271–280
+
+This directory computes SNAP eligibility (gross/net income tests, resource limits, deductions),
+benefit allotment calculations, ABAWD work-requirement verification, quality-control risk scoring
+per FNS Handbook 310, and state-adapter conformance checks. Per-state income and resource limits
+are encoded as Z3 SMT-LIB axioms in `engine/z3/stateRules/`.

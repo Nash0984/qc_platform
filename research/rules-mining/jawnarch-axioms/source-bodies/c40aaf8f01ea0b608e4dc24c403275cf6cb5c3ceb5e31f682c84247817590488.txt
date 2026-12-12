@@ -1,0 +1,724 @@
+import { dataProvenanceService } from './dataProvenance.service';
+import { caseEventTrackingService } from '../../../cases/determinations/caseEventTracking.service';
+import { documentStateMachineService } from '../../../documents/classification/documentStateMachine.service';
+import { logger } from '../../../api/shared/logger.service';
+import { crossEnrollmentEngineService } from '../../../cases/applications/crossEnrollmentEngine.service.ts';
+
+const PROGRAM_REQUIRED_FIELDS: Record<string, string[]> = {
+  snap: [
+    'householdSize',
+    'grossMonthlyIncome',
+    'netMonthlyIncome',
+    'earnedIncome',
+    'unearnedIncome',
+    'assets',
+    'shelterCosts',
+    'dependentCare',
+    'medicalExpenses',
+    'citizenshipStatus',
+    'identityVerified',
+    'residencyVerified',
+    'abawdStatus',
+  ],
+  medicaid: [
+    'householdSize',
+    'grossMonthlyIncome',
+    'modifiedAdjustedGrossIncome',
+    'citizenshipStatus',
+    'residencyVerified',
+    'ageCategory',
+    'pregnancyStatus',
+    'disabilityStatus',
+    'currentCoverage',
+    'employerCoverage',
+  ],
+  tanf: [
+    'householdSize',
+    'grossMonthlyIncome',
+    'earnedIncome',
+    'unearnedIncome',
+    'assets',
+    'citizenshipStatus',
+    'residencyVerified',
+    'dependentChildren',
+    'workParticipationStatus',
+    'timeOnAssistanceMonths',
+    'cooperatingWithChildSupport',
+  ],
+  ohep: [
+    'householdSize',
+    'grossAnnualIncome',
+    'utilityAccountNumber',
+    'utilityType',
+    'heatingSource',
+    'residencyVerified',
+    'citizenshipStatus',
+    'currentUtilityBill',
+    'homeownerOrRenter',
+  ],
+  ssi: [
+    'individualIncome',
+    'individualAssets',
+    'coupleIncome',
+    'coupleAssets',
+    'disabilityStatus',
+    'blindnessStatus',
+    'ageOver65',
+    'citizenshipStatus',
+    'residencyVerified',
+    'livingArrangement',
+    'inKindSupport',
+  ],
+  vita: [
+    'filingStatus',
+    'adjustedGrossIncome',
+    'totalW2Income',
+    'dependentCount',
+    'earnedIncomeAmount',
+    'childTaxCreditEligible',
+    'eitcEligible',
+    'bankAccountForDirectDeposit',
+    'priorYearAGI',
+  ],
+  wic: [
+    'householdSize',
+    'grossMonthlyIncome',
+    'pregnancyStatus',
+    'breastfeedingStatus',
+    'infantAge',
+    'childAge',
+    'nutritionalRisk',
+    'residencyVerified',
+    'adjunctiveEligibility',
+    'currentlyReceivingMedicaid',
+  ],
+  section8: [
+    'householdSize',
+    'grossAnnualIncome',
+    'adjustedAnnualIncome',
+    'assets',
+    'citizenshipStatus',
+    'residencyVerified',
+    'currentHousingStatus',
+    'localPHAJurisdiction',
+    'preferenceCategories',
+  ],
+  eitc: [
+    'filingStatus',
+    'earnedIncomeAmount',
+    'adjustedGrossIncome',
+    'investmentIncome',
+    'qualifyingChildCount',
+    'childAges',
+    'citizenshipStatus',
+    'filingJointly',
+    'claimedAsDependentByOther',
+  ],
+  ctc: [
+    'filingStatus',
+    'adjustedGrossIncome',
+    'qualifyingChildCount',
+    'childAges',
+    'childSSNs',
+    'citizenshipStatus',
+    'filingJointly',
+    'modifiedAGI',
+  ],
+  ccdf: [
+    'householdSize',
+    'grossMonthlyIncome',
+    'childAge',
+    'childCareType',
+    'workOrTrainingHours',
+    'residencyVerified',
+    'citizenshipStatus',
+    'childCareProviderLicensed',
+    'copaymentAbility',
+  ],
+};
+
+const _PROGRAM_RETENTION_YEARS: Record<string, number> = {
+  snap: 3,
+  medicaid: 6,
+  tanf: 3,
+  ohep: 3,
+  ssi: 5,
+  vita: 7,
+  wic: 3,
+  section8: 3,
+  eitc: 7,
+  ctc: 7,
+  ccdf: 3,
+};
+
+class ResearchPatternsIntegrationService {
+  async recordEligibilityProvenance(
+    caseId: number,
+    programType: string,
+    jurisdictionCode: string,
+    eligibilityFactors: Record<string, unknown>,
+    calculationFormula: string,
+    z3ProofId?: string,
+  ): Promise<void> {
+    try {
+      const entries = Object.entries(eligibilityFactors).map(([fieldPath, fieldValue]) => ({
+        caseId,
+        fieldPath: `${programType}.eligibility.${fieldPath}`,
+        fieldValue,
+        source: 'system_calculated' as const,
+        confidence: z3ProofId ? 1.0 : 0.95,
+        calculationFormula,
+        z3ProofId,
+        jurisdictionCode,
+        programType,
+        dependsOnFields: this.getDependentFields(programType, fieldPath),
+      }));
+
+      await dataProvenanceService.recordBatch(entries);
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record eligibility provenance', {
+        caseId,
+        programType,
+        jurisdictionCode,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async recordUserInputProvenance(
+    caseId: number,
+    programType: string,
+    jurisdictionCode: string,
+    userInputs: Record<string, unknown>,
+    applicationId?: string,
+  ): Promise<void> {
+    try {
+      const entries = Object.entries(userInputs).map(([fieldPath, fieldValue]) => ({
+        caseId,
+        applicationId,
+        fieldPath: `${programType}.input.${fieldPath}`,
+        fieldValue,
+        source: 'user_entered' as const,
+        confidence: 1.0,
+        jurisdictionCode,
+        programType,
+      }));
+
+      await dataProvenanceService.recordBatch(entries);
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record user input provenance', {
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async onDocumentUploaded(
+    documentId: string,
+    caseId: string,
+    programType: string,
+    jurisdictionCode: string,
+    documentType: string,
+    actorId: string,
+    actorRole: string,
+    tenantId?: string,
+  ): Promise<void> {
+    try {
+      await documentStateMachineService.processUploadedDocument(
+        documentId,
+        jurisdictionCode,
+        programType,
+      );
+
+      await caseEventTrackingService.recordDocumentEvent(
+        caseId,
+        'document_uploaded',
+        documentId,
+        actorId,
+        actorRole,
+        tenantId,
+      );
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to process document upload', {
+        documentId,
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async onDocumentProcessed(
+    documentId: string,
+    caseId: number,
+    programType: string,
+    jurisdictionCode: string,
+    extractedFields: Record<string, { value: unknown; confidence: number }>,
+    actorId: string,
+    actorRole: string,
+    tenantId?: string,
+  ): Promise<void> {
+    try {
+      const provenanceEntries = Object.entries(extractedFields).map(
+        ([fieldPath, { value, confidence }]) => ({
+          caseId,
+          fieldPath: `${programType}.document.${fieldPath}`,
+          fieldValue: value,
+          source: 'ai_extracted' as const,
+          confidence,
+          extractedFromDocumentId: documentId,
+          jurisdictionCode,
+          programType,
+        }),
+      );
+
+      await dataProvenanceService.recordBatch(provenanceEntries);
+
+      const avgConfidence =
+        Object.values(extractedFields).reduce((sum, f) => sum + f.confidence, 0) /
+        Object.keys(extractedFields).length;
+
+      if (avgConfidence >= 0.85) {
+        await documentStateMachineService.transitionDocument(
+          documentId,
+          'auto_accepted',
+          {
+            id: actorId,
+            role: actorRole,
+            decision: 'auto_accept',
+            notes: `Average confidence: ${(avgConfidence * 100).toFixed(1)}%`,
+          },
+          {
+            extractedFields: Object.fromEntries(
+              Object.entries(extractedFields).map(([k, v]) => [k, v.value]),
+            ),
+            fieldConfidenceScores: Object.fromEntries(
+              Object.entries(extractedFields).map(([k, v]) => [k, v.confidence]),
+            ),
+          },
+        );
+      } else {
+        await documentStateMachineService.transitionDocument(
+          documentId,
+          'needs_review',
+          {
+            id: actorId,
+            role: actorRole,
+            decision: 'needs_review',
+            notes: `Average confidence: ${(avgConfidence * 100).toFixed(1)}% below 85% threshold`,
+          },
+          {
+            extractedFields: Object.fromEntries(
+              Object.entries(extractedFields).map(([k, v]) => [k, v.value]),
+            ),
+            fieldConfidenceScores: Object.fromEntries(
+              Object.entries(extractedFields).map(([k, v]) => [k, v.confidence]),
+            ),
+          },
+        );
+      }
+
+      await caseEventTrackingService.recordDocumentEvent(
+        String(caseId),
+        avgConfidence >= 0.85 ? 'document_verified' : 'document_uploaded',
+        documentId,
+        actorId,
+        actorRole,
+        tenantId,
+      );
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to process document extraction', {
+        documentId,
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async onEligibilityDetermined(
+    caseId: string,
+    programType: string,
+    jurisdictionCode: string,
+    outcome: 'eligible' | 'ineligible' | 'pending',
+    actorId: string,
+    actorRole: string,
+    eligibilityFactors: Record<string, unknown>,
+    z3ProofId?: string,
+    tenantId?: string,
+    benefitAmount?: number,
+  ): Promise<void> {
+    try {
+      await this.recordEligibilityProvenance(
+        parseInt(caseId) || 0,
+        programType,
+        jurisdictionCode,
+        { ...eligibilityFactors, outcome, benefitAmount },
+        `${programType}_eligibility_determination`,
+        z3ProofId,
+      );
+
+      await caseEventTrackingService.recordEligibilityDetermination(
+        caseId,
+        outcome,
+        actorId,
+        actorRole,
+        z3ProofId,
+        tenantId,
+      );
+
+      if (outcome === 'eligible' && benefitAmount) {
+        await caseEventTrackingService.recordEvent({
+          caseId,
+          eventType: 'benefits_issued',
+          newStatus: 'active',
+          actorId,
+          actorRole,
+          description: `${programType.toUpperCase()} benefits of $${benefitAmount}/month issued for ${jurisdictionCode}`,
+          metadata: { programType, jurisdictionCode, benefitAmount, z3ProofId },
+          traceId: z3ProofId,
+          tenantId,
+        });
+      }
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record eligibility determination', {
+        caseId,
+        programType,
+        jurisdictionCode,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async onApplicationSubmitted(
+    caseId: string,
+    programType: string,
+    jurisdictionCode: string,
+    actorId: string,
+    applicationData: Record<string, unknown>,
+    tenantId?: string,
+    householdId?: string,
+  ): Promise<void> {
+    try {
+      await caseEventTrackingService.recordApplicationSubmission(
+        caseId,
+        actorId,
+        programType,
+        jurisdictionCode,
+        tenantId,
+      );
+
+      if (applicationData && Object.keys(applicationData).length > 0) {
+        await this.recordUserInputProvenance(
+          parseInt(caseId) || 0,
+          programType,
+          jurisdictionCode,
+          applicationData,
+        );
+      }
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record application submission', {
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    // T002: Fire-and-forget cross-enrollment analysis — never blocks the submission response
+    const hid = householdId || (applicationData?.householdId as string | undefined);
+    if (hid) {
+      setImmediate(() => {
+        crossEnrollmentEngineService.analyzeHousehold(String(hid)).catch((err) => {
+          logger.warn(
+            '[ResearchPatternsIntegration] Cross-enrollment analysis failed (non-blocking)',
+            {
+              caseId,
+              householdId: hid,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          );
+        });
+      });
+    }
+  }
+
+  async onQCReviewCompleted(
+    caseId: string,
+    programType: string,
+    jurisdictionCode: string,
+    reviewOutcome: string,
+    reviewerId: string,
+    reviewerRole: string,
+    findings: Record<string, unknown>,
+    tenantId?: string,
+  ): Promise<void> {
+    try {
+      await caseEventTrackingService.recordEvent({
+        caseId,
+        eventType: 'qc_review_completed',
+        newStatus: reviewOutcome,
+        actorId: reviewerId,
+        actorRole: reviewerRole,
+        description: `QC review completed for ${programType.toUpperCase()}: ${reviewOutcome}`,
+        metadata: { programType, jurisdictionCode, ...findings },
+        tenantId,
+      });
+
+      await this.recordEligibilityProvenance(
+        parseInt(caseId) || 0,
+        programType,
+        jurisdictionCode,
+        { qcReviewOutcome: reviewOutcome, ...findings },
+        `${programType}_qc_review`,
+      );
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record QC review', {
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async onRenewalProcessed(
+    caseId: string,
+    programType: string,
+    jurisdictionCode: string,
+    renewalType: 'ex_parte' | 'manual' | 'recertification',
+    outcome: string,
+    actorId: string,
+    actorRole: string,
+    tenantId?: string,
+  ): Promise<void> {
+    try {
+      const eventType =
+        renewalType === 'recertification'
+          ? ('recertification_completed' as const)
+          : ('renewal_processed' as const);
+
+      await caseEventTrackingService.recordEvent({
+        caseId,
+        eventType,
+        newStatus: outcome,
+        actorId,
+        actorRole,
+        description: `${renewalType} ${programType.toUpperCase()} renewal: ${outcome}`,
+        metadata: { programType, jurisdictionCode, renewalType },
+        tenantId,
+      });
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record renewal', {
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async onCaseClosed(
+    caseId: string,
+    programType: string,
+    jurisdictionCode: string,
+    reason: string,
+    actorId: string,
+    actorRole: string,
+    tenantId?: string,
+    regulatoryCitation?: string,
+  ): Promise<void> {
+    try {
+      await caseEventTrackingService.recordEvent({
+        caseId,
+        eventType: 'case_closed',
+        newStatus: 'closed',
+        actorId,
+        actorRole,
+        description: `${programType.toUpperCase()} case closed: ${reason}`,
+        metadata: { programType, jurisdictionCode, reason },
+        tenantId,
+        regulatoryCitation,
+      });
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record case closure', {
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async onAppealFiled(
+    caseId: string,
+    programType: string,
+    jurisdictionCode: string,
+    actorId: string,
+    appealReason: string,
+    tenantId?: string,
+  ): Promise<void> {
+    try {
+      await caseEventTrackingService.recordEvent({
+        caseId,
+        eventType: 'appeal_filed',
+        actorId,
+        actorRole: 'applicant',
+        description: `${programType.toUpperCase()} appeal filed: ${appealReason}`,
+        metadata: { programType, jurisdictionCode, appealReason },
+        tenantId,
+      });
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record appeal', {
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async onTaxFilingSubmitted(
+    caseId: string,
+    programType: string,
+    jurisdictionCode: string,
+    actorId: string,
+    filingData: Record<string, unknown>,
+    mefSubmissionId?: string,
+    tenantId?: string,
+  ): Promise<void> {
+    try {
+      await caseEventTrackingService.recordEvent({
+        caseId,
+        eventType: 'application_submitted',
+        newStatus: 'submitted',
+        actorId,
+        actorRole: 'taxpayer',
+        description: `${programType.toUpperCase()} tax filing submitted for ${jurisdictionCode}`,
+        metadata: { programType, jurisdictionCode, mefSubmissionId, ...filingData },
+        tenantId,
+      });
+
+      if (filingData && Object.keys(filingData).length > 0) {
+        await this.recordUserInputProvenance(
+          parseInt(caseId) || 0,
+          programType,
+          jurisdictionCode,
+          filingData,
+        );
+      }
+    } catch (err) {
+      logger.error('[ResearchPatternsIntegration] Failed to record tax filing', {
+        caseId,
+        programType,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async checkProvenanceCompleteness(
+    caseId: number,
+    programType: string,
+  ): Promise<{
+    complete: boolean;
+    coverage: number;
+    missingFields: string[];
+    fieldSources: Record<string, string>;
+  }> {
+    const requiredFields = (PROGRAM_REQUIRED_FIELDS[programType] || []).map(
+      (f) => `${programType}.input.${f}`,
+    );
+    return dataProvenanceService.getProvenanceCompleteness(caseId, requiredFields);
+  }
+
+  async getFullCaseTimeline(caseId: string): Promise<Record<string, unknown>[]> {
+    return caseEventTrackingService.getCaseTimeline(caseId);
+  }
+
+  private getDependentFields(programType: string, fieldPath: string): string[] {
+    const dependencyMap: Record<string, Record<string, string[]>> = {
+      snap: {
+        netMonthlyIncome: ['grossMonthlyIncome', 'earnedIncome', 'deductions'],
+        benefitAmount: ['netMonthlyIncome', 'householdSize', 'maxAllotment'],
+        eligibilityOutcome: ['grossMonthlyIncome', 'netMonthlyIncome', 'assets', 'householdSize'],
+      },
+      medicaid: {
+        eligibilityOutcome: ['modifiedAdjustedGrossIncome', 'householdSize', 'ageCategory'],
+      },
+      tanf: {
+        eligibilityOutcome: [
+          'grossMonthlyIncome',
+          'assets',
+          'householdSize',
+          'timeOnAssistanceMonths',
+        ],
+      },
+      ohep: {
+        eligibilityOutcome: ['grossAnnualIncome', 'householdSize', 'utilityType'],
+      },
+      ssi: {
+        eligibilityOutcome: [
+          'individualIncome',
+          'individualAssets',
+          'disabilityStatus',
+          'ageOver65',
+        ],
+      },
+      vita: {
+        refundAmount: [
+          'adjustedGrossIncome',
+          'totalW2Income',
+          'eitcEligible',
+          'childTaxCreditEligible',
+        ],
+      },
+      wic: {
+        eligibilityOutcome: [
+          'grossMonthlyIncome',
+          'householdSize',
+          'nutritionalRisk',
+          'adjunctiveEligibility',
+        ],
+      },
+      section8: {
+        eligibilityOutcome: ['adjustedAnnualIncome', 'householdSize', 'localPHAJurisdiction'],
+      },
+      eitc: {
+        creditAmount: [
+          'earnedIncomeAmount',
+          'adjustedGrossIncome',
+          'qualifyingChildCount',
+          'filingStatus',
+        ],
+      },
+      ctc: {
+        creditAmount: ['adjustedGrossIncome', 'qualifyingChildCount', 'filingStatus'],
+      },
+      ccdf: {
+        eligibilityOutcome: [
+          'grossMonthlyIncome',
+          'householdSize',
+          'childAge',
+          'workOrTrainingHours',
+        ],
+      },
+    };
+
+    return dependencyMap[programType]?.[fieldPath] || [];
+  }
+
+  private getRetentionRegulation(programType: string): string {
+    const regulations: Record<string, string> = {
+      snap: '7 CFR 272.1(f) — 3-year retention',
+      medicaid: '42 CFR 431.17 — State-specific retention (typically 6 years)',
+      tanf: '45 CFR 265.2 — 3-year retention',
+      ohep: 'LIHEAP Act §2605(b) — 3-year retention',
+      ssi: '20 CFR 416.1401 — 5-year retention',
+      vita: 'IRS Publication 1075 §7.3 — 7-year FTI retention',
+      wic: '7 CFR 246.25 — 3-year retention',
+      section8: '24 CFR 982.158 — 3-year retention',
+      eitc: 'IRS Publication 1075 §7.3 — 7-year FTI retention',
+      ctc: 'IRS Publication 1075 §7.3 — 7-year FTI retention',
+      ccdf: '45 CFR 98.67 — 3-year retention',
+    };
+    return regulations[programType] || '3-year default retention';
+  }
+}
+
+export const researchPatternsIntegrationService = new ResearchPatternsIntegrationService();

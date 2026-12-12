@@ -1,0 +1,123 @@
+/**
+ * Legacy CHIP parameter seed adapter.
+ *
+ * Populates the chip_income_limits table with the state-level CHIP income
+ * thresholds (as FPL percentages) from Task #3451's hardcoded map.
+ * This module is retained only so older callers fail explicitly. Governed
+ * program parameters are reconciled from the authority corpus; this legacy
+ * module must not write a second source of truth.
+ *
+ * Federal floor: 200% FPL per 42 CFR § 457.310; 42 U.S.C. § 1397bb(b)(1)(B).
+ * Historical row definitions remain below for source archaeology only.
+ */
+
+import { rejectDirectReferenceWrite } from '../authority/referenceReconciliation';
+
+interface ChipLimitRow {
+  jurisdictionCode: string;
+  fplPercent: number;
+  citation: string;
+  notes?: string;
+}
+
+/**
+ * FPL percentages verified against official state sources, January 2025 effective dates.
+ * Primary source: MACPAC Exhibit 35 (Jan 2025/2026), individual state agency portals.
+ * Note: values include the standard 5% MAGI income disregard where applied by the state.
+ * Task #3674 deep-research verification: May 2026.
+ */
+const CHIP_LIMIT_ROWS: ChipLimitRow[] = [
+  {
+    jurisdictionCode: 'US',
+    fplPercent: 200,
+    citation: '42 CFR § 457.310; 42 U.S.C. § 1397bb(b)(1)(B) (federal floor)',
+    notes:
+      'Federal floor — applies to all jurisdictions without a state-specific override',
+  },
+  {
+    jurisdictionCode: 'DE',
+    fplPercent: 212,
+    citation:
+      'Delaware Healthy Children Program — DMMA Admin Notice A-03-2025 (212% FPL eff. Jan 2025)',
+  },
+  {
+    jurisdictionCode: 'UT',
+    fplPercent: 200,
+    citation:
+      'Utah CHIP State Plan — Utah CHIP Manual Table I (200% FPL statutory base; 205% with income disregard)',
+  },
+  {
+    jurisdictionCode: 'VA',
+    fplPercent: 205,
+    citation:
+      'Virginia FAMIS (CHIP) — CoverVA DMAS eligibility standards (205% FPL eff. 2025) — Va. Code § 32.1-351',
+  },
+  {
+    jurisdictionCode: 'IN',
+    fplPercent: 255,
+    citation:
+      'Indiana Hoosier Healthwise CHIP — FSSA Child Income Chart (255% FPL eff. 2025) — Ind. Code § 12-15',
+  },
+  {
+    jurisdictionCode: 'NJ',
+    fplPercent: 355,
+    citation:
+      'New Jersey FamilyCare — Income Eligibility Standards eff. Jan 1 2025 (355% FPL) — N.J.S.A. 30:4J-8',
+  },
+  {
+    jurisdictionCode: 'NY',
+    fplPercent: 405,
+    citation:
+      'New York Child Health Plus — NYS DOH eligibility standards (405% FPL eff. 2025) — N.Y. Soc. Serv. Law § 369-ee',
+  },
+  {
+    jurisdictionCode: 'MI',
+    fplPercent: 217,
+    citation:
+      'Michigan MIChild CHIP — MDHHS guidelines (217% FPL eff. 2025) — Mich. Comp. Laws § 400.105d',
+  },
+  {
+    jurisdictionCode: 'MD',
+    fplPercent: 322,
+    citation:
+      'Maryland MCHP/CHIP — MACPAC Exhibit 35 (322% FPL eff. 2025); MD Code Health-Gen. § 15-103',
+  },
+  {
+    jurisdictionCode: 'NM',
+    fplPercent: 240,
+    citation:
+      'New Mexico Centennial Care CHIP — HCA Eligibility Pamphlet eff. Jul 1 2025 (240% FPL)',
+  },
+  {
+    jurisdictionCode: 'DC',
+    fplPercent: 323,
+    citation:
+      'DC Healthy Families CHIP — MACPAC Exhibit 35 (323% FPL eff. 2025); D.C. Code § 4-1341.01',
+  },
+  {
+    jurisdictionCode: 'CA',
+    fplPercent: 322,
+    citation:
+      'California C-CHIP — DHCS FPL Letter 25-01 (322% FPL for C-CHIP counties) — Cal. Welf. & Inst. Code § 14005.26',
+    notes:
+      '322% applies to C-CHIP in San Francisco, Santa Clara, San Mateo counties. Standard Medi-Cal for children is 266% statewide.',
+  },
+  {
+    jurisdictionCode: 'PA',
+    fplPercent: 319,
+    citation:
+      'Pennsylvania CHIP — DHS CHIP Income Guidelines eff. Mar 1 2025 (319% FPL) — 55 Pa. Code § 3041.11',
+  },
+  {
+    jurisdictionCode: 'PHL',
+    fplPercent: 319,
+    citation:
+      'Pennsylvania CHIP — DHS CHIP Income Guidelines eff. Mar 1 2025 (319% FPL, applies statewide including Philadelphia)',
+    notes:
+      'Philadelphia (PHL) uses Pennsylvania statewide CHIP limit (319% FPL, Mar 2025)',
+  },
+];
+
+export async function seedChipIncomeLimits(): Promise<void> {
+  rejectDirectReferenceWrite('seedChipIncomeLimits');
+}

@@ -1,0 +1,33 @@
+/**
+ * Read-only RAC coverage report.
+ *
+ * This command lives with jawn_iee because the authority registry and its
+ * reference corpus are package-owned. Repository governance invokes it through
+ * the package boundary rather than importing application source into scripts.
+ */
+
+import {
+  RULES_AS_CODE_SOURCE_RECORDS,
+  summarizeRulesAsCodeSources,
+} from './rulesAsCodeSourceRegistry';
+const summary = summarizeRulesAsCodeSources();
+const duplicateIds = Object.keys(summary.duplicateOriginalIds);
+const jurisdictionProgramPairs = new Set(
+  RULES_AS_CODE_SOURCE_RECORDS.map(
+    (record) => `${record.jurisdictionCode}:${record.programCode}`,
+  ),
+);
+
+const report = {
+  status: summary.records > 0 ? 'ready' : 'incomplete',
+  sourceFamilies: summary.families,
+  normalizedRules: summary.records,
+  datedRules: summary.datedRecords,
+  undatedRules: summary.undatedRecords,
+  duplicateOriginalIds: duplicateIds,
+  jurisdictionProgramPairs: jurisdictionProgramPairs.size,
+  reasons: [],
+};
+
+console.log(JSON.stringify(report, null, 2));
+process.exitCode = report.status === 'ready' ? 0 : 1;

@@ -1,0 +1,131 @@
+import type { PgTable, PgColumn } from 'drizzle-orm/pg-core';
+import { and, eq, SQL } from 'drizzle-orm';
+import { db } from '../db';
+import { getExecutionContext } from '../middleware/executionContext';
+import type { ExecutionContext } from '@workspace/domain-contracts/execution-context';
+
+const ROLE_LEVEL_PLATFORM_ADMIN = 8;
+const ROLE_LEVEL_PLATFORM_MASTER = 10;
+
+interface ScopedTable extends PgTable {
+  tenantId?: PgColumn;
+  jurisdictionId?: PgColumn;
+}
+
+export abstract class BaseRepository<T extends ScopedTable> {
+  protected readonly table: T;
+
+  constructor(table: T) {
+    this.table = table;
+  }
+
+  /**
+   * ZERO TRUST: Require context. Throws fatal error if accessed outside ALS.
+   * Background jobs must explicitly mock a SystemExecutionContext.
+   */
+  protected context(): ExecutionContext {
+    const ctx = getExecutionContext();
+    if (!ctx) {
+      throw new Error(
+        'SECURITY EXCEPTION: Attempted database access outside of ExecutionContext. ' +
+          'Ensure attachExecutionContext middleware is used, or wrap background jobs in executionContextStore.run().',
+      );
+    }
+    return ctx;
+  }
+
+  protected scopeFilters(): SQL[] {
+    const ctx = this.context();
+    const filters: SQL[] = [];
+    const isMaster = ctx.roleLevel >= ROLE_LEVEL_PLATFORM_MASTER;
+    const isAdmin = ctx.roleLevel >= ROLE_LEVEL_PLATFORM_ADMIN;
+
+    if (!isMaster && this.table.tenantId) {
+      filters.push(eq(this.table.tenantId as PgColumn, ctx.tenantId));
+    }
+
+    if (!isAdmin && this.table.jurisdictionId) {
+      filters.push(
+        eq(this.table.jurisdictionId as PgColumn, ctx.jurisdictionId),
+      );
+    }
+
+    return filters;
+  }
+
+  protected withScope(callerFilters: SQL[] = []): SQL | undefined {
+    const all = [...this.scopeFilters(), ...callerFilters];
+    if (all.length === 0) return undefined;
+    return all.length === 1 ? all[0] : and(...all);
+  }
+
+  // ─── Core CRUD with Strict Drizzle Types ────────────────────────────────
+
+  async findMany(callerFilters: SQL[] = []): Promise<T['$inferSelect'][]> {
+    const where = this.withScope(callerFilters);
+    const query = db.select().from(this.table as PgTable);
+    const rows: unknown = where ? await query.where(where) : await query;
+    return rows as T['$inferSelect'][];
+  }
+
+  async findOne(callerFilters: SQL[] = []): Promise<T['$inferSelect'] | null> {
+    const where = this.withScope(callerFilters);
+    const query = db
+      .select()
+      .from(this.table as PgTable)
+      .limit(1);
+    const rows: unknown = where ? await query.where(where) : await query;
+    const result = rows as T['$inferSelect'][];
+    return result[0] ?? null;
+  }
+
+  async insert(
+    values: Omit<
+      typeof this.table.$inferInsert,
+      'tenantId' | 'jurisdictionId'
+    > & {
+      tenantId?: string;
+      jurisdictionId?: string;
+    },
+  ): Promise<(typeof this.table.$inferSelect)[]> {
+    const ctx = this.context();
+    const enriched = {
+      ...values,
+      ...(this.table.tenantId ? { tenantId: ctx.tenantId } : {}),
+      ...(this.table.jurisdictionId
+        ? { jurisdictionId: ctx.jurisdictionId }
+        : {}),
+    };
+    const rows: unknown = await db
+      .insert(this.table)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- enriched row carries runtime-injected tenant fields not present in the generic table type parameter
+      .values(enriched as any)
+      .returning();
+    return rows as (typeof this.table.$inferSelect)[];
+  }
+
+  async update(
+    values: Partial<typeof this.table.$inferInsert>,
+    callerFilters: SQL[] = [],
+  ): Promise<(typeof this.table.$inferSelect)[]> {
+    const where = this.withScope(callerFilters);
+    if (!where) throw new Error('Unscoped updates are prohibited.');
+
+    const rows: unknown = await db
+      .update(this.table)
+      .set(values)
+      .where(where)
+      .returning();
+    return rows as (typeof this.table.$inferSelect)[];
+  }
+
+  async delete(
+    callerFilters: SQL[] = [],
+  ): Promise<(typeof this.table.$inferSelect)[]> {
+    const where = this.withScope(callerFilters);
+    if (!where) throw new Error('Unscoped deletes are prohibited.');
+
+    const rows: unknown = await db.delete(this.table).where(where).returning();
+    return rows as (typeof this.table.$inferSelect)[];
+  }
+}

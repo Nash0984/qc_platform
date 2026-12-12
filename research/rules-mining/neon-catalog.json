@@ -1,0 +1,1319 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-11-12T17:01:30.025Z",
+  "projects": 18,
+  "branches": 18,
+  "databases": 27,
+  "entries": [
+    {
+      "projectId": "polished-wave-33906205",
+      "projectName": "partner-change-reporting",
+      "branchId": "br-calm-sky-bb2k8ce0",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 6,
+      "tables": [
+        {
+          "table_schema": "public",
+          "table_name": "audit_log",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "ledger_rows",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "partners",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "rate_hits",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "submissions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "tracked_cases",
+          "table_type": "BASE TABLE"
+        }
+      ],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "dawn-mud-07166457",
+      "projectName": "jawn_north_star",
+      "branchId": "br-silent-brook-b8k421yf",
+      "branchName": "main",
+      "database": "jawn_north_star",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 4,
+      "tables": [
+        {
+          "table_schema": "jawn_north_star",
+          "table_name": "model_revisions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_north_star",
+          "table_name": "publication_events",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_north_star",
+          "table_name": "publication_head",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_north_star",
+          "table_name": "published_model",
+          "table_type": "VIEW"
+        }
+      ],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "dawn-mud-07166457",
+      "projectName": "jawn_north_star",
+      "branchId": "br-silent-brook-b8k421yf",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "restless-hill-63528928",
+      "projectName": "jawn_policy_reference_clean",
+      "branchId": "br-crimson-sunset-b75droa2",
+      "branchName": "main",
+      "database": "jawn_policy_reference",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "restless-hill-63528928",
+      "projectName": "jawn_policy_reference_clean",
+      "branchId": "br-crimson-sunset-b75droa2",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "soft-hall-96016090",
+      "projectName": "jawn_vita_efile_diy_clean",
+      "branchId": "br-spring-silence-b8yashxy",
+      "branchName": "main",
+      "database": "jawn_vita_efile_diy",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "soft-hall-96016090",
+      "projectName": "jawn_vita_efile_diy_clean",
+      "branchId": "br-spring-silence-b8yashxy",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "nameless-math-20440640",
+      "projectName": "jawn_iee_clean",
+      "branchId": "br-shy-river-b74zx6vc",
+      "branchName": "main",
+      "database": "jawn_iee",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "nameless-math-20440640",
+      "projectName": "jawn_iee_clean",
+      "branchId": "br-shy-river-b74zx6vc",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "plain-shape-21011866",
+      "projectName": "jawn_qc_clean",
+      "branchId": "br-damp-bread-b8cdrjkt",
+      "branchName": "main",
+      "database": "jawn_qc",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "plain-shape-21011866",
+      "projectName": "jawn_qc_clean",
+      "branchId": "br-damp-bread-b8cdrjkt",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "icy-shape-78809469",
+      "projectName": "jawn_policy_reference_rebuild",
+      "branchId": "br-dawn-queen-b7ziocly",
+      "branchName": "main",
+      "database": "jawn_policy_reference",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "icy-shape-78809469",
+      "projectName": "jawn_policy_reference_rebuild",
+      "branchId": "br-dawn-queen-b7ziocly",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "bold-field-12921212",
+      "projectName": "jawn_vita_efile_diy_rebuild",
+      "branchId": "br-shiny-darkness-b8agymhc",
+      "branchName": "main",
+      "database": "jawn_vita_efile_diy",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "bold-field-12921212",
+      "projectName": "jawn_vita_efile_diy_rebuild",
+      "branchId": "br-shiny-darkness-b8agymhc",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "lively-credit-05041548",
+      "projectName": "jawn_qc_rebuild",
+      "branchId": "br-broad-paper-b77v5vav",
+      "branchName": "main",
+      "database": "jawn_qc",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "lively-credit-05041548",
+      "projectName": "jawn_qc_rebuild",
+      "branchId": "br-broad-paper-b77v5vav",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "billowing-cell-59957064",
+      "projectName": "jawn_iee_rebuild",
+      "branchId": "br-sweet-wildflower-b78ytdsy",
+      "branchName": "main",
+      "database": "jawn_iee",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "billowing-cell-59957064",
+      "projectName": "jawn_iee_rebuild",
+      "branchId": "br-sweet-wildflower-b78ytdsy",
+      "branchName": "main",
+      "database": "neondb",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "patient-feather-39221917",
+      "projectName": "qc-platform",
+      "branchId": "br-fragrant-fog-b7sazagf",
+      "branchName": "main",
+      "database": "qcplatform",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 141,
+      "tables": [
+        {
+          "table_schema": "public",
+          "table_name": "access_changes",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "access_review_items",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "access_reviews",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "account_notices",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "alert_actions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "alert_emails",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "alert_preferences",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "alert_rules",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "alerts",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "api_keys",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "audit_log",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "break_glass_requests",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "call_records",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "callback_requests",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "case_chat_facts",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "case_document_versions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "case_documents",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "case_events",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "case_results",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "cases",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "challenges",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "clearances",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "consent_events",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "contact_preferences",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "contacts",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "corrective_action_events",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "corrective_actions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "data_dictionary",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "db_login_agency",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "deployment_marker",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "disputes",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "document_disposals",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "document_requirements",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "document_screenings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "document_verifications",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "employer_requests",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "feature_switches",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "hearing_continuances",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "hearings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "help_content",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "hitl_tasks",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "household_members",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "iee_cases",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "iee_extracts",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "iee_mappings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "iee_recompute_results",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "iee_recompute_runs",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "iee_rejects",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "iee_schedules",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "income_consents",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "income_settings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "income_sources",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "income_verifications",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "interpreter_options",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "interpreter_requests",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "job_state",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "language_preferences",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "letter_batches",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "letter_checks",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "letter_languages",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "letter_legal_sections",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "letter_settings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "letter_templates",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "letters",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "manual_books",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "manual_flags",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "manual_links",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "manual_pages",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "manual_passages",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "manual_profiles",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "model_sources",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "notice_anchors",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "notice_settings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "notification_messages",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "ops_evidence",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "ops_incident_updates",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "ops_incidents",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "ops_releases",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "ops_targets",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "person_counters",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "person_index",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "person_links",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "plain_language_terms",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "policy_chat_exchanges",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "policy_chat_feedback",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "policy_chat_threads",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "policy_documents",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "preapproval_flags",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "preapproval_responses",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "preapproval_runs",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_audit_settings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_audits",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_causes",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_draws",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_errors",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_feedback",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_flag_items",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_flag_lists",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_flag_rules",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_pool_rows",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_reviews",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "qa_settings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "recovery_codes",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "regional_outcomes",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "rule_changes",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "rule_records",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "rule_start_corrections",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "sample_frames",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "sample_list",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "sample_plans",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "schema_migrations",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "scim_group_members",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "scim_groups",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "screening_measurements",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "second_look_assignments",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "second_look_dispositions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "second_look_evidence",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "second_look_predictions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "second_look_runs",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "second_look_settings",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "second_look_worklist",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "security_notice_recipients",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "security_notices",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "sessions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "sign_in_profiles",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "totp_secrets",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "training_assignments",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "training_badge_awards",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "training_badges",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "training_certificates",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "training_completions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "training_lessons",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "training_modules",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "transmittals",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "user_roles",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "users",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "verification_sources",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "wage_batches",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "wage_records",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "webauthn_credentials",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "workflow_marks",
+          "table_type": "BASE TABLE"
+        }
+      ],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "super-silence-36335949",
+      "projectName": "jawn_vita_efile_diy",
+      "branchId": "br-weathered-term-b8s5vaxw",
+      "branchName": "development",
+      "database": "jawn_vita_efile_diy",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "damp-recipe-30358606",
+      "projectName": "jawn_qc",
+      "branchId": "br-patient-dew-b7fv8fod",
+      "branchName": "development",
+      "database": "jawn_qc",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "proud-thunder-35440345",
+      "projectName": "jawn_iee",
+      "branchId": "br-tiny-glade-b89rj1ep",
+      "branchName": "development",
+      "database": "jawn_iee",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "plain-hall-89348094",
+      "projectName": "jawn_policy_reference",
+      "branchId": "br-small-violet-b7zncnmm",
+      "branchName": "development",
+      "database": "jawn_policy_reference",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 14,
+      "tables": [
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "audit_event",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "authority_appointment",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "authority_identity",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "authority_role_assignment",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "authority_session",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "citation",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "comparison_snapshot",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "content_fragment",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "migration_history",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "publication",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "publication_limit",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "publication_revision",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "source_locator",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "jawn_policy_reference",
+          "table_name": "source_snapshot",
+          "table_type": "BASE TABLE"
+        }
+      ],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "shy-art-24804725",
+      "projectName": "app-platform",
+      "branchId": "br-delicate-wind-b7h63n63",
+      "branchName": "main",
+      "database": "app",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 0,
+      "tables": [],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "dark-mud-86622639",
+      "projectName": "tenant-core-pg18",
+      "branchId": "br-lingering-pond-b8967ml8",
+      "branchName": "main",
+      "database": "core",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 13,
+      "tables": [
+        {
+          "table_schema": "core",
+          "table_name": "cases",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "consents",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "decisions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "delegations",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "legal_holds",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "pii_records",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "principals",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "purposes",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "role_grants",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "secrets",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "submissions",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "tenant_keys",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "core",
+          "table_name": "tenants",
+          "table_type": "BASE TABLE"
+        }
+      ],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    },
+    {
+      "projectId": "bitter-frog-58879925",
+      "projectName": "jawn-prototype-pg18",
+      "branchId": "br-snowy-scene-b427x31r",
+      "branchName": "main",
+      "database": "jawn",
+      "state": "ready",
+      "inspection": "metadata_read",
+      "tableCount": 18,
+      "tables": [
+        {
+          "table_schema": "app",
+          "table_name": "audit_log",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "app",
+          "table_name": "cases",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "app",
+          "table_name": "determinations",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "app",
+          "table_name": "households",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "app",
+          "table_name": "notices",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "app",
+          "table_name": "tenants",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "batch_sources",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "concepts",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "documents",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "extraction_batches",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "param_sets",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "parameter_values",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "parameters",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "reference_history",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "rules",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "source_files",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "policy",
+          "table_name": "sources",
+          "table_type": "BASE TABLE"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "schema_migrations",
+          "table_type": "BASE TABLE"
+        }
+      ],
+      "note": "Table-name catalog read completely for visible objects. Definitions, row contents and non-table objects not yet fully reviewed. Empty visible catalog does not prove absence of policy or inaccessible objects."
+    }
+  ]
+}

@@ -1,0 +1,318 @@
+// @adr ADR-055
+import { db } from '../../api/db';
+import { smiThresholds } from '../snap/schema/programRules.schema';
+import { getMedicaidLimitsFromParams } from '../../engine/policy/medicaidLimitLookup.service';
+import { eq, and, desc, lte, gte, or, isNull } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import {
+  getFederalPovertyGuidelineScope,
+  getFederalPovertyLevel,
+  getFederalSnapIncomeLimitPercent,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+
+/** Resolves federal benefit limits from effective policy data and state limits from approved parameters. */
+
+export interface FPLResult {
+  year: number;
+  householdSize: number;
+  annualAmount: number;
+  monthlyAmount: number;
+  source: 'versioned-policy-data';
+}
+
+export interface SNAPIncomeLimitResult {
+  householdSize: number;
+  grossMonthlyLimit: number;
+  netMonthlyLimit: number;
+  percentOfPoverty: number;
+  source: 'versioned-policy-data';
+}
+
+export interface MedicaidIncomeLimitResult {
+  category: string;
+  householdSize: number;
+  percentOfFPL: number;
+  monthlyIncomeLimit: number;
+  source: 'database';
+}
+
+export interface SMIThresholdResult {
+  jurisdictionCode: string;
+  fiscalYear: number;
+  householdSize: number;
+  /** Monthly SMI in integer cents (ADR-006). */
+  monthlyAmountCents: number;
+  source: 'database';
+}
+
+class DatabaseDrivenLimitsService {
+  /**
+   * Resolve the effective federal poverty guideline for a jurisdiction.
+   */
+  async getFPL(
+    year: number,
+    householdSize: number,
+    region: string,
+    asOfDate = `${year}-12-31`,
+  ): Promise<FPLResult> {
+    const normalizedRegion = region.trim().toUpperCase();
+    const jurisdictionCode =
+      normalizedRegion === 'CONTINENTAL' ? 'US' : normalizedRegion;
+    if (!/^[A-Z]{2}$/.test(jurisdictionCode)) {
+      throw new Error(
+        `MANUAL_REVIEW_REQUIRED: invalid FPL jurisdiction code '${region}'.`,
+      );
+    }
+    const sourceJurisdictionCode =
+      getFederalPovertyGuidelineScope(jurisdictionCode);
+    if (!sourceJurisdictionCode) {
+      throw new ManualReviewRequiredError(
+        {
+          key: 'fpl.annual.household_guideline',
+          jurisdictionCode,
+          asOfDate,
+        },
+        'missing',
+      );
+    }
+    const annualAmount = getFederalPovertyLevel(
+      householdSize,
+      sourceJurisdictionCode,
+      asOfDate,
+    );
+    return {
+      year,
+      householdSize,
+      annualAmount,
+      monthlyAmount: Math.round(annualAmount / 12),
+      source: 'versioned-policy-data',
+    };
+  }
+
+  /**
+   * Get FPL at a specific percentage (e.g., 130% for SNAP gross income test)
+   */
+  async getFPLAtPercent(
+    year: number,
+    householdSize: number,
+    percent: number,
+    region: string,
+    asOfDate?: string,
+  ): Promise<number> {
+    const fpl = await this.getFPL(year, householdSize, region, asOfDate);
+    return Math.floor((fpl.monthlyAmount * percent) / 100);
+  }
+
+  /**
+   * Get SNAP income limits for a household size
+   * Database-first with fallback to specification
+   */
+  async getSNAPIncomeLimits(
+    householdSize: number,
+    jurisdictionCode: string,
+    asOfDate = new Date().toISOString().slice(0, 10),
+  ): Promise<SNAPIncomeLimitResult> {
+    const sourceJurisdictionCode =
+      getFederalPovertyGuidelineScope(jurisdictionCode);
+    if (!sourceJurisdictionCode) {
+      throw new ManualReviewRequiredError(
+        {
+          key: 'fpl.annual.household_guideline',
+          jurisdictionCode,
+          asOfDate,
+        },
+        'missing',
+      );
+    }
+    const monthlyFpl =
+      getFederalPovertyLevel(householdSize, sourceJurisdictionCode, asOfDate) /
+      12;
+    const grossPercent = getFederalSnapIncomeLimitPercent(
+      'gross',
+      'US',
+      asOfDate,
+    );
+    const netPercent = getFederalSnapIncomeLimitPercent(
+      'net',
+      'US',
+      asOfDate,
+    );
+    return {
+      householdSize,
+      grossMonthlyLimit: Math.floor((monthlyFpl * grossPercent) / 100),
+      netMonthlyLimit: Math.floor((monthlyFpl * netPercent) / 100),
+      percentOfPoverty: grossPercent,
+      source: 'versioned-policy-data',
+    };
+  }
+
+  /**
+   * Get the exact jurisdiction's effective Medicaid income limit for a category.
+   */
+  async getMedicaidIncomeLimits(
+    category: string,
+    householdSize: number,
+    jurisdictionCode: string,
+    asOf?: Date,
+  ): Promise<MedicaidIncomeLimitResult> {
+    const medRow = await getMedicaidLimitsFromParams(
+      category,
+      householdSize,
+      jurisdictionCode,
+      asOf,
+    );
+    if (!medRow) {
+      throw new Error(
+        `MANUAL_REVIEW_REQUIRED: no effective Medicaid income limit for ` +
+          `${jurisdictionCode}/${category}/${householdSize}.`,
+      );
+    }
+    return {
+      category,
+      householdSize,
+      percentOfFPL: medRow.percentOfFPL,
+      monthlyIncomeLimit: medRow.monthlyIncomeLimitCents / 100,
+      source: 'database',
+    };
+  }
+
+  /**
+   * Get all FPL values for a year (all household sizes 1-8)
+   */
+  async getAllFPLForYear(
+    year: number,
+    jurisdictionCode: string,
+    asOfDate = `${year}-12-31`,
+  ): Promise<FPLResult[]> {
+    const results: FPLResult[] = [];
+
+    for (let size = 1; size <= 8; size++) {
+      const fpl = await this.getFPL(
+        year,
+        size,
+        jurisdictionCode,
+        asOfDate,
+      );
+      results.push(fpl);
+    }
+
+    return results;
+  }
+
+  async getAllSNAPIncomeLimits(
+    jurisdictionCode: string,
+    asOfDate = new Date().toISOString().slice(0, 10),
+  ): Promise<SNAPIncomeLimitResult[]> {
+    const results: SNAPIncomeLimitResult[] = [];
+
+    for (let size = 1; size <= 8; size++) {
+      const limit = await this.getSNAPIncomeLimits(
+        size,
+        jurisdictionCode,
+        asOfDate,
+      );
+      results.push(limit);
+    }
+
+    return results;
+  }
+
+  /**
+   * Check if database has FPL data for a year
+   */
+  async hasFPLData(year: number, jurisdictionCode: string): Promise<boolean> {
+    try {
+      await this.getFPL(year, 1, jurisdictionCode);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Check if database has SNAP income limit data
+   */
+  async hasSNAPData(jurisdictionCode: string): Promise<boolean> {
+    try {
+      await this.getSNAPIncomeLimits(1, jurisdictionCode);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Resolve one active, effective SMI record for the exact jurisdiction and household size. */
+  async getSMIThreshold(
+    jurisdictionCode: string,
+    householdSize: number,
+    asOfDate: string,
+  ): Promise<SMIThresholdResult> {
+    if (
+      !Number.isInteger(householdSize) ||
+      householdSize < 1 ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(asOfDate)
+    ) {
+      throw new Error(
+        'MANUAL_REVIEW_REQUIRED: household size and ISO policy date are required.',
+      );
+    }
+    const policyDate = new Date(`${asOfDate}T00:00:00.000Z`);
+    if (
+      Number.isNaN(policyDate.getTime()) ||
+      policyDate.toISOString().slice(0, 10) !== asOfDate
+    ) {
+      throw new Error(
+        `MANUAL_REVIEW_REQUIRED: invalid SMI policy date ${asOfDate}.`,
+      );
+    }
+    try {
+      const rows = await db
+        .select()
+        .from(smiThresholds)
+        .where(
+          and(
+            eq(smiThresholds.jurisdictionCode, jurisdictionCode),
+            eq(smiThresholds.householdSize, householdSize),
+            eq(smiThresholds.isActive, true),
+            lte(smiThresholds.effectiveDate, asOfDate),
+            or(
+              isNull(smiThresholds.expirationDate),
+              gte(smiThresholds.expirationDate, asOfDate),
+            ),
+          ),
+        )
+        .limit(2);
+
+      if (rows.length !== 1) {
+        throw new Error(
+          `DATABASE_CONFIG_ERROR: expected one active, effective SMI record for jurisdictionCode=${jurisdictionCode} householdSize=${householdSize} as of ${asOfDate}; found ${rows.length}. — manualReviewRequired`,
+        );
+      }
+
+      const [row] = rows;
+      return {
+        jurisdictionCode,
+        fiscalYear: row.fiscalYear,
+        householdSize,
+        monthlyAmountCents: row.monthlyAmountCents,
+        source: 'database',
+      };
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('manualReviewRequired')) {
+        throw error;
+      }
+      logger.error('[SMI] Exact policy lookup failed; manual review is required.', {
+        error: error instanceof Error ? error.message : String(error),
+        jurisdictionCode,
+        householdSize,
+      });
+      throw new Error(
+        `DATABASE_UNAVAILABLE: SMI lookup failed for jurisdictionCode=${jurisdictionCode} householdSize=${householdSize} as of ${asOfDate}; manualReviewRequired`,
+        { cause: error },
+      );
+    }
+  }
+}
+
+export const databaseDrivenLimitsService = new DatabaseDrivenLimitsService();

@@ -1,0 +1,94 @@
+/**
+ * BC-03 DocumentIntelligence — Evaluation Service
+ *
+ * Domain boundary for evaluation test case and run CRUD currently
+ * inlined in evaluation.routes.ts.
+ */
+import { db } from '../../api/db';
+import { evaluationTestCases, evaluationRuns, evaluationResults } from '../../quality-control/prediction/schema/eligibilityEngineEvaluation.schema';
+import { eq, desc, and } from 'drizzle-orm';
+
+class EvaluationService {
+  async listTestCases(
+    filter: { program?: string; category?: string; isActive?: boolean },
+    pagination: { limit: number; offset: number },
+  ) {
+    const conditions = [];
+    if (filter.program && filter.program !== 'all')
+      conditions.push(eq(evaluationTestCases.program, filter.program));
+    if (filter.category && filter.category !== 'all')
+      conditions.push(eq(evaluationTestCases.category, filter.category));
+    if (filter.isActive === true)
+      conditions.push(eq(evaluationTestCases.isActive, true));
+
+    return conditions.length > 0
+      ? db
+          .select()
+          .from(evaluationTestCases)
+          .where(and(...conditions))
+          .orderBy(desc(evaluationTestCases.createdAt))
+          .limit(pagination.limit)
+          .offset(pagination.offset)
+      : db
+          .select()
+          .from(evaluationTestCases)
+          .orderBy(desc(evaluationTestCases.createdAt))
+          .limit(pagination.limit)
+          .offset(pagination.offset);
+  }
+
+  async createTestCase(data: Partial<typeof evaluationTestCases.$inferInsert>) {
+    const [testCase] = await db
+      .insert(evaluationTestCases)
+      .values(data as typeof evaluationTestCases.$inferInsert)
+      .returning();
+    return testCase;
+  }
+
+  async updateTestCase(
+    id: number,
+    data: Partial<typeof evaluationTestCases.$inferInsert>,
+  ) {
+    const [updated] = await db
+      .update(evaluationTestCases)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(evaluationTestCases.id, id))
+      .returning();
+    return updated ?? null;
+  }
+
+  async deleteTestCase(id: number) {
+    await db.delete(evaluationTestCases).where(eq(evaluationTestCases.id, id));
+  }
+
+  async listEvaluationRuns(pagination: { limit: number; offset: number }) {
+    return db
+      .select()
+      .from(evaluationRuns)
+      .orderBy(desc(evaluationRuns.createdAt))
+      .limit(pagination.limit)
+      .offset(pagination.offset);
+  }
+
+  async createEvaluationRun(data: Partial<typeof evaluationRuns.$inferInsert>) {
+    const [run] = await db
+      .insert(evaluationRuns)
+      .values(data as typeof evaluationRuns.$inferInsert)
+      .returning();
+    return run;
+  }
+
+  async getEvaluationResults(
+    runId: number,
+    pagination: { limit: number; offset: number },
+  ) {
+    return db
+      .select()
+      .from(evaluationResults)
+      .where(eq(evaluationResults.runId, runId))
+      .limit(pagination.limit)
+      .offset(pagination.offset);
+  }
+}
+
+export const evaluationService = new EvaluationService();

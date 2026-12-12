@@ -1,0 +1,605 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { communityPartnerCertificationService } from '../../cases/determinations/communityPartnerCertification.service';
+import { logger } from '../shared/logger.service';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+import { z } from 'zod';
+
+const CommunityPartnerCertificationPostSchema = z.object({
+  clientCaseId: z.string(),
+  activityTypeCode: z.string(),
+  hoursCertified: z.string(),
+  activityStartDate: z.string(),
+  activityEndDate: z.string(),
+  certifyingOfficialName: z.string(),
+  certifyingOfficialTitle: z.string(),
+  certificationStatement: z.string().optional(),
+  supportingEvidence: z.string().optional(),
+  jurisdictionCode: z.string(),
+  tenantId: z.string(),
+});
+
+const CommunityPartnerCertificationPostSchema2 = z.object({
+  certifications: z
+    .array(z.record(z.unknown()))
+    .min(1, 'certifications must be a non-empty array'),
+  jurisdictionCode: z.string().optional(),
+  tenantId: z.string().optional(),
+});
+
+const CommunityPartnerCertificationPostSchema3 = z.object({
+  orgName: z.string(),
+  orgType: z.string(),
+  ein: z.string().optional(),
+  contactName: z.string(),
+  contactEmail: z.string(),
+  contactPhone: z.string().optional(),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  jurisdictionCode: z.string(),
+  zipCode: z.string().optional(),
+  tenantId: z.string(),
+  allowedActivityTypes: z.string(),
+});
+
+const CommunityPartnerCertificationPostSchema4 = z.object({
+  reason: z.string(),
+});
+
+const CommunityPartnerCertificationPostSchema5 = z.object({
+  approved: z.boolean(),
+  reviewNotes: z.string().optional(),
+});
+
+const router = Router();
+
+/** @apiDoc {"title":"Create Certify","auth":"none","description":"Creates a new certify record. No authentication required.","requestShape":{"clientCaseId":"required","activityTypeCode":"required","hoursCertified":"required","activityStartDate":"required","activityEndDate":"required","certifyingOfficialName":"required","certifyingOfficialTitle":"required","certificationStatement":"required","supportingEvidence":"required","jurisdictionCode":"required","tenantId":"required"}} */
+router.post(
+  '/certify',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({
+          success: false,
+          error:
+            'Missing or invalid Authorization header. Use Bearer <api_key>',
+        });
+      }
+
+      const apiKey = authHeader.substring(7);
+      const _parsed0 = CommunityPartnerCertificationPostSchema.safeParse(
+        req.body,
+      );
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const {
+        clientCaseId,
+        activityTypeCode,
+        hoursCertified,
+        activityStartDate,
+        activityEndDate,
+        certifyingOfficialName,
+        certifyingOfficialTitle,
+        certificationStatement,
+        supportingEvidence,
+        jurisdictionCode,
+        tenantId,
+      } = req.body;
+
+      if (
+        !clientCaseId ||
+        !activityTypeCode ||
+        !hoursCertified ||
+        !activityStartDate ||
+        !activityEndDate ||
+        !certifyingOfficialName ||
+        !certifyingOfficialTitle ||
+        !jurisdictionCode ||
+        !tenantId
+      ) {
+        return res.status(400).json({
+          success: false,
+          error:
+            'Missing required fields: clientCaseId, activityTypeCode, hoursCertified, activityStartDate, activityEndDate, certifyingOfficialName, certifyingOfficialTitle, jurisdictionCode, tenantId',
+        });
+      }
+
+      const result =
+        await communityPartnerCertificationService.submitActivityCertification({
+          apiKey,
+          clientCaseId,
+          activityTypeCode,
+          hoursCertified,
+          activityStartDate,
+          activityEndDate,
+          certifyingOfficialName,
+          certifyingOfficialTitle,
+          certificationStatement,
+          supportingEvidence,
+          jurisdictionCode,
+          tenantId,
+          ipAddress: req.ip || req.socket.remoteAddress,
+          userAgent: req.headers['user-agent'],
+        });
+
+      if (!result.success && result.message === 'Invalid API key') {
+        return res.status(401).json(result);
+      }
+
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'COMMUNITY_PARTNER_CERT_SUBMIT',
+          resource: 'community_partner_certification',
+          resourceId: String(clientCaseId || ''),
+          details: {
+            clientCaseId,
+            activityTypeCode,
+            hoursCertified,
+            jurisdictionCode,
+            tenantId,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.status(201).json(result);
+    } catch (error) {
+      logger.error('[CommunityPartnerRoutes] Error in certify', { error });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal server error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Batch","auth":"none","description":"Creates a new batch record. No authentication required.","requestShape":{"certifications":"required","jurisdictionCode":"required","tenantId":"required"}} */
+router.post(
+  '/certify/batch',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({
+          success: false,
+          error:
+            'Missing or invalid Authorization header. Use Bearer <api_key>',
+        });
+      }
+
+      const apiKey = authHeader.substring(7);
+      const _parsed1 = CommunityPartnerCertificationPostSchema2.safeParse(
+        req.body,
+      );
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const { certifications, jurisdictionCode, tenantId } = req.body;
+
+      if (
+        !certifications ||
+        !Array.isArray(certifications) ||
+        certifications.length === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: 'certifications must be a non-empty array',
+        });
+      }
+
+      if (!jurisdictionCode || !tenantId) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing required fields: jurisdictionCode, tenantId',
+        });
+      }
+
+      const result =
+        await communityPartnerCertificationService.submitBatchCertification(
+          apiKey,
+          certifications,
+          jurisdictionCode,
+          tenantId,
+          req.ip || req.socket.remoteAddress,
+          req.headers['user-agent'],
+        );
+
+      if (!result.success && result.totalAccepted === 0) {
+        return res.status(400).json(result);
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'COMMUNITY_PARTNER_CERT_BATCH_SUBMIT',
+          resource: 'community_partner_certification',
+          resourceId: String(''),
+          details: {
+            certificationCount: certifications.length,
+            jurisdictionCode,
+            tenantId,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.status(201).json(result);
+    } catch (error) {
+      logger.error('[CommunityPartnerRoutes] Error in batch certify', {
+        error,
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal server error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Register","auth":"role:program_admin","description":"Creates a new register record. Requires program_admin role.","requestShape":{"orgName":"required","orgType":"required","ein":"required","contactName":"required","contactEmail":"required","contactPhone":"required","address":"required","city":"required","jurisdictionCode":"required","zipCode":"required","tenantId":"required","allowedActivityTypes":"required"}} */
+router.post(
+  '/register',
+  requireAuth,
+  requireRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _parsed2 = CommunityPartnerCertificationPostSchema3.safeParse(
+        req.body,
+      );
+      if (!_parsed2.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed2.error.issues,
+        });
+      const {
+        orgName,
+        orgType,
+        ein,
+        contactName,
+        contactEmail,
+        contactPhone,
+        address,
+        city,
+        jurisdictionCode,
+        zipCode,
+        tenantId,
+        allowedActivityTypes,
+      } = req.body;
+
+      if (
+        !orgName ||
+        !orgType ||
+        !contactName ||
+        !contactEmail ||
+        !jurisdictionCode ||
+        !tenantId ||
+        !allowedActivityTypes
+      ) {
+        return res.status(400).json({
+          success: false,
+          error:
+            'Missing required fields: orgName, orgType, contactName, contactEmail, jurisdictionCode, tenantId, allowedActivityTypes',
+        });
+      }
+
+      const validOrgTypes = [
+        'school',
+        'volunteer_org',
+        'community_org',
+        'municipality',
+        'workforce_agency',
+        'faith_based',
+        'healthcare_provider',
+      ];
+      if (!validOrgTypes.includes(orgType)) {
+        return res.status(400).json({
+          success: false,
+          error: `Invalid orgType. Must be one of: ${validOrgTypes.join(', ')}`,
+        });
+      }
+
+      const result =
+        await communityPartnerCertificationService.registerPartnerOrg({
+          orgName,
+          orgType,
+          ein,
+          contactName,
+          contactEmail,
+          contactPhone,
+          address,
+          city,
+          jurisdictionCode,
+          zipCode,
+          tenantId,
+          allowedActivityTypes,
+        });
+
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'COMMUNITY_PARTNER_REGISTER',
+          resource: 'community_partner_org',
+          resourceId: String(''),
+          details: {
+            orgName,
+            orgType,
+            contactEmail,
+            jurisdictionCode,
+            tenantId,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.status(201).json(result);
+    } catch (error) {
+      logger.error('[CommunityPartnerRoutes] Error in register', { error });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal server error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Verify","auth":"role:program_admin","description":"Validates the supplied verify payload and returns a result. Requires program_admin role."} */
+router.post(
+  '/:orgId/verify',
+  requireAuth,
+  requireRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const orgId = req.params.orgId as string;
+      const verifiedBy = req.user?.id || req.user?.username || 'system';
+
+      const result =
+        await communityPartnerCertificationService.verifyPartnerOrg(
+          orgId,
+          verifiedBy,
+        );
+
+      if (!result.success) {
+        return res.status(404).json(result);
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'COMMUNITY_PARTNER_VERIFY',
+          resource: 'community_partner_org',
+          resourceId: String(req.params.orgId || ''),
+          details: { orgId, verifiedBy },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('[CommunityPartnerRoutes] Error in verify', { error });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal server error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Suspend","auth":"role:program_admin","description":"Creates a new suspend record. Requires program_admin role.","requestShape":{"reason":"required"}} */
+router.post(
+  '/:orgId/suspend',
+  requireAuth,
+  requireRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const orgId = req.params.orgId as string;
+      const _parsed3 = CommunityPartnerCertificationPostSchema4.safeParse(
+        req.body,
+      );
+      if (!_parsed3.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed3.error.issues,
+        });
+      const { reason } = req.body;
+      const suspendedBy = req.user?.id || req.user?.username || 'system';
+
+      if (!reason) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Reason is required for suspension' });
+      }
+
+      const result =
+        await communityPartnerCertificationService.suspendPartnerOrg(
+          orgId,
+          reason,
+          suspendedBy,
+        );
+
+      if (!result.success) {
+        return res.status(404).json(result);
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'COMMUNITY_PARTNER_SUSPEND',
+          resource: 'community_partner_org',
+          resourceId: String(req.params.orgId || ''),
+          details: { orgId, reason, suspendedBy },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('[CommunityPartnerRoutes] Error in suspend', { error });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal server error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Statu","auth":"role:eligibility_worker","description":"Returns a single status record by the provided identifier. Requires eligibility_worker role."} */
+router.get(
+  '/:orgId/status',
+  requireAuth,
+  requireRole('eligibility_worker'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const orgId = req.params.orgId as string;
+
+      const result =
+        await communityPartnerCertificationService.getPartnerOrgStatus(orgId);
+
+      if (!result.success) {
+        return res.status(404).json(result);
+      }
+
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('[CommunityPartnerRoutes] Error in get status', { error });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal server error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Review","auth":"role:eligibility_worker","description":"Returns a list of review records in the Other domain. Requires eligibility_worker role."} */
+router.get(
+  '/submissions/review',
+  requireAuth,
+  requireRole('eligibility_worker'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const status = (req.query.status as string) || 'pending';
+      const limit = parseInt((req.query.limit as string) || '50', 10);
+
+      const result =
+        await communityPartnerCertificationService.getSubmissionsForReview(
+          status,
+          limit,
+        );
+
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error(
+        '[CommunityPartnerRoutes] Error in get submissions for review',
+        { error },
+      );
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal server error' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Review","auth":"role:eligibility_worker","description":"Creates a new review record. Requires eligibility_worker role.","requestShape":{"approved":"required","reviewNotes":"required"}} */
+router.post(
+  '/submissions/:submissionId/review',
+  requireAuth,
+  requireRole('eligibility_worker'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const submissionId = req.params.submissionId as string;
+      const _parsed4 = CommunityPartnerCertificationPostSchema5.safeParse(
+        req.body,
+      );
+      if (!_parsed4.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed4.error.issues,
+        });
+      const { approved, reviewNotes } = req.body;
+      const reviewedBy = req.user?.id || req.user?.username || 'system';
+
+      if (typeof approved !== 'boolean') {
+        return res
+          .status(400)
+          .json({ success: false, error: 'approved must be a boolean value' });
+      }
+
+      const result =
+        await communityPartnerCertificationService.reviewSubmission(
+          submissionId,
+          approved,
+          reviewedBy,
+          reviewNotes,
+        );
+
+      if (!result.success) {
+        return res.status(404).json(result);
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'COMMUNITY_PARTNER_SUBMISSION_REVIEW',
+          resource: 'community_partner_submission',
+          resourceId: String(req.params.submissionId || ''),
+          details: { submissionId, approved, reviewedBy, reviewNotes },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('[CommunityPartnerRoutes] Error in review submission', {
+        error,
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal server error' });
+    }
+  }),
+);
+
+export default router;

@@ -1,0 +1,207 @@
+import { sql } from 'drizzle-orm';
+import { db } from '../db';
+import { OPERATIONAL_DATABASE_CONTRACT } from './operationalDatabaseContract';
+
+export { OPERATIONAL_DATABASE_CONTRACT } from './operationalDatabaseContract';
+
+type OperationalTableName =
+  (typeof OPERATIONAL_DATABASE_CONTRACT)[number]['tableName'];
+
+export interface OperationalDatabaseObservation extends Record<
+  string,
+  unknown
+> {
+  table_name: string;
+  table_exists: boolean;
+  owner_name: string | null;
+  row_security: boolean | null;
+  force_row_security: boolean | null;
+  privileges: string[] | null;
+  policy_helpers_executable: boolean | null;
+  policies: string[] | null;
+}
+
+export function assertOperationalDatabaseContract(
+  observations: readonly OperationalDatabaseObservation[],
+): void {
+  const byTable = new Map(
+    observations.map((observation) => [observation.table_name, observation]),
+  );
+  const violations: string[] = [];
+
+  for (const requirement of OPERATIONAL_DATABASE_CONTRACT) {
+    const observation = byTable.get(requirement.tableName);
+    if (!observation?.table_exists) {
+      violations.push(`${requirement.tableName}: table is missing`);
+      continue;
+    }
+    if (observation.owner_name !== 'jawn_iee_migrations') {
+      violations.push(
+        `${requirement.tableName}: owner must be jawn_iee_migrations`,
+      );
+    }
+    if (!observation.row_security || !observation.force_row_security) {
+      violations.push(
+        `${requirement.tableName}: row-level security must be enabled and forced`,
+      );
+    }
+
+    const privileges = new Set(observation.privileges ?? []);
+    for (const privilege of requirement.privileges) {
+      if (!privileges.has(privilege)) {
+        violations.push(
+          `${requirement.tableName}: jawn_iee_runtime lacks ${privilege}`,
+        );
+      }
+    }
+    for (const forbidden of ['DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) {
+      if (privileges.has(forbidden)) {
+        violations.push(
+          `${requirement.tableName}: jawn_iee_runtime must not have ${forbidden}`,
+        );
+      }
+    }
+    for (const unexpected of privileges) {
+      if (!(requirement.privileges as readonly string[]).includes(unexpected)) {
+        violations.push(
+          `${requirement.tableName}: jawn_iee_runtime must not have ${unexpected}`,
+        );
+      }
+    }
+
+    const policies = new Set(observation.policies ?? []);
+    for (const alternatives of requirement.policyGroups) {
+      if (!alternatives.some((policy) => policies.has(policy))) {
+        violations.push(
+          `${requirement.tableName}: missing required policy (${alternatives.join(' or ')})`,
+        );
+      }
+    }
+    if (
+      'requiresTenantHelperExecution' in requirement &&
+      requirement.requiresTenantHelperExecution &&
+      !observation.policy_helpers_executable
+    ) {
+      violations.push(
+        `${requirement.tableName}: runtime cannot execute the tenant policy helper`,
+      );
+    }
+  }
+
+  if (violations.length > 0) {
+    throw new Error(
+      `jawn_iee operational database contract failed: ${violations.join('; ')}. Run the reviewed jawn_iee database migration before starting the service.`,
+    );
+  }
+}
+
+export async function verifyOperationalDatabaseContract(): Promise<void> {
+  const tableNames = OPERATIONAL_DATABASE_CONTRACT.map(
+    ({ tableName }) => tableName,
+  ) as readonly OperationalTableName[];
+  const result = await db.execute<OperationalDatabaseObservation>(sql`
+    WITH required_tables(table_name) AS (
+      SELECT unnest(ARRAY[${sql.join(
+        tableNames.map((tableName) => sql`${tableName}`),
+        sql`, `,
+      )}]::text[])
+    )
+    SELECT
+      required_tables.table_name,
+      relation.oid IS NOT NULL AS table_exists,
+      pg_get_userbyid(relation.relowner) AS owner_name,
+      relation.relrowsecurity AS row_security,
+      relation.relforcerowsecurity AS force_row_security,
+      array_remove(ARRAY[
+        CASE WHEN has_table_privilege('jawn_iee_runtime', relation.oid, 'SELECT')
+          THEN 'SELECT' END,
+        CASE WHEN has_table_privilege('jawn_iee_runtime', relation.oid, 'INSERT')
+          THEN 'INSERT' END,
+        CASE WHEN has_table_privilege('jawn_iee_runtime', relation.oid, 'UPDATE')
+          THEN 'UPDATE' END,
+        CASE WHEN has_table_privilege('jawn_iee_runtime', relation.oid, 'DELETE')
+          THEN 'DELETE' END,
+        CASE WHEN has_table_privilege('jawn_iee_runtime', relation.oid, 'TRUNCATE')
+          THEN 'TRUNCATE' END,
+        CASE WHEN has_table_privilege('jawn_iee_runtime', relation.oid, 'REFERENCES')
+          THEN 'REFERENCES' END,
+        CASE WHEN has_table_privilege('jawn_iee_runtime', relation.oid, 'TRIGGER')
+          THEN 'TRIGGER' END
+      ]::text[], NULL) AS privileges,
+      COALESCE((
+        SELECT bool_and(
+          has_schema_privilege(current_user, helper_namespace.oid, 'USAGE')
+          AND has_function_privilege(current_user, helper.oid, 'EXECUTE')
+        )
+          FROM pg_policy policy
+          JOIN pg_depend dependency
+            ON dependency.classid = 'pg_policy'::regclass
+           AND dependency.objid = policy.oid
+           AND dependency.refclassid = 'pg_proc'::regclass
+          JOIN pg_proc helper ON helper.oid = dependency.refobjid
+          JOIN pg_namespace helper_namespace
+            ON helper_namespace.oid = helper.pronamespace
+         WHERE policy.polrelid = relation.oid
+           AND policy.polname = 'jawn_iee_tenant_access'
+           AND policy.polroles = ARRAY['jawn_iee_runtime'::regrole::oid]
+           AND policy.polpermissive
+           AND policy.polcmd = '*'
+      ), false) AS policy_helpers_executable,
+      ARRAY[]::text[] AS policies
+    FROM required_tables
+    LEFT JOIN pg_namespace namespace
+      ON namespace.nspname = 'jawn_iee'
+    LEFT JOIN pg_class relation
+      ON relation.relnamespace = namespace.oid
+     AND relation.relname = required_tables.table_name
+     AND relation.relkind IN ('r', 'p')
+    ORDER BY required_tables.table_name
+  `);
+
+  const policyResult = await db.execute<{
+    table_name: string;
+    policies: string[];
+  }>(sql`
+    SELECT
+      relation.relname AS table_name,
+      array_agg(policy.polname::text ORDER BY policy.polname)::text[] AS policies
+    FROM pg_class relation
+    JOIN pg_namespace namespace
+      ON namespace.oid = relation.relnamespace
+    JOIN pg_policy policy
+      ON policy.polrelid = relation.oid
+    WHERE namespace.nspname = 'jawn_iee'
+      AND relation.relname IN (${sql.join(
+        tableNames.map((tableName) => sql`${tableName}`),
+        sql`, `,
+      )})
+    GROUP BY relation.relname
+  `);
+  const policiesByTable = new Map(
+    policyResult.rows.map(({ table_name, policies }) => [table_name, policies]),
+  );
+
+  assertOperationalDatabaseContract(
+    result.rows.map((observation) => ({
+      ...observation,
+      policies: policiesByTable.get(observation.table_name) ?? [],
+    })),
+  );
+
+  // Roles are cluster-wide. Their mere existence is not a failure, but a
+  // dependency recorded in this database means retired local access remains.
+  const legacy = await db.execute<{ dependency_count: number }>(sql`
+    SELECT count(*)::integer AS dependency_count
+      FROM pg_shdepend dependency
+      JOIN pg_roles legacy_role ON legacy_role.oid = dependency.refobjid
+     WHERE dependency.dbid = (
+       SELECT oid FROM pg_database WHERE datname = current_database()
+     )
+       AND left(legacy_role.rolname, 9) = 'jawn_api_'
+  `);
+  if (legacy.rows[0]?.dependency_count !== 0) {
+    throw new Error(
+      'jawn_iee retains database-local jawn_api role dependencies. Run the reviewed jawn_iee database migration before starting the service.',
+    );
+  }
+}

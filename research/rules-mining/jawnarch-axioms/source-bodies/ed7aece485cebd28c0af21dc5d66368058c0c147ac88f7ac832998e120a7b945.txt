@@ -1,0 +1,140 @@
+import { Router } from 'express';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { safeError } from '../utils/safeErrorMessage';
+import * as fs from 'fs';
+import * as path from 'path';
+
+const router = Router();
+const ROOT = process.cwd();
+
+// ── Code-sourced counts (computed at request time from the live codebase) ──────
+
+function countFilesRecursive(
+  dir: string,
+  match: (name: string) => boolean,
+): number {
+  let count = 0;
+  function walk(d: string): void {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.isDirectory()) walk(path.join(d, e.name));
+      else if (e.isFile() && match(e.name)) count++;
+    }
+  }
+  walk(dir);
+  return count;
+}
+
+/**
+ * Count roles by scanning ROLE_INHERITANCE_PARENTS in shared/schema/enums.ts.
+ * Avoids importing the file directly (which would pull in drizzle-orm again).
+ */
+function countRoles(): number {
+  try {
+    const src = fs.readFileSync(
+      path.join(ROOT, 'shared', 'schema', 'enums.ts'),
+      'utf-8',
+    );
+    const start = src.indexOf('export const ROLE_INHERITANCE_PARENTS');
+    if (start === -1) return 0;
+    const end = src.indexOf('} as const;', start);
+    const block =
+      end !== -1 ? src.slice(start, end) : src.slice(start, start + 4000);
+    return (block.match(/^\s{2}[a-z_]+:/gm) ?? []).length;
+  } catch {
+    return 0;
+  }
+}
+
+function countLanguages(): number {
+  try {
+    return fs
+      .readdirSync(path.join(ROOT, 'portal', 'locales'), {
+        withFileTypes: true,
+      })
+      .filter((e) => e.isFile() && e.name.endsWith('.json')).length;
+  } catch {
+    return 0;
+  }
+}
+
+function countPortalPages(): number {
+  return countFilesRecursive(path.join(ROOT, 'portal', 'pages'), (n) =>
+    n.endsWith('.tsx'),
+  );
+}
+
+// ── Route ──────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /api/stats/meridian-deck
+ *
+ * Public endpoint — returns live platform counts for the JAWN Meridian pitch deck.
+ * No auth required: all figures are aggregate counts with no individual records.
+ *
+ * DB-sourced:
+ *   jurisdictions                — COUNT(*) FROM jurisdiction_profiles
+ *   approvedAxioms               — COUNT(*) FROM rac_rules WHERE status='approved' AND representation='z3'
+ *   citationCoveredJurisdictions — jurisdiction_profiles rows with ≥1 matching row in
+ *                                  program_jurisdiction_citations (LOWER-normalized join;
+ *                                  migration 20260727000002 deduped the duplicates that
+ *                                  caused 122 "distinct" codes instead of the real ~60)
+ *
+ * Code-sourced (live filesystem scan):
+ *   roles        — keys of ROLE_INHERITANCE_PARENTS in shared/schema/enums.ts
+ *   languages    — *.json files under portal/locales/
+ *   portalPages  — *.tsx files under portal/pages/ (recursive)
+ *
+ * Fixed:
+ *   meridianPrograms — 12 (curated Meridian coverage list; see Slide 7 bullet list)
+ */
+router.get('/', async (_req, res) => {
+  try {
+    const result = await db.execute(sql`
+      SELECT
+        (SELECT COUNT(*)::int FROM jurisdiction_profiles)                        AS jurisdictions,
+         (SELECT COUNT(*)::int FROM rac_rules WHERE status = 'approved' AND representation = 'z3') AS approved_axioms,
+        (
+          SELECT COUNT(DISTINCT LOWER(jp.jurisdiction_code))::int
+          FROM   jurisdiction_profiles jp
+          WHERE  EXISTS (
+                   SELECT 1
+                   FROM   program_jurisdiction_citations pjc
+                   WHERE  LOWER(pjc.jurisdiction_code) = LOWER(jp.jurisdiction_code)
+                 )
+        )                                                                         AS citation_covered_jurisdictions
+    `);
+
+    const row = result.rows[0] as {
+      jurisdictions: number;
+      approved_axioms: number;
+      citation_covered_jurisdictions: number;
+    };
+
+    res.json({
+      jurisdictions: row.jurisdictions,
+      approvedAxioms: row.approved_axioms,
+      citationCoveredJurisdictions: row.citation_covered_jurisdictions,
+      roles: countRoles(),
+      languages: countLanguages(),
+      portalPages: countPortalPages(),
+      // 12 = curated Meridian program list (not the total benefit_programs count,
+      // which is 633+).  The specific programs are the Slide 7 bullet list.
+      meridianPrograms: 12,
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: 'Failed to fetch Meridian deck stats',
+      detail: safeError(err, 'DB query failed'),
+    });
+  }
+});
+
+export default router;

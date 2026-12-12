@@ -1,0 +1,213 @@
+// @control(IRS-1075/9.3.16.6): Redacts PII from logs, exports, and API responses per IRS Pub 1075 and HIPAA minimum-necessary principle
+/**
+ * PII Redaction Service — JAWN Federal Standard
+ *
+ * Provides deterministic, role-gated field masking for API responses.
+ * Fields classified as PII are masked unless the requesting role has
+ * a minimum clearance level that grants reveal access.
+ *
+ * Clearance Levels (aligned with 12-tier RBAC — shared/schema/enums.ts USER_ROLES):
+ *   Level 0 — applicant, community_navigator         → never reveal PII
+ *   Level 1 — call_center_rep                        → partial mask (last 4 SSN)
+ *   Level 2 — eligibility_worker, training_staff, hearing_officer → reveal non-SSN PII
+ *   Level 3 — qc_reviewer, supervisor, alj           → reveal all PII
+ *   Level 4 — program_admin, jurisdiction_admin, platform_admin → full access
+ *
+ * Field classifiers:
+ *   SSN            — always masked unless level ≥ 3
+ *   EIN            — masked unless level ≥ 3
+ *   bankAccount    — masked unless level ≥ 3
+ *   dateOfBirth    — masked unless level ≥ 2
+ *   phoneNumber    — partial mask unless level ≥ 2
+ *   email          — partial mask unless level ≥ 2
+ *   address        — partial mask unless level ≥ 2
+ *   firstName/lastName — revealed for all levels ≥ 0 (only initials at 0)
+ */
+
+export type PiiField =
+  | 'ssn'
+  | 'ein'
+  | 'bankAccountNumber'
+  | 'routingNumber'
+  | 'dateOfBirth'
+  | 'phoneNumber'
+  | 'email'
+  | 'address'
+  | 'firstName'
+  | 'lastName'
+  | 'fullName';
+
+export const ROLE_CLEARANCE: Record<string, number> = {
+  // Level 0 — public / navigator
+  applicant: 0,
+  community_navigator: 0,
+  // Level 1 — call center (FNS read-only mandate; last-4 SSN only)
+  call_center_rep: 1,
+  call_center_agent: 1,
+  // Level 2 — eligibility staff (reveal non-SSN PII)
+  eligibility_worker: 2,
+  training_staff: 2,
+  hearing_officer: 2,
+  // Level 3 — QC / review (reveal all PII)
+  qc_reviewer: 3,
+  supervisor: 3,
+  alj: 3,
+  // Level 4 — admins (full access)
+  program_admin: 4,
+  jurisdiction_admin: 4,
+  platform_admin: 4,
+};
+
+const FIELD_MIN_CLEARANCE: Record<PiiField, number> = {
+  ssn: 3,
+  ein: 3,
+  bankAccountNumber: 3,
+  routingNumber: 3,
+  dateOfBirth: 2,
+  phoneNumber: 2,
+  email: 2,
+  address: 2,
+  firstName: 1,
+  lastName: 1,
+  fullName: 1,
+};
+
+export function getClearance(role: string): number {
+  return ROLE_CLEARANCE[role] ?? 0;
+}
+
+function maskSsn(value: string, clearance: number): string {
+  const digits = value.replace(/\D/g, '');
+  if (clearance >= 3) return value;
+  if (clearance >= 1) {
+    return `***-**-${digits.slice(-4)}`;
+  }
+  return '***-**-****';
+}
+
+function maskPhoneNumber(value: string, clearance: number): string {
+  if (clearance >= 2) return value;
+  if (clearance >= 1) return `(***) ***-${value.replace(/\D/g, '').slice(-4)}`;
+  return '(***) ***-****';
+}
+
+function maskEmail(value: string, clearance: number): string {
+  if (clearance >= 2) return value;
+  const [local, domain] = value.split('@');
+  if (!domain) return '***@***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
+
+function maskAddress(value: string, clearance: number): string {
+  if (clearance >= 2) return value;
+  const parts = value.split(',');
+  return `[REDACTED], ${parts.slice(1).join(',').trim() || '***'}`;
+}
+
+function maskDateOfBirth(value: string, clearance: number): string {
+  if (clearance >= 2) return value;
+  return 'XXXX-XX-XX';
+}
+
+function maskBankAccount(value: string, clearance: number): string {
+  if (clearance >= 3) return value;
+  return `****${value.slice(-4)}`;
+}
+
+function maskName(value: string, clearance: number): string {
+  if (clearance >= 1) return value;
+  const parts = value.trim().split(/\s+/);
+  return parts.map((p) => p[0] + '.').join(' ');
+}
+
+/**
+ * Redact a single field value based on field type and caller role.
+ */
+export function redactField(
+  field: PiiField,
+  value: string | null | undefined,
+  role: string,
+): string | null {
+  if (value === null || value === undefined) return null;
+  const clearance = getClearance(role);
+  const minRequired = FIELD_MIN_CLEARANCE[field] ?? 0;
+
+  if (clearance >= minRequired) return value;
+
+  switch (field) {
+    case 'ssn':
+      return maskSsn(value, clearance);
+    case 'ein':
+      return '**-*******';
+    case 'bankAccountNumber':
+    case 'routingNumber':
+      return maskBankAccount(value, clearance);
+    case 'dateOfBirth':
+      return maskDateOfBirth(value, clearance);
+    case 'phoneNumber':
+      return maskPhoneNumber(value, clearance);
+    case 'email':
+      return maskEmail(value, clearance);
+    case 'address':
+      return maskAddress(value, clearance);
+    case 'firstName':
+    case 'lastName':
+    case 'fullName':
+      return maskName(value, clearance);
+    default:
+      return '[REDACTED]';
+  }
+}
+
+/**
+ * Redact a record (plain object) containing PII fields.
+ * Fields not in `piiFields` are passed through unchanged.
+ * `piiFields` maps record key → PiiField classifier.
+ */
+export function redactRecord<T extends Record<string, unknown>>(
+  record: T,
+  piiFields: Partial<Record<keyof T & string, PiiField>>,
+  role: string,
+): T {
+  const result = { ...record };
+  for (const [key, fieldType] of Object.entries(piiFields) as [
+    keyof T & string,
+    PiiField,
+  ][]) {
+    if (fieldType && key in record) {
+      (result as Record<string, unknown>)[key] = redactField(
+        fieldType,
+        record[key] as string | null,
+        role,
+      );
+    }
+  }
+  return result as T;
+}
+
+/**
+ * Redact an array of records.
+ */
+export function redactRecords<T extends Record<string, unknown>>(
+  records: T[],
+  piiFields: Partial<Record<keyof T & string, PiiField>>,
+  role: string,
+): T[] {
+  return records.map((r) => redactRecord(r, piiFields, role));
+}
+
+/**
+ * Check whether a role has access to reveal a given PII field.
+ */
+export function canRevealField(field: PiiField, role: string): boolean {
+  return getClearance(role) >= (FIELD_MIN_CLEARANCE[field] ?? 0);
+}
+
+export const piiRedactionService = {
+  redactField,
+  redactRecord,
+  redactRecords,
+  canRevealField,
+  getClearance,
+};

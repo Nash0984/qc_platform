@@ -1,0 +1,669 @@
+import type { Express, RequestHandler } from 'express';
+import type { Request, Response } from 'express';
+import omnichannelConfigRoutes from '../omnichannelConfig.routes';
+import consentRoutes from '../consent.routes';
+import legalDisclosuresRoutes from '../legalDisclosures.routes';
+import screenerRoutes from '../screener.routes';
+import unifiedIntakeRoutes from '../unifiedIntake.routes';
+import publicScreeningRouter from '../publicScreening.routes';
+import {
+  contactRouter,
+  smsOptOutRouter,
+  twilioInboundRouter,
+} from '../outreach.routes';
+import localOfficesRoutes from '../localOffices.routes';
+import officeRoutes from '../offices.routes';
+import { publicDocumentsRouter, snapIntelligenceRouter } from '../documents';
+import { publicDocumentRequirementsRouter } from '../adminDocumentRequirements.routes';
+import { intelligentUploadRouter } from '../documents/intelligentUpload.routes';
+import eligibilityCheckHintsRoutes from '../eligibilityCheckHints.routes';
+import publicApiRoutes from '../publicApi.routes';
+import healthRoutes from '../health.routes';
+import healthBreakersRouter from '../healthBreakers.routes';
+import contextualHelpRoutes from '../contextualHelp.routes';
+import { programCatalogRouter } from '../researchPatterns.routes';
+import benefitProgramsRoutes from '../benefitPrograms.routes';
+import etProgramsRouter from '../etPrograms.routes';
+import policyManualRoutes from '../policyManual.routes';
+import { routingRouter } from '../researchPatterns.routes';
+import { immigrationScreenerRouter } from '../integration.routes';
+import gdprRoutes from '../gdpr.routes';
+import hipaaRoutes from '../hipaa.routes';
+import stateConfigRoutes from '../jurisdictionProfile.routes';
+import jurisdictionRulesRoutes from '../jurisdictionRules.routes';
+import proApplicantGateRoutes from '../proApplicantGate.routes';
+import {
+  jurisdictionCountiesRouter,
+  tenantsRouter,
+  publicTenantCurrentRouter,
+  footerConfigRouter,
+} from '../platformConfig.routes';
+import transparencyRoutes from '../transparency.routes';
+import researchRoutes from '../research.routes';
+import publicTrustBadgesRouter from '../publicTrustBadges.routes';
+import publicCaseCountsRouter from '../publicCaseCounts.routes';
+import publicScreenerStatsRouter from '../publicScreener.routes';
+import libraryRouter from '../library.routes';
+import publicIntakeStatsRouter from '../publicIntakeStats.routes';
+import publicJurisdictionsRouter from '../publicJurisdictions.routes';
+import publicRmpLocatorRouter from '../publicRmpLocator.routes';
+import publicMapsConfigRouter from '../publicMapsConfig.routes';
+import publicCitationsRouter from '../publicCitations.routes';
+import publicGeocodeRouter from '../publicGeocode.routes';
+import publicEitcConfigRouter from '../publicEitcConfig.routes';
+import publicPlatformScorecardRouter from '../publicPlatformScorecard.routes';
+import jurisdictionDetectionRouter from '../jurisdictionDetection.routes';
+import publicProgramParamsRouter from '../publicProgramParams.routes';
+import { publicEligibilityRouter } from '../eligibility.routes';
+import mdConfigRoutes from '../mdConfig.routes';
+import {
+  applicationsRouter,
+  applicationProgressRouter,
+} from '../casework.routes';
+import lifelineApplicationRouter from '../lifelineApplication.routes';
+import phlCityProgramsRouter from '../phlCityPrograms.routes';
+import { asyncHandler } from '../../middleware/errorHandler';
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import {
+  publicRateLimiter,
+  aiRateLimiter,
+  createCustomRateLimiter,
+} from '../../middleware/enhancedRateLimiting';
+import { crossEnrollmentEngineService } from '../../../cases/applications/crossEnrollmentEngine.service';
+import { formalRulesService } from '../../../engine/policy/rules/formalRules.service';
+import { getEnv } from '../../infrastructure/envConfig.service';
+import { lifeEventMonitor } from '../../../integrations/employer/externalDataSources/lifeEventMonitor';
+import { createLogger } from '../../shared/logger.service';
+import { verifyPartnerWebhookSignature } from './partnerWebhookSignature';
+import { db as webhookDb } from '../../db';
+import { referralPartners as wpReferralPartners } from '../../../cases/determinations/schema/referralPartners.schema';
+import { kmsService } from '../../infrastructure/kms.service';
+import { hearingPartnerOutcomes as wpOutcomes } from '../../../cases/determinations/schema/fairHearing.schema';
+import { eq, and } from 'drizzle-orm';
+
+type AuthedIsolated = readonly RequestHandler[];
+
+/**
+ * GAP-HHS-106: Dedicated rate limiter for the anonymous public screener.
+ * 20 req/min per IP — protects the Z3 solver from abuse while remaining
+ * accessible to the public. Shares the 'rl:anon-screener:' prefix with
+ * the engine-router anonymous branch so both endpoints share one counter.
+ */
+const anonymousScreenerRateLimiter = createCustomRateLimiter(
+  60 * 1000,
+  20,
+  'Too many screener requests. Please wait a moment before trying again.',
+  'rl:anon-screener:',
+);
+
+/**
+ * GAP-HHS-106: Anonymous cross-enrollment screener.
+ * Replaces the retired income < 2000 * householdSize heuristic with the
+ * real Z3 neuro-symbolic pipeline via analyzeAnonymousScreener().
+ * No PII is persisted; householdId is always "anonymous".
+ */
+const crossEnrollmentLogger = createLogger('anonymousCrossEnrollment');
+
+async function anonymousCrossEnrollmentHandler(req: Request, res: Response) {
+  const {
+    householdSize,
+    monthlyIncome,
+    hasChildren,
+    hasElderly,
+    hasDisabled,
+    currentEnrollments,
+  } = req.body;
+
+  // ADR-006: integer-only monetary arithmetic. Monthly income from the screener is in
+  // whole dollars; Math.round eliminates any fractional-dollar floating-point noise.
+  const monthlyIncomeNum =
+    monthlyIncome !== undefined ? Math.round(Number(monthlyIncome)) : undefined;
+
+  const analysis = await crossEnrollmentEngineService.analyzeAnonymousScreener({
+    householdSize:
+      householdSize !== undefined ? Number(householdSize) : undefined,
+    monthlyIncome: monthlyIncomeNum,
+    hasChildren: hasChildren === true || hasChildren === 'true',
+    hasElderly: hasElderly === true || hasElderly === 'true',
+    hasDisabled: hasDisabled === true || hasDisabled === 'true',
+    currentEnrollments: Array.isArray(currentEnrollments)
+      ? currentEnrollments.map(String)
+      : currentEnrollments
+        ? [String(currentEnrollments)]
+        : [],
+  });
+
+  auditLogService
+    .log({
+      userId: 'anonymous',
+      action: 'CROSS_ENROLLMENT_ANALYZED',
+      resource: 'cross_enrollment_engine',
+      req,
+    })
+    .catch((err) => {
+      crossEnrollmentLogger.warn('[unauthenticatedRoutes] operation failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+
+  res.json({ success: true, data: analysis });
+}
+
+export function registerPublicRoutes(
+  app: Express,
+  authedIsolated: AuthedIsolated,
+): void {
+  // ============================================================
+  // INTENTIONALLY PUBLIC ROUTES (no requireAuth)
+  // ============================================================
+  app.use('/api/omnichannel', publicRateLimiter, omnichannelConfigRoutes);
+  app.use('/api/consent', publicRateLimiter, consentRoutes);
+  app.use('/api/legal-disclosures', publicRateLimiter, legalDisclosuresRoutes);
+  app.use('/api/screener', publicRateLimiter, screenerRoutes);
+  app.use('/api/unified-intake', publicRateLimiter, unifiedIntakeRoutes);
+  app.use('/api/public-screening', publicRateLimiter, publicScreeningRouter);
+  // Advisory eligibility only. This router is deliberately separate from the
+  // authenticated adjudication router and never returns policy-proof metadata.
+  app.use('/api/eligibility', publicRateLimiter, publicEligibilityRouter);
+  app.use('/api/contact', publicRateLimiter, contactRouter);
+  app.use('/api/outreach', publicRateLimiter, smsOptOutRouter);
+  app.use('/api/outreach/twilio-inbound', twilioInboundRouter);
+  app.use('/api/local-offices', publicRateLimiter, localOfficesRoutes);
+  app.use('/api/offices', officeRoutes);
+  app.use('/api/public', publicDocumentsRouter);
+  app.use('/api/public', snapIntelligenceRouter);
+  app.use('/api/public', publicDocumentRequirementsRouter);
+  app.use(
+    '/api/public/platform-scorecard',
+    publicRateLimiter,
+    publicPlatformScorecardRouter,
+  );
+
+  const analyticsLogger = createLogger('publicAnalytics');
+  app.post(
+    '/api/public/analytics/event',
+    publicRateLimiter,
+    asyncHandler(async (req: Request, res: Response) => {
+      const event =
+        typeof req.body?.event === 'string'
+          ? req.body.event.slice(0, 64)
+          : null;
+      if (!event) {
+        res.status(400).json({ error: 'Missing required field: event' });
+        return;
+      }
+      const properties =
+        req.body?.properties && typeof req.body.properties === 'object'
+          ? req.body.properties
+          : {};
+      analyticsLogger.info('public_landing_analytics_event', {
+        event,
+        properties,
+      });
+      res.status(204).end();
+    }),
+  );
+  app.use('/api/documents', intelligentUploadRouter);
+  app.use('/api/intake-hints', publicRateLimiter, eligibilityCheckHintsRoutes);
+  app.use('/api/public-api', publicRateLimiter, publicApiRoutes);
+  app.use('/api/health/detailed', healthRoutes);
+  app.use('/api/health', healthBreakersRouter);
+  app.use('/api/contextual-help', contextualHelpRoutes);
+  app.use('/api/program-catalog', programCatalogRouter);
+  app.use('/api/benefit-programs', publicRateLimiter, benefitProgramsRoutes);
+
+  // GET /api/public/search?q=&jurisdiction=&limit= — public program catalog search alias.
+  // Delegates to GET /api/benefit-programs/search which is rate-limited above.
+  // Registered before the global authed /api catch-all so no auth is required.
+  app.get(
+    '/api/public/search',
+    publicRateLimiter,
+    asyncHandler(async (req, res) => {
+      const upstream = new URL(
+        '/api/benefit-programs/search',
+        `http://localhost`,
+      );
+      Object.entries(req.query as Record<string, string>).forEach(([k, v]) => {
+        upstream.searchParams.append(k, v);
+      });
+      // Forward internally using Express sub-request rather than HTTP round-trip.
+      // Set req.url so benefitProgramsRoutes resolves the /search sub-path.
+      req.url = `/search?${upstream.searchParams.toString()}`;
+      benefitProgramsRoutes(req, res, () => {
+        res.status(404).json({ success: false, error: 'Not found' });
+      });
+    }),
+  );
+  app.use('/api/et-programs', publicRateLimiter, etProgramsRouter);
+  app.use('/api/policy-manual', aiRateLimiter, policyManualRoutes);
+  app.use('/api/jurisdiction-routing', routingRouter);
+  app.use(
+    '/api/immigration-screener',
+    ...authedIsolated,
+    immigrationScreenerRouter,
+  );
+  app.use('/api/gdpr', gdprRoutes);
+  app.use('/api/hipaa', hipaaRoutes);
+  app.use('/api/state-configurations', stateConfigRoutes);
+  app.use('/api/jurisdiction-rules', jurisdictionRulesRoutes);
+  app.use('/api/pro-applicant-gate', publicRateLimiter, proApplicantGateRoutes);
+  app.use('/api/jurisdiction-counties', jurisdictionCountiesRouter);
+  // /api/tenant/current and /api/footer-config are needed by TenantContext and
+  // the Footer component on every public page — they must be registered before
+  // the authenticatedConfigRouter catch-all under requireAuth. Express resolves
+  // by registration order; registerPublicRoutes always runs first (see api/routes.ts).
+  app.use('/api/tenant/current', publicRateLimiter, publicTenantCurrentRouter);
+  app.use('/api/footer-config', publicRateLimiter, footerConfigRouter);
+
+  app.use('/api/tenants', ...authedIsolated, tenantsRouter);
+  app.use('/api/transparency', publicRateLimiter, transparencyRoutes);
+
+  // Research API — uses its own API-key auth (researchApiKeyAuth) not session auth.
+  // Must be registered BEFORE app.use("/api", ...authedIsolated, authenticatedConfigRouter) which
+  // applies requireAuth globally to all /api/* paths and would intercept this route.
+  app.use('/api/research', researchRoutes);
+
+  // Public screener stats — no authentication required.
+  // Returns aggregate screener_sessions COUNT for national portal social-proof signal.
+  app.use('/api/screener/stats', publicRateLimiter, publicScreenerStatsRouter);
+
+  // Public case-count summary — no authentication required.
+  // Returns only aggregate counts (snap, medicaid, tanf) — no PII.
+  app.use('/api/public/case-counts', publicRateLimiter, publicCaseCountsRouter);
+
+  // Jurisdiction detection — returns IP (Cloudflare CF-Region-Code) and profile
+  // jurisdiction signals, each gated by its own feature flag. Used by
+  // JurisdictionSuggestionBanner on application pages.
+  app.use(
+    '/api/public/my-jurisdiction',
+    publicRateLimiter,
+    jurisdictionDetectionRouter,
+  );
+
+  // Public read-only program parameters — returns approved program_parameters rows
+  // for a given programCode. Used by jurisdiction-aware application pages to display
+  // state-specific benefit thresholds without requiring admin auth.
+  app.use(
+    '/api/public/program-params',
+    publicRateLimiter,
+    publicProgramParamsRouter,
+  );
+
+  // Public intake session stats — no authentication required.
+  // GET returns rolling-median completion time + avg satisfaction score.
+  // POST records an anonymous completed session (duration + optional score).
+  // Task #8884 — session telemetry for IntakeAssistant.tsx stats strip.
+  app.use(
+    '/api/public/intake-stats',
+    publicRateLimiter,
+    publicIntakeStatsRouter,
+  );
+
+  app.use(
+    '/api/public/trust-badges',
+    publicRateLimiter,
+    publicTrustBadgesRouter,
+  );
+
+  // Lightweight platform stats — no authentication required.
+  // Returns key live counts from the startup-scanned service cache.
+
+  // Public jurisdictions — no authentication required.
+  // Returns jurisdictionCode, jurisdictionName, isActive for all active jurisdiction_profiles rows.
+  // Used by the Home page jurisdiction badge strip. The protected
+  // GET /api/state-configurations (requires program_admin) is unaffected.
+  app.use(
+    '/api/public/jurisdictions',
+    publicRateLimiter,
+    publicJurisdictionsRouter,
+  );
+
+  // Restaurant Meals Program (RMP) restaurant locator — no authentication
+  // required. Discovery-only: reads the live USDA SNAP Retailer Locator
+  // feed. Used by the SNAP application conditional preview and the
+  // post-approval full locator. Task #10451 / ADR-078.
+  app.use('/api/public/rmp', publicRateLimiter, publicRmpLocatorRouter);
+
+  // Maps config — no authentication required. Exposes the browser-safe
+  // Google Maps client key (or `enabled: false` if not configured) to the
+  // shared MapView component used by every locator feature (RMP, Office
+  // Locator, VITA Site Locator). Task #10451 / ADR-078.
+  app.use('/api/public/maps-config', publicRateLimiter, publicMapsConfigRouter);
+
+  // Program citations — no authentication required. Returns the DB-first
+  // regulatory citation for a program × jurisdiction pair so that standalone
+  // application pages (SNAP, Medicaid, TANF, WIC, CHIP) can display live,
+  // admin-overridable CFR references instead of hardcoded strings.
+  // GET /api/citations/program?code=SNAP&jurisdiction=PA
+  app.use('/api/citations', publicRateLimiter, publicCitationsRouter);
+
+  // Batch geocoding — no authentication required. Used by the shared
+  // MapView component's Office Locator / VITA Site Locator integrations to
+  // resolve stored street addresses (no lat/lng on file) to coordinates.
+  // Task #10451 / ADR-078.
+  app.use('/api/public/geocode-batch', publicRateLimiter, publicGeocodeRouter);
+
+  // MD Config — DSS office locator data. No authentication required; used by the
+  // public OfficeLocator page. Rate-limited only.
+  app.use('/api/md-config', publicRateLimiter, mdConfigRoutes);
+
+  // Content Library — KV-backed registry of slide deck and document entries.
+  // No auth required; entries contain only preview URLs, not user data.
+  app.use('/api/library', publicRateLimiter, libraryRouter);
+
+  // EITC config — IRS-published statutory reference data (no PII/FTI).
+  // Served publicly so the mockup sandbox can fetch EITC due-diligence and
+  // federal/state bracket tables via HTTP instead of importing @shared/config.
+  app.use('/api/public/eitc-config', publicRateLimiter, publicEitcConfigRouter);
+
+  // Threat-model mandated public endpoint (see threat_model.md §Trust Boundaries):
+  // "Only three endpoints are genuinely public: GET /api/rules/:program, GET /api/health, and OAuth flows."
+  // This must be registered BEFORE the authed /api/rules mount in analyticsRoutes.ts
+  // so Express first-match resolution returns 200 without requiring authentication.
+  app.get(
+    '/api/rules/:program',
+    publicRateLimiter,
+    asyncHandler(async (req: Request, res: Response) => {
+      const program = String(req.params.program).toUpperCase();
+      const rules = await formalRulesService.getFormalRulesByProgram(program);
+      res.json(rules);
+    }),
+  );
+
+  // ============================================================
+  // PUBLIC APPLICATION SUBMISSION ROUTES
+  // ============================================================
+  app.use('/api/applications', publicRateLimiter, applicationsRouter);
+  app.use(
+    '/api/applications/lifeline',
+    publicRateLimiter,
+    lifelineApplicationRouter,
+  );
+  app.use('/api/applications', publicRateLimiter, phlCityProgramsRouter);
+  app.use(
+    '/api/application-progress',
+    publicRateLimiter,
+    applicationProgressRouter,
+  );
+
+  // ============================================================
+  // PUBLIC ELIGIBILITY SCREENING
+  // POST /api/benefit-screening/hybrid-summary — used by BenefitScreener
+  // and MultiBenefitApplication. Registered BEFORE the authed jawnBenefitCalculation
+  // router so it resolves /hybrid-summary without requiring authentication.
+  // ============================================================
+  app.use('/api/benefit-screening', publicRateLimiter, publicScreeningRouter);
+
+  // POST /api/cross-enrollment/analyze/anonymous — used by
+  // MultiBenefitApplication co-eligibility step. GAP-HHS-106: heuristic
+  // replaced with the real Z3 neuro-symbolic engine via analyzeAnonymousScreener().
+  app.post(
+    '/api/cross-enrollment/analyze/anonymous',
+    anonymousScreenerRateLimiter,
+    asyncHandler(anonymousCrossEnrollmentHandler),
+  );
+
+  // ============================================================
+  // INBOUND EMPLOYER LIFE EVENT WEBHOOK
+  // POST /api/integrations/life-events
+  //
+  // Accepts employer-reported life events (employment changes, income
+  // changes, household changes) from external employer data systems
+  // and the Propel partner push feed.
+  //
+  // Authentication: Bearer token validated against LIFE_EVENTS_WEBHOOK_SECRET.
+  //   Missing configuration rejects every request in every environment.
+  //
+  // The endpoint is intentionally registered BEFORE the authed /api/integrations
+  // router (complianceRoutes.ts) so external systems can push without a JAWN JWT.
+  //
+  // Regulatory: 7 CFR 273.12 (SNAP change reporting);
+  //             42 CFR 435.916 (Medicaid renewal requirements).
+  // ============================================================
+  const webhookLogger = createLogger('lifeEventWebhook');
+  const lifeEventWebhookRateLimiter = createCustomRateLimiter(
+    60 * 1000,
+    120,
+    'Life event webhook rate limit exceeded. Retry after 60 seconds.',
+    'rl:life-event-webhook:',
+  );
+  app.post(
+    '/api/integrations/life-events',
+    lifeEventWebhookRateLimiter,
+    asyncHandler(async (req: Request, res: Response) => {
+      const env = getEnv();
+      const webhookSecret = env.LIFE_EVENTS_WEBHOOK_SECRET;
+      if (!webhookSecret) {
+        webhookLogger.error('Life event webhook: credential not configured');
+        return res.status(503).json({
+          success: false,
+          error: 'Life event webhook unavailable',
+        });
+      }
+      const authHeader = req.headers['authorization'] ?? '';
+      const providedToken = /^Bearer ([^\s]+)$/i.exec(String(authHeader))?.[1];
+      if (!providedToken || providedToken !== webhookSecret) {
+        webhookLogger.warn(
+          'Life event webhook: rejected — invalid bearer token',
+        );
+        return res.status(401).json({
+          success: false,
+          error: 'Unauthorized — invalid or missing webhook secret',
+        });
+      }
+
+      const body = req.body as Record<string, unknown>;
+      const eventType = body.eventType ? String(body.eventType) : undefined;
+      if (!eventType) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing required field: eventType',
+        });
+      }
+
+      const source = body.source ? String(body.source) : 'employer';
+      const result = await lifeEventMonitor.ingestInboundEvent({
+        eventType,
+        individualId: body.individualId ? String(body.individualId) : undefined,
+        caseId: body.caseId ? Number(body.caseId) : undefined,
+        source,
+        priority: body.priority ? String(body.priority) : undefined,
+        payload: body,
+      });
+
+      auditLogService
+        .log({
+          userId: 'webhook',
+          action: 'LIFE_EVENT_INGESTED',
+          resource: 'life_events',
+          details: {
+            id: result.id,
+            eventType,
+            source,
+            created: result.created,
+          },
+          req,
+        })
+        .catch((err) => {
+          webhookLogger.warn('[unauthenticatedRoutes] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      if (!result.created) {
+        return res.status(500).json({
+          success: false,
+          error: 'Failed to persist life event — check server logs',
+        });
+      }
+
+      return res.status(201).json({
+        success: true,
+        id: result.id,
+        eventType,
+        source,
+        message: 'Life event received and queued for processing.',
+      });
+    }),
+  );
+  // ---------------------------------------------------------------------------
+  // POST /api/integrations/legal-aid-partner-webhook
+  // Partner outcome acceptance webhook — HMAC-SHA256 authenticated
+  // ---------------------------------------------------------------------------
+  const partnerWebhookRateLimiter = createCustomRateLimiter(
+    60 * 1000,
+    60,
+    'Partner webhook rate limit exceeded. Retry after 60 seconds.',
+    'rl:partner-webhook:',
+  );
+  app.post(
+    '/api/integrations/legal-aid-partner-webhook',
+    partnerWebhookRateLimiter,
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = req.body as Record<string, unknown>;
+      const partnerId = body.partnerId ? String(body.partnerId) : undefined;
+      const acceptanceStatus = body.acceptanceStatus
+        ? String(body.acceptanceStatus)
+        : undefined;
+      const outcomeId = body.outcomeId ? Number(body.outcomeId) : undefined;
+
+      if (!partnerId || !acceptanceStatus || !outcomeId) {
+        return res.status(400).json({
+          success: false,
+          error:
+            'Missing required fields: partnerId, acceptanceStatus, outcomeId',
+        });
+      }
+
+      if (!['ACCEPTED', 'DECLINED'].includes(acceptanceStatus)) {
+        return res.status(400).json({
+          success: false,
+          error: 'acceptanceStatus must be ACCEPTED or DECLINED',
+        });
+      }
+
+      const signature = req.headers['x-partner-signature'];
+      if (typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) {
+        return res.status(401).json({
+          success: false,
+          error: 'Invalid signature',
+        });
+      }
+
+      // Load partner to verify webhook secret
+      const [partner] = await webhookDb
+        .select({
+          id: wpReferralPartners.id,
+          webhookSecretCiphertext: wpReferralPartners.webhookSecretCiphertext,
+        })
+        .from(wpReferralPartners)
+        .where(eq(wpReferralPartners.id, partnerId))
+        .limit(1);
+
+      if (!partner?.webhookSecretCiphertext) {
+        webhookLogger.warn(
+          'Partner webhook: partner not found or no webhook secret',
+          {
+            partnerId,
+          },
+        );
+        // Return 200 to prevent enumeration
+        return res.json({ success: true });
+      }
+
+      let webhookSecret: string;
+      try {
+        webhookSecret = kmsService.platformDecryptField(
+          partner.webhookSecretCiphertext,
+        );
+      } catch (error) {
+        webhookLogger.error(
+          'Partner webhook: stored secret could not be decrypted',
+          {
+            partnerId,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
+        return res.status(503).json({
+          success: false,
+          error: 'Webhook authentication unavailable',
+        });
+      }
+
+      // HMAC-SHA256 verification — X-Partner-Signature header
+      const rawBody =
+        (req as Request & { rawBody?: string }).rawBody ??
+        (typeof body === 'object' ? JSON.stringify(body) : String(body));
+      if (
+        !verifyPartnerWebhookSignature(
+          String(rawBody),
+          webhookSecret,
+          signature,
+        )
+      ) {
+        webhookLogger.warn('Partner webhook: invalid HMAC signature', {
+          partnerId,
+        });
+        return res
+          .status(401)
+          .json({ success: false, error: 'Invalid signature' });
+      }
+
+      // Update outcome row — map DECLINED to REFERRED_ELSEWHERE (schema enum)
+      const mappedStatus: 'REFERRED_ELSEWHERE' | 'ACCEPTED' =
+        acceptanceStatus === 'DECLINED' ? 'REFERRED_ELSEWHERE' : 'ACCEPTED';
+      const [updatedOutcome] = await webhookDb
+        .update(wpOutcomes)
+        .set({
+          acceptanceStatus: mappedStatus,
+          outcomeLoggedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(wpOutcomes.id, outcomeId as number),
+            eq(wpOutcomes.partnerOrgId, partnerId as string),
+          ),
+        )
+        .returning({ id: wpOutcomes.id });
+
+      if (!updatedOutcome) {
+        webhookLogger.warn('Partner webhook: outcome row not found', {
+          outcomeId,
+          partnerId,
+        });
+        return res.json({ success: true }); // idempotent
+      }
+
+      // Update lastWebhookSuccessAt on the partner
+      await webhookDb
+        .update(wpReferralPartners)
+        .set({ lastWebhookSuccessAt: new Date(), updatedAt: new Date() } as any) // eslint-disable-line @typescript-eslint/no-explicit-any -- Drizzle `set()` argument type is overly strict for partial update objects; cast is safe here
+        .where(eq(wpReferralPartners.id, partnerId));
+
+      auditLogService
+        .log({
+          userId: 'partner-webhook',
+          action: 'LEGAL_AID_PARTNER_OUTCOME_ACCEPTED',
+          resource: 'hearing_partner_outcomes',
+          resourceId: String(outcomeId),
+          details: { partnerId, acceptanceStatus },
+          req,
+        })
+        .catch((err) => {
+          webhookLogger.warn('[unauthenticatedRoutes] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      webhookLogger.info('Partner webhook: outcome updated', {
+        outcomeId,
+        partnerId,
+        acceptanceStatus,
+      });
+      return res.json({ success: true, outcomeId });
+    }),
+  );
+}
+
+export const registerUnauthenticatedRoutes = registerPublicRoutes;

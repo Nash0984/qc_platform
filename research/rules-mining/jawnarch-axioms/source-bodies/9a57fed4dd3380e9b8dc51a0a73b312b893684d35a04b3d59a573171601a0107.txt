@@ -1,0 +1,33 @@
+// @control(NIST-800-53/AC-4): US Virgin Islands jurisdiction record must NOT inherit from any federal-SNAP-based rules engine; programModel='NAP' is the enforcement mechanism for correct rules routing
+// @control(7USC/2028): USVI operates a territorial nutrition assistance block grant (distinct from federal SNAP, analogous to the Puerto Rico NAP structure under 7 U.S.C. § 2028); the rules engine must not apply federal SNAP axioms to VI cases
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/territories/VI.ts
+ *
+ * US Virgin Islands — Territory jurisdiction configuration record.
+ *
+ * *** ROUTING CONSTRAINT ***
+ * The US Virgin Islands does not participate in the federal Supplemental
+ * Nutrition Assistance Program (SNAP). It receives a territorial nutrition
+ * assistance block grant, structurally analogous to Puerto Rico's NAP
+ * (7 U.S.C. § 2028). No VirginIslandsRulesEngine is currently implemented;
+ * this record exists so the jurisdiction resolves cleanly and is NOT
+ * silently routed into SNAP axioms.
+ *
+ * Administering agency: Virgin Islands Department of Human Services
+ * (VI DHS) — see api/db/seeds/seedTerritoryJurisdictions.ts.
+ *
+ * Engine status: No VirginIslandsRulesEngine is implemented; a full
+ * determination request for VI will surface as ENGINE_UNIMPLEMENTED until
+ * built.
+ */
+export const record: JurisdictionRecord = {
+  id: 'jur_VI',
+  code: 'VI',
+  name: 'US Virgin Islands',
+  level: 'territory',
+  programModel: 'NAP',
+  isActive: true,
+};

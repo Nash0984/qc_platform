@@ -1,0 +1,100 @@
+/**
+ * Shared Propel HTTP client
+ *
+ * Canonical low-level fetch wrapper for all JAWN→Propel API calls.
+ * Used by:
+ *   - integrations/ebt/ebtProcessor/adapters/propel.adapter.ts (theft reporting)
+ *   - api/routes/propelPartner.routes.ts (balance lookup, PIN reset, card activate)
+ *
+ * Governed by:
+ *   - Propel DUA v2.1
+ *   - 7 CFR 272.1(c) — EBT system interoperability; PII restrictions
+ *
+ * Auth: Bearer token from PROPEL_API_KEY env var.
+ * Base URL: PROPEL_API_BASE_URL env var (default: https://api.propelcard.com/v1)
+ */
+
+import crypto from 'crypto';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../../api/shared/logger.service';
+
+export function getPropelCredentials(): {
+  apiKey: string;
+  baseUrl: string;
+  isConfigured: boolean;
+} {
+  const env = getEnv();
+  const apiKey = env.PROPEL_API_KEY ?? '';
+  const baseUrl = (
+    env.PROPEL_API_BASE_URL ?? 'https://api.propelcard.com/v1'
+  ).replace(/\/$/, '');
+  return { apiKey, baseUrl, isConfigured: !!apiKey };
+}
+
+/**
+ * Execute a Propel API call with standard auth headers, timeouts, and audit logging.
+ *
+ * Throws on non-2xx responses. Callers are responsible for error handling.
+ *
+ * @param method  HTTP method (GET, POST, etc.)
+ * @param path    Path appended to PROPEL_API_BASE_URL (e.g. '/ebt/card-replacement')
+ * @param body    Optional JSON body (for POST/PUT)
+ * @param timeoutMs  Abort timeout in ms (default 8 000)
+ */
+export async function callPropelApi<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  timeoutMs = 8_000,
+): Promise<T> {
+  const { apiKey, baseUrl } = getPropelCredentials();
+  const url = `${baseUrl}${path}`;
+  const startMs = Date.now();
+  let success = false;
+  let errorMsg: string | undefined;
+
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-JAWN-Trace': crypto.randomUUID(),
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+
+    if (!res.ok) {
+      errorMsg = `HTTP ${res.status}`;
+      throw new Error(
+        `Propel API error: HTTP ${res.status} ${res.statusText} at ${path}`,
+      );
+    }
+
+    success = true;
+    return (await res.json()) as T;
+  } catch (err) {
+    if (!success) {
+      errorMsg = errorMsg ?? (err instanceof Error ? err.message : String(err));
+    }
+    throw err;
+  } finally {
+    await auditLogService
+      .logExternalService({
+        service: 'PROPEL',
+        action: path,
+        success,
+        responseTime: Date.now() - startMs,
+        error: errorMsg,
+        metadata: { method },
+      })
+      .catch((err) => {
+        logger.warn('[propelHttpClient] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+  }
+}

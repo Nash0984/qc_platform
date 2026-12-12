@@ -1,0 +1,128 @@
+/**
+ * Seed: wic_income_limits — state-specific rows for all JAWN jurisdictions
+ *
+ * The seedFY2026FederalParams seed already populates the 'US' baseline rows
+ * (sizes 1–8 at 185% FPL).  This seed adds identical rows for each state/city
+ * jurisdiction so the DB-first engine path resolves a hit for every jurisdictionCode
+ * rather than falling through to the FPL math fallback.
+ *
+ * WIC income eligibility is federally uniform at 185% FPL per 7 CFR § 246.7(d)(1).
+ * States cannot set a lower threshold; a handful may raise it to 250% FPL under
+ * 7 CFR § 246.7(d)(2), but all JAWN jurisdictions currently use the federal standard.
+ *
+ * Monthly limit formula (matches seedFY2026FederalParams):
+ *   ceil(annualFPL * 1.85 / 12) in dollars, stored as integer cents.
+ *
+ * FPL source: HHS CY2025 Poverty Guidelines (90 FR 8824, Jan 31 2025).
+ *   Base: $15,650 (1-person); +$5,500 per additional person.
+ *
+ * Unique index: wic_income_limits_state_size_uidx (jurisdiction_code, household_size).
+ * Idempotent: ON CONFLICT (jurisdiction_code, household_size) DO UPDATE SET so that
+ * re-running the seed after a fiscal-year refresh applies the new values
+ * without requiring manual row deletions.
+ *
+ * Annual refresh: update FPL_CY<YEAR>_BASE_DOLLARS, effective_date, and
+ * fiscal_year in this file, then re-run the seed.
+ * Source: HHS Poverty Guidelines (https://aspe.hhs.gov/poverty-guidelines)
+ * and USDA FNS WIC guidelines (https://www.fns.usda.gov/wic/income-eligibility-guidelines).
+ * Typical effective date: July 1 (USDA FNS guideline year).
+ * Staleness guard: keep FPL_CY<YEAR>_BASE_DOLLARS, effective_date, and fiscal_year
+ * current with HHS annual publications; this invariant is maintained by review on each
+ * annual update.
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+import {
+  getRegisteredJurisdictions,
+  resolveCitation,
+} from '../../../shared/citations/citationResolver';
+
+const FPL_CY2025_BASE_DOLLARS = [
+  15650, 21150, 26650, 32150, 37650, 43150, 48650, 54150,
+] as const;
+const FPL_CY2025_ADDITIONAL_PERSON = 5500;
+
+/**
+ * USDA FNS WIC Income Eligibility Guidelines FY2026 (eff. Jul 1 2025).
+ * Source: https://www.fns.usda.gov/wic/fr-031025 (Tier 1, Mar 2025)
+ * Formula: annualFPL × 1.85 ÷ 12, rounded UP to nearest whole dollar, stored as cents.
+ * Per USDA methodology: divide annual by 12 and round UP (Math.ceil), not floor.
+ * Verified monthly values: size-1=$2413, size-2=$3261, size-3=$4109, size-4=$4957,
+ *   size-5=$5805, size-6=$6653, size-7=$7501, size-8=$8349.
+ * Task #3674 deep-research verification: May 2026.
+ */
+function monthlyLimitCents(householdSize: number): number {
+  const annualDollars =
+    householdSize <= 8
+      ? FPL_CY2025_BASE_DOLLARS[householdSize - 1]
+      : FPL_CY2025_BASE_DOLLARS[7] +
+        (householdSize - 8) * FPL_CY2025_ADDITIONAL_PERSON;
+  return Math.ceil((annualDollars * 185) / 100 / 12) * 100;
+}
+
+/**
+ * Per-state WIC policy citations now live in the shared citation registry
+ * (shared/citations/citationResolver.ts PROGRAM_JURISDICTION_CITATIONS.WIC)
+ * so there is exactly one place to update a state's WIC State Plan citation.
+ * Task #10524 — migrated off a standalone STATE_POLICIES map that duplicated
+ * the registry content.
+ */
+// Municipal codes (NYC, PHL, CHI — 3 chars) are local agencies under their state
+// WIC plans and share the state's income limits. wic_income_limits.jurisdiction_code is
+// varchar(2), so only 2-char state/territory codes get rows here.
+const STATE_CODES = getRegisteredJurisdictions('WIC').filter(
+  (c) => c.length === 2,
+);
+const HOUSEHOLD_SIZES = [1, 2, 3, 4, 5, 6, 7, 8];
+
+export async function seedWicStateIncomeLimits(): Promise<void> {
+  const db = getDb();
+
+  let upserted = 0;
+  for (const jurisdictionCode of STATE_CODES) {
+    const policyRef = resolveCitation('WIC', jurisdictionCode).citationText;
+    for (const size of HOUSEHOLD_SIZES) {
+      const monthlyCents = monthlyLimitCents(size);
+      await db.execute(sql`
+        INSERT INTO wic_income_limits (
+          id, jurisdiction_code, household_size,
+          monthly_income_limit_cents, fpl_percent,
+          effective_date, is_active,
+          policy_reference, notes,
+          cfr_citation, fiscal_year,
+          created_at, updated_at
+        ) VALUES (
+          gen_random_uuid(),
+          ${jurisdictionCode},
+          ${size},
+          ${monthlyCents},
+          185,
+          '2025-10-01'::timestamp,
+          true,
+          ${policyRef},
+          'FY2026 state WIC income limit. 185% of HHS CY2025 FPL (90 FR 8824). Stored as integer cents.',
+          '7 CFR § 246.7(d)(1)',
+          2026,
+          NOW(), NOW()
+        )
+        ON CONFLICT (jurisdiction_code, household_size) DO UPDATE SET
+          monthly_income_limit_cents = EXCLUDED.monthly_income_limit_cents,
+          fpl_percent                = EXCLUDED.fpl_percent,
+          effective_date             = EXCLUDED.effective_date,
+          policy_reference           = EXCLUDED.policy_reference,
+          cfr_citation               = EXCLUDED.cfr_citation,
+          notes                      = EXCLUDED.notes,
+          fiscal_year                = EXCLUDED.fiscal_year,
+          is_active  = EXCLUDED.is_active,
+        updated_at                 = NOW()
+      `);
+      upserted++;
+    }
+  }
+
+  logger.info(
+    `[seedWicStateIncomeLimits] Upserted ${upserted} WIC state income limit rows across ${STATE_CODES.length} jurisdictions`,
+  );
+}

@@ -1,0 +1,234 @@
+/**
+ * Summer EBT application route — POST /api/applications/summer-ebt
+ *
+ * Regulatory citations:
+ *   Pub. L. 117-328 § 502(c) (Consolidated Appropriations Act, 2023)
+ *   7 CFR § 292 — Summer EBT implementing regulations
+ *   7 CFR § 292.16 — non-discrimination policy
+ *   42 U.S.C. § 1762(c)(1)(A) — direct-certification / categorical eligibility
+ *     (no re-entry for SNAP/Medicaid-enrolled households)
+ */
+
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { validateBody } from '../../../middleware/validateBody';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { applicationSubmissionService } from '../../../../cases/applications/applicationSubmission.service';
+import { logger } from '../../../shared/logger.service';
+import { getSubmissionNextSteps } from './submissionNextSteps';
+import { tryAdapterSubmit } from '../../../utils/adapterSubmit';
+import { db } from '../../../db';
+import { households } from '../../../../cases/determinations/schema/household.schema';
+import { cases } from '../../../../cases/determinations/schema/eligibility.schema';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { attestationSchema, maskPii } from './sharedApplicationSchemas';
+
+const router = Router({ mergeParams: true });
+
+// ── Schema ──────────────────────────────────────────────────────────────────
+
+const summerEbtApplicationSchema = z
+  .object({
+    program: z.literal('summer_ebt'),
+    applicant: z
+      .object({
+        applicantFirstName: z.string().min(1),
+        applicantLastName: z.string().min(1),
+        rightsAcknowledged: z.literal(true),
+        penaltyWarningAcknowledged: z.literal(true),
+        signatureConsent: z.literal(true),
+      })
+      .passthrough()
+      .and(attestationSchema),
+    children: z.array(z.object({}).passthrough()).optional(),
+    signature: z.object({}).passthrough().optional(),
+    submittedAt: z.string().optional(),
+    turnstileToken: z.string().optional(),
+  })
+  .passthrough();
+
+// ── Handler ─────────────────────────────────────────────────────────────────
+
+/** @apiDoc {"title":"Submit Summer EBT Application","auth":"none","description":"Submits a Summer EBT application. Pub. L. 117-328 § 502(c) (Consolidated Appropriations Act, 2023); 7 CFR § 292. Federal processing default 30 days per 7 CFR § 292.","requestShape":{"program":"required","applicant":"required","children":"optional","signature":"optional","submittedAt":"optional","turnstileToken":"optional"}} */
+router.post(
+  '/summer-ebt',
+  validateBody(summerEbtApplicationSchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { applicant, children, uploadedDocumentIds } = req.body;
+      const userId = req.user?.id || 'public_applicant';
+
+      // Attestation gate — 42 CFR § 457.380 applies by analogy; Summer EBT requires
+      // certification that information is true (7 CFR § 292 implementing regulations)
+      const attestationResult = attestationSchema.safeParse(applicant);
+      if (!attestationResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Attestation required — 7 CFR § 292 certification requirement',
+          details: attestationResult.error.flatten(),
+        });
+      }
+
+      const maskedPayload = maskPii({ ...req.body });
+
+      auditLogService
+        .logSensitiveAccess(
+          userId,
+          'summer_ebt_application',
+          'submit',
+          ['ssnLastFour', 'dateOfBirth', 'monthlyIncome'],
+          req,
+        )
+        .catch((err) =>
+          logger.error('[summer-ebt] Audit log write failed', { err }),
+        );
+
+      // "No re-entry" pre-population — direct-certification/categorical eligibility
+      // under 42 U.S.C. § 1762(c)(1)(A) presumes states match Summer EBT applicants
+      // against existing SNAP/Medicaid records rather than re-collecting the same
+      // household data.
+      let household: Awaited<
+        ReturnType<
+          typeof applicationSubmissionService.createHouseholdForMultiBenefit
+        >
+      >['household'];
+      const [existingHousehold] = await db
+        .select({ id: households.id })
+        .from(households)
+        .innerJoin(cases, eq(cases.householdId, households.id))
+        .where(
+          and(
+            eq(households.primaryUserId, userId),
+            inArray(cases.program, ['snap', 'medicaid']),
+            inArray(cases.status, [
+              'approved',
+              'submitted',
+              'under_review',
+              'renewal',
+            ]),
+          ),
+        )
+        .orderBy(desc(cases.updatedAt))
+        .limit(1);
+
+      if (existingHousehold) {
+        const [reused] = await db
+          .select()
+          .from(households)
+          .where(eq(households.id, existingHousehold.id))
+          .limit(1);
+        household = reused;
+        logger.info(
+          '[summer-ebt] Reusing existing SNAP/Medicaid household — no re-entry',
+          {
+            householdId: household.id,
+            userId,
+          },
+        );
+      } else {
+        ({ household } =
+          await applicationSubmissionService.createHouseholdForMultiBenefit({
+            primaryUserId: userId,
+            address:
+              applicant?.mailingStreet && applicant?.mailingCity
+                ? `${applicant.mailingStreet}, ${applicant.mailingCity}`
+                : 'Not provided',
+            householdSize: applicant?.householdSize
+              ? Number(applicant.householdSize)
+              : 1,
+            totalMonthlyIncome: String(applicant?.monthlyIncome || '0'),
+            totalAssets: '0',
+            head: {
+              firstName: applicant?.applicantFirstName || 'Applicant',
+              lastName: applicant?.applicantLastName || '',
+              dateOfBirth: null,
+              ssnLastFour: null,
+              citizenshipStatus: 'citizen',
+              hasDisability: false,
+              employmentStatus: null,
+            },
+            additionalMembers: [],
+            primaryLanguageCode: null,
+          }));
+      }
+
+      // Insert case row — program_code = 'SUMMER_EBT'
+      const newCase =
+        await applicationSubmissionService.submitMultiBenefitProgram({
+          householdId: household.id,
+          tenantId: req.tenant?.tenant?.id ?? null,
+          programKey: 'summer_ebt',
+          applicationData: maskedPayload,
+          uploadedBy: userId,
+          uploadedDocumentIds: Array.isArray(uploadedDocumentIds)
+            ? uploadedDocumentIds
+            : undefined,
+        });
+
+      const confirmationNumber = `SEBT-${newCase.id}-${Date.now().toString(36).toUpperCase()}`;
+
+      auditLogService
+        .log({
+          userId,
+          action: 'SUMMER_EBT_APPLICATION_SUBMITTED',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId: household.id,
+            program: 'SUMMER_EBT',
+            childCount: Array.isArray(children) ? children.length : 0,
+          },
+        })
+        .catch((err) =>
+          logger.error('[summer-ebt] Case audit log write failed', { err }),
+        );
+
+      logger.info('[summer-ebt] Application submitted', {
+        caseId: newCase.id,
+        confirmationNumber,
+        tenantId: req.tenant?.tenant?.id,
+      });
+
+      const summerEbtNextSteps = await getSubmissionNextSteps(
+        'SUMMER_EBT_SUBMISSION_NEXT_STEPS',
+        [
+          'Your Summer EBT application has been received.',
+          'Summer EBT: determination within 30 days (7 CFR § 292 federal default).',
+          'If approved, an EBT card will be mailed to your address before summer benefits begin.',
+          'Benefits: $40 per eligible child per month — typically June through August.',
+        ],
+      );
+
+      const sebtJurisdiction =
+        (req.body.jurisdictionCode as string | undefined)?.toUpperCase() ||
+        req.tenant?.tenant?.jurisdictionCode ||
+        'us';
+      const sebtDirect = await tryAdapterSubmit(
+        'SEBT',
+        sebtJurisdiction,
+        newCase.id,
+        maskedPayload as Record<string, unknown>,
+      );
+      return res.status(201).json({
+        success: true,
+        applicationId: String(newCase.id),
+        confirmationNumber,
+        // 7 CFR § 292 — federal default 30-day processing; Pub. L. 117-328 § 502(c)
+        nextSteps: [
+          ...summerEbtNextSteps,
+          `Your confirmation number is ${confirmationNumber} — retain this for your records.`,
+        ],
+        ...sebtDirect,
+      });
+    } catch (error) {
+      logger.error('[summer-ebt] Error submitting Summer EBT application', {
+        error,
+      });
+      next(error);
+    }
+  }),
+);
+
+export default router;

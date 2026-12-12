@@ -1,0 +1,509 @@
+snap.abawd_monthly_hours_requirement:
+  description: SNAP abawd_monthly_hours_requirement
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        USDA FNS SNAP ABAWD Work Requirement Policy Memo (FY2026); 7 CFR §
+        273.24(a)(1) — averaged monthly standard
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 U.S.C. § 2015(o)(2); 7 CFR § 273.24(a)(1)
+      value_cents: null
+      value_percent: null
+      value_text: '80'
+snap.abawd_quarterly_hours_requirement:
+  description: SNAP abawd_quarterly_hours_requirement
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        USDA FNS SNAP ABAWD Work Requirement Policy Memo (FY2026); derived: 80
+        hrs/month × 3 months
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 U.S.C. § 2015(o)(2); 7 CFR § 273.24(a)(1)
+      value_cents: null
+      value_percent: null
+      value_text: '240'
+snap.abawd_weekly_hours_requirement:
+  description: SNAP abawd_weekly_hours_requirement
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        USDA FNS SNAP ABAWD Work Requirement Policy Memo (FY2026); 7 CFR §
+        273.24(a)(1)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 U.S.C. § 2015(o)(2); 7 CFR § 273.24(a)(1)
+      value_cents: null
+      value_percent: null
+      value_text: '20'
+snap.asset_limit_elderly_disabled_cents:
+  description: SNAP asset_limit_elderly_disabled_cents
+  values:
+    - end_date: null
+      jurisdiction_code: WV
+      jurisdiction_layer: state
+      source_publication: >-
+        West Virginia SNAP Policy Manual — non-BBCE federal resource test
+        (FY2026); 7 CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: W. Va. Code § 9-2-1; 7 CFR § 273.8(b)(2)
+      value_cents: 425000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: KY
+      jurisdiction_layer: state
+      source_publication: >-
+        Kentucky SNAP Policy Manual — non-BBCE federal resource test (FY2026); 7
+        CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: KRS § 205.200; 7 CFR § 273.8(b)(2)
+      value_cents: 425000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MO
+      jurisdiction_layer: state
+      source_publication: >-
+        Missouri SNAP Policy Manual — non-BBCE federal resource test (FY2026); 7
+        CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: § 208.010 RSMo; 7 CFR § 273.8(b)(2)
+      value_cents: 425000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: LA
+      jurisdiction_layer: state
+      source_publication: >-
+        Louisiana SNAP Policy Manual — non-BBCE federal resource test (FY2026);
+        7 CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: La. R.S. § 46:231.1; 7 CFR § 273.8(b)(2)
+      value_cents: 425000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SC
+      jurisdiction_layer: state
+      source_publication: >-
+        South Carolina SNAP Policy Manual — non-BBCE federal resource test
+        (FY2026); 7 CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: S.C. Code Ann. § 43-5-220; 7 CFR § 273.8(b)(2)
+      value_cents: 425000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AL
+      jurisdiction_layer: state
+      source_publication: >-
+        Alabama SNAP Policy Manual — non-BBCE federal resource test (FY2026); 7
+        CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Ala. Code § 38-8-1; 7 CFR § 273.8(b)(2)
+      value_cents: 425000
+      value_percent: null
+      value_text: null
+snap.asset_limit_standard_cents:
+  description: SNAP asset_limit_standard_cents
+  values:
+    - end_date: null
+      jurisdiction_code: WV
+      jurisdiction_layer: state
+      source_publication: >-
+        West Virginia SNAP Policy Manual — non-BBCE federal resource test
+        (FY2026); 7 CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: W. Va. Code § 9-2-1; 7 CFR § 273.8(b)(1)
+      value_cents: 275000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: KY
+      jurisdiction_layer: state
+      source_publication: >-
+        Kentucky SNAP Policy Manual — non-BBCE federal resource test (FY2026); 7
+        CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: KRS § 205.200; 7 CFR § 273.8(b)(1)
+      value_cents: 275000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MO
+      jurisdiction_layer: state
+      source_publication: >-
+        Missouri SNAP Policy Manual — non-BBCE federal resource test (FY2026); 7
+        CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: § 208.010 RSMo; 7 CFR § 273.8(b)(1)
+      value_cents: 275000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: LA
+      jurisdiction_layer: state
+      source_publication: >-
+        Louisiana SNAP Policy Manual — non-BBCE federal resource test (FY2026);
+        7 CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: La. R.S. § 46:231.1; 7 CFR § 273.8(b)(1)
+      value_cents: 275000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SC
+      jurisdiction_layer: state
+      source_publication: >-
+        South Carolina SNAP Policy Manual — non-BBCE federal resource test
+        (FY2026); 7 CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: S.C. Code Ann. § 43-5-220; 7 CFR § 273.8(b)(1)
+      value_cents: 275000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AL
+      jurisdiction_layer: state
+      source_publication: >-
+        Alabama SNAP Policy Manual — non-BBCE federal resource test (FY2026); 7
+        CFR § 273.8
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Ala. Code § 38-8-1; 7 CFR § 273.8(b)(1)
+      value_cents: 275000
+      value_percent: null
+      value_text: null
+snap.fns_variance_threshold_cents:
+  description: SNAP fns_variance_threshold_cents
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        USDA FNS SNAP QC Tolerance Floor — $58.00 pre-issuance gate variance
+        threshold (FY2026)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 CFR § 275.12; 7 CFR § 275.23
+      value_cents: 5800
+      value_percent: null
+      value_text: null
+snap.gross_income_limit_pct:
+  description: SNAP gross_income_limit_pct
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: USDA FNS SNAP Income Eligibility Standards FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 U.S.C. § 2014(c); 7 CFR 273.9(a)
+      value_cents: null
+      value_percent: 130
+      value_text: null
+snap.income_variance_threshold_cents:
+  description: SNAP income_variance_threshold_cents
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        USDA FNS SNAP QC Policy Memo — $50.00 materiality floor for wage
+        discrepancy case action
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 CFR 273.12(a)(1)
+      value_cents: 5000
+      value_percent: null
+      value_text: null
+snap.max_allotment_1person:
+  description: SNAP max_allotment_1person
+  values:
+    - end_date: '2026-09-30'
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        USDA FNS FY2026 SNAP Maximum Allotments and Deductions (fns.usda.gov) —
+        effective Oct 1, 2025
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 U.S.C. § 2017(a); 7 CFR § 273.10(e)
+      value_cents: 29800
+      value_percent: null
+      value_text: null
+snap.net_income_limit_pct:
+  description: SNAP net_income_limit_pct
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: USDA FNS SNAP Income Eligibility Standards FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 U.S.C. § 2014(e); 7 CFR 273.9(b)
+      value_cents: null
+      value_percent: 100
+      value_text: null
+snap.snap_bbce_gross_income_pct:
+  description: SNAP snap_bbce_gross_income_pct
+  values:
+    - end_date: null
+      jurisdiction_code: MI
+      jurisdiction_layer: state
+      source_publication: Michigan SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: MCL § 400.4 (FAP); 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MD
+      jurisdiction_layer: state
+      source_publication: Maryland SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Md. Code Regs. 07.03.17; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: PA
+      jurisdiction_layer: state
+      source_publication: Pennsylvania SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 55 Pa. Code § 501.1; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 160
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CA
+      jurisdiction_layer: state
+      source_publication: California SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Welf. & Inst. Code § 18901.7; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DC
+      jurisdiction_layer: state
+      source_publication: DC SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: D.C. Code § 4-261.21; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NM
+      jurisdiction_layer: state
+      source_publication: New Mexico SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.M. Admin. Code 8.139.400; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 165
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CO
+      jurisdiction_layer: state
+      source_publication: Colorado SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: C.R.S. § 26-2-713; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WA
+      jurisdiction_layer: state
+      source_publication: Washington SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: WAC 388-489-0010; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NJ
+      jurisdiction_layer: state
+      source_publication: New Jersey SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.J.A.C. 10:87-5.2; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DE
+      jurisdiction_layer: state
+      source_publication: Delaware SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Del. Code tit. 31 § 603; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MA
+      jurisdiction_layer: state
+      source_publication: Massachusetts SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 106 C.M.R. 364.400; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AZ
+      jurisdiction_layer: state
+      source_publication: Arizona SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: A.A.C. R6-13-403; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MN
+      jurisdiction_layer: state
+      source_publication: Minnesota SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Minn. Stat. § 256D.024; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 165
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WI
+      jurisdiction_layer: state
+      source_publication: Wisconsin SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Wis. Stat. § 49.79; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MT
+      jurisdiction_layer: state
+      source_publication: Montana SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: ARM 37.78.866; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OR
+      jurisdiction_layer: state
+      source_publication: Oregon SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: OAR 461-135-0505; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ND
+      jurisdiction_layer: state
+      source_publication: North Dakota SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.D. Admin. Code § 75-02-01.2; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VT
+      jurisdiction_layer: state
+      source_publication: Vermont SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 3 V.S.A. § 3091; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NH
+      jurisdiction_layer: state
+      source_publication: New Hampshire SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: He-W 706; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ME
+      jurisdiction_layer: state
+      source_publication: Maine SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Me. Rev. Stat. tit. 22 § 3104; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AK
+      jurisdiction_layer: state
+      source_publication: Alaska SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 AAC 45.165; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: HI
+      jurisdiction_layer: state
+      source_publication: Hawaii SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: HAR § 17-670-4; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: RI
+      jurisdiction_layer: state
+      source_publication: Rhode Island SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: R.I. Gen. Laws § 40-5.1; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IL
+      jurisdiction_layer: state
+      source_publication: Illinois SNAP BBCE state option — USDA FNS FY2026 (fns.usda.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 305 ILCS 5/11-16.1; 7 CFR 273.2(j)
+      value_cents: null
+      value_percent: 165
+      value_text: null

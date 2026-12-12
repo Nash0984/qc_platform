@@ -1,0 +1,643 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-19",
+  "purpose": "Derived product/workflow roadmap and review-state crosswalk. This supplements, and does not replace, the existing rules corpus, source register, capability ledgers, or source bodies.",
+  "coverageReconciliation": {
+    "report": "research/rules-inventory/PORTFOLIO-COVERAGE.md",
+    "scope": "Selected Medicaid, CHIP, other benefit, and tax rule bodies and workflows, with the saved source register and historical ML ledger kept in place.",
+    "reviewedJawnarchRevision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+    "reviewedQcPlatformRevision": "5888e1c55a158b59a0897a6af424423680c6a226",
+    "sourceOnlyGrouping": {
+      "snapshotGeneratedAt": "2026-11-14T11:09:26.786Z",
+      "method": "Apply the checked-out canonicalProgramOf to captured.records; count raw jurisdiction labels, not legal regimes. A declared start is not proof of applicability.",
+      "medicaid": {
+        "occurrences": 169,
+        "rawJurisdictionLabels": 52,
+        "withDeclaredStart": 41
+      },
+      "chip": {
+        "occurrences": 12,
+        "rawJurisdictionLabels": 11,
+        "withDeclaredStart": 9
+      },
+      "notes": "Two cross_enrollment_chip bounds checks are in Cross-program enrollment. Some CHIP-related bodies retain raw Medicaid labels. Native repository parameters and test fixtures are not counted in these groups unless already projected. installed:null is unknown, not zero."
+    },
+    "evidenceStates": {
+      "capturedBodyAndSelectedWiring": "Checked at pinned source revisions; see the report for record pointers, paths and differences.",
+      "legalApplicabilityAndAgencyInstallation": "Not established for the selected non-SNAP examples; no live database was inspected.",
+      "siblingTests": "Selected test source inspected; no sibling suite or workflow executed.",
+      "qcPlatformTests": "22 tests passed across rules.inventory, rules.inventory_portfolio, rules.coverage and iee_recompute; these are local register, effective-rule and independent SNAP replay checks, not Medicaid or CHIP execution.",
+      "effectiveness": "No comparative performance, benefits access, official error rate or savings estimate follows from this review."
+    }
+  },
+  "scope": {
+    "productVision": "A white-label U.S. social-safety-net operating system, including benefits and tax services across applicable jurisdictions, with separately operated products and tenant data boundaries.",
+    "jurisdictionUniverse": "Open and not finalized. Discover programs, agencies, jurisdictional units, tax years, waivers, local options, and historical periods from source/configuration evidence. Preserve unknown labels and leave unresolved mappings visible.",
+    "portfolioBoundary": "Share contracts, test patterns, evidence formats, and proven infrastructure patterns; do not share case records, identities, permissions, sibling code, or runtimes.",
+    "decisionAuthority": "Rules and source evidence support recomputation and explanation. Humans make eligibility and tax-filing decisions; authorized products and agencies perform transactions."
+  },
+  "sourceAuthorities": {
+    "rulesCorpus": {
+      "manifest": "research/rules-inventory/portable-corpus-index.json",
+      "continuation": "research/rules-inventory/RESEARCH-CHECKPOINT.md",
+      "preservation": "research/rules-inventory/PRESERVATION.md",
+      "use": "Resolve each source occurrence to its full original body, revision, payload pointer, and evidence. Corpus totals are not installed policy or coverage totals."
+    },
+    "applicationSourceRegister": {
+      "derivedView": "generated-artifacts/rules-inventory.json",
+      "application": "server/rules/inventory.ts",
+      "route": "server/routes/rules.ts",
+      "view": "portal/pages/rules/source_inventory.tsx",
+      "sourceOnlyProjection": {
+        "occurrences": 3123,
+        "distinctExactPayloadHashes": 3123,
+        "declaredIdentities": 2121,
+        "rawProgramLabels": 218,
+        "rawJurisdictionLabels": 114,
+        "snapshotGeneratedAt": "2026-11-14T11:09:26.786Z",
+        "meaning": "Occurrence, identity, byte-hash, and raw-label counts are separate. Exact hash uniqueness is not substantive-rule uniqueness, legal coverage, installation, engine support, or test execution."
+      },
+      "use": "The readable source-register view and full JSON export are derived from the same register. Preserve source labels; canonical mappings can grow and remain unresolved."
+    },
+    "frozenCorpusSnapshot": {
+      "manifest": "research/rules-inventory/portable-corpus-index.json",
+      "nativeSourceBodies": 23758,
+      "olderSourceOnlyProjectionOccurrences": 3122,
+      "olderDeclaredIdentities": 2121,
+      "meaning": "These are counts for their own frozen snapshots. Do not combine them with the later local projection or interpret them as unique, approved, installed, or nationwide rules."
+    },
+    "historicalMlLedger": {
+      "path": "analysis/jawnarch/harvest/ml-capabilities.csv",
+      "readableSummary": "analysis/jawnarch/harvest/ml-capabilities.md",
+      "snapshotDate": "2026-11-07",
+      "observations": 455,
+      "familyLabels": 43,
+      "reportedLearnedWeightRowsAtSnapshot": 24,
+      "interpretation": "Historical observations, not 455 independent capabilities or a current runtime inventory. Rows include repeated source occurrences, deterministic scoring, documentation, research, stubs, wired and unwired code.",
+      "rowEvidenceFields": [
+        "source",
+        "branch",
+        "programs",
+        "jurisdictions",
+        "technique",
+        "weights",
+        "status",
+        "path_line",
+        "commit",
+        "tests",
+        "data",
+        "notes"
+      ]
+    },
+    "wholePortfolioTreeEvidence": {
+      "repositoryCensus": "research/rules-inventory/repository-census/owned-repositories.json",
+      "branchCensus": "research/rules-inventory/repository-census/owned-branches.json",
+      "censusDate": "2026-11-17",
+      "ownedRepositories": 8,
+      "jawnarchArtifactRoots": 9,
+      "inspectionWarning": "Complete tree enumeration is not full content inspection. Non-default branch contents and many artifact bodies remain to be reviewed."
+    },
+    "localUnlinkedSourceQueue": {
+      "checkpoint": "research/rules-inventory/RESEARCH-CHECKPOINT.md",
+      "scanOutputs": "generated-artifacts/queues/workspace-content-scan/",
+      "scanCheckoutCommit": "a5a00cf24f54eabf8f9e90684f7e892860357a2a",
+      "candidateFilesChecked": 1614,
+      "fileLevelHits": 580,
+      "matchedExistingCorpusBytes": 487,
+      "unresolvedLineageCandidates": 93,
+      "reviewQueueEvidence": {
+        "sidecar": "generated-artifacts/queues/workspace-content-scan/workspace-coverage.jsonl",
+        "filter": "non-empty patterns with no priorSourceIds, deduplicated by path",
+        "matchingRepresentations": 94,
+        "uniqueUnlinkedPaths": 93,
+        "duplicateNote": "The source-register snapshot ZIP contributes two matching archive-member representations but only one file path."
+      },
+      "inspectionState": "partly_inspected",
+      "reason": "These remaining leads need lineage/content review; an absent exact byte match does not establish a new capability, missing policy body, or absence from another source.",
+      "nextAction": "Resolve each path against source IDs and full native bodies, inspect type-appropriate content, and update the existing source evidence rather than starting another register."
+    }
+  },
+  "reconciledMethods": [
+    {
+      "method": "Deterministic policy rules and calculations",
+      "distinction": "Versioned formulas, tables, conditions, exceptions, workflow gates, deadlines, and solver predicates are policy/runtime logic, not learned models.",
+      "decision": "Keep as the authority for jurisdiction-, program-, and period-specific recomputation; preserve full bodies, typed facts, units, rounding, citations, and source lineage.",
+      "measurement": "Source-to-fact-to-engine-to-output replay coverage; boundary, exception, effective-date, missing-input, and regression tests."
+    },
+    {
+      "method": "Supervised learning and rule-list prediction",
+      "distinction": "Requires permitted labels, time-available features, independent holdout evaluation, review-capacity reporting, uncertainty, and human disposition.",
+      "decision": "Keep the existing QC Platform SNAP learner and use it only as advisory review support. Do not infer that other ledger rows are current or independently validated; inspect each current implementation before adapting it.",
+      "measurement": "Coverage and abstention, precision/recall, false flags, subgroup differences, error direction, supported dollar impact, baseline comparison, and reproducible hashes. Calibration only when a probability is actually emitted."
+    },
+    {
+      "method": "Hand-weighted scores and expert heuristics",
+      "distinction": "Hand-set coefficients, thresholds, and priors are not learned models even when presented as risk scores.",
+      "decision": "Retain only when a named user action, source, and advantage over transparent rules/simple baselines are demonstrated; otherwise simplify or defer."
+    },
+    {
+      "method": "Forecasting",
+      "distinction": "Planning estimates over workload, volume, deadlines, or rates are distinct from observed official payment-error rates and case-level risk.",
+      "decision": "Keep existing forecasts separate; compare seasonal or hierarchical methods with naïve baselines and show uncertainty before replacing them."
+    },
+    {
+      "method": "Simulation and optimization",
+      "distinction": "Useful only when a real capacity, policy, or resource-allocation decision and scenario inputs are identified; simulated outcomes are not observed outcomes.",
+      "decision": "Evaluate as a later planning feature against a simple baseline and user-stated constraints; defer without a measurable action."
+    },
+    {
+      "method": "LLM assistance and retrieval",
+      "distinction": "May assist with cited explanation, drafting, or navigation; it is not the policy engine, official calculation, eligibility decider, or required dependency.",
+      "decision": "Keep optional and on the existing configurable provider adapter; ground outputs in approved sources and preserve auditable inputs/outputs. Prefer plain language or deterministic workflow changes where they solve the problem."
+    },
+    {
+      "method": "OCR and document classification",
+      "distinction": "Extraction is evidence intake, not verification; extracted values need provenance, confidence/abstention, and human correction.",
+      "decision": "Inspect current product paths and field-level evaluation before reuse; do not treat scanner health or an OCR model name as proof of accurate evidence."
+    }
+  ],
+  "productWorkflows": [
+    {
+      "product": "QC Platform",
+      "repository": "Nash0984/qc_platform",
+      "reviewedCheckout": {
+        "baseCommit": "52eefa432b46b54ffb47f1567433b98b08a6fe05",
+        "branch": "main",
+        "state": "Implementation and evidence were checked in this task checkout; that is not proof of current upstream main or a production deployment."
+      },
+      "capabilityReview": {
+        "status": "executed",
+        "scope": "Focused SNAP Extra check list training/evaluation, frozen active-case results and case history, and whole-portfolio source-register view; synthetic tests only.",
+        "paths": [
+          "server/domain/labelled_cases.ts",
+          "server/domain/second_look_training.ts",
+          "server/domain/second_look_backtest.ts",
+          "server/domain/second_look_evidence.ts",
+          "server/domain/second_look_publish.ts",
+          "server/routes/second_look.ts",
+          "portal/pages/second_look_list.tsx",
+          "server/domain/cases.ts",
+          "server/domain/calc.ts",
+          "server/rules/inventory.ts",
+          "portal/pages/rules/source_inventory.tsx"
+        ],
+        "executionEvidence": [
+          "test/labelled_cases.verify.test.ts",
+          "test/second_look_backtest.test.ts",
+          "test/second_look_training.test.ts",
+          "test/second_look_routes.test.ts",
+          "test/findings.verify.test.ts",
+          "test/case_history.verify.test.ts",
+          "test/case_lines.verify.test.ts",
+          "test/rules.inventory.test.ts",
+          "test/rules_coverage_ui.browser.ts"
+        ],
+        "limits": "No real agency records or production accuracy were used or claimed. One active SNAP underpayment was exercised through correction as recorded below. The wider source-to-policy map and all-program execution coverage remain incomplete."
+      },
+      "verifiedRulePath": {
+        "ruleId": "qc.amount",
+        "scope": "SNAP-QC federal US seed record with declared start 2000-01-01; this is the record's version, not a claim of historical or local policy completeness.",
+        "capturedBody": "research/rules-mining/recovered-jawnarch/qc-platform/rules-001.json#/records/0/record",
+        "inventoryOccurrenceId": "43be293dc38b0cb0a5ad13a992b29f791b5386c62be3666e0960bdbc5c00f69a",
+        "seedRecord": "settings/rules/snap.json#/rules/62",
+        "payloadComparison": "Identifier, jurisdiction, program, kind, effective range, unit, expression, input declarations, citation and source snippet hash agree.",
+        "ruleShape": "Conditional computation: use the full allotment of the eligible side when only one side is eligible; otherwise use the absolute difference.",
+        "inputs": {
+          "a_elig": "Eligibility boolean for the agency side of the comparison.",
+          "b_elig": "Eligibility boolean for the QC side of the comparison.",
+          "a_allot": "Agency-side amount under comparison, in integer cents.",
+          "b_allot": "QC-side computed allotment under comparison, in integer cents."
+        },
+        "output": "Variance in integer cents; no rounding in this expression. The export converts dollars separately.",
+        "runtime": "server/domain/calc.ts evaluates the variance rule; server/domain/cases.ts freezes the active-case outcome and dated rule trace at clearance. Release checks the latest frozen input hash.",
+        "testEvidence": "test/findings.verify.test.ts exercises immutable case-result traces across rule changes; test/case_lines.verify.test.ts exercises line recomputation. These are synthetic checks, not production installation or national coverage evidence.",
+        "sourceAuthority": "FNS-380-1 (OMB 0584-0299), Item 10, as cited in the matched body and seed. The match does not independently validate the source's historical applicability."
+      },
+      "verifiedSnapCorrection": {
+        "status": "executed",
+        "scope": "One generated active SNAP QC test case, sampled for October 2025 and released locally to a QC upload file. No live transmission or payment was made.",
+        "result": "Frozen QC expectation 29800 cents; agency authorization and separately recorded original issuance 19800 cents; supplemental issuance 10000 cents; confirmed total 29800 cents.",
+        "handoffs": "One case links to a notice and household hearing, a separate Regional Office dispute, and a corrective action plan. Staff confirmed the matching issuance evidence against the frozen round before closing the plan and separately recorded the hearing order as carried out.",
+        "preserved": "The before-and-after frozen review, case records, official sample list, frame, plan and release file matched. No rules, human decision permissions or agency transaction paths changed.",
+        "evidence": "research/rules-inventory/SNAP-REVIEW-TO-CORRECTION.md",
+        "executionEvidence": [
+          "test/snap_payment_correction.test.ts",
+          "test/snap_payment_correction.browser.ts"
+        ],
+        "limits": "Staff checked a fixture evidence reference, not a live ledger feed. Task 69 verifies application behavior only and does not seek or use real case records, payment data, or production data. Covers a matched original issuance and one supplemental amount, not overissuance, reversals, alternate hearing or dispute outcomes, or other programs and periods."
+      },
+      "roles": [
+        "agency QC director",
+        "QC reviewer",
+        "supervisor",
+        "policy/rules operator",
+        "auditor"
+      ],
+      "stages": [
+        "SNAP QC review and frozen findings",
+        "random-sample label selection",
+        "training, validation, and untouched evaluation",
+        "evidence preparation and human candidate decision",
+        "monitoring and rollback",
+        "independent correction and resolution verification"
+      ],
+      "dataFlow": "Only the agency's cleared random active SNAP QC reviews become labels; cases previously flagged by the advisory list are excluded. Certified pre-review facts form features, later frozen QC results form labels. Data stays in the agency database; persisted training history stores aggregates and hashes, not case IDs or feature rows.",
+      "computingMethods": [
+        "deterministic SNAP rules and calculations",
+        "supervised human-readable rule-list learner",
+        "time-split evaluation and aggregate statistical intervals",
+        "payment-rate forecasting, kept distinct from official rates"
+      ],
+      "decision": "Keep and extend the independent QC product. The agency or tax product performs authorized transactions; QC Platform recomputes, compares, explains, routes corrective work, and verifies resolution. Never let a score decide eligibility or alter official samples.",
+      "nextAction": "Use generated test fixtures to verify application behavior only; do not seek real case records, payment data, or production data for this task. Extend the source-body map using the existing register without a fixed program list."
+    },
+    {
+      "product": "JAWN IEE, Portal, and Mobile",
+      "repository": "Nash0984/jawnarch",
+      "reviewedRevisions": [
+        {
+          "revision": "b75fbe6cf",
+          "path": "analysis/jawnarch/harvest/jawn-system-map.md",
+          "status": "partly_read",
+          "reason": "Historical product, user-role, stage, and program map; selected detailed source checks are recorded there, but the map does not establish current execution or effectiveness."
+        },
+        {
+          "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+          "path": "research/qc-platform-competitive-analysis.md",
+          "status": "partly_read",
+          "reason": "Focused current-source checks and complete tree evidence; sibling apps were not installed or run and the full tree was not semantically reviewed."
+        }
+      ],
+      "roles": [
+        "resident/applicant",
+        "caseworker",
+        "supervisor",
+        "community navigator/partner",
+        "volunteer",
+        "hearing officer",
+        "administrator",
+        "QC reviewer"
+      ],
+      "stages": [
+        "discovery, outreach, and referrals",
+        "application and enrollment",
+        "evidence/document intake and verification",
+        "eligibility calculation and human determination",
+        "notice delivery, case changes, and renewal",
+        "appeals and hearings",
+        "payment and case operations",
+        "quality review, correction, and program improvement"
+      ],
+      "dataFlow": "Resident and partner intake → product-owned case/evidence records → versioned program/jurisdiction rules and independent calculations → human determination → notice/workflow and downstream agency transaction → review, correction, appeal, and feedback. This is a source-map description, not proof every connector or stage is live.",
+      "computingMethods": [
+        "deterministic rules and solver checks",
+        "document extraction and verification",
+        "workflow automation",
+        "optional LLM explanation/retrieval",
+        "historical model and analytics observations requiring component-level revalidation"
+      ],
+      "medicaidEvidence": {
+        "capturedBody": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-001.json#/rules/4",
+        "inventoryOccurrenceId": "be71cbf7e9ac9416d7c8537c480f27c4609006461c6714c6bbe8f911055e4e9d",
+        "verified": "The existing projection retains the Alabama 312% axiom under raw al_medicaid. The pinned IEE source replaces that form with a distinct Alabama children’s Medicaid body and separate AL CHIP parameter. The report maps exact federal MAGI, ex parte and reasonable-compatibility bodies to pinned source and distinguishes the code paths for case evidence and appeals.",
+        "relatedEvidence": "research/rules-inventory/PORTFOLIO-COVERAGE.md#substantive-bodies-already-held",
+        "limits": "Source comparison and selected test source only. No independent current-law validation, installed agency record, Medicaid/CHIP sibling execution, or nationwide coverage verified.",
+        "nextAction": "Bind selected dated groups and parameter keys to approved runtime rows, then run synthetic Medicaid/CHIP intake, evidence, renewal and hearing traces; validate the exact category/date boundaries before using them in independent QC."
+      },
+      "chipEvidence": {
+        "capturedBody": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-005.json#/rules/61",
+        "inventoryOccurrenceId": "ec442bd4256bd0d43fdfc7425bd63faea2576810f8832522c653c783cf3b4ec4",
+        "verified": "The Georgia PeachCare CHIP income assertion matches pinned governed source. Portal and IEE have distinct CHIP submission wiring and IEE has an exact-jurisdiction and date CHIP parameter reader, separate from the stored history table and captured solver record.",
+        "limits": "The saved Portal test covers attestation, signature and failed submission with a mocked API. No approved Georgia parameter row, Medicaid-first child routing, CHIP enrollment, continuity, appeals or independent case replay was verified."
+      },
+      "decision": "Keep each separately maintained app and agency data boundary. Reuse validated contracts or design patterns only after current source/tests are reviewed; no QC Platform dependency or code transfer.",
+      "nextAction": "Refresh exact artifact revisions and inspect current routes, jobs, contracts, policy payloads, tests, and downstream actions for each lifecycle stage."
+    },
+    {
+      "product": "JAWN standalone QC",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "inspection": "partly_read",
+      "medicaidChipReview": "The pinned standalone evaluator has Medicaid review markers and community-engagement flags; a research cross-check classifies axiom text and returns a null Medicaid benefit amount, not a Medicaid eligibility recomputation. The Medicaid scorer and distinct Medicaid/CHIP PERM observations are not evidence of approved claims/provider integrity or independent eligibility-and-renewal replay. See the coverage reconciliation for the exact boundaries.",
+      "paths": [
+        "artifacts/jawn-quality-control/source/services/qcModelConfig.service.ts",
+        "artifacts/jawn-quality-control/tests/unit/qcModelConfig.approval.transaction.test.ts",
+        "artifacts/jawn-quality-control/source/adapters/",
+        "artifacts/jawn-quality-control/source/ml/"
+      ],
+      "roles": [
+        "agency QC director",
+        "reviewer",
+        "supervisor",
+        "model approver",
+        "auditor"
+      ],
+      "stages": [
+        "case intake and mapping",
+        "independent QC checks and reports",
+        "model review and approval",
+        "corrective action",
+        "audit and rollback"
+      ],
+      "dataFlow": "Separate JAWN QC database and identity; historical source map describes CSV/REST adapters and QC/model routes. No runtime or sibling record sharing is authorized.",
+      "computingMethods": [
+        "deterministic policy/QC rules",
+        "hand-weighted and learned predictive components must be distinguished by source and code path",
+        "forecast, drift, fairness, and model-governance functions require exact current component review"
+      ],
+      "decision": "Keep the standalone product and its operational authority separate. The QC Platform may independently implement verified useful behavior; do not assume sibling prediction coverage or copy its code/data.",
+      "nextAction": "Inspect current QC adapter, rule, model, report, test, and workflow bodies at the pinned revision; verify data and label provenance and run only isolated tests if dependencies are available."
+    },
+    {
+      "product": "VITA and tax filing",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "inspection": "partly_read",
+      "taxCoverageReview": "The coverage reconciliation distinguishes federal TY2025 EITC parameter bodies, Maryland/DC TY2025 credit predicates, federal Form 1040 and Maryland Form 502 paths, and Cook County tax relief evidence in IEE. VITA's separate review, queue, acknowledgement and post-filing paths have test source, including a local TLS MeF fixture; no live filing, authorization or local/DC filing path was established.",
+      "evidence": [
+        "analysis/jawnarch/harvest/tax-lineage.md",
+        "analysis/jawnarch/harvest/tax-capabilities.csv",
+        "research/sources/gapfill-02-irs-vita-handbook.md",
+        "research/sources/ml-governance-05-irs-privacy-confidentiality.md"
+      ],
+      "paths": [
+        "artifacts/jawn-vita-efile-diy/server/tax/",
+        "artifacts/jawn-vita-efile-diy/server/filing/",
+        "artifacts/jawn-vita-efile-diy/server/compliance/",
+        "artifacts/jawn-iee/source/programs/vita/"
+      ],
+      "roles": [
+        "taxpayer",
+        "VITA volunteer/preparer",
+        "certified independent reviewer",
+        "site manager",
+        "authorized tax operator"
+      ],
+      "stages": [
+        "intake and interview",
+        "document extraction and verification",
+        "federal/state/local calculations by tax year",
+        "independent quality review",
+        "taxpayer consent and signature",
+        "filing handoff, acknowledgement/rejection",
+        "correction and post-filing support"
+      ],
+      "dataFlow": "Taxpayer documents and return data remain in tax-owned records and flows. Tax-return information is not pooled with benefit case data or sent to an LLM by default; legal and program authority must be verified before any secondary use.",
+      "computingMethods": [
+        "deterministic tax tables/formulas and validation",
+        "human preparer and independent quality review",
+        "document extraction only where field-level evaluation supports it",
+        "LLM assistance only when legally and operationally authorized"
+      ],
+      "decision": "Treat tax as a distinct but connected product family, not a SNAP extension. Reuse shared test/evidence patterns, not records, labels, or one model. Prefer exact tax-year rules and plain-language correction flows to prediction where they address the problem.",
+      "nextAction": "Verify exact current federal, state, DC, Tribal, territorial, county, and municipal tax paths and year tables against IRS/state primary sources; test arithmetic, rounding, forms, rejected filings, privacy, and reviewer separation."
+    },
+    {
+      "product": "Policy reference and shared rule sources",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "inspection": "partly_read",
+      "paths": [
+        "artifacts/jawn-policy-reference/service/main.py",
+        "artifacts/jawn-iee/source/engine/z3/jurisdictionRules/",
+        "artifacts/jawn-iee/source/engine/policy/governedRules/",
+        "lib/policy-parameters/"
+      ],
+      "roles": [
+        "policy analyst",
+        "agency rules author",
+        "human approver",
+        "caseworker",
+        "auditor"
+      ],
+      "stages": [
+        "source discovery and capture",
+        "policy parameter/rule drafting",
+        "effective-date and jurisdiction review",
+        "human publication/approval",
+        "runtime lookup and cited explanation",
+        "impact analysis and revalidation"
+      ],
+      "dataFlow": "Full original source body and citation → proposed versioned rule/parameter → independent validation/tests → human approval → product-owned runtime installation; capture, authority, engine support, installation, and test execution remain separate states.",
+      "computingMethods": [
+        "deterministic rules, tables, and solver constraints",
+        "human policy interpretation",
+        "optional retrieval/explanation",
+        "no automatic activation from a captured source or model score"
+      ],
+      "decision": "Use the existing lossless corpus and target application's schema. Preserve raw aliases, local overlays, unknown mappings, superseded versions, and unsupported payloads; do not build another master register.",
+      "nextAction": "Reconcile rule bodies and shared values against the current repository revision and target engine's actual expression/solver support, then map representative tested paths."
+    },
+    {
+      "product": "Other owner repositories and artifacts",
+      "repositories": [
+        {
+          "name": "Nash0984/JAWNmono1",
+          "revision": "09aaa591140bddbbc02ff50018860e80388f34c4",
+          "path": "quality-control/prediction/churnPrediction.service.ts"
+        },
+        {
+          "name": "Nash0984/apsllccode",
+          "revision": "3e3509d62c055ace140b03d8f4fd93062ae576ac",
+          "path": "repository-census/owned-repositories.json"
+        },
+        {
+          "name": "Nash0984/income-verification-screens",
+          "revision": "5019aa0ddddefbb77626fdf037708dbe9904b6f8",
+          "path": "repository-census/owned-repositories.json"
+        },
+        {
+          "name": "Nash0984/og2",
+          "revision": "584310cb36bb774e987e2658d8c7f95f871de42f",
+          "path": "repository-census/owned-repositories.json"
+        },
+        {
+          "name": "Nash0984/ogqc1",
+          "revision": "a34c03c635994bfea9819d8865ae0508f0827074",
+          "path": "repository-census/owned-repositories.json"
+        },
+        {
+          "name": "Nash0984/qc_platform_ag",
+          "revision": "d0a01ca6428f3ca7a58c10522eaadb9bafc7e336",
+          "path": "repository-census/owned-repositories.json"
+        }
+      ],
+      "inspection": "enumerated_or_partly_read",
+      "reason": "Saved full trees and body captures are available; selected source paths were inspected, but no claim is made that every artifact, non-default branch, or test suite was read or run.",
+      "nextAction": "Use the saved tree/body crosswalk to resolve remaining relevant workflows and changed source versions before making absence or reuse claims."
+    }
+  ],
+  "roadmaps": {
+    "qcPlatform": [
+      {
+        "order": 1,
+        "work": "Verify and connect the existing SNAP review-to-resolution workflow",
+        "deliveryEvidence": "One generated test case exercised through the active-underpayment correction path. Task 69 verifies application behavior only and does not seek real agency records. See productWorkflows[0].verifiedSnapCorrection for evidence and limits.",
+        "userDecision": "Can an authorized reviewer reproduce the expected result and explain/remediate the difference?",
+        "availableEvidence": "Application-owned frozen QC review, certified facts, full rules/source bodies, agency settings, deadlines/notices and authorized payment records where supplied.",
+        "baseline": "Independent SNAP rules and calculations, active/negative reviews, frozen active-case traces, and existing notice/hearing, dispute, and corrective-action surfaces. Verify the connections between them; do not assume an unverified handoff is missing.",
+        "harm": "Missed underpayment/ineligibility or overpayment, false findings, delayed correction, or unsupported policy application.",
+        "outcomeMeasures": [
+          "replayable source-to-output coverage",
+          "unscorable cases and reasons",
+          "finding agreement by error direction",
+          "supported dollar impact",
+          "correction time and verified resolution"
+        ],
+        "acceptance": "Boundary, rounding, exception, jurisdiction/effective-date, missing-fact abstention, cited trace, repeatability, permissions, tenant isolation, no-transaction-write, and unchanged official-sampling tests."
+      },
+      {
+        "order": 2,
+        "work": "Extend SNAP policy-body and engine readiness mapping",
+        "userDecision": "Can a policy operator see which captured rule is supported, installed, active, and tested?",
+        "availableEvidence": "Existing native policy bodies, source pointers, target rule records, evaluator/solver code and tests.",
+        "baseline": "Current source register and engine behavior; no record count is treated as coverage.",
+        "harm": "False legal certainty, silent fallback to another jurisdiction/program, or false default values.",
+        "outcomeMeasures": [
+          "payload-to-input-to-expression trace coverage",
+          "installed and exercised rule IDs",
+          "unsupported shapes with reasons",
+          "unresolved mapping count"
+        ],
+        "acceptance": "Exact payload pointers, effective ranges, authority state, typed inputs, units/rounding, exceptions, evaluator/solver capability, test IDs and fail-closed missing-input behavior."
+      },
+      {
+        "order": 3,
+        "work": "Strengthen agency-local training evidence",
+        "userDecision": "Should the agency review, reject, or approve a candidate under its authorized governance?",
+        "availableEvidence": "Cleared random SNAP QC reviews and same-period current-approved and random baselines.",
+        "baseline": "Actual review capacity and current approved list; random review at the same observed flag count.",
+        "harm": "False flags and extra burden, missed errors, subgroup disparities, leakage, or confusing advisory scores with official rates.",
+        "outcomeMeasures": [
+          "coverage and unscorable errors",
+          "precision/recall and uncertainty",
+          "false flags and group gaps",
+          "error direction and dollars where supported",
+          "reviewer hours per confirmed error"
+        ],
+        "acceptance": "Out-of-time holdout, source/code/data fingerprints, leakage checks, reproducible candidate, explicit human record, no activation on training, and safe rejection/rollback."
+      },
+      {
+        "order": 4,
+        "work": "Verify independent Medicaid and CHIP eligibility and renewal replay",
+        "userDecision": "Can a reviewer reproduce the expected result without relying on the agency decision or changing the agency case?",
+        "availableEvidence": "Selected Medicaid/CHIP rule and parameter bodies, sibling determinations and renewal source paths, and the existing independent QC patterns. Use authorized synthetic input and observed output records first.",
+        "baseline": "JAWN standalone Medicaid checks, case risk and Medicaid/CHIP observations are existing capabilities, not verified independent eligibility replay. QC Platform's SNAP replay provides an evidence pattern, not a Medicaid or CHIP rule engine.",
+        "harm": "Incorrect coverage or procedural closure, using a rule from the wrong group, jurisdiction or date, or confusing eligibility review with claims/provider integrity.",
+        "outcomeMeasures": [
+          "rule-version and input-evidence trace coverage",
+          "expected-versus-observed discrepancy by eligibility group",
+          "unscorable cases with reasons",
+          "independently verified resolution"
+        ],
+        "acceptance": "Program-specific dated rules, distinct Medicaid and CHIP outcomes, missing-evidence abstention, notices and appeal deadlines, repeatable comparison, agency isolation and no case write-back. Do not claim official PERM/MEQC or claims/provider coverage from this replay."
+      }
+    ],
+    "portfolio": [
+      {
+        "owner": "JAWN Portal, Mobile, and IEE",
+        "priority": "Complete resident, staff, and community-partner service journeys, including access, renewal, notice comprehension, appeals, and continuity across overlapping programs.",
+        "users": [
+          "resident",
+          "caseworker",
+          "supervisor",
+          "community partner",
+          "volunteer",
+          "hearing officer"
+        ],
+        "baseline": "Existing mapped workflows and current agency-approved service measures, not page-click counts.",
+        "outcomes": [
+          "application completion",
+          "successful renewal",
+          "time and repeat contacts",
+          "missed assistance",
+          "accessible/language-appropriate completion"
+        ],
+        "harms": [
+          "procedural denial",
+          "lost benefits",
+          "privacy exposure",
+          "inaccessible or confusing notices"
+        ],
+        "testPlan": "Role and tenant tests, accessibility/language checks, source-backed rules, document uncertainty/abstention, delivery/retry, dispute/appeal lifecycle, and synthetic end-to-end journeys."
+      },
+      {
+        "owner": "JAWN IEE and Benefits Portal",
+        "priority": "Verify Medicaid and CHIP case decisions using dated coverage-group parameters and evidence; follow an individual ex parte renewal and an adverse notice through human review and appeal.",
+        "users": ["applicant", "caseworker", "supervisor", "hearing officer"],
+        "baseline": "Separate applications, MAGI and exact CHIP lookup, evidence review, renewal and hearing routes already exist at the pinned revision. The individual sweep lineage and which records are installed still need evidence.",
+        "outcomes": [
+          "correct coverage group and dated parameter selection",
+          "renewal without unnecessary requests for information",
+          "traceable evidence and appropriate manual review",
+          "timely notice, appeal and confirmed correction"
+        ],
+        "harms": [
+          "procedural loss of Medicaid or CHIP coverage",
+          "incorrect renewal from defaulted or unverified facts",
+          "wrong notice, review right or continuation rule"
+        ],
+        "testPlan": "Exercise a child Medicaid-to-CHIP boundary and adult MAGI at a dated jurisdiction; use isolated evidence and renewal fixtures, including missing data, mixed household outcomes, age transition, notices and program-specific review rights."
+      },
+      {
+        "owner": "VITA and tax products",
+        "priority": "Verify jurisdiction- and tax-year-specific calculations, reviewer separation, filing acknowledgements/rejections, and correction paths before expanding automated assistance.",
+        "users": [
+          "taxpayer",
+          "preparer",
+          "certified independent reviewer",
+          "site manager",
+          "tax operator"
+        ],
+        "baseline": "Current IRS/state forms, publications, tax-year tables, and human review requirements.",
+        "outcomes": [
+          "return calculation agreement",
+          "accepted filing and acknowledgement status",
+          "rejection/correction resolution",
+          "completion time and repeat contacts"
+        ],
+        "harms": [
+          "incorrect tax liability or credit",
+          "missed filing",
+          "tax-return disclosure",
+          "reviewer conflict"
+        ],
+        "testPlan": "Tax-year, filing-status, phase-in/phaseout, rounding, form-schema, consent, disclosure, independent review, MeF acknowledgement/rejection and correction fixtures."
+      },
+      {
+        "owner": "Policy reference and shared infrastructure",
+        "priority": "Maintain full source lineage, effective dates, unknown mappings, human publication, accessibility, isolated agency configuration, and reliable import/export/audit contracts.",
+        "users": ["policy analyst", "agency approver", "operator", "auditor"],
+        "baseline": "Existing source register, source publication records, rule engine contracts and product-owned data boundaries.",
+        "outcomes": [
+          "source-to-rule/test traceability",
+          "time to identify impact of a source change",
+          "unresolved and unsupported items with actionable reasons",
+          "restore and export completeness"
+        ],
+        "harms": [
+          "stale or unauthorized rule activation",
+          "cross-tenant data exposure",
+          "false claim of national coverage"
+        ],
+        "testPlan": "Open-ended alias/configuration tests, missing and conflicting sources, effective-date precedence, human approval, contract compatibility, tenant separation, backup/restore and accessibility."
+      }
+    ]
+  },
+  "legalAndEvaluationDistinctions": {
+    "bindingOrProgramAuthority": [
+      "Apply the current text of 7 CFR 275.11 and related QC provisions to SNAP sampling and review; the advisory training path does not change official selection.",
+      "Use the applicable current IRS and state tax authorities for each tax year and filing workflow.",
+      "Treat IRC 7216 and applicable IRS confidentiality safeguards as distinct tax-return information constraints."
+    ],
+    "engineeringGuidance": [
+      "NIST AI RMF is a voluntary risk-management framework, not a product certification or program rule."
+    ],
+    "ownerProductGuardrails": [
+      "Human eligibility and tax decisions",
+      "No pooled case data, identity, or runtime across products or agencies",
+      "Fail closed with a specific reason when required policy inputs are absent"
+    ],
+    "impactEvidence": "Synthetic fixtures prove software behavior only. Do not claim field accuracy, prevented errors, savings, or improved access without appropriately authorized outcome evaluation."
+  }
+}

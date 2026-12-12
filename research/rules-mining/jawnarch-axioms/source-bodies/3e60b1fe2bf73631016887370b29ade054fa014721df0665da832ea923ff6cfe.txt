@@ -1,0 +1,143 @@
+/**
+ * Lifeline Eligibility Rule Definitions
+ * ═══════════════════════════════════════
+ * FCC Lifeline Broadband & Phone Subsidy Program
+ * 47 U.S.C. § 254; 47 CFR § 54.401 et seq.
+ *
+ * These are the formal policy rules that drive the Z3 SMT verification layer
+ * for Lifeline eligibility determinations. Each rule maps 1:1 to a CFR citation
+ * and is published to `formal_rules` through the governed lifecycle path.
+ *
+ * CFR authority: 47 CFR § 54.409 (consumer eligibility); WC Docket No. 11-42
+ * Note: ACP (Affordable Connectivity Program) ended June 1, 2024; Lifeline continues.
+ */
+
+export interface PolicyRuleDefinition {
+  id: string;
+  programCode: string;
+  ruleName: string;
+  description: string;
+  eligibilityDomain: string;
+  ruleType: string;
+  z3Logic: string;
+  statutoryCitation: string;
+  jurisdictionCode?: string;
+}
+
+/**
+ * Lifeline income test — ≤135% FPL.
+ * 47 CFR § 54.409(a)(1): household income at or below 135% FPL.
+ *
+ * Z3 predicate: annualGrossIncome × 100 ≤ annualFPL × 135
+ *
+ * Key facts:
+ * - $9.25/month subsidy for qualifying low-income consumers
+ * - Tribal lands supplement: up to $34.25/month additional benefit
+ * - One Lifeline benefit per household (not per person)
+ * - The benefit is applied at the carrier level (not a check/card)
+ */
+export const LIFELINE_INCOME_RULE: PolicyRuleDefinition = {
+  id: 'fr_fed_lifeline_income_135',
+  programCode: 'LIFELINE',
+  ruleName: 'Lifeline Income Test — 135% FPL',
+  description:
+    'Lifeline broadband/phone subsidy ($9.25/month): household income must not exceed ' +
+    '135% of the federal poverty level. Applies nationwide; income is measured on an ' +
+    'annual basis. ACP (Affordable Connectivity Program) ended June 1, 2024; Lifeline ' +
+    'continues under FCC WC Docket No. 11-42. Tribal supplement available at ≤135% FPL ' +
+    'for residents on Tribal lands.',
+  eligibilityDomain: 'income',
+  ruleType: 'eligibility_test',
+  z3Logic: '(assert (<= (* 100 annualGrossIncome) (* 135 annualFPL)))',
+  statutoryCitation: '47 CFR 54.409(a)(1); 47 U.S.C. § 254(j)',
+  jurisdictionCode: 'US',
+};
+
+/**
+ * Lifeline adjunct eligibility — active enrollment in qualifying federal programs.
+ * 47 CFR § 54.409(a)(2): SNAP, Medicaid, SSI, FPHA, or Veterans Pension enrollment
+ * confers automatic Lifeline eligibility regardless of income.
+ *
+ * Z3 predicate (disjunct — any one program is sufficient):
+ * (assert (or snapEnrolled medicaidEnrolled ssiEnrolled fphaEnrolled veteransPensionEnrolled))
+ */
+export const LIFELINE_ADJUNCT_RULE: PolicyRuleDefinition = {
+  id: 'fr_fed_lifeline_adjunct',
+  programCode: 'LIFELINE',
+  ruleName: 'Lifeline Adjunct Eligibility — Program Enrollment',
+  description:
+    'Household participation in SNAP, Medicaid, SSI, Federal Public Housing Assistance (FPHA), ' +
+    'or Veterans Pension is automatically eligible for the Lifeline broadband/phone subsidy ' +
+    '($9.25/month) regardless of household income. ' +
+    'This adjunct path operates independently of fr_fed_lifeline_income_135 — either rule ' +
+    'passing is sufficient for Lifeline eligibility (47 CFR § 54.409(a)(2)).',
+  eligibilityDomain: 'categorical',
+  ruleType: 'categorical_eligibility',
+  z3Logic:
+    '(assert (or snapEnrolled medicaidEnrolled ssiEnrolled fphaEnrolled veteransPensionEnrolled))',
+  statutoryCitation: '47 CFR 54.409(a)(2); 47 U.S.C. § 254(j)',
+  jurisdictionCode: 'US',
+};
+
+/**
+ * Lifeline one-per-household restriction.
+ * 47 CFR § 54.409(c): only one Lifeline benefit per household, regardless of the
+ * number of qualifying consumers in the household.
+ */
+export const LIFELINE_HOUSEHOLD_LIMIT_RULE: PolicyRuleDefinition = {
+  id: 'fr_fed_lifeline_one_per_household',
+  programCode: 'LIFELINE',
+  ruleName: 'Lifeline One-Per-Household Restriction (47 CFR § 54.409(c))',
+  description:
+    'Only one Lifeline benefit may be received per household, regardless of the number ' +
+    'of eligible consumers in the household. A "household" is defined as any individual ' +
+    'or group of individuals who live together at the same address and share income and ' +
+    'expenses. Consumers who are incarcerated are not eligible unless housed in a community ' +
+    'corrections facility.',
+  eligibilityDomain: 'household',
+  ruleType: 'eligibility_test',
+  z3Logic: '(assert (= lifelineBeneficiaryCount 1))',
+  statutoryCitation: '47 CFR 54.409(c); 47 CFR 54.400(h)',
+  jurisdictionCode: 'US',
+};
+
+export const LIFELINE_RULES: PolicyRuleDefinition[] = [
+  LIFELINE_INCOME_RULE,
+  LIFELINE_ADJUNCT_RULE,
+  LIFELINE_HOUSEHOLD_LIMIT_RULE,
+];
+
+/**
+ * Lifeline benefit structure (current as of FY2025).
+ * Source: FCC WC Docket No. 11-42; 47 CFR § 54.403.
+ */
+export const LIFELINE_BENEFIT_STRUCTURE = {
+  STANDARD_MONTHLY_BENEFIT_CENTS: 925,
+  TRIBAL_SUPPLEMENT_CENTS: 2500,
+  TRIBAL_TOTAL_CENTS: 3425,
+  INCOME_LIMIT_FPL: 135,
+  ADJUNCT_PROGRAMS: ['SNAP', 'MEDICAID', 'SSI', 'FPHA', 'VETERANS_PENSION'],
+} as const;
+
+/**
+ * State Lifeline programs that supplement the federal benefit.
+ * Several states have enacted state-level Lifeline programs with higher subsidies.
+ */
+export const STATE_LIFELINE_SUPPLEMENTS: Record<
+  string,
+  { monthlyCents: number; citation: string }
+> = {
+  CA: {
+    monthlyCents: 1000,
+    citation:
+      'Cal. Pub. Util. Code § 871.5 (California LifeLine — up to $10.25/mo additional)',
+  },
+  WA: {
+    monthlyCents: 675,
+    citation: 'WAC § 480-120-141 (Washington Telephone Assistance Program)',
+  },
+  NY: {
+    monthlyCents: 475,
+    citation: 'NY PSC Case 14-C-0370 (Targeted Accessibility Fund)',
+  },
+};

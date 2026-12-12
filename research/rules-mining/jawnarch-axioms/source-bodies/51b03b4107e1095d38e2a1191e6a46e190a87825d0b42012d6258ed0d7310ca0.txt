@@ -1,0 +1,6 @@
+/**
+ * Keep the Z3 import path bound to the same evidence-bearing Alabama source
+ * used by the Rules as Code registry. Independent copies previously confused
+ * Medicaid children with the separate CHIP income band.
+ */
+export {AL_AXIOMS} from '../../../api/db/authority/sources/axiomData/al.rules';

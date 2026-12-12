@@ -1,0 +1,220 @@
+/**
+ * seedCookCountyJurisdiction — Upserts the Cook County jurisdiction and tenant rows.
+ *
+ * WHY THIS FILE EXISTS
+ * ─────────────────────
+ * Cook County is a county-level jurisdiction distinct from the City of Chicago (CHI).
+ * The Cook County Assessor's Office administers four property tax exemption programs
+ * (COOK_HOMEOWNER_EXEMPTION, COOK_SENIOR_EXEMPTION, COOK_SENIOR_FREEZE,
+ * COOK_DISABILITY_EXEMPTION) under 35 ILCS 200 — not under the Municipal Code of Chicago.
+ *
+ * This seed establishes the jurisdiction row (code='cook') and tenant row (id='COOK')
+ * needed before any program rows, axiom seeds, or RLS-scoped queries reference them.
+ *
+ * HIERARCHY
+ * ─────────
+ *   federal (US)
+ *     └─ state (IL — IDHS)
+ *          ├─ county (COOK — Cook County Assessor's Office)  ← this seed
+ *          └─ municipal (CHI — City of Chicago)
+ *
+ * SEED ORDERING
+ * ─────────────
+ * This seed must run before seedChicagoPrograms / seedChicagoProgramParameters because
+ * benefit_programs.jurisdiction_code has a FK to jurisdictions.code. Cook County programs
+ * may be referenced even before a Cook-specific program seed exists.
+ *
+ * @see api/db/seeds/seedChiZ3Axioms.ts (seeds axioms; COOK_* now use jurisdictionCode 'COOK')
+ * @see engine/z3/z3Solver.service.ts (MUNICIPAL_PARENT_JURISDICTIONS: COOK → IL)
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+
+const log = createLogger('seedCookCountyJurisdiction');
+
+export async function seedCookCountyJurisdiction(): Promise<void> {
+  log.info(
+    '[seedCookCountyJurisdiction] Upserting Cook County jurisdiction and tenant rows',
+  );
+
+  // ── 1. jurisdictions row ───────────────────────────────────────────────────
+  //
+  // code          : 'cook' (lowercase — mirrors Drizzle pgEnum convention)
+  // administrative_layer: 'county' (ADR-094; closes ADR-026 Gap 2)
+  // parent        : 'il' (Cook County is within Illinois; COOK → IL solver fallback)
+  // fips_code     : '17031' (Cook County FIPS; Census Bureau FIPS 6-4)
+  //
+  // ON CONFLICT: update name, notes, and updated_at only.
+  // administrative_layer and parent_jurisdiction_code are never overwritten once set
+  // so that manual admin corrections are not clobbered on re-seed.
+  await db.execute(sql`
+    INSERT INTO jurisdictions (
+      code,
+      name,
+      type,
+      administrative_layer,
+      is_active,
+      fips_code,
+      region,
+      notes,
+      associated_agencies,
+      parent_jurisdiction_code,
+      created_at,
+      updated_at
+    ) VALUES (
+      'cook',
+      'Cook County, Illinois',
+      'county',
+      'county',
+      true,
+      '17031',
+      'Midwest',
+      'County-level jurisdiction for Cook County Assessor''s Office property tax exemption programs. '
+      'Implements ADR-094 (universal sub-state jurisdiction framework; closes ADR-026 Gap 2). '
+      'Cook County programs (COOK_HOMEOWNER_EXEMPTION, COOK_SENIOR_EXEMPTION, COOK_SENIOR_FREEZE, '
+      'COOK_DISABILITY_EXEMPTION) are administered under 35 ILCS 200 by the Cook County Assessor''s '
+      'Office — a county government entity independent of City of Chicago. City of Chicago programs '
+      '(CHI_UBR, CHI_CITYKEY, CHI_EMERGENCY_AID) remain under the CHI municipal jurisdiction.',
+      '[{"name":"Cook County Assessor''s Office","abbreviation":"CCAO","url":"https://www.cookcountyassessor.com"}]'::jsonb,
+      'il',
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT (code) DO UPDATE SET
+      name                     = EXCLUDED.name,
+      notes                    = EXCLUDED.notes,
+      parent_jurisdiction_code = EXCLUDED.parent_jurisdiction_code,
+      updated_at               = NOW()
+  `);
+
+  log.info('[seedCookCountyJurisdiction] jurisdictions row upserted: cook');
+
+  // ── 2. tenants row ─────────────────────────────────────────────────────────
+  //
+  // id   : 'COOK' — uppercase matches SolverJurisdictionCode convention used by
+  //         axiom tenantId fields and the formal_rules solver dispatcher.
+  // type : 'county' — requires the 'county' value added by migration
+  //         20260715000001_task11455_add_cook_county_jurisdiction/migration.sql.
+  //
+  // ON CONFLICT: update name, type, and updated_at only.
+  await db.execute(sql`
+    INSERT INTO tenants (id, slug, name, type, status, created_at, updated_at)
+    VALUES (
+      'COOK',
+      'cook-county',
+      'Cook County',
+      'county',
+      'active',
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      name       = EXCLUDED.name,
+      slug       = EXCLUDED.slug,
+      type       = EXCLUDED.type,
+      status     = EXCLUDED.status,
+      updated_at = NOW()
+  `);
+
+  log.info('[seedCookCountyJurisdiction] tenants row upserted: COOK');
+
+  // ── 3. jurisdiction_profiles row ───────────────────────────────────────────
+  //
+  // Provides the profile data needed by:
+  //   - GET /api/public/jurisdictions (BenefitFinderPage dropdown)
+  //   - getJurisdictionProfilesWithPrograms() (admin UI)
+  //
+  // jurisdiction_id = 'COOK' matches the tenants.id inserted above.
+  // The profile lists CCAO as the administering agency for property tax exemptions.
+  //
+  // ON CONFLICT: re-syncs agency name and website on every re-seed;
+  // leaves is_active=true so COOK remains visible to eligibility workers.
+  await db.execute(sql`
+    INSERT INTO jurisdiction_profiles (
+      jurisdiction_code,
+      tenant_id,
+      jurisdiction_name,
+      abbreviation,
+      timezone,
+      region,
+      agency_name,
+      agency_acronym,
+      agency_website,
+      agency_phone,
+      support_phone,
+      support_email,
+      support_hours,
+      support_languages,
+      policy_manual_url,
+      regulations_url,
+      has_local_income_tax,
+      features,
+      is_active,
+      jurisdiction_id,
+      created_at,
+      updated_at
+    ) VALUES (
+      'COOK',
+      'COOK',
+      'Cook County, Illinois',
+      'COOK',
+      'America/Chicago',
+      'Midwest',
+      'Cook County Assessor''s Office',
+      'CCAO',
+      'https://www.cookcountyassessor.com',
+      '312-443-7550',
+      '312-443-7550',
+      'assessor@cookcountyil.gov',
+      'Monday–Friday, 8:30am–4:30pm CT',
+      ARRAY['en', 'es', 'pl', 'zh'],
+      'https://www.cookcountyassessor.com/exemptions',
+      'https://www.ilga.gov/legislation/ilcs/ilcs3.asp?ActID=596',
+      false,
+      '{"enableVita": false, "enableSms": false, "enableChat": true, "enableAppointments": true, "enableDocumentUpload": true, "programs": ["COOK_HOMEOWNER_EXEMPTION", "COOK_SENIOR_EXEMPTION", "COOK_SENIOR_FREEZE", "COOK_DISABILITY_EXEMPTION"], "statute_citation": "35 ILCS 200", "adr": "ADR-094"}'::jsonb,
+      true,
+      'cook',
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT (jurisdiction_code) DO UPDATE SET
+      tenant_id         = EXCLUDED.tenant_id,
+      jurisdiction_id   = EXCLUDED.jurisdiction_id,
+      jurisdiction_name = EXCLUDED.jurisdiction_name,
+      abbreviation      = EXCLUDED.abbreviation,
+      timezone          = EXCLUDED.timezone,
+      region            = EXCLUDED.region,
+      agency_name       = EXCLUDED.agency_name,
+      agency_acronym    = EXCLUDED.agency_acronym,
+      agency_website    = EXCLUDED.agency_website,
+      agency_phone      = EXCLUDED.agency_phone,
+      support_phone     = EXCLUDED.support_phone,
+      support_email     = EXCLUDED.support_email,
+      support_hours     = EXCLUDED.support_hours,
+      support_languages = EXCLUDED.support_languages,
+      policy_manual_url = EXCLUDED.policy_manual_url,
+      regulations_url   = EXCLUDED.regulations_url,
+      has_local_income_tax = EXCLUDED.has_local_income_tax,
+      features          = EXCLUDED.features,
+      is_active         = true,
+      updated_at        = NOW()
+  `);
+
+  log.info(
+    '[seedCookCountyJurisdiction] jurisdiction_profiles row upserted: COOK',
+  );
+
+  console.log(
+    '\n✓ Cook County jurisdiction seed complete.\n' +
+      '  Jurisdiction     : cook (Cook County, Illinois)\n' +
+      '  Layer            : county (ADR-094 — closes ADR-026 Gap 2)\n' +
+      '  Parent           : il (Illinois state)\n' +
+      '  FIPS             : 17031\n' +
+      '  Tenant           : COOK (cook-county)\n' +
+      '  Programs         : COOK_HOMEOWNER_EXEMPTION, COOK_SENIOR_EXEMPTION,\n' +
+      '                     COOK_SENIOR_FREEZE, COOK_DISABILITY_EXEMPTION\n' +
+      "  Administering body: Cook County Assessor's Office (35 ILCS 200)\n",
+  );
+}

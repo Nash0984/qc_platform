@@ -1,0 +1,476 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import {
+  requirePermission,
+  requireRole,
+  requireAAL,
+} from '../../middleware/auth';
+import { requireIeeAuthority } from '../../middleware/ieeAuthority';
+import { requireIeeRouteAuthorizationBinding } from '../../middleware/productRouteBinding';
+import { asyncHandler } from '../../middleware/errorHandler';
+import { adminService } from '../../admin/admin.service';
+import { tenantService } from '../../../users/management/tenant.service';
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import { emailService } from '../../../communications/notifications/email.service';
+import { getEnv } from '../../infrastructure/envConfig.service';
+import { safeError } from '../../utils/safeErrorMessage';
+import { ieeUserAssignmentService } from '../../../users/management/ieeUserAssignment.service';
+import { IEE_USER_ASSIGNMENT_ROLES } from '../../../shared/auth/ieeProductAssignments';
+import {
+  ieeStaffAccessRequestService,
+  isIeeRequestableStaffRole,
+} from '../../../users/management/ieeStaffAccessRequest.service';
+import {
+  routeLogger,
+  IdentityAdminQcProvisionSchema,
+  IdentityAdminQcAssignmentSchema,
+} from './admin.utils';
+import { identityAdminRouteBindings } from './identityAdmin.authorization';
+
+const router = Router();
+router.use(
+  requireIeeAuthority(['security_admin']),
+  requireRole('security_admin'),
+  requirePermission('admin:security'),
+  requireAAL(3),
+  requireIeeRouteAuthorizationBinding(identityAdminRouteBindings),
+);
+const IeeUserAssignmentInputSchema = z.object({
+  tenantId: z.string().trim().min(1).max(255),
+  role: z.enum(IEE_USER_ASSIGNMENT_ROLES).refine(
+    (role) =>
+      role !== 'applicant' &&
+      !isIeeRequestableStaffRole(role) &&
+      !role.startsWith('vita_') &&
+      !role.startsWith('qc_') &&
+      role !== 'compliance_officer',
+    'Staff operational roles must use the approved access-request lifecycle; VITA, QC, and compliance roles are not assignable through JAWN IEE',
+  ),
+  reason: z.string().trim().min(8).max(1000),
+});
+const IeeAssignmentRevocationSchema = z.object({
+  reason: z.string().trim().min(8).max(1000),
+});
+const IeeStaffAccessDecisionSchema = z.object({
+  decision: z.enum(['approve', 'deny']),
+  reason: z.string().trim().min(8).max(1000),
+  evidenceReference: z.string().trim().min(8).max(255).optional(),
+}).superRefine((value, context) => {
+  if (value.decision === 'approve' && !value.evidenceReference) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['evidenceReference'],
+      message: 'A verified organization evidence reference is required for approval',
+    });
+  }
+});
+
+router.post(
+  '/qc-identities/:id/recovery',
+  requireRole('security_admin'),
+  requireAAL(3),
+  asyncHandler(async (req, res) => {
+    const actorId = req.user?.id || 'system';
+    let recoveryPrepared = false;
+    try {
+      const recovery = await adminService.prepareQcRecovery(
+        req.params.id,
+        actorId,
+      );
+      if (!recovery)
+        return res
+          .status(404)
+          .json({ success: false, error: 'QC identity not found' });
+      recoveryPrepared = true;
+      const base = getEnv().APP_BASE_URL;
+      if (!base) throw new Error('Invitation delivery is not configured');
+      const parsedBase = new URL(base);
+      if (
+        parsedBase.protocol !== 'https:' &&
+        !(
+          process.env.NODE_ENV !== 'production' &&
+          parsedBase.hostname === 'localhost'
+        )
+      ) {
+        throw new Error('Invitation delivery URL is invalid');
+      }
+      await emailService.sendNotificationEmail(
+        recovery.user.email!,
+        'Recover your Quality Control access',
+        'Use the secure link below to reset your password. Re-enroll MFA before returning to Quality Control.',
+        `${parsedBase.toString().replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(recovery.token)}`,
+      );
+      await adminService.recordQcRecoveryDelivery(
+        req.params.id,
+        actorId,
+        'delivered',
+      );
+      return res
+        .status(202)
+        .json({ success: true, delivery: 'email_password_reset' });
+    } catch (error) {
+      if (recoveryPrepared) {
+        await adminService.recordQcRecoveryDelivery(
+          req.params.id,
+          actorId,
+          'failed',
+        );
+      }
+      return res.status(503).json({
+        success: false,
+        error: 'Recovery delivery failed; QC assignment remains disabled',
+      });
+    }
+  }),
+);
+
+router.post(
+  '/users/:id/assignment',
+  asyncHandler(async (req, res) => {
+    const parsed = IeeUserAssignmentInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid IEE assignment request',
+        details: parsed.error.issues,
+      });
+    }
+    if (req.user?.tenantId !== parsed.data.tenantId) {
+      return res.status(403).json({
+        success: false,
+        error: 'IEE assignments must stay within the administrator tenant scope',
+      });
+    }
+    try {
+      const assignment =
+        await ieeUserAssignmentService.createStaffAssignment({
+          userId: req.params.id,
+          tenantId: parsed.data.tenantId,
+          role: parsed.data.role,
+          reason: parsed.data.reason,
+          assignedBy: String(req.user!.id),
+        });
+      return res.status(201).json({
+        success: true,
+        assignment,
+      });
+    } catch (error) {
+      return res.status(409).json({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'The IEE assignment could not be created',
+      });
+    }
+  }),
+);
+
+router.post(
+  '/assignments/:assignmentId/revoke',
+  asyncHandler(async (req, res) => {
+    const parsed = IeeAssignmentRevocationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'An assignment revocation reason is required',
+      });
+    }
+    if (!req.user?.tenantId) {
+      return res.status(403).json({
+        success: false,
+        error: 'An administrator tenant scope is required',
+      });
+    }
+    try {
+      const assignment = await ieeUserAssignmentService.revokeAssignment(
+        req.params.assignmentId,
+        String(req.user!.id),
+        req.user.tenantId,
+        parsed.data.reason,
+      );
+      return res.json({ success: true, assignment });
+    } catch (error) {
+      return res.status(409).json({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'The IEE assignment could not be revoked',
+      });
+    }
+  }),
+);
+
+router.get(
+  '/staff-access-requests',
+  asyncHandler(async (req, res) => {
+    if (!req.user?.tenantId) {
+      return res.status(403).json({
+        success: false,
+        error: 'A security administrator tenant scope is required',
+      });
+    }
+    const requests = await ieeStaffAccessRequestService.listPendingForTenant(
+      req.user.tenantId,
+    );
+    res.set('Cache-Control', 'no-store');
+    return res.json({ requests });
+  }),
+);
+
+router.post(
+  '/staff-access-requests/:requestId/decision',
+  asyncHandler(async (req, res) => {
+    const parsed = IeeStaffAccessDecisionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'A valid approval or denial and reason are required',
+      });
+    }
+    if (!req.user?.tenantId) {
+      return res.status(403).json({
+        success: false,
+        error: 'A security administrator tenant scope is required',
+      });
+    }
+    try {
+      const request = await ieeStaffAccessRequestService.decide({
+        requestId: req.params.requestId,
+        tenantId: req.user.tenantId,
+        actorId: String(req.user.id),
+        decision: parsed.data.decision,
+        reason: parsed.data.reason,
+        evidenceReference: parsed.data.evidenceReference,
+      });
+      return res.json({ success: true, request });
+    } catch (error) {
+      return res.status(409).json({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'The staff request could not be decided',
+      });
+    }
+  }),
+);
+
+router.patch(
+  '/qc-identities/:id/assignment',
+  requireRole('security_admin'),
+  requireAAL(3),
+  asyncHandler(async (req, res) => {
+    const parsed = IdentityAdminQcAssignmentSchema.safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data).length === 0) {
+      return res.status(422).json({
+        success: false,
+        error: 'At least one assignment field is required',
+      });
+    }
+    try {
+      if (parsed.data.tenantId) {
+        const tenants = await tenantService.getActiveTenantsWithStateConfig();
+        if (!tenants.some((tenant) => tenant.id === parsed.data.tenantId)) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Invalid or inactive tenant' });
+        }
+      }
+      const assignment = await adminService.updateQcAssignment(req.params.id, {
+        ...parsed.data,
+        expiresAt:
+          parsed.data.expiresAt === null
+            ? null
+            : parsed.data.expiresAt
+              ? new Date(parsed.data.expiresAt)
+              : undefined,
+        updatedBy: req.user?.id || 'system',
+      });
+      if (!assignment)
+        return res
+          .status(404)
+          .json({ success: false, error: 'QC assignment not found' });
+      await auditLogService.log({
+        userId: req.user?.id || 'system',
+        action: assignment.isActive
+          ? 'QC_ASSIGNMENT_CHANGED'
+          : 'QC_ASSIGNMENT_REVOKED',
+        resource: 'jawn_qc_assignment',
+        resourceId: assignment.id,
+        details: {
+          targetUserId: req.params.id,
+          productId: 'jawn_qc',
+          assignment,
+        },
+        req,
+        waitForPersistence: true,
+        throwOnPersistenceFailure: true,
+      });
+      return res.json({ success: true, assignment });
+    } catch (error) {
+      routeLogger.error('Error changing QC assignment', {
+        action: 'changeQcAssignment',
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to change QC assignment' });
+    }
+  }),
+);
+
+/**
+ * Provision a real human QC identity. This deliberately requires the
+ * security/identity administrator role: platform_admin is not a QC authority
+ * and cannot grant a QC-local assignment.
+ */
+router.post(
+  '/qc-identities',
+  requireRole('security_admin'),
+  requireAAL(3),
+  asyncHandler(async (req, res) => {
+    const parsed = IdentityAdminQcProvisionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+    try {
+      const activeTenants =
+        await tenantService.getActiveTenantsWithStateConfig();
+      const tenant = activeTenants.find(
+        (candidate) => candidate.id === parsed.data.tenantId,
+      );
+      if (!tenant)
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid or inactive tenant' });
+
+      const { username, email, firstName, lastName, tenantId, role } =
+        parsed.data;
+      if (
+        !username ||
+        !email ||
+        !firstName ||
+        !lastName ||
+        !tenantId ||
+        !role
+      ) {
+        return res
+          .status(422)
+          .json({ success: false, error: 'All identity fields are required' });
+      }
+      const { user, inviteToken } = await adminService.provisionQcIdentity({
+        username,
+        email,
+        firstName,
+        lastName,
+        tenantId,
+        role,
+        createdBy: req.user?.id || 'system',
+      });
+      if (!user)
+        return res
+          .status(409)
+          .json({ success: false, error: 'Identity could not be provisioned' });
+      try {
+        await emailService.sendNotificationEmail(
+          user.email!,
+          'Your Quality Control access',
+          'Complete your JAWN Quality Control account setup using the secure link below. MFA enrollment is required.',
+          (() => {
+            const base = getEnv().APP_BASE_URL;
+            if (!base)
+              throw new Error(
+                'APP_BASE_URL is required for invitation delivery',
+              );
+            const parsedBase = new URL(base);
+            if (
+              parsedBase.protocol !== 'https:' &&
+              !(
+                process.env.NODE_ENV !== 'production' &&
+                parsedBase.hostname === 'localhost'
+              )
+            ) {
+              throw new Error('APP_BASE_URL must be HTTPS');
+            }
+            return `${parsedBase.toString().replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(inviteToken)}`;
+          })(),
+        );
+      } catch {
+        await adminService.revokeProvisionedQcIdentity(user.id);
+        return res.status(503).json({
+          success: false,
+          error:
+            'Invitation delivery failed; the identity and QC assignment were disabled. Retry through recovery.',
+        });
+      }
+      const actorId = req.user?.id || 'system';
+      await adminService.recordQcInvitationDelivered(user.id, actorId);
+      const audit = async (action: string, details: Record<string, unknown>) =>
+        auditLogService.log({
+          userId: actorId,
+          action,
+          resource: 'user',
+          resourceId: user.id,
+          details: { actorId, targetUsername: user.username, ...details },
+          req,
+          waitForPersistence: true,
+          throwOnPersistenceFailure: true,
+        });
+      await Promise.all([
+        audit('QC_INVITATION_DELIVERED', {
+          delivery: 'email',
+          deliveryResult: 'accepted',
+        }),
+        audit('IDENTITY_CREATED', { email: user.email, invitation: true }),
+        audit('QC_ROLE_ASSIGNED', {
+          role: parsed.data.role,
+          product: 'jawn_qc',
+        }),
+        audit('QC_TENANT_ASSIGNED', {
+          tenantId: parsed.data.tenantId,
+          tenantName: tenant.jurisdictionName,
+        }),
+      ]).catch((error: unknown) => {
+        routeLogger.warn(
+          'Secondary identity audit write failed after authoritative lifecycle commit',
+          {
+            error: safeError(error, 'Audit persistence failed'),
+            subjectId: user.id,
+          },
+        );
+      });
+      return res.status(201).json({
+        success: true,
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          role: user.role,
+          tenantId: user.tenantId,
+        },
+        // The reset token is never returned; the configured email service is
+        // the only delivery channel.
+        invitation: {
+          delivery: 'email_password_reset',
+          expiresAt: user.passwordResetExpiry,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Error provisioning QC identity', {
+        action: 'provisionQcIdentity',
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to provision QC identity' });
+    }
+  }),
+);
+
+export default router;

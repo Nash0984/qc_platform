@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import {mock, test} from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {PgDialect} from 'drizzle-orm/pg-core';
+import type {SQL} from 'drizzle-orm';
+
+type FailureMode = 'outage' | 'missing' | 'ambiguous' | 'invalid' | 'zero';
+let failureMode: FailureMode = 'outage';
+let lastQuery: SQL | undefined;
+
+mock.module('../../api/infrastructure/database', {
+  namedExports: {
+    getDb: () => ({
+      execute: async (query: SQL) => {
+        lastQuery = query;
+        if (failureMode === 'outage') {
+          throw Object.assign(new Error('database connection refused'), {
+            code: 'ECONNREFUSED',
+          });
+        }
+        const rows: Record<string, unknown>[] =
+          failureMode === 'missing'
+            ? []
+            : failureMode === 'ambiguous'
+              ? [{amount_cents: 10_000}, {amount_cents: 20_000}]
+              : [{amount_cents: failureMode === 'zero' ? 0 : null}];
+        return {rows};
+      },
+    }),
+  },
+});
+
+const {getSUAAmountCents, getSnapMaxAllotment} =
+  await import('./snapBenefitConfig.service');
+const asOf = {asOfDate: '2026-02-28', timeZone: 'UTC'};
+
+test('database-backed SUA preserves an outage instead of inventing an allowance', async () => {
+  failureMode = 'outage';
+  await assert.rejects(
+    getSUAAmountCents('md', asOf),
+    (error: unknown) =>
+      error instanceof Error &&
+      (error as Error & {code?: string}).code === 'DATABASE_UNAVAILABLE',
+  );
+});
+
+test('missing, ambiguous, and invalid SUA values use the standard policy error', async () => {
+  for (const mode of ['missing', 'ambiguous', 'invalid'] as const) {
+    failureMode = mode;
+    await assert.rejects(
+      getSUAAmountCents('md', asOf),
+      ManualReviewRequiredError,
+    );
+  }
+});
+
+test('an explicitly recorded zero SUA is preserved, not treated as missing', async () => {
+  failureMode = 'zero';
+  assert.equal(await getSUAAmountCents('md', asOf), 0);
+});
+
+test('SUA lookup pins jurisdiction, approvals, and the requested effective period', async () => {
+  failureMode = 'zero';
+  await getSUAAmountCents('md', asOf);
+  assert.ok(lastQuery);
+  const {sql, params} = new PgDialect().sqlToQuery(lastQuery);
+  assert.match(sql, /approved_by IS NOT NULL/);
+  assert.match(sql, /approved_at IS NOT NULL/);
+  assert.match(sql, /effective_date <=/);
+  assert.match(sql, /end_date >/);
+  assert.ok(params.includes('MD'));
+  assert.equal(params.filter(value => value === asOf.asOfDate).length, 2);
+});
+
+test('versioned federal allotments do not depend on unrelated database availability', async () => {
+  failureMode = 'outage';
+  assert.equal(await getSnapMaxAllotment(1, asOf, 'md'), 298);
+});
+
+test('an uncovered allotment period does not substitute a current policy value', async () => {
+  await assert.rejects(
+    getSnapMaxAllotment(1, {asOfDate: '1900-01-01', timeZone: 'UTC'}, 'md'),
+    ManualReviewRequiredError,
+  );
+});

@@ -1,0 +1,283 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { asType } from '../utils/typeUtils';
+/**
+ * External Integration REST Routes
+ *
+ * Exposes HL7FHIRService (FHIR R4) and X12TransactionService (270/271/834)
+ * to authorized callers. All routes require at minimum AAL2 + eligibility_worker.
+ *
+ * Guardrail: These routes ONLY format and transmit data. They do NOT alter
+ * eligibility math, case status, or Z3 proof paths.
+ *
+ * Compliance refs:
+ *   45 CFR 170.315 — FHIR R4 interoperability API requirement
+ *   ANSI ASC X12 005010X279A1 — Real-time eligibility inquiry/response
+ *   ANSI ASC X12 005010X220A1 — Benefit enrollment (834)
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+import {
+  requireAuth,
+  requireMinimumRole,
+  requireAAL,
+} from '../middleware/auth';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { hl7FhirService } from '../../integrations/federal/fhir.service';
+import {
+  x12TransactionService,
+  IntegrationNotConfiguredError,
+} from '../../programs/vita/x12Transaction.service';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const log = createLogger('externalIntegrationRoutes');
+const router = Router();
+
+const ExternalIntegrationEventSchema = z
+  .object({
+    raw: z.record(z.unknown()).optional(),
+  })
+  .passthrough();
+
+router.use(
+  requireAuth,
+  requireAAL(2),
+  requireMinimumRole('eligibility_worker'),
+  attachExecutionContext,
+);
+
+const EligibilityInquirySchema = z.object({
+  memberId: z.string().min(1),
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  dateOfBirth: z.string().regex(/^\d{8}$/, 'dateOfBirth must be YYYYMMDD'),
+  serviceTypeCode: z.string().optional(),
+  providerNpi: z.string().optional(),
+  providerLastName: z.string().optional(),
+  informationReceiverName: z.string().optional(),
+  traceNumber: z.string().optional(),
+  payerName: z.string().optional(),
+  payerId: z.string().optional(),
+});
+
+const FHIRBundleSchema = z.object({
+  bundle: z.record(z.unknown()),
+  caseId: z.string().optional(),
+  medicaidId: z.string().optional(),
+  tenantId: z.string().optional(),
+});
+
+/**
+ * POST /api/integrations/x12/270
+ * Generate an X12 270 eligibility inquiry and return the raw EDI payload.
+ * The caller is responsible for transmitting the payload to the trading partner.
+ */
+/** @apiDoc {"title":"Create 270","auth":"none","description":"Creates a new 270 record. No authentication required.","requestShape":{"memberId":"required","firstName":"required","lastName":"required","dateOfBirth":"required","serviceTypeCode":"required","providerNpi":"required","providerLastName":"required","informationReceiverName":"required","traceNumber":"required","payerName":"required","payerId":"required"}} */
+router.post(
+  '/x12/270',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const parsed = EligibilityInquirySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res
+          .status(400)
+          .json({ success: false, errors: parsed.error.flatten().fieldErrors });
+      }
+
+      const { payerName, payerId } = parsed.data;
+      const inquiry = {
+        memberId: parsed.data.memberId,
+        firstName: parsed.data.firstName,
+        lastName: parsed.data.lastName,
+        dateOfBirth: parsed.data.dateOfBirth,
+        serviceTypeCode: parsed.data.serviceTypeCode,
+        providerNpi: parsed.data.providerNpi,
+        providerLastName: parsed.data.providerLastName,
+        informationReceiverName: parsed.data.informationReceiverName,
+        traceNumber: parsed.data.traceNumber,
+      };
+      const txSet = x12TransactionService.generate270(inquiry, {
+        payerName,
+        payerId,
+      });
+
+      log.info('270 eligibility inquiry generated', {
+        memberId: inquiry.memberId,
+        controlNumber: txSet.controlNumber,
+        userId: req.user?.id,
+      });
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'X12_270_SENT',
+          resource: 'fdsh_x12_integration',
+          req,
+        })
+        .catch((err) => {
+          log.warn('[externalIntegration] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return res.json({
+        success: true,
+        controlNumber: txSet.controlNumber,
+        isaControlNumber: txSet.isaControlNumber,
+        gsControlNumber: txSet.gsControlNumber,
+        segmentCount: txSet.segmentCount,
+        raw: txSet.raw,
+      });
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        return res.status(503).json({
+          success: false,
+          error: safeError(err, 'Integration not configured'),
+          code: 'INTEGRATION_NOT_CONFIGURED',
+        });
+      }
+      log.error('270 generation failed', {
+        error: safeError(err, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal error generating 270' });
+    }
+  }),
+);
+
+/**
+ * POST /api/integrations/x12/271
+ * Parse an inbound X12 271 eligibility response.
+ * Body: { raw: string } — the raw EDI payload received from the payer.
+ */
+/** @apiDoc {"title":"Create 271","auth":"none","description":"Creates a new 271 record. No authentication required.","requestShape":{"raw":"required"}} */
+router.post(
+  '/x12/271',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _autoSp = ExternalIntegrationEventSchema.safeParse(req.body);
+      if (!_autoSp.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _autoSp.error.issues,
+        });
+      const { raw } = req.body as Record<string, unknown>;
+      if (!raw || typeof raw !== 'string') {
+        return res
+          .status(400)
+          .json({ success: false, error: 'raw must be a non-empty string' });
+      }
+
+      const result = x12TransactionService.parse271(raw);
+
+      log.info('271 eligibility response parsed', {
+        controlNumber: result.controlNumber,
+        active: result.active,
+        benefitCount: result.benefits.length,
+        userId: req.user?.id,
+      });
+
+      return res.status(result.success ? 200 : 422).json(result);
+    } catch (err) {
+      log.error('271 parse failed', {
+        error: safeError(err, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal error parsing 271' });
+    }
+  }),
+);
+
+/**
+ * GET /api/integrations/fhir/patient/:medicaidId
+ * Retrieve a FHIR Patient resource from the configured FHIR server by Medicaid ID.
+ */
+/** @apiDoc {"title":"Get Patient","auth":"none","description":"Returns a single patient record by the provided identifier. No authentication required."} */
+router.get(
+  '/fhir/patient/:medicaidId',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const medicaidId = String(req.params.medicaidId);
+      if (!medicaidId || medicaidId.length < 2) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid Medicaid ID' });
+      }
+
+      const result = await hl7FhirService.getPatientByMedicaidId(medicaidId, {
+        caseId: req.query.caseId as string | undefined,
+        tenantId: req.query.tenantId as string | undefined,
+      });
+
+      log.info('FHIR patient lookup', {
+        medicaidId,
+        success: result.success,
+        userId: req.user?.id,
+      });
+
+      return res.status(result.success ? 200 : 404).json(result);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+      if (msg.includes('not configured')) {
+        return res.status(503).json({ success: false, error: msg });
+      }
+      log.error('FHIR patient lookup failed', { error: msg });
+      return res.status(500).json({
+        success: false,
+        error: 'Internal error retrieving FHIR patient',
+      });
+    }
+  }),
+);
+
+/**
+ * POST /api/integrations/fhir/bundle
+ * Transmit a pre-built FHIR R4 Bundle to the configured FHIR server.
+ * Retries automatically on 5xx per the retry envelope in hl7FhirService.postBundle().
+ *
+ * Body: { bundle: fhir4.Bundle, caseId?, medicaidId?, tenantId? }
+ */
+/** @apiDoc {"title":"Create Bundle","auth":"none","description":"Creates a new bundle record. No authentication required.","requestShape":{"bundle":"required","caseId":"required","medicaidId":"required","tenantId":"required"}} */
+router.post(
+  '/fhir/bundle',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const parsed = FHIRBundleSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res
+          .status(400)
+          .json({ success: false, errors: parsed.error.flatten().fieldErrors });
+      }
+
+      const { bundle, caseId, medicaidId, tenantId } = parsed.data;
+      const result = await hl7FhirService.postBundle(
+        asType<Parameters<typeof hl7FhirService.postBundle>[0]>(bundle),
+        { caseId, medicaidId, tenantId },
+      );
+
+      log.info('FHIR bundle posted', {
+        bundleId: result.bundleId,
+        resourceCount: result.resourceCount,
+        success: result.success,
+        userId: req.user?.id,
+      });
+
+      return res.status(result.success ? 200 : 502).json(result);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+      if (msg.includes('not configured')) {
+        return res.status(503).json({ success: false, error: msg });
+      }
+      log.error('FHIR bundle post failed', { error: msg });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Internal error posting FHIR bundle' });
+    }
+  }),
+);
+
+export default router;

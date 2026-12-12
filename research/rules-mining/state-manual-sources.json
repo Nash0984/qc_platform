@@ -1,0 +1,392 @@
+{
+ "$comment": "State SNAP policy manual locations from the 'Complete 50-State SNAP Policy Corpus' research PDFs (secondary, AI-assisted research; URLs unchecked). Use as a map to the primary manuals, not as rule text.",
+ "states": {
+  "SD": {
+   "state": "South Dakota",
+   "agency": "Dept. of Social Services (DSS)",
+   "manual": "SNAP Program Manual",
+   "urls": [
+    "https://dss.sd.gov/economicassistance/snap/policy.aspx"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "TN": {
+   "state": "Tennessee",
+   "agency": "Dept. of Human Services (DHS)",
+   "manual": "Family Assistance Policy Manual (SNAP is a section)",
+   "urls": [
+    "https://www.tn.gov/humanservices/policy-manuals.html"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "TX": {
+   "state": "Texas",
+   "agency": "Health and Human Services Commission (HHSC)",
+   "manual": "Texas Works Handbook (Covers SNAP, TANF)",
+   "urls": [
+    "https://www.hhs.texas.gov/handbooks/texas-works-handbook"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "UT": {
+   "state": "Utah",
+   "agency": "Dept. of Workforce Services (DWS)",
+   "manual": "SNAP Policy Manual",
+   "urls": [
+    "https://jobs.utah.gov/policy/manuals/snap"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "VT": {
+   "state": "Vermont",
+   "agency": "Dept. for Children and Families (DCF) - Economic Services Division",
+   "manual": "3SquaresVT Rules (Vermont's name for SNAP)",
+   "urls": [
+    "https://dcf.vermont.gov/benefits/fap/rules"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "VA": {
+   "state": "Virginia",
+   "agency": "Dept. of Social Services (DSS)",
+   "manual": "Food Stamp (SNAP) Manual",
+   "urls": [
+    "https://www.dss.virginia.gov/geninfo/manuals.cgi"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "WA": {
+   "state": "Washington",
+   "agency": "Dept. of Social and Health Services (DSHS) - Economic Services Admin (ESA)",
+   "manual": "Basic Food (SNAP) - (Part of the \"Economic Services Administration",
+   "urls": [
+    "https://www.dshs.wa.gov/esa/program-policy-public-benefits"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "WV": {
+   "state": "West Virginia",
+   "agency": "Dept. of Human Services (DoHS)",
+   "manual": "West Virginia Income Maintenance Manual (Covers SNAP)",
+   "urls": [
+    "https://dhhr.wv.gov/bcf/policy/Pages/default.aspx"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "WI": {
+   "state": "Wisconsin",
+   "agency": "Dept. of Health Services (DHS)",
+   "manual": "FoodShare Wisconsin Handbook",
+   "urls": [
+    "https://www.dhs.wisconsin.gov/foodshare/handbooks.htm"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "WY": {
+   "state": "Wyoming",
+   "agency": "Dept. of Family Services (DFS)",
+   "manual": "DFS Policy Manual - SNAP",
+   "urls": [
+    "https://dfs.wyo.gov/about/policy/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "AL": {
+   "state": "Alabama",
+   "agency": "Dept. of Human Resources (DHR)",
+   "manual": "DHR Family Assistance Manual",
+   "urls": [
+    "https://dhr.alabama.gov/policy-manuals/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "AK": {
+   "state": "Alaska",
+   "agency": "Dept. of Health (DOH) - Division of Public Assistance",
+   "manual": "Alaska Public Assistance Policy Manual (SNAP is a section)",
+   "urls": [
+    "https://manuals.medicaid.alaska.gov/fap/fap.htm"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "AZ": {
+   "state": "Arizona",
+   "agency": "Dept. of Economic Security (DES)",
+   "manual": "DES Policy and Procedures Manual (PPM)",
+   "urls": [
+    "https://des.az.gov/PPM"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "AR": {
+   "state": "Arkansas",
+   "agency": "Dept. of Human Services (DHS) - Division of County Operations",
+   "manual": "SNAP Policy Manual",
+   "urls": [
+    "https://humanservices.arkansas.gov/divisions-shared-services/county-operations/policy-"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "CA": {
+   "state": "California",
+   "agency": "Dept. of Social Services (CDSS)",
+   "manual": "CalFresh Manual of Policies and Procedures (MPP)",
+   "urls": [
+    "https://www.cdss.ca.gov/inforesources/letters-regulations/manual-of-policies-and-proce"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "CO": {
+   "state": "Colorado",
+   "agency": "Dept. of Human Services (CDHS) - Office of Economic Security",
+   "manual": "Food Assistance Program Staff Manual (Volume 4)",
+   "urls": [
+    "https://hcpf.colorado.gov/program-rules-and-regulations"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "CT": {
+   "state": "Connecticut",
+   "agency": "Dept. of Social Services (DSS)",
+   "manual": "DSS Uniform Policy Manual (UPM)",
+   "urls": [
+    "https://portal.ct.gov/DSS/Policy/Uniform-Policy-Manual"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "DE": {
+   "state": "Delaware",
+   "agency": "Dept. of Health and Social Services (DHSS) - Division of Social Services (DSS)",
+   "manual": "Division of Social Services Policy Manual (DSSPM)",
+   "urls": [
+    "https://regulations.delaware.gov/AdminCode/title16/1000/1500/1501.shtml",
+    "https://www.dhss.delaware.gov/dhss/dss/manuals.html"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "DC": {
+   "state": "District of Columbia",
+   "agency": "Dept. of Human Services (DHS)",
+   "manual": "SNAP Policy Manual",
+   "urls": [
+    "https://dhs.dc.gov/service/snap-policy"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "FL": {
+   "state": "Florida",
+   "agency": "Dept. of Children and Families (DCF)",
+   "manual": "ACCESS Florida Public Assistance Policy Manual",
+   "urls": [
+    "https://www.myflfamilies.com/services/public-assistance/policy-manuals-and-handbooks"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "MA": {
+   "state": "Massachusetts",
+   "agency": "Dept. of Transitional Assistance (DTA)",
+   "manual": "DTA Policy Manuals (SNAP is a primary one)",
+   "urls": [
+    "https://www.mass.gov/lists/dta-policy-manuals"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "MI": {
+   "state": "Michigan",
+   "agency": "Dept. of Health & Human Services (MDHHS)",
+   "manual": "Bridges Eligibility Manual (BEM - covers SNAP, TANF, Medicaid)",
+   "urls": [
+    "https://www.michigan.gov/mdhhs/policy-manuals"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "MN": {
+   "state": "Minnesota",
+   "agency": "Dept. of Human Services (DHS)",
+   "manual": "Combined Manual (Covers SNAP, TANF, etc.)",
+   "urls": [
+    "https://www.mn.gov/dhs/partners-and-providers/policies-procedures-manuals/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "MS": {
+   "state": "Mississippi",
+   "agency": "Dept. of Human Services (MDHS) - Division of Economic Assistance",
+   "manual": "SNAP Policy Manual",
+   "urls": [
+    "https://www.mdhs.ms.gov/policy-manuals/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "MO": {
+   "state": "Missouri",
+   "agency": "Dept. of Social Services (DSS) - Family Support Division (FSD)",
+   "manual": "Food Stamp Manual",
+   "urls": [
+    "https://dss.mo.gov/fsd/info/manuals/food-stamp-manual/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "MT": {
+   "state": "Montana",
+   "agency": "Dept. of Public Health & Human Services (DPHHS)",
+   "manual": "DPHHS Policy Manual (SNAP is a section)",
+   "urls": [
+    "https://dphhs.mt.gov/hcs/policy-manuals"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "NE": {
+   "state": "Nebraska",
+   "agency": "Dept. of Health & Human Services (DHHS)",
+   "manual": "Title 470 - Nebraska Administrative Code (NAC)",
+   "urls": [
+    "https://www.nebraska.gov/rules-and-regs/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "NV": {
+   "state": "Nevada",
+   "agency": "Dept. of Health and Human Services (DHHS) - Division of Welfare and",
+   "manual": "Supplemental Nutrition Assistance Program (SNAP) Manual",
+   "urls": [
+    "https://dwss.nv.gov/Policies/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "NH": {
+   "state": "New Hampshire",
+   "agency": "Dept. of Health & Human Services (DHHS)",
+   "manual": "Food Stamp Manual",
+   "urls": [
+    "https://www.dhhs.nh.gov/rules-and-regulations"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "NJ": {
+   "state": "New Jersey",
+   "agency": "Dept. of Human Services (DHS) - Division of Family Development (DFD)",
+   "manual": "Food Stamp Program Manual (N.J.A.C. 10:87)",
+   "urls": [
+    "https://www.nj.gov/humanservices/dfd/policy-manuals/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "NM": {
+   "state": "New Mexico",
+   "agency": "Human Services Department (HSD)",
+   "manual": "New Mexico Administrative Code (NMAC) - Title 8, Chapter 139 (Food",
+   "urls": [
+    "https://www.hsd.state.nm.us/lookingforinformation/nm-administrative-code/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "NY": {
+   "state": "New York",
+   "agency": "Office of Temporary and Disability Assistance (OTDA)",
+   "manual": "SNAP Source Book",
+   "urls": [
+    "https://otda.ny.gov/policy/snap/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "NC": {
+   "state": "North Carolina",
+   "agency": "Dept. of Health and Human Services (NCDHHS)",
+   "manual": "Food and Nutrition Services (FNS) Policy Manual",
+   "urls": [
+    "https://policies.ncdhhs.gov/divisional/social-services/food-and-nutrition-services"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "ND": {
+   "state": "North Dakota",
+   "agency": "Dept. of Health & Human Services (HHS)",
+   "manual": "SNAP Policy Manual",
+   "urls": [
+    "https://www.hhs.nd.gov/food-stamps/policy"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "OH": {
+   "state": "Ohio",
+   "agency": "Dept. of Job and Family Services (ODJFS)",
+   "manual": "Food Assistance Change Transmittals (FACT) & Ohio Administrative Code",
+   "urls": [
+    "https://jfs.ohio.gov/ofam/food-assistance-policy.stm"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "OK": {
+   "state": "Oklahoma",
+   "agency": "Dept. of Human Services (OKDHS)",
+   "manual": "OKDHS Policy Manual (Chapter 340:50 - Food Stamps)",
+   "urls": [
+    "https://okpolicy.org/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "OR": {
+   "state": "Oregon",
+   "agency": "Dept. of Human Services (ODHS) - ONE Program",
+   "manual": "Food Stamp Program Manual (Part of the \"Family Services Manual\")",
+   "urls": [
+    "https://www.oregon.gov/odhs/rules/Pages/index.aspx"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "PA": {
+   "state": "Pennsylvania",
+   "agency": "Dept. of Human Services (DHS)",
+   "manual": "SNAP Handbook",
+   "urls": [
+    "https://www.dhs.pa.gov/Services/Assistance/Pages/SNAP.aspx",
+    "http://services.dpw.state.pa.us/oimpolicymanuals/snap/index.htm"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "RI": {
+   "state": "Rhode Island",
+   "agency": "Dept. of Human Services (DHS)",
+   "manual": "SNAP Policy Manual",
+   "urls": [
+    "https://dhs.ri.gov/policy-manuals"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "SC": {
+   "state": "South Carolina",
+   "agency": "Dept. of Social Services (DSS)",
+   "manual": "SNAP Policy Manual",
+   "urls": [
+    "https://dss.sc.gov/policy-manuals/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "GU": {
+   "state": "Guam",
+   "agency": "Dept. of Public Health and Social Services (DPHSS)",
+   "manual": "SNAP Policy Manual",
+   "urls": [],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "PR": {
+   "state": "Puerto Rico",
+   "agency": "Administraci\u00f3n de Desarrollo Socioecon\u00f3mico de la Familia (ADSEF)",
+   "manual": "Manual de Pol\u00edticas y Procedimientos del PAN (Programa de Asistencia",
+   "urls": [
+    "https://adsef.pr.gov/"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  },
+  "VI": {
+   "state": "U.S. Virgin Islands",
+   "agency": "Dept. of Human Services (DHS)",
+   "manual": "SNAP Policy & Procedure Manual",
+   "urls": [
+    "https://dhs.gov.vi/financial-programs/snap-program"
+   ],
+   "file": "The_Complete_50-State-_SNAP_Policy_Corpu"
+  }
+ }
+}

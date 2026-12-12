@@ -1,0 +1,361 @@
+/**
+ * QC Weight Calibration Service — Bayesian rolling calibration of element weights.
+ *
+ * Algorithm:
+ *   For each labeled prediction row in prediction_history, extract the element
+ *   probabilities from the fnsElementAttribution jsonb array. For each element,
+ *   compute the mean probability conditional on confirmed_error outcomes.
+ *   Normalize to get empirical_w_e, then smooth with the research-backed prior:
+ *
+ *     w_calibrated_e = (n_labeled × empirical_w_e + N_PRIOR × prior_w_e)
+ *                      ÷ (n_labeled + N_PRIOR)
+ *
+ *   N_PRIOR = 50: each code-constant default is treated as 50 pseudo-observations,
+ *   so 50 real labeled cases produce a 50/50 blend. After 200+ cases the data
+ *   dominates the prior.
+ *
+ *   After calibration, weights are re-normalized so sum(weights) = 1.0 and
+ *   written to programRules via qcModelConfigService.upsertProgramConfig().
+ *
+ * Scheduling: call calibrateAllPrograms() from a nightly cron job.
+ *   A tenant can also request manual calibration via
+ *   POST /api/admin/historical-ingestion/calibrate/:programCode.
+ *
+ * Min samples: calibration only runs if n_labeled ≥ MIN_SAMPLES_TO_CALIBRATE
+ *   (default 30); below this floor the research priors stay in effect.
+ */
+
+import { sql } from 'drizzle-orm';
+import { getTenantDb, tenantContextStore } from '../../api/db';
+import { qcModelConfigService } from './qcModelConfig.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { castTo } from './../../api/utils/castTo.ts';
+import type { ProgramCode } from '../../shared/schema/programs';
+
+const logger = createLogger('qcWeightCalibration');
+
+const N_PRIOR = 50;
+const MIN_SAMPLES_TO_CALIBRATE = 30;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Program registry — all programs with their element codes and research priors.
+// Research-backed defaults: see each service file and MODEL_CARDS.md §11-§18.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ProgramCalibrationMeta {
+  programCode: string;
+  predictionType: string;
+  elementCodes: string[];
+  defaultWeights: Record<string, number>;
+  defaultThreshold: number;
+}
+
+export const PROGRAM_CALIBRATION_REGISTRY: ProgramCalibrationMeta[] = [
+  {
+    programCode: 'liheap',
+    predictionType: 'liheap_error_prediction',
+    elementCodes: ['L01', 'L02', 'L03', 'L04', 'L05'],
+    defaultWeights: { L01: 0.25, L02: 0.22, L03: 0.2, L04: 0.18, L05: 0.15 },
+    defaultThreshold: 0.55,
+  },
+  {
+    programCode: 'ssi',
+    predictionType: 'ssi_error_prediction',
+    elementCodes: ['S01', 'S02', 'S03', 'S04', 'S05'],
+    defaultWeights: { S02: 0.35, S01: 0.28, S03: 0.18, S04: 0.14, S05: 0.05 },
+    defaultThreshold: 0.58,
+  },
+  {
+    programCode: 'wic',
+    predictionType: 'wic_error_prediction',
+    elementCodes: ['W01', 'W02', 'W03', 'W04'],
+    defaultWeights: { W02: 0.3, W01: 0.26, W03: 0.26, W04: 0.18 },
+    defaultThreshold: 0.62,
+  },
+  {
+    programCode: 'ccdf',
+    predictionType: 'ccdf_error_prediction',
+    elementCodes: ['C01', 'C02', 'C03', 'C04'],
+    defaultWeights: { C01: 0.3, C03: 0.28, C02: 0.24, C04: 0.18 },
+    defaultThreshold: 0.6,
+  },
+  {
+    programCode: 'section8',
+    predictionType: 'section8_error_prediction',
+    elementCodes: ['H01', 'H02', 'H03', 'H04', 'H05'],
+    defaultWeights: { H01: 0.3, H02: 0.25, H03: 0.2, H05: 0.15, H04: 0.1 },
+    defaultThreshold: 0.56,
+  },
+  {
+    programCode: 'sebt',
+    predictionType: 'sebt_error_prediction',
+    elementCodes: ['B01', 'B02', 'B03'],
+    defaultWeights: { B01: 0.45, B03: 0.3, B02: 0.25 },
+    defaultThreshold: 0.58,
+  },
+  {
+    programCode: 'eitc',
+    predictionType: 'eitc_error_prediction',
+    elementCodes: ['X01', 'X02', 'X03', 'X04'],
+    defaultWeights: { X01: 0.4, X03: 0.25, X02: 0.2, X04: 0.15 },
+    defaultThreshold: 0.48,
+  },
+  {
+    programCode: 'phl',
+    predictionType: 'phl_error_prediction',
+    elementCodes: ['P01', 'P02', 'P03', 'P04'],
+    defaultWeights: { P01: 0.35, P03: 0.28, P02: 0.22, P04: 0.15 },
+    defaultThreshold: 0.6,
+  },
+  // Existing 3 programs — also calibrated here for completeness
+  {
+    programCode: 'snap',
+    predictionType: 'snap_error_prediction',
+    elementCodes: ['E01', 'E02', 'E03', 'E04', 'E05', 'E06'],
+    defaultWeights: {
+      E01: 0.25,
+      E02: 0.2,
+      E03: 0.18,
+      E04: 0.17,
+      E05: 0.12,
+      E06: 0.08,
+    },
+    defaultThreshold: 0.6,
+  },
+  {
+    programCode: 'tanf',
+    predictionType: 'tanf_error_prediction',
+    elementCodes: ['T01', 'T02', 'T03', 'T04', 'T05'],
+    defaultWeights: { T01: 0.28, T02: 0.24, T03: 0.2, T04: 0.16, T05: 0.12 },
+    defaultThreshold: 0.6,
+  },
+  {
+    programCode: 'medicaid',
+    predictionType: 'medicaid_error_prediction',
+    elementCodes: [
+      'M01',
+      'M02',
+      'M03',
+      'M04',
+      'M05',
+      'M06',
+      'M07',
+      'M08',
+      'M09',
+      'M10',
+    ],
+    defaultWeights: {
+      M01: 0.22,
+      M02: 0.16,
+      M03: 0.13,
+      M04: 0.1,
+      M05: 0.09,
+      M06: 0.17,
+      M07: 0.06,
+      M08: 0.04,
+      M09: 0.02,
+      M10: 0.01,
+    },
+    defaultThreshold: 0.6,
+  },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Calibration result
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface CalibrationResult {
+  programCode: string;
+  nLabeled: number;
+  calibrated: boolean;
+  reason?: string;
+  calibratedWeights?: Record<string, number>;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Core calibration logic
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Calibrate element weights for a single program using labeled prediction_history rows.
+ *
+ * @param meta - Program metadata from PROGRAM_CALIBRATION_REGISTRY
+ *
+ * Tenant scope is read directly from tenantContextStore (set by enforceTenantIsolation):
+ *   - program_admin / jurisdiction_admin  → their tenantId  → tenant-specific weights written
+ *   - platform_admin without impersonation → undefined       → global baseline weights written
+ *   - platform_admin with X-Impersonate-Tenant → that tenant → tenant-specific weights written
+ *
+ * @control(NIST-800-53/AC-4): No tenantId parameter accepted — isolation contract enforced
+ *   entirely through the AsyncLocalStorage context, identical to every other JAWN ML service.
+ */
+export async function calibrateProgram(
+  meta: ProgramCalibrationMeta,
+): Promise<CalibrationResult> {
+  const tenantId = tenantContextStore.getStore()?.tenantId;
+  const db = getTenantDb();
+
+  // Extract element probabilities from labeled rows using jsonb lateral expansion.
+  // prediction->'fnsElementAttribution' is an array of { code, probability, ... }.
+  // actual_outcome->'outcome' is 'confirmed_error' | 'no_error'.
+  // Include ph.id so we can count distinct prediction records (not expanded element rows).
+  // The LATERAL jsonb_array_elements join multiplies rows per prediction — nLabeled must
+  // be based on distinct ph.id values, not rowsArr.length.
+  type CalibrationRow = {
+    prediction_id: string;
+    outcome: string;
+    element_code: string;
+    element_prob: number;
+  };
+  interface CalibrationQueryResult {
+    rows: CalibrationRow[];
+  }
+  const rowsRaw = await db.execute(sql`
+    SELECT
+      ph.id::text                     AS prediction_id,
+      (ph.actual_outcome->>'outcome') AS outcome,
+      elem->>'code'                   AS element_code,
+      CAST(elem->>'probability' AS float) AS element_prob
+    FROM prediction_history ph
+    CROSS JOIN LATERAL jsonb_array_elements(
+      COALESCE(ph.prediction->'fnsElementAttribution', '[]'::jsonb)
+    ) AS elem
+    WHERE ph.prediction_type = ${meta.predictionType}
+      AND ph.prediction_accuracy IS NOT NULL
+      AND ph.actual_outcome IS NOT NULL
+      AND (${tenantId ?? null}::text IS NULL OR ph.tenant_id = ${tenantId ?? null})
+  `);
+  const rowsArr = castTo<CalibrationQueryResult>(rowsRaw).rows ?? [];
+
+  // Count distinct prediction records (not expanded element rows) for the sample-size gate.
+  const nLabeled = new Set(rowsArr.map((r) => r.prediction_id)).size;
+
+  if (nLabeled < MIN_SAMPLES_TO_CALIBRATE) {
+    return {
+      programCode: meta.programCode,
+      nLabeled,
+      calibrated: false,
+      reason: `Insufficient labeled samples (${nLabeled} < ${MIN_SAMPLES_TO_CALIBRATE}). Research priors retained.`,
+    };
+  }
+
+  // Group by element code, compute mean probability conditional on confirmed_error
+  const errorRows = rowsArr.filter((r) => r.outcome === 'confirmed_error');
+  const nErrors = errorRows.length;
+
+  if (nErrors === 0) {
+    return {
+      programCode: meta.programCode,
+      nLabeled,
+      calibrated: false,
+      reason: 'No confirmed_error labeled rows. Research priors retained.',
+    };
+  }
+
+  // Sum of probabilities per element in error cases
+  const elementSums: Record<string, number> = {};
+  const elementCounts: Record<string, number> = {};
+
+  for (const row of errorRows) {
+    if (!meta.elementCodes.includes(row.element_code)) continue;
+    elementSums[row.element_code] =
+      (elementSums[row.element_code] ?? 0) + row.element_prob;
+    elementCounts[row.element_code] =
+      (elementCounts[row.element_code] ?? 0) + 1;
+  }
+
+  // Mean probability conditional on error for each element
+  const meanProbError: Record<string, number> = {};
+  for (const code of meta.elementCodes) {
+    meanProbError[code] =
+      elementCounts[code] > 0
+        ? (elementSums[code] ?? 0) / elementCounts[code]
+        : 0;
+  }
+
+  // Normalize to get empirical weights
+  const totalMean = Object.values(meanProbError).reduce((a, b) => a + b, 0);
+  const empiricalWeights: Record<string, number> = {};
+  for (const code of meta.elementCodes) {
+    empiricalWeights[code] =
+      totalMean > 0
+        ? (meanProbError[code] ?? 0) / totalMean
+        : 1 / meta.elementCodes.length;
+  }
+
+  // Bayesian smoothing: blend N_PRIOR pseudo-observations of research prior
+  // with n_labeled real observations
+  const blendedWeights: Record<string, number> = {};
+  for (const code of meta.elementCodes) {
+    const priorW = meta.defaultWeights[code] ?? 1 / meta.elementCodes.length;
+    const empW = empiricalWeights[code] ?? priorW;
+    blendedWeights[code] =
+      (nErrors * empW + N_PRIOR * priorW) / (nErrors + N_PRIOR);
+  }
+
+  // Re-normalize blended weights so they sum to 1.0
+  const blendedTotal = Object.values(blendedWeights).reduce((a, b) => a + b, 0);
+  const calibratedWeights: Record<string, number> = {};
+  for (const code of meta.elementCodes) {
+    calibratedWeights[code] =
+      Math.round(((blendedWeights[code] ?? 0) / blendedTotal) * 10000) / 10000;
+  }
+
+  // Persist calibrated weights to programRules.
+  // upsertProgramConfig writes qc.{prog}.calibrated_at automatically when weights are set.
+  await qcModelConfigService.upsertProgramConfig(
+    meta.programCode as ProgramCode,
+    { weights: calibratedWeights },
+    tenantId,
+  );
+
+  logger.info(`[qcWeightCalibration] Calibrated ${meta.programCode}`, {
+    nLabeled,
+    nErrors,
+    calibratedWeights,
+  });
+
+  return {
+    programCode: meta.programCode,
+    nLabeled,
+    calibrated: true,
+    calibratedWeights,
+  };
+}
+
+/**
+ * Calibrate all 11 programs in the registry.
+ * Runs sequentially to avoid DB connection pressure; suitable for nightly cron.
+ *
+ * Tenant scope follows tenantContextStore (same as calibrateProgram):
+ *   - platform_admin without impersonation → calibrates global baseline weights
+ *   - platform_admin with X-Impersonate-Tenant → calibrates that tenant's weights
+ */
+export async function calibrateAllPrograms(): Promise<CalibrationResult[]> {
+  const results: CalibrationResult[] = [];
+  for (const meta of PROGRAM_CALIBRATION_REGISTRY) {
+    try {
+      const result = await calibrateProgram(meta);
+      results.push(result);
+    } catch (err) {
+      logger.error(
+        `[qcWeightCalibration] Failed to calibrate ${meta.programCode}`,
+        {
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+      results.push({
+        programCode: meta.programCode,
+        nLabeled: 0,
+        calibrated: false,
+        reason: `Exception: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
+  }
+  return results;
+}
+
+export const qcWeightCalibrationService = {
+  calibrateProgram,
+  calibrateAllPrograms,
+};

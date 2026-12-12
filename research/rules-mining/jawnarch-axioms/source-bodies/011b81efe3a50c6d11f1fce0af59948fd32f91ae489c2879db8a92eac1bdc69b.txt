@@ -1,0 +1,211 @@
+// @control(NIST-800-53/AC-4): Registry enforces programModel-gated routing — PR records carry programModel='NAP', preventing accidental SNAP-engine dispatch for Puerto Rico cases
+// @control(7CFR/271.2): DC is registered with level='state' and programModel='SNAP', consistent with the state-equivalent classification required by 7 CFR 271.2
+// @control(7USC/2028): Puerto Rico is registered with programModel='NAP' (7 U.S.C. § 2028 block grant); any lookup that inspects programModel will correctly route PR away from SNAP axioms
+
+/**
+ * jurisdictions/registry.ts
+ *
+ * Central lookup registry mapping a jurisdiction code (e.g. 'MD', 'PR') to its
+ * typed JurisdictionRecord.
+ *
+ * ## Purpose
+ * Jurisdiction config files each export a `record` constant, but there was no
+ * single place to resolve a code → record at runtime. This module fills that
+ * gap so the rules engine and compliance layer can do:
+ *
+ *   const rec = JURISDICTION_REGISTRY.get('TX');
+ *   if (rec?.programModel === 'NAP') { ... }
+ *
+ * instead of a switch/if-else chain scattered across engine code.
+ *
+ * ## Extensibility
+ * To add a new jurisdiction, create its config file under `jurisdictions/states/`,
+ * `jurisdictions/territories/`, or `jurisdictions/municipal/`, export a
+ * `record: JurisdictionRecord` constant, then add one line to the `_entries` array
+ * below. No other file changes are required for the registry itself to recognise
+ * the new code.
+ *
+ * ## Special-case notes (see ADR-026 and jurisdictions/index.ts):
+ *   DC   → level='state',     programModel='SNAP'  (7 CFR 271.2 state-equivalent)
+ *   PR   → level='territory', programModel='NAP'   (7 U.S.C. § 2028 block grant)
+ *   NYC  → level='municipal', programModel='SNAP', parentCode='NY'  (NY SSL § 62)
+ *   PHL  → level='municipal', programModel='SNAP', parentCode='PA'  (local district)
+ */
+
+import type { JurisdictionRecord, JurisdictionMap } from './index';
+
+// States (alphabetically by postal code)
+import { record as AK } from './states/AK';
+import { record as AL } from './states/AL';
+import { record as AR } from './states/AR';
+import { record as AZ } from './states/AZ';
+import { record as CA } from './states/CA';
+import { record as CO } from './states/CO';
+import { record as CT } from './states/CT';
+import { record as DC } from './dc';
+import { record as DE } from './states/DE';
+import { record as FL } from './states/FL';
+import { record as GA } from './states/GA';
+import { record as HI } from './states/HI';
+import { record as IA } from './states/IA';
+import { record as ID } from './states/ID';
+import { record as IL } from './states/IL';
+import { record as IN } from './states/IN';
+import { record as KS } from './states/KS';
+import { record as KY } from './states/KY';
+import { record as LA } from './states/LA';
+import { record as MA } from './states/MA';
+import { record as MD } from './states/MD';
+import { record as ME } from './states/ME';
+import { record as MI } from './states/MI';
+import { record as MN } from './states/MN';
+import { record as MO } from './states/MO';
+import { record as MS } from './states/MS';
+import { record as MT } from './states/MT';
+import { record as NC } from './states/NC';
+import { record as ND } from './states/ND';
+import { record as NE } from './states/NE';
+import { record as NH } from './states/NH';
+import { record as NJ } from './states/NJ';
+import { record as NM } from './states/NM';
+import { record as NV } from './states/NV';
+import { record as NY } from './states/NY';
+import { record as OH } from './states/OH';
+import { record as OK } from './states/OK';
+import { record as OR } from './states/OR';
+import { record as PA } from './states/PA';
+import { record as RI } from './states/RI';
+import { record as SC } from './states/SC';
+import { record as SD } from './states/SD';
+import { record as TN } from './states/TN';
+import { record as TX } from './states/TX';
+import { record as UT } from './states/UT';
+import { record as VA } from './states/VA';
+import { record as VT } from './states/VT';
+import { record as WA } from './states/WA';
+import { record as WI } from './states/WI';
+import { record as WV } from './states/WV';
+import { record as WY } from './states/WY';
+
+// Municipal and county jurisdictions
+import { record as CHI } from './municipal/CHI';
+import { record as COOK } from './municipal/COOK';
+import { record as NYC } from './municipal/NYC';
+import { record as PHL } from './municipal/PHL';
+
+// Territories
+import { record as PR } from './territories/PR';
+import { record as GU } from './territories/GU';
+import { record as MP } from './territories/MP';
+import { record as VI } from './territories/VI';
+import { record as AS } from './territories/AS';
+
+/**
+ * All jurisdiction records indexed by their two-letter (or three-letter) postal code.
+ *
+ * The registry is intentionally a plain Map so callers can do O(1) lookups,
+ * iterate all entries, or filter by `level` / `programModel`
+ * without bespoke helper methods.
+ *
+ * Entry order is canonical: DC first (state-equivalent baseline), then states
+ * alphabetically by postal code, then municipal jurisdictions alphabetically,
+ * then territories.
+ *
+ * Note: 'US' (federal baseline) is intentionally excluded — it is handled
+ * directly by the federal rules engine, not via the per-jurisdiction registry.
+ */
+const _entries: JurisdictionRecord[] = [
+  // State-equivalent federal district
+  DC,
+  // States (alphabetically)
+  AK,
+  AL,
+  AR,
+  AZ,
+  CA,
+  CO,
+  CT,
+  DE,
+  FL,
+  GA,
+  HI,
+  IA,
+  ID,
+  IL,
+  IN,
+  KS,
+  KY,
+  LA,
+  MA,
+  MD,
+  ME,
+  MI,
+  MN,
+  MO,
+  MS,
+  MT,
+  NC,
+  ND,
+  NE,
+  NH,
+  NJ,
+  NM,
+  NV,
+  NY,
+  OH,
+  OK,
+  OR,
+  PA,
+  RI,
+  SC,
+  SD,
+  TN,
+  TX,
+  UT,
+  VA,
+  VT,
+  WA,
+  WI,
+  WV,
+  WY,
+  // Municipal and county jurisdictions
+  CHI,
+  COOK,
+  NYC,
+  PHL,
+  // Territories
+  PR,
+  GU,
+  MP,
+  VI,
+  AS,
+];
+
+export const JURISDICTION_REGISTRY: JurisdictionMap = new Map(
+  _entries.map((rec) => [rec.code, rec]),
+);
+
+/**
+ * Look up a JurisdictionRecord by its postal code.
+ *
+ * Returns `undefined` for unrecognised codes — callers are responsible for
+ * handling the missing case (e.g. falling back to a federal baseline or
+ * throwing a JurisdictionNotConfiguredError).
+ *
+ * @example
+ *   const rec = getJurisdictionRecord('TX');
+ *   if (rec) {
+ *     // rec is typed JurisdictionRecord; programModel is 'SNAP' for all states
+ *   }
+ *
+ * @example
+ *   const rec = getJurisdictionRecord('PR');
+ *   if (rec?.programModel === 'NAP') {
+ *     // route to NAP engine, not SNAP engine
+ *   }
+ */
+export function getJurisdictionRecord(
+  code: string,
+): JurisdictionRecord | undefined {
+  return JURISDICTION_REGISTRY.get(code.toUpperCase());
+}

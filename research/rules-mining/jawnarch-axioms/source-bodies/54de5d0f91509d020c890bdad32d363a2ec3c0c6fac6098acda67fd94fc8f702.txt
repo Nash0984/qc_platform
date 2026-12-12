@@ -1,0 +1,512 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * QC Pre-Determination Risk Gate Routes
+ * JAWN Federal Standard — Phase 3
+ *
+ * Prefix: /api/qc/risk-gate/
+ *
+ * Implements QC monthly PER trends dashboard logic for projected error rates,
+ * mapped to FNS-380 (22 basic categories) and FNS-380-1 (extended demographic
+ * and procedural variables). Also serves FNS-310 error-pattern analysis
+ * (formerly mounted under /api/fns310/).
+ *
+ * Legal References:
+ * - FNS Handbook 310 (October 2024) — Quality Control review procedures
+ * - FNS-380 Worksheet — QC review categories
+ * - FNS-380-1 — Extended error element reporting
+ * - 7 CFR 275 — Quality Control requirements
+ */
+
+import { Router, type Request, type Response } from 'express';
+
+import { requireAuth, requireStaff, requireRole } from '../middleware/auth';
+import { logger } from '../shared/logger.service';
+import { riskScorerService } from '../../quality-control/hitl/riskScorer.service';
+import { qcDynamicAnalysisService } from '../../documents/extraction/fns310Elements.service';
+
+import { z } from 'zod';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const QcRiskGatePostSchema = z.object({
+  caseIds: z.array(z.string()).optional(),
+  jurisdictionCode: z.string(),
+  fiscalYear: z.string(),
+  aaErrors: z.string().optional(),
+});
+
+const QcRiskGateAnalyzeSchema = z.object({
+  jurisdictionCode: z.string(),
+  fiscalYear: z.string(),
+  caseData: z
+    .array(z.record(z.unknown()))
+    .min(1, 'caseData must be a non-empty array'),
+});
+
+const router = Router();
+
+// ============================================================================
+// FNS-380 CATEGORY MAPPING
+// 22 basic QC review categories per FNS-380 Worksheet (October 2024)
+// Maps fns310ErrorElements.elementGroup → FNS-380 category code
+// ============================================================================
+
+const FNS380_CATEGORY_MAP: Record<string, string> = {
+  'Household Composition': 'FNS380-01',
+  'Earned Income': 'FNS380-02',
+  'Unearned Income': 'FNS380-03',
+  'Income Deductions': 'FNS380-04',
+  'Resources/Assets': 'FNS380-05',
+  'Citizenship/Immigration': 'FNS380-06',
+  'Work Requirements': 'FNS380-07',
+  'Student Status': 'FNS380-08',
+  Residency: 'FNS380-09',
+  'SSN Requirements': 'FNS380-10',
+  'Benefit Calculation': 'FNS380-11',
+  Procedural: 'FNS380-12',
+  'Categorical Eligibility': 'FNS380-13',
+  'ABAWD Time Limits': 'FNS380-14',
+  'Expedited Service': 'FNS380-15',
+  'Utility Standards': 'FNS380-16',
+  'Shelter Deductions': 'FNS380-17',
+  'Dependent Care': 'FNS380-18',
+  'Medical Deductions': 'FNS380-19',
+  'Self-Employment': 'FNS380-20',
+  'Drug Conviction': 'FNS380-21',
+  Other: 'FNS380-22',
+};
+
+// ============================================================================
+// INTERFACES
+// ============================================================================
+
+interface MonthlyPERTrend {
+  analysisMonth: number;
+  fns310ElementCode: string | null;
+  elementGroup: string | null;
+  errorCategory: string | null;
+  fns380Category: string;
+  errorFrequency: number;
+  dollarImpact: number;
+  percentOfTotal: number;
+  trendDirection: string | null;
+  monthOverMonthChange: number;
+  demographicFactors: Record<string, unknown> | null;
+  proceduralVariables: Record<string, unknown> | null;
+  cfrReference: string | null;
+  riskWeight: number;
+  dualEngineVerified: boolean;
+}
+
+// ============================================================================
+// GET /api/qc/risk-gate/monthly-per-trends
+// QC monthly PER trends: projected error rate dashboard data
+// FNS-380 (22 categories) + FNS-380-1 extended fields
+// ============================================================================
+
+/** @apiDoc {"title":"List Monthly Per Trends","auth":"staff","description":"Returns a list of monthly per trends records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/monthly-per-trends',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { jurisdictionCode, fiscalYear, months } = req.query;
+
+    if (!jurisdictionCode || !fiscalYear) {
+      return res.status(400).json({
+        success: false,
+        error: 'jurisdictionCode and fiscalYear are required query parameters',
+      });
+    }
+
+    const fy = parseInt(String(fiscalYear), 10);
+    if (isNaN(fy)) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'fiscalYear must be a number' });
+    }
+
+    const monthLimit = parseInt(String(months ?? '12'), 10);
+    const _minMonth = fy * 100 + 1;
+
+    try {
+      const rawTrends = await qcDynamicAnalysisService.getQcTrendsRaw(
+        String(jurisdictionCode),
+        fy,
+        monthLimit,
+      );
+
+      const trends: MonthlyPERTrend[] = rawTrends.map((row) => {
+        const rootCause =
+          (row.rootCauseAnalysis as Record<string, unknown>) ?? {};
+        const demographicFactors =
+          (rootCause.demographicFactors as Record<string, unknown>) ?? null;
+        const proceduralVariables =
+          (rootCause.proceduralVariables as Record<string, unknown>) ?? null;
+
+        const fns380Category =
+          FNS380_CATEGORY_MAP[row.elementGroup ?? ''] ??
+          FNS380_CATEGORY_MAP['Other'];
+
+        return {
+          analysisMonth: row.analysisMonth ?? 0,
+          fns310ElementCode: row.fns310ElementCode,
+          elementGroup: row.elementGroup ?? null,
+          errorCategory: row.errorCategory,
+          fns380Category,
+          errorFrequency: row.errorFrequency ?? 0,
+          dollarImpact: parseFloat(String(row.dollarImpact ?? '0')),
+          percentOfTotal: parseFloat(String(row.percentOfTotal ?? '0')),
+          trendDirection: row.trendDirection,
+          monthOverMonthChange: parseFloat(
+            String(row.monthOverMonthChange ?? '0'),
+          ),
+          demographicFactors,
+          proceduralVariables,
+          cfrReference: row.cfrReference ?? null,
+          riskWeight: row.riskWeight ?? 10,
+          dualEngineVerified: row.dualEngineVerified ?? false,
+        };
+      });
+
+      const totalErrors = trends.reduce((sum, t) => sum + t.errorFrequency, 0);
+      const avgMonthlyErrors = monthLimit > 0 ? totalErrors / monthLimit : 0;
+      const projectedAnnualRate =
+        avgMonthlyErrors > 0
+          ? ((avgMonthlyErrors * 12) / Math.max(totalErrors, 1)) * 100
+          : 0;
+
+      const fns380CategoriesPresent = [
+        ...new Set(trends.map((t) => t.fns380Category)),
+      ].sort();
+
+      logger.info('[QC-RISK-GATE] Monthly PER trends fetched', {
+        jurisdictionCode,
+        fiscalYear: fy,
+        recordCount: trends.length,
+        totalErrors,
+      });
+
+      return res.json({
+        success: true,
+        trends,
+        meta: {
+          jurisdictionCode: String(jurisdictionCode),
+          fiscalYear: fy,
+          monthsRequested: monthLimit,
+          totalErrors,
+          projectedAnnualRate: Math.round(projectedAnnualRate * 100) / 100,
+          fns380Categories: fns380CategoriesPresent,
+          fns380TotalCategories: 22,
+        },
+      });
+    } catch (err) {
+      logger.error('[QC-RISK-GATE] monthly-per-trends error', {
+        error: String(err),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch monthly PER trends',
+      });
+    }
+  }),
+);
+
+// ============================================================================
+// GET /api/qc/risk-gate/risk-score/:caseId
+// ============================================================================
+
+/** @apiDoc {"title":"Get Risk Score","auth":"role-restricted","description":"Returns a single risk score record by the provided identifier. Requires appropriate role."} */
+router.get(
+  '/risk-score/:caseId',
+  requireAuth,
+  requireRole('qc_reviewer', 'supervisor', 'program_admin', 'platform_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId)) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'caseId must be a number' });
+    }
+
+    const { jurisdictionCode, fiscalYear } = req.query;
+    if (!jurisdictionCode || !fiscalYear) {
+      return res.status(400).json({
+        success: false,
+        error: 'jurisdictionCode and fiscalYear are required query parameters',
+      });
+    }
+
+    const fy = parseInt(String(fiscalYear), 10);
+    if (isNaN(fy)) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'fiscalYear must be a number' });
+    }
+
+    try {
+      const result = await riskScorerService.scoreCase(
+        caseId,
+        String(jurisdictionCode),
+        fy,
+        [],
+      );
+
+      return res.json({ success: true, riskScore: result });
+    } catch (err) {
+      logger.error('[QC-RISK-GATE] risk-score error', {
+        caseId,
+        error: String(err),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to compute risk score' });
+    }
+  }),
+);
+
+// ============================================================================
+// POST /api/qc/risk-gate/risk-score/batch
+// ============================================================================
+
+/** @apiDoc {"title":"Create Batch","auth":"role-restricted","description":"Creates a new batch record. Requires appropriate role.","requestShape":{"caseIds":"required","jurisdictionCode":"required","fiscalYear":"required","aaErrors":"required"}} */
+router.post(
+  '/risk-score/batch',
+  requireAuth,
+  requireRole('qc_reviewer', 'supervisor', 'program_admin', 'platform_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const _qcRiskParsed = QcRiskGatePostSchema.safeParse(req.body);
+    if (!_qcRiskParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _qcRiskParsed.error.issues,
+      });
+
+    const { caseIds, jurisdictionCode, fiscalYear, aaErrors } = req.body as {
+      caseIds: number[];
+      jurisdictionCode: string;
+      fiscalYear: number;
+      aaErrors?: Array<{ category: string; severity?: number }>;
+    };
+
+    if (!Array.isArray(caseIds) || caseIds.length === 0) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'caseIds array is required' });
+    }
+    if (caseIds.length > 50) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'Maximum 50 cases per batch' });
+    }
+    if (!jurisdictionCode || !fiscalYear) {
+      return res.status(400).json({
+        success: false,
+        error: 'jurisdictionCode and fiscalYear required',
+      });
+    }
+
+    try {
+      const results = await Promise.all(
+        caseIds.map((caseId) =>
+          riskScorerService
+            .scoreCase(caseId, jurisdictionCode, fiscalYear, aaErrors ?? [])
+            .catch((err) => ({
+              caseId,
+              error: String(err),
+              overallRiskScore: 0,
+              requiresHitlReview: false,
+              variance_detected: false,
+            })),
+        ),
+      );
+
+      logger.info('[QC-RISK-GATE] Batch risk score complete', {
+        batchSize: caseIds.length,
+        jurisdictionCode,
+        fiscalYear,
+      });
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'QC_RISK_GATE_MUTATION',
+          resource: 'qc_risk_gate',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[qcRiskGate] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return res.json({ success: true, results, batchSize: caseIds.length });
+    } catch (err) {
+      logger.error('[QC-RISK-GATE] batch risk-score error', {
+        error: String(err),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Batch scoring failed' });
+    }
+  }),
+);
+
+// ============================================================================
+// GET /api/qc/risk-gate/top-patterns
+// GET /api/qc/risk-gate/top-patterns — highest dollar-impact error patterns from QC risk analysis
+// ============================================================================
+
+/** @apiDoc {"title":"List Top Patterns","auth":"staff","description":"Returns a list of top patterns records in the Other domain. Requires staff-level access."} */
+router.get(
+  '/top-patterns',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const fiscalYear =
+        parseInt(req.query.fiscalYear as string) || new Date().getFullYear();
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      const patterns = await qcDynamicAnalysisService.getTopErrorPatterns(
+        undefined,
+        req.query.jurisdictionCode as string,
+        fiscalYear,
+        limit,
+      );
+
+      return res.json({
+        patterns,
+        fiscalYear,
+        isDynamic: true,
+        note: 'Patterns determined by data analysis, not hardcoded',
+      });
+    } catch (error) {
+      logger.error('[QC-RISK-GATE] Error getting top patterns:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve error patterns' });
+    }
+  }),
+);
+
+// ============================================================================
+// GET /api/qc/risk-gate/patterns/:group
+// GET /api/qc/risk-gate/patterns/:group — error patterns filtered by FNS 310 element group
+// ============================================================================
+
+/** @apiDoc {"title":"Get Pattern","auth":"staff","description":"Returns a single patterns record by the provided identifier. Requires staff-level access."} */
+router.get(
+  '/patterns/:group',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const group = String(req.params.group);
+      const fiscalYear = parseInt(
+        String(req.query.fiscalYear || new Date().getFullYear()),
+      );
+
+      const patterns = await qcDynamicAnalysisService.getPatternsByGroup(
+        undefined,
+        req.query.jurisdictionCode as string,
+        fiscalYear,
+        group,
+      );
+
+      return res.json({
+        patterns,
+        group,
+        fiscalYear,
+      });
+    } catch (error) {
+      logger.error('[QC-RISK-GATE] Error getting patterns by group:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve patterns by group',
+      });
+    }
+  }),
+);
+
+// ============================================================================
+// POST /api/qc/risk-gate/analyze
+// POST /api/qc/risk-gate/analyze — run dual-engine QC error pattern analysis on submitted case data
+// ============================================================================
+
+/** @apiDoc {"title":"Analyze","auth":"role-restricted","description":"Creates a new analyze record. Requires appropriate role.","requestShape":{"jurisdictionCode":"required","fiscalYear":"required","caseData":"required"}} */
+router.post(
+  '/analyze',
+  requireAuth,
+  requireRole('qc_reviewer', 'supervisor', 'program_admin', 'platform_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _parsed = QcRiskGateAnalyzeSchema.safeParse(req.body);
+      if (!_parsed.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed.error.issues,
+        });
+      const { jurisdictionCode, fiscalYear, caseData } = req.body;
+
+      if (
+        !jurisdictionCode ||
+        !fiscalYear ||
+        !caseData ||
+        !Array.isArray(caseData)
+      ) {
+        return res.status(400).json({
+          success: false,
+          error:
+            'jurisdictionCode, fiscalYear, and caseData array are required',
+        });
+      }
+
+      const analyses = await qcDynamicAnalysisService.runDynamicAnalysis(
+        undefined,
+        jurisdictionCode,
+        fiscalYear,
+        caseData,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'QC_RISK_ANALYZE',
+          resource: 'qc_risk_analyze',
+          details: {
+            jurisdictionCode,
+            fiscalYear,
+            caseCount: caseData.length,
+            analysesCount: analyses.length,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      return res.json({
+        success: true,
+        analysesCount: analyses.length,
+        analyses,
+        dualEngineVerified: true,
+      });
+    } catch (error) {
+      logger.error('[QC-RISK-GATE] Error running dynamic analysis:', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to run dynamic analysis' });
+    }
+  }),
+);
+
+export default router;

@@ -1,0 +1,148 @@
+# `cases/` — Case Management Directory
+
+This directory contains all services that manage the lifecycle of a public-benefit case from initial application through renewal, fair hearing, and household verification. It is organized into five subdirectories by phase.
+
+---
+
+## Subdirectories
+
+| Directory                            | Purpose                                                                      |
+| ------------------------------------ | ---------------------------------------------------------------------------- |
+| [`applications/`](#applications)     | Intake, auto-population, cross-enrollment, and navigator support             |
+| [`determinations/`](#determinations) | Eligibility decisions, AI orchestration, work requirements, and HITL review  |
+| [`households/`](#households)         | Household composition, scenario modeling, and MPI identity linking           |
+| [`renewals/`](#renewals)             | Certification renewal, ex parte sweeps, and docket management                |
+| [`hearings/`](#hearings)             | Fair hearing intake, aid-paid-pending, continuance, and interpreter services |
+
+---
+
+## `applications/`
+
+Services that handle the moment a household begins or submits an application.
+
+| File                                 | What it does                                                                                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `applicationProgress.service.ts`     | Tracks partial completion state of a multi-step application wizard so users can resume mid-flow.                                                           |
+| `applicationSubmission.service.ts`   | Orchestrates the compound database transaction for a full benefit application: household creation, member insertion, case record, and document attachment. |
+| `autoPopulate.service.ts`            | Pre-fills application fields using data already on file (prior applications, state data sources) to reduce applicant burden.                               |
+| `benefitsCrossEnrollment.service.ts` | Quick-screens a newly submitted application against other program rules to detect cross-enrollment eligibility without a full determination run.           |
+| `crossEnrollment.repository.ts`      | Data-access layer for cross-enrollment records; keeps the service layer free of raw SQL.                                                                   |
+| `crossEnrollmentTrigger.service.ts`  | MAGI-based trigger service that fires the "no wrong door" cross-program enrollment path when a household qualifies for a second program.                   |
+| `navigatorContext.service.ts`        | Provides Community Navigator (CBO) workers with real-world context — pending tasks, household status, local resources — scoped to their caseload.          |
+| `navigator.service.ts`               | Core CRUD and assignment operations for navigator accounts and their linked cases.                                                                         |
+| `proApplicantGate.service.ts`        | Role gate that verifies a logged-in user may act as a pro-applicant (eligibility worker submitting on behalf of a client).                                 |
+| `screener.service.ts`                | Lightweight pre-eligibility screener run before a full application to tell households which programs they are likely to qualify for.                       |
+| `wizardFlowConfig.service.ts`        | Loads and persists tenant-specific wizard step configurations so intake flows can be customized per jurisdiction.                                          |
+
+### `applications/screening/`
+
+| File                             | What it does                                                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `immigrationScreener.service.ts` | Screens household members for immigration status categories that affect SNAP, Medicaid, and CHIP eligibility under PRWORA. |
+| `wageVerification.service.ts`    | Validates reported wage income against available data sources before passing it to the eligibility engine.                 |
+
+---
+
+## `determinations/`
+
+Services that compute, validate, and manage eligibility decisions once an application is submitted.
+
+| File                                       | What it does                                                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `acaReferralSweep.service.ts`              | Periodically sweeps cases for households whose income puts them in the ACA Marketplace coverage gap and generates referral notices.                                |
+| `adminBurdenReduction.service.ts`          | Tracks and reports on administrative burden components (form pages, verification steps, wait times) to support federal burden-reduction reporting.                 |
+| `aiOrchestrator.service.ts`                | Routes determination requests through the neuro-symbolic pipeline — neural extraction, Z3 formal verification, and HITL gating — based on case complexity.         |
+| `appointment.service.ts`                   | Schedules and tracks required eligibility worker appointments (interview, verification) tied to an open determination.                                             |
+| `assertHumanReviewer.ts`                   | Guard utility that throws if a determination requiring human review is about to be finalized without a reviewer signature.                                         |
+| `callCenter.service.ts`                    | Integrates with the telephony layer to log inbound call events and link them to the correct case record.                                                           |
+| `caseAssertion.service.ts`                 | Validates that a case record satisfies all preconditions (household present, members verified, documents attached) before a determination is attempted.            |
+| `caseData.service.ts`                      | Read-side service; assembles the full case data object — household, members, income, documents — needed by the eligibility engine.                                 |
+| `caseDelegations.service.ts`               | Manages temporary delegation of casework authority from one worker to another (e.g., during leave).                                                                |
+| `caseEventTracking.service.ts`             | Writes structured lifecycle events (status change, assignment, verification receipt) to the case audit trail.                                                      |
+| `caseNotes.service.ts`                     | CRUD for free-text eligibility worker notes attached to a case, with PII redaction applied at write time.                                                          |
+| `caseOwnership.service.ts`                 | Assigns, transfers, and queries ownership of a case to a eligibility worker or supervisory unit.                                                                   |
+| `case.repository.ts`                       | Low-level data-access repository for the `cases` table; used by other services to avoid direct ORM calls.                                                          |
+| `changeReport.service.ts`                  | Processes mid-certification change reports (income change, household change) and re-runs the affected determination.                                               |
+| `claimEstablishment.service.ts`            | Establishes an overpayment or underpayment claim when a determination is corrected retroactively.                                                                  |
+| `communityPartnerCertification.service.ts` | Manages certification status and renewal for Community-Based Organization partners authorized to assist with applications.                                         |
+| `conformalPrediction.service.ts`           | Applies Inductive Conformal Prediction to replace ad-hoc confidence thresholds with statistically guaranteed coverage for the RPA no-touch gate.                   |
+| `ebtTheftClaim.service.ts`                 | Processes EBT skimming and theft claims, issues replacement benefits per FNS guidance, and logs the claim for federal reporting.                                   |
+| `gatedWorkflow.service.ts`                 | Enforces the multi-gate workflow (Z3 verification, HITL review, supervisor sign-off) before a determination is finalized.                                          |
+| `hitlReview.service.ts`                    | Human-in-the-loop review queue management: assignment, completion, escalation, and time-limit enforcement for flagged determinations.                              |
+| `incomeVerification.service.ts`            | Coordinates income verification across data sources (SVES, SOLQI, employer) and reconciles discrepancies before committing to the determination.                   |
+| `jurisdictionRouting.service.ts`           | Routes a case to the correct state, county, or local district rules module based on the household's residence address.                                             |
+| `rpaNoTouch.service.ts`                    | Pre-screens cases for robotic process automation (no human touch) eligibility using Z3 formal verification and routes high-confidence cases to a fast-track queue. |
+| `svesSOLQIClearance.service.ts`            | Runs SSA income and citizenship verification using SVES and SOLQI independently to avoid over-verification.                                                        |
+| `workRequirement.service.ts`               | Evaluates ABAWD and Medicaid work requirements, tracks exemption categories, and enforces the 80-hours/month rule and 3-in-36-month time limit.                    |
+
+### `determinations/dto/`
+
+| File                    | What it does                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `caseManagement.dto.ts` | TypeScript data-transfer objects shared between the API routes and determination services. |
+
+### `determinations/models/`
+
+| File                    | What it does                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `CaseLifecycleModel.ts` | Finite-state model for case status transitions; used by all services to enforce legal state machine rules. |
+
+### `determinations/schema/`
+
+Drizzle ORM table definitions for the determinations domain. Each schema file corresponds to a specific feature area:
+
+| File                               | What it does                                                           |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `acaMarketplaceReferral.schema.ts` | ACA Marketplace referral records.                                      |
+| `callCenter.schema.ts`             | Call-center event log tables.                                          |
+| `caseloadTwin.schema.ts`           | Digital twin snapshot tables for caseload analytics.                   |
+| `changeReport.schema.ts`           | Change-report submission records.                                      |
+| `claimEstablishment.schema.ts`     | Overpayment and underpayment claim records.                            |
+| `crossEnrollmentTrigger.schema.ts` | Cross-enrollment trigger event log.                                    |
+| `eligibility.schema.ts`            | Core `cases` and `eligibility_determinations` tables.                  |
+| `fairHearing.schema.ts`            | Fair hearing requests and adverse-action notice records.               |
+| `hearingRoleConfig.schema.ts`      | Configurable role assignments for hearing panels.                      |
+| `household.schema.ts`              | Household and household-member tables used across the domain.          |
+| `medicaidWorkHours.schema.ts`      | Medicaid work-requirement hour tracking per member.                    |
+| `proactiveProfiling.schema.ts`     | Proactive outreach profiling records.                                  |
+| `workflowPatterns.schema.ts`       | Gated workflow instance and gate-result tables.                        |
+| `workforceIntelligence.schema.ts`  | Workforce-intelligence signal tables used by the admin burden service. |
+
+---
+
+## `households/`
+
+Services that manage household composition and link households across systems.
+
+| File                           | What it does                                                                                                                                    |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `householdScenario.service.ts` | Runs "what if" household composition scenarios (adding or removing a member) to preview how eligibility would change.                           |
+| `household.service.ts`         | Core CRUD for household records: create, update, retrieve, and soft-delete.                                                                     |
+| `mpiCaseLinking.service.ts`    | Links a JAWN household to the state Master Person Index (MPI) to deduplicate identities across programs and prevent duplicate benefit issuance. |
+
+---
+
+## `renewals/`
+
+Services that automate and manage the annual or semi-annual certification renewal process.
+
+| File                                        | What it does                                                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `certificationDocket.service.ts`            | Builds and manages the renewal docket — the ordered queue of households whose certifications expire within a rolling window.             |
+| `exParteRenewal.service.ts`                 | Performs ex parte (agency-initiated) renewals for SNAP and Medicaid using available data sources without requiring a new applicant form. |
+| `medicaidExParteIndividualSweep.service.ts` | Runs the Medicaid individual-level ex parte sweep (distinct from household-level) per CMS 42 CFR § 435.916 requirements.                 |
+
+---
+
+## `hearings/`
+
+Services that support the fair hearing process when a client appeals an adverse action.
+
+| File                                   | What it does                                                                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `aidPaidPending.service.ts`            | Manages "aid paid pending" status — continues benefit payments while a hearing is open, per due-process requirements.              |
+| `fairHearingIntake.service.ts`         | Accepts and validates a new fair hearing request, creates the hearing record, and links it to the originating case.                |
+| `hearingComplianceDeadline.service.ts` | Tracks state-mandated hearing decision deadlines and flags cases approaching or exceeding the regulatory limit.                    |
+| `hearingContinuance.service.ts`        | Processes continuance requests (postponement of a scheduled hearing) and updates the docket accordingly.                           |
+| `hearingInterpreter.service.ts`        | Coordinates interpreter assignment for hearings where a household member requires a language other than English.                   |
+| `phlFairHearing.service.ts`            | Philadelphia-specific fair hearing workflow adapter that implements local DHS hearing procedures on top of the base hearing model. |

@@ -1,0 +1,73 @@
+# Legacy persistence binding inventory
+
+**Checked:** 2026-10-28  
+**Scope:** Active application workflows and Replit project secrets. Secret values and database records were not read.
+
+## Current runtime state
+
+- The Replit Object Storage bucket binding was removed from `.replit` with Replit's validated configuration update. This disconnects the project binding; it does not delete the bucket or its contents.
+- IEE, QC, and VITA development workflows launch persistence-paused API servers. Policy Reference starts with `PERSISTENCE_PAUSED = True`; its startup and request middleware do not warm up or serve database-backed operations.
+- Restarted API checks returned `503` with `persistence: paused` for IEE, QC, VITA, and Policy Reference.
+- Squidler case `squidler/verify-persistence-reset-notice-across-dev-paths.md` passed for QC, VITA, the benefits portal, and Policy Reference.
+- Existing PostgreSQL and object-storage adapters remain in source for the later provider rebuild, but are not loaded by the configured development/start workflows. Do not run legacy migration commands against existing providers.
+- No database records or stored objects were changed or deleted.
+
+## Replit secret names related to database access
+
+These names were present in the value-free secret inventory. Their values were not accessed.
+
+```text
+JAWN_ARCHITECTURE_REVIEW_DATABASE_URL
+JAWN_CANVAS_DATABASE_URL
+JAWN_IEE_EMBEDDING_DATABASE_PASSWORD
+JAWN_IEE_EMBEDDING_DATABASE_URL
+JAWN_MOBILE_DATABASE_URL
+JAWN_POLICY_REFERENCE_AUTHORITY_DATABASE_PASSWORD
+JAWN_POLICY_REFERENCE_RUNTIME_DATABASE_PASSWORD
+JAWN_PORTAL_DATABASE_URL
+JAWN_QC_DB_PASSWORD
+JAWN_QC_MIGRATION_DB_PASSWORD
+JAWN_VITA_EFILE_DIY_DATABASE_URL
+JAWN_VITA_EFILE_DIY_MIGRATION_DATABASE_PASSWORD
+jawn_iee_database_password
+jawn_policy_reference_database_url
+jawn_vita_database_url
+```
+
+## Replit secret names related to object storage
+
+These names were present in the value-free secret inventory. The project bucket binding was removed, but these secret entries have not been deleted.
+
+```text
+DEFAULT_OBJECT_STORAGE_BUCKET_ID
+PRIVATE_OBJECT_DIR
+PUBLIC_OBJECT_SEARCH_PATHS
+```
+
+## Remaining source references
+
+- IEE's old PostgreSQL pool and optional object-storage adapter remain behind the persistence-paused entrypoint.
+- QC's runtime pool configuration and migration command remain behind the persistence-paused preview.
+- VITA's PostgreSQL and Google Cloud/Replit storage adapters and migration command remain behind the persistence-paused preview.
+- Policy Reference retains its database implementation, but the hard-coded pause blocks database warmup and data routes.
+- Portal database access found in this pass is confined to browser-test setup; the portal app uses the paused IEE API.
+
+These adapters are intentionally retained for replacement after the owner chooses the new provider; the connection credentials above should not be restored or reused.
+
+## Keep; not database or object-storage credentials
+
+Clerk remains the shared human-authentication provider. Keep its app keys configured:
+
+```text
+CLERK_PUBLISHABLE_KEY
+CLERK_SECRET_KEY
+VITE_CLERK_PUBLISHABLE_KEY
+```
+
+Do not remove other security or application secrets solely because persistence is paused. The inventory also showed `AUDIT_HMAC_KEY`, `ENCRYPTION_KEY`, `SESSION_SECRET`, `TURNSTILE_SECRET_KEY`, `REPLIT_EXPO_SESSION_SECRET`, `EMBED_API_KEY`, and product/API contract secrets. They need separate code-use review.
+
+Clerk authenticates people; it is not a database or object-storage credential vault. Replit Secrets (or a future provider's secret manager/workload identity) is the appropriate place for application-to-service credentials.
+
+## Owner-side cleanup
+
+The listed database and storage secret entries remain in Replit. The current agent tools can report their names without exposing values, but cannot delete them. Remove only the database/storage entries above through Replit's supported Secrets controls after reviewing the retained source adapters. Keep Clerk keys and separately required security/application secrets.

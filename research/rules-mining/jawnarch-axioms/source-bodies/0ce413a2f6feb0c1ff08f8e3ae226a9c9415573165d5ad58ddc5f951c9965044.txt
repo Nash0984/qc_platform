@@ -1,0 +1,129 @@
+/**
+ * Admin Notice Translation Status Routes
+ *
+ * GET /api/admin/notice-translation-status
+ *
+ * Returns a compliance matrix showing notice type × potential language gaps.
+ * Surfaces "TRANSLATION PENDING" markers in template content as actionable
+ * compliance debt per Title VI / ACA § 1557 (meaningful language access).
+ *
+ * ACA § 1557: Recipients must take reasonable steps to provide meaningful
+ * access to LEP individuals. "TRANSLATION PENDING" placeholders represent
+ * unacceptable service-delivery risk — this endpoint makes them visible.
+ *
+ * Access: platform_admin, program_admin, jurisdiction_admin
+ */
+
+import { Router, Request, Response } from 'express';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+
+const router = Router();
+const log = createLogger('adminNoticeTranslationStatus');
+
+const TRANSLATION_PENDING_MARKER = 'TRANSLATION PENDING';
+
+/** @apiDoc {"title":"List ","auth":"role:program_admin","description":"Returns a list of adminnoticetranslationstatus records in the Admin domain. Requires program_admin role."} */
+router.get(
+  '/',
+  requireRole('program_admin'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const templateRows = await db.execute<{
+        id: string;
+        notice_type: string;
+        notice_code: string | null;
+        plain_language_title: string | null;
+        what_it_means: string | null;
+        what_to_do_next: string | null;
+        appeal_rights: string | null;
+        example_text: string | null;
+        is_active: boolean;
+      }>(sql`
+        SELECT
+          id,
+          notice_type,
+          notice_code,
+          plain_language_title,
+          what_it_means,
+          what_to_do_next,
+          appeal_rights,
+          example_text,
+          is_active
+        FROM notice_templates
+        WHERE is_active = true
+        ORDER BY notice_type ASC
+      `);
+
+      const rows = templateRows.rows ?? [];
+
+      type MatrixCell = {
+        noticeType: string;
+        noticeCode: string | null;
+        hasPendingMarker: boolean;
+        pendingInFields: string[];
+        status: 'pending' | 'complete';
+      };
+
+      const matrix: MatrixCell[] = rows.map((row) => {
+        const fieldsToCheck: Array<{ field: string; value: string | null }> = [
+          { field: 'plain_language_title', value: row.plain_language_title },
+          { field: 'what_it_means', value: row.what_it_means },
+          { field: 'what_to_do_next', value: row.what_to_do_next },
+          { field: 'appeal_rights', value: row.appeal_rights },
+          { field: 'example_text', value: row.example_text },
+        ];
+
+        const pendingInFields = fieldsToCheck
+          .filter((f) => f.value?.includes(TRANSLATION_PENDING_MARKER))
+          .map((f) => f.field);
+
+        const hasPendingMarker = pendingInFields.length > 0;
+
+        return {
+          noticeType: row.notice_type,
+          noticeCode: row.notice_code ?? null,
+          hasPendingMarker,
+          pendingInFields,
+          status: hasPendingMarker ? 'pending' : 'complete',
+        };
+      });
+
+      const pendingCount = matrix.filter((c) => c.status === 'pending').length;
+      const completeCount = matrix.filter(
+        (c) => c.status === 'complete',
+      ).length;
+
+      res.json({
+        success: true,
+        summary: {
+          totalTemplates: matrix.length,
+          complete: completeCount,
+          pending: pendingCount,
+          complianceRisk: pendingCount > 0 ? 'HIGH' : 'LOW',
+          title6Risk:
+            pendingCount > 0
+              ? `${pendingCount} template(s) contain TRANSLATION PENDING markers — Title VI / ACA § 1557 gap`
+              : 'No translation gaps detected',
+        },
+        matrix,
+        pendingItems: matrix.filter((c) => c.hasPendingMarker),
+        generatedAt: new Date().toISOString(),
+        citation: 'ACA § 1557; Title VI Civil Rights Act; 45 CFR § 92.201',
+      });
+    } catch (err) {
+      log.error('Failed to retrieve notice translation status', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve notice translation status',
+      });
+    }
+  }),
+);
+
+export default router;

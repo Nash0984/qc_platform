@@ -1,0 +1,218 @@
+import {sql} from 'drizzle-orm';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {getDb} from '../../api/infrastructure/database';
+import {isDbConnectivityError} from '../../api/shared/dbConnectivityError';
+import {
+  createManualReviewRequiredError,
+  getProgramParameterCentsExact,
+  getProgramParameterPercentExact,
+} from '../../engine/policy/programParameter.service';
+import {
+  currentPolicyAsOf,
+  validatePolicyAsOf,
+  type PolicyAsOf,
+} from '../../engine/policy/policyAsOf';
+
+export interface TanfFiscalYearParameters {
+  fplIncomePercent: number;
+  maxBenefits: Record<number, number>;
+  parameterSource?: 'program_parameters';
+}
+
+export interface TanfFiscalYearConfig {
+  jurisdictionCode?: string;
+  asOfDate?: string;
+  effectiveDate?: string;
+  tanf?: TanfFiscalYearParameters;
+}
+
+type DiscoverPaymentStandardKeys = (
+  jurisdictionCode: string,
+  asOf: PolicyAsOf,
+) => Promise<readonly string[]>;
+
+type ReadPaymentStandardCents = typeof getProgramParameterCentsExact;
+
+function databaseUnavailableError(): Error {
+  const error = new Error(
+    'DATABASE_UNAVAILABLE: TANF payment parameters cannot be read.',
+  );
+  Object.assign(error, {code: 'DATABASE_UNAVAILABLE'});
+  return error;
+}
+
+async function discoverPaymentStandardKeys(
+  jurisdictionCode: string,
+  asOf: PolicyAsOf,
+): Promise<readonly string[]> {
+  const date = validatePolicyAsOf(asOf).asOfDate;
+  const normalizedJurisdiction = jurisdictionCode.toUpperCase();
+  try {
+    const result = await (
+      await getDb()
+    ).execute(sql`
+      SELECT DISTINCT parameter_key
+      FROM program_parameters
+      WHERE program_code = 'TANF'
+        AND parameter_key ~ '^tanf_payment_standard_[1-9][0-9]*person$'
+        AND (
+          UPPER(TRIM(jurisdiction_code)) = ${normalizedJurisdiction}
+          OR (
+            ${normalizedJurisdiction} = 'US'
+            AND jurisdiction_code IS NULL
+          )
+        )
+        AND effective_date <= ${date}
+        AND (expires_at IS NULL OR expires_at > ${date})
+      ORDER BY parameter_key
+    `);
+    return result.rows.map(row => String(row.parameter_key));
+  } catch (cause) {
+    if (isDbConnectivityError(cause)) {
+      throw databaseUnavailableError();
+    }
+    throw cause;
+  }
+}
+
+export async function getTanfMaxBenefits(
+  jurisdictionCode: string,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+  discoverKeys: DiscoverPaymentStandardKeys = discoverPaymentStandardKeys,
+  readCents: ReadPaymentStandardCents = getProgramParameterCentsExact,
+): Promise<Record<number, number>> {
+  const policyClock = validatePolicyAsOf(asOf);
+  const scope = jurisdictionCode.trim().toLowerCase();
+  if (!scope) {
+    throw createManualReviewRequiredError(
+      'TANF',
+      'tanf_payment_standard',
+      scope,
+      policyClock,
+      'invalid',
+    );
+  }
+
+  const keys = await discoverKeys(scope, policyClock);
+  if (keys.length === 0) {
+    throw createManualReviewRequiredError(
+      'TANF',
+      'tanf_payment_standard',
+      scope,
+      policyClock,
+      'missing',
+    );
+  }
+
+  const benefits: Record<number, number> = {};
+  for (const key of keys) {
+    const match = /^tanf_payment_standard_([1-9]\d*)person$/.exec(key);
+    if (!match) {
+      throw createManualReviewRequiredError(
+        'TANF',
+        key,
+        scope,
+        policyClock,
+        'invalid',
+      );
+    }
+
+    const householdSize = Number(match[1]);
+    const amountCents = await readCents('TANF', key, scope, policyClock);
+    benefits[householdSize] = amountCents / 100;
+  }
+
+  return benefits;
+}
+
+export async function getTanfGrossIncomeLimitFplPercent(
+  jurisdictionCode: string,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const policyClock = validatePolicyAsOf(asOf);
+  return (
+    (await getProgramParameterPercentExact(
+      'TANF',
+      'tanf_gross_income_fpl_pct',
+      jurisdictionCode.trim().toLowerCase(),
+      policyClock,
+    )) / 100
+  );
+}
+
+export function getTanfMaxBenefit(
+  householdSize: number,
+  jurisdictionCode: string | undefined,
+  config: TanfFiscalYearConfig | undefined,
+): number {
+  const scope = jurisdictionCode?.trim().toLowerCase();
+  const asOfDate = config?.asOfDate ?? config?.effectiveDate ?? '(missing)';
+  if (
+    !config?.tanf ||
+    !scope ||
+    config.jurisdictionCode?.trim().toLowerCase() !== scope ||
+    config.tanf.parameterSource !== 'program_parameters'
+  ) {
+    throw new ManualReviewRequiredError(
+      {
+        key: `tanf_payment_standard_${householdSize}person`,
+        jurisdictionCode: scope ?? '(missing)',
+        asOfDate,
+      },
+      'missing',
+    );
+  }
+  if (!Number.isSafeInteger(householdSize) || householdSize < 1) {
+    throw new ManualReviewRequiredError(
+      {
+        key: `tanf_payment_standard_${householdSize}person`,
+        jurisdictionCode: scope,
+        asOfDate,
+      },
+      'invalid',
+    );
+  }
+  const amount = config.tanf.maxBenefits[householdSize];
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
+    throw new ManualReviewRequiredError(
+      {
+        key: `tanf_payment_standard_${householdSize}person`,
+        jurisdictionCode: scope,
+        asOfDate,
+      },
+      amount === undefined ? 'missing' : 'invalid',
+    );
+  }
+  return amount;
+}
+
+export function getTanfIncomeLimitFplPercent(
+  jurisdictionCode: string,
+  config: TanfFiscalYearConfig,
+): number {
+  const scope = jurisdictionCode.trim().toLowerCase();
+  const asOfDate = config.asOfDate ?? config.effectiveDate;
+  if (
+    !scope ||
+    !config.tanf ||
+    config.jurisdictionCode?.trim().toLowerCase() !== scope ||
+    config.tanf.parameterSource !== 'program_parameters'
+  ) {
+    throw new ManualReviewRequiredError(
+      {
+        key: 'tanf_gross_income_fpl_pct',
+        jurisdictionCode: scope || '(missing)',
+        asOfDate,
+      },
+      'missing',
+    );
+  }
+  const percent = config.tanf.fplIncomePercent;
+  if (!Number.isFinite(percent) || percent < 0) {
+    throw new ManualReviewRequiredError(
+      {key: 'tanf_gross_income_fpl_pct', jurisdictionCode: scope, asOfDate},
+      'invalid',
+    );
+  }
+  return percent;
+}

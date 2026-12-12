@@ -1,0 +1,40 @@
+export {};
+import { resolveIeeDevelopmentDatabaseUrl } from './db/developmentDatabaseConfig';
+
+process.env.NODE_ENV ??= 'development';
+if (process.env.NODE_ENV !== 'development') {
+  throw new Error(
+    'The jawn_iee development entrypoint requires NODE_ENV=development',
+  );
+}
+process.env.DATABASE_URL = resolveIeeDevelopmentDatabaseUrl(process.env);
+process.env.jawn_database_identity_mode = 'dedicated';
+process.env.jawn_database_identity = 'jawn_iee';
+process.env.jawn_logical_product_identity = 'jawn_iee';
+
+for (const key of [
+  'jawn_iee_database_password',
+  'jawn_vita_database_url',
+  'jawn_vita_efile_diy_database_url',
+  'JAWN_IEE_MIGRATION_DATABASE_URL',
+  'JAWN_IEE_KEY_REGISTRAR_DATABASE_URL',
+  'JAWN_IEE_EMBEDDING_DATABASE_URL',
+  'JAWN_IEE_FIXTURE_DATABASE_URL',
+  'JAWN_QC_DATABASE_URL',
+  'JAWN_QC_MIGRATION_DATABASE_URL',
+  'JAWN_VITA_EFILE_DIY_DATABASE_URL',
+  'JAWN_VITA_EFILE_DIY_MIGRATION_DATABASE_URL',
+  'JAWN_ARCHITECTURE_REVIEW_DATABASE_URL',
+  'JAWN_ARCHITECTURE_REVIEW_MIGRATION_DATABASE_URL',
+  'JAWN_CANVAS_DATABASE_URL',
+  'JAWN_CANVAS_MIGRATION_DATABASE_URL',
+  'JAWN_MOBILE_DATABASE_URL',
+  'JAWN_MOBILE_MIGRATION_DATABASE_URL',
+  'JAWN_PORTAL_DATABASE_URL',
+  'JAWN_POLICY_REFERENCE_DATABASE_URL',
+  'JAWN_POLICY_REFERENCE_MIGRATION_DATABASE_URL',
+]) {
+  delete process.env[key];
+}
+
+await import('./index');

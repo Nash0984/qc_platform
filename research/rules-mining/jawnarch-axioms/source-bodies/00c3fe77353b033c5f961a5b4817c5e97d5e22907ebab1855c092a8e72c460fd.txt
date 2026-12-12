@@ -1,0 +1,779 @@
+/**
+ * @deprecated Data moved to migration 0074_jurisdiction_profiles_22_states.sql.
+ * This file is no longer registered in seed.ts. It is kept for standalone reference
+ * only for reference.
+ *
+ * seedMissingJurisdictionProfiles — jurisdiction_profiles rows for 22 states
+ * that were added to ALL_JURISDICTIONS / SUPPORTED_JURISDICTION_CODES but never
+ * received profile rows: AK, AL, AR, HI, ID, KY, LA, ME, MN, MO, MT, ND, NH,
+ * OR, RI, SC, SD, TN, VT, WI, WV, WY.
+ *
+ * WHY THIS FILE EXISTS
+ * ─────────────────────
+ * Task #2 (jurisdiction enum expansion) added these state codes to the enum and
+ * ALL_JURISDICTIONS without creating matching jurisdiction_profiles rows. The
+ * GET /api/public/jurisdictions endpoint queries jurisdiction_profiles, so these
+ * states were silently absent from the dropdown selector and badge strip on
+ * BenefitFinderPage.
+ *
+ * TENANT FK STRATEGY
+ * ──────────────────
+ * Each of the 22 states has a canonical tenant row seeded by
+ * seedJurisdictionTenants() (seed-jurisdiction-tenants.ts), whose tenant ID is
+ * the bare jurisdiction code itself (e.g. `ak`, `wy`) — no suffix.
+ * jurisdiction_profiles.tenant_id is nullable, so we set it to NULL here —
+ * consistent with how NY/TX/FL/OH/IL profiles are seeded (none of those seed
+ * functions set a tenant_id FK either). The column is nullable precisely for
+ * this reason: profiles can exist before a named tenant is configured.
+ *
+ * PROGRAM COUNTS
+ * ──────────────
+ * All 22 states receive only the federal baseline programs (expected: 16) because
+ * no state-specific benefit_programs rows have been seeded for them yet. State-
+ * specific program seeding is a separate follow-up task (out of scope here).
+ *
+ * COVERAGE ASSERTION
+ * ──────────────────
+ * After upserting, this function queries jurisdiction_profiles for active row count
+ * and fails loudly if the total is < 47 (the full SUPPORTED_JURISDICTION_CODES set).
+ *
+ * Idempotent: ON CONFLICT (jurisdiction_code) DO UPDATE re-syncs on every re-seed.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+import { JURISDICTION_CITATIONS } from '../authority/sources/citationData/jurisdiction-profiles.citations';
+
+const logger = createLogger('seedMissingJurisdictionProfiles');
+
+interface JurisdictionProfileRow {
+  jurisdictionCode: string;
+  jurisdictionName: string;
+  abbreviation: string;
+  timezone: string;
+  region: string;
+  agencyName: string;
+  agencyAcronym: string;
+  agencyWebsite: string;
+  agencyPhone: string;
+  supportPhone: string;
+  supportEmail: string;
+  supportHours: string;
+  supportLanguages: string[];
+  policyManualUrl: string;
+  regulationsUrl: string;
+  hasLocalIncomeTax: boolean;
+  features: Record<string, unknown>;
+}
+const MISSING_JURISDICTION_PROFILES: JurisdictionProfileRow[] = [
+  {
+    jurisdictionCode: 'AK',
+    jurisdictionName: 'Alaska',
+    abbreviation: 'AK',
+    timezone: 'America/Anchorage',
+    region: 'West',
+    agencyName: 'Alaska Division of Public Assistance',
+    agencyAcronym: 'DPA',
+    agencyWebsite: 'https://dhss.alaska.gov/dpa/',
+    agencyPhone: '1-800-478-7778',
+    supportPhone: '1-800-478-7778',
+    supportEmail: 'dpa@alaska.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20134:30pm AKT',
+    supportLanguages: ['en', 'es', 'tl'],
+    policyManualUrl: 'https://dhss.alaska.gov/dpa/Pages/policy/default.aspx',
+    regulationsUrl: 'https://www.akleg.gov/basis/aac.asp',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'AL',
+    jurisdictionName: 'Alabama',
+    abbreviation: 'AL',
+    timezone: 'America/Chicago',
+    region: 'South',
+    agencyName: 'Alabama Department of Human Resources',
+    agencyAcronym: 'DHR',
+    agencyWebsite: 'https://www.dhr.alabama.gov',
+    agencyPhone: '1-800-382-0499',
+    supportPhone: '1-800-382-0499',
+    supportEmail: 'dhr@dhr.alabama.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm CT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://www.dhr.alabama.gov/food-assistance/',
+    regulationsUrl: 'https://www.alabamaadministrativecode.state.al.us',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'AR',
+    jurisdictionName: 'Arkansas',
+    abbreviation: 'AR',
+    timezone: 'America/Chicago',
+    region: 'South',
+    agencyName: 'Arkansas Division of County Operations',
+    agencyAcronym: 'DCO',
+    agencyWebsite: 'https://humanservices.arkansas.gov',
+    agencyPhone: '1-800-482-8988',
+    supportPhone: '1-800-482-8988',
+    supportEmail: 'dco@dhs.arkansas.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20134:30pm CT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl:
+      'https://humanservices.arkansas.gov/divisions-shared-services/division-county-operations/food-stamps/',
+    regulationsUrl:
+      'https://www.sos.arkansas.gov/rules-regulations/search-for-rules/',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'HI',
+    jurisdictionName: 'Hawaii',
+    abbreviation: 'HI',
+    timezone: 'Pacific/Honolulu',
+    region: 'West',
+    agencyName: 'Hawaii Department of Human Services',
+    agencyAcronym: 'DHS',
+    agencyWebsite: 'https://humanservices.hawaii.gov',
+    agencyPhone: '1-855-643-1643',
+    supportPhone: '1-855-643-1643',
+    supportEmail: 'dhs@hawaii.gov',
+    supportHours: 'Monday\u2013Friday, 7:45am\u20134:30pm HST',
+    supportLanguages: ['en', 'es', 'zh', 'tl', 'vi', 'ko', 'ja'],
+    policyManualUrl: 'https://humanservices.hawaii.gov/bessd/snap/',
+    regulationsUrl: 'https://ltgov.hawaii.gov/the-office/administrative-rules/',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 200,
+    },
+  },
+  {
+    jurisdictionCode: 'ID',
+    jurisdictionName: 'Idaho',
+    abbreviation: 'ID',
+    timezone: 'America/Boise',
+    region: 'West',
+    agencyName: 'Idaho Department of Health and Welfare',
+    agencyAcronym: 'DHW',
+    agencyWebsite: 'https://healthandwelfare.idaho.gov',
+    agencyPhone: '1-877-456-1233',
+    supportPhone: '1-877-456-1233',
+    supportEmail: 'dhwcontactus@dhw.idaho.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm MT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://healthandwelfare.idaho.gov/food-assistance',
+    regulationsUrl: 'https://adminrules.idaho.gov',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'KY',
+    jurisdictionName: 'Kentucky',
+    abbreviation: 'KY',
+    timezone: 'America/New_York',
+    region: 'South',
+    agencyName: 'Kentucky Cabinet for Health and Family Services',
+    agencyAcronym: 'CHFS',
+    agencyWebsite: 'https://chfs.ky.gov',
+    agencyPhone: '1-855-306-8959',
+    supportPhone: '1-855-306-8959',
+    supportEmail: 'chfs@ky.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20134:30pm ET',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl:
+      'https://chfs.ky.gov/agencies/dcbs/dfs/bps/Pages/default.aspx',
+    regulationsUrl: 'https://apps.legislature.ky.gov/law/kar/titles.aspx',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 200,
+    },
+  },
+  {
+    jurisdictionCode: 'LA',
+    jurisdictionName: 'Louisiana',
+    abbreviation: 'LA',
+    timezone: 'America/Chicago',
+    region: 'South',
+    agencyName: 'Louisiana Department of Children and Family Services',
+    agencyAcronym: 'DCFS',
+    agencyWebsite: 'https://www.dcfs.la.gov',
+    agencyPhone: '1-888-524-3578',
+    supportPhone: '1-888-524-3578',
+    supportEmail: 'dcfs.customerservice@la.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm CT',
+    supportLanguages: ['en', 'es', 'fr'],
+    policyManualUrl:
+      'https://www.dcfs.la.gov/index.cfm?md=pagebuilder&tmp=home&pid=109',
+    regulationsUrl:
+      'https://www.doa.la.gov/doa/ocs/louisiana-administrative-code/',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'ME',
+    jurisdictionName: 'Maine',
+    abbreviation: 'ME',
+    timezone: 'America/New_York',
+    region: 'Northeast',
+    agencyName: 'Maine Department of Health and Human Services',
+    agencyAcronym: 'DHHS',
+    agencyWebsite: 'https://www.maine.gov/dhhs',
+    agencyPhone: '1-855-797-4357',
+    supportPhone: '1-855-797-4357',
+    supportEmail: 'dhhs.ombudsman@maine.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm ET',
+    supportLanguages: ['en', 'es', 'fr', 'so', 'ar'],
+    policyManualUrl: 'https://www.maine.gov/dhhs/ofi/snap-food-supplement',
+    regulationsUrl: 'https://www.maine.gov/sos/cec/rules/',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 185,
+    },
+  },
+  {
+    jurisdictionCode: 'MN',
+    jurisdictionName: 'Minnesota',
+    abbreviation: 'MN',
+    timezone: 'America/Chicago',
+    region: 'Midwest',
+    agencyName: 'Minnesota Department of Human Services',
+    agencyAcronym: 'DHS',
+    agencyWebsite: 'https://mn.gov/dhs/',
+    agencyPhone: '1-800-657-3739',
+    supportPhone: '1-800-657-3739',
+    supportEmail: 'dhs.contactus@state.mn.us',
+    supportHours: 'Monday\u2013Friday, 8am\u20134:30pm CT',
+    supportLanguages: ['en', 'es', 'so', 'hmn', 'vi', 'ko', 'ru'],
+    policyManualUrl:
+      'https://mn.gov/dhs/partners-and-providers/policies-procedures/economic-assistance/',
+    regulationsUrl: 'https://www.revisor.mn.gov/rules/?subject=DHS',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 165,
+    },
+  },
+  {
+    jurisdictionCode: 'MO',
+    jurisdictionName: 'Missouri',
+    abbreviation: 'MO',
+    timezone: 'America/Chicago',
+    region: 'Midwest',
+    agencyName: 'Missouri Department of Social Services',
+    agencyAcronym: 'DSS',
+    agencyWebsite: 'https://dss.mo.gov',
+    agencyPhone: '1-855-373-4636',
+    supportPhone: '1-855-373-4636',
+    supportEmail: 'dss.info@dss.mo.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm CT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://dss.mo.gov/fsd/snap/',
+    regulationsUrl: 'https://www.sos.mo.gov/adrules/csr/csr.htm',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 200,
+    },
+  },
+  {
+    jurisdictionCode: 'MT',
+    jurisdictionName: 'Montana',
+    abbreviation: 'MT',
+    timezone: 'America/Denver',
+    region: 'West',
+    agencyName: 'Montana Department of Public Health and Human Services',
+    agencyAcronym: 'DPHHS',
+    agencyWebsite: 'https://dphhs.mt.gov',
+    agencyPhone: '1-888-706-1535',
+    supportPhone: '1-888-706-1535',
+    supportEmail: 'dphhs@mt.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm MT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://dphhs.mt.gov/hcsd/esd/snap',
+    regulationsUrl: 'https://arm.sos.mt.gov/',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'ND',
+    jurisdictionName: 'North Dakota',
+    abbreviation: 'ND',
+    timezone: 'America/Chicago',
+    region: 'Midwest',
+    agencyName: 'North Dakota Department of Health and Human Services',
+    agencyAcronym: 'HHS',
+    agencyWebsite: 'https://www.hhs.nd.gov',
+    agencyPhone: '1-844-854-4825',
+    supportPhone: '1-844-854-4825',
+    supportEmail: 'hhs@nd.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm CT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://www.hhs.nd.gov/economic-assistance/snap',
+    regulationsUrl: 'https://www.legis.nd.gov/information/acdata/html/75.html',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'NH',
+    jurisdictionName: 'New Hampshire',
+    abbreviation: 'NH',
+    timezone: 'America/New_York',
+    region: 'Northeast',
+    agencyName: 'New Hampshire Department of Health and Human Services',
+    agencyAcronym: 'DHHS',
+    agencyWebsite: 'https://www.dhhs.nh.gov',
+    agencyPhone: '1-800-852-3345',
+    supportPhone: '1-800-852-3345',
+    supportEmail: 'DHHS-DCBCS@dhhs.nh.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20134pm ET',
+    supportLanguages: ['en', 'es', 'fr'],
+    policyManualUrl:
+      'https://www.dhhs.nh.gov/programs-services/food-nutrition/food-stamp-snap-program',
+    regulationsUrl:
+      'https://www.gencourt.state.nh.us/rules/state_agencies/he-w.html',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 185,
+    },
+  },
+  {
+    jurisdictionCode: 'OR',
+    jurisdictionName: 'Oregon',
+    abbreviation: 'OR',
+    timezone: 'America/Los_Angeles',
+    region: 'West',
+    agencyName: 'Oregon Department of Human Services',
+    agencyAcronym: 'DHS',
+    agencyWebsite: 'https://www.oregon.gov/dhs',
+    agencyPhone: '1-800-699-9075',
+    supportPhone: '1-800-699-9075',
+    supportEmail: 'DHSOregon@dhsoha.state.or.us',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm PT',
+    supportLanguages: ['en', 'es', 'ru', 'vi', 'zh', 'so'],
+    policyManualUrl:
+      'https://www.oregon.gov/dhs/ASSISTANCE/FOODBENEFITS/Pages/index.aspx',
+    regulationsUrl:
+      'https://secure.sos.state.or.us/oard/displayChapterRules.action?selectedChapter=107',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 185,
+    },
+  },
+  {
+    jurisdictionCode: 'RI',
+    jurisdictionName: 'Rhode Island',
+    abbreviation: 'RI',
+    timezone: 'America/New_York',
+    region: 'Northeast',
+    agencyName: 'Rhode Island Department of Human Services',
+    agencyAcronym: 'DHS',
+    agencyWebsite: 'https://dhs.ri.gov',
+    agencyPhone: '1-855-697-4347',
+    supportPhone: '1-855-697-4347',
+    supportEmail: 'dhs@dhs.ri.gov',
+    supportHours: 'Monday\u2013Friday, 8:30am\u20134pm ET',
+    supportLanguages: ['en', 'es', 'pt', 'ht'],
+    policyManualUrl:
+      'https://dhs.ri.gov/programs-services/food-resources/supplemental-nutrition-assistance-program-snap',
+    regulationsUrl: 'https://rules.sos.ri.gov/organizations/216',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 185,
+    },
+  },
+  {
+    jurisdictionCode: 'SC',
+    jurisdictionName: 'South Carolina',
+    abbreviation: 'SC',
+    timezone: 'America/New_York',
+    region: 'South',
+    agencyName: 'South Carolina Department of Social Services',
+    agencyAcronym: 'DSS',
+    agencyWebsite: 'https://www.scdhhs.gov',
+    agencyPhone: '1-800-616-1309',
+    supportPhone: '1-800-616-1309',
+    supportEmail: 'scdhhs@scdhhs.gov',
+    supportHours: 'Monday\u2013Friday, 8:30am\u20135pm ET',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://www.scdhhs.gov/snap',
+    regulationsUrl:
+      'https://www.scstatehouse.gov/coderegs/statmast.php?scope=114',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'SD',
+    jurisdictionName: 'South Dakota',
+    abbreviation: 'SD',
+    timezone: 'America/Chicago',
+    region: 'Midwest',
+    agencyName: 'South Dakota Department of Social Services',
+    agencyAcronym: 'DSS',
+    agencyWebsite: 'https://dss.sd.gov',
+    agencyPhone: '1-877-999-5612',
+    supportPhone: '1-877-999-5612',
+    supportEmail: 'dss.info@state.sd.us',
+    supportHours: 'Monday\u2013Friday, 7:30am\u20135pm CT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://dss.sd.gov/economicassistance/snap.aspx',
+    regulationsUrl: 'https://sdlegislature.gov/Rules/Rules/67',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'TN',
+    jurisdictionName: 'Tennessee',
+    abbreviation: 'TN',
+    timezone: 'America/Chicago',
+    region: 'South',
+    agencyName: 'Tennessee Department of Human Services',
+    agencyAcronym: 'DHS',
+    agencyWebsite: 'https://www.tn.gov/humanservices',
+    agencyPhone: '1-866-311-4287',
+    supportPhone: '1-866-311-4287',
+    supportEmail: 'dhs.communications@tn.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm CT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl:
+      'https://www.tn.gov/humanservices/for-families/supplemental-nutrition-assistance-program-snap.html',
+    regulationsUrl: 'https://publications.tnsosfiles.com/rules/1240/1240.htm',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'VT',
+    jurisdictionName: 'Vermont',
+    abbreviation: 'VT',
+    timezone: 'America/New_York',
+    region: 'Northeast',
+    agencyName: 'Vermont Department for Children and Families',
+    agencyAcronym: 'DCF',
+    agencyWebsite: 'https://dcf.vermont.gov',
+    agencyPhone: '1-800-479-6151',
+    supportPhone: '1-800-479-6151',
+    supportEmail: 'dcf.esd@vermont.gov',
+    supportHours: 'Monday\u2013Friday, 7:45am\u20134:30pm ET',
+    supportLanguages: ['en', 'es', 'fr', 'ht', 'am', 'ne', 'so'],
+    policyManualUrl: 'https://dcf.vermont.gov/esd/3SquaresVT',
+    regulationsUrl: 'https://www.lexisnexis.com/hottopics/vtrules/',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 185,
+    },
+  },
+  {
+    jurisdictionCode: 'WI',
+    jurisdictionName: 'Wisconsin',
+    abbreviation: 'WI',
+    timezone: 'America/Chicago',
+    region: 'Midwest',
+    agencyName: 'Wisconsin Department of Health Services',
+    agencyAcronym: 'DHS',
+    agencyWebsite: 'https://www.dhs.wisconsin.gov',
+    agencyPhone: '1-800-362-3002',
+    supportPhone: '1-800-362-3002',
+    supportEmail: 'dhsweb@dhs.wisconsin.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20134:30pm CT',
+    supportLanguages: ['en', 'es', 'hmn', 'ru', 'so'],
+    policyManualUrl: 'https://www.dhs.wisconsin.gov/foodshare/apply.htm',
+    regulationsUrl: 'https://docs.legis.wisconsin.gov/code/admin_code/dhs',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 200,
+    },
+  },
+  {
+    jurisdictionCode: 'WV',
+    jurisdictionName: 'West Virginia',
+    abbreviation: 'WV',
+    timezone: 'America/New_York',
+    region: 'South',
+    agencyName: 'West Virginia Department of Human Services',
+    agencyAcronym: 'DHS',
+    agencyWebsite: 'https://dhhr.wv.gov',
+    agencyPhone: '1-800-642-8589',
+    supportPhone: '1-800-642-8589',
+    supportEmail: 'wvdhhr@wv.gov',
+    supportHours: 'Monday\u2013Friday, 8:30am\u20135pm ET',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl:
+      'https://dhhr.wv.gov/bcf/Services/snaptanf/Pages/default.aspx',
+    regulationsUrl:
+      'https://apps.sos.wv.gov/adlaw/csr/readfile.aspx?DocId=50&Format=PDF',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'WY',
+    jurisdictionName: 'Wyoming',
+    abbreviation: 'WY',
+    timezone: 'America/Denver',
+    region: 'West',
+    agencyName: 'Wyoming Department of Family Services',
+    agencyAcronym: 'DFS',
+    agencyWebsite: 'https://dfs.wyo.gov',
+    agencyPhone: '1-855-264-3649',
+    supportPhone: '1-855-264-3649',
+    supportEmail: 'wdfs@wyo.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm MT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://dfs.wyo.gov/food-nutrition-assistance/',
+    regulationsUrl: 'https://rules.wyo.gov/Search.aspx?mode=0&agency=049',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: false,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+];
+
+export async function seedMissingJurisdictionProfiles(): Promise<void> {
+  logger.info(
+    '[seedMissingJurisdictionProfiles] Seeding jurisdiction_profiles for 22 missing states ' +
+      '(AK, AL, AR, HI, ID, KY, LA, ME, MN, MO, MT, ND, NH, OR, RI, SC, SD, TN, VT, WI, WV, WY)...',
+  );
+
+  for (const row of MISSING_JURISDICTION_PROFILES) {
+    // PostgreSQL cannot cast a JS array bound as a `record` param to text[].
+    // Format as a pg array literal string (e.g. "{en,es,tl}") and pass as text.
+    const langLiteral = `{${row.supportLanguages.join(',')}}`;
+
+    await db.execute(sql`
+      INSERT INTO jurisdiction_profiles (
+        jurisdiction_code,
+        tenant_id,
+        jurisdiction_name,
+        abbreviation,
+        timezone,
+        region,
+        agency_name,
+        agency_acronym,
+        agency_website,
+        agency_phone,
+        support_phone,
+        support_email,
+        support_hours,
+        support_languages,
+        policy_manual_url,
+        regulations_url,
+        has_local_income_tax,
+        features,
+        is_active,
+        jurisdiction_id,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        ${row.jurisdictionCode},
+        ${row.jurisdictionCode},
+        ${row.jurisdictionName},
+        ${row.abbreviation},
+        ${row.timezone},
+        ${row.region},
+        ${row.agencyName},
+        ${row.agencyAcronym},
+        ${row.agencyWebsite},
+        ${row.agencyPhone},
+        ${row.supportPhone},
+        ${row.supportEmail},
+        ${row.supportHours},
+        ${langLiteral}::text[],
+        ${row.policyManualUrl},
+        ${row.regulationsUrl},
+        ${row.hasLocalIncomeTax},
+        ${JSON.stringify({ ...row.features, ...JURISDICTION_CITATIONS[row.jurisdictionCode] })}::jsonb,
+        true,
+        ${row.jurisdictionCode.toLowerCase()},
+        NOW(),
+        NOW()
+      )
+      ON CONFLICT (jurisdiction_code) DO UPDATE SET
+    tenant_id = EXCLUDED.tenant_id,
+    jurisdiction_name = EXCLUDED.jurisdiction_name,
+    abbreviation = EXCLUDED.abbreviation,
+    timezone = EXCLUDED.timezone,
+    region = EXCLUDED.region,
+    agency_name = EXCLUDED.agency_name,
+    agency_acronym = EXCLUDED.agency_acronym,
+    agency_website = EXCLUDED.agency_website,
+    agency_phone = EXCLUDED.agency_phone,
+    support_phone = EXCLUDED.support_phone,
+    support_email = EXCLUDED.support_email,
+    support_hours = EXCLUDED.support_hours,
+    support_languages = EXCLUDED.support_languages,
+    policy_manual_url = EXCLUDED.policy_manual_url,
+    regulations_url = EXCLUDED.regulations_url,
+    has_local_income_tax = EXCLUDED.has_local_income_tax,
+    features = EXCLUDED.features,
+    is_active = EXCLUDED.is_active,
+    jurisdiction_id = EXCLUDED.jurisdiction_id,
+    created_at = EXCLUDED.created_at,
+    updated_at = EXCLUDED.updated_at
+    `);
+    logger.info(
+      `[seedMissingJurisdictionProfiles] Inserted jurisdiction_profiles for ${row.jurisdictionCode} (skipped if row already existed)`,
+    );
+  }
+
+  logger.info(
+    `[seedMissingJurisdictionProfiles] Done — ${MISSING_JURISDICTION_PROFILES.length} jurisdiction_profiles rows upserted.`,
+  );
+
+  // Seed coverage assertion: at least 47 active rows must exist after seeding.
+  // SUPPORTED_JURISDICTION_CODES has 47 entries (US + 46 state/city/territory codes).
+  // If this fails, a jurisdiction was accidentally deactivated or never seeded.
+  const countResult = await db.execute(sql`
+    SELECT COUNT(*)::integer AS active_count
+    FROM jurisdiction_profiles
+    WHERE is_active = true
+  `);
+  const rows =
+    (countResult as { rows?: unknown[] }).rows ??
+    (Array.isArray(countResult) ? (countResult as unknown[]) : []);
+  const activeCount =
+    (rows[0] as { active_count: number } | undefined)?.active_count ?? 0;
+
+  if (activeCount < 65) {
+    throw new Error(
+      `[seedMissingJurisdictionProfiles] COVERAGE ASSERTION FAILED: ` +
+        `jurisdiction_profiles has only ${activeCount} active rows; expected ≥ 65. ` +
+        `Baseline before grandfathered seed: 48 rows. ` +
+        `17 additional codes should be seeded by seedGrandfatheredJurisdictionProfiles. ` +
+        `One or more jurisdictions may be missing or deactivated. ` +
+        `Run: SELECT jurisdiction_code, is_active FROM jurisdiction_profiles ORDER BY jurisdiction_code;`,
+    );
+  }
+
+  logger.info(
+    `[seedMissingJurisdictionProfiles] Coverage assertion PASSED: ${activeCount} active jurisdiction_profiles rows (≥ 65 required).`,
+  );
+}

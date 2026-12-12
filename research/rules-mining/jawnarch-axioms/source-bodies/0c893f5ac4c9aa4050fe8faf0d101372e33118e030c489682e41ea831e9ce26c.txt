@@ -1,0 +1,1335 @@
+/**
+ * Admin Notice Templates Routes
+ *
+ * Endpoints for the Notice Builder admin page — create, list, edit sections,
+ * publish, preview as PDF, and version-history for notice templates stored in
+ * work_notice_templates / work_notice_template_sections /
+ * work_notice_template_versions.
+ *
+ * Role gate (three-tier scope, enforced server-side on every endpoint):
+ *   platform_admin     — all templates across all tenants, can create in any tenant
+ *   jurisdiction_admin — templates for their tenant only (all programs)
+ *   program_admin      — templates for their tenant AND only their allowed programs
+ *                        (noticeType prefix match against req.organizationContext.allowedPrograms)
+ *
+ * Section soft-delete:
+ *   Sections removed in the drag-and-drop editor have deleted_at set rather than
+ *   being hard-deleted. The notice-generation pipeline always filters deleted_at IS NULL,
+ *   so already-sent notices (which capture template content at generation time) are
+ *   not affected. The partial unique index (template_id, section_key) WHERE deleted_at IS NULL
+ *   permits re-adding a section_key after soft-deletion.
+ *
+ * PDF preview:
+ *   GET /notice-templates/:id/preview renders a draft-watermarked PDF letter
+ *   using the template's current sections without persisting anything or
+ *   requiring a real case/household record. pdf-lib is used directly (the same
+ *   library used by the production noticeGeneration.service.ts pipeline) so the
+ *   visual output matches the actual notice layout.
+ *
+ * Version history:
+ *   Every PUT /sections call snapshots the current sections into
+ *   work_notice_template_versions before replacing them. Admins can list
+ *   versions (GET /:id/versions) and restore a prior version
+ *   (POST /:id/versions/:versionId/restore). Restore first snapshots the
+ *   current state (so the restore itself is reversible), then soft-deletes
+ *   all live sections and re-inserts the snapshot rows.
+ */
+
+import { Router, Request, Response } from 'express';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { z } from 'zod';
+import { db } from '../db';
+import {
+  eq,
+  and,
+  asc,
+  or,
+  like,
+  isNull,
+  inArray,
+  desc,
+  sql,
+} from 'drizzle-orm';
+import {
+  workNoticeTemplates,
+  workNoticeTemplateSections,
+  workNoticeTemplateVersions,
+} from '../../cases/determinations/schema/eligibility.schema';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+import type { SQL } from 'drizzle-orm';
+import { explicitTenantScopeId } from '../middleware/explicitTenantScope';
+
+const log = createLogger('adminNoticeTemplates');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('program_admin'));
+router.use((req: Request, res: Response, next: () => void) => {
+  if (!explicitTenantScopeId(req.user?.tenantId)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Tenant context is required for notice-template operations',
+      code: 'TENANT_SCOPE_REQUIRED',
+    });
+  }
+  next();
+});
+
+router.use((req: Request, res: Response, next: () => void) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      try {
+        auditLogService
+          .log({
+            action: 'NOTICE_TEMPLATE_MUTATION',
+            resource: 'notice_template',
+            resourceId: String(
+              (req.params as Record<string, string>)['id'] ?? req.path,
+            ),
+            userId: (req as Request & { user?: { id?: string } }).user?.id,
+            details: { method: req.method, path: req.path },
+          })
+          .catch((err) => {
+            log.warn('[adminNoticeTemplates] operation failed', {
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+      } catch {
+        log.error('[adminNoticeTemplates] Audit log failed (non-blocking)');
+      }
+    });
+  }
+  next();
+});
+
+// ─── Zod schemas ─────────────────────────────────────────────────────────────
+
+const createTemplateSchema = z.object({
+  noticeType: z.string().min(1).max(50),
+  languageCode: z.string().min(2).max(10).default('en'),
+  title: z.string().min(1).max(500),
+  jurisdiction: z.string().max(10).optional(),
+  formNumber: z.string().max(50).optional().nullable(),
+  cfrCitation: z.string().max(500).optional().nullable(),
+  appealRights: z.boolean().optional(),
+  timelyFilingDays: z.number().int().min(0).max(9999).optional(),
+});
+
+const sectionItemSchema = z.object({
+  id: z.string().optional(),
+  sectionKey: z.string().min(1).max(50),
+  sectionTitle: z.string().max(500).optional().nullable(),
+  sectionContent: z.string().min(0),
+  isRequired: z.boolean().default(true),
+});
+
+const replaceSectionsSchema = z.object({
+  sections: z.array(sectionItemSchema),
+});
+
+// ─── Scope helpers ───────────────────────────────────────────────────────────
+
+/**
+ * Build Drizzle WHERE conditions for three-tier role scoping on workNoticeTemplates.
+ *
+ *  platform_admin     — no conditions (sees all tenants, all programs)
+ *  jurisdiction_admin — tenantId = user.tenantId  (all programs in tenant)
+ *  program_admin      — tenantId = user.tenantId  AND
+ *                       noticeType LIKE '<program>%' for each allowedProgram
+ *
+ * Returns undefined when the caller has no restricting scope (platform_admin).
+ */
+function buildTemplateWhereConditions(req: Request): SQL | undefined {
+  const user = req.user as { role?: string; tenantId?: string } | undefined;
+  if (!user?.role || user.role === 'platform_admin') return undefined;
+
+  const tenantId = explicitTenantScopeId(user.tenantId) ?? '';
+  const tenantCondition = eq(workNoticeTemplates.tenantId, tenantId);
+
+  if (user.role === 'program_admin') {
+    const allowedPrograms: string[] =
+      req.organizationContext?.allowedPrograms ?? [];
+    if (allowedPrograms.length > 0) {
+      const programCondition = or(
+        ...allowedPrograms.map((p) =>
+          like(workNoticeTemplates.noticeType, `${p}%`),
+        ),
+      );
+      return programCondition
+        ? and(tenantCondition, programCondition)
+        : tenantCondition;
+    }
+  }
+
+  return tenantCondition;
+}
+
+/**
+ * Derive the tenantId to use when CREATING a new template.
+ *
+ *  platform_admin     — use the tenant explicitly assigned to the authenticated
+ *                       product principal; a jurisdiction code is never a tenant ID.
+ *  jurisdiction_admin — own tenantId (submitted jurisdiction is informational only).
+ *  program_admin      — own tenantId.
+ */
+function deriveCreateTenantId(
+  req: Request,
+  _submittedJurisdiction?: string,
+): string {
+  const user = req.user as { role?: string; tenantId?: string } | undefined;
+  return explicitTenantScopeId(user?.tenantId) ?? '';
+}
+
+/**
+ * Verify the caller is authorized to access the given template.
+ * For program_admin, also checks that the template's noticeType is within
+ * the caller's allowed programs.
+ * Returns true if access is permitted.
+ */
+function isAuthorizedForTemplate(
+  req: Request,
+  template: { tenantId: string | null; noticeType: string },
+): boolean {
+  const user = req.user as { role?: string; tenantId?: string } | undefined;
+  if (!user?.role || user.role === 'platform_admin') return true;
+
+  const callerTenantId = explicitTenantScopeId(user.tenantId);
+  if (!callerTenantId) return false;
+  if (template.tenantId !== callerTenantId) return false;
+
+  if (user.role === 'program_admin') {
+    const allowedPrograms: string[] =
+      req.organizationContext?.allowedPrograms ?? [];
+    if (allowedPrograms.length > 0) {
+      const typeLC = template.noticeType.toLowerCase();
+      const matches = allowedPrograms.some((p) =>
+        typeLC.startsWith(p.toLowerCase()),
+      );
+      if (!matches) return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Snapshot the current live sections of a template into work_notice_template_versions.
+ * Returns the inserted version row's id, or null if no sections exist (nothing to snapshot).
+ */
+async function snapshotSections(
+  templateId: string,
+  actorId: string | undefined,
+  actorRole: string | undefined,
+): Promise<string | null> {
+  const liveSections = await db
+    .select()
+    .from(workNoticeTemplateSections)
+    .where(
+      and(
+        eq(workNoticeTemplateSections.templateId, templateId),
+        isNull(workNoticeTemplateSections.deletedAt),
+      ),
+    )
+    .orderBy(asc(workNoticeTemplateSections.sectionOrder));
+
+  if (liveSections.length === 0) return null;
+
+  // Compute next version_index for this template
+  const countResult = await db
+    .select({ cnt: sql<number>`COUNT(*)::int` })
+    .from(workNoticeTemplateVersions)
+    .where(eq(workNoticeTemplateVersions.templateId, templateId));
+  const nextIndex = (countResult[0]?.cnt ?? 0) + 1;
+
+  const [inserted] = await db
+    .insert(workNoticeTemplateVersions)
+    .values({
+      templateId,
+      sectionsSnapshot: liveSections satisfies object[],
+      versionIndex: nextIndex,
+      createdById: actorId ?? null,
+      createdByRole: actorRole ?? null,
+    })
+    .returning({ id: workNoticeTemplateVersions.id });
+
+  return inserted?.id ?? null;
+}
+
+// ─── Routes ──────────────────────────────────────────────────────────────────
+
+const NOTICE_TEMPLATE_VERSION_LIMIT_DEFAULT = 50;
+
+/**
+ * Resolve the current NOTICE_TEMPLATE_VERSION_LIMIT setting.
+ *
+ * Resolution order: DB admin_config_settings row → NOTICE_TEMPLATE_VERSION_LIMIT env var → 50.
+ * Errors are swallowed so a DB hiccup never breaks the template list.
+ */
+async function resolveVersionLimit(): Promise<number> {
+  try {
+    const rows = await db.execute<{ setting_value: unknown }>(sql`
+      SELECT setting_value
+      FROM admin_config_settings
+      WHERE category = 'notice_templates'
+        AND setting_key = 'NOTICE_TEMPLATE_VERSION_LIMIT'
+        AND tenant_id IS NULL
+        AND is_active = true
+      LIMIT 1
+    `);
+    const raw = rows.rows?.[0]?.setting_value;
+    if (raw !== undefined && raw !== null) {
+      const n = typeof raw === 'number' ? raw : Number(raw);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+  } catch {
+    // fall through to env / default
+  }
+  const envVal = process.env['NOTICE_TEMPLATE_VERSION_LIMIT'];
+  if (envVal !== undefined) {
+    const n = Number(envVal);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return NOTICE_TEMPLATE_VERSION_LIMIT_DEFAULT;
+}
+
+/**
+ * GET /api/admin/notice-templates
+ *
+ * List all notice templates for the current tenant/program scope.
+ * Each row includes a `versionCount` field reflecting how many version
+ * snapshots are stored for that template (used by the Notice Builder UI
+ * to show cleanup-status alongside the version history button).
+ *
+ * The response also includes `meta.versionLimit` — the resolved
+ * NOTICE_TEMPLATE_VERSION_LIMIT ops-setting — so the UI can compute
+ * cap-proximity badges without a separate platform_admin-gated request.
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"List Notice Templates","auth":"role:program_admin","description":"Returns work_notice_templates scoped by role. platform_admin sees all; jurisdiction_admin sees own tenant; program_admin sees own tenant filtered to their allowedPrograms noticeType prefix. Each row includes versionCount (total snapshots in work_notice_template_versions for that template). Response meta.versionLimit is the resolved NOTICE_TEMPLATE_VERSION_LIMIT ops-setting (DB → env → default 50)."} */
+router.get(
+  '/notice-templates',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    try {
+      const whereCondition = buildTemplateWhereConditions(req);
+
+      const [rows, versionLimit] = await Promise.all([
+        whereCondition
+          ? db
+              .select()
+              .from(workNoticeTemplates)
+              .where(whereCondition)
+              .orderBy(
+                asc(workNoticeTemplates.noticeType),
+                asc(workNoticeTemplates.languageCode),
+              )
+          : db
+              .select()
+              .from(workNoticeTemplates)
+              .orderBy(
+                asc(workNoticeTemplates.noticeType),
+                asc(workNoticeTemplates.languageCode),
+              ),
+        resolveVersionLimit(),
+      ]);
+
+      // Fetch per-template version counts in a single grouped query so the
+      // Notice Builder list can show how many snapshots each template holds.
+      const versionCountMap: Record<string, number> = {};
+      if (rows.length > 0) {
+        const templateIds = rows.map((r) => r.id);
+        const counts = await db
+          .select({
+            templateId: workNoticeTemplateVersions.templateId,
+            cnt: sql<number>`COUNT(*)::int`,
+          })
+          .from(workNoticeTemplateVersions)
+          .where(inArray(workNoticeTemplateVersions.templateId, templateIds))
+          .groupBy(workNoticeTemplateVersions.templateId);
+        for (const c of counts) {
+          if (c.templateId) versionCountMap[c.templateId] = c.cnt;
+        }
+      }
+
+      const data = rows.map((r) => ({
+        ...r,
+        versionCount: versionCountMap[r.id] ?? 0,
+      }));
+
+      res.json({ success: true, data, meta: { versionLimit } });
+    } catch (err) {
+      log.error('[adminNoticeTemplates] list error', {
+        error: safeError(err, 'list error'),
+      });
+      res.status(500).json({ error: 'Failed to list notice templates' });
+    }
+  }),
+);
+
+/**
+ * POST /api/admin/notice-templates
+ *
+ * Create a new draft notice template.
+ * New templates are created inactive (draft — isActive = false).
+ *
+ * platform_admin: tenantId is derived from the submitted `jurisdiction` field.
+ * jurisdiction_admin / program_admin: tenantId is always the caller's own tenantId.
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"Create Notice Template","auth":"role:program_admin","description":"Creates a new draft work_notice_template. platform_admin may submit `jurisdiction` to create in any tenant; other roles are scoped to their own tenant. Body: { noticeType, title, languageCode?, jurisdiction?, formNumber?, cfrCitation?, appealRights?, timelyFilingDays? }."} */
+router.post(
+  '/notice-templates',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = createTemplateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid request body',
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    // Enforce program scope on create for program_admin:
+    // the requested noticeType must prefix-match one of their allowedPrograms.
+    const user = req.user as { role?: string; tenantId?: string } | undefined;
+    if (user?.role === 'program_admin') {
+      const allowedPrograms: string[] =
+        req.organizationContext?.allowedPrograms ?? [];
+      if (allowedPrograms.length > 0) {
+        const typeLC = parsed.data.noticeType.toLowerCase();
+        const permitted = allowedPrograms.some((p) =>
+          typeLC.startsWith(p.toLowerCase()),
+        );
+        if (!permitted) {
+          res.status(403).json({
+            error: `Forbidden: noticeType '${parsed.data.noticeType}' is not within your assigned programs (${allowedPrograms.join(', ')})`,
+          });
+          return;
+        }
+      }
+    }
+
+    const tenantId = deriveCreateTenantId(req, parsed.data.jurisdiction);
+
+    try {
+      const [created] = await db
+        .insert(workNoticeTemplates)
+        .values({
+          tenantId,
+          noticeType: parsed.data.noticeType,
+          languageCode: parsed.data.languageCode,
+          title: parsed.data.title,
+          formNumber: parsed.data.formNumber ?? null,
+          cfrCitation: parsed.data.cfrCitation ?? null,
+          appealRights: parsed.data.appealRights ?? false,
+          timelyFilingDays: parsed.data.timelyFilingDays ?? 90,
+          isActive: false,
+        })
+        .returning();
+
+      log.info('[adminNoticeTemplates] template created', {
+        id: created?.id,
+        noticeType: parsed.data.noticeType,
+        tenantId,
+      });
+
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      log.error('[adminNoticeTemplates] create error', {
+        error: safeError(err, 'create error'),
+      });
+      res.status(500).json({ error: 'Failed to create notice template' });
+    }
+  }),
+);
+
+/**
+ * GET /api/admin/notice-templates/:id/sections
+ *
+ * Load active (non-soft-deleted) sections for a template, ordered by sectionOrder.
+ * 403 if the caller is not authorized for the template's tenant/program scope.
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"Get Template Sections","auth":"role:program_admin","description":"Returns active (deleted_at IS NULL) work_notice_template_sections for the given template id, ordered by sectionOrder ascending. 403 if caller's role/tenant/program does not match template."} */
+router.get(
+  '/notice-templates/:id/sections',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = req.params.id as string;
+
+    try {
+      const template = await db
+        .select()
+        .from(workNoticeTemplates)
+        .where(eq(workNoticeTemplates.id, id))
+        .limit(1);
+
+      if (!template.length) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+
+      if (!isAuthorizedForTemplate(req, template[0])) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      const sections = await db
+        .select()
+        .from(workNoticeTemplateSections)
+        .where(
+          and(
+            eq(workNoticeTemplateSections.templateId, id),
+            isNull(workNoticeTemplateSections.deletedAt),
+          ),
+        )
+        .orderBy(asc(workNoticeTemplateSections.sectionOrder));
+
+      res.json({ success: true, data: sections });
+    } catch (err) {
+      log.error('[adminNoticeTemplates] sections get error', {
+        id,
+        error: safeError(err, 'sections get error'),
+      });
+      res.status(500).json({ error: 'Failed to load sections' });
+    }
+  }),
+);
+
+/**
+ * PUT /api/admin/notice-templates/:id/sections
+ *
+ * Full logical replacement of a template's sections.
+ *
+ * Soft-delete semantics:
+ *   - Existing sections whose `id` does NOT appear in the payload have
+ *     deleted_at stamped (not hard-deleted), preserving auditability and
+ *     avoiding breaking any snapshot reference in already-sent notices.
+ *   - Sections in the payload with a matching `id` are updated in-place.
+ *   - Sections in the payload with no `id` are inserted as new rows.
+ *   - Re-inserting a previously soft-deleted section_key is permitted because
+ *     the unique index is a partial index (WHERE deleted_at IS NULL).
+ *
+ * Version snapshot:
+ *   Before performing any writes the current live sections are captured into
+ *   work_notice_template_versions so the admin can audit or restore the prior
+ *   state. The snapshot is inserted in the same DB call sequence (no
+ *   distributed transaction needed — worst case is an extra orphan version row
+ *   if the subsequent section writes fail, which is safe to ignore).
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"Replace Template Sections","auth":"role:program_admin","description":"Snapshots current sections into work_notice_template_versions, then logically replaces all active sections using soft-delete semantics. Body: { sections: [{ id?, sectionKey, sectionTitle?, sectionContent, isRequired? }] }. Sections omitted from payload are soft-deleted (deleted_at stamped)."} */
+router.put(
+  '/notice-templates/:id/sections',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = req.params.id as string;
+    const parsed = replaceSectionsSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid request body',
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    try {
+      const template = await db
+        .select()
+        .from(workNoticeTemplates)
+        .where(eq(workNoticeTemplates.id, id))
+        .limit(1);
+
+      if (!template.length) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+
+      if (!isAuthorizedForTemplate(req, template[0])) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      const { sections } = parsed.data;
+
+      // ── Snapshot current state before any writes ───────────────────────────
+      const actorUser = req.user as { id?: string; role?: string } | undefined;
+      await snapshotSections(id, actorUser?.id, actorUser?.role);
+
+      // Fetch current active sections from DB (their IDs are the authoritative set)
+      const existingSections = await db
+        .select({ id: workNoticeTemplateSections.id })
+        .from(workNoticeTemplateSections)
+        .where(
+          and(
+            eq(workNoticeTemplateSections.templateId, id),
+            isNull(workNoticeTemplateSections.deletedAt),
+          ),
+        );
+
+      // DB-resident IDs — the source of truth for update vs. insert decisions.
+      // Frontend may send local temp IDs (e.g. "local_1234_abc") for newly added
+      // sections that do not yet exist in the DB; those must be treated as inserts.
+      const existingDbIds = new Set(existingSections.map((s) => s.id));
+
+      // keptIds: subset of submitted IDs that match actual DB rows.
+      // Only these protect existing rows from soft-deletion.
+      const keptIds = new Set(
+        sections
+          .map((s) => s.id)
+          .filter((sid): sid is string => !!sid && existingDbIds.has(sid)),
+      );
+
+      // Soft-delete DB rows not referenced in the payload
+      const toSoftDelete = existingSections
+        .map((s) => s.id)
+        .filter((sid) => !keptIds.has(sid));
+
+      if (toSoftDelete.length > 0) {
+        await db
+          .update(workNoticeTemplateSections)
+          .set({ deletedAt: new Date(), updatedAt: new Date() })
+          .where(inArray(workNoticeTemplateSections.id, toSoftDelete));
+      }
+
+      // Upsert sections in payload order
+      for (const [idx, s] of sections.entries()) {
+        if (s.id && existingDbIds.has(s.id)) {
+          // Update an existing DB row
+          await db
+            .update(workNoticeTemplateSections)
+            .set({
+              sectionTitle: s.sectionTitle ?? null,
+              sectionContent: s.sectionContent,
+              sectionOrder: idx,
+              isRequired: s.isRequired,
+              updatedAt: new Date(),
+            })
+            .where(eq(workNoticeTemplateSections.id, s.id));
+        } else {
+          // Insert a new row — covers both "no id" and local temp IDs ("local_…")
+          await db.insert(workNoticeTemplateSections).values({
+            templateId: id,
+            sectionKey: s.sectionKey,
+            sectionTitle: s.sectionTitle ?? null,
+            sectionContent: s.sectionContent,
+            sectionOrder: idx,
+            isRequired: s.isRequired,
+          });
+        }
+      }
+
+      await db
+        .update(workNoticeTemplates)
+        .set({ updatedAt: new Date() })
+        .where(eq(workNoticeTemplates.id, id));
+
+      const saved = await db
+        .select()
+        .from(workNoticeTemplateSections)
+        .where(
+          and(
+            eq(workNoticeTemplateSections.templateId, id),
+            isNull(workNoticeTemplateSections.deletedAt),
+          ),
+        )
+        .orderBy(asc(workNoticeTemplateSections.sectionOrder));
+
+      log.info('[adminNoticeTemplates] sections updated', {
+        id,
+        count: saved.length,
+      });
+
+      res.json({ success: true, data: saved });
+    } catch (err) {
+      log.error('[adminNoticeTemplates] sections put error', {
+        id,
+        error: safeError(err, 'sections put error'),
+      });
+      res.status(500).json({ error: 'Failed to save sections' });
+    }
+  }),
+);
+
+/**
+ * GET /api/admin/notice-templates/:id/versions
+ *
+ * List the last 20 version snapshots for a template, newest first.
+ * Each row includes id, versionIndex, createdById, createdByRole, createdAt.
+ * The sectionsSnapshot is NOT included in the list (only in the detail view
+ * via the restore route to keep the list payload small).
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"List Template Version History","auth":"role:program_admin","description":"Returns the last 20 work_notice_template_versions for the given template, ordered newest-first. Excludes sectionsSnapshot from the list payload for efficiency — use the restore endpoint to inspect a specific version's content."} */
+router.get(
+  '/notice-templates/:id/versions',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = req.params.id as string;
+
+    try {
+      const template = await db
+        .select()
+        .from(workNoticeTemplates)
+        .where(eq(workNoticeTemplates.id, id))
+        .limit(1);
+
+      if (!template.length) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+
+      if (!isAuthorizedForTemplate(req, template[0])) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      const versions = await db
+        .select({
+          id: workNoticeTemplateVersions.id,
+          templateId: workNoticeTemplateVersions.templateId,
+          versionIndex: workNoticeTemplateVersions.versionIndex,
+          sectionsSnapshot: workNoticeTemplateVersions.sectionsSnapshot,
+          createdById: workNoticeTemplateVersions.createdById,
+          createdByRole: workNoticeTemplateVersions.createdByRole,
+          createdAt: workNoticeTemplateVersions.createdAt,
+        })
+        .from(workNoticeTemplateVersions)
+        .where(eq(workNoticeTemplateVersions.templateId, id))
+        .orderBy(desc(workNoticeTemplateVersions.createdAt))
+        .limit(20);
+
+      res.json({ success: true, data: versions });
+    } catch (err) {
+      log.error('[adminNoticeTemplates] versions list error', {
+        id,
+        error: safeError(err, 'versions list error'),
+      });
+      res.status(500).json({ error: 'Failed to list versions' });
+    }
+  }),
+);
+
+/**
+ * POST /api/admin/notice-templates/:id/versions/:versionId/restore
+ *
+ * Restore a prior version snapshot as the current live sections.
+ *
+ * Steps:
+ *   1. Snapshot current live sections into a new version (so the restore is
+ *      itself reversible — admins can undo an accidental restore).
+ *   2. Soft-delete all current live sections.
+ *   3. Re-insert the sections from the snapshot as fresh rows (new IDs, no
+ *      deleted_at, sectionOrder preserved from snapshot).
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"Restore Template Version","auth":"role:program_admin","description":"Restores a prior work_notice_template_versions snapshot as the current live sections. First snapshots the current state (making the restore reversible), then soft-deletes live sections and re-inserts from the snapshot. Returns the new live sections array."} */
+router.post(
+  '/notice-templates/:id/versions/:versionId/restore',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const { id, versionId } = req.params as { id: string; versionId: string };
+
+    try {
+      // ── Auth checks ────────────────────────────────────────────────────────
+      const template = await db
+        .select()
+        .from(workNoticeTemplates)
+        .where(eq(workNoticeTemplates.id, id))
+        .limit(1);
+
+      if (!template.length) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+
+      if (!isAuthorizedForTemplate(req, template[0])) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      // ── Load target version ────────────────────────────────────────────────
+      const versionRows = await db
+        .select()
+        .from(workNoticeTemplateVersions)
+        .where(
+          and(
+            eq(workNoticeTemplateVersions.id, versionId),
+            eq(workNoticeTemplateVersions.templateId, id),
+          ),
+        )
+        .limit(1);
+
+      if (!versionRows.length) {
+        res.status(404).json({ error: 'Version not found' });
+        return;
+      }
+
+      const targetVersion = versionRows[0];
+      const snapshot = targetVersion.sectionsSnapshot as Array<{
+        sectionKey: string;
+        sectionTitle: string | null;
+        sectionContent: string;
+        sectionOrder: number | null;
+        isRequired: boolean | null;
+      }>;
+
+      // ── 1. Snapshot current state before overwriting ───────────────────────
+      const actorUser = req.user as { id?: string; role?: string } | undefined;
+      await snapshotSections(id, actorUser?.id, actorUser?.role);
+
+      // ── 2. Soft-delete all current live sections ───────────────────────────
+      await db
+        .update(workNoticeTemplateSections)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(
+          and(
+            eq(workNoticeTemplateSections.templateId, id),
+            isNull(workNoticeTemplateSections.deletedAt),
+          ),
+        );
+
+      // ── 3. Re-insert from snapshot ─────────────────────────────────────────
+      if (snapshot.length > 0) {
+        await db.insert(workNoticeTemplateSections).values(
+          snapshot.map((s, idx) => ({
+            templateId: id,
+            sectionKey: s.sectionKey,
+            sectionTitle: s.sectionTitle ?? null,
+            sectionContent: s.sectionContent,
+            sectionOrder: s.sectionOrder ?? idx,
+            isRequired: s.isRequired ?? true,
+          })),
+        );
+      }
+
+      await db
+        .update(workNoticeTemplates)
+        .set({ updatedAt: new Date() })
+        .where(eq(workNoticeTemplates.id, id));
+
+      const restored = await db
+        .select()
+        .from(workNoticeTemplateSections)
+        .where(
+          and(
+            eq(workNoticeTemplateSections.templateId, id),
+            isNull(workNoticeTemplateSections.deletedAt),
+          ),
+        )
+        .orderBy(asc(workNoticeTemplateSections.sectionOrder));
+
+      log.info('[adminNoticeTemplates] version restored', {
+        id,
+        versionId,
+        sectionCount: restored.length,
+      });
+
+      res.json({ success: true, data: restored });
+    } catch (err) {
+      log.error('[adminNoticeTemplates] restore error', {
+        id,
+        versionId,
+        error: safeError(err, 'restore error'),
+      });
+      res.status(500).json({ error: 'Failed to restore version' });
+    }
+  }),
+);
+
+/**
+ * POST /api/admin/notice-templates/:id/publish
+ *
+ * Publish a draft template by setting isActive = true.
+ * After publishing, the notice-generation pipeline will pick up the template.
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"Publish Notice Template","auth":"role:program_admin","description":"Sets isActive=true on the given notice template, making it live for notice generation. 403 if caller's role/tenant/program does not match template."} */
+router.post(
+  '/notice-templates/:id/publish',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = req.params.id as string;
+
+    try {
+      const template = await db
+        .select()
+        .from(workNoticeTemplates)
+        .where(eq(workNoticeTemplates.id, id))
+        .limit(1);
+
+      if (!template.length) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+
+      if (!isAuthorizedForTemplate(req, template[0])) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      const [updated] = await db
+        .update(workNoticeTemplates)
+        .set({ isActive: true, updatedAt: new Date() })
+        .where(eq(workNoticeTemplates.id, id))
+        .returning();
+
+      log.info('[adminNoticeTemplates] template published', { id });
+
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      log.error('[adminNoticeTemplates] publish error', {
+        id,
+        error: safeError(err, 'publish error'),
+      });
+      res.status(500).json({ error: 'Failed to publish template' });
+    }
+  }),
+);
+
+// ─── PDF preview helpers ──────────────────────────────────────────────────────
+
+const PAGE_WIDTH = 612;
+const PAGE_HEIGHT = 792;
+const MARGIN = 50;
+const DHS_BLUE = rgb(0.051, 0.31, 0.545);
+const DHS_GOLD = rgb(1.0, 0.722, 0.11);
+
+/**
+ * Wrap `text` into lines that each fit within `maxWidth` at `fontSize`.
+ * Mirrors the private wrapText() helper in NoticeGenerationService so the
+ * preview PDF uses the same layout logic as the live pipeline.
+ */
+function wrapText(
+  text: string,
+  widthOf: (s: string) => number,
+  maxWidth: number,
+): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (widthOf(test) <= maxWidth) {
+      current = test;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+export interface TemplatePreviewInput {
+  title: string;
+  noticeType: string;
+  languageCode: string | null;
+  formNumber: string | null;
+  cfrCitation: string | null;
+  appealRights: boolean | null;
+  timelyFilingDays: number | null;
+  sections: Array<{
+    sectionTitle: string | null;
+    sectionContent: string;
+  }>;
+}
+
+/**
+ * Render a draft-watermarked PDF letter for a notice template using the current
+ * section content.  No case or household data is required — this is a pure
+ * template preview.
+ *
+ * Returns the raw PDF bytes (Uint8Array) ready to stream as application/pdf.
+ */
+export async function renderTemplatePreviewPdf(
+  input: TemplatePreviewInput,
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.create();
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  pdfDoc.setTitle(`${input.title} — DRAFT PREVIEW`);
+  pdfDoc.setCreator('JAWN Notice Builder');
+  pdfDoc.setCreationDate(new Date());
+
+  const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+  let y = PAGE_HEIGHT - 50;
+
+  const contentWidth = PAGE_WIDTH - MARGIN * 2;
+
+  // ── Header band ────────────────────────────────────────────────────────────
+  page.drawRectangle({
+    x: 0,
+    y: PAGE_HEIGHT - 80,
+    width: PAGE_WIDTH,
+    height: 80,
+    color: DHS_BLUE,
+  });
+  page.drawRectangle({
+    x: 0,
+    y: PAGE_HEIGHT - 84,
+    width: PAGE_WIDTH,
+    height: 4,
+    color: DHS_GOLD,
+  });
+
+  page.drawText('DEPARTMENT OF HUMAN SERVICES', {
+    x: MARGIN,
+    y: PAGE_HEIGHT - 32,
+    size: 13,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  });
+  page.drawText('Notice Builder — Draft Preview', {
+    x: MARGIN,
+    y: PAGE_HEIGHT - 50,
+    size: 9,
+    font,
+    color: rgb(0.85, 0.85, 0.85),
+  });
+
+  if (input.formNumber) {
+    page.drawText(`Form: ${input.formNumber}`, {
+      x: PAGE_WIDTH - 130,
+      y: PAGE_HEIGHT - 32,
+      size: 9,
+      font,
+      color: rgb(1, 1, 1),
+    });
+  }
+  page.drawText(`Date: ${new Date().toLocaleDateString()}`, {
+    x: PAGE_WIDTH - 130,
+    y: PAGE_HEIGHT - 48,
+    size: 9,
+    font,
+    color: rgb(1, 1, 1),
+  });
+
+  // ── Draft watermark badge ──────────────────────────────────────────────────
+  y = PAGE_HEIGHT - 100;
+  const badgeLabel = '[ DRAFT — NOT FOR DISTRIBUTION ]';
+  const badgeFontSize = 9;
+  const badgeW = font.widthOfTextAtSize(badgeLabel, badgeFontSize) + 16;
+  page.drawRectangle({
+    x: MARGIN,
+    y: y - 4,
+    width: badgeW,
+    height: 16,
+    color: DHS_GOLD,
+  });
+  page.drawText(badgeLabel, {
+    x: MARGIN + 8,
+    y: y,
+    size: badgeFontSize,
+    font: fontBold,
+    color: DHS_BLUE,
+  });
+  y -= 24;
+
+  // ── Notice title ───────────────────────────────────────────────────────────
+  page.drawText(input.title.toUpperCase(), {
+    x: MARGIN,
+    y,
+    size: 14,
+    font: fontBold,
+    color: DHS_BLUE,
+  });
+  y -= 18;
+
+  page.drawText(
+    `${input.noticeType}  ·  Language: ${(input.languageCode ?? 'en').toUpperCase()}`,
+    {
+      x: MARGIN,
+      y,
+      size: 9,
+      font,
+      color: rgb(0.4, 0.4, 0.4),
+    },
+  );
+  y -= 20;
+
+  // ── Divider ────────────────────────────────────────────────────────────────
+  page.drawLine({
+    start: { x: MARGIN, y },
+    end: { x: PAGE_WIDTH - MARGIN, y },
+    thickness: 0.5,
+    color: rgb(0.7, 0.7, 0.7),
+  });
+  y -= 16;
+
+  // ── Sections ───────────────────────────────────────────────────────────────
+  const BODY_FONT_SIZE = 10;
+  const LINE_HEIGHT = 14;
+  const MIN_Y = 80;
+
+  for (const section of input.sections) {
+    if (y < MIN_Y) break;
+
+    if (section.sectionTitle) {
+      page.drawText(section.sectionTitle, {
+        x: MARGIN,
+        y,
+        size: 11,
+        font: fontBold,
+        color: rgb(0.1, 0.1, 0.1),
+      });
+      y -= LINE_HEIGHT + 2;
+    }
+
+    const body = section.sectionContent.trim();
+    if (body) {
+      const paragraphs = body.split('\n');
+      for (const para of paragraphs) {
+        if (y < MIN_Y) break;
+        const lines = wrapText(
+          para || ' ',
+          (s) => font.widthOfTextAtSize(s, BODY_FONT_SIZE),
+          contentWidth,
+        );
+        for (const line of lines) {
+          if (y < MIN_Y) break;
+          page.drawText(line, {
+            x: MARGIN,
+            y,
+            size: BODY_FONT_SIZE,
+            font,
+            color: rgb(0.15, 0.15, 0.15),
+          });
+          y -= LINE_HEIGHT;
+        }
+        y -= 4;
+      }
+    } else {
+      page.drawText('(no content)', {
+        x: MARGIN,
+        y,
+        size: BODY_FONT_SIZE,
+        font,
+        color: rgb(0.6, 0.6, 0.6),
+      });
+      y -= LINE_HEIGHT;
+    }
+
+    y -= 10;
+  }
+
+  if (input.sections.length === 0) {
+    page.drawText('No sections have been added to this template yet.', {
+      x: MARGIN,
+      y,
+      size: BODY_FONT_SIZE,
+      font,
+      color: rgb(0.5, 0.5, 0.5),
+    });
+    y -= LINE_HEIGHT + 4;
+  }
+
+  // ── Footer — authority + appeal rights ────────────────────────────────────
+  const footerY = 60;
+  page.drawLine({
+    start: { x: MARGIN, y: footerY + 20 },
+    end: { x: PAGE_WIDTH - MARGIN, y: footerY + 20 },
+    thickness: 0.5,
+    color: rgb(0.7, 0.7, 0.7),
+  });
+
+  if (input.cfrCitation) {
+    page.drawText(`Authority: ${input.cfrCitation}`, {
+      x: MARGIN,
+      y: footerY + 8,
+      size: 8,
+      font,
+      color: rgb(0.4, 0.4, 0.4),
+    });
+  }
+
+  if (input.appealRights) {
+    const days = input.timelyFilingDays ?? 90;
+    page.drawText(
+      `You have the right to appeal. You must request a fair hearing within ${days} days.`,
+      { x: MARGIN, y: footerY - 4, size: 8, font, color: rgb(0.4, 0.4, 0.4) },
+    );
+  }
+
+  const pdfBytes = await pdfDoc.save();
+  return pdfBytes;
+}
+
+// ─── Preview routes ───────────────────────────────────────────────────────────
+
+/**
+ * POST /api/admin/notice-templates/:id/preview
+ *
+ * Renders a draft-watermarked PDF using the in-memory sections provided in
+ * the request body — NOT the sections stored in the database. This lets
+ * admins preview unsaved edits without committing them first.
+ *
+ * Body shape: same as PUT /sections — { sections: [...] }
+ *
+ * The template row is still fetched from the database to supply metadata
+ * (title, noticeType, languageCode, etc.).  No write occurs.
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"Preview Notice Template with Unsaved Sections","auth":"role:program_admin","description":"Renders the notice template as a draft-watermarked PDF using the sections supplied in the request body (same shape as PUT /sections). Does NOT read or write sections in the database, so unsaved edits can be previewed without saving first. 400 on invalid body; 403 on scope mismatch; 404 when template absent."} */
+router.post(
+  '/notice-templates/:id/preview',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = req.params.id as string;
+    const parsed = replaceSectionsSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid request body',
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    try {
+      const templateRows = await db
+        .select()
+        .from(workNoticeTemplates)
+        .where(eq(workNoticeTemplates.id, id))
+        .limit(1);
+
+      if (!templateRows.length) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+
+      const template = templateRows[0];
+
+      if (!isAuthorizedForTemplate(req, template)) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      const pdfBytes = await renderTemplatePreviewPdf({
+        title: template.title,
+        noticeType: template.noticeType,
+        languageCode: template.languageCode,
+        formNumber: template.formNumber,
+        cfrCitation: template.cfrCitation,
+        appealRights: template.appealRights,
+        timelyFilingDays: template.timelyFilingDays,
+        sections: parsed.data.sections.map((s) => ({
+          sectionTitle: s.sectionTitle ?? null,
+          sectionContent: s.sectionContent,
+        })),
+      });
+
+      log.info('[adminNoticeTemplates] unsaved preview generated', {
+        id,
+        sectionCount: parsed.data.sections.length,
+      });
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `inline; filename="notice-preview-${id}.pdf"`,
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(Buffer.from(pdfBytes));
+    } catch (err) {
+      log.error('[adminNoticeTemplates] unsaved preview error', {
+        id,
+        error: safeError(err, 'unsaved preview error'),
+      });
+      res.status(500).json({ error: 'Failed to generate preview PDF' });
+    }
+  }),
+);
+
+/**
+ * GET /api/admin/notice-templates/:id/preview
+ *
+ * Renders a draft-watermarked PDF of the template in its current state
+ * (including unsaved draft sections already in the database).
+ * Returned as application/pdf with Content-Disposition: inline so the
+ * browser opens it in a new tab rather than downloading.
+ *
+ * Does NOT persist any record; does NOT require the template to be published.
+ *
+ * Guard: program_admin+
+ */
+/** @apiDoc {"title":"Preview Notice Template as PDF","auth":"role:program_admin","description":"Renders the notice template and its current active sections as a draft-watermarked PDF letter. Returns application/pdf inline. Does not require the template to be published; works for draft templates. 403 if caller's role/tenant/program does not match template."} */
+router.get(
+  '/notice-templates/:id/preview',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = req.params.id as string;
+
+    try {
+      const templateRows = await db
+        .select()
+        .from(workNoticeTemplates)
+        .where(eq(workNoticeTemplates.id, id))
+        .limit(1);
+
+      if (!templateRows.length) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+
+      const template = templateRows[0];
+
+      if (!isAuthorizedForTemplate(req, template)) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      const sections = await db
+        .select()
+        .from(workNoticeTemplateSections)
+        .where(
+          and(
+            eq(workNoticeTemplateSections.templateId, id),
+            isNull(workNoticeTemplateSections.deletedAt),
+          ),
+        )
+        .orderBy(asc(workNoticeTemplateSections.sectionOrder));
+
+      const pdfBytes = await renderTemplatePreviewPdf({
+        title: template.title,
+        noticeType: template.noticeType,
+        languageCode: template.languageCode,
+        formNumber: template.formNumber,
+        cfrCitation: template.cfrCitation,
+        appealRights: template.appealRights,
+        timelyFilingDays: template.timelyFilingDays,
+        sections: sections.map((s) => ({
+          sectionTitle: s.sectionTitle,
+          sectionContent: s.sectionContent,
+        })),
+      });
+
+      log.info('[adminNoticeTemplates] preview generated', {
+        id,
+        sectionCount: sections.length,
+      });
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `inline; filename="notice-preview-${id}.pdf"`,
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(Buffer.from(pdfBytes));
+    } catch (err) {
+      log.error('[adminNoticeTemplates] preview error', {
+        id,
+        error: safeError(err, 'preview error'),
+      });
+      res.status(500).json({ error: 'Failed to generate preview PDF' });
+    }
+  }),
+);
+
+export default router;

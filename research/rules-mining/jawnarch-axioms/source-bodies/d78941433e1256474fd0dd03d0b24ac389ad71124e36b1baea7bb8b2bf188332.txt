@@ -1,0 +1,841 @@
+/**
+ * Proactive Citizen Profiling Service — "Sludge" Audit Engine
+ *
+ * Background Z3-powered sweep that identifies existing citizens who may be newly
+ * eligible for programs they are not currently enrolled in.
+ *
+ * STRICT HUMAN-IN-THE-LOOP (HITL) MANDATE
+ * ─────────────────────────────────────────
+ * This service NEVER:
+ *   - Sets isEligible on any case or determination record
+ *   - Creates an application with status='submitted'
+ *   - Sends any message directly to a citizen without eligibility worker review
+ *   - Makes any adverse or favorable determination
+ *
+ * This service ONLY:
+ *   - Creates ProfilingOpportunity records with status='pending_review'
+ *   - Sends an IN-APP notification to the ELIGIBILITY_WORKER (not the citizen)
+ *   - Optionally creates a DRAFT pre-filled application for eligibility worker review
+ *
+ * Every ProfilingOpportunity row has hitl_required=true permanently.
+ * EligibilityWorkers must explicitly accept or dismiss each opportunity.
+ *
+ * Regulatory basis:
+ *   7 CFR 273.2(j) — Agency responsibility to help households apply for all programs
+ *   SNAP-Ed Guidance 2023 — Proactive outreach for potentially eligible households
+ *   NIST AI RMF — Govern 1.1 Human oversight of AI-assisted recommendations
+ */
+
+import { db } from '../../../api/db';
+import { sql } from 'drizzle-orm';
+import { z3SolverService } from '../../../engine/z3/z3Solver.service';
+import type { SolverJurisdictionCode } from '../../../shared/schema/engineCodes';
+import { logger } from '../../../api/shared/logger.service';
+import { nanoid } from 'nanoid';
+import { eitcScreen } from '../../../cases/applications/benefitsCrossEnrollment.service';
+import { lookupJurisdictionEitcRate } from '../../../engine/policy/adapters/jurisdictionRulesEngines.service';
+import { eligibilityReviewMessagingService } from '../../../communications/notifications/eligibilityReviewMessaging.service';
+
+const PROGRAMS_TO_CHECK = ['snap', 'medicaid', 'tanf', 'liheap'] as const;
+type ProgramCode = (typeof PROGRAMS_TO_CHECK)[number];
+
+const PROGRAM_LABELS: Record<ProgramCode, string> = {
+  snap: 'SNAP (Supplemental Nutrition Assistance Program)',
+  medicaid: 'Medicaid',
+  tanf: 'Temporary Assistance for Needy Families',
+  liheap: 'Low Income Home Energy Assistance (LIHEAP)',
+};
+
+interface ProfilingBatchResult {
+  batchId: string;
+  batchRunAt: string;
+  tenantId: string;
+  casesEvaluated: number;
+  opportunitiesCreated: number;
+  notificationsSent: number;
+  /**
+   * Number of active cases the churn model scored as high disenrollment risk
+   * in the last 7 days. Each creates a profiling_opportunity (HITL) for
+   * eligibility worker confirmation before any outreach is sent.
+   */
+  churnHighRiskFlagged: number;
+  /**
+   * Number of citizen renewal reminder SMS/in-app messages sent during the
+   * churn outreach pass. Gated by smsOptIn / TCPA consent (enforced by
+   * eligibilityReviewMessagingService). EligibilityWorker HITL confirmation is required
+   * before any enrollment-altering action is taken.
+   * Only incremented when sendRedeterminationReminder resolves successfully.
+   */
+  outreachSent: number;
+  /**
+   * Sum of estimated monthly benefit value (integer cents) for cases that
+   * moved from ineligible → newly eligible during this batch sweep. Populated
+   * from verifyEligibility result.estimatedMonthlyBenefit when available.
+   * Zero until live benefit calculation is wired into the profiling pass.
+   */
+  estimatedBenefitDollarsUnlocked: number;
+  /**
+   * Number of citizen responses received to redetermination notices during
+   * the batch window (populated when the notifications ledger is queried).
+   * Zero until the notification-response ledger is wired into this service.
+   */
+  responsesReceived: number;
+  errors: string[];
+}
+
+// @feature(profilingAndML/proactiveProfiling): Batch Z3 cross-program opportunity scanner — surfaces unenrolled benefit programs to eligibility workers via HITL queue
+class ProfilingService {
+  async runProfilingBatch(
+    tenantId: string,
+    batchSize = 50,
+  ): Promise<ProfilingBatchResult> {
+    const batchId = nanoid(16);
+    const batchRunAt = new Date().toISOString();
+    let casesEvaluated = 0;
+    let opportunitiesCreated = 0;
+    let notificationsSent = 0;
+    let churnHighRiskFlagged = 0;
+    let outreachSent = 0;
+    const estimatedBenefitDollarsUnlocked = 0;
+    const responsesReceived = 0;
+    const errors: string[] = [];
+
+    logger.info('[ProfilingService] Starting batch profiling sweep', {
+      service: 'ProfilingService',
+      batchId,
+      tenantId,
+      batchSize,
+    });
+
+    try {
+      // Fetch active cases that haven't been profiled recently
+      // Only cases not profiled in >30 days or never profiled
+      const cases = await db
+        .execute(
+          sql`
+        SELECT c.id, c.status, c.application_data, c.program_code, c.tenant_id,
+               c.jurisdiction_code, c.assigned_eligibility_worker_id
+        FROM cases c
+        WHERE c.tenant_id = ${tenantId}
+          AND c.status IN ('approved', 'active', 'pending_review')
+          AND NOT EXISTS (
+            SELECT 1 FROM profiling_opportunities po
+            WHERE po.case_id = c.id
+              AND po.created_at > NOW() - INTERVAL '30 days'
+          )
+        ORDER BY c.updated_at DESC
+        LIMIT ${batchSize}
+      `,
+        )
+        .catch((err) => {
+          const message = err instanceof Error ? err.message : String(err);
+          logger.error('[ProfilingService] Cases query failed', {
+            service: 'ProfilingService',
+            batchId,
+            error: message,
+          });
+          errors.push(`Cases query failed: ${message}`);
+          return { rows: [] };
+        });
+
+      casesEvaluated = cases.rows.length;
+
+      for (const row of cases.rows as Record<string, unknown>[]) {
+        const caseId = Number(row.id);
+        const enrolledProgram = String(row.program_code ?? '').toLowerCase();
+        const eligibilityWorkerId =
+          (row.assigned_eligibility_worker_id as string | null) ?? null;
+
+        for (const program of PROGRAMS_TO_CHECK) {
+          if (program === enrolledProgram) continue;
+
+          try {
+            const z3Result = await z3SolverService.verifyCaseEligibility(
+              String(caseId),
+              (String(row.jurisdiction_code ?? '') ||
+                'US') as SolverJurisdictionCode,
+              program,
+              undefined,
+              { tenantId },
+            );
+            if (z3Result.result === 'ERROR') {
+              errors.push(
+                `Case ${caseId} / ${program}: solver did not run (${z3Result.errorReason ?? 'unknown reason'})`,
+              );
+              continue;
+            }
+            if (z3Result.result !== 'SAT') continue;
+
+            // HITL GATE: do NOT mark eligible — only record the opportunity
+            const inserted = await db
+              .execute(
+                sql`
+              INSERT INTO profiling_opportunities
+                (case_id, tenant_id, program, z3_rule_ref, z3_solver_run_id,
+                 confidence_score, status, hitl_required, batch_run_id, audit_note,
+                 opportunity_source, created_at, updated_at)
+              VALUES (
+                ${caseId},
+                ${tenantId},
+                ${program},
+                ${z3Result.unsatCore?.[0]?.slice(0, 128) ?? null},
+                ${null},
+                ${0.75},
+                'pending_review',
+                true,
+                ${batchId},
+                ${'Auto-detected by Z3 sludge audit. HITL review required before any action.'},
+                'z3_sludge',
+                NOW(), NOW()
+              )
+              ON CONFLICT (case_id, tenant_id, program, opportunity_source) WHERE status = 'pending_review'
+              DO UPDATE SET
+                z3_rule_ref = EXCLUDED.z3_rule_ref,
+                confidence_score = EXCLUDED.confidence_score,
+                audit_note = EXCLUDED.audit_note,
+                batch_run_id = EXCLUDED.batch_run_id,
+                updated_at = NOW()
+              RETURNING id
+            `,
+              )
+              .catch((err) => {
+                errors.push(
+                  `Case ${caseId} / ${program}: opportunity not saved (${err instanceof Error ? err.message : String(err)})`,
+                );
+                return { rows: [] };
+              });
+
+            if ((inserted.rows?.length ?? 0) === 0) continue;
+
+            opportunitiesCreated++;
+
+            // Notify the eligibility worker (in-app only, NOT the citizen)
+            if (eligibilityWorkerId) {
+              await this.notifyEligibilityWorker(
+                eligibilityWorkerId,
+                caseId,
+                program,
+                tenantId,
+                batchId,
+              );
+              notificationsSent++;
+            }
+          } catch (err) {
+            errors.push(
+              `Case ${caseId} / ${program}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        }
+
+        // ── EITC non-filer sweep — 26 USC § 32; 7 CFR 273.2(j) ──────────────
+        // Second pass after Z3 sweep: screen each case for EITC non-filer signal.
+        // Non-filer signal: no household member has is_tax_filer=true (42 CFR § 435.603(f)).
+        // Income sourced from household_profiles (employment_income + self_employment_income)
+        // joined via client_case_id. Variable-income indicator derived from household_members
+        // income_type to detect seasonal / gig-economy complexity without a separate EE join.
+        // The .catch() is intentionally removed here — failures are observable via the outer
+        // try/catch which appends to errors[]; silent swallowing would mask real DB issues.
+        try {
+          const householdData = await db.execute(
+            sql`
+            SELECT
+              COALESCE(SUM(
+                CASE LOWER(hm.income_frequency)
+                  WHEN 'annual'   THEN COALESCE(hm.income_amount, 0)
+                  WHEN 'weekly'   THEN COALESCE(hm.income_amount, 0) * 52
+                  WHEN 'biweekly' THEN COALESCE(hm.income_amount, 0) * 26
+                  ELSE                 COALESCE(hm.income_amount, 0) * 12
+                END
+              ), 0) AS annual_income_cents,
+              COALESCE(SUM(
+                CASE WHEN hm.income_type = 'self_employment' THEN
+                  CASE LOWER(hm.income_frequency)
+                    WHEN 'annual'   THEN COALESCE(hm.income_amount, 0)
+                    WHEN 'weekly'   THEN COALESCE(hm.income_amount, 0) * 52
+                    WHEN 'biweekly' THEN COALESCE(hm.income_amount, 0) * 26
+                    ELSE                 COALESCE(hm.income_amount, 0) * 12
+                  END
+                ELSE 0 END
+              ), 0) AS self_employment_income_cents,
+              COUNT(hm.id) FILTER (WHERE hm.is_tax_filer = true) AS filer_count,
+              COUNT(hm.id) FILTER (WHERE hm.is_dependent = true) AS dependent_count,
+              BOOL_OR(hm.income_type IN ('self_employment', 'seasonal', 'variable')) AS variable_income_indicator,
+              COALESCE(hp.household_size, h.household_size, 1) AS household_size
+            FROM cases c
+            LEFT JOIN households h ON h.id = c.household_id
+            LEFT JOIN household_profiles hp ON hp.client_case_id = c.id::varchar
+            LEFT JOIN household_members hm ON hm.household_id = c.household_id
+            WHERE c.id = ${caseId}
+            GROUP BY hp.id, hp.household_size, h.household_size
+            LIMIT 1
+          `,
+          );
+
+          const hd = (householdData.rows as Record<string, unknown>[])[0];
+          const isNonFilerSignal = hd && Number(hd.filer_count ?? 0) === 0;
+
+          if (isNonFilerSignal) {
+            const earnedIncomeCents = Number(hd.annual_income_cents ?? 0);
+            const seIncomeCents = Number(hd.self_employment_income_cents ?? 0);
+            const dependentCount = Number(hd.dependent_count ?? 0);
+            const variableIncomeIndicator = Boolean(
+              hd.variable_income_indicator,
+            );
+            const householdSize = Number(hd.household_size ?? 1);
+
+            const eitcResult = await this.screenCaseForEitc(
+              caseId,
+              tenantId,
+              earnedIncomeCents,
+              dependentCount,
+              seIncomeCents,
+              eligibilityWorkerId,
+              variableIncomeIndicator,
+              householdSize,
+            );
+
+            if (!eitcResult.skipped && eitcResult.opportunityId) {
+              opportunitiesCreated++;
+              if (eligibilityWorkerId) notificationsSent++;
+            }
+          }
+        } catch (err) {
+          errors.push(
+            `Case ${caseId} / EITC: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
+
+      // ── Churn High-Risk Outreach Pass ─────────────────────────────────────────
+      // Third pass: query prediction_history for high-risk disenrollment cases
+      // in this tenant, create a profiling_opportunity (HITL) for each, notify
+      // the eligibility worker in-app, and send a renewal reminder to the citizen via
+      // eligibilityReviewMessagingService (TCPA consent enforced inside that service).
+      //
+      // 7 CFR 273.2(j) — Agencies are responsible for proactive outreach to
+      // households at risk of losing benefits they remain eligible for.
+      try {
+        const churnRows = await db
+          .execute(
+            sql`
+            SELECT DISTINCT ON (ph.entity_id)
+              ph.entity_id AS case_id,
+              (ph.prediction->>'score')::real AS score,
+              ph.prediction->>'riskBand' AS risk_band,
+              c.program,
+              c.user_id,
+              c.assigned_eligibility_worker_id
+            FROM prediction_history ph
+            JOIN cases c ON c.id::text = ph.entity_id
+            WHERE c.tenant_id = ${tenantId}
+              AND ph.prediction_type = 'disenrollment_risk'
+              AND ph.prediction->>'riskBand' = 'high'
+              AND ph.created_at >= NOW() - INTERVAL '7 days'
+            ORDER BY ph.entity_id, ph.created_at DESC
+            LIMIT 50
+          `,
+          )
+          .catch(() => ({ rows: [] as unknown[] }));
+
+        for (const churn of churnRows.rows as Record<string, unknown>[]) {
+          const churnCaseId = Number(churn.case_id);
+          const churnUserId = churn.user_id as string | null;
+          const churnEligibilityWorkerId =
+            churn.assigned_eligibility_worker_id as string | null;
+          const churnProgram = String(churn.program ?? 'snap').toLowerCase();
+
+          const safeProgram: ProgramCode = (
+            PROGRAMS_TO_CHECK as readonly string[]
+          ).includes(churnProgram)
+            ? (churnProgram as ProgramCode)
+            : 'snap';
+
+          churnHighRiskFlagged++;
+
+          // Create profiling_opportunity (HITL mandatory — eligibility worker must confirm
+          // before any enrollment action; citizen is NOT auto-renewed)
+          const churnOpp = await db
+            .execute(
+              sql`
+              INSERT INTO profiling_opportunities
+                (case_id, tenant_id, program, z3_rule_ref, z3_solver_run_id,
+                 confidence_score, status, hitl_required, batch_run_id, audit_note,
+                 opportunity_source, created_at, updated_at)
+              VALUES (
+                ${churnCaseId},
+                ${tenantId},
+                ${safeProgram},
+                ${'churn:high_risk'},
+                ${null},
+                ${Number(churn.score) || 0},
+                'pending_review',
+                true,
+                ${batchId},
+                ${'Churn model flagged case as high disenrollment risk (riskBand=high). Score: ' + (churn.score ?? 'n/a') + '. HITL review required before any outreach or enrollment action.'},
+                'churn_risk',
+                NOW(), NOW()
+              )
+              ON CONFLICT (case_id, tenant_id, program, opportunity_source) WHERE status = 'pending_review'
+              DO UPDATE SET
+                z3_rule_ref = 'churn:high_risk',
+                confidence_score = EXCLUDED.confidence_score,
+                audit_note = EXCLUDED.audit_note,
+                batch_run_id = EXCLUDED.batch_run_id,
+                updated_at = NOW()
+              RETURNING id
+            `,
+            )
+            .catch(() => ({ rows: [] as unknown[] }));
+
+          if ((churnOpp.rows?.length ?? 0) === 0) continue;
+
+          opportunitiesCreated++;
+
+          // Notify eligibility worker in-app
+          if (churnEligibilityWorkerId) {
+            await this.notifyEligibilityWorker(
+              churnEligibilityWorkerId,
+              churnCaseId,
+              safeProgram,
+              tenantId,
+              batchId,
+            ).catch(() => {});
+            notificationsSent++;
+          }
+
+          // Send renewal reminder SMS/in-app to citizen (TCPA-gated inside
+          // sendRedeterminationReminder — no message sent without smsOptIn)
+          if (churnUserId) {
+            const certEnd = new Date(Date.now() + 30 * 86400000);
+            await eligibilityReviewMessagingService
+              .sendRedeterminationReminder(churnUserId, certEnd)
+              .then(() => {
+                outreachSent++;
+              })
+              .catch(() => {});
+          }
+        }
+      } catch (err) {
+        errors.push(
+          `Churn outreach error: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    } catch (err) {
+      errors.push(
+        `Batch error: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+
+    logger.info('[ProfilingService] Batch complete', {
+      service: 'ProfilingService',
+      batchId,
+      casesEvaluated,
+      opportunitiesCreated,
+      notificationsSent,
+      churnHighRiskFlagged,
+      outreachSent,
+    });
+
+    return {
+      batchId,
+      batchRunAt,
+      tenantId,
+      casesEvaluated,
+      opportunitiesCreated,
+      notificationsSent,
+      churnHighRiskFlagged,
+      outreachSent,
+      estimatedBenefitDollarsUnlocked,
+      responsesReceived,
+      errors,
+    };
+  }
+
+  private async notifyEligibilityWorker(
+    eligibilityWorkerId: string,
+    caseId: number,
+    program: ProgramCode,
+    tenantId: string,
+    batchId: string,
+  ): Promise<void> {
+    try {
+      await db
+        .execute(
+          sql`
+        INSERT INTO notifications (user_id, title, message, type, metadata, created_at)
+        VALUES (
+          ${eligibilityWorkerId},
+          ${'Proactive Eligibility Opportunity — Review Required'},
+          ${`Case #${caseId}: The Z3 eligibility engine identified a potential ${PROGRAM_LABELS[program]} eligibility opportunity. This is AI-generated and requires your review. No action has been taken. [Batch: ${batchId}]`},
+          ${'proactive_profiling'},
+          ${JSON.stringify({ caseId, program, batchId, hitlRequired: true })},
+          NOW()
+        )
+      `,
+        )
+        .catch(() => {
+          logger.debug(
+            '[ProfilingService] In-app notification insert failed (table may vary)',
+            {
+              service: 'ProfilingService',
+              eligibilityWorkerId,
+              caseId,
+            },
+          );
+        });
+    } catch (_) {
+      // Non-fatal: notification failure should not stop profiling
+    }
+  }
+
+  async getOpportunities(
+    tenantId: string,
+    status = 'pending_review',
+    limit = 100,
+    program?: string,
+  ): Promise<Record<string, unknown>[]> {
+    try {
+      const programFilter = program ? sql`AND po.program = ${program}` : sql``;
+      const rows = await db.execute(sql`
+        SELECT po.id, po.case_id, po.program, po.z3_rule_ref,
+               po.confidence_score, po.status, po.hitl_required,
+               po.created_at, po.reviewed_at, po.reviewer_id,
+               po.dismissal_reason, po.audit_note, po.batch_run_id,
+               po.notification_sent_at, po.metadata
+        FROM profiling_opportunities po
+        WHERE po.tenant_id = ${tenantId}
+          AND po.status = ${status}
+          ${programFilter}
+        ORDER BY po.created_at DESC
+        LIMIT ${limit}
+      `);
+      return rows.rows as Record<string, unknown>[];
+    } catch (err) {
+      logger.warn(
+        '[ProfilingService] getOpportunities query failed, returning empty array',
+        {
+          service: 'ProfilingService',
+          tenantId,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+      return [];
+    }
+  }
+
+  async acceptOpportunity(
+    id: number,
+    reviewerId: string,
+    auditNote?: string,
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      await db.execute(sql`
+        UPDATE profiling_opportunities
+        SET status = 'accepted',
+            reviewer_id = ${reviewerId},
+            reviewed_at = NOW(),
+            audit_note = ${auditNote ?? 'EligibilityWorker accepted: forwarded to case review queue'},
+            updated_at = NOW()
+        WHERE id = ${id}
+          AND status = 'pending_review'
+          AND hitl_required = true
+      `);
+      logger.info(
+        '[ProfilingService] Opportunity accepted by eligibility worker',
+        {
+          service: 'ProfilingService',
+          opportunityId: id,
+          reviewerId,
+        },
+      );
+      return { success: true };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async dismissOpportunity(
+    id: number,
+    reviewerId: string,
+    reason: string,
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      await db.execute(sql`
+        UPDATE profiling_opportunities
+        SET status = 'dismissed',
+            reviewer_id = ${reviewerId},
+            reviewed_at = NOW(),
+            dismissal_reason = ${reason},
+            updated_at = NOW()
+        WHERE id = ${id}
+          AND status = 'pending_review'
+      `);
+      logger.info(
+        '[ProfilingService] Opportunity dismissed by eligibility worker',
+        {
+          service: 'ProfilingService',
+          opportunityId: id,
+          reviewerId,
+          reason,
+        },
+      );
+      return { success: true };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async getBatchStats(tenantId: string): Promise<Record<string, unknown>> {
+    try {
+      const rows = await db.execute(sql`
+        SELECT
+          COUNT(*) as total,
+          SUM(CASE WHEN status = 'pending_review' THEN 1 ELSE 0 END) as pending,
+          SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) as accepted,
+          SUM(CASE WHEN status = 'dismissed' THEN 1 ELSE 0 END) as dismissed,
+          COUNT(DISTINCT program) as programs_flagged,
+          MAX(created_at)::text as last_sweep
+        FROM profiling_opportunities
+        WHERE tenant_id = ${tenantId}
+      `);
+      return (rows.rows[0] ?? {}) as Record<string, unknown>;
+    } catch (err) {
+      logger.warn(
+        '[ProfilingService] getBatchStats query failed, returning empty stats object',
+        {
+          service: 'ProfilingService',
+          tenantId,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+      return {};
+    }
+  }
+
+  /**
+   * screenCaseForEitc — EITC non-filer detection with 12-month dedup and HITL gate.
+   *
+   * Uses conservative 'single' filing status (worst-case) so false positives are
+   * suppressed at the screening stage — eligibility workers see only plausible signals.
+   * Creates a profiling_opportunities row with status='pending_review' and
+   * hitl_required=true. No determination is made; no citizen contact is initiated.
+   *
+   * Legal basis: 7 CFR 273.2(j); 26 USC § 32; IRS Rev. Proc. 2024-61 §3.10
+   * NIST AI RMF Govern 1.1 — Human oversight of AI-assisted recommendations
+   *
+   * @param caseId                    Numeric case PK
+   * @param tenantId                  Tenant identifier for multi-tenancy isolation
+   * @param earnedIncomeCents         Annual earned income in cents (ADR-006)
+   * @param dependentCount            Number of qualifying children in household
+   * @param selfEmploymentIncomeCents Annual self-employment income in cents (0 if none)
+   * @param eligibilityWorkerId              Optional: assigned eligibility worker to notify (in-app only)
+   * @param variableIncomeIndicator   True when any member has seasonal/variable income_type
+   *                                  (from household_members.income_type — signals gig/seasonal complexity)
+   * @param householdSize             Total household size (for VITA prefill and metadata)
+   */
+  async screenCaseForEitc(
+    caseId: number,
+    tenantId: string,
+    earnedIncomeCents: number,
+    dependentCount: number,
+    selfEmploymentIncomeCents = 0,
+    eligibilityWorkerId?: string | null,
+    variableIncomeIndicator = false,
+    householdSize = 1,
+  ): Promise<{
+    opportunityId: number | null;
+    creditCents: number;
+    skipped: boolean;
+    reason?: string;
+  }> {
+    // Conservative 'single' filing status — worst-case for EITC amount, minimises false
+    // negatives (7 CFR 273.2(j) — help households access programs).
+    const eitcResult = eitcScreen({
+      earnedIncomeCents,
+      dependents: dependentCount,
+      filingStatus: 'single',
+      selfEmploymentIncomeCents,
+      hasVariableIncome: variableIncomeIndicator,
+    });
+    const estimatedAnnualCreditCents = eitcResult.estimatedAnnualCreditCents;
+
+    // Below $200 minimum threshold — not actionable for referral
+    if (estimatedAnnualCreditCents < 20_000) {
+      return {
+        opportunityId: null,
+        creditCents: estimatedAnnualCreditCents,
+        skipped: true,
+        reason: 'Estimated credit below $200 minimum threshold',
+      };
+    }
+
+    // 12-month dedup — avoid duplicate opportunities for the same case.
+    // No .catch() here: dedup failure should surface via caller try/catch, not silently skip.
+    const existing = await db.execute(
+      sql`
+        SELECT id FROM profiling_opportunities
+        WHERE case_id = ${caseId}
+          AND program = 'TAX_EITC'
+          AND created_at > NOW() - INTERVAL '12 months'
+        LIMIT 1
+      `,
+    );
+
+    if ((existing.rows?.length ?? 0) > 0) {
+      return {
+        opportunityId: null,
+        creditCents: estimatedAnnualCreditCents,
+        skipped: true,
+        reason: 'EITC opportunity already created within the past 12 months',
+      };
+    }
+
+    const batchId = nanoid(16);
+    const hasComplexityFlag = eitcResult.hasComplexityFlag;
+    const confidenceScore = estimatedAnnualCreditCents >= 100_000 ? 0.85 : 0.7;
+    const creditDisplay = Math.round(estimatedAnnualCreditCents / 100);
+
+    // Jurisdiction EITC — DB-first via lookupJurisdictionEitcRate() (Task #1033).
+    // Uses tenantId as the jurisdiction code (e.g. 'MD', 'VA', 'CA').
+    // Falls back to hardcoded JURISDICTION_EITC_RATES map if no DB row found.
+    const jurisdictionEitcRate = await lookupJurisdictionEitcRate(tenantId);
+    const jurisdictionEitcCents =
+      jurisdictionEitcRate > 0
+        ? Math.round(estimatedAnnualCreditCents * jurisdictionEitcRate)
+        : 0;
+
+    const inserted = await db.execute(
+      sql`
+        INSERT INTO profiling_opportunities
+          (case_id, tenant_id, program, z3_rule_ref, confidence_score,
+           status, hitl_required, batch_run_id, audit_note, metadata,
+           opportunity_source, created_at, updated_at)
+        VALUES (
+          ${caseId},
+          ${tenantId},
+          'TAX_EITC',
+          null,
+          ${confidenceScore},
+          'pending_review',
+          true,
+          ${batchId},
+          ${'EITC non-filer detection. Estimated credit: $' + creditDisplay + (hasComplexityFlag ? ' (self-employment complexity)' : '') + '. VITA referral recommended. HITL review required before any action.'},
+          ${JSON.stringify({
+            estimatedEitcCents: estimatedAnnualCreditCents,
+            earnedIncomeCents,
+            selfEmploymentIncomeCents,
+            qualifyingChildren: dependentCount,
+            filingStatus: 'single',
+            hasComplexityFlag,
+            variableIncomeIndicator,
+            householdSize,
+            jurisdictionEitcCents,
+            jurisdictionEitcRate,
+            source: 'recertification_trigger',
+            legalBasis: '26 USC § 32; IRS Rev. Proc. 2024-61 §3.10',
+          })},
+          'eitc_nonfiler',
+          NOW(), NOW()
+        )
+        ON CONFLICT (case_id, tenant_id, program, opportunity_source) WHERE status = 'pending_review'
+        DO UPDATE SET
+          confidence_score = EXCLUDED.confidence_score,
+          audit_note = EXCLUDED.audit_note,
+          metadata = EXCLUDED.metadata,
+          batch_run_id = EXCLUDED.batch_run_id,
+          updated_at = NOW()
+        RETURNING id
+      `,
+    );
+
+    const row = (inserted.rows as Record<string, unknown>[])[0];
+    const opportunityId = row ? Number(row.id) : null;
+
+    // Jurisdiction EITC suffix — shown in notification when the jurisdiction has a state match
+    const jurisdictionEitcSuffix =
+      jurisdictionEitcCents > 0
+        ? ' | Jurisdiction EITC: ~$' +
+          Math.round(jurisdictionEitcCents / 100) +
+          ' (' +
+          Math.round(jurisdictionEitcRate * 100) +
+          '% match)'
+        : '';
+
+    // In-app notification to ELIGIBILITY_WORKER ONLY (never to citizen) — NIST AI RMF Govern 1.1
+    if (opportunityId && eligibilityWorkerId) {
+      await db
+        .execute(
+          sql`
+          INSERT INTO notifications (user_id, title, message, type, metadata, created_at)
+          VALUES (
+            ${eligibilityWorkerId},
+            ${'EITC Non-Filer Opportunity — VITA Referral Recommended'},
+            ${'Case #' + caseId + ': Household may be eligible for the Earned Income Tax Credit (~$' + creditDisplay + ')' + jurisdictionEitcSuffix + '. IRS estimates 20–25% of eligible households do not file. Review and refer to VITA if appropriate. [Batch: ' + batchId + ']'},
+            ${'proactive_profiling'},
+            ${JSON.stringify({ caseId, program: 'TAX_EITC', batchId, hitlRequired: true, estimatedAnnualCreditCents, jurisdictionEitcCents, jurisdictionEitcRate })},
+            NOW()
+          )
+        `,
+        )
+        .catch(() => {
+          logger.debug(
+            '[ProfilingService] EITC in-app notification insert failed (non-fatal)',
+            {
+              service: 'ProfilingService',
+              caseId,
+            },
+          );
+        });
+    }
+
+    // Email/SMS follow-up to eligibility worker — includes jurisdiction EITC when applicable (non-fatal)
+    // Sends via in_app + email channels through eligibilityReviewMessagingService
+    if (opportunityId && eligibilityWorkerId) {
+      eligibilityReviewMessagingService
+        .sendVitaEitcReferral(
+          eligibilityWorkerId,
+          String(caseId),
+          creditDisplay,
+          jurisdictionEitcCents > 0
+            ? Math.round(jurisdictionEitcCents / 100)
+            : 0,
+          jurisdictionEitcCents > 0
+            ? Math.round(jurisdictionEitcRate * 100)
+            : 0,
+          batchId,
+        )
+        .catch(() => {
+          logger.debug(
+            '[ProfilingService] EITC follow-up notification failed (non-fatal)',
+            {
+              service: 'ProfilingService',
+              caseId,
+            },
+          );
+        });
+    }
+
+    logger.info('[ProfilingService] EITC non-filer opportunity created', {
+      service: 'ProfilingService',
+      caseId,
+      tenantId,
+      creditCents: estimatedAnnualCreditCents,
+      opportunityId,
+      citation: '26 USC § 32; 7 CFR 273.2(j)',
+    });
+
+    return {
+      opportunityId,
+      creditCents: estimatedAnnualCreditCents,
+      skipped: false,
+    };
+  }
+}
+
+export const profilingService = new ProfilingService();

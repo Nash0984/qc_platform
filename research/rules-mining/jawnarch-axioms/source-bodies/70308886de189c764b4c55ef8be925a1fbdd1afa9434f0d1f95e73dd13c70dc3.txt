@@ -1,0 +1,38 @@
+import { desc, eq } from 'drizzle-orm';
+import { db } from '../../api/db';
+import { BaseRepository } from '../../api/shared/base.repository';
+import { auditLogs } from './auditLog.schema';
+
+export class AuditLogsRepository extends BaseRepository<typeof auditLogs> {
+  constructor() {
+    super(auditLogs);
+  }
+
+  async findByUser(userId: string): Promise<(typeof auditLogs.$inferSelect)[]> {
+    return this.findMany([eq(this.table.userId, userId)]);
+  }
+
+  async findByResource(
+    resource: string,
+  ): Promise<(typeof auditLogs.$inferSelect)[]> {
+    return this.findMany([eq(this.table.resource, resource)]);
+  }
+
+  async findByAction(
+    action: string,
+  ): Promise<(typeof auditLogs.$inferSelect)[]> {
+    return this.findMany([eq(this.table.action, action)]);
+  }
+
+  async findRecent(limit = 50): Promise<(typeof auditLogs.$inferSelect)[]> {
+    return db
+      .select()
+      .from(this.table)
+      .orderBy(desc(this.table.createdAt))
+      .limit(Math.min(limit, 200)) as Promise<
+      (typeof auditLogs.$inferSelect)[]
+    >;
+  }
+}
+
+export const auditLogsRepository = new AuditLogsRepository();

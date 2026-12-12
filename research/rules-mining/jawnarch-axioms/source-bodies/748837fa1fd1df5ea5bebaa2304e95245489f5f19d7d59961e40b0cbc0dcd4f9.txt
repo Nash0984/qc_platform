@@ -1,0 +1,281 @@
+/**
+ * Admin CRUD routes for compliance_trust_badges — Task #10507, ADR-079 §5.
+ *
+ * A single, admin-editable source of truth for compliance/trust badges
+ * (e.g. "WCAG 2.1 AA", "IRS Pub 1075") shown across marketing-adjacent and
+ * product surfaces, including the standalone jawn_qc policy control UI (read via its
+ * own read-only proxy endpoint, see jawn-qc/source/routes/trustBadges.routes.ts).
+ *
+ * Base path (registered in adminRoutes.ts): /api/admin/trust-badges
+ *
+ * GET    /        — list all rows (active and inactive)
+ * POST   /        — create a new row
+ * PATCH  /:id     — update mutable fields on an existing row
+ * DELETE /:id     — hard-delete a row
+ *
+ * Access: platform_admin only. All mutations are audit-logged.
+ *
+ * The public, unauthenticated read endpoint (GET /api/trust-badges,
+ * active rows only) lives in publicTrustBadges.routes.ts.
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { eq } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireRole } from '../middleware/auth';
+import { db } from '../db';
+import { complianceTrustBadges } from '../../compliance/reporting/schema/complianceTrustBadges.schema';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const router = Router();
+
+router.use(requireRole('platform_admin'));
+
+const TrustBadgeCreateSchema = z.object({
+  label: z.string().min(2).max(100),
+  description: z.string().max(2000).optional().nullable(),
+  category: z
+    .enum(['compliance', 'security', 'accessibility', 'other'])
+    .default('compliance'),
+  active: z.boolean().optional().default(true),
+  sortOrder: z.number().int().min(0).max(10000).optional().default(0),
+  evidenceUrl: z
+    .string()
+    .url('Must be a valid URL')
+    .startsWith('https://', 'URL must use HTTPS')
+    .max(2048)
+    .optional()
+    .nullable(),
+});
+
+const TrustBadgeUpdateSchema = z.object({
+  label: z.string().min(2).max(100).optional(),
+  description: z.string().max(2000).optional().nullable(),
+  category: z
+    .enum(['compliance', 'security', 'accessibility', 'other'])
+    .optional(),
+  active: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(10000).optional(),
+  evidenceUrl: z
+    .string()
+    .url('Must be a valid URL')
+    .startsWith('https://', 'URL must use HTTPS')
+    .max(2048)
+    .optional()
+    .nullable(),
+});
+
+/**
+ * GET /api/admin/trust-badges
+ * Returns all compliance_trust_badges rows ordered by sort_order.
+ */
+/** @apiDoc {"title":"List Trust Badges","auth":"role:platform_admin","description":"Returns all compliance/trust badge rows, active and inactive, ordered by sort_order."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response) => {
+    const rows = await db
+      .select()
+      .from(complianceTrustBadges)
+      .orderBy(complianceTrustBadges.sortOrder);
+    return res.json({ success: true, data: rows });
+  }),
+);
+
+/**
+ * POST /api/admin/trust-badges
+ * Creates a new trust badge row.
+ */
+/** @apiDoc {"title":"Create Trust Badge","auth":"role:platform_admin","description":"Creates a new compliance/trust badge row.","requestShape":{"label":"string 2-100 chars","description":"optional string","category":"compliance|security|accessibility|other","active":"optional boolean, default true","sortOrder":"optional int, default 0","evidenceUrl":"optional https url"}} */
+router.post(
+  '/',
+  asyncHandler(async (req: Request, res: Response) => {
+    const user = (req as Request & { user?: { id: string } }).user;
+    const parsed = TrustBadgeCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'Validation failed',
+        issues: parsed.error.issues.map((i) => ({
+          path: i.path.join('.'),
+          message: i.message,
+        })),
+      });
+    }
+
+    try {
+      const [created] = await db
+        .insert(complianceTrustBadges)
+        .values(parsed.data as typeof complianceTrustBadges.$inferInsert)
+        .returning();
+
+      logger.info('[adminTrustBadges] Trust badge created', {
+        id: created?.id,
+        createdBy: user?.id,
+      });
+
+      try {
+        await auditLogService.log({
+          action: 'trust_badge_created',
+          resource: 'compliance_trust_badges',
+          resourceId: String(created?.id ?? ''),
+          userId: user?.id,
+          details: { label: parsed.data.label },
+        });
+      } catch (auditErr) {
+        logger.error('[adminTrustBadges] Audit log failed', {
+          error: safeError(auditErr, 'Audit log failed'),
+        });
+      }
+
+      return res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      logger.error('[adminTrustBadges] Failed to create trust badge', {
+        error: safeError(err, 'Failed to create trust badge'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to create trust badge' });
+    }
+  }),
+);
+
+/**
+ * PATCH /api/admin/trust-badges/:id
+ * Updates mutable fields on an existing trust badge row.
+ */
+/** @apiDoc {"title":"Update Trust Badge","auth":"role:platform_admin","description":"Updates mutable fields on an existing compliance/trust badge row."} */
+router.patch(
+  '/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    const user = (req as Request & { user?: { id: string } }).user;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid id' });
+    }
+
+    const parsed = TrustBadgeUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'Validation failed',
+        issues: parsed.error.issues.map((i) => ({
+          path: i.path.join('.'),
+          message: i.message,
+        })),
+      });
+    }
+
+    const [existing] = await db
+      .select()
+      .from(complianceTrustBadges)
+      .where(eq(complianceTrustBadges.id, id));
+    if (!existing) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Trust badge not found' });
+    }
+
+    try {
+      const [updated] = await db
+        .update(complianceTrustBadges)
+        .set({ ...parsed.data, updatedAt: new Date() })
+        .where(eq(complianceTrustBadges.id, id))
+        .returning();
+
+      logger.info('[adminTrustBadges] Trust badge updated', {
+        id,
+        updatedBy: user?.id,
+      });
+
+      try {
+        await auditLogService.log({
+          action: 'trust_badge_updated',
+          resource: 'compliance_trust_badges',
+          resourceId: String(id),
+          userId: user?.id,
+          details: { updatedFields: Object.keys(parsed.data) },
+        });
+      } catch (auditErr) {
+        logger.error('[adminTrustBadges] Audit log failed', {
+          error: safeError(auditErr, 'Audit log failed'),
+        });
+      }
+
+      return res.json({ success: true, data: updated });
+    } catch (err) {
+      logger.error('[adminTrustBadges] Failed to update trust badge', {
+        id,
+        error: safeError(err, 'Failed to update trust badge'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to update trust badge' });
+    }
+  }),
+);
+
+/**
+ * DELETE /api/admin/trust-badges/:id
+ * Hard-deletes a trust badge row.
+ */
+/** @apiDoc {"title":"Delete Trust Badge","auth":"role:platform_admin","description":"Permanently deletes a compliance/trust badge row."} */
+router.delete(
+  '/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    const user = (req as Request & { user?: { id: string } }).user;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid id' });
+    }
+
+    const [existing] = await db
+      .select()
+      .from(complianceTrustBadges)
+      .where(eq(complianceTrustBadges.id, id));
+    if (!existing) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Trust badge not found' });
+    }
+
+    try {
+      await db
+        .delete(complianceTrustBadges)
+        .where(eq(complianceTrustBadges.id, id));
+
+      logger.info('[adminTrustBadges] Trust badge deleted', {
+        id,
+        deletedBy: user?.id,
+      });
+
+      try {
+        await auditLogService.log({
+          action: 'trust_badge_deleted',
+          resource: 'compliance_trust_badges',
+          resourceId: String(id),
+          userId: user?.id,
+          details: { label: existing.label },
+        });
+      } catch (auditErr) {
+        logger.error('[adminTrustBadges] Audit log failed', {
+          error: safeError(auditErr, 'Audit log failed'),
+        });
+      }
+
+      return res.json({ success: true, data: { id } });
+    } catch (err) {
+      logger.error('[adminTrustBadges] Failed to delete trust badge', {
+        id,
+        error: safeError(err, 'Failed to delete trust badge'),
+      });
+      return res
+        .status(500)
+        .json({ success: false, error: 'Failed to delete trust badge' });
+    }
+  }),
+);
+
+export default router;

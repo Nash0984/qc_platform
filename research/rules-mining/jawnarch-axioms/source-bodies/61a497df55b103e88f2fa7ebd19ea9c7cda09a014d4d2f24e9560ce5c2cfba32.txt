@@ -1,0 +1,265 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1790000000000,
+      "tag": "0000_jawn_iee_baseline",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790000013000,
+      "tag": "0001_shared_development_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790000014000,
+      "tag": "0002_policy_embedding_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1790000015000,
+      "tag": "0003_audit_logs_tenant_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790000016000,
+      "tag": "0004_audit_log_purge_authority",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790000017000,
+      "tag": "0005_conformal_configuration_tenant_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790000018000,
+      "tag": "0006_operational_database_startup_contract",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790000019000,
+      "tag": "0007_embedding_writer_retrieval_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1790000019500,
+      "tag": "0008_embedding_writer_formal_policy_helper",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790000020000,
+      "tag": "0009_embedding_writer_role_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790000020500,
+      "tag": "0010_restrict_tenant_helper_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1790000021000,
+      "tag": "0011_reconcile_embedding_writer_memberships",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1790000022000,
+      "tag": "0012_authentication_runtime_contract",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1790000023000,
+      "tag": "0013_authentication_boundary_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1790000024000,
+      "tag": "0014_dedicated_schema_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1790000025000,
+      "tag": "0015_cross_product_tenant_policy_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1790000026000,
+      "tag": "0016_embedding_writer_tenant_helper_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1790000027000,
+      "tag": "0017_retire_legacy_schema_object_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1790000028000,
+      "tag": "0018_conformal_approved_period_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1790000029000,
+      "tag": "0019_authority_appointment_product_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1790000030000,
+      "tag": "0020_jawn_iee_user_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1790000031000,
+      "tag": "0021_retire_jawn_api_local_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1790000032000,
+      "tag": "0022_allow_isolated_test_data_writer",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1790000033000,
+      "tag": "0023_remove_legacy_audit_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1790000034000,
+      "tag": "0024_rac_joint_governing_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790000035000,
+      "tag": "0025_glossary_term_citation_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1790259814000,
+      "tag": "0026_grant_tenant_policy_helper_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1790299377460,
+      "tag": "0027_program_parameters_shared_and_tenant_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1790300000000,
+      "tag": "0028_secure_multi_benefit_account_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1790301000000,
+      "tag": "0029_jawn_iee_staff_access_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1790302000000,
+      "tag": "0030_fail_closed_access_and_explicit_rep_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790303000000,
+      "tag": "0031_jawn_iee_identity_contexts",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1790304000000,
+      "tag": "0032_revoke_jawn_iee_identity_contexts",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1790305000000,
+      "tag": "0033_jawn_iee_tenant_resolution_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790306000000,
+      "tag": "0034_reference_reviewer_read_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1790307000000,
+      "tag": "0035_runtime_program_catalog_and_rule_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1791504000000,
+      "tag": "0036_remove_veteran_verification_cache",
+      "breakpoints": true
+    }
+  ]
+}

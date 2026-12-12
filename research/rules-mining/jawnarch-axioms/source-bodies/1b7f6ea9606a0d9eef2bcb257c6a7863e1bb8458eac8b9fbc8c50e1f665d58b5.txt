@@ -1,0 +1,130 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { createLogger } from '../shared/logger.service';
+import { householdProfilesRepository } from '../repositories/households.repository';
+import { safeError } from '../utils/safeErrorMessage';
+
+const logger = createLogger('householdProfiles');
+const router = Router();
+
+const MAX_PAGE_SIZE = 200;
+const DEFAULT_PAGE_SIZE = 50;
+
+/**
+ * Allowlist of fields safe to include in the paginated household-profile list response.
+ *
+ * Fields intentionally excluded:
+ *   - taxpayerSsnEncrypted / taxpayerSsnBlindIndex   (IRS Pub 1075 §9.3.16.6)
+ *   - taxpayerDateOfBirthEncrypted / taxpayerDobBlindIndex (HIPAA §164.312(a)(2)(iv))
+ *   - spouseSsnEncrypted / spouseSsnBlindIndex       (IRS Pub 1075 §9.3.16.6)
+ *   - spouseDateOfBirthEncrypted / spouseDobBlindIndex
+ *   - taxpayerFirstName / taxpayerLastName           (direct name PII)
+ *   - spouseFirstName / spouseLastName               (direct name PII)
+ *   - streetAddress / aptNumber / city / zipCode     (address PII)
+ *   - dependents                                     (jsonb — may contain member PII)
+ *   - employmentIncome / unearnedIncome / selfEmploymentIncome / householdAssets
+ *   - rentOrMortgage / utilityCosts / medicalExpenses / childcareExpenses
+ *   - wageWithholding / estimatedTaxPayments / totalMonthlyIncome / monthlyIncome
+ *   - taxpayerBlind / taxpayerDisabled / spouseBlind / spouseDisabled (medical)
+ *   - deletionApprovedBy / deletionApprovedAt / deletionScheduledDate (admin-only)
+ *
+ * Regulatory basis: IRS Pub 1075 §9.3.16.6; HIPAA §164.312; 7 CFR 273.2(f)(8)(i).
+ */
+const HOUSEHOLD_PROFILE_LIST_SAFE_FIELDS = new Set<string>([
+  'id',
+  'userId',
+  'name',
+  'profileMode',
+  'householdSize',
+  'jurisdictionCode',
+  'county',
+  'clientCaseId',
+  'clientIdentifier',
+  'isActive',
+  'hasChildren',
+  'hasElderly',
+  'hasDisabled',
+  'employmentStatus',
+  'housingStatus',
+  'filingStatus',
+  'elderlyOrDisabled',
+  'tags',
+  'notes',
+  'tenantId',
+  'jurisdictionId',
+  'retentionCategory',
+  'retentionUntil',
+  'retentionExpiresAt',
+  'legalHold',
+  'scheduledForDeletion',
+  'lastTaxYear',
+  'lastBenefitYear',
+  'lastUsedAt',
+  'createdAt',
+  'updatedAt',
+]);
+
+function sanitizeHouseholdProfileListItem(
+  raw: unknown,
+): Record<string, unknown> {
+  const safe: Record<string, unknown> = {};
+  if (raw === null || typeof raw !== 'object') return safe;
+  const obj = raw as Record<string, unknown>;
+  for (const key of HOUSEHOLD_PROFILE_LIST_SAFE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      safe[key] = obj[key];
+    }
+  }
+  return safe;
+}
+
+router.use(requireAuth);
+router.use(requireMinimumRole('eligibility_worker'));
+router.use(attachExecutionContext);
+
+/** @apiDoc {"title":"List ","auth":"user","description":"Returns a list of householdprofiles records in the Other domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    try {
+      const limit = Math.min(
+        Math.max(1, Number(req.query.limit) || DEFAULT_PAGE_SIZE),
+        MAX_PAGE_SIZE,
+      );
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+      const cursor =
+        typeof req.query.cursor === 'string' && req.query.cursor.trim()
+          ? req.query.cursor.trim()
+          : undefined;
+
+      const profiles = await householdProfilesRepository.findManyPaginated(
+        limit + 1,
+        offset,
+        cursor,
+      );
+
+      const hasMore = profiles.length > limit;
+      const rawPage = profiles.slice(0, limit);
+      const data = rawPage.map(sanitizeHouseholdProfileListItem);
+
+      res.json({
+        data,
+        limit,
+        offset: cursor ? undefined : offset,
+        nextOffset: !cursor && hasMore ? offset + limit : null,
+        nextCursor: hasMore ? rawPage[rawPage.length - 1].id : null,
+      });
+    } catch (error) {
+      logger.error('Failed to fetch household profiles', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve data', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+export default router;

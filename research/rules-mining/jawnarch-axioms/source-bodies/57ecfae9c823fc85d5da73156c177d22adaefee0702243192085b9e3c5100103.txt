@@ -1,0 +1,217 @@
+import { Router, Request, Response } from 'express';
+import { sql } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { getDb } from '../infrastructure/database';
+import { policySources } from '../../engine/policy/schema/policy.schema';
+import { safeError } from '../utils/safeErrorMessage';
+import {
+  runPolicySourceHealthCheck,
+  getPolicySourceHealthStatus,
+} from '../../engine/policy/services/policySourceHealthCheck.service';
+
+const logger = createLogger('policySources');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('eligibility_worker'));
+
+/** @apiDoc {"title":"List Policy Sources","auth":"min_role:eligibility_worker","description":"Lists registered policy-source candidates and their recorded status."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    const rows = await getDb()
+      .select()
+      .from(policySources)
+      .orderBy(policySources.jurisdiction, policySources.name);
+    res.json(rows);
+  }),
+);
+
+/** @apiDoc {"title":"Update Policy Source Settings","auth":"min_role:eligibility_worker","description":"Updates activation and schedule metadata for a registered source."} */
+router.patch(
+  '/:id',
+  asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { isActive, syncSchedule, syncType } = req.body as {
+      isActive?: boolean;
+      syncSchedule?: string;
+      syncType?: string;
+    };
+
+    const updates: Partial<typeof policySources.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+    if (isActive !== undefined) updates.isActive = isActive;
+    if (syncSchedule !== undefined) updates.syncSchedule = syncSchedule;
+    if (syncType !== undefined) updates.syncType = syncType;
+
+    try {
+      const [updated] = await getDb()
+        .update(policySources)
+        .set(updates)
+        .where(sql`${policySources.id}::text = ${id}`)
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ error: 'Policy source not found' });
+      }
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'POLICY_SOURCE_UPDATE',
+          resource: 'policy_sources',
+          resourceId: String(id),
+          details: { updates },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      return res.json(updated);
+    } catch (error) {
+      logger.error('Failed to update policy source', {
+        id,
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({ error: 'Failed to update policy source' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Sync Source","auth":"min_role:eligibility_worker","description":"Returns 501 until a source-specific ingestion adapter is registered; does not change source records."} */
+router.post(
+  '/:id/sync',
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.status(501).json({
+      success: false,
+      error: 'SOURCE_INGESTION_UNAVAILABLE',
+      message:
+        'No source-specific ingestion adapter is registered. No source status or timestamps were changed.',
+    });
+  }),
+);
+
+/** Healthy sources are re-checked every 7 days. */
+const HEALTHY_RECHECK_INTERVAL_DAYS = 7;
+/** Backoff cap for failing sources (hours). */
+const MAX_BACKOFF_HOURS = 72;
+
+/**
+ * Compute the estimated next-check timestamp for a source using the same
+ * logic as shouldSkipSource in policySourceHealthCheck.service.ts.
+ */
+function computeNextCheckAt(source: {
+  isReachable: boolean | null;
+  lastCheckedAt: Date | null;
+  consecutiveFailures: number | null;
+}): Date | null {
+  const lastChecked = source.lastCheckedAt;
+  if (!lastChecked) return null;
+
+  if (source.isReachable === true) {
+    const nextMs =
+      lastChecked.getTime() +
+      HEALTHY_RECHECK_INTERVAL_DAYS * 24 * 60 * 60 * 1_000;
+    return new Date(nextMs);
+  }
+
+  const failures = source.consecutiveFailures ?? 0;
+  if (failures > 0) {
+    const backoffHours = Math.min(Math.pow(2, failures), MAX_BACKOFF_HOURS);
+    const nextMs = lastChecked.getTime() + backoffHours * 60 * 60 * 1_000;
+    return new Date(nextMs);
+  }
+
+  return null;
+}
+
+/**
+ * GET /api/policy-sources/health
+ *
+ * Returns the current reachability status for all active policy sources.
+ * Does NOT trigger a new sweep — reads the last recorded state from the DB.
+ * Requires program_admin or platform_admin.
+ *
+ * Each row includes: id, name, jurisdiction, url, isReachable,
+ * lastCheckedAt, lastStatusCode, consecutiveFailures, nextCheckAt.
+ */
+/** @apiDoc {"title":"List Health","auth":"min_role:program_admin","description":"Returns a list of health records in the Policy domain. Requires minimum program_admin role."} */
+router.get(
+  '/health',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    const rows = await getPolicySourceHealthStatus();
+    const summary = {
+      total: rows.length,
+      reachable: rows.filter((r) => r.isReachable === true).length,
+      unreachable: rows.filter((r) => r.isReachable === false).length,
+      unchecked: rows.filter((r) => r.isReachable === null).length,
+    };
+    return res.json({
+      summary,
+      sources: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        jurisdiction: r.jurisdiction,
+        url: r.url,
+        isReachable: r.isReachable,
+        lastCheckedAt: r.lastCheckedAt,
+        lastStatusCode: r.lastStatusCode,
+        consecutiveFailures: r.consecutiveFailures ?? 0,
+        nextCheckAt: computeNextCheckAt(r),
+        syncStatus: r.syncStatus,
+        lastSyncAt: r.lastSyncAt,
+      })),
+    });
+  }),
+);
+
+/**
+ * POST /api/policy-sources/health/run
+ *
+ * Triggers an on-demand health-check sweep against all active policy sources.
+ * Long-running — responds once all HEAD requests complete (≤ ~60 s for 51 sources).
+ * Requires program_admin or platform_admin.
+ */
+/** @apiDoc {"title":"Run Health","auth":"min_role:program_admin","description":"Creates a new run record. Requires minimum program_admin role."} */
+router.post(
+  '/health/run',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    logger.info('On-demand policy source health-check triggered', {
+      userId: req.user?.id,
+    });
+    try {
+      await auditLogService.log({
+        userId: req.user?.id || 'system',
+        action: 'POLICY_SOURCE_HEALTH_CHECK_TRIGGERED',
+        resource: 'policy_sources',
+        details: { trigger: 'manual', userId: req.user?.id },
+        req,
+      });
+    } catch (auditErr) {
+      logger.warn('audit log write failed (non-fatal)', {
+        err: String(auditErr),
+      });
+    }
+
+    const summary = await runPolicySourceHealthCheck();
+    return res.json({
+      ok: true,
+      summary: {
+        total: summary.total,
+        reachable: summary.reachable,
+        unreachable: summary.unreachable,
+        newlyUnreachable: summary.newlyUnreachable,
+        durationMs: summary.durationMs,
+      },
+    });
+  }),
+);
+
+export default router;

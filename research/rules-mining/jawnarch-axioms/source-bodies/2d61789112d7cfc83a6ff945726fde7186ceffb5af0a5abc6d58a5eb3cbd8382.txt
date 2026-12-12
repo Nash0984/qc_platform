@@ -1,0 +1,619 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router } from 'express';
+import { safeError } from '../utils/safeErrorMessage';
+import { requireAuth, requirePermission } from '../middleware/auth';
+import {
+  x12TransactionService,
+  IntegrationNotConfiguredError,
+  type EnrollmentRecord,
+} from '../../programs/vita/x12Transaction.service';
+import {
+  hl7FhirService,
+  type FHIRHouseholdMember,
+  type FHIRCoverageInput,
+  type FHIRClaimInput,
+  type FHIREOBInput,
+} from '../../integrations/federal/fhir.service';
+import { cmsBlueButtonService } from '../../integrations/federal/cmsBlueButton.service';
+import { z } from 'zod';
+import { nanoid } from 'nanoid';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { LRUCache } from 'lru-cache';
+import { logger } from '../shared/logger.service';
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(requirePermission('integrations:manage'));
+
+const enrollmentMemberSchema = z.object({
+  memberId: z.string().min(1),
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  middleName: z.string().optional(),
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  gender: z.enum(['M', 'F', 'U']),
+  ssn: z.string().optional(),
+  relationshipCode: z.enum(['18', '01', '19', '53']),
+  maintenanceTypeCode: z.enum(['001', '002', '021', '024']),
+  maintenanceReasonCode: z.string().max(3),
+  eligibilityBeginDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  eligibilityEndDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  benefitStatusCode: z.enum(['A', 'C', 'S', 'T']),
+  handicapIndicator: z.boolean().optional(),
+  studentStatusCode: z.enum(['F', 'P', 'N']).optional(),
+  cobPayerName: z.string().optional(),
+  cobPayerId: z.string().optional(),
+  cobGroupNumber: z.string().optional(),
+  address: z
+    .object({
+      line1: z.string(),
+      line2: z.string().optional(),
+      city: z.string(),
+      state: z.string().length(2),
+      zip: z.string(),
+    })
+    .optional(),
+});
+
+const buildX12Schema = z.object({
+  sponsorName: z.string().min(1).max(60),
+  sponsorId: z.string().min(1).max(80),
+  payerName: z.string().min(1).max(60),
+  payerId: z.string().min(1).max(80),
+  referenceNumber: z.string().min(1).max(50),
+  programCode: z.string().max(3).optional(),
+  members: z.array(enrollmentMemberSchema).min(1),
+  caseId: z.string().optional(),
+  householdId: z.string().optional(),
+});
+
+/** @apiDoc {"title":"Create Build","auth":"user","description":"Creates a new build record. No authentication required.","requestShape":{"sponsorName":"required","sponsorId":"required","payerName":"required","payerId":"required","referenceNumber":"required","programCode":"required","members":"required","caseId":"required","householdId":"required"}} */
+router.post(
+  '/x12/834/build',
+  asyncHandler(async (req, res) => {
+    const parsed = buildX12Schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'Validation failed', details: parsed.error.flatten() });
+    }
+
+    try {
+      const transactionSet = x12TransactionService.buildEnrollmentTransaction({
+        ...parsed.data,
+        transactionDate: new Date(),
+      } as EnrollmentRecord);
+
+      const logId = await x12TransactionService.logTransaction(
+        transactionSet,
+        'outbound',
+        {
+          caseId: parsed.data.caseId,
+          householdId: parsed.data.householdId,
+          tenantId: req.user?.tenantId ?? undefined,
+          status: 'queued',
+        },
+      );
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'X12_TRANSACTION_BUILT',
+          resource: 'x12_integration',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[integrations] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return res.status(201).json({
+        success: true,
+        logId,
+        controlNumber: transactionSet.controlNumber,
+        isaControlNumber: transactionSet.isaControlNumber,
+        memberCount: transactionSet.memberCount,
+        segmentCount: transactionSet.segmentCount,
+        raw: transactionSet.raw,
+      });
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        return res.status(503).json({
+          error: safeError(err, 'Integration not configured'),
+          code: 'INTEGRATION_NOT_CONFIGURED',
+        });
+      }
+      return res.status(500).json({ error: 'X12 transaction build failed' });
+    }
+  }),
+);
+
+const parseX12Schema = z.object({
+  raw: z.string().min(1),
+});
+
+/** @apiDoc {"title":"Create Parse","auth":"user","description":"Creates a new parse record. No authentication required.","requestShape":{"raw":"required"}} */
+router.post(
+  '/x12/834/parse',
+  asyncHandler(async (req, res) => {
+    const parsed = parseX12Schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'Validation failed', details: parsed.error.flatten() });
+    }
+
+    const result = x12TransactionService.parseEnrollmentTransaction(
+      parsed.data.raw,
+    );
+    return res.status(result.success ? 200 : 422).json(result);
+  }),
+);
+
+const fhirPatientSchema = z.object({
+  medicaidId: z.string().min(1),
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  middleName: z.string().optional(),
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  gender: z.enum(['male', 'female', 'other', 'unknown']),
+  ssn: z.string().optional(),
+  preferredLanguage: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().email().optional(),
+  address: z
+    .object({
+      line: z.array(z.string()).optional(),
+      city: z.string().optional(),
+      state: z.string().optional(),
+      postalCode: z.string().optional(),
+      country: z.string().optional(),
+    })
+    .optional(),
+});
+
+const fhirCoverageSchema = z.object({
+  medicaidId: z.string().min(1),
+  patientFhirId: z.string().min(1),
+  subscriberId: z.string().min(1),
+  payerId: z.string().min(1),
+  payerName: z.string().min(1),
+  planName: z.string().optional(),
+  programCode: z.string().optional(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  copayAmountCents: z.number().int().min(0).optional(),
+  deductibleAmountCents: z.number().int().min(0).optional(),
+  outOfPocketMaxCents: z.number().int().min(0).optional(),
+});
+
+const fhirBundleSchema = z.object({
+  patient: fhirPatientSchema.optional(),
+  coverage: fhirCoverageSchema.optional(),
+  caseId: z.string().optional(),
+});
+
+/** @apiDoc {"title":"Create Bundle","auth":"user","description":"Creates a new bundle record. No authentication required.","requestShape":{"patient":"required","coverage":"required","caseId":"required"}} */
+router.post(
+  '/fhir/bundle',
+  asyncHandler(async (req, res) => {
+    const parsed = fhirBundleSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'Validation failed', details: parsed.error.flatten() });
+    }
+
+    try {
+      const resources: Parameters<typeof hl7FhirService.buildBundle>[0] = [];
+
+      if (parsed.data.patient) {
+        resources.push(
+          hl7FhirService.buildPatientResource(
+            parsed.data.patient as FHIRHouseholdMember,
+          ),
+        );
+      }
+
+      if (parsed.data.coverage) {
+        resources.push(
+          hl7FhirService.buildCoverageResource(
+            parsed.data.coverage as FHIRCoverageInput,
+          ),
+        );
+      }
+
+      if (resources.length === 0) {
+        return res.status(400).json({
+          error: 'At least one of patient or coverage must be provided',
+        });
+      }
+
+      const bundle = hl7FhirService.buildBundle(resources);
+      const result = await hl7FhirService.postBundle(bundle, {
+        caseId: parsed.data.caseId,
+        tenantId: req.user?.tenantId ?? undefined,
+        medicaidId:
+          parsed.data.patient?.medicaidId ?? parsed.data.coverage?.medicaidId,
+      });
+
+      return res.status(result.success ? 201 : 502).json(result);
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        return res.status(503).json({
+          error: safeError(err, 'Integration not configured'),
+          code: 'INTEGRATION_NOT_CONFIGURED',
+        });
+      }
+      return res.status(500).json({ error: 'FHIR bundle post failed' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Build","auth":"user","description":"Creates a new build record. No authentication required.","requestShape":{"medicaidId":"required","firstName":"required","lastName":"required","middleName":"required","dateOfBirth":"required","gender":"required","ssn":"required","preferredLanguage":"required","phone":"required","email":"required","address":"required"}} */
+router.post('/fhir/patient/build', (req, res) => {
+  const parsed = fhirPatientSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json({ error: 'Validation failed', details: parsed.error.flatten() });
+  }
+  auditLogService
+    .logSensitiveAccess(
+      String(
+        (req as unknown as { user?: { id?: number } }).user?.id ?? 'anonymous',
+      ),
+      'fhir_patient_build',
+      'fhir_patient',
+      ['ssn', 'dateOfBirth', 'medicaidId'],
+      req,
+    )
+    .catch((err) => {
+      logger.warn('[integrations] operation failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  const resource = hl7FhirService.buildPatientResource(
+    parsed.data as FHIRHouseholdMember,
+  );
+  return res.json(resource);
+});
+
+/** @apiDoc {"title":"Get Patient","auth":"user","description":"Returns a single patient record by the provided identifier. No authentication required."} */
+router.get(
+  '/fhir/patient/:medicaidId',
+  asyncHandler(async (req, res) => {
+    try {
+      const result = await hl7FhirService.getPatientByMedicaidId(
+        String(req.params.medicaidId),
+        {
+          tenantId: req.user?.tenantId ?? undefined,
+        },
+      );
+      return res.status(result.success ? 200 : 404).json(result);
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        return res.status(503).json({
+          error: safeError(err, 'Integration not configured'),
+          code: 'INTEGRATION_NOT_CONFIGURED',
+        });
+      }
+      return res.status(500).json({ error: 'FHIR patient lookup failed' });
+    }
+  }),
+);
+
+const fhirClaimSchema = z.object({
+  patientFhirId: z.string().min(1),
+  coverageFhirId: z.string().optional(),
+  providerId: z.string().optional(),
+  providerName: z.string().optional(),
+  serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  claimType: z.enum([
+    'oral',
+    'pharmacy',
+    'professional',
+    'institutional',
+    'vision',
+  ]),
+  totalAmountCents: z.number().int().min(0),
+  lineItems: z
+    .array(
+      z.object({
+        sequence: z.number().int().min(1),
+        productServiceCode: z.string().min(1),
+        unitAmountCents: z.number().int().min(0),
+        quantity: z.number().positive().optional(),
+      }),
+    )
+    .optional(),
+  referenceId: z.string().optional(),
+});
+
+/** @apiDoc {"title":"Create Build","auth":"user","description":"Creates a new build record. No authentication required.","requestShape":{"patientFhirId":"required","coverageFhirId":"required","providerId":"required","providerName":"required","serviceDate":"required","claimType":"required","totalAmountCents":"required","lineItems":"required","referenceId":"required"}} */
+router.post('/fhir/claim/build', (req, res) => {
+  const parsed = fhirClaimSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json({ error: 'Validation failed', details: parsed.error.flatten() });
+  }
+  const resource = hl7FhirService.buildClaimResource(
+    parsed.data as FHIRClaimInput,
+  );
+  return res.json(resource);
+});
+
+const fhirEOBSchema = z.object({
+  patientFhirId: z.string().min(1),
+  claimFhirId: z.string().optional(),
+  coverageFhirId: z.string().optional(),
+  payerName: z.string().min(1),
+  payerId: z.string().min(1),
+  serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  totalAmountCents: z.number().int().min(0),
+  paymentAmountCents: z.number().int().min(0),
+  patientResponsibilityCents: z.number().int().min(0).optional(),
+  outcome: z.enum(['queued', 'partial', 'complete', 'error']).optional(),
+  lineItems: z
+    .array(
+      z.object({
+        sequence: z.number().int().min(1),
+        productServiceCode: z.string().min(1),
+        adjudicatedAmountCents: z.number().int().min(0),
+      }),
+    )
+    .optional(),
+});
+
+/** @apiDoc {"title":"Create Build","auth":"user","description":"Creates a new build record. No authentication required.","requestShape":{"patientFhirId":"required","claimFhirId":"required","coverageFhirId":"required","payerName":"required","payerId":"required","serviceDate":"required","totalAmountCents":"required","paymentAmountCents":"required","patientResponsibilityCents":"required","outcome":"required","lineItems":"required"}} */
+router.post('/fhir/eob/build', (req, res) => {
+  const parsed = fhirEOBSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json({ error: 'Validation failed', details: parsed.error.flatten() });
+  }
+  const resource = hl7FhirService.buildExplanationOfBenefitResource(
+    parsed.data as FHIREOBInput,
+  );
+  return res.json(resource);
+});
+
+interface OAuthStateEntry {
+  userId: string;
+  tenantId: string | undefined;
+}
+
+const STATE_TTL_MS = 10 * 60 * 1000;
+const cmsBbStateStore = new LRUCache<string, OAuthStateEntry>({
+  max: 500, // concurrent OAuth flows in flight
+  ttl: STATE_TTL_MS,
+});
+
+/** @apiDoc {"title":"List Authorize","auth":"user","description":"Returns a list of authorize records in the Other domain. No authentication required."} */
+router.get('/cms-bb/authorize', (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'User ID required' });
+  try {
+    const state = nanoid(32);
+    cmsBbStateStore.set(state, {
+      userId: String(userId),
+      tenantId: req.user?.tenantId ?? undefined,
+    });
+    const url = cmsBlueButtonService.buildAuthorizationUrl(state);
+    return res.json({ authorizationUrl: url, state });
+  } catch (err) {
+    if (err instanceof IntegrationNotConfiguredError) {
+      return res.status(503).json({
+        error: safeError(err, 'Integration not configured'),
+        code: 'INTEGRATION_NOT_CONFIGURED',
+      });
+    }
+    return res.status(500).json({ error: 'Failed to build authorization URL' });
+  }
+});
+
+const callbackSchema = z.object({
+  code: z.string().min(1),
+  state: z.string().min(1),
+  caseId: z.string().optional(),
+});
+
+function validateStateEntry(
+  state: string,
+  userId: string,
+): { valid: boolean; entry?: OAuthStateEntry } {
+  const entry = cmsBbStateStore.get(state);
+  if (!entry) return { valid: false };
+  if (entry.userId !== userId) return { valid: false };
+  return { valid: true, entry };
+}
+
+/** @apiDoc {"title":"Create Callback","auth":"user","description":"Creates a new callback record. No authentication required.","requestShape":{"code":"required","state":"required","caseId":"required"}} */
+router.post(
+  '/cms-bb/callback',
+  asyncHandler(async (req, res) => {
+    const parsed = callbackSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'Validation failed', details: parsed.error.flatten() });
+    }
+
+    const { code, state, caseId } = parsed.data;
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'User ID required' });
+
+    const { valid } = validateStateEntry(state, String(userId));
+    if (!valid) {
+      return res.status(400).json({
+        error: 'Invalid or expired OAuth state parameter',
+        code: 'INVALID_STATE',
+      });
+    }
+    cmsBbStateStore.delete(state);
+
+    try {
+      const result = await cmsBlueButtonService.exchangeCodeForTokens(
+        code,
+        String(userId),
+        {
+          caseId,
+          tenantId: req.user?.tenantId ?? undefined,
+        },
+      );
+      return res.status(result.success ? 200 : 400).json({
+        success: result.success,
+        patientFhirId: result.tokenSet?.patientFhirId,
+        scope: result.tokenSet?.scope,
+        errorMessage: result.errorMessage,
+      });
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        return res.status(503).json({
+          error: safeError(err, 'Integration not configured'),
+          code: 'INTEGRATION_NOT_CONFIGURED',
+        });
+      }
+      return res.status(500).json({ error: 'Token exchange failed' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Callback","auth":"user","description":"Returns a list of callback records in the Other domain. No authentication required."} */
+router.get(
+  '/cms-bb/callback',
+  asyncHandler(async (req, res) => {
+    const {
+      code,
+      state,
+      error: oauthError,
+    } = req.query as Record<string, string | undefined>;
+
+    if (oauthError) {
+      return res.status(400).json({
+        error: `OAuth authorization denied: ${oauthError}`,
+        code: 'OAUTH_DENIED',
+      });
+    }
+
+    if (!code || !state) {
+      return res.status(400).json({
+        error: 'Missing code or state parameter',
+        code: 'INVALID_CALLBACK',
+      });
+    }
+
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'User ID required' });
+
+    const { valid } = validateStateEntry(state, String(userId));
+    if (!valid) {
+      return res.status(400).json({
+        error: 'Invalid or expired OAuth state parameter',
+        code: 'INVALID_STATE',
+      });
+    }
+    cmsBbStateStore.delete(state);
+
+    try {
+      const result = await cmsBlueButtonService.exchangeCodeForTokens(
+        code,
+        String(userId),
+        {
+          tenantId: req.user?.tenantId ?? undefined,
+        },
+      );
+      return res.status(result.success ? 200 : 400).json({
+        success: result.success,
+        patientFhirId: result.tokenSet?.patientFhirId,
+        scope: result.tokenSet?.scope,
+        errorMessage: result.errorMessage,
+      });
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        return res.status(503).json({
+          error: safeError(err, 'Integration not configured'),
+          code: 'INTEGRATION_NOT_CONFIGURED',
+        });
+      }
+      return res.status(500).json({ error: 'Token exchange failed' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Eob","auth":"user","description":"Returns a list of eob records in the Other domain. No authentication required."} */
+router.get(
+  '/cms-bb/eob',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'User ID required' });
+
+    try {
+      const result = await cmsBlueButtonService.getExplanationOfBenefit(
+        String(userId),
+        {
+          tenantId: req.user?.tenantId ?? undefined,
+        },
+      );
+      return res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        return res.status(503).json({
+          error: safeError(err, 'Integration not configured'),
+          code: 'INTEGRATION_NOT_CONFIGURED',
+        });
+      }
+      return res.status(500).json({ error: 'EOB retrieval failed' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Coverage","auth":"user","description":"Returns a list of coverage records in the Other domain. No authentication required."} */
+router.get(
+  '/cms-bb/coverage',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'User ID required' });
+
+    try {
+      const result = await cmsBlueButtonService.getCoverage(String(userId), {
+        tenantId: req.user?.tenantId ?? undefined,
+      });
+      return res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        return res.status(503).json({
+          error: safeError(err, 'Integration not configured'),
+          code: 'INTEGRATION_NOT_CONFIGURED',
+        });
+      }
+      return res.status(500).json({ error: 'Coverage retrieval failed' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Delete Token","auth":"user","description":"Permanently removes the tokens record identified by the path parameter. No authentication required."} */
+router.delete(
+  '/cms-bb/tokens',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'User ID required' });
+
+    await cmsBlueButtonService.revokeTokens(String(userId));
+    return res.json({
+      success: true,
+      message: 'CMS Blue Button tokens revoked',
+    });
+  }),
+);
+
+export default router;

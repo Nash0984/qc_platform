@@ -1,0 +1,313 @@
+/**
+ * generateSmtLib — SMT-LIB 2.6 program generator for JAWN formal axioms.
+ *
+ * Produces a standalone, portable SMT-LIB 2.6 text from a z3_logic assertion
+ * string by:
+ *   1. Tokenising the assertion with a recursive-descent type inferrer.
+ *   2. Emitting `(set-logic QF_LIA)` (quantifier-free linear integer arithmetic).
+ *   3. Emitting `(declare-const …)` for every free variable (Int or Bool).
+ *   4. Emitting `(assert (>= varName 0))` for every Int variable.
+ *   5. Emitting the original assertion verbatim.
+ *   6. Emitting `(check-sat)`.
+ *
+ * Type inference rules (QF_LIA domain):
+ *   - A variable is **Int** if it appears as an operand of `*`, `div`, `+`, `-`,
+ *     or is compared (`<=`, `>=`, `<`, `>`) against a number or another variable
+ *     in that same position, or if the right-hand side of `(= var rhs)` is a
+ *     number literal or arithmetic sub-expression.
+ *   - A variable is **Bool** if it appears directly after `(assert`, as an
+ *     operand of `not`, `and`, `or`, `=>`, or as the left-hand side of
+ *     `(= var true/false)`.
+ *   - **Int wins**: if a variable is ever inferred as Int it stays Int regardless
+ *     of other occurrences (Bool context can contain Int sub-expressions via
+ *     comparison operators — e.g. `(and (> age 0) boolFlag)`).
+ *
+ * Used by:
+ *   - `api/db/authority/sources/seedZ3FormalRules.ts`  (authoring-time source validation)
+ *   - `scripts/backfill-z3-smt.ts`          (one-time migration)
+ *
+ * @module
+ */
+
+export type SmtVarType = 'Int' | 'Bool';
+
+/** SMT-LIB 2.6 reserved keywords that must never be treated as variables. */
+const SMT_KEYWORDS = new Set([
+  'assert',
+  'and',
+  'or',
+  'not',
+  '=>',
+  '=',
+  '<=',
+  '>=',
+  '<',
+  '>',
+  '+',
+  '-',
+  '*',
+  'div',
+  'mod',
+  'ite',
+  'let',
+  'forall',
+  'exists',
+  'true',
+  'false',
+  'Int',
+  'Bool',
+  'set-logic',
+  'declare-const',
+  'check-sat',
+  'QF_LIA',
+  'QF_BV',
+  'ALL',
+]);
+
+/** Tokenise an SMT-LIB assertion string into a flat list of tokens. */
+function tokenize(s: string): string[] {
+  const re = /=>|<=|>=|[()=<>*+-]|[a-zA-Z_][a-zA-Z0-9_]*|[0-9]+/g;
+  const out: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s)) !== null) out.push(m[0]);
+  return out;
+}
+
+/** Recursive-descent type inferrer operating on a flat token list. */
+class TypeInferrer {
+  private readonly toks: string[];
+  private pos = 0;
+  private readonly types = new Map<string, SmtVarType>();
+
+  constructor(tokens: string[]) {
+    this.toks = tokens;
+  }
+
+  private peek(): string | undefined {
+    return this.toks[this.pos];
+  }
+
+  private consume(): string {
+    return this.toks[this.pos++];
+  }
+
+  /** Record a variable's type — Int always wins over Bool. */
+  private record(name: string, type: SmtVarType): void {
+    if (SMT_KEYWORDS.has(name) || !/^[a-zA-Z]/.test(name)) return;
+    if (type === 'Int' || !this.types.has(name)) {
+      this.types.set(name, type);
+    }
+  }
+
+  /** Parse one expression that is expected to have the given type. */
+  private parseExpr(expected: SmtVarType): void {
+    const tok = this.peek();
+    if (tok === undefined) return;
+
+    if (tok === '(') {
+      this.parseSExpr(expected);
+    } else if (tok === 'true' || tok === 'false') {
+      this.consume();
+    } else if (/^[0-9]+$/.test(tok)) {
+      this.consume();
+    } else if (/^[a-zA-Z_]/.test(tok)) {
+      const name = this.consume();
+      this.record(name, expected);
+    } else {
+      this.consume();
+    }
+  }
+
+  /** Parse an s-expression `( op args… )`. */
+  private parseSExpr(expected: SmtVarType): void {
+    if (this.peek() !== '(') return;
+    this.consume(); // '('
+
+    const op = this.peek();
+    if (op === undefined) return;
+    this.consume(); // operator
+
+    switch (op) {
+      case 'assert':
+        this.parseExpr('Bool');
+        break;
+
+      case 'and':
+      case 'or':
+        while (this.peek() !== ')' && this.peek() !== undefined) {
+          this.parseExpr('Bool');
+        }
+        break;
+
+      case 'not':
+        this.parseExpr('Bool');
+        break;
+
+      case '=>':
+        this.parseExpr('Bool');
+        this.parseExpr('Bool');
+        break;
+
+      case '=':
+        this.parseEquality();
+        break;
+
+      case '<=':
+      case '>=':
+      case '<':
+      case '>':
+        // Both operands in a QF_LIA comparison are Int.
+        this.parseExpr('Int');
+        this.parseExpr('Int');
+        break;
+
+      case '*':
+      case '+':
+      case '-':
+      case 'div':
+      case 'mod':
+        while (this.peek() !== ')' && this.peek() !== undefined) {
+          this.parseExpr('Int');
+        }
+        break;
+
+      default:
+        // Unknown operator — fall through, consuming children as expected type.
+        while (this.peek() !== ')' && this.peek() !== undefined) {
+          this.parseExpr(expected);
+        }
+        break;
+    }
+
+    if (this.peek() === ')') this.consume();
+  }
+
+  /**
+   * Parse the two arguments of `(= lhs rhs)`.
+   *
+   * Strategy: peek at the second argument first:
+   *   - `true` / `false`  → lhs is Bool
+   *   - numeric literal   → lhs is Int
+   *   - `(` sub-expr      → lhs is Int (arithmetic context in QF_LIA)
+   *   - identifier        → mirror lhs type (default Bool)
+   */
+  private parseEquality(): void {
+    // Save position so we can look ahead.
+    const savedPos = this.pos;
+    const savedTypes = new Map(this.types);
+
+    // Skip the first argument to find the second.
+    this.skipExpr();
+    const second = this.peek();
+
+    // Restore and re-parse with the inferred type.
+    this.pos = savedPos;
+    for (const [k, v] of savedTypes) this.types.set(k, v);
+    // (We will re-add any types the skip set; restoring savedTypes is sufficient
+    //  because skipExpr doesn't mutate this.types.)
+
+    if (second === 'true' || second === 'false') {
+      this.parseExpr('Bool');
+      this.consume(); // true/false
+    } else if (
+      second !== undefined &&
+      (/^[0-9]+$/.test(second) || second === '(')
+    ) {
+      this.parseExpr('Int');
+      this.parseExpr('Int');
+    } else {
+      this.parseExpr('Bool');
+      this.parseExpr('Bool');
+    }
+  }
+
+  /**
+   * Advance past one expression without recording any type information.
+   * Used for lookahead in parseEquality.
+   */
+  private skipExpr(): void {
+    const tok = this.peek();
+    if (tok === undefined) return;
+    if (tok === '(') {
+      this.consume();
+      let depth = 1;
+      while (this.pos < this.toks.length && depth > 0) {
+        const t = this.consume();
+        if (t === '(') depth++;
+        else if (t === ')') depth--;
+      }
+    } else {
+      this.consume();
+    }
+  }
+
+  run(): Map<string, SmtVarType> {
+    this.parseSExpr('Bool');
+    return this.types;
+  }
+}
+
+/**
+ * Infer the SMT-LIB type of every free variable in a z3_logic assertion.
+ *
+ * @param z3Logic — e.g. `(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))`
+ * @returns Map from variable name to 'Int' | 'Bool'
+ */
+export function inferVarTypes(z3Logic: string): Map<string, SmtVarType> {
+  const tokens = tokenize(z3Logic);
+  return new TypeInferrer(tokens).run();
+}
+
+/**
+ * Generate a portable, standalone SMT-LIB 2.6 program from a z3_logic string.
+ *
+ * @param z3Logic      — The assertion string (e.g. from `formal_rules.z3_logic`)
+ * @param ruleName     — Human-readable rule name used in header comments
+ * @param citation     — Statutory/regulatory citation used in header comments
+ * @param oscalIds     — Optional OSCAL control IDs (NIST SP 800-53 Rev 5)
+ * @returns            — A newline-joined SMT-LIB 2.6 program string
+ */
+export function generateSmtLib(
+  z3Logic: string,
+  ruleName: string,
+  citation: string,
+  oscalIds: string[] = [],
+): string {
+  const varTypes = inferVarTypes(z3Logic);
+
+  const lines: string[] = [];
+
+  // Header comments
+  lines.push(`; ${ruleName}`);
+  lines.push(`; ${citation}`);
+  if (oscalIds.length > 0) {
+    lines.push(`; OSCAL: ${oscalIds.join(', ')} (NIST SP 800-53 Rev 5)`);
+  }
+
+  // Logic declaration
+  lines.push('(set-logic QF_LIA)');
+
+  // Sort variables for deterministic output: Int first, then Bool, alpha within each.
+  const intVars = [...varTypes.entries()]
+    .filter(([, t]) => t === 'Int')
+    .map(([n]) => n)
+    .sort();
+  const boolVars = [...varTypes.entries()]
+    .filter(([, t]) => t === 'Bool')
+    .map(([n]) => n)
+    .sort();
+
+  for (const v of intVars) lines.push(`(declare-const ${v} Int)`);
+  for (const v of boolVars) lines.push(`(declare-const ${v} Bool)`);
+
+  // Non-negativity constraints for Int variables
+  for (const v of intVars) lines.push(`(assert (>= ${v} 0))`);
+
+  // The original axiom assertion
+  lines.push(z3Logic);
+
+  // Satisfiability check
+  lines.push('(check-sat)');
+
+  return lines.join('\n');
+}

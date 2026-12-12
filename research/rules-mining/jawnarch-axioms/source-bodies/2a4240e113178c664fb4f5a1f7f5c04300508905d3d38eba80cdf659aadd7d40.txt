@@ -1,0 +1,345 @@
+/**
+ * Explicit, credential-safe authority bootstrap. It is deliberately separate
+ * from schema migration because creating roles requires CREATEROLE and must
+ * never be attempted by a web process or a restricted application identity.
+ * Run it before db:migrate and again after: the first run also creates the
+ * historical roles the 0000 baseline names, and the run after the baseline
+ * drops the bootstrap-only ones. Before it drops one, it hands what the role
+ * owns to jawn_iee_migrations and drops its privileges in every database that
+ * records a dependency on it. It keeps a role, and says why, when the role is
+ * still a member of or granted to another role, or when it cannot do that.
+ */
+import pg from 'pg';
+import {
+  ALL_DATABASE_AUTHORITY_ROLES,
+  BASELINE_APPLIED_SQL,
+  BASELINE_BOOTSTRAP_ONLY_ROLES,
+  BASELINE_HISTORY_ROLES,
+  BOOTSTRAP_ONLY_ROLE_REMAINING_DEPENDENCIES_SQL,
+  BOOTSTRAP_ONLY_ROLE_STATUS_SQL,
+  type BootstrapOnlyRoleStatus,
+  baselineHistoryRoleSql,
+  databaseAuthoritySql,
+  dropBootstrapOnlyRoleSql,
+  planBootstrapOnlyRoleRetirement,
+  releaseBootstrapOnlyRoleSql,
+  retireBaselineHistoryRoleSql,
+  validateBaselineHistoryRoles,
+  findExcessiveDatabaseAuthorityRoles,
+  validateDatabaseAuthorityRoles,
+} from '../source/api/db/authority/databaseAuthority';
+
+type BootstrapOnlyRole = (typeof BASELINE_BOOTSTRAP_ONLY_ROLES)[number];
+
+const ROLE_ATTRIBUTES_SQL = `SELECT rolname, rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls, rolinherit
+   FROM pg_roles WHERE rolname = ANY($1::text[])`;
+
+function hasCapability(name: string): boolean {
+  return (process.env.jawn_db_capabilities ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .includes(name);
+}
+
+/**
+ * Clears one bootstrap-only role in another database of the same server,
+ * in that database's own transaction. REASSIGN OWNED and DROP OWNED act only
+ * on the database they run in.
+ */
+async function releaseRoleInDatabase(
+  authorityUrl: string,
+  databaseName: string,
+  role: BootstrapOnlyRole,
+): Promise<void> {
+  const url = new URL(authorityUrl);
+  url.pathname = `/${encodeURIComponent(databaseName)}`;
+  const client = new pg.Client({
+    connectionString: url.toString(),
+    application_name: 'jawn-database-authority-bootstrap',
+  });
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    for (const statement of releaseBootstrapOnlyRoleSql(role))
+      await client.query(statement);
+    const remaining = await client.query<{ remaining: number }>(
+      BOOTSTRAP_ONLY_ROLE_REMAINING_DEPENDENCIES_SQL,
+      [role],
+    );
+    const count = remaining.rows[0]?.remaining ?? 0;
+    if (count > 0)
+      throw new Error(
+        `${count} object or privilege dependencies remain that this administrator cannot hand over or revoke`,
+      );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'unknown error';
+}
+
+/** PostgreSQL puts the objects that block DROP ROLE in the error's detail. */
+function errorDetail(error: unknown): string {
+  return error instanceof Error &&
+    'detail' in error &&
+    typeof error.detail === 'string'
+    ? ` ${error.detail.replaceAll('\n', '; ')}`
+    : '';
+}
+
+/** Checks the capability and identity settings and returns the authority URL. */
+function requireAuthorityUrl(): string {
+  if (!hasCapability('authority-provisioning')) {
+    throw new Error(
+      'Authority bootstrap requires jawn_db_capabilities=authority-provisioning.',
+    );
+  }
+  const url = process.env.jawn_database_authority_url;
+  if (!url)
+    throw new Error(
+      'jawn_database_authority_url is required for authority bootstrap.',
+    );
+  if (
+    process.env.jawn_database_identity !== 'jawn_iee' ||
+    (process.env.jawn_database_identity_mode ?? 'dedicated') !== 'dedicated'
+  ) {
+    throw new Error(
+      'Authority bootstrap requires jawn_database_identity=jawn_iee in dedicated mode.',
+    );
+  }
+  return url;
+}
+
+/** Refuses any database other than jawn_iee and any login other than the non-superuser jawn_iee_admin with CREATEROLE. */
+async function assertAuthorityPrincipal(client: pg.PoolClient): Promise<void> {
+  const principal = await client.query<{
+    rolcreaterole: boolean;
+    database_identity: string;
+    role_name: string;
+    is_superuser: boolean;
+  }>(
+    `SELECT role.rolcreaterole,
+            current_database() AS database_identity,
+            current_user AS role_name,
+            role.rolsuper AS is_superuser
+       FROM pg_roles role
+      WHERE role.rolname = current_user`,
+  );
+  const row = principal.rows[0];
+  if (row?.database_identity !== 'jawn_iee')
+    throw new Error(
+      'Authority bootstrap connected to the wrong physical database; expected jawn_iee.',
+    );
+  if (row?.role_name !== 'jawn_iee_admin' || row?.is_superuser)
+    throw new Error(
+      'Authority bootstrap requires the non-superuser jawn_iee_admin operator role.',
+    );
+  if (!row?.rolcreaterole)
+    throw new Error('Authority bootstrap requires a CREATEROLE principal.');
+}
+
+async function assertNoUnsafeExistingRoles(
+  client: pg.PoolClient,
+): Promise<void> {
+  const existing = await client.query(ROLE_ATTRIBUTES_SQL, [
+    [...ALL_DATABASE_AUTHORITY_ROLES, ...BASELINE_HISTORY_ROLES],
+  ]);
+  const unsafe = findExcessiveDatabaseAuthorityRoles(existing.rows);
+  if (unsafe.length)
+    throw new Error(
+      `Refusing to alter unsafe existing authority roles: ${unsafe.join('; ')}`,
+    );
+}
+
+async function isBaselineApplied(client: pg.PoolClient): Promise<boolean> {
+  const baseline = await client.query<{ applied: boolean }>(
+    BASELINE_APPLIED_SQL,
+  );
+  return baseline.rows[0]?.applied === true;
+}
+
+/**
+ * Clears the role in each other database that records a dependency on it.
+ * Returns why the role is kept, or undefined when every database is clear.
+ */
+async function releaseRoleInOtherDatabases(
+  url: string,
+  role: BootstrapOnlyRole,
+  databaseNames: string[],
+): Promise<string | undefined> {
+  for (const databaseName of databaseNames) {
+    try {
+      await releaseRoleInDatabase(url, databaseName, role);
+    } catch (error) {
+      return `Kept role ${role}: its objects and privileges in database ${databaseName} could not be cleared (${errorMessage(error)}). Clear them there, then run db:authority:provision again.`;
+    }
+  }
+  return undefined;
+}
+
+/** Decides which bootstrap-only roles to drop and why the others are kept. */
+async function planBootstrapOnlyRoleDrops(
+  client: pg.PoolClient,
+  url: string,
+): Promise<{ keptRoleMessages: string[]; rolesToDrop: BootstrapOnlyRole[] }> {
+  const statuses = await client.query<BootstrapOnlyRoleStatus>(
+    BOOTSTRAP_ONLY_ROLE_STATUS_SQL,
+    [[...BASELINE_BOOTSTRAP_ONLY_ROLES]],
+  );
+  const plan = planBootstrapOnlyRoleRetirement(statuses.rows);
+  const keptRoleMessages = [...plan.kept];
+  const rolesToDrop: BootstrapOnlyRole[] = [];
+  for (const role of plan.drop) {
+    const status = statuses.rows.find(({ rolname }) => rolname === role);
+    const kept = await releaseRoleInOtherDatabases(
+      url,
+      role,
+      status?.other_databases ?? [],
+    );
+    if (kept) keptRoleMessages.push(kept);
+    else rolesToDrop.push(role);
+  }
+  return { keptRoleMessages, rolesToDrop };
+}
+
+/** Creates the authority roles, then creates or retires the baseline history roles. */
+async function applyAuthorityRoleSql(
+  client: pg.PoolClient,
+  baselineApplied: boolean,
+): Promise<void> {
+  for (const statement of databaseAuthoritySql()) await client.query(statement);
+  for (const statement of baselineApplied
+    ? retireBaselineHistoryRoleSql()
+    : baselineHistoryRoleSql())
+    await client.query(statement);
+}
+
+/**
+ * Drops one bootstrap-only role inside a savepoint. Returns why the role is
+ * kept when the drop fails, or undefined when it is dropped.
+ */
+async function dropBootstrapOnlyRole(
+  client: pg.PoolClient,
+  role: BootstrapOnlyRole,
+): Promise<string | undefined> {
+  await client.query('SAVEPOINT bootstrap_only_role');
+  try {
+    for (const statement of dropBootstrapOnlyRoleSql(role))
+      await client.query(statement);
+    await client.query('RELEASE SAVEPOINT bootstrap_only_role');
+    return undefined;
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT bootstrap_only_role');
+    return `Kept role ${role}: it could not be dropped (${errorMessage(error)}${errorDetail(error)}). Clear what still refers to it, then run db:authority:provision again.`;
+  }
+}
+
+async function dropBootstrapOnlyRoles(
+  client: pg.PoolClient,
+  rolesToDrop: BootstrapOnlyRole[],
+): Promise<string[]> {
+  const keptRoleMessages: string[] = [];
+  for (const role of rolesToDrop) {
+    const kept = await dropBootstrapOnlyRole(client, role);
+    if (kept) keptRoleMessages.push(kept);
+  }
+  return keptRoleMessages;
+}
+
+async function findEmbeddingWriterMembershipErrors(
+  client: pg.PoolClient,
+): Promise<string[]> {
+  const embeddingMemberships = await client.query<{ rolname: string }>(
+    `SELECT granted.rolname
+       FROM pg_auth_members membership
+       JOIN pg_roles granted ON granted.oid = membership.roleid
+       JOIN pg_roles member ON member.oid = membership.member
+      WHERE member.rolname = 'jawn_iee_embedding_writer'
+      ORDER BY granted.rolname`,
+  );
+  if (embeddingMemberships.rowCount === 0) return [];
+  return [
+    `role jawn_iee_embedding_writer retains unexpected memberships: ${embeddingMemberships.rows
+      .map(({ rolname }) => rolname)
+      .join(', ')}`,
+  ];
+}
+
+/** Lists every role that still differs from its contract after reconciliation. */
+async function findUnresolvedRoles(
+  client: pg.PoolClient,
+  baselineApplied: boolean,
+): Promise<string[]> {
+  const reconciled = await client.query(ROLE_ATTRIBUTES_SQL, [
+    ALL_DATABASE_AUTHORITY_ROLES,
+  ]);
+  const unresolved = validateDatabaseAuthorityRoles(reconciled.rows);
+  if (!baselineApplied) {
+    const history = await client.query(ROLE_ATTRIBUTES_SQL, [
+      BASELINE_HISTORY_ROLES,
+    ]);
+    unresolved.push(...validateBaselineHistoryRoles(history.rows));
+  }
+  unresolved.push(...(await findEmbeddingWriterMembershipErrors(client)));
+  return unresolved;
+}
+
+async function provisionAuthorityRoles(
+  client: pg.PoolClient,
+  url: string,
+): Promise<void> {
+  await assertAuthorityPrincipal(client);
+  await assertNoUnsafeExistingRoles(client);
+  // Before the 0000 baseline first runs, create the historical roles it
+  // names. After it has run, drop the ones it used to drop.
+  const baselineApplied = await isBaselineApplied(client);
+  const { keptRoleMessages, rolesToDrop } = baselineApplied
+    ? await planBootstrapOnlyRoleDrops(client, url)
+    : { keptRoleMessages: [], rolesToDrop: [] };
+  await client.query('BEGIN');
+  await applyAuthorityRoleSql(client, baselineApplied);
+  keptRoleMessages.push(...(await dropBootstrapOnlyRoles(client, rolesToDrop)));
+  const unresolved = await findUnresolvedRoles(client, baselineApplied);
+  if (unresolved.length)
+    throw new Error(
+      `Authority role reconciliation did not converge: ${unresolved.join('; ')}`,
+    );
+  await client.query('COMMIT');
+  for (const message of keptRoleMessages) process.stdout.write(`${message}\n`);
+  process.stdout.write('Database authority roles provisioned and validated.\n');
+}
+
+async function main(): Promise<void> {
+  const url = requireAuthorityUrl();
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: 1,
+    application_name: 'jawn-database-authority-bootstrap',
+  });
+  try {
+    const client = await pool.connect();
+    try {
+      await provisionAuthorityRoles(client, url);
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
+void main().catch((error: unknown) => {
+  process.stderr.write(
+    `Database authority bootstrap failed: ${errorMessage(error)}${errorDetail(error)}\n`,
+  );
+  process.exitCode = 1;
+});

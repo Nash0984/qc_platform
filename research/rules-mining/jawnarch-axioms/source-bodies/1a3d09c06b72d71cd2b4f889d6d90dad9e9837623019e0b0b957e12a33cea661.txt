@@ -1,0 +1,322 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Churn Tracking API Routes
+ * Per FWF/Code for America and SNAP Payment Accuracy guidance
+ *
+ * All routes are tenant and context aware with proper auth and permissions
+ */
+
+import { Router, Request, Response } from 'express';
+import { churnTrackingService } from '../../quality-control/prediction/ml/churnTracking.service';
+import { logger } from '../shared/logger.service';
+import {
+  requireAuth,
+  requirePermission,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+
+const ChurnTrackingPostSchema = z.object({
+  program: z.string(),
+});
+
+const ChurnTrackingPostSchema2 = z.object({
+  churnRisk: z.number().min(0).max(1).optional(),
+});
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(attachExecutionContext);
+router.use(requirePermission('admin:audit'));
+router.use(requireMinimumRole('supervisor'));
+
+/** @apiDoc {"title":"List Metrics","auth":"user","description":"Returns a list of metrics records in the Analytics domain. No authentication required."} */
+router.get(
+  '/metrics',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const metrics = await churnTrackingService.calculateChurnMetrics();
+
+      res.json(metrics);
+    } catch (error: unknown) {
+      logger.error('Failed to fetch churn metrics', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.getMetrics',
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch churn metrics' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List High Risk","auth":"user","description":"Returns a list of high risk records in the Analytics domain. No authentication required."} */
+router.get(
+  '/high-risk',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+
+      const highRisk = await churnTrackingService.getHighRiskHouseholds(
+        {},
+        limit,
+      );
+
+      res.json({
+        count: highRisk.length,
+        households: highRisk,
+      });
+    } catch (error: unknown) {
+      logger.error('Failed to fetch high-risk households', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.getHighRisk',
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch high-risk households',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Surge Capacity","auth":"user","description":"Returns a list of surge capacity records in the Analytics domain. No authentication required."} */
+router.get(
+  '/surge-capacity',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const surgeCapacity = await churnTrackingService.getAbawdSurgeCapacity();
+
+      res.json(surgeCapacity);
+    } catch (error: unknown) {
+      logger.error('Failed to fetch ABAWD surge capacity', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.getSurgeCapacity',
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch work requirement surge capacity',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Per Proxy Metrics","auth":"user","description":"Returns a list of per proxy metrics records in the Analytics domain. No authentication required."} */
+router.get(
+  '/per-proxy-metrics',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const proxyMetrics = await churnTrackingService.getProxyMetricsForPER();
+
+      res.json(proxyMetrics);
+    } catch (error: unknown) {
+      logger.error('Failed to fetch PER proxy metrics', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.getPerProxyMetrics',
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch PER proxy metrics' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Peer Learning","auth":"user","description":"Returns a list of peer learning records in the Analytics domain. No authentication required."} */
+router.get(
+  '/peer-learning',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const peerMetrics =
+        await churnTrackingService.getCrossStatePeerLearning();
+
+      res.json({
+        states: peerMetrics.length,
+        metrics: peerMetrics,
+      });
+    } catch (error: unknown) {
+      logger.error('Failed to fetch peer learning metrics', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.getPeerLearning',
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch peer learning metrics',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Entity","auth":"user","description":"Returns a single entity record by the provided identifier. No authentication required."} */
+router.get(
+  '/entity/:householdId',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const householdId = parseInt(req.params.householdId as string, 10);
+
+      if (isNaN(householdId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid household ID' });
+      }
+
+      const entityMatch = await churnTrackingService.resolveEntity(householdId);
+
+      res.json(entityMatch);
+    } catch (error: unknown) {
+      logger.error('Failed to resolve entity', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.resolveEntity',
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to resolve entity' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Track","auth":"user","description":"Creates a new track record. No authentication required.","requestShape":{"program":"required"}} */
+router.post(
+  '/track/:householdId',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const householdId = parseInt(req.params.householdId as string, 10);
+      const _parsed0 = ChurnTrackingPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { program } = req.body;
+
+      if (isNaN(householdId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid household ID' });
+      }
+
+      if (!program) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Program is required' });
+      }
+
+      await churnTrackingService.trackHouseholdChurn(householdId, program);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'CHURN_TRACKING_CREATE',
+          resource: 'churn_tracking',
+          resourceId: String(householdId),
+          details: { program },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({
+        success: true,
+        message: 'Household churn tracking initiated',
+      });
+    } catch (error: unknown) {
+      logger.error('Failed to track household churn', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.trackHousehold',
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to track household churn' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Nudge","auth":"user","description":"Creates a new nudge record. No authentication required.","requestShape":{"churnRisk":"required"}} */
+router.post(
+  '/nudge/:householdId',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const householdId = parseInt(req.params.householdId as string, 10);
+      const _parsed1 = ChurnTrackingPostSchema2.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const { churnRisk = 0.6 } = req.body;
+
+      if (isNaN(householdId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid household ID' });
+      }
+
+      const sent = await churnTrackingService.triggerSmsNudge(
+        householdId,
+        churnRisk,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'CHURN_TRACKING_NUDGE',
+          resource: 'churn_tracking_nudge',
+          resourceId: String(householdId),
+          details: { churnRisk, nudgeSent: sent },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({
+        success: true,
+        nudgeSent: sent,
+        message: sent
+          ? 'SMS nudge triggered'
+          : 'SMS nudge skipped (sent recently)',
+      });
+    } catch (error: unknown) {
+      logger.error('Failed to trigger SMS nudge', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.triggerNudge',
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to trigger SMS nudge' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Model Accuracy","auth":"user","description":"Returns a list of model accuracy records in the Analytics domain. No authentication required."} */
+router.get(
+  '/model-accuracy',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const result = await churnTrackingService.getModelAccuracy();
+      res.json(result);
+    } catch (error: unknown) {
+      logger.warn('Failed to fetch churn model accuracy', {
+        error: safeError(error, 'Internal server error'),
+        context: 'ChurnTrackingRoutes.modelAccuracy',
+      });
+      res.json({
+        accuracy: null,
+        precision: null,
+        recall: null,
+        sampleSize: 0,
+        trainedAt: null,
+      });
+    }
+  }),
+);
+
+export default router;

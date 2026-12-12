@@ -1,0 +1,73 @@
+/**
+ * State → EBT Processor mapping
+ *
+ * Maps each US state/territory code to its primary EBT processor.
+ * Source: FNS EBT Processor Network contracts (approximate; verify with FNS
+ * and state SPA/SNAP agency before production use — contracts change).
+ *
+ * Used by EBTProcessorRegistry to register explicit `jurisdictionCode:processorCode`
+ * keys so getAdapter(jurisdictionCode) resolves deterministically without Propel.
+ *
+ * References:
+ *   - USDA FNS EBT Processor Contracts (public record)
+ *   - Conduent (formerly Xerox Conduent): ~26 states
+ *   - FIS (Fidelity National Information Services): AZ, FL (partial), NM, OR, TX
+ *   - NTT Data (formerly Xerox Government Services): KY, WV, and others
+ *
+ * Update this map when state processor contracts change.
+ * Add: jurisdictionCode → processorCode (must match IEBTProcessorAdapter.processorCode).
+ */
+
+export const STATE_PROCESSOR_MAP: Record<string, string> = {
+  AL: 'CONDUENT',
+  AK: 'CONDUENT',
+  AR: 'CONDUENT',
+  AZ: 'FIS',
+  CA: 'CONDUENT',
+  CO: 'CONDUENT',
+  CT: 'CONDUENT',
+  DC: 'CONDUENT',
+  DE: 'CONDUENT',
+  FL: 'FIS',
+  GA: 'CONDUENT',
+  HI: 'CONDUENT',
+  IA: 'CONDUENT',
+  ID: 'CONDUENT',
+  IL: 'CONDUENT',
+  IN: 'CONDUENT',
+  KS: 'CONDUENT',
+  KY: 'NTTDATA',
+  LA: 'CONDUENT',
+  MA: 'CONDUENT',
+  MD: 'CONDUENT',
+  ME: 'CONDUENT',
+  MI: 'CONDUENT',
+  MN: 'CONDUENT',
+  MO: 'CONDUENT',
+  MS: 'CONDUENT',
+  MT: 'CONDUENT',
+  NC: 'CONDUENT',
+  ND: 'CONDUENT',
+  NE: 'CONDUENT',
+  NH: 'CONDUENT',
+  NJ: 'CONDUENT',
+  NM: 'FIS',
+  NV: 'CONDUENT',
+  NY: 'CONDUENT',
+  OH: 'CONDUENT',
+  OK: 'CONDUENT',
+  OR: 'FIS',
+  PA: 'CONDUENT',
+  RI: 'CONDUENT',
+  SC: 'CONDUENT',
+  SD: 'CONDUENT',
+  TN: 'CONDUENT',
+  TX: 'FIS',
+  UT: 'CONDUENT',
+  VA: 'CONDUENT',
+  VT: 'CONDUENT',
+  WA: 'CONDUENT',
+  WI: 'CONDUENT',
+  WV: 'NTTDATA',
+  WY: 'CONDUENT',
+};

@@ -1,0 +1,310 @@
+/**
+ * QC Pre-Determination Risk Scorer
+ * JAWN Federal Standard — Phase 3
+ *
+ * Evaluates case data and AA (Accuracy Analysis) error categories against
+ * FNS 310 criteria BEFORE determination submission.
+ *
+ * Legal References:
+ * - FNS Handbook 310 (October 2024) — Quality Control procedures
+ * - 7 CFR 275 — Quality Control review requirements
+ * - FNS-380 Worksheet — Error element coding
+ */
+
+import crypto from 'crypto';
+import { db } from '../../api/db';
+import { fns310ErrorElements } from '../../compliance/reporting/schema/qcPer.schema';
+import { qcStateRiskCoefficients } from '../../compliance/reporting/schema/qcPer.schema';
+import { eq, and } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+
+// ============================================================================
+// TYPES
+// ============================================================================
+
+export interface ElementScore {
+  elementCode: string;
+  aaCategory: string;
+  score: number;
+  weight: number;
+  tier1BaseWeight: number;
+  tier2Multiplier: number | null;
+}
+
+export interface RiskScoreResult {
+  caseId: number;
+  jurisdictionCode: string;
+  fiscalYear: number;
+  overallRiskScore: number;
+  elementScores: ElementScore[];
+  flaggedElements: string[];
+  variance_detected: boolean;
+  jawnBenefitAmount?: number;
+  requiresHitlReview: boolean;
+  processingMs: number;
+  traceId: string;
+}
+
+export interface AAErrorInput {
+  category: string;
+  severity?: number;
+}
+
+// ============================================================================
+// FNS 310 AA CATEGORY → ELEMENT CODE MAPPING
+// Per FNS Handbook 310 (October 2024), Elements 100-390
+// ============================================================================
+
+export const AA_TO_FNS310_MAP: Record<string, string[]> = {
+  'AA-Income': ['120', '121'],
+  'AA-Shelter': ['311'],
+  'AA-HouseholdComposition': ['110', '111', '112'],
+  'AA-UnearnedIncome': ['130', '131', '132', '133', '134'],
+  'AA-Resources': ['200', '210', '215'],
+  'AA-Deductions': ['300', '305', '310', '311', '315'],
+  'AA-WorkRequirement': ['230'],
+  'AA-Procedural': ['400', '410', '420'],
+};
+
+// Risk threshold above which an element is considered "flagged"
+const RISK_FLAG_THRESHOLD = 60;
+
+// ============================================================================
+// RISK SCORER SERVICE
+// ============================================================================
+
+// @feature(profilingAndML/hitlRiskScorer): ML confidence-weighted risk scorer for HITL review queue prioritization
+class RiskScorerService {
+  /**
+   * Two-tier dynamic weight lookup.
+   * Tier 1: fns310ErrorElements.riskWeight (DB-driven base)
+   * Tier 2: fnsStateOptions override with category='risk_coefficient' and
+   *         optionCode='RISK_COEFF_{elementCode}_{jurisdictionCode}'
+   * Zero hardcoded numeric coefficients.
+   */
+  private async resolveElementWeight(
+    elementCode: string,
+    jurisdictionCode: string,
+    fiscalYear: number,
+  ): Promise<{ weight: number; tier1: number; tier2: number | null }> {
+    let tier1Weight = 10;
+    let tier2Multiplier: number | null = null;
+
+    try {
+      // Tier 1 lookup: current fiscal year first, then prior year as fallback.
+      // FNS 310 element weights are published annually; when the current-year
+      // weights have not yet been loaded into the DB (e.g. early in a new FY),
+      // falling back to the prior year is preferable to silently using weight=10.
+      const [elementRow] = await db
+        .select({ riskWeight: fns310ErrorElements.riskWeight })
+        .from(fns310ErrorElements)
+        .where(
+          and(
+            eq(fns310ErrorElements.elementCode, elementCode),
+            eq(fns310ErrorElements.fiscalYear, fiscalYear),
+            eq(fns310ErrorElements.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      if (elementRow?.riskWeight != null) {
+        tier1Weight = elementRow.riskWeight;
+      } else {
+        // Prior-year fallback — mirrors SEBT 4-level fallback pattern.
+        const fallbackFY = fiscalYear - 1;
+        const [priorRow] = await db
+          .select({ riskWeight: fns310ErrorElements.riskWeight })
+          .from(fns310ErrorElements)
+          .where(
+            and(
+              eq(fns310ErrorElements.elementCode, elementCode),
+              eq(fns310ErrorElements.fiscalYear, fallbackFY),
+              eq(fns310ErrorElements.isActive, true),
+            ),
+          )
+          .limit(1);
+
+        if (priorRow?.riskWeight != null) {
+          tier1Weight = priorRow.riskWeight;
+          logger.warn('[RiskScorer] stale prior-year weights', {
+            elementCode,
+            currentYear: fiscalYear,
+            fallbackFY,
+          });
+        }
+      }
+    } catch (err) {
+      logger.warn(
+        '[RiskScorer] Tier 1 weight lookup failed, using default 10',
+        {
+          elementCode,
+          error: String(err),
+        },
+      );
+    }
+
+    try {
+      // Tier 2 lookup: qc_state_risk_coefficients — state-specific multipliers.
+      // Prefer the exact state row; fall back to the federal default (jurisdictionCode='US')
+      // if no state-specific row exists for this fiscal year.
+      // This replaces the old fns_state_options category='risk_coefficient' pattern
+      // which misused a policy reference table for QC calibration data (Task #2946).
+      const [stateRow] = await db
+        .select({ multiplier: qcStateRiskCoefficients.multiplier })
+        .from(qcStateRiskCoefficients)
+        .where(
+          and(
+            eq(qcStateRiskCoefficients.elementCode, elementCode),
+            eq(qcStateRiskCoefficients.jurisdictionCode, jurisdictionCode),
+            eq(qcStateRiskCoefficients.fiscalYear, fiscalYear),
+            eq(qcStateRiskCoefficients.programCode, 'SNAP'),
+            eq(qcStateRiskCoefficients.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      if (stateRow?.multiplier != null && stateRow.multiplier > 0) {
+        tier2Multiplier = stateRow.multiplier;
+      } else if (jurisdictionCode !== 'US') {
+        // Federal default fallback
+        const [federalRow] = await db
+          .select({ multiplier: qcStateRiskCoefficients.multiplier })
+          .from(qcStateRiskCoefficients)
+          .where(
+            and(
+              eq(qcStateRiskCoefficients.elementCode, elementCode),
+              eq(qcStateRiskCoefficients.jurisdictionCode, 'US'),
+              eq(qcStateRiskCoefficients.fiscalYear, fiscalYear),
+              eq(qcStateRiskCoefficients.programCode, 'SNAP'),
+              eq(qcStateRiskCoefficients.isActive, true),
+            ),
+          )
+          .limit(1);
+
+        if (federalRow?.multiplier != null && federalRow.multiplier > 0) {
+          tier2Multiplier = federalRow.multiplier;
+        }
+      }
+    } catch (err) {
+      logger.warn(
+        '[RiskScorer] Tier 2 override lookup failed, using Tier 1 only',
+        {
+          elementCode,
+          jurisdictionCode,
+          error: String(err),
+        },
+      );
+    }
+
+    const finalWeight =
+      tier2Multiplier !== null
+        ? Math.round(tier1Weight * tier2Multiplier)
+        : tier1Weight;
+
+    return { weight: finalWeight, tier1: tier1Weight, tier2: tier2Multiplier };
+  }
+
+  /**
+   * Score a case against FNS 310 criteria using AA error categories.
+   *
+   * @param caseId       Database case ID
+   * @param jurisdictionCode    Two-letter state code (e.g. 'MD', 'US')
+   * @param fiscalYear   Federal fiscal year (e.g. 2025)
+   * @param aaErrors     Array of AA error category inputs
+   * @param status       Optional determination status — PE cross-validation
+   *                     only runs when 'ready_for_submission'
+   * @param jawnBenefitAmount  JAWN-calculated monthly benefit ($) for variance check
+   */
+  async scoreCase(
+    caseId: number,
+    jurisdictionCode: string,
+    fiscalYear: number,
+    aaErrors: AAErrorInput[],
+    status?: string,
+    jawnBenefitAmount?: number,
+  ): Promise<RiskScoreResult> {
+    const startMs = Date.now();
+    const traceId = crypto.randomUUID();
+
+    logger.info('[RiskScorer] Scoring case', {
+      caseId,
+      jurisdictionCode,
+      fiscalYear,
+      aaErrorCount: aaErrors.length,
+      traceId,
+    });
+
+    const elementScores: ElementScore[] = [];
+    const seenElementCodes = new Set<string>();
+
+    for (const aaError of aaErrors) {
+      const elementCodes = AA_TO_FNS310_MAP[aaError.category] ?? [];
+
+      for (const elementCode of elementCodes) {
+        if (seenElementCodes.has(elementCode)) continue;
+        seenElementCodes.add(elementCode);
+
+        const { weight, tier1, tier2 } = await this.resolveElementWeight(
+          elementCode,
+          jurisdictionCode,
+          fiscalYear,
+        );
+
+        const severity = aaError.severity ?? 1.0;
+        const score = Math.min(100, Math.round(weight * severity));
+
+        elementScores.push({
+          elementCode,
+          aaCategory: aaError.category,
+          score,
+          weight,
+          tier1BaseWeight: tier1,
+          tier2Multiplier: tier2,
+        });
+      }
+    }
+
+    const overallRiskScore =
+      elementScores.length > 0
+        ? Math.round(
+            elementScores.reduce((sum, e) => sum + e.score, 0) /
+              elementScores.length,
+          )
+        : 0;
+
+    const flaggedElements = elementScores
+      .filter((e) => e.score >= RISK_FLAG_THRESHOLD)
+      .map((e) => e.elementCode);
+
+    const variance_detected = false;
+    const requiresHitlReview = false;
+
+    const result: RiskScoreResult = {
+      caseId,
+      jurisdictionCode,
+      fiscalYear,
+      overallRiskScore,
+      elementScores,
+      flaggedElements,
+      variance_detected,
+      jawnBenefitAmount,
+      requiresHitlReview,
+      processingMs: Date.now() - startMs,
+      traceId,
+    };
+
+    logger.info('[RiskScorer] Scoring complete', {
+      caseId,
+      overallRiskScore,
+      flaggedCount: flaggedElements.length,
+      variance_detected,
+      requiresHitlReview,
+      processingMs: result.processingMs,
+      traceId,
+    });
+
+    return result;
+  }
+}
+
+export const riskScorerService = new RiskScorerService();

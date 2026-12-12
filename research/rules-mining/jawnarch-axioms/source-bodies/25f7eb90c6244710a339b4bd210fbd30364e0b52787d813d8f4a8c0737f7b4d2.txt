@@ -1,0 +1,2 @@
+/** Federal rule sources; database publication uses Rules as Code. */
+export { FED_AXIOMS } from '../authority/sources/axiomData/fed.rules';

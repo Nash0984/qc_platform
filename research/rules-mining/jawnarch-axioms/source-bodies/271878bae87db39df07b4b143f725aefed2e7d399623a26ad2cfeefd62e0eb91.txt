@@ -1,0 +1,126 @@
+/**
+ * wv.rules.ts — Z3 SMT-LIB formal rules for West Virginia (WV) benefit programs.
+ * Layer 2 rules for Task #6269 (closes GAP-JUR-013).
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: West Virginia conforms to the federal 130% FPL gross income standard.
+ *   WV does NOT operate broad-based categorical eligibility (BBCE); the resource
+ *   test applies. Authority: W. Va. Code § 9-3-1; 7 CFR 273.10(e)(1)(i).
+ *
+ * TANF (WV WORKS): West Virginia's TANF income ceiling is approximately 35% FPL.
+ *   60-month federal lifetime limit; WV does not impose a shorter state limit.
+ *   Authority: W. Va. Code § 9-9-1; W. Va. Code R. § 78-6-2.
+ *
+ * MEDICAID: West Virginia adopted full ACA Medicaid expansion in 2014.
+ *   Adults 19-64 covered at 138% FPL MAGI.
+ *   Authority: W. Va. Code § 9-5-17; 42 CFR 435.603.
+ *
+ * @see server/db/seeds/seedMnWiOrWvKyMoLaScAlArZ3Axioms.ts
+ * @see server/domain/policyAndRules/adapters/jurisdictionRulesEngines.service.ts (WestVirginiaRulesEngine)
+ */
+
+import type {StateAxiomSeed} from './ga.rules';
+import {FY2026} from './ga.rules';
+
+/**
+ * West Virginia Z3 SMT-LIB axioms.
+ * Covers: wv_snap (2), wv_tanf (2), wv_medicaid (1).
+ */
+export const WV_AXIOMS: StateAxiomSeed[] = [
+  // ── WEST VIRGINIA SNAP (wv_snap) ──────────────────────────────────────────
+  {
+    id: 'fr_wv_snap_gross_income_130fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'WV',
+    programCode: 'wv_snap',
+    ruleName:
+      'West Virginia SNAP — Gross Income Test (130% FPL; W. Va. Code § 9-3-1)',
+    description:
+      'West Virginia SNAP gross monthly income must not exceed 130% of the Federal Poverty Level. ' +
+      'West Virginia conforms to the federal gross income standard (7 CFR 273.10(e)(1)(i)) without ' +
+      'broad-based categorical eligibility. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: 'W. Va. Code § 9-3-1; 7 CFR 273.10(e)(1)(i)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_wv_snap_resource_limit',
+    tenantId: 'US',
+    jurisdictionCode: 'WV',
+    programCode: 'wv_snap',
+    ruleName: 'West Virginia SNAP — Resource Limit ($2,750)',
+    description:
+      'West Virginia SNAP liquid and countable resources must not exceed $2,750 for standard ' +
+      'households (integer cents: 275000). Households with an elderly (≥60) or disabled member ' +
+      'qualify for the $4,250 limit. WV does not operate BBCE, so the resource test applies. ' +
+      'Value encoded as integer cents per ADR-006.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= resourceCents snapApplicableResourceLimitCents))',
+    statutoryCitation: 'W. Va. Code § 9-3-1; 7 CFR 273.8(b)',
+    effectiveDate: FY2026,
+  },
+
+  // ── WEST VIRGINIA TANF / WV WORKS (wv_tanf) ───────────────────────────────
+  {
+    id: 'fr_wv_tanf_lifetime_limit',
+    tenantId: 'US',
+    jurisdictionCode: 'WV',
+    programCode: 'wv_tanf',
+    ruleName:
+      'WV WORKS — 60-Month Federal Lifetime Limit (W. Va. Code § 9-9-1)',
+    description:
+      'WV WORKS (TANF) countable months must not exceed 60 months over a lifetime, conforming ' +
+      'to the federal ceiling (45 CFR 264.0(b)(1)). West Virginia does not impose a shorter ' +
+      'state-funded time limit beyond the 60-month ceiling.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      'W. Va. Code § 9-9-1; W. Va. Code R. § 78-6-2; 45 CFR 264.0(b)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_wv_tanf_income_35fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'WV',
+    programCode: 'wv_tanf',
+    ruleName: 'WV WORKS — Income Screen (~35% FPL; W. Va. Code R. § 78-6-2)',
+    description:
+      'WV WORKS (TANF) income ceiling: gross monthly income must not exceed approximately 35% ' +
+      'of the Federal Poverty Level per the West Virginia income need standard. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 35 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 35 federalPovertyLevel)))',
+    statutoryCitation:
+      'W. Va. Code § 9-9-1; W. Va. Code R. § 78-6-2; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── WEST VIRGINIA MEDICAID (wv_medicaid) ──────────────────────────────────
+  {
+    id: 'fr_wv_medicaid_magi_138fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'WV',
+    programCode: 'wv_medicaid',
+    ruleName:
+      'West Virginia Medicaid — MAGI Income Test (138% FPL; W. Va. Code § 9-5-17)',
+    description:
+      'West Virginia Medicaid ACA expansion: MAGI must not exceed 138% of the Federal Poverty ' +
+      'Level for adults 19-64. West Virginia adopted full ACA Medicaid expansion in 2014. ' +
+      'The 5% income disregard is folded into the 138% threshold per CMS guidance. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation: 'W. Va. Code § 9-5-17; 42 CFR 435.603(d)(3)',
+    effectiveDate: FY2026,
+  },
+];

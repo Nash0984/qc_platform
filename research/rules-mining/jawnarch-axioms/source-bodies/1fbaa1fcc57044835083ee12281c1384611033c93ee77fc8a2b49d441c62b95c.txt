@@ -1,0 +1,10 @@
+# VITA — Volunteer Income Tax Assistance
+
+**Governing agency:** IRS (Internal Revenue Service)
+**Key statute / CFR:** Internal Revenue Code (26 U.S.C.); IRS Publication 4012 (VITA/TCE Volunteer Resource Guide)
+
+This directory prepares and electronically files federal (Form 1040/1040X) and Maryland
+(Form 502) tax returns through the IRS Modernized e-File (MeF) system. It computes
+Earned Income Tax Credit (EITC) and Child Tax Credit (CTC) eligibility, generates
+XML submissions per IRS schema, manages MeF session pooling and transmission resiliency,
+and gates access through VITA certification levels (Basic, Advanced, Military, International).

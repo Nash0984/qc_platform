@@ -1,0 +1,364 @@
+import { nanoid } from 'nanoid';
+import { db } from '../../api/db';
+import { eq, and } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { simplifyToGrade6 } from '../../engine/hybrid/hybridGateway/neuralLayer';
+import {
+  benefitFreezeRecords,
+  BenefitFreezeRecord,
+} from '../../cases/determinations/schema/eligibility.schema';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { caseLifecycleService } from '../../cases/determinations/caseLifecycle.service';
+
+export interface AdverseActionNotice {
+  noticeId: string;
+  caseId: number;
+  determinationId: string;
+  programCode: string;
+  jurisdictionCode: string;
+  effectiveDate: Date;
+  appealDeadline: Date;
+  grade6Explanation: string;
+  z3UnsatCore: string[];
+  statutoryCitation: string;
+  createdAt: Date;
+}
+
+export interface FairHearingLetter {
+  letterId: string;
+  noticeId: string;
+  householdId: number;
+  jurisdictionCode: string;
+  hearingRights: string[];
+  requestDeadlineDays: number;
+  contactInfo: string;
+  createdAt: Date;
+}
+
+export class AidPaidPendingError extends Error {
+  readonly code = 'AID_PAID_PENDING_FROZEN';
+  readonly docketId: string;
+  readonly caseId: number;
+
+  constructor(caseId: number, docketId: string) {
+    super(
+      `Benefit reduction blocked — case ${caseId} has an active Aid Paid Pending freeze ` +
+        `(docket ${docketId}). Per 7 CFR 273.15, benefits must continue at their current ` +
+        `level until the fair hearing is resolved or the case holder opts out in writing.`,
+    );
+    this.caseId = caseId;
+    this.docketId = docketId;
+  }
+}
+
+class FairHearingService {
+  /**
+   * Open a hearing docket for a case, writing a benefit_freeze record.
+   * Transitions the case to `hearing_requested` status and logs a Z3 proof-trail event.
+   *
+   * Per 7 CFR 273.15 — Aid Paid Pending: when a household requests a fair hearing
+   * before the adverse action's effective date, benefits continue at the previous
+   * level until the hearing is resolved.
+   *
+   * @param caseId — numeric case ID
+   * @param requestedBy — user ID or system identifier triggering the docket
+   * @returns the created BenefitFreezeRecord
+   */
+  async openHearingDocket(
+    caseId: number,
+    requestedBy: string,
+  ): Promise<BenefitFreezeRecord> {
+    const docketId = `DOCKET-${nanoid(12)}`;
+    const z3ProofTraceId = `Z3-FREEZE-${nanoid(12)}`;
+
+    logger.info(
+      '[FairHearingService] Opening hearing docket — benefit freeze activated',
+      {
+        caseId,
+        docketId,
+        requestedBy,
+        z3ProofTraceId,
+        statutoryCitation: '7 CFR 273.15 — Aid Paid Pending',
+        service: 'FairHearingService',
+        eventType: 'BENEFIT_FREEZE_OPENED',
+      },
+    );
+
+    const [freeze] = await db
+      .insert(benefitFreezeRecords)
+      .values({
+        caseId,
+        docketId,
+        status: 'active',
+        frozenBy: requestedBy,
+        z3ProofTraceId,
+        statutoryCitation: '7 CFR 273.15 — Aid Paid Pending',
+      })
+      .returning();
+
+    const [docketCaseRow] = await db
+      .select({ tenantId: cases.tenantId })
+      .from(cases)
+      .where(eq(cases.id, caseId))
+      .limit(1);
+    await caseLifecycleService.transition(
+      caseId,
+      {
+        type: 'SUBMIT_APPEAL',
+        reason: `Fair hearing docket opened: ${docketId}`,
+      },
+      {
+        actorId: requestedBy,
+        traceId: z3ProofTraceId,
+        tenantId: docketCaseRow?.tenantId ?? null,
+      },
+    );
+
+    logger.info(
+      '[FairHearingService] Case transitioned to appeal via SUBMIT_APPEAL',
+      {
+        caseId,
+        docketId,
+        z3ProofTraceId,
+        service: 'FairHearingService',
+        eventType: 'CASE_LIFECYCLE_SUBMIT_APPEAL',
+      },
+    );
+
+    return freeze;
+  }
+
+  /**
+   * Check whether a case currently has an active benefit freeze.
+   * All benefit-reduction paths MUST call this guard before executing.
+   *
+   * @returns the active freeze record, or null if no freeze is active
+   */
+  async isBenefitFrozen(caseId: number): Promise<BenefitFreezeRecord | null> {
+    const [freeze] = await db
+      .select()
+      .from(benefitFreezeRecords)
+      .where(
+        and(
+          eq(benefitFreezeRecords.caseId, caseId),
+          eq(benefitFreezeRecords.status, 'active'),
+        ),
+      )
+      .limit(1);
+
+    return freeze ?? null;
+  }
+
+  /**
+   * Require that no active benefit freeze exists. Throws AidPaidPendingError if one does.
+   * Call this guard at the top of any benefit-reduction code path.
+   */
+  async requireNoBenefitFreeze(caseId: number): Promise<void> {
+    const freeze = await this.isBenefitFrozen(caseId);
+    if (freeze) {
+      throw new AidPaidPendingError(caseId, freeze.docketId);
+    }
+  }
+
+  /**
+   * Resolve a hearing docket, lifting the benefit freeze.
+   * Logs a Z3 proof-trail event for every state transition.
+   *
+   * @param docketId — the docket to resolve
+   * @param resolvedBy — user ID of the supervisor/admin resolving the docket
+   * @param resolutionReason — text explanation (hearing outcome, withdrawal, etc.)
+   */
+  async resolveHearingDocket(
+    docketId: string,
+    resolvedBy: string,
+    resolutionReason: string,
+  ): Promise<BenefitFreezeRecord> {
+    const z3ProofTraceId = `Z3-UNFREEZE-${nanoid(12)}`;
+    const now = new Date();
+
+    const [resolved] = await db
+      .update(benefitFreezeRecords)
+      .set({
+        status: 'resolved',
+        resolvedAt: now,
+        resolvedBy,
+        resolutionReason,
+        z3ProofTraceId,
+        updatedAt: now,
+      })
+      .where(eq(benefitFreezeRecords.docketId, docketId))
+      .returning();
+
+    if (!resolved) {
+      throw new Error(
+        `Docket ${docketId} not found — cannot resolve benefit freeze.`,
+      );
+    }
+
+    const [resolvedCaseRow] = await db
+      .select({ tenantId: cases.tenantId })
+      .from(cases)
+      .where(eq(cases.id, resolved.caseId))
+      .limit(1);
+    await caseLifecycleService.transition(
+      resolved.caseId,
+      { type: 'RESOLVE_APPEAL', reason: resolutionReason },
+      {
+        actorId: resolvedBy,
+        traceId: z3ProofTraceId,
+        tenantId: resolvedCaseRow?.tenantId ?? null,
+      },
+    );
+
+    logger.info(
+      '[FairHearingService] Hearing docket resolved — benefit freeze lifted',
+      {
+        caseId: resolved.caseId,
+        docketId,
+        resolvedBy,
+        resolutionReason,
+        z3ProofTraceId,
+        statutoryCitation: '7 CFR 273.15 — Aid Paid Pending',
+        service: 'FairHearingService',
+        eventType: 'BENEFIT_FREEZE_RESOLVED',
+      },
+    );
+
+    return resolved;
+  }
+
+  /**
+   * Record a case holder's written opt-out from Aid Paid Pending continuation.
+   * Per 7 CFR 273.15(b): the household may voluntarily waive continued benefits.
+   */
+  async recordOptOut(
+    docketId: string,
+    optedOutBy: string,
+  ): Promise<BenefitFreezeRecord> {
+    const z3ProofTraceId = `Z3-OPT-OUT-${nanoid(12)}`;
+    const now = new Date();
+
+    const [record] = await db
+      .update(benefitFreezeRecords)
+      .set({
+        status: 'opted_out',
+        optedOutAt: now,
+        optedOutBy,
+        optOutWrittenConsent: true,
+        z3ProofTraceId,
+        updatedAt: now,
+      })
+      .where(eq(benefitFreezeRecords.docketId, docketId))
+      .returning();
+
+    if (!record) {
+      throw new Error(`Docket ${docketId} not found — cannot record opt-out.`);
+    }
+
+    logger.info(
+      '[FairHearingService] Case holder opted out of Aid Paid Pending continuation',
+      {
+        caseId: record.caseId,
+        docketId,
+        optedOutBy,
+        z3ProofTraceId,
+        service: 'FairHearingService',
+        eventType: 'BENEFIT_FREEZE_OPT_OUT',
+      },
+    );
+
+    return record;
+  }
+
+  async generateAdverseActionNotice(
+    caseId: number,
+    programCode: string,
+    jurisdictionCode: string,
+    z3UnsatCore: string[],
+    determinationId: string,
+  ): Promise<AdverseActionNotice> {
+    const noticeId = nanoid();
+
+    const effectiveDate = new Date();
+    effectiveDate.setDate(effectiveDate.getDate() + 10);
+
+    // 7 CFR 273.15(i): the 90-day appeal window runs from the date of the adverse
+    // action NOTICE, not from the effective date. The previous implementation
+    // incorrectly anchored to effectiveDate + 90 days, producing ~100-day windows.
+    const noticeIssuedDate = new Date();
+    const appealDeadline = new Date(noticeIssuedDate);
+    appealDeadline.setDate(appealDeadline.getDate() + 90);
+
+    const unsatSummary =
+      z3UnsatCore.length > 0
+        ? z3UnsatCore.join('; ')
+        : 'Eligibility conditions were not satisfied';
+
+    const grade6Explanation = await simplifyToGrade6(unsatSummary, 'income');
+
+    logger.info('[FairHearingService] Adverse action notice generated', {
+      noticeId,
+      caseId,
+      determinationId,
+      programCode,
+      jurisdictionCode,
+      effectiveDate: effectiveDate.toISOString(),
+      statutoryCitation: '7 CFR 273.13',
+      service: 'FairHearingService',
+    });
+
+    return {
+      noticeId,
+      caseId,
+      determinationId,
+      programCode,
+      jurisdictionCode,
+      effectiveDate,
+      appealDeadline,
+      grade6Explanation,
+      z3UnsatCore,
+      statutoryCitation: '7 CFR 273.13',
+      createdAt: new Date(),
+    };
+  }
+
+  async generateFairHearingLetter(
+    noticeId: string,
+    householdId: number,
+    jurisdictionCode: string,
+  ): Promise<FairHearingLetter> {
+    const letterId = nanoid();
+
+    const hearingRights = [
+      'You have the right to request a fair hearing to contest this action.',
+      'You must request the hearing within 90 days of the date of this notice (7 CFR 273.15(i)).',
+      'You may represent yourself or have someone else represent you at the hearing.',
+      'You have the right to review your case file before the hearing.',
+      'Benefits may continue during the hearing period if you request a hearing before the effective date.',
+      `Legal citation: 7 CFR 273.15 — Fair hearing procedures.`,
+    ];
+
+    const contactInfo = `State ${jurisdictionCode} Benefits Office — contact your local office to request a fair hearing.`;
+
+    logger.info('[FairHearingService] Fair hearing letter generated', {
+      letterId,
+      noticeId,
+      householdId,
+      jurisdictionCode,
+      service: 'FairHearingService',
+    });
+
+    return {
+      letterId,
+      noticeId,
+      householdId,
+      jurisdictionCode,
+      hearingRights,
+      requestDeadlineDays: 90,
+      contactInfo,
+      createdAt: new Date(),
+    };
+  }
+}
+
+export const fairHearingService = new FairHearingService();

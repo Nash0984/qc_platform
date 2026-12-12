@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { authorityAppointmentSchema } from './auth.schemas';
+
+const evidence = {
+  authorityId: 'authority-1',
+  approverId: 'approver-1',
+  approvalReference: 'approval-1',
+  approvedAt: '2026-09-22T12:00:00.000Z',
+};
+
+function appointment(
+  overrides: Partial<{
+    productId: 'jawn_iee' | 'jawn_qc';
+    role:
+      | 'platform_admin'
+      | 'security_admin'
+      | 'program_admin'
+      | 'qc_supervisor'
+      | 'qc_reviewer';
+  }> = {},
+) {
+  return {
+    productId: 'jawn_iee' as const,
+    tenantId: 'tenant-1',
+    username: 'rule-author',
+    email: 'rule-author@example.test',
+    firstName: 'Rule',
+    lastName: 'Author',
+    role: 'program_admin' as const,
+    evidence,
+    evidenceDigest: 'a'.repeat(64),
+    ...overrides,
+  };
+}
+
+test('accepts a governed IEE program administrator appointment', () => {
+  const result = authorityAppointmentSchema.safeParse(appointment());
+
+  assert.equal(result.success, true);
+});
+
+test('rejects QC roles for an IEE appointment', () => {
+  const result = authorityAppointmentSchema.safeParse(
+    appointment({ role: 'qc_reviewer' }),
+  );
+
+  assert.equal(result.success, false);
+  if (!result.success) {
+    assert.equal(result.error.issues[0]?.path.join('.'), 'role');
+  }
+});
+
+test('rejects IEE roles for a QC appointment', () => {
+  const result = authorityAppointmentSchema.safeParse(
+    appointment({ productId: 'jawn_qc', role: 'program_admin' }),
+  );
+
+  assert.equal(result.success, false);
+  if (!result.success) {
+    assert.equal(result.error.issues[0]?.path.join('.'), 'role');
+  }
+});
+
+test('rejects role aliases instead of translating them into IEE authority', () => {
+  for (const role of ['admin', 'administrator', 'jurisdiction_admin']) {
+    const result = authorityAppointmentSchema.safeParse({
+      ...appointment(),
+      role,
+    });
+    assert.equal(result.success, false, `${role} must not be an authority alias`);
+  }
+});

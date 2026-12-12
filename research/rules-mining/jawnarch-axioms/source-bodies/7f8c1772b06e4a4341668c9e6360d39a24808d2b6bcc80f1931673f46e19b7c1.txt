@@ -1,0 +1,504 @@
+import { BaseRepository } from '../shared/base.repository';
+import { fnsErrorReports } from '../../compliance/reporting/schema/qcPer.schema';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { requireExecutionContext } from '../middleware/executionContext';
+
+class FnsErrorReportsRepository extends BaseRepository<typeof fnsErrorReports> {
+  constructor() {
+    super(fnsErrorReports);
+  }
+
+  async findFiltered(filters: {
+    fiscalYear?: number;
+    reportType?: string;
+    errorCategory?: string;
+    jurisdictionCode?: string;
+  }) {
+    const ctx = this.context();
+    let query = sql`
+      SELECT 
+        id,
+        state_code as "jurisdictionCode",
+        fiscal_year as "fiscalYear",
+        report_type as "reportType",
+        report_period as "reportPeriod",
+        error_code as "errorCode",
+        error_category as "errorCategory",
+        error_description as "errorDescription",
+        case_count as "caseCount",
+        dollar_amount as "dollarAmount",
+        error_rate as "errorRate",
+        root_cause as "rootCause",
+        corrective_action as "correctiveAction",
+        corrective_action_status as "correctiveActionStatus",
+        responsible_office as "responsibleOffice",
+        due_date as "dueDate",
+        completion_date as "completionDate",
+        fns_310_eligible as "fns310Eligible",
+        review_findings as "reviewFindings",
+        uploaded_at as "uploadedAt"
+      FROM fns_error_reports
+      WHERE tenant_id = ${ctx.tenantId}
+    `;
+
+    if (filters.fiscalYear) {
+      query = sql`${query} AND fiscal_year = ${filters.fiscalYear}`;
+    }
+    if (filters.reportType && filters.reportType !== 'all') {
+      query = sql`${query} AND report_type = ${filters.reportType}`;
+    }
+    if (filters.errorCategory && filters.errorCategory !== 'all') {
+      query = sql`${query} AND error_category = ${filters.errorCategory}`;
+    }
+    if (filters.jurisdictionCode) {
+      query = sql`${query} AND jurisdiction_code = ${filters.jurisdictionCode}`;
+    }
+
+    query = sql`${query} ORDER BY fiscal_year DESC, error_code ASC LIMIT 500`;
+    const result = await db.execute(query);
+    return result.rows;
+  }
+
+  async getSummary(fiscalYear: number, jurisdictionCode: string) {
+    const ctx = this.context();
+
+    const result = await db.execute(sql`
+      SELECT 
+        COUNT(*) as total_errors,
+        SUM(case_count) as total_cases,
+        SUM(dollar_amount) as total_dollar_impact,
+        AVG(error_rate) as avg_error_rate,
+        SUM(CASE WHEN fns_310_eligible THEN 1 ELSE 0 END) as fns_310_eligible_count,
+        SUM(CASE WHEN corrective_action_status = 'pending' THEN 1 ELSE 0 END) as pending_actions,
+        SUM(CASE WHEN corrective_action_status = 'in_progress' THEN 1 ELSE 0 END) as in_progress_actions,
+        SUM(CASE WHEN corrective_action_status = 'completed' THEN 1 ELSE 0 END) as completed_actions
+      FROM fns_error_reports
+      WHERE tenant_id = ${ctx.tenantId} 
+        AND fiscal_year = ${fiscalYear}
+        AND jurisdiction_code = ${jurisdictionCode}
+    `);
+
+    const byCategory = await db.execute(sql`
+      SELECT 
+        error_category as "errorCategory",
+        COUNT(*) as count,
+        SUM(case_count) as "caseCount",
+        SUM(dollar_amount) as "dollarAmount"
+      FROM fns_error_reports
+      WHERE tenant_id = ${ctx.tenantId} 
+        AND fiscal_year = ${fiscalYear}
+        AND jurisdiction_code = ${jurisdictionCode}
+      GROUP BY error_category
+      ORDER BY count DESC
+    `);
+
+    return { summary: result.rows[0] || {}, byCategory: byCategory.rows };
+  }
+
+  async getDistinctFiscalYears() {
+    const ctx = this.context();
+    const result = await db.execute(sql`
+      SELECT DISTINCT fiscal_year 
+      FROM fns_error_reports 
+      WHERE tenant_id = ${ctx.tenantId}
+      ORDER BY fiscal_year DESC
+    `);
+    return result.rows.map(
+      (r: Record<string, unknown>) => r.fiscal_year as number,
+    );
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- FNS error report data is a heterogeneous JSON payload whose field set varies by report type
+  async createReport(reportData: Record<string, any>, userId?: string) {
+    const ctx = this.context();
+    await db.execute(sql`
+      INSERT INTO fns_error_reports (
+        tenant_id, state_code, fiscal_year, report_type, report_period,
+        error_code, error_category, error_description, case_count,
+        dollar_amount, error_rate, root_cause, corrective_action,
+        corrective_action_status, responsible_office, due_date,
+        fns_310_eligible, review_findings, uploaded_by
+      ) VALUES (
+        ${ctx.tenantId}, ${reportData.jurisdictionCode}, ${reportData.fiscalYear},
+        ${reportData.reportType}, ${reportData.reportPeriod || null},
+        ${reportData.errorCode || null}, ${reportData.errorCategory || null},
+        ${reportData.errorDescription || null}, ${reportData.caseCount || 0},
+        ${reportData.dollarAmount || 0}, ${reportData.errorRate || null},
+        ${reportData.rootCause || null}, ${reportData.correctiveAction || null},
+        ${reportData.correctiveActionStatus || 'pending'},
+        ${reportData.responsibleOffice || null}, ${reportData.dueDate || null},
+        ${reportData.fns310Eligible || false}, ${JSON.stringify(reportData.reviewFindings || {})},
+        ${userId || null}
+      )
+    `);
+  }
+
+  async bulkInsert(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bulk FNS report rows are heterogeneous; typed validation occurs at the route layer before reaching this method
+    reports: Record<string, any>[],
+    jurisdictionCode: string,
+    fiscalYear: number,
+    reportType: string,
+    userId?: string,
+  ) {
+    const ctx = this.context();
+    if (reports.length === 0) return 0;
+
+    const CHUNK_SIZE = 500;
+    let imported = 0;
+
+    for (let offset = 0; offset < reports.length; offset += CHUNK_SIZE) {
+      const chunk = reports.slice(offset, offset + CHUNK_SIZE);
+      const valueFragments = chunk.map((report) => {
+        const resolvedState =
+          jurisdictionCode ||
+          report.jurisdictionCode ||
+          ctx.jurisdictionCode ||
+          ctx.jurisdictionId;
+        return sql`(
+          ${ctx.tenantId}, ${resolvedState},
+          ${fiscalYear || report.fiscalYear}, ${reportType || report.reportType || 'PER'},
+          ${report.errorCode || null}, ${report.errorCategory || null},
+          ${report.errorDescription || null}, ${report.caseCount || 0},
+          ${report.dollarAmount || 0}, ${report.errorRate || null},
+          ${(report.dollarAmount || 0) >= 58 || false}, ${userId || null}
+        )`;
+      });
+      await db.execute(sql`
+        INSERT INTO fns_error_reports (
+          tenant_id, state_code, fiscal_year, report_type,
+          error_code, error_category, error_description, case_count,
+          dollar_amount, error_rate, fns_310_eligible, uploaded_by
+        ) VALUES ${sql.join(valueFragments, sql`, `)}
+      `);
+      imported += chunk.length;
+    }
+    return imported;
+  }
+
+  async insertFromCsv(
+    record: Record<string, string>,
+    jurisdictionCode: string,
+    fiscalYear: number,
+    reportType: string,
+    userId?: string,
+  ) {
+    const ctx = this.context();
+    const dollarAmount = parseFloat(record.dollarAmount) || 0;
+    await db.execute(sql`
+      INSERT INTO fns_error_reports (
+        tenant_id, state_code, fiscal_year, report_type,
+        error_code, error_category, error_description, case_count,
+        dollar_amount, error_rate, fns_310_eligible, uploaded_by
+      ) VALUES (
+        ${ctx.tenantId}, ${jurisdictionCode}, ${fiscalYear}, ${reportType},
+        ${record.errorCode || null}, ${record.errorCategory || null},
+        ${record.errorDescription || null}, ${parseInt(record.caseCount) || 0},
+        ${dollarAmount}, ${parseFloat(record.errorRate) || null},
+        ${dollarAmount >= 58}, ${userId || null}
+      )
+    `);
+  }
+
+  resolveStateCode(provided?: string): string {
+    const ctx = this.context();
+    const resolved = provided || ctx.jurisdictionCode || ctx.jurisdictionId;
+    if (!resolved)
+      throw new Error(
+        'MissingTenantJurisdictionError: jurisdictionCode is required for FNS reporting queries',
+      );
+    return resolved;
+  }
+
+  async findXmlSubmissions(filters: {
+    fiscalYear?: number;
+    jurisdictionCode?: string;
+  }) {
+    const ctx = this.context();
+    let query = sql`
+      SELECT
+        id,
+        state_code       AS "jurisdictionCode",
+        fiscal_year      AS "fiscalYear",
+        report_period    AS "reportPeriod",
+        review_findings  AS "reviewFindings",
+        uploaded_at      AS "uploadedAt",
+        uploaded_by      AS "uploadedBy"
+      FROM fns_error_reports
+      WHERE tenant_id  = ${ctx.tenantId}
+        AND report_type = 'FNS-380-1-XML'
+    `;
+
+    if (filters.fiscalYear) {
+      query = sql`${query} AND fiscal_year = ${filters.fiscalYear}`;
+    }
+    if (filters.jurisdictionCode) {
+      query = sql`${query} AND jurisdiction_code = ${filters.jurisdictionCode}`;
+    }
+
+    query = sql`${query} ORDER BY uploaded_at DESC LIMIT 500`;
+    const result = await db.execute(query);
+    return result.rows;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- partial update payload for FNS reports is a dynamic patch object; field set varies by report type
+  async updateReport(id: string, updateData: Record<string, any>) {
+    const ctx = this.context();
+    await db.execute(sql`
+      UPDATE fns_error_reports SET
+        root_cause = ${updateData.rootCause || null},
+        corrective_action = ${updateData.correctiveAction || null},
+        corrective_action_status = ${updateData.correctiveActionStatus || 'pending'},
+        responsible_office = ${updateData.responsibleOffice || null},
+        due_date = ${updateData.dueDate || null},
+        completion_date = ${updateData.completionDate || null},
+        review_findings = ${JSON.stringify(updateData.reviewFindings || {})},
+        updated_at = NOW()
+      WHERE id = ${id} AND tenant_id = ${ctx.tenantId}
+    `);
+  }
+}
+
+class FnsStateOptionsRepository {
+  private resolveStateCode(stateCodeParam?: string): string {
+    if (stateCodeParam) return stateCodeParam;
+    const ctx = requireExecutionContext();
+    const resolved = ctx.jurisdictionCode || ctx.jurisdictionId;
+    if (!resolved)
+      throw new Error(
+        'MissingTenantJurisdictionError: jurisdictionCode is required for FNS state options queries',
+      );
+    return resolved;
+  }
+
+  async findAll(
+    stateCodeParam?: string,
+    filters?: { category?: string; isParticipating?: string },
+  ) {
+    const jurisdictionCode = this.resolveStateCode(stateCodeParam);
+    let baseQuery = sql`
+      SELECT 
+        o.id,
+        o.option_code as "optionCode",
+        o.option_name as "optionName",
+        o.category,
+        o.description,
+        o.statutory_citation as "statutoryCitation",
+        o.regulatory_citation as "regulatoryCitation",
+        o.policy_engine_variable as "policyAnalogVariable",
+        o.eligibility_impact as "eligibilityImpact",
+        o.benefit_impact as "benefitImpact",
+        o.source_url as "sourceUrl",
+        o.is_active as "isActive",
+        jsonb_build_object(
+          'id', a.id,
+          'isParticipating', a.is_participating,
+          'adoptionDate', a.adoption_date,
+          'expirationDate', a.expiration_date,
+          'waiverType', a.waiver_type,
+          'affectedCounties', a.affected_counties,
+          'policyReference', a.policy_reference,
+          'notes', a.notes,
+          'dataSource', a.data_source,
+          'lastVerifiedAt', a.last_verified_at
+        ) as "stateStatus"
+      FROM fns_state_options o
+      LEFT JOIN state_option_adoptions a ON a.option_id = o.id AND a.state_code = ${jurisdictionCode}
+      WHERE o.is_active = true
+    `;
+
+    if (filters?.category && filters.category !== 'all') {
+      baseQuery = sql`${baseQuery} AND o.category = ${filters.category}`;
+    }
+
+    if (filters?.isParticipating === 'true') {
+      baseQuery = sql`${baseQuery} AND a.is_participating = true`;
+    } else if (filters?.isParticipating === 'false') {
+      baseQuery = sql`${baseQuery} AND (a.is_participating = false OR a.is_participating IS NULL)`;
+    }
+
+    baseQuery = sql`${baseQuery} ORDER BY o.category, o.option_name`;
+
+    const result = await db.execute(baseQuery);
+    return result.rows;
+  }
+
+  async findById(optionId: string, stateCodeParam?: string) {
+    const jurisdictionCode = this.resolveStateCode(stateCodeParam);
+    const result = await db.execute(sql`
+      SELECT 
+        o.*,
+        a.id as adoption_id,
+        a.is_participating,
+        a.adoption_date,
+        a.expiration_date,
+        a.waiver_type,
+        a.affected_counties,
+        a.policy_reference,
+        a.notes,
+        a.data_source,
+        a.last_verified_at
+      FROM fns_state_options o
+      LEFT JOIN state_option_adoptions a ON a.option_id = o.id AND a.state_code = ${jurisdictionCode}
+      WHERE o.id = ${optionId}
+    `);
+    return result.rows[0] || null;
+  }
+
+  async updateThresholdValue(
+    optionCode: string,
+    newValue: string,
+  ): Promise<boolean> {
+    const result = await db.execute(sql`
+      UPDATE fns_state_options
+      SET description = ${newValue}, updated_at = NOW()
+      WHERE option_code = ${optionCode} AND is_active = true
+      RETURNING id
+    `);
+    return result.rows.length > 0;
+  }
+
+  async findRpaThresholdsForState(jurisdictionCode: string) {
+    const thresholdPrefix = `RPA_THRESHOLD_%:${jurisdictionCode}`;
+    const conformalPrefix = `RPA_CONFORMAL_%:${jurisdictionCode}`;
+    const result = await db.execute(sql`
+      SELECT
+        id,
+        option_code   AS "optionCode",
+        option_name   AS "optionName",
+        category,
+        description,
+        is_active     AS "isActive"
+      FROM fns_state_options
+      WHERE (option_code LIKE ${thresholdPrefix} OR option_code LIKE ${conformalPrefix})
+        AND is_active = true
+      ORDER BY option_code
+    `);
+    return result.rows as Array<{
+      id: string;
+      optionCode: string;
+      optionName: string;
+      category: string;
+      description: string | null;
+      isActive: boolean;
+    }>;
+  }
+
+  async upsertThresholdValueForState(
+    baseOptionCode: string,
+    jurisdictionCode: string,
+    newValue: string,
+  ): Promise<'updated' | 'inserted'> {
+    const scopedCode = `${baseOptionCode}:${jurisdictionCode}`;
+    const existing = await db.execute(sql`
+      SELECT id FROM fns_state_options WHERE option_code = ${scopedCode}
+    `);
+
+    if (existing.rows.length > 0) {
+      await db.execute(sql`
+        UPDATE fns_state_options
+        SET description = ${newValue}, is_active = true, updated_at = NOW()
+        WHERE option_code = ${scopedCode}
+      `);
+      return 'updated';
+    }
+
+    const globalRow = await db.execute(sql`
+      SELECT option_name, statutory_citation, regulatory_citation,
+             policy_engine_variable, eligibility_impact, benefit_impact, source_url
+      FROM fns_state_options
+      WHERE option_code = ${baseOptionCode}
+      LIMIT 1
+    `);
+
+    const g = (globalRow.rows[0] ?? {}) as Record<string, unknown>;
+    const baseName =
+      typeof g.option_name === 'string' ? g.option_name : baseOptionCode;
+
+    await db.execute(sql`
+      INSERT INTO fns_state_options (
+        option_code, option_name, category, description,
+        statutory_citation, regulatory_citation,
+        policy_engine_variable, eligibility_impact, benefit_impact,
+        source_url, is_active, created_at, updated_at
+      ) VALUES (
+        ${scopedCode},
+        ${`${baseName} (${jurisdictionCode} override)`},
+        'rpa_thresholds',
+        ${newValue},
+        ${(g.statutory_citation as string) ?? '7 CFR 273.2'},
+        ${(g.regulatory_citation as string) ?? '7 CFR 273.10'},
+        ${(g.policy_engine_variable as string) ?? null},
+        ${(g.eligibility_impact as string) ?? null},
+        ${(g.benefit_impact as string) ?? null},
+        ${(g.source_url as string) ?? ''},
+        true,
+        NOW(),
+        NOW()
+      )
+    `);
+    return 'inserted';
+  }
+
+  async deactivateThresholdOverrideForState(
+    baseOptionCode: string,
+    jurisdictionCode: string,
+  ): Promise<boolean> {
+    const scopedCode = `${baseOptionCode}:${jurisdictionCode}`;
+    const result = await db.execute(sql`
+      UPDATE fns_state_options
+      SET is_active = false, updated_at = NOW()
+      WHERE option_code = ${scopedCode} AND is_active = true
+      RETURNING id
+    `);
+    return result.rows.length > 0;
+  }
+
+  async upsertAdoption(
+    optionId: string,
+    stateCodeParam?: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- adoption data payload is a flexible JSON object; field set varies by metric option type
+    adoptionData?: Record<string, any>,
+  ) {
+    const jurisdictionCode = this.resolveStateCode(stateCodeParam);
+    const existing = await db.execute(sql`
+      SELECT id FROM state_option_adoptions 
+      WHERE option_id = ${optionId} AND jurisdiction_code = ${jurisdictionCode}
+    `);
+
+    if (existing.rows.length > 0) {
+      await db.execute(sql`
+        UPDATE state_option_adoptions SET
+          is_participating = ${adoptionData!.isParticipating},
+          adoption_date = ${adoptionData!.adoptionDate || null},
+          expiration_date = ${adoptionData!.expirationDate || null},
+          waiver_type = ${adoptionData!.waiverType || null},
+          policy_reference = ${adoptionData!.policyReference || null},
+          notes = ${adoptionData!.notes || null},
+          data_source = ${adoptionData!.dataSource || null},
+          last_verified_at = NOW(),
+          updated_at = NOW()
+        WHERE option_id = ${optionId} AND jurisdiction_code = ${jurisdictionCode}
+      `);
+    } else {
+      await db.execute(sql`
+        INSERT INTO state_option_adoptions (
+          state_code, option_id, is_participating, adoption_date, 
+          expiration_date, waiver_type, policy_reference, notes, 
+          data_source, last_verified_at
+        ) VALUES (
+          ${jurisdictionCode}, ${optionId}, ${adoptionData!.isParticipating},
+          ${adoptionData!.adoptionDate || null}, ${adoptionData!.expirationDate || null},
+          ${adoptionData!.waiverType || null}, ${adoptionData!.policyReference || null},
+          ${adoptionData!.notes || null}, ${adoptionData!.dataSource || null}, NOW()
+        )
+      `);
+    }
+
+    return existing.rows.length > 0;
+  }
+}
+
+export const fnsErrorReportsRepository = new FnsErrorReportsRepository();
+export const fnsStateOptionsRepository = new FnsStateOptionsRepository();

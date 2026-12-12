@@ -1,0 +1,43 @@
+/**
+ * Contextual Help Application Service
+ * Application Layer Orchestrator — Phase 3 DB Extraction (BC-10)
+ *
+ * Sits between server/routes/contextualHelp.routes.ts (Presentation Layer)
+ * and the PostgreSQL pool (Infrastructure Layer).
+ */
+
+import { pool } from '../db';
+
+export interface ContextualHelpTooltip {
+  tooltipId: string;
+  title: string;
+  body: string;
+}
+
+export class ContextualHelpUnavailableError extends Error {
+  readonly code = 'CONTEXTUAL_HELP_UNAVAILABLE';
+
+  constructor(cause?: unknown) {
+    super('Contextual help is temporarily unavailable');
+    this.name = 'ContextualHelpUnavailableError';
+    if (cause) this.cause = cause;
+  }
+}
+
+class ContextualHelpService {
+  async getTooltip(tooltipId: string): Promise<ContextualHelpTooltip | null> {
+    try {
+      const result = await pool.query(
+        'SELECT tooltip_id as "tooltipId", title, body FROM contextual_help WHERE tooltip_id = $1',
+        [tooltipId],
+      );
+      return result.rows.length > 0
+        ? (result.rows[0] as ContextualHelpTooltip)
+        : null;
+    } catch (error) {
+      throw new ContextualHelpUnavailableError(error);
+    }
+  }
+}
+
+export const contextualHelpService = new ContextualHelpService();

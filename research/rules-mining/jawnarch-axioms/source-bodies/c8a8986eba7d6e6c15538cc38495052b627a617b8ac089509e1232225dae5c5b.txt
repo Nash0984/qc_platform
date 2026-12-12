@@ -1,0 +1,1009 @@
+import { db } from '../../db';
+import { wizardFlowConfigs, programCatalog, jurisdictionRoutingConfig, type WizardFlowConfig, type InsertWizardFlowConfig, type ProgramCatalogEntry, type InsertProgramCatalogEntry, type JurisdictionRoutingConfig, type InsertJurisdictionRoutingConfig } from '../../../cases/determinations/schema/workflowPatterns.schema';
+import { documentProcessingStates, multiProgramTestCases, type DocumentProcessingState, type InsertDocumentProcessingState, type MultiProgramTestCase, type InsertMultiProgramTestCase } from '../../../quality-control/prediction/schema/testPatterns.schema';
+import { dataProvenance, type DataProvenance, type InsertDataProvenance } from '../../../compliance/reporting/schema/compliance.schema';
+import { mefSessionPool, mefSubmissionQueue, type MefSessionPool, type MefSubmissionQueue, type InsertMefSubmissionQueue } from '../../../integrations/state/schema/mef.schema';
+import { eq, and, desc, asc, isNull, inArray, type SQL } from 'drizzle-orm';
+import { cases } from '../../../cases/determinations/schema/eligibility.schema';
+import type {
+  SnapTestCase,
+  InsertSnapTestCase,
+  SnapTestStats,
+  JurisdictionEligibilityAdapter,
+  InsertJurisdictionEligibilityAdapter,
+} from './researchPatterns.types';
+
+/**
+ * Casts a plain string to a Drizzle pgEnum column data type via unknown.
+ * TypeScript infers T from the call-site context (bidirectional type inference),
+ * so no explicit type argument is needed — just avoids @typescript-eslint/no-explicit-any.
+ */
+function asEnumStr<T>(v: string): T {
+  const u: unknown = v;
+  return u as T;
+}
+
+export class ResearchPatternsStorage {
+  // ============================================================================
+  // WIZARD FLOW CONFIGS
+  // ============================================================================
+
+  async getWizardFlowConfig(
+    programType: string,
+    jurisdictionCode?: string,
+    tenantId?: string,
+    flowType: string = 'full',
+    version?: number,
+  ): Promise<WizardFlowConfig | null> {
+    const conditions: SQL[] = [
+      eq(wizardFlowConfigs.programType, asEnumStr(programType)),
+      eq(wizardFlowConfigs.flowType, asEnumStr(flowType)),
+      eq(wizardFlowConfigs.isActive, true),
+      eq(wizardFlowConfigs.isDraft, false),
+    ];
+    if (version) {
+      conditions.push(eq(wizardFlowConfigs.version, version));
+    }
+
+    if (tenantId) {
+      conditions.push(eq(wizardFlowConfigs.tenantId, tenantId));
+    }
+
+    if (jurisdictionCode) {
+      const [stateResult] = await db
+        .select()
+        .from(wizardFlowConfigs)
+        .where(
+          and(
+            ...conditions,
+            eq(wizardFlowConfigs.jurisdictionCode, jurisdictionCode),
+          ),
+        )
+        .orderBy(desc(wizardFlowConfigs.version))
+        .limit(1);
+      if (stateResult) return stateResult;
+    }
+
+    const [federalResult] = await db
+      .select()
+      .from(wizardFlowConfigs)
+      .where(and(...conditions, isNull(wizardFlowConfigs.jurisdictionCode)))
+      .orderBy(desc(wizardFlowConfigs.version))
+      .limit(1);
+    return federalResult || null;
+  }
+
+  async listActiveWizardFlowConfigs(
+    programType?: string,
+    jurisdictionCode?: string,
+  ): Promise<WizardFlowConfig[]> {
+    const conditions: SQL[] = [
+      eq(wizardFlowConfigs.isActive, true),
+      eq(wizardFlowConfigs.isDraft, false),
+    ];
+    if (programType)
+      conditions.push(
+        eq(wizardFlowConfigs.programType, asEnumStr(programType)),
+      );
+    if (jurisdictionCode)
+      conditions.push(eq(wizardFlowConfigs.jurisdictionCode, jurisdictionCode));
+    return db
+      .select()
+      .from(wizardFlowConfigs)
+      .where(and(...conditions))
+      .orderBy(desc(wizardFlowConfigs.updatedAt));
+  }
+
+  async createWizardFlowConfig(
+    data: InsertWizardFlowConfig,
+  ): Promise<WizardFlowConfig> {
+    const [result] = await db
+      .insert(wizardFlowConfigs)
+      .values(data)
+      .returning();
+    return result;
+  }
+
+  async updateWizardFlowConfig(
+    id: number,
+    changes: Partial<InsertWizardFlowConfig>,
+  ): Promise<WizardFlowConfig | null> {
+    const [updated] = await db
+      .update(wizardFlowConfigs)
+      .set({ ...changes, updatedAt: new Date() })
+      .where(eq(wizardFlowConfigs.id, id))
+      .returning();
+    return updated || null;
+  }
+
+  async getWizardFlowConfigVersionHistory(
+    name: string,
+    programType: string,
+    jurisdictionCode?: string,
+  ): Promise<WizardFlowConfig[]> {
+    const conditions: SQL[] = [
+      eq(wizardFlowConfigs.name, name),
+      eq(wizardFlowConfigs.programType, asEnumStr(programType)),
+    ];
+    if (jurisdictionCode)
+      conditions.push(eq(wizardFlowConfigs.jurisdictionCode, jurisdictionCode));
+    return db
+      .select()
+      .from(wizardFlowConfigs)
+      .where(and(...conditions))
+      .orderBy(desc(wizardFlowConfigs.version));
+  }
+
+  // ============================================================================
+  // DOCUMENT PROCESSING STATES
+  // ============================================================================
+
+  async getDocumentProcessingState(
+    documentId: string,
+  ): Promise<DocumentProcessingState | null> {
+    const [result] = await db
+      .select()
+      .from(documentProcessingStates)
+      .where(eq(documentProcessingStates.documentId, documentId))
+      .limit(1);
+    return result || null;
+  }
+
+  /**
+   * SEC-002: document processing records carry no tenant column, so a record
+   * belongs to the tenant of the case it is linked to. Records with no linked
+   * case match no tenant.
+   */
+  private documentsOfTenant(tenantId: string): SQL {
+    return inArray(
+      documentProcessingStates.caseId,
+      db
+        .select({ id: cases.id })
+        .from(cases)
+        .where(eq(cases.tenantId, tenantId)),
+    );
+  }
+
+  async getDocumentProcessingStateForTenant(
+    documentId: string,
+    tenantId: string,
+  ): Promise<DocumentProcessingState | null> {
+    const [result] = await db
+      .select()
+      .from(documentProcessingStates)
+      .where(
+        and(
+          eq(documentProcessingStates.documentId, documentId),
+          this.documentsOfTenant(tenantId),
+        ),
+      )
+      .limit(1);
+    return result || null;
+  }
+
+  async upsertDocumentProcessingState(
+    data: InsertDocumentProcessingState,
+  ): Promise<DocumentProcessingState> {
+    const existing = await this.getDocumentProcessingState(data.documentId);
+    if (existing) {
+      const statusEntry = {
+        from: existing.currentStatus,
+        to: data.currentStatus,
+        timestamp: new Date().toISOString(),
+        durationMs: data.processingDurationMs,
+      };
+      const history = Array.isArray(existing.statusHistory)
+        ? [...(existing.statusHistory as unknown[]), statusEntry]
+        : [statusEntry];
+      const [updated] = await db
+        .update(documentProcessingStates)
+        .set({
+          ...data,
+          previousStatus: existing.currentStatus,
+          statusHistory: history,
+          updatedAt: new Date(),
+        })
+        .where(eq(documentProcessingStates.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db
+      .insert(documentProcessingStates)
+      .values(data)
+      .returning();
+    return created;
+  }
+
+  async listDocumentsByProcessingStatus(
+    tenantId: string,
+    status: string,
+    jurisdictionCode?: string,
+    programType?: string,
+  ): Promise<DocumentProcessingState[]> {
+    const conditions: SQL[] = [
+      eq(documentProcessingStates.currentStatus, asEnumStr(status)),
+      this.documentsOfTenant(tenantId),
+    ];
+    if (jurisdictionCode)
+      conditions.push(
+        eq(documentProcessingStates.jurisdictionCode, jurisdictionCode),
+      );
+    if (programType)
+      conditions.push(eq(documentProcessingStates.programType, programType));
+    return db
+      .select()
+      .from(documentProcessingStates)
+      .where(and(...conditions))
+      .orderBy(desc(documentProcessingStates.updatedAt));
+  }
+
+  async getDocumentStatusHistory(
+    documentId: string,
+  ): Promise<DocumentProcessingState | null> {
+    return this.getDocumentProcessingState(documentId);
+  }
+
+  async getDocumentProcessingStats(
+    tenantId: string,
+    jurisdictionCode?: string,
+    programType?: string,
+  ): Promise<Record<string, number>> {
+    const conditions: SQL[] = [this.documentsOfTenant(tenantId)];
+    if (jurisdictionCode)
+      conditions.push(
+        eq(documentProcessingStates.jurisdictionCode, jurisdictionCode),
+      );
+    if (programType)
+      conditions.push(eq(documentProcessingStates.programType, programType));
+    const allDocs = await db
+      .select()
+      .from(documentProcessingStates)
+      .where(and(...conditions));
+    const stats: Record<string, number> = {};
+    for (const doc of allDocs) {
+      stats[doc.currentStatus] = (stats[doc.currentStatus] || 0) + 1;
+    }
+    stats.total = allDocs.length;
+    return stats;
+  }
+
+  // ============================================================================
+  // DATA PROVENANCE
+  // ============================================================================
+
+  async insertProvenanceBatch(
+    records: InsertDataProvenance[],
+  ): Promise<DataProvenance[]> {
+    if (records.length === 0) return [];
+    const results: DataProvenance[] = [];
+    const batchSize = 50;
+    for (let i = 0; i < records.length; i += batchSize) {
+      const batch = records.slice(i, i + batchSize);
+      const inserted = await db
+        .insert(dataProvenance)
+        .values(batch)
+        .returning();
+      results.push(...inserted);
+    }
+    return results;
+  }
+
+  async getProvenanceByCase(caseId: number): Promise<DataProvenance[]> {
+    return db
+      .select()
+      .from(dataProvenance)
+      .where(
+        and(
+          eq(dataProvenance.caseId, caseId),
+          eq(dataProvenance.isCurrentVersion, true),
+        ),
+      )
+      .orderBy(desc(dataProvenance.createdAt));
+  }
+
+  async getProvenanceByField(
+    caseId: number,
+    fieldPath: string,
+  ): Promise<DataProvenance[]> {
+    return db
+      .select()
+      .from(dataProvenance)
+      .where(
+        and(
+          eq(dataProvenance.caseId, caseId),
+          eq(dataProvenance.fieldPath, fieldPath),
+        ),
+      )
+      .orderBy(desc(dataProvenance.createdAt));
+  }
+
+  async getCurrentProvenance(
+    caseId: number,
+    fieldPath: string,
+  ): Promise<DataProvenance | null> {
+    const [result] = await db
+      .select()
+      .from(dataProvenance)
+      .where(
+        and(
+          eq(dataProvenance.caseId, caseId),
+          eq(dataProvenance.fieldPath, fieldPath),
+          eq(dataProvenance.isCurrentVersion, true),
+        ),
+      )
+      .limit(1);
+    return result || null;
+  }
+
+  async supersedeProvenance(
+    id: number,
+    newRecord: InsertDataProvenance,
+  ): Promise<DataProvenance> {
+    await db
+      .update(dataProvenance)
+      .set({ isCurrentVersion: false, supersededBy: id, updatedAt: new Date() })
+      .where(eq(dataProvenance.id, id));
+    const [created] = await db
+      .insert(dataProvenance)
+      .values({ ...newRecord, isCurrentVersion: true })
+      .returning();
+    return created;
+  }
+
+  async getProvenanceChain(
+    caseId: number,
+    fieldPath: string,
+  ): Promise<DataProvenance[]> {
+    return db
+      .select()
+      .from(dataProvenance)
+      .where(
+        and(
+          eq(dataProvenance.caseId, caseId),
+          eq(dataProvenance.fieldPath, fieldPath),
+        ),
+      )
+      .orderBy(asc(dataProvenance.createdAt));
+  }
+
+  async getProvenanceByApplication(
+    applicationId: string,
+  ): Promise<DataProvenance[]> {
+    return db
+      .select()
+      .from(dataProvenance)
+      .where(
+        and(
+          eq(dataProvenance.applicationId, applicationId),
+          eq(dataProvenance.isCurrentVersion, true),
+        ),
+      )
+      .orderBy(desc(dataProvenance.createdAt));
+  }
+
+  // ============================================================================
+  // MEF SESSION POOL
+  // ============================================================================
+
+  async acquireMefSession(
+    priority: number = 5,
+  ): Promise<MefSessionPool | null> {
+    const [session] = await db
+      .select()
+      .from(mefSessionPool)
+      .where(eq(mefSessionPool.status, 'idle'))
+      .orderBy(asc(mefSessionPool.priority))
+      .limit(1);
+    if (!session) return null;
+    const [acquired] = await db
+      .update(mefSessionPool)
+      .set({
+        status: 'active',
+        priority,
+        lastActivityTimestamp: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(mefSessionPool.id, session.id),
+          eq(mefSessionPool.status, 'idle'),
+        ),
+      )
+      .returning();
+    return acquired || null;
+  }
+
+  async releaseMefSession(sessionId: string): Promise<MefSessionPool | null> {
+    const [released] = await db
+      .update(mefSessionPool)
+      .set({
+        status: 'idle',
+        assignedReturnId: null,
+        priority: 5,
+        lastActivityTimestamp: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(mefSessionPool.sessionId, sessionId))
+      .returning();
+    return released || null;
+  }
+
+  async heartbeatMefSession(sessionId: string): Promise<void> {
+    await db
+      .update(mefSessionPool)
+      .set({ lastActivityTimestamp: new Date(), updatedAt: new Date() })
+      .where(eq(mefSessionPool.sessionId, sessionId));
+  }
+
+  async getPoolStatus(): Promise<{
+    total: number;
+    idle: number;
+    active: number;
+    error: number;
+    sessions: MefSessionPool[];
+  }> {
+    const sessions = await db.select().from(mefSessionPool);
+    return {
+      total: sessions.length,
+      idle: sessions.filter((s) => s.status === 'idle').length,
+      active: sessions.filter(
+        (s) =>
+          s.status === 'active' ||
+          s.status === 'submitting' ||
+          s.status === 'polling',
+      ).length,
+      error: sessions.filter((s) => s.status === 'error').length,
+      sessions,
+    };
+  }
+
+  async updateMefSessionStatus(
+    sessionId: string,
+    status: string,
+    errorMessage?: string,
+  ): Promise<MefSessionPool | null> {
+    const [updated] = await db
+      .update(mefSessionPool)
+      .set({
+        status: asEnumStr(status),
+        lastErrorMessage: errorMessage || null,
+        errorCount: errorMessage ? undefined : undefined,
+        lastActivityTimestamp: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(mefSessionPool.sessionId, sessionId))
+      .returning();
+    return updated || null;
+  }
+
+  // ============================================================================
+  // MEF SUBMISSION QUEUE
+  // ============================================================================
+
+  async enqueueMefSubmission(
+    data: InsertMefSubmissionQueue,
+  ): Promise<MefSubmissionQueue> {
+    const [result] = await db
+      .insert(mefSubmissionQueue)
+      .values(data)
+      .returning();
+    return result;
+  }
+
+  async dequeueMefSubmission(): Promise<MefSubmissionQueue | null> {
+    const [next] = await db
+      .select()
+      .from(mefSubmissionQueue)
+      .where(eq(mefSubmissionQueue.status, 'queued'))
+      .orderBy(
+        asc(mefSubmissionQueue.priority),
+        asc(mefSubmissionQueue.createdAt),
+      )
+      .limit(1);
+    if (!next) return null;
+    const [updated] = await db
+      .update(mefSubmissionQueue)
+      .set({ status: 'processing', updatedAt: new Date() })
+      .where(
+        and(
+          eq(mefSubmissionQueue.id, next.id),
+          eq(mefSubmissionQueue.status, 'queued'),
+        ),
+      )
+      .returning();
+    return updated || null;
+  }
+
+  async updateSubmissionStatus(
+    id: number,
+    status: string,
+    details?: {
+      transmissionId?: string;
+      acknowledgmentStatus?: string;
+      rejectionReason?: string;
+      assignedSessionId?: string;
+      errorDetails?: Record<string, unknown>;
+    },
+  ): Promise<MefSubmissionQueue | null> {
+    const setData: Record<string, unknown> = { status, updatedAt: new Date() };
+    if (status === 'submitted') setData.submittedAt = new Date();
+    if (status === 'acknowledged') setData.acknowledgedAt = new Date();
+    if (details?.transmissionId)
+      setData.transmissionId = details.transmissionId;
+    if (details?.acknowledgmentStatus)
+      setData.acknowledgmentStatus = details.acknowledgmentStatus;
+    if (details?.rejectionReason)
+      setData.rejectionReason = details.rejectionReason;
+    if (details?.assignedSessionId)
+      setData.assignedSessionId = details.assignedSessionId;
+    if (details?.errorDetails) setData.errorDetails = details.errorDetails;
+    const [updated] = await db
+      .update(mefSubmissionQueue)
+      .set(setData)
+      .where(eq(mefSubmissionQueue.id, id))
+      .returning();
+    return updated || null;
+  }
+
+  async getSubmissionByReturnId(
+    returnId: string,
+  ): Promise<MefSubmissionQueue | null> {
+    const [result] = await db
+      .select()
+      .from(mefSubmissionQueue)
+      .where(eq(mefSubmissionQueue.returnId, returnId))
+      .orderBy(desc(mefSubmissionQueue.createdAt))
+      .limit(1);
+    return result || null;
+  }
+
+  async getQueueDepth(): Promise<{
+    total: number;
+    byPriority: Record<number, number>;
+    byStatus: Record<string, number>;
+  }> {
+    const all = await db.select().from(mefSubmissionQueue);
+    const byPriority: Record<number, number> = {};
+    const byStatus: Record<string, number> = {};
+    for (const item of all) {
+      const p = item.priority ?? 5;
+      byPriority[p] = (byPriority[p] || 0) + 1;
+      byStatus[item.status] = (byStatus[item.status] || 0) + 1;
+    }
+    return { total: all.length, byPriority, byStatus };
+  }
+
+  async getMefSubmissions(filters?: {
+    status?: string;
+    tenantId?: string;
+    limit?: number;
+  }): Promise<MefSubmissionQueue[]> {
+    const conditions: SQL[] = [];
+    if (filters?.status)
+      conditions.push(eq(mefSubmissionQueue.status, filters.status));
+    if (filters?.tenantId)
+      conditions.push(eq(mefSubmissionQueue.tenantId, filters.tenantId));
+    return db
+      .select()
+      .from(mefSubmissionQueue)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(mefSubmissionQueue.createdAt))
+      .limit(filters?.limit || 100);
+  }
+
+  // ============================================================================
+  // JURISDICTION ROUTING CONFIG
+  // ============================================================================
+
+  async resolveRouting(
+    jurisdictionCode: string,
+    countyFips: string,
+    programType: string,
+  ): Promise<JurisdictionRoutingConfig | null> {
+    const [result] = await db
+      .select()
+      .from(jurisdictionRoutingConfig)
+      .where(
+        and(
+          eq(jurisdictionRoutingConfig.jurisdictionCode, jurisdictionCode),
+          eq(jurisdictionRoutingConfig.countyFips, countyFips),
+          eq(jurisdictionRoutingConfig.programType, asEnumStr(programType)),
+          eq(jurisdictionRoutingConfig.isActive, true),
+        ),
+      )
+      .orderBy(asc(jurisdictionRoutingConfig.routingPriority))
+      .limit(1);
+    return result || null;
+  }
+
+  async listRoutingByState(
+    jurisdictionCode: string,
+  ): Promise<JurisdictionRoutingConfig[]> {
+    return db
+      .select()
+      .from(jurisdictionRoutingConfig)
+      .where(
+        and(
+          eq(jurisdictionRoutingConfig.jurisdictionCode, jurisdictionCode),
+          eq(jurisdictionRoutingConfig.isActive, true),
+        ),
+      )
+      .orderBy(asc(jurisdictionRoutingConfig.countyName));
+  }
+
+  async createRoutingConfig(
+    data: InsertJurisdictionRoutingConfig,
+  ): Promise<JurisdictionRoutingConfig> {
+    const [result] = await db
+      .insert(jurisdictionRoutingConfig)
+      .values(data)
+      .returning();
+    return result;
+  }
+
+  async updateRoutingConfig(
+    id: number,
+    changes: Partial<InsertJurisdictionRoutingConfig>,
+  ): Promise<JurisdictionRoutingConfig | null> {
+    const [updated] = await db
+      .update(jurisdictionRoutingConfig)
+      .set({ ...changes, updatedAt: new Date() })
+      .where(eq(jurisdictionRoutingConfig.id, id))
+      .returning();
+    return updated || null;
+  }
+
+  async getRoutingStats(jurisdictionCode?: string): Promise<{
+    totalRoutes: number;
+    byProgram: Record<string, number>;
+    countiesWithRouting: number;
+    languagesCovered: string[];
+  }> {
+    const conditions: SQL[] = [eq(jurisdictionRoutingConfig.isActive, true)];
+    if (jurisdictionCode)
+      conditions.push(
+        eq(jurisdictionRoutingConfig.jurisdictionCode, jurisdictionCode),
+      );
+    const routes = await db
+      .select()
+      .from(jurisdictionRoutingConfig)
+      .where(and(...conditions));
+    const byProgram: Record<string, number> = {};
+    const counties = new Set<string>();
+    const languages = new Set<string>();
+    for (const r of routes) {
+      byProgram[r.programType] = (byProgram[r.programType] || 0) + 1;
+      if (r.countyFips) counties.add(r.countyFips);
+      if (Array.isArray(r.languagesServed)) {
+        for (const lang of r.languagesServed as string[]) languages.add(lang);
+      }
+    }
+    return {
+      totalRoutes: routes.length,
+      byProgram,
+      countiesWithRouting: counties.size,
+      languagesCovered: Array.from(languages),
+    };
+  }
+
+  async deleteRoutingConfig(id: number): Promise<boolean> {
+    const [deleted] = await db
+      .update(jurisdictionRoutingConfig)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(jurisdictionRoutingConfig.id, id))
+      .returning();
+    return !!deleted;
+  }
+
+  // ============================================================================
+  // CASE EVENTS (table exists but had zero service references)
+  // ============================================================================
+
+  async insertCaseEvent(event: {
+    caseId: string;
+    eventType: string;
+    previousStatus?: string;
+    newStatus?: string;
+    actorId?: string;
+    actorRole?: string;
+    description?: string;
+    metadata?: Record<string, unknown>;
+    traceId?: string;
+    regulatoryCitation?: string;
+    tenantId?: string;
+  }): Promise<Record<string, unknown>> {
+    const { caseEvents } = await import('../../../cases/determinations/schema/eligibility.schema');
+    const [result] = await db.insert(caseEvents).values(event).returning();
+    return result;
+  }
+
+  async getCaseEventsByCaseId(
+    caseId: string,
+    limit: number = 100,
+  ): Promise<Record<string, unknown>[]> {
+    const { caseEvents } = await import('../../../cases/determinations/schema/eligibility.schema');
+    return db
+      .select()
+      .from(caseEvents)
+      .where(eq(caseEvents.caseId, caseId))
+      .orderBy(desc(caseEvents.createdAt))
+      .limit(limit);
+  }
+
+  async getCaseEventsByType(
+    eventType: string,
+    tenantId?: string,
+  ): Promise<Record<string, unknown>[]> {
+    const { caseEvents } = await import('../../../cases/determinations/schema/eligibility.schema');
+    const conditions: SQL[] = [eq(caseEvents.eventType, eventType)];
+    if (tenantId) conditions.push(eq(caseEvents.tenantId, tenantId));
+    return db
+      .select()
+      .from(caseEvents)
+      .where(and(...conditions))
+      .orderBy(desc(caseEvents.createdAt))
+      .limit(200);
+  }
+
+  async getCaseEventTimeline(
+    caseId: string,
+  ): Promise<Record<string, unknown>[]> {
+    const { caseEvents } = await import('../../../cases/determinations/schema/eligibility.schema');
+    return db
+      .select()
+      .from(caseEvents)
+      .where(eq(caseEvents.caseId, caseId))
+      .orderBy(asc(caseEvents.createdAt));
+  }
+
+  async listActiveMultiProgramTestCases(
+    programType?: string,
+    jurisdictionCode?: string,
+  ): Promise<MultiProgramTestCase[]> {
+    const conditions: SQL[] = [eq(multiProgramTestCases.isActive, true)];
+    if (programType)
+      conditions.push(
+        eq(multiProgramTestCases.programType, asEnumStr(programType)),
+      );
+    if (jurisdictionCode)
+      conditions.push(
+        eq(multiProgramTestCases.jurisdictionCode, jurisdictionCode),
+      );
+    return db
+      .select()
+      .from(multiProgramTestCases)
+      .where(and(...conditions))
+      .orderBy(asc(multiProgramTestCases.caseLabel));
+  }
+
+  async getMultiProgramTestCase(
+    label: string,
+  ): Promise<MultiProgramTestCase | null> {
+    const [result] = await db
+      .select()
+      .from(multiProgramTestCases)
+      .where(eq(multiProgramTestCases.caseLabel, label))
+      .limit(1);
+    return result || null;
+  }
+
+  async createMultiProgramTestCase(
+    data: InsertMultiProgramTestCase,
+  ): Promise<MultiProgramTestCase> {
+    const [result] = await db
+      .insert(multiProgramTestCases)
+      .values(data)
+      .returning();
+    return result;
+  }
+
+  async updateMultiProgramTestResults(
+    label: string,
+    z3Result: Record<string, unknown>,
+    geminiScore: number,
+    passed: boolean,
+  ): Promise<MultiProgramTestCase | null> {
+    const [updated] = await db
+      .update(multiProgramTestCases)
+      .set({
+        z3ValidationResult: z3Result,
+        geminiAccuracyScore: geminiScore,
+        lastTestedAt: new Date(),
+        lastTestPassed: passed,
+        updatedAt: new Date(),
+      })
+      .where(eq(multiProgramTestCases.caseLabel, label))
+      .returning();
+    return updated || null;
+  }
+
+  async getMultiProgramTestStats(): Promise<{
+    total: number;
+    passed: number;
+    failed: number;
+    untested: number;
+    avgGeminiScore: number;
+    byProgram: Record<string, { total: number; passed: number }>;
+    byState: Record<string, { total: number; passed: number }>;
+  }> {
+    const allCases = await db
+      .select()
+      .from(multiProgramTestCases)
+      .where(eq(multiProgramTestCases.isActive, true));
+    const tested = allCases.filter((c) => c.lastTestedAt !== null);
+    const passed = tested.filter((c) => c.lastTestPassed === true);
+    const failed = tested.filter((c) => c.lastTestPassed === false);
+    const scores = tested
+      .map((c) => c.geminiAccuracyScore)
+      .filter((s): s is number => s !== null);
+    const byProgram: Record<string, { total: number; passed: number }> = {};
+    const byState: Record<string, { total: number; passed: number }> = {};
+    for (const c of allCases) {
+      const prog = c.programType;
+      const st = c.jurisdictionCode || 'US';
+      if (!byProgram[prog]) byProgram[prog] = { total: 0, passed: 0 };
+      byProgram[prog].total++;
+      if (c.lastTestPassed) byProgram[prog].passed++;
+      if (!byState[st]) byState[st] = { total: 0, passed: 0 };
+      byState[st].total++;
+      if (c.lastTestPassed) byState[st].passed++;
+    }
+    return {
+      total: allCases.length,
+      passed: passed.length,
+      failed: failed.length,
+      untested: allCases.length - tested.length,
+      avgGeminiScore:
+        scores.length > 0
+          ? scores.reduce((a, b) => a + b, 0) / scores.length
+          : 0,
+      byProgram,
+      byState,
+    };
+  }
+
+  async listActiveProgramCatalog(
+    jurisdictionCode?: string,
+  ): Promise<ProgramCatalogEntry[]> {
+    const results = await db
+      .select()
+      .from(programCatalog)
+      .where(eq(programCatalog.isActive, true))
+      .orderBy(asc(programCatalog.sortOrder));
+    if (jurisdictionCode) {
+      return results.filter((p) => {
+        const states = p.availableStates as string[] | null;
+        return (
+          !states ||
+          states.length === 0 ||
+          states.includes(jurisdictionCode) ||
+          states.includes('ALL')
+        );
+      });
+    }
+    return results;
+  }
+
+  async getProgramCatalogEntry(
+    programId: string,
+  ): Promise<ProgramCatalogEntry | null> {
+    const [result] = await db
+      .select()
+      .from(programCatalog)
+      .where(eq(programCatalog.programId, programId))
+      .limit(1);
+    return result || null;
+  }
+
+  async createProgramCatalogEntry(
+    data: InsertProgramCatalogEntry,
+  ): Promise<ProgramCatalogEntry> {
+    const [result] = await db.insert(programCatalog).values(data).returning();
+    return result;
+  }
+
+  async updateProgramCatalogEntry(
+    programId: string,
+    data: Partial<InsertProgramCatalogEntry>,
+  ): Promise<ProgramCatalogEntry | null> {
+    const [updated] = await db
+      .update(programCatalog)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(programCatalog.programId, programId))
+      .returning();
+    return updated || null;
+  }
+
+  // ============================================================================
+  // SNAP CONFORMANCE TEST CASES
+  // Backed by a future `snap_test_cases` DB table; returns empty/null until the
+  // migration and schema are in place (follow-up task #12104).
+  // ============================================================================
+
+  async listActiveSnapTestCases(_stateCode?: string): Promise<SnapTestCase[]> {
+    return [];
+  }
+
+  async createSnapTestCase(data: InsertSnapTestCase): Promise<SnapTestCase> {
+    return {
+      ...data,
+      id: `local-${Date.now()}`,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  }
+
+  async updateSnapTestResults(
+    _caseLabel: string,
+    _result:
+      { verified: boolean; proofId?: string | undefined } | { verified: false },
+    _geminiScore: number,
+    _passed: boolean,
+  ): Promise<void> {
+    return;
+  }
+
+  async getSnapTestStats(): Promise<SnapTestStats> {
+    return {
+      total: 0,
+      passed: 0,
+      failed: 0,
+      untested: 0,
+      avgGeminiScore: 0,
+      byState: {},
+    };
+  }
+
+  // ============================================================================
+  // STATE ELIGIBILITY ADAPTERS
+  // Backed by a future `state_eligibility_adapters` DB table; returns empty/null
+  // until the migration and schema are in place (follow-up task #12104).
+  // ============================================================================
+
+  async getEligibilityAdapter(
+    _stateCode: string,
+    _programType: string,
+    _version?: number,
+  ): Promise<JurisdictionEligibilityAdapter | null> {
+    return null;
+  }
+
+  async listActiveAdapters(
+    _stateCode?: string,
+    _programType?: string,
+  ): Promise<JurisdictionEligibilityAdapter[]> {
+    return [];
+  }
+
+  async createEligibilityAdapter(
+    data: InsertJurisdictionEligibilityAdapter,
+  ): Promise<JurisdictionEligibilityAdapter> {
+    return {
+      id: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...data,
+    };
+  }
+
+  async updateEligibilityAdapter(
+    _id: number,
+    _changes: Partial<InsertJurisdictionEligibilityAdapter>,
+  ): Promise<JurisdictionEligibilityAdapter | null> {
+    return null;
+  }
+
+  async deleteEligibilityAdapter(_id: number): Promise<boolean> {
+    return false;
+  }
+
+  async getAdapterVersionHistory(
+    _stateCode: string,
+    _programType: string,
+    _adapterName: string,
+  ): Promise<JurisdictionEligibilityAdapter[]> {
+    return [];
+  }
+}
+
+export const researchPatternsStorage = new ResearchPatternsStorage();

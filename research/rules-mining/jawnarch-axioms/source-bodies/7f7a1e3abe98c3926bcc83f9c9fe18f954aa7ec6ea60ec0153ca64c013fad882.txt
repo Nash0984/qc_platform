@@ -1,0 +1,202 @@
+/**
+ * Document Completeness Service
+ * JAWN v10.7.0 Federal Standard
+ *
+ * Determines which proof requirements are satisfied, stale, or missing
+ * for a given case/program/jurisdiction combination by scanning the
+ * `document_verifications` table. Used to drive the eligibility worker checklist
+ * and missing-document alerts.
+ *
+ * Staleness windows mirror the Z3 axioms in seedZ3FormalRules.ts:
+ *   fr_fed_doc_income_30d       → 30 days (federal)
+ *   fr_fed_doc_utility_bill_90d → 90 days (federal fallback)
+ *   fr_pa_doc_utility_bill_60d  → 60 days (PA/PHL)
+ *   fr_md_doc_utility_bill_30d  → 30 days (MD)
+ */
+
+import { db, type TenantRlsContext } from '../../api/db';
+import { documentVerifications } from '../schema/documents.schema';
+import { documents } from '../schema/documents.schema';
+import { eq, and, desc } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+import type { ProofRequirementType } from './documentProofValidation.service';
+
+const logger = createLogger('documentCompleteness');
+
+export interface CompletenessInput {
+  caseId: number;
+  programCode: string;
+  jurisdictionCode?: string;
+}
+
+export interface CompletenessResult {
+  satisfied: ProofRequirementType[];
+  stale: ProofRequirementType[];
+  missing: ProofRequirementType[];
+  totalRequired: number;
+  completenessPercent: number;
+}
+
+const REQUIREMENTS_BY_PROGRAM: Record<string, ProofRequirementType[]> = {
+  SNAP: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+  ],
+  TANF: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+    'CITIZENSHIP_STATUS',
+  ],
+  MEDICAID: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+    'CITIZENSHIP_STATUS',
+  ],
+  LIHEAP: ['INCOME_VERIFICATION', 'IDENTITY_VERIFICATION', 'UTILITY_EXPENSE'],
+  MD_LIHEAP: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'UTILITY_EXPENSE',
+  ],
+  CHIP: [
+    'INCOME_VERIFICATION',
+    'IDENTITY_VERIFICATION',
+    'RESIDENCE_VERIFICATION',
+    'CITIZENSHIP_STATUS',
+  ],
+  OHEP: ['INCOME_VERIFICATION', 'IDENTITY_VERIFICATION', 'UTILITY_EXPENSE'],
+  SSI: ['INCOME_VERIFICATION', 'IDENTITY_VERIFICATION', 'CITIZENSHIP_STATUS'],
+};
+
+const STALENESS_DAYS_FEDERAL: Record<ProofRequirementType, number> = {
+  INCOME_VERIFICATION: 30,
+  UTILITY_EXPENSE: 90,
+  RESIDENCE_VERIFICATION: 90,
+  IDENTITY_VERIFICATION: 0,
+  ABAWD_WORK_REQUIREMENT: 30,
+  ABAWD_EXEMPTION: 365,
+  MEDICAL_EXPENSE: 365,
+  DEPENDENT_CARE_EXPENSE: 365,
+  TAX_DOCUMENT: 730,
+  CITIZENSHIP_STATUS: 0,
+  HEALTH_DOCUMENT: 365,
+  SHELTER_DOCUMENT: 90,
+};
+
+const STALENESS_OVERRIDES: Record<
+  string,
+  Partial<Record<ProofRequirementType, number>>
+> = {
+  MD: { UTILITY_EXPENSE: 30, RESIDENCE_VERIFICATION: 30 },
+  PA: { UTILITY_EXPENSE: 60, RESIDENCE_VERIFICATION: 60 },
+  PHL: { UTILITY_EXPENSE: 60, RESIDENCE_VERIFICATION: 60 },
+};
+
+function getStalenessWindowDays(
+  requirementType: ProofRequirementType,
+  jurisdictionCode: string,
+): number {
+  const jur = jurisdictionCode.toUpperCase();
+  const override = STALENESS_OVERRIDES[jur]?.[requirementType];
+  if (override !== undefined) return override;
+  return STALENESS_DAYS_FEDERAL[requirementType];
+}
+
+function isStale(
+  verifiedAt: Date,
+  requirementType: ProofRequirementType,
+  jur: string,
+): boolean {
+  const windowDays = getStalenessWindowDays(requirementType, jur);
+  if (windowDays === 0) return false;
+  const ageDays = Math.floor(
+    (Date.now() - verifiedAt.getTime()) / (1000 * 60 * 60 * 24),
+  );
+  return ageDays > windowDays;
+}
+
+export class DocumentCompletenessService {
+  async getCompleteness(
+    input: CompletenessInput,
+    queryDb: TenantRlsContext['rlsDb'] | typeof db = db,
+  ): Promise<CompletenessResult> {
+    const { caseId, programCode, jurisdictionCode = 'US' } = input;
+
+    const programKey = programCode.toUpperCase();
+    const required: ProofRequirementType[] =
+      REQUIREMENTS_BY_PROGRAM[programKey] ?? REQUIREMENTS_BY_PROGRAM['SNAP'];
+
+    const caseDocRows = await queryDb
+      .select({ id: documents.id })
+      .from(documents)
+      .where(eq(documents.caseId, caseId));
+
+    const caseDocIds = caseDocRows.map((d) => d.id);
+
+    const verified: Map<ProofRequirementType, Date> = new Map();
+
+    if (caseDocIds.length > 0) {
+      for (const docId of caseDocIds) {
+        const verRows = await queryDb
+          .select({
+            requirementType: documentVerifications.requirementType,
+            isValid: documentVerifications.isValid,
+            verifiedAt: documentVerifications.verifiedAt,
+          })
+          .from(documentVerifications)
+          .where(
+            and(
+              eq(documentVerifications.documentId, docId),
+              eq(documentVerifications.isValid, true),
+            ),
+          )
+          .orderBy(desc(documentVerifications.verifiedAt));
+
+        for (const row of verRows) {
+          const reqType = row.requirementType as ProofRequirementType;
+          const existing = verified.get(reqType);
+          if (!existing || row.verifiedAt > existing) {
+            verified.set(reqType, row.verifiedAt);
+          }
+        }
+      }
+    }
+
+    const satisfied: ProofRequirementType[] = [];
+    const stale: ProofRequirementType[] = [];
+    const missing: ProofRequirementType[] = [];
+
+    for (const req of required) {
+      const verifiedAt = verified.get(req);
+      if (!verifiedAt) {
+        missing.push(req);
+      } else if (isStale(verifiedAt, req, jurisdictionCode)) {
+        stale.push(req);
+      } else {
+        satisfied.push(req);
+      }
+    }
+
+    const totalRequired = required.length;
+    const completenessPercent =
+      totalRequired > 0
+        ? Math.round((satisfied.length / totalRequired) * 100)
+        : 0;
+
+    logger.debug('Document completeness computed', {
+      caseId,
+      programCode,
+      jurisdictionCode,
+      satisfied: satisfied.length,
+      stale: stale.length,
+      missing: missing.length,
+    });
+
+    return { satisfied, stale, missing, totalRequired, completenessPercent };
+  }
+}
+
+export const documentCompletenessService = new DocumentCompletenessService();

@@ -1,0 +1,8 @@
+-- Tenant resolution runs before a product assignment can be loaded.
+-- Grant the restricted runtime role only the reads used to resolve an
+-- active tenant and its jurisdiction/branding; writes remain migration-owned.
+GRANT SELECT ON TABLE
+  jawn_iee.tenants,
+  jawn_iee.jurisdiction_profiles,
+  jawn_iee.tenant_branding
+  TO jawn_iee_runtime;

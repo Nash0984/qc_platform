@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "patient-feather-39221917",
+    "branchId": "br-fragrant-fog-b7sazagf",
+    "database": "qcplatform"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/patient-feather-39221917/qcplatform-1050.json",
+  "rawCaptureSha256": "26de59fdf92ecde504eaddd9a07ec364fdab36b83c9aca74ef4482d084cccb52",
+  "sourceObjectCount": 2493,
+  "offset": 1050,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_agency_id_family_edition_key",
+      "signature": "43559",
+      "definition": "UNIQUE (agency_id, family, edition)",
+      "definitionSha256": "4c364804f18c3eab8bc002b43f48fd745ef218364ac1f97674ab9d9876fbf62f",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_agency_id_not_null",
+      "signature": "43545",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_edition_not_null",
+      "signature": "43548",
+      "definition": "NOT NULL edition",
+      "definitionSha256": "3b6769d3cd104b4852f4abef793c40c90129ea47fd26a227885b49d9613387c5",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_family_not_null",
+      "signature": "43547",
+      "definition": "NOT NULL family",
+      "definitionSha256": "6b3265f2833ac9198d143302781c5aca879c35b049da358586f503e9cafbcca8",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_id_not_null",
+      "signature": "43544",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_loaded_at_not_null",
+      "signature": "43553",
+      "definition": "NOT NULL loaded_at",
+      "definitionSha256": "1d858cf8010a0e09dd458d54428056ef532220c64de3ad47cd719e71ab155dc0",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_loaded_by_not_null",
+      "signature": "43552",
+      "definition": "NOT NULL loaded_by",
+      "definitionSha256": "89165f59bb81b5cd66cb3e7314a13e0901a04ad7a6ddd69c3ba4e1c1b0a8516e",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_pkey",
+      "signature": "43557",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_profile_id_fkey",
+      "signature": "43560",
+      "definition": "FOREIGN KEY (profile_id) REFERENCES manual_profiles(id)",
+      "definitionSha256": "515dfe20aec2333464808028ee4920b2843c068fb0d1c20d6e951854a90b5ed3",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_profile_id_not_null",
+      "signature": "43549",
+      "definition": "NOT NULL profile_id",
+      "definitionSha256": "595dfdb0a05f3c06d0d422c7cf0d910f84fa98b0f2cb650b3ef029fbc39b9afc",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_status_check",
+      "signature": "43543",
+      "definition": "CHECK (status = ANY (ARRAY['current'::text, 'superseded'::text]))",
+      "definitionSha256": "86e9770c90e96c4381025232feb3cfae94c4fbbd0cde5765445b9a1ab6d2f2d8",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_status_not_null",
+      "signature": "43551",
+      "definition": "NOT NULL status",
+      "definitionSha256": "777d325c7cfc2c75fd337658016e00da904d9de1198da80cc973f0654a473621",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_text_sha256_check",
+      "signature": "43542",
+      "definition": "CHECK (text_sha256 ~ '^sha256:[0-9a-f]{64}$'::text)",
+      "definitionSha256": "6d990ca60678f64a96dff1b89e877831ab71186de61c7d9a7cf038bdfe3a28cc",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_text_sha256_not_null",
+      "signature": "43550",
+      "definition": "NOT NULL text_sha256",
+      "definitionSha256": "8c18cd3bc3e12cc32f09244419417477ef308e8916ddc4335ef127497715326f",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_books_title_not_null",
+      "signature": "43546",
+      "definition": "NOT NULL title",
+      "definitionSha256": "3b2515ee9ed81e849ceed5c50d5277e7c870fbc16845f2f4969d0f789426e739",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_agency_id_not_null",
+      "signature": "43615",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_case_id_fkey",
+      "signature": "43631",
+      "definition": "FOREIGN KEY (case_id) REFERENCES cases(id)",
+      "definitionSha256": "31f65f5d0984fade5262b8ad322189d3419da65a0efb117d49da899c85947b45",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_id_not_null",
+      "signature": "43614",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_kind_check",
+      "signature": "43611",
+      "definition": "CHECK (kind = ANY (ARRAY['unclear_or_wrong'::text, 'edition_change'::text]))",
+      "definitionSha256": "6320b2f991966fffe3afc21eba66eeaf190081b294d530bc6116d0fb7b9260bb",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_kind_not_null",
+      "signature": "43617",
+      "definition": "NOT NULL kind",
+      "definitionSha256": "fad9a10b91a3fbeafe30a0577b442553c1986b3244368a78ac1323ce02015690",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_note_check",
+      "signature": "43612",
+      "definition": "CHECK (length(btrim(note)) >= 5)",
+      "definitionSha256": "265e6a0575ed00877c5017431e126dda1b5584c0aef27220f7d1e08b7244a467",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_note_not_null",
+      "signature": "43618",
+      "definition": "NOT NULL note",
+      "definitionSha256": "5c31461cc4558784a595278ff2d261ed62bb16095bfacba418afad5d141a9326",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_page_id_fkey",
+      "signature": "43626",
+      "definition": "FOREIGN KEY (page_id) REFERENCES manual_pages(id)",
+      "definitionSha256": "bda4140a7f97130b7462641814cb3c572eee6e473056f2d26a2d14482975dfe9",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_page_id_not_null",
+      "signature": "43616",
+      "definition": "NOT NULL page_id",
+      "definitionSha256": "1488d1384b9b9048291c2f1c3b255c969cda56de7dc7543c2c8d03c1e16c99b9",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_pkey",
+      "signature": "43625",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_raised_at_not_null",
+      "signature": "43621",
+      "definition": "NOT NULL raised_at",
+      "definitionSha256": "fc7e103af5b471b4eb8fa7060d624c12388ff744d9a31fa851755c82bb18d3a7",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_raised_by_not_null",
+      "signature": "43620",
+      "definition": "NOT NULL raised_by",
+      "definitionSha256": "7fa5da46afc0978d314fdf9ec98c9951f943f90d7a9858afc05c8df2bb013a43",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_status_check",
+      "signature": "43613",
+      "definition": "CHECK (status = ANY (ARRAY['open'::text, 'accepted'::text, 'dismissed'::text]))",
+      "definitionSha256": "5e6f74304bda527ffdab8957fd8b64b11c8fc71976656d5483105c5c81de495f",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags_status_not_null",
+      "signature": "43619",
+      "definition": "NOT NULL status",
+      "definitionSha256": "777d325c7cfc2c75fd337658016e00da904d9de1198da80cc973f0654a473621",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_agency_id_family_section_kind_ref_key",
+      "signature": "43686",
+      "definition": "UNIQUE (agency_id, family, section, kind, ref)",
+      "definitionSha256": "f41b20927dd03457300e9739a2aff66c03ba608feca8f5fd9d143ac4e4a68625",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_agency_id_not_null",
+      "signature": "43673",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_created_at_not_null",
+      "signature": "43680",
+      "definition": "NOT NULL created_at",
+      "definitionSha256": "2af743a020ee4a6018285c0ec6165c67ece56507fc3276ac26cc9ac85ac9e55b",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_created_by_not_null",
+      "signature": "43679",
+      "definition": "NOT NULL created_by",
+      "definitionSha256": "9499ebb02ffa73095de78756d8422cb2c8dba67d78dfad1560cb4cb96ab7e417",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_family_not_null",
+      "signature": "43674",
+      "definition": "NOT NULL family",
+      "definitionSha256": "6b3265f2833ac9198d143302781c5aca879c35b049da358586f503e9cafbcca8",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_id_not_null",
+      "signature": "43672",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_kind_check",
+      "signature": "43671",
+      "definition": "CHECK (kind = ANY (ARRAY['test'::text, 'screen'::text]))",
+      "definitionSha256": "94f28e5423c447576f1f369a80240ee6ad4519b9c42939e2dc962669da6181c5",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_kind_not_null",
+      "signature": "43676",
+      "definition": "NOT NULL kind",
+      "definitionSha256": "fad9a10b91a3fbeafe30a0577b442553c1986b3244368a78ac1323ce02015690",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_label_not_null",
+      "signature": "43678",
+      "definition": "NOT NULL label",
+      "definitionSha256": "fd24fc72517ff63e6be761816bf0dde72255027b9ab34c878f3aae4a1b059464",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_pkey",
+      "signature": "43684",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_ref_not_null",
+      "signature": "43677",
+      "definition": "NOT NULL ref",
+      "definitionSha256": "d3134a5f140500d4a2908ac7147daa52346c13dd0c9f5f8d4f962f53a358b79d",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_links_section_not_null",
+      "signature": "43675",
+      "definition": "NOT NULL section",
+      "definitionSha256": "54c0b811a1d771417eefdd84d10186a0654ec70acc6cdc8cc63814fa9f9cc951",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_agency_id_not_null",
+      "signature": "43569",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_body_not_null",
+      "signature": "43574",
+      "definition": "NOT NULL body",
+      "definitionSha256": "1dd5c271d9fe4061b076d01dfd9bd138f9f5e4e8e0d425d648662dee753759fd",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_book_id_fkey",
+      "signature": "43582",
+      "definition": "FOREIGN KEY (book_id) REFERENCES manual_books(id)",
+      "definitionSha256": "c84e0ea51bd6344ef77f20571d74643b9d2e2972704b8798c85caa5cb2de596b",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_book_id_not_null",
+      "signature": "43570",
+      "definition": "NOT NULL book_id",
+      "definitionSha256": "fb269a260b9a8424a33aa5f4ccaf3eefe2f3fe8eb99b888c56d4f8472f76fe7a",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_book_id_section_key",
+      "signature": "43581",
+      "definition": "UNIQUE (book_id, section)",
+      "definitionSha256": "c008d93fe469b09a5c8ffb0d1a674e8d0ace776fa7480759f0a443df6d9ce688",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_hash_not_null",
+      "signature": "43575",
+      "definition": "NOT NULL hash",
+      "definitionSha256": "6e0a7f636ddeb8fe252472ea203266acea789eda44fcbb15a6e4c06e4eacaef6",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_id_not_null",
+      "signature": "43568",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_ordinal_not_null",
+      "signature": "43573",
+      "definition": "NOT NULL ordinal",
+      "definitionSha256": "cb7e94fb7e290bb1922cb3cd63acdc86025bd0f261d5855eed5e10a56b9eb3a3",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "manual_pages_pkey",
+      "signature": "43579",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:46:05.213Z",
+      "transactionSnapshot": "47107:47107:"
+    }
+  ]
+}

@@ -1,0 +1,388 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { createServer, type Server } from 'node:http';
+import express from 'express';
+import { CURRENT_TAX_YEAR } from '../../../shared/config/regulatory';
+
+const sourceRoot = join(process.cwd(), 'source');
+const domainAImport =
+  /(?:from|import)\s*(?:\([^)]*\)\s*)?['"][^'"]*programs\/vita\/(?:vitaTaxRulesEngine|taxCreditCalculator|taxCalculation|taxYearConfig|tax\.repository)[^'"]*['"]/g;
+const statutoryImport = /vitaStatutorySources(?:\.ts)?['"]/g;
+
+// These are explicit legacy consumers awaiting coordinated B/C/D route removal.
+// The allowlist is intentionally exact so a new IEE tax-authority dependency
+// fails this test instead of silently expanding the boundary.
+const approvedLegacyConsumers = new Set([
+  'api/routes/benefitsPlanning.routes.ts',
+  'api/routes/eligibility.routes.ts',
+  'api/routes/admin/adminEfileVita.routes.ts',
+  'api/routes/adminEfile.routes.ts',
+  'api/routes/efileQueue.routes.ts',
+  'api/routes/form8879.routes.ts',
+  'api/routes/tax.routes.ts',
+  'api/routes/taxFiling.routes.ts',
+  'api/routes/taxReturns.routes.ts',
+  'api/routes/taxpayer.routes.ts',
+  'api/routes/taxCrossEnrollment.routes.ts',
+  'api/routes/publicTax.routes.ts',
+  'api/routes/vita.routes.ts',
+  'api/routes/misc.routes.ts',
+  'api/routes/researchPatterns.routes.ts',
+  'api/routes/externalIntegration.routes.ts',
+  'api/routes/integrations.routes.ts',
+  'api/routes/healthExchangeLogs.routes.ts',
+  'engine/hybrid/hybridGateway/index.ts',
+  'engine/policy/adapters/rulesEngineAdapter.service.ts',
+  'engine/policy/simulation/policyImpactSimulator.service.ts',
+  'integrations/federal/fhir.service.ts',
+  'integrations/federal/cmsBlueButton.service.ts',
+  'programs/vita/eFileQueue.service.ts',
+  'programs/vita/form502Generator.service.ts',
+  'programs/vita/vitaTaxRulesEngine.service.ts',
+]);
+
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return walk(path);
+    return /\.(?:ts|tsx)$/.test(entry.name) ? [path] : [];
+  });
+}
+
+describe('IEE to VITA Domain A boundary', () => {
+  it('does not allow new operational VITA calculator imports', () => {
+    const violations: string[] = [];
+    for (const file of walk(sourceRoot)) {
+      const relativePath = relative(sourceRoot, file);
+      const matches = readFileSync(file, 'utf8').match(domainAImport);
+      const statutoryMatches = readFileSync(file, 'utf8').match(
+        statutoryImport,
+      );
+      if (
+        (matches?.length || statutoryMatches?.length) &&
+        !approvedLegacyConsumers.has(relativePath)
+      ) {
+        violations.push(relativePath);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('keeps the referral contract free of prohibited tax payload fields', () => {
+    const contract = JSON.parse(
+      readFileSync(
+        join(process.cwd(), 'source/api/contracts/vitaReferral.v1.json'),
+        'utf8',
+      ),
+    ) as { allowedPayload: string[]; prohibitedPayload: string[] };
+    expect(
+      contract.allowedPayload.filter((field) =>
+        contract.prohibitedPayload.includes(field),
+      ),
+    ).toEqual([]);
+    expect(contract.prohibitedPayload).toEqual(
+      expect.arrayContaining([
+        'taxCalculation',
+        'taxReturn',
+        'taxDocument',
+        'efileXml',
+        'mefSubmission',
+        'preparerCredential',
+        'siteCredential',
+      ]),
+    );
+  });
+});
+
+// SEC-001: the open chat route must not send the taxpayer form to the AI model.
+const geminiCalls: Array<{ contents: unknown }> = [];
+// Switches the mocked environment and model per test.
+const chatSettings: { geminiApiKey: string | undefined; geminiFails: boolean } = {
+  geminiApiKey: 'test-key-not-real',
+  geminiFails: false,
+};
+
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: class {
+    models = {
+      generateContent: async (request: { contents: unknown }) => {
+        geminiCalls.push(request);
+        if (chatSettings.geminiFails) throw new Error('Mocked model outage.');
+        return { text: 'Mocked answer.' };
+      },
+    };
+  },
+}));
+vi.mock('../../infrastructure/envConfig.service', () => ({
+  getEnv: () => ({ GEMINI_API_KEY: chatSettings.geminiApiKey }),
+}));
+vi.mock('../../shared/logger.service', () => ({
+  logger: { info() {}, warn() {}, error() {} },
+  createLogger: () => ({ info() {}, warn() {}, error() {} }),
+}));
+vi.mock('../../middleware/errorHandler', () => ({
+  asyncHandler: (handler: express.RequestHandler) => handler,
+}));
+vi.mock('../../../engine/hybrid/eligibilityEngine/facade', () => ({
+  eligibilityEngineFacade: {},
+}));
+vi.mock(
+  '../../../programs/crossEnrollment/crossEnrollmentCalculator.service',
+  () => ({
+    calculateBenefitOpportunities: () => [],
+    generateBenefitThresholdSeries: () => [],
+  }),
+);
+vi.mock('../../../programs/crossEnrollment/benefitAuthority.service', () => ({
+  resolveBenefitScreeningAuthority: async () => ({}),
+}));
+vi.mock('../../../engine/neural/taxDocumentExtraction.service', () => ({
+  taxDocumentExtractionService: {},
+}));
+vi.mock('../../../engine/policy/policyParams.service', () => ({
+  getStateTaxBrackets: async () => [],
+  getLocalTaxRate: async () => 0,
+  normaliseLocalityCode: (code: string) => code,
+  getFederalTaxBrackets: async () => [],
+  getFederalStandardDeduction: async () => 0,
+}));
+vi.mock('../../../compliance/audit/auditLog.service', () => ({
+  auditLogService: { log: async () => undefined },
+}));
+
+describe('open tax chat sends only allow-listed data to the AI model', () => {
+  const taxpayerForm = {
+    filingStatus: 'single',
+    firstName: 'Marguerite',
+    lastName: 'Okonkwo-Delacroix',
+    ssn: '078-05-1120',
+    spouseSsn: '219-09-9999',
+    dateOfBirth: '1984-03-09',
+    address: '4417 Quillback Terrace',
+    city: 'Hyattsville',
+    zipCode: '20781',
+    county: 'Prince Georges',
+    employerName: 'Northgate Freight Holdings',
+    employerEin: '52-7654321',
+    bankRoutingNumber: '021000021',
+    bankAccountNumber: '123456789012',
+    state: 'md',
+    wages: 31250,
+    federalWithholding: 2100,
+    dependents: 2,
+    eitcEligible: true,
+  };
+  let server: Server;
+  let baseUrl: string;
+
+  const sendChat = async (
+    body: Record<string, unknown>,
+  ): Promise<{ engine: string; response: string }> => {
+    const response = await fetch(`${baseUrl}/api/public-tax/chat`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(200);
+    // The route answers with { engine, response, ... }.
+    return (await response.json()) as { engine: string; response: string };
+  };
+
+  const postChat = async (body: Record<string, unknown>): Promise<string> => {
+    await sendChat(body);
+    expect(geminiCalls).toHaveLength(1);
+    return JSON.stringify(geminiCalls[0]?.contents);
+  };
+
+  beforeEach(async () => {
+    geminiCalls.length = 0;
+    chatSettings.geminiApiKey = 'test-key-not-real';
+    chatSettings.geminiFails = false;
+    if (server) return;
+    const { default: publicTaxRouter } =
+      await import('../../routes/publicTax.routes');
+    const app = express();
+    app.use(express.json());
+    app.use('/api/public-tax', publicTaxRouter);
+    server = createServer(app);
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('no port');
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterAll(async () => {
+    if (server)
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it('keeps SSN, name, birth date, address, employer and bank values out of the prompt', async () => {
+    const prompt = await postChat({
+      message: 'Do I qualify for the earned income credit?',
+      context: taxpayerForm,
+    });
+    for (const secret of [
+      '078-05-1120',
+      '219-09-9999',
+      'Marguerite',
+      'Okonkwo',
+      '1984-03-09',
+      'Quillback',
+      'Hyattsville',
+      '20781',
+      'Prince Georges',
+      'Northgate',
+      '52-7654321',
+      '021000021',
+      '123456789012',
+    ]) {
+      expect(prompt).not.toContain(secret);
+    }
+    for (const key of [
+      'ssn',
+      'spouseSsn',
+      'firstName',
+      'lastName',
+      'dateOfBirth',
+      'address',
+      'employerName',
+      'bankRoutingNumber',
+      'bankAccountNumber',
+    ]) {
+      expect(prompt).not.toContain(`\\"${key}\\"`);
+    }
+  });
+
+  it('still sends state, filing status, tax year and amounts the answer needs', async () => {
+    const prompt = await postChat({
+      message: 'Do I qualify for the earned income credit?',
+      context: taxpayerForm,
+    });
+    expect(prompt).toContain('\\"state\\": \\"MD\\"');
+    expect(prompt).toContain('\\"filingStatus\\": \\"single\\"');
+    expect(prompt).toContain(`\\"taxYear\\": ${CURRENT_TAX_YEAR}`);
+    expect(prompt).toContain('\\"wages\\": 31250');
+    expect(prompt).toContain('\\"eitcEligible\\": true');
+  });
+
+  it('removes SSN-like numbers from the message and the history', async () => {
+    const prompt = await postChat({
+      message: 'My number is 078-05-1120 and also 219 09 9999 or 123456789.',
+      context: { wages: 31250 },
+      history: [{ role: 'user', content: 'Earlier I typed 078.05.1120 here.' }],
+    });
+    for (const digits of [
+      '078-05-1120',
+      '219 09 9999',
+      '123456789',
+      '078.05.1120',
+    ]) {
+      expect(prompt).not.toContain(digits);
+    }
+    expect(prompt).toContain('[REDACTED]');
+  });
+
+  it.each([
+    { kind: 'bank account number', typed: '123456789012' },
+    { kind: 'routing number', typed: '021000021' },
+    { kind: 'email', typed: 'marguerite.ok@example.com' },
+    { kind: 'phone', typed: '(301) 555-0187' },
+    { kind: 'EIN', typed: '52-7654321' },
+  ])('removes a $kind from the message and the history', async ({ typed }) => {
+    const prompt = await postChat({
+      message: `Can you check ${typed} for me?`,
+      context: { wages: 31250 },
+      history: [{ role: 'user', content: `I sent ${typed} before.` }],
+    });
+    expect(prompt).not.toContain(typed);
+    expect(prompt).toContain('[REDACTED]');
+  });
+
+  it('removes names, address and employer the form holds when typed in free text', async () => {
+    const prompt = await postChat({
+      message:
+        'I am Marguerite Okonkwo-Delacroix at 4417 Quillback Terrace and work for Northgate Freight.',
+      context: taxpayerForm,
+      history: [{ role: 'user', content: 'My last name is okonkwo.' }],
+    });
+    for (const secret of [
+      'Marguerite',
+      'Okonkwo',
+      'okonkwo',
+      'Delacroix',
+      'Quillback',
+      'Northgate',
+      '4417',
+    ]) {
+      expect(prompt).not.toContain(secret);
+    }
+    expect(prompt).toContain('work for');
+  });
+
+  it.each([
+    {
+      field: 'capitalGains',
+      sent: -2500,
+      kept: '\\"capitalGains\\": -2500',
+    },
+    { field: 'householdSize', sent: 3, kept: '\\"householdSize\\": 3' },
+    {
+      field: 'filingStatus',
+      sent: 'married_filing_jointly',
+      kept: '\\"filingStatus\\": \\"married_filing_jointly\\"',
+    },
+  ])('keeps a valid $field ($sent)', async ({ field, sent, kept }) => {
+    const prompt = await postChat({ message: 'Hello', context: { [field]: sent } });
+    expect(prompt).toContain(kept);
+  });
+
+  it.each([
+    { field: 'dependents', sent: 1.5 },
+    { field: 'householdSize', sent: 2.25 },
+    { field: 'filingStatus', sent: 'married_joint' },
+  ])('drops an invalid $field ($sent)', async ({ field, sent }) => {
+    const prompt = await postChat({ message: 'Hello', context: { [field]: sent } });
+    expect(prompt).not.toContain(`\\"${field}\\"`);
+  });
+
+  it('answers from the Z3 fallback and calls no model when no API key is set', async () => {
+    chatSettings.geminiApiKey = undefined;
+    const answer = await sendChat({
+      message: 'Do I qualify for the earned income credit?',
+      context: taxpayerForm,
+    });
+    expect(answer.engine).toBe('z3');
+    expect(geminiCalls).toHaveLength(0);
+  });
+
+  it('answers from the Z3 fallback when the model call fails', async () => {
+    chatSettings.geminiFails = true;
+    const answer = await sendChat({
+      message: 'My SSN is 078-05-1120. Do I qualify?',
+      context: taxpayerForm,
+    });
+    expect(answer.engine).toBe('z3');
+    expect(geminiCalls).toHaveLength(1);
+    expect(JSON.stringify(geminiCalls[0]?.contents)).not.toContain('078-05-1120');
+    expect(answer.response).not.toContain('078-05-1120');
+  });
+
+  it('drops listed fields that carry the wrong type instead of forwarding them', async () => {
+    const prompt = await postChat({
+      message: 'Hello',
+      context: {
+        wages: '078-05-1120',
+        state: 'Marguerite',
+        filingStatus: '4417 Quillback Terrace',
+        taxYear: 1999,
+      },
+    });
+    expect(prompt).not.toContain('078-05-1120');
+    expect(prompt).not.toContain('Marguerite');
+    expect(prompt).not.toContain('Quillback');
+    expect(prompt).toContain(`\\"taxYear\\": ${CURRENT_TAX_YEAR}`);
+  });
+});

@@ -1,0 +1,346 @@
+/**
+ * seedPhiladelphiaPrograms — Philadelphia Revenue Department programs + PHL jurisdiction config
+ *
+ * Adds Philadelphia as JAWN's first municipal (city) jurisdiction and seeds its
+ * Philadelphia-specific benefit programs and the PHL jurisdiction_configuration row.
+ *
+ * Gap references: Gap-PHL-001 (missing PHL programs), Gap-PHL-002 (city jurisdiction)
+ *
+ * Philadelphia programs seeded:
+ *   PHL_HOMESTEAD     — Homestead Exemption ($100K assessed value reduction)
+ *   PHL_LOOP          — Longtime Owner Occupants Program (property tax freeze)
+ *   PHL_SENIOR_FREEZE — Senior Citizen Tax Freeze (age 65+, income ≤ $35K)
+ *   PHL_TAP           — Tiered Assistance Program (water bill, income ≤ $40K)
+ *   PA_PACE           — PACE/PACENET Prescription Assistance (age 65+, income ≤ $23.5K)
+ *   PHL_WRAP          — Water Revenue Assistance Program (income ≤ 150% FPL)
+ *   PHL_WAGE_TAX_REFUND — Wage Tax Refund for low-income residents (income ≤ $16,750)
+ *   PHL_BIRT_EXEMPT   — BIRT small business exemption (first $100K gross receipts)
+ *
+ * All seeds are idempotent (ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name,
+    description = EXCLUDED.description,
+    jurisdiction = EXCLUDED.jurisdiction,
+    is_active = EXCLUDED.is_active,
+    program_type = EXCLUDED.program_type,
+    benefit_category = EXCLUDED.benefit_category,
+    restricted_counties = EXCLUDED.restricted_counties / DO UPDATE).
+ */
+import { db } from '../../infrastructure/database';
+import { eq } from 'drizzle-orm';
+import { benefitPrograms } from '../../../programs/catalog/benefitPrograms.schema';
+import { jurisdictionConfigurations } from '../../../users/auth/schema/platform.schema';
+import { logger } from '../../shared/logger.service';
+import { assertProgramJurisdictions } from './seedUtils';
+
+export async function seedPhiladelphiaPrograms(): Promise<void> {
+  // ---------------------------------------------------------------------------
+  // 1. Philadelphia benefit programs → benefit_programs table
+  // ---------------------------------------------------------------------------
+  const programs = [
+    {
+      code: 'PHL_HOMESTEAD',
+      name: 'Philadelphia Homestead Exemption',
+      description:
+        'Reduces the assessed value of your home by $100,000 for property tax purposes. No income limit. Owner-occupied primary residences only. Philadelphia Revenue Department. (Raised from $80,000 per Ordinance No. 220730, effective TY2023.)',
+      jurisdiction: 'phl',
+      programType: 'tax_credits',
+    },
+    {
+      code: 'PHL_LOOP',
+      name: 'Longtime Owner Occupants Program (LOOP)',
+      description:
+        'Caps property tax increases for longtime homeowners in rapidly gentrifying neighborhoods. Income ≤ $51,300. Owner-occupied 10+ years. Philadelphia Revenue Department.',
+      jurisdiction: 'phl',
+      programType: 'phl_loop',
+    },
+    {
+      code: 'PHL_SENIOR_FREEZE',
+      name: 'Philadelphia Senior Citizen Tax Freeze',
+      description:
+        'Freezes property taxes at current assessment for seniors age 65+ with household income ≤ $35,000. Philadelphia Revenue Department.',
+      jurisdiction: 'phl',
+      programType: 'phl_tax_freeze',
+    },
+    {
+      code: 'PHL_TAP',
+      name: 'Tiered Assistance Program (TAP)',
+      description:
+        'Philadelphia Water Revenue Bureau assistance program for low-income customers. Discounts water/sewer bills based on income (income ≤ $40,000). Philadelphia Water Department.',
+      jurisdiction: 'phl',
+      programType: 'liheap',
+    },
+    {
+      code: 'PA_PACE',
+      name: 'PACE/PACENET Prescription Assistance',
+      description:
+        'Pennsylvania Pharmaceutical Assistance Contract for the Elderly. PACE: income ≤ $14,500 single/$17,700 couple. PACENET: $14,500–$23,500 single/$17,700–$30,800 couple. Age 65+. PA Department of Aging.',
+      jurisdiction: 'pa',
+      programType: 'ssi',
+    },
+    {
+      code: 'PHL_WRAP',
+      name: 'Philadelphia Water Revenue Assistance Program (WRAP)',
+      description:
+        'Income-based water and sewer bill reduction for Philadelphia households at or below 150% FPL (~$21,870 for household of 1 in 2024). Philadelphia Water Department.',
+      jurisdiction: 'phl',
+      programType: 'liheap',
+    },
+    {
+      code: 'PHL_WAGE_TAX_REFUND',
+      name: 'Philadelphia Wage Tax Refund (Low-Income)',
+      description:
+        'Partial refund of Philadelphia Wage Tax for low-income resident wage earners (income ≤ $16,750 for single filer). Filed annually with the Philadelphia Revenue Department.',
+      jurisdiction: 'phl',
+      programType: 'phl_wage_tax_refund',
+    },
+    {
+      code: 'PHL_BIRT_EXEMPT',
+      name: 'Philadelphia BIRT Small Business Exemption',
+      description:
+        'Business Income and Receipts Tax (BIRT) exemption for Philadelphia businesses with gross receipts up to $100,000. First $100K of gross receipts is exempt from BIRT. Philadelphia Revenue Department.',
+      jurisdiction: 'phl',
+      programType: 'tax_credits',
+    },
+    {
+      code: 'PHL_TRIBAL_TANF',
+      name: 'Philadelphia Tribal TANF Referral & Navigation (TTANF)',
+      description:
+        'Referral and navigation service for Native American / Alaska Native Philadelphia residents ' +
+        'who are enrolled members of federally recognized tribes with approved Tribal TANF (TTANF) ' +
+        'plans. Urban Native American residents enrolled in TTANF programs are not eligible for state ' +
+        'TANF per 7 CFR § 273.3 (tribal sovereign exclusion). This program connects them to their ' +
+        "tribe's TTANF office, the American Indian Community House, and supplemental city services " +
+        'available regardless of TTANF status. Tribal affiliation disclosure is voluntary and ' +
+        'Title VI-protected — it may not be used to deny other benefits. Philadelphia DHS & ' +
+        'Native American Community Services of Philadelphia.',
+      jurisdiction: 'phl',
+      programType: 'tanf',
+    },
+    {
+      code: 'PHL_BSRP',
+      name: 'Philadelphia Basic Systems Repair Program (BSRP)',
+      description:
+        'Repairs basic home systems (roof, electrical, plumbing, heating) for low-to-moderate income ' +
+        'Philadelphia homeowners. Income ≤ 80% Area Median Income (AMI). ' +
+        'Philadelphia Code § 9-1703; HUD 24 CFR 570.208.',
+      jurisdiction: 'phl',
+      programType: 'phl_bsrp',
+    },
+    {
+      code: 'PHL_CITY_ID',
+      name: 'Philadelphia City ID (PHL City ID)',
+      description:
+        'Free municipal photo identification card for Philadelphia residents. No income requirement. ' +
+        'Valid as government-issued ID for banking, housing, and benefit applications. ' +
+        'Philadelphia Code § 9-3201.',
+      jurisdiction: 'phl',
+      programType: 'phl_city_id',
+    },
+    {
+      code: 'PHL_SPLASH',
+      name: 'Philadelphia SPLASH Water Assistance Program',
+      description:
+        'Philadelphia Water Revenue Bureau emergency assistance for customers facing disconnection. ' +
+        'Income ≤ 150% FPL. Provides one-time payment up to $500 for overdue water/sewer bills. ' +
+        'Philadelphia Water Dept. SPLASH Program Guidelines.',
+      jurisdiction: 'phl',
+      programType: 'phl_splash',
+    },
+    {
+      code: 'PHL_UESF',
+      name: 'Philadelphia Utility Emergency Services Fund (UESF)',
+      description:
+        'Emergency utility bill assistance for Philadelphia households facing shutoff of electric, ' +
+        'gas, or water service. Income ≤ 250% FPL; must have shutoff notice or service termination. ' +
+        '52 Pa. Code § 56; UESF Operating Agreement.',
+      jurisdiction: 'phl',
+      programType: 'phl_uesf',
+    },
+    {
+      code: 'PHL_TAX_FREEZE',
+      name: 'Philadelphia Property Tax Freeze (Low-Income Senior)',
+      description:
+        'Freezes Philadelphia property taxes at current assessed value for owner-occupants age 65+ ' +
+        'with household income ≤ $33,500 (income limit adjusted annually). ' +
+        'Philadelphia Code § 19-1303.8.',
+      jurisdiction: 'phl',
+      programType: 'phl_tax_freeze',
+    },
+  ];
+
+  for (const prog of programs) {
+    await db
+      .insert(benefitPrograms)
+      .values({
+        tenantId: 'us',
+        code: prog.code,
+        name: prog.name,
+        description: prog.description,
+        jurisdiction:
+          prog.jurisdiction as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+        isActive: true,
+        programType:
+          prog.programType as (typeof benefitPrograms.$inferInsert)['programType'],
+        hasBenefitVerification: true,
+      })
+      .onConflictDoUpdate({
+        target: benefitPrograms.code,
+        set: {
+          jurisdiction:
+            prog.jurisdiction as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+          programType:
+            prog.programType as (typeof benefitPrograms.$inferInsert)['programType'],
+        },
+      });
+  }
+  logger.info(
+    `[seedPhiladelphiaPrograms] ${programs.length} Philadelphia benefit programs seeded ` +
+      `(${programs.filter((p) => p.jurisdiction === 'PHL').length} PHL-specific, 1 PA statewide; ` +
+      `includes PHL_TRIBAL_TANF referral+navigation per 7 CFR § 273.3)`,
+  );
+
+  // ---------------------------------------------------------------------------
+  // Post-insert assertion — Task #3761 (generalised by Task #3767)
+  // Verify every PHL_-prefixed program has jurisdiction='phl'.
+  // Task #3742 found 8 PHL_ codes had jurisdiction='federal'; this assertion
+  // ensures any future ON CONFLICT regression is caught immediately at seed time
+  // rather than silently persisting wrong data.
+  // The check is now delegated to the shared assertProgramJurisdictions utility
+  // (server/db/seeds/seedUtils.ts) so the same guarantee extends to all
+  // jurisdiction-scoped prefixes across the codebase.
+  // ---------------------------------------------------------------------------
+  await assertProgramJurisdictions('seedPhiladelphiaPrograms', [
+    { prefix: 'PHL_', expectedJurisdiction: 'phl' },
+    { prefix: 'PA_', expectedJurisdiction: 'pa' },
+  ]);
+
+  // ---------------------------------------------------------------------------
+  // 2. Philadelphia jurisdiction_configuration row
+  //    jurisdictionLevel = 'municipal' — ADR-026: cities use 'municipal', not 'city'
+  // ---------------------------------------------------------------------------
+  const phlConfiguration = {
+    bbcePercent: 200,
+    assetTest: false,
+    agencyName:
+      'Philadelphia Department of Human Services / Revenue Department',
+    portalUrl: 'https://www.phila.gov/departments/revenue',
+    helpPhone: '215-686-6442',
+    energyProgramCode: 'PA LIHEAP',
+    energyProgramPhone: '1-800-692-7462',
+    liheapApplicationPeriod:
+      'November 1 – April 5 (PA LIHEAP — Philadelphia residents apply through PHL DHS)',
+    wicPhone: '215-685-6776',
+    vitaPhone: '215-686-9200',
+    contactEmail: 'revenue@phila.gov',
+    faxNumber: '215-686-6434',
+    contactAddress:
+      'City of Philadelphia Revenue Department, P.O. Box 1630, Philadelphia, PA 19105',
+    // Philadelphia-specific program citations
+    jurisdictionCitations: {
+      MEDICAID: [
+        '42 CFR 435.119',
+        'ACA §1401',
+        '55 Pa. Code § 1101',
+        'Philadelphia Health Dept. MA-51-PHL',
+      ],
+      LIHEAP_INCOME: [
+        '42 U.S.C. 8624',
+        'LIHEAP IM 2026-01',
+        '55 Pa. Code § 601',
+      ],
+      CHECKLIST: ['7 CFR 273.2(f)', '55 Pa. Code § 501'],
+      LIHEAP_DECISION: ['42 U.S.C. 8624', '55 Pa. Code § 601'],
+      PHL_HOMESTEAD: ['Phila. Code § 19-1301.1', 'PA Act 72 of 2004'],
+      PHL_LOOP: ['Phila. Code § 19-1301(3)(b)', 'PA Act 1 of 2006'],
+      PHL_SENIOR_FREEZE: ['Phila. Code § 19-1301', 'PA PURTA § 18(k)'],
+      PHL_TAP: [
+        'Phila. Code § 14-1401',
+        'Philadelphia Water Revenue Regulations',
+      ],
+      PHL_WRAP: ['Philadelphia Water Dept. WRAP Program Guidelines'],
+      PHL_WAGE_TAX_REFUND: ['Phila. Code § 19-1502', 'Rev. Rul. 2024-PHL-01'],
+      PHL_BIRT_EXEMPT: [
+        'Phila. Code § 19-2601',
+        'Phila. Rev. Reg. 2024-BIRT-01',
+      ],
+      PA_PACE: ['PA Act 169 of 1984', '62 P.S. § 2901 et seq.'],
+      PHL_TRIBAL_TANF: [
+        '7 CFR § 273.3',
+        '45 CFR §§ 286.1–286.230',
+        'Title VI Civil Rights Act of 1964',
+      ],
+    },
+    // Philadelphia as JAWN's demo-base municipal jurisdiction
+    isDemoBase: true,
+    jurisdictionNotes:
+      'Philadelphia is the largest city in Pennsylvania and the first major US city supported as a JAWN municipal jurisdiction. Philadelphia Revenue Department programs (property tax relief, wage tax refund, BIRT exemption) and Water Department programs (TAP, WRAP) are fully supported.',
+  };
+
+  const phlRow = {
+    jurisdictionCode: 'phl',
+    jurisdictionName: 'Philadelphia',
+    jurisdictionLevel: 'municipal',
+    // Parent state of this municipal jurisdiction.
+    stateCode: 'PA',
+    fipsCode: '4260000',
+    timezone: 'America/New_York',
+    programsEnabled: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'CHIP',
+      'SEBT',
+      'PHL_HOMESTEAD',
+      'PHL_LOOP',
+      'PHL_SENIOR_FREEZE',
+      'PHL_TAP',
+      'PA_PACE',
+      'PHL_WRAP',
+      'PHL_WAGE_TAX_REFUND',
+      'PHL_BIRT_EXEMPT',
+      'PHL_TRIBAL_TANF',
+    ],
+    configuration: phlConfiguration,
+  };
+
+  const existing = await db
+    .select({ id: jurisdictionConfigurations.id })
+    .from(jurisdictionConfigurations)
+    .where(eq(jurisdictionConfigurations.jurisdictionCode, 'PHL'))
+    .limit(1);
+
+  if (existing.length === 0) {
+    await db.insert(jurisdictionConfigurations).values({
+      jurisdictionCode: phlRow.jurisdictionCode,
+      jurisdictionName: phlRow.jurisdictionName,
+      jurisdictionLevel: phlRow.jurisdictionLevel,
+      stateCode: phlRow.stateCode,
+      fipsCode: phlRow.fipsCode,
+      isActive: true,
+      timezone: phlRow.timezone,
+      programsEnabled: phlRow.programsEnabled,
+      configuration: phlRow.configuration,
+    });
+    logger.info(
+      '[seedPhiladelphiaPrograms] PHL jurisdiction_configuration inserted (municipal-level, demo-base)',
+    );
+  } else {
+    await db
+      .update(jurisdictionConfigurations)
+      .set({
+        programsEnabled: phlRow.programsEnabled,
+        configuration: phlRow.configuration,
+        updatedAt: new Date(),
+      })
+      .where(eq(jurisdictionConfigurations.jurisdictionCode, 'PHL'));
+    logger.info(
+      '[seedPhiladelphiaPrograms] PHL jurisdiction_configuration updated',
+    );
+  }
+
+  logger.info(
+    '[seedPhiladelphiaPrograms] Philadelphia programs + jurisdiction configuration seed complete',
+  );
+}

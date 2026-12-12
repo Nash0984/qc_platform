@@ -1,0 +1,135 @@
+// @control(7CFR/273.2): Missouri SNAP — federal 130% FPL gross income standard applies; Missouri does not hold a BBCE waiver (13 CSR 40-25.050; 7 CFR 273.9(a))
+// @control(42CFR/435.912): Missouri Medicaid (MO HealthNet) — ACA expansion state effective August 2021; adults 138% FPL under Mo. Const. Art. IV § 36b and 42 CFR 435.912
+// @control(42USC/608a7): Missouri TANF (Missouri Works Activity) — 60-month federal lifetime limit (Mo. Rev. Stat. § 208.040; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Missouri jurisdiction record scopes all eligibility workers to MO cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/MO.ts
+ *
+ * Missouri — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Missouri FSD (Family Support Division) within DSS (Department of Social Services) administers
+ *   SNAP, TANF (Missouri Works Activity), and public assistance through local FSD offices.
+ *   Missouri DHSS (Department of Health and Senior Services) and DSS MO HealthNet Division
+ *   administer Medicaid (MO HealthNet). LIHEAP is administered through MO HADD (Housing Assistance
+ *   and Development Division) and CAAs.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — MissouriRulesEngine):
+ *   SNAP     — Federal 130% FPL gross income standard; no BBCE waiver; net income 100% FPL
+ *              (13 CSR 40-25.050; 7 CFR 273.9(a))
+ *   TANF     — Missouri Works Activity; 60-month federal limit (Mo. Rev. Stat. § 208.040; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — MO HealthNet; ACA expansion effective August 28, 2021 (voter initiative Mo. Const. Art. IV § 36b)
+ *              Adults 138% FPL (Mo. Rev. Stat. § 208.151; ACA § 2001; 42 U.S.C. § 1396a)
+ *              Children <19: 300% FPL (CHIP); Pregnant: 196% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child Care Assistance; income ceiling per MO state plan (45 CFR 98.20)
+ *   LIHEAP   — Home Energy Assistance Programme administered via MO DSS/CAAs
+ */
+
+/** Base JurisdictionRecord for Missouri — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_MO',
+  code: 'MO',
+  name: 'Missouri',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Missouri SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * Missouri does NOT hold a BBCE waiver. Standard federal gross income test
+ * (130% FPL) and net income test (100% FPL) apply. Asset test applies.
+ *
+ * Citation: 13 CSR 40-25.050; 7 CFR 273.9(a).
+ */
+export const MO_SNAP_OVERRIDES = {
+  bbceEnabled: false,
+  /** Gross income limit as a FPL percentage multiplier (federal standard). */
+  grossIncomeLimitFplPct: 130,
+  /** Net income limit at federal standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test applies (no BBCE waiver). */
+  assetTestWaived: false,
+  citations: ['13 CSR 40-25.050', '7 CFR 273.9(a)'],
+} as const;
+
+/**
+ * Missouri TANF (Missouri Works Activity) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MissouriRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Missouri applies the full federal 60-month limit. Missouri Works Activity provides
+ * cash assistance and employment support through FSD offices.
+ *
+ * Citation: Mo. Rev. Stat. § 208.040; 42 U.S.C. § 608(a)(7).
+ */
+export const MO_TANF_OVERRIDES = {
+  programName: 'Missouri Works Activity',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months (federal 60-month; Missouri applies full federal limit). */
+  lifetimeMonthLimit: 60,
+  citations: ['Mo. Rev. Stat. § 208.040', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Missouri Medicaid (MO HealthNet) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MissouriRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Missouri is an ACA expansion state effective August 28, 2021, following a voter-initiated
+ * constitutional amendment (Mo. Const. Art. IV § 36b). MO HealthNet covers adults 19–64 at
+ * or below 138% FPL.
+ *
+ * Citations: Mo. Const. Art. IV § 36b; Mo. Rev. Stat. § 208.151; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const MO_MEDICAID_OVERRIDES = {
+  programName: 'MO HealthNet',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64), effective August 2021. */
+  adultFplPct: 138,
+  /** Children's coverage threshold (CHIP). */
+  childrenFplPct: 300,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 196,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: [
+    'Mo. Const. Art. IV § 36b',
+    'Mo. Rev. Stat. § 208.151',
+    'ACA § 2001',
+    '42 U.S.C. § 1396a',
+  ],
+} as const;
+
+/**
+ * Missouri LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MissouriRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Missouri LIHEAP (Home Energy Assistance Programme) is administered through MO DSS and
+ * a network of community action agencies.
+ *
+ * Citation: 42 U.S.C. § 8624; Missouri LIHEAP State Plan.
+ */
+export const MO_LIHEAP_OVERRIDES = {
+  programName: 'Missouri Home Energy Assistance Programme (LIHEAP)',
+  administeredBy: 'Missouri DSS / Community Action Agencies',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'Missouri LIHEAP State Plan'],
+} as const;

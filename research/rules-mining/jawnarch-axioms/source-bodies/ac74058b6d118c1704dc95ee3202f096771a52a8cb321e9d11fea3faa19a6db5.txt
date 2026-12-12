@@ -1,0 +1,116 @@
+import {getMedicaidIncomeLimitFPLPercent} from '../snap/snapBenefitConfig.service';
+import {getJurisdictionRulesConfig} from '../../engine/policy/adapters/jurisdictionRulesConfig.service';
+import {getProgramParameterPercentExact} from '../../engine/policy/programParameter.service';
+import {getFederalPovertyLevel} from '../../shared/config/regulatory';
+import {getLiheapIncomeLimitFplPercent} from '../liheap/liheapPolicyParameters.service';
+import type {
+  BenefitScreeningAuthority,
+  AuthorityProvenance,
+} from './crossEnrollmentCalculator.service';
+
+const SNAP_PROVENANCE: AuthorityProvenance = {
+  statutoryCitation: '7 CFR § 273.9',
+  sourcePublication: 'USDA Food and Nutrition Service SNAP policy',
+};
+const MEDICAID_PROVENANCE: AuthorityProvenance = {
+  statutoryCitation: '42 CFR § 435.119',
+  sourcePublication: 'Medicaid expansion eligibility authority',
+};
+const LIHEAP_PROVENANCE: AuthorityProvenance = {
+  statutoryCitation: '42 USC § 8624',
+  sourcePublication: 'LIHEAP income eligibility authority',
+};
+
+async function resolve<T>(loader: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await loader();
+  } catch {
+    // A missing or unavailable authority is represented by undefined and
+    // becomes an explicit unknown opportunity at the calculation boundary.
+    return undefined;
+  }
+}
+
+/**
+ * Load only IEE-owned benefit authority.  Tax credits and tax calculations are
+ * intentionally absent; VITA owns those and may send only a consented referral.
+ */
+export async function resolveBenefitScreeningAuthority(
+  householdSize: number,
+  jurisdictionCode?: string,
+): Promise<BenefitScreeningAuthority> {
+  const asOfDate = new Date().toISOString().slice(0, 10);
+  const [snapLimit, medicaidLimit, chipLimit, liheapLimit, fplAnnual] =
+    await Promise.all([
+      resolve(() =>
+        jurisdictionCode
+          ? getJurisdictionRulesConfig(jurisdictionCode)
+          : Promise.reject(new Error('Jurisdiction is required.')),
+      ),
+      resolve(() =>
+        jurisdictionCode
+          ? getMedicaidIncomeLimitFPLPercent(jurisdictionCode)
+          : Promise.reject(new Error('Jurisdiction is required.')),
+      ),
+      resolve(() =>
+        jurisdictionCode
+          ? getProgramParameterPercentExact(
+              'CHIP',
+              'income_limit_fpl_pct',
+              jurisdictionCode,
+            )
+          : Promise.reject(new Error('Jurisdiction is required.')),
+      ),
+      resolve(() =>
+        jurisdictionCode
+          ? getLiheapIncomeLimitFplPercent(jurisdictionCode)
+          : Promise.reject(new Error('Jurisdiction is required.')),
+      ),
+      resolve(async () => {
+        if (!jurisdictionCode) {
+          throw new Error('Jurisdiction is required.');
+        }
+        return getFederalPovertyLevel(
+          householdSize,
+          jurisdictionCode,
+          asOfDate,
+        );
+      }),
+    ]);
+
+  return {
+    federalPovertyLevelAnnual: fplAnnual,
+    snap: {
+      incomeLimitFplPct:
+        snapLimit === undefined
+          ? undefined
+          : snapLimit.snapGrossIncomeFplPct * 100,
+      // SNAP maximum allotments are not household benefit estimates. No
+      // monetary authority is emitted until a governed household calculation
+      // is available.
+      provenance: SNAP_PROVENANCE,
+    },
+    medicaid: {
+      incomeLimitFplPct:
+        medicaidLimit === undefined ? undefined : medicaidLimit * 100,
+      // The IEE authority does not publish a monetary Medicaid value.  Keep it
+      // unknown instead of inventing a dollar estimate.
+      provenance: MEDICAID_PROVENANCE,
+    },
+    chip: {
+      incomeLimitFplPct: chipLimit,
+      provenance: {
+        statutoryCitation: '42 USC § 1397aa',
+        sourcePublication: 'CHIP income eligibility authority',
+      },
+    },
+    ohepLiheap: {
+      incomeLimitFplPct: liheapLimit,
+      provenance: LIHEAP_PROVENANCE,
+    },
+    // No approved SSI monetary or income authority is currently exposed by the
+    // IEE parameter service; the calculator will return SSI as unavailable when
+    // an elderly member is present.
+    ssi: undefined,
+  };
+}

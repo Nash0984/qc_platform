@@ -1,0 +1,384 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadTANFMaxBenefitFromDB,
+  loadTANFEarnedIncomeDisregardFlatCentsFromDB,
+  loadTANFEarnedIncomeDisregardRemainderDivisorFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+} from '../jurisdictionRulesEngines.shared';
+import { getTanfLimitsFromParams } from '../../tanfLimitLookup.service';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// OH — Ohio Rules Engine (Ohio Works First TANF; federal SNAP)
+//
+// TANF authority: OAC § 5101:1-23-20 (ODJFS); ORC § 5107.161 (36-month limit)
+//   Time limit: 36 months cumulative within any 60-month period.
+//   Earned income disregard: $250/month + 50% of remainder (OAC § 5101:1-23-10).
+// SNAP: federal 130% FPL gross / 100% FPL net (no BBCE).
+// Medicaid: expanded under ACA (138% FPL adults); ORC § 5163.02.
+// ═══════════════════════════════════════════════════════════════════════════
+
+export class OhioRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    const snapData = await loadSNAPDataBundle(
+      'OH',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+      input.asOfDate,
+    );
+
+    breakdown.push(`Ohio SNAP Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(`Data source: ${snapData.dataSource}`);
+
+    const grossLimit = snapData.grossMonthlyLimitCents;
+    const netLimit = snapData.netMonthlyLimitCents;
+
+    breakdown.push(
+      `Gross income limit (130% FPL): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (100% FPL): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    let grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (input.hasElderly || input.hasDisabled) {
+      grossTestPassed = true;
+      breakdown.push(
+        `✓ Gross income test bypassed (elderly/disabled household)`,
+      );
+    } else if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 130% FPL`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    const totalDeductions =
+      standardDeduction + earnedIncomeDeduction + dependentCareDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment -
+          Math.floor(netIncome * snapData.netIncomeAllotmentRate),
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'OH',
+      stateProgramName: 'Ohio SNAP',
+      monthlyBenefit,
+      reason: isEligible ? 'Eligible for Ohio SNAP' : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: 0,
+        medical: 0,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'OAC § 5101:4-3-01',
+          title: 'Ohio SNAP',
+          description:
+            'Ohio uses federal SNAP eligibility standards (130% FPL gross, no BBCE)',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Ohio Works First (OWF) Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+
+    // ADR-010 fail-closed: max benefit loaded from tanf_income_limits DB table.
+    // @source-cited, pending-fy2026-verification — OAC § 5101:1-23-20 amounts.
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'OH',
+      input.householdSize,
+    );
+
+    // Migrated from tanf_income_limits to program_parameters (Task #11800)
+    const ohLimits = await getTanfLimitsFromParams(
+      'OH',
+      Math.min(Math.max(input.householdSize, 1), 8),
+    );
+    if (!ohLimits || ohLimits.maxGrossIncome == null) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No active TANF income limit row for jurisdictionCode=OH householdSize=${input.householdSize}. ` +
+          `Seed program_parameters (TANF). (OAC § 5101:1-23-20) — manualReviewRequired`,
+      );
+    }
+
+    const incomeLimit = ohLimits.maxGrossIncome;
+    breakdown.push(
+      `Maximum benefit (payment standard): $${(maxBenefit / 100).toFixed(2)} (DB: tanf_income_limits jurisdictionCode=OH)`,
+    );
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}`);
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Gross income exceeds OWF payment standard`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`OWF requires dependent children or pregnancy`);
+      breakdown.push(`✗ Must have dependent children or be pregnant`);
+    }
+
+    const isEligible: boolean = incomePassed && hasChildren;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      // Earned income disregard: flat + 50% of remainder (DB-driven, ADR-010; OAC § 5101:1-23-10)
+      const eidFlatCentsOH =
+        await loadTANFEarnedIncomeDisregardFlatCentsFromDB('OH');
+      const eidRemDivisorOH =
+        await loadTANFEarnedIncomeDisregardRemainderDivisorFromDB('OH');
+      const baseDisregard = Math.min(input.earnedIncome, eidFlatCentsOH);
+      const remaining = Math.max(0, input.earnedIncome - eidFlatCentsOH);
+      const earnedDisregard =
+        baseDisregard + Math.floor(remaining / eidRemDivisorOH);
+      const countableIncome = Math.max(
+        0,
+        input.grossMonthlyIncome - earnedDisregard,
+      );
+      monthlyBenefit = Math.max(0, maxBenefit - countableIncome);
+      breakdown.push(
+        `Earned income disregard: $${(earnedDisregard / 100).toFixed(2)} ($${(eidFlatCentsOH / 100).toFixed(0)} + 50% of remainder; OAC § 5101:1-23-10)`,
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'OH',
+      stateProgramName: 'Ohio Works First (OWF)',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Ohio Works First'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'OAC § 5101:1-23-20; ORC § 5107.161',
+          title: 'Ohio Works First',
+          description:
+            '36-month state time limit; $250 + 50% earned income disregard',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Ohio Medicaid Eligibility Calculation`);
+
+    let incomeLimit: number;
+    let category: string;
+
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('OH'),
+        )) * 100;
+      category = 'Pregnant Women (OAC § 5160:1-2-01)';
+    } else if ((input.childrenUnder18 || 0) > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('OH'),
+        )) * 100;
+      category = 'Children (ORC § 5163.02; CFC Medicaid)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('OH'),
+        )) * 100;
+      category = 'Adult Expansion (ORC § 5163.02; ACA Medicaid)';
+    }
+
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}/month`);
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`MAGI income: $${(magiIncome / 100).toFixed(2)}`);
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'OH',
+      stateProgramName: 'Ohio Medicaid',
+      reason: incomePassed
+        ? `Eligible for ${category}`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'ORC § 5163.02; 42 CFR § 435.119',
+          title: 'Ohio Medicaid',
+          description: 'ACA expansion state; 138% FPL adult MAGI threshold',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'OH' });
+  }
+
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'OH' });
+  }
+
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'OH' });
+  }
+
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'OH' });
+  }
+
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // OH HEAP / LIHEAP: 175% FPG (Federal Poverty Guidelines) income test.
+    // OH HEAP Program Guidelines FFY2026; ORC § 122.85; 42 U.S.C. § 8624(b)(2).
+    // Ohio uses the FPG metric (= FPL for 48 contiguous states + DC).
+    // Crisis component also available for utility shut-off situations.
+    const incomeLimitCents =
+      (await getMonthlyFPLPercent(input.householdSize, 175)) * 100;
+    const incomePassed = input.grossMonthlyIncome <= incomeLimitCents;
+    const breakdown: string[] = [
+      'Ohio HEAP / LIHEAP Eligibility — 175% FPG Threshold (OH HEAP Program Guidelines FFY2026; ORC § 122.85)',
+      `Household size: ${input.householdSize}`,
+      `175% FPG monthly threshold: $${(incomeLimitCents / 100).toFixed(2)}`,
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+      incomePassed ? '✓ Income test passed' : '✗ Income test failed',
+    ];
+    return {
+      isEligible: incomePassed,
+      program: 'LIHEAP',
+      jurisdictionCode: 'OH',
+      stateProgramName: 'Ohio HEAP',
+      monthlyBenefit: 0,
+      reason: incomePassed
+        ? 'Eligible for Ohio HEAP'
+        : 'Gross income exceeds 175% FPG threshold (OH HEAP Program Guidelines FFY2026)',
+      ineligibilityReasons: incomePassed
+        ? undefined
+        : [
+            'Gross income exceeds 175% FPG threshold (OH HEAP Program Guidelines FFY2026; ORC § 122.85)',
+          ],
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimitCents,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'OH HEAP Program Guidelines FFY2026; ORC § 122.85; 42 U.S.C. § 8624(b)(2)',
+          title: 'Ohio HEAP Income Test — 175% FPG',
+          description:
+            'Ohio HEAP gross income must not exceed 175% Federal Poverty Guidelines (FPG = FPL for 48 states + DC)',
+        },
+      ],
+    };
+  }
+}
+
+export const ohioRulesEngine = new OhioRulesEngine();

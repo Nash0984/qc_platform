@@ -1,0 +1,440 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-06",
+  "decision": "The owner decided that an outside project's name must not appear in this repository (2026-12-06). Copies were kept and the name was taken out, rather than deleting the copies, so the captured-rule review list and the tax correction path keep working.",
+  "method": "Every string naming the outside project was rewritten or removed. Content-addressed copies got new SHA-256 fingerprints, and every place in this repository that named an old fingerprint now names the new one. No owner-approved rule record pointed at any changed fingerprint.",
+  "notWordForWord": "The changed copies no longer match jawnarch word for word. jawnarch itself keeps its original text.",
+  "keptOldFingerprints": [
+    {
+      "file": "research/rules-mining/manifest.json",
+      "reason": "Describes files uploaded before this change, which keep their original fingerprints."
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/source-bodies/e159d36758dea8aabfec6df1a40e399a37f9d216965988f405ed33071b5cd164.source.gz",
+      "reason": "Saved copy of jawnarch's own source manifest. It names jawnarch's original fingerprints and does not name the outside project."
+    }
+  ],
+  "sourceBodies": [
+    {
+      "file": "092501c1a8c074105536d07659c5bb90faff29e79d0e4e468853c3a3a531298b.source.gz",
+      "oldSha256": "092501c1a8c074105536d07659c5bb90faff29e79d0e4e468853c3a3a531298b",
+      "newSha256": "e159d36758dea8aabfec6df1a40e399a37f9d216965988f405ed33071b5cd164",
+      "oldBytes": 1024294,
+      "newBytes": 1024312
+    },
+    {
+      "file": "0c30a59f8c43bf194fdf76ec906f509b12152890e6e8d66bdb844b587baa37a1.txt",
+      "oldSha256": "0c30a59f8c43bf194fdf76ec906f509b12152890e6e8d66bdb844b587baa37a1",
+      "newSha256": "05670ec458f10d669d1e8cb53e7b0479529245b7bf649d2bcaaad9c51fe17e8d",
+      "oldBytes": 20193,
+      "newBytes": 20203
+    },
+    {
+      "file": "0f3cd0a3fc5454ab035e3ba1608efb9c64cd411e88a67a3e9c4d6f088bd82daf.txt",
+      "oldSha256": "0f3cd0a3fc5454ab035e3ba1608efb9c64cd411e88a67a3e9c4d6f088bd82daf",
+      "newSha256": "61a6092627c0e2f01ff30e4b06f4e44d94fb55a80c182dc4a4c8c145a573942e",
+      "oldBytes": 57882,
+      "newBytes": 57892
+    },
+    {
+      "file": "16f15e1eb6611e2cbac7568d5fa09437fbaa93291b46fe3f7a22e437308f7ce4.txt",
+      "oldSha256": "16f15e1eb6611e2cbac7568d5fa09437fbaa93291b46fe3f7a22e437308f7ce4",
+      "newSha256": "2b6e47f5e9f00b825801ccee5b752448c5ed43a7871b7c84ffee3fef9ac57d45",
+      "oldBytes": 127669,
+      "newBytes": 127668
+    },
+    {
+      "file": "16f15e1eb6611e2cbac7568d5fa09437fbaa93291b46fe3f7a22e437308f7ce4.txt.gz",
+      "oldSha256": "16f15e1eb6611e2cbac7568d5fa09437fbaa93291b46fe3f7a22e437308f7ce4",
+      "newSha256": "2b6e47f5e9f00b825801ccee5b752448c5ed43a7871b7c84ffee3fef9ac57d45",
+      "oldBytes": 127669,
+      "newBytes": 127668
+    },
+    {
+      "file": "1ea1b2d39411a7b40729828bb37ae5f13c582b6427cdacd84c166a33c810f3f6.txt",
+      "oldSha256": "1ea1b2d39411a7b40729828bb37ae5f13c582b6427cdacd84c166a33c810f3f6",
+      "newSha256": "1e7a61d47c3b401c27d790b45d12fa7a836dc9517ac3d9be075800ea3a04bf03",
+      "oldBytes": 132646,
+      "newBytes": 132645
+    },
+    {
+      "file": "1ea1b2d39411a7b40729828bb37ae5f13c582b6427cdacd84c166a33c810f3f6.txt.gz",
+      "oldSha256": "1ea1b2d39411a7b40729828bb37ae5f13c582b6427cdacd84c166a33c810f3f6",
+      "newSha256": "1e7a61d47c3b401c27d790b45d12fa7a836dc9517ac3d9be075800ea3a04bf03",
+      "oldBytes": 132646,
+      "newBytes": 132645
+    },
+    {
+      "file": "390c62e25d1413196f78217ac6b6d2c8a18f6d09ada40a8ab9b797b8399370f1.txt",
+      "oldSha256": "390c62e25d1413196f78217ac6b6d2c8a18f6d09ada40a8ab9b797b8399370f1",
+      "newSha256": "f437a3fb5ba6523c3d1ced4f735882f19d2d1f99695a357fa8370b8f9664ea06",
+      "oldBytes": 13104,
+      "newBytes": 13103
+    },
+    {
+      "file": "3a7b9bba8719b1c462a911bcdafcd176694ec968fc604d99be6863e8fa45ab65.txt",
+      "oldSha256": "3a7b9bba8719b1c462a911bcdafcd176694ec968fc604d99be6863e8fa45ab65",
+      "newSha256": "d57ed7bc12afc9bf809009f76411c3030765bb61956b82d321a79fb9cf996f2a",
+      "oldBytes": 15830,
+      "newBytes": 15844
+    },
+    {
+      "file": "4bbfe2f53398a8a93b7644975b4d881a251ab279681afa688af67fea963e993c.txt",
+      "oldSha256": "4bbfe2f53398a8a93b7644975b4d881a251ab279681afa688af67fea963e993c",
+      "newSha256": "677dc5280aca4037b04a8754e9bbddab7873df1d1ebe3e498b47ce81cea77ea5",
+      "oldBytes": 12028,
+      "newBytes": 12027
+    },
+    {
+      "file": "4c53e2e0aa37777c8963352c6c98badb25853f29c57a8108c6c7051b16aa517c.txt",
+      "oldSha256": "4c53e2e0aa37777c8963352c6c98badb25853f29c57a8108c6c7051b16aa517c",
+      "newSha256": "620f8b9aab8ecdd21f7b4348c5d66e10af67a3744dc42181072591f02672c922",
+      "oldBytes": 56784,
+      "newBytes": 56794
+    },
+    {
+      "file": "4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f.txt",
+      "oldSha256": "4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f",
+      "newSha256": "cad8bfeed8ba7143b123f4eff81a67e78d0d9835906c9cdfc419b698c3cedb91",
+      "oldBytes": 228415,
+      "newBytes": 227789
+    },
+    {
+      "file": "4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f.txt.gz",
+      "oldSha256": "4db2091d5fe3e6b8ceb8954b1eba122e4cd41368eef6e63f396bdf9b8253267f",
+      "newSha256": "cad8bfeed8ba7143b123f4eff81a67e78d0d9835906c9cdfc419b698c3cedb91",
+      "oldBytes": 228415,
+      "newBytes": 227789
+    },
+    {
+      "file": "5a42aca5a4e32adfebcced21c6cc1012abc5e15798b8c4f0e20e27367af40e0a.txt",
+      "oldSha256": "5a42aca5a4e32adfebcced21c6cc1012abc5e15798b8c4f0e20e27367af40e0a",
+      "newSha256": "e74ffc128bd2da2360e0c502271cf91670a27b004090398f6ee6c532681518e8",
+      "oldBytes": 27232,
+      "newBytes": 27212
+    },
+    {
+      "file": "6e84500baa2fa9c15a15db05b944874ab44b139806414f46cfe2022189152373.txt.gz",
+      "oldSha256": "6e84500baa2fa9c15a15db05b944874ab44b139806414f46cfe2022189152373",
+      "newSha256": "583c00489fab6d0baef1d91f8c81bd3556a78fc5c43b5573d1b352cda115d689",
+      "oldBytes": 64827,
+      "newBytes": 64837
+    },
+    {
+      "file": "77dd77d34003d54167a384273513a31be3bfb8f0ca1be29b951df6d9d497bf49.txt",
+      "oldSha256": "77dd77d34003d54167a384273513a31be3bfb8f0ca1be29b951df6d9d497bf49",
+      "newSha256": "bc38ac4234613818e4c055799f3340a815f8279643faeb9df82ab6ba21d2723a",
+      "oldBytes": 130540,
+      "newBytes": 130539
+    },
+    {
+      "file": "77dd77d34003d54167a384273513a31be3bfb8f0ca1be29b951df6d9d497bf49.txt.gz",
+      "oldSha256": "77dd77d34003d54167a384273513a31be3bfb8f0ca1be29b951df6d9d497bf49",
+      "newSha256": "bc38ac4234613818e4c055799f3340a815f8279643faeb9df82ab6ba21d2723a",
+      "oldBytes": 130540,
+      "newBytes": 130539
+    },
+    {
+      "file": "8614bfb3ad84b213c85f32cc154072d808c56f5b818bfb233419ed9c54f2d89a.txt",
+      "oldSha256": "8614bfb3ad84b213c85f32cc154072d808c56f5b818bfb233419ed9c54f2d89a",
+      "newSha256": "73db7f04e94c0e02f6ca5ca4661425f33f3e24c149eae1aff20fb456b731850d",
+      "oldBytes": 113980,
+      "newBytes": 113982
+    },
+    {
+      "file": "8614bfb3ad84b213c85f32cc154072d808c56f5b818bfb233419ed9c54f2d89a.txt.gz",
+      "oldSha256": "8614bfb3ad84b213c85f32cc154072d808c56f5b818bfb233419ed9c54f2d89a",
+      "newSha256": "73db7f04e94c0e02f6ca5ca4661425f33f3e24c149eae1aff20fb456b731850d",
+      "oldBytes": 113980,
+      "newBytes": 113982
+    },
+    {
+      "file": "89811b9bf0416742d048bc6c5d126ff668834fad67bf78e42ef511e722759f1d.txt",
+      "oldSha256": "89811b9bf0416742d048bc6c5d126ff668834fad67bf78e42ef511e722759f1d",
+      "newSha256": "60364938440ad1eda10f0a49b1c6fd9fbb81c751c89c143d5f93a4ebf3fd842b",
+      "oldBytes": 224331,
+      "newBytes": 223705
+    },
+    {
+      "file": "89811b9bf0416742d048bc6c5d126ff668834fad67bf78e42ef511e722759f1d.txt.gz",
+      "oldSha256": "89811b9bf0416742d048bc6c5d126ff668834fad67bf78e42ef511e722759f1d",
+      "newSha256": "60364938440ad1eda10f0a49b1c6fd9fbb81c751c89c143d5f93a4ebf3fd842b",
+      "oldBytes": 224331,
+      "newBytes": 223705
+    },
+    {
+      "file": "8f6fb8be0ba49f1fe74a3d1175faa31b525ca0b3bfda1b61321f42619a8c99e3.txt.gz",
+      "oldSha256": "8f6fb8be0ba49f1fe74a3d1175faa31b525ca0b3bfda1b61321f42619a8c99e3",
+      "newSha256": "ae6da139aef00e8f6f072993fd1ce6a884bb22f61f93249509e40ad2c44d33ff",
+      "oldBytes": 60696313,
+      "newBytes": 60695151
+    },
+    {
+      "file": "93bb133c0c42e1a00796777089cf96fbac3089b359573c2ef2349df9c444aa34.txt",
+      "oldSha256": "93bb133c0c42e1a00796777089cf96fbac3089b359573c2ef2349df9c444aa34",
+      "newSha256": "46dd3af937cf8f1f850391b664517b68133241b271402497665888e6a934bfb1",
+      "oldBytes": 2593,
+      "newBytes": 2595
+    },
+    {
+      "file": "9c3c2ba6e1bbd89799409c27dea9da92d0af34a5a4975a5d396533d0b9795343.txt",
+      "oldSha256": "9c3c2ba6e1bbd89799409c27dea9da92d0af34a5a4975a5d396533d0b9795343",
+      "newSha256": "c9833b22dbaad921c59c0aab1e225592840159e8cdab940f11841ba9a3690407",
+      "oldBytes": 1307,
+      "newBytes": 1294
+    },
+    {
+      "file": "a41fac8d462f78be79f79f334cf06929d1774eccca00dc02c05030bb26f9cbc7.txt",
+      "oldSha256": "a41fac8d462f78be79f79f334cf06929d1774eccca00dc02c05030bb26f9cbc7",
+      "newSha256": "2f97a8c0fd646cfa34280f53b9b4673f2195df5c8ba318c1c8ea5d8b088d14f3",
+      "oldBytes": 74791,
+      "newBytes": 74165
+    },
+    {
+      "file": "a41fac8d462f78be79f79f334cf06929d1774eccca00dc02c05030bb26f9cbc7.txt.gz",
+      "oldSha256": "a41fac8d462f78be79f79f334cf06929d1774eccca00dc02c05030bb26f9cbc7",
+      "newSha256": "2f97a8c0fd646cfa34280f53b9b4673f2195df5c8ba318c1c8ea5d8b088d14f3",
+      "oldBytes": 74791,
+      "newBytes": 74165
+    },
+    {
+      "file": "a75f4159dd05cea674b4d086402b1643df51350c869c5720950e76dee53cc01a.txt",
+      "oldSha256": "a75f4159dd05cea674b4d086402b1643df51350c869c5720950e76dee53cc01a",
+      "newSha256": "88091ff167d3b94dcdb5d1a97330bfa79ebda83c5eeb61c0588cd80b54f1b073",
+      "oldBytes": 5508,
+      "newBytes": 5507
+    },
+    {
+      "file": "b152bfb9c475ad3cfe93a2b7a6126ab1a510df3b3e92f3619b57341aa8b8a055.txt",
+      "oldSha256": "b152bfb9c475ad3cfe93a2b7a6126ab1a510df3b3e92f3619b57341aa8b8a055",
+      "newSha256": "b8a749dd2b70198af2478c1e04a5b510e225e33674d851be49b7997d2a993b30",
+      "oldBytes": 45836,
+      "newBytes": 45813
+    },
+    {
+      "file": "b1a31f0908564feebaac8a55fba5b118200b3d70628feda31dce95974d842031.txt",
+      "oldSha256": "b1a31f0908564feebaac8a55fba5b118200b3d70628feda31dce95974d842031",
+      "newSha256": "96aa25a702335f56799fc94521bdf2ba4523fa9e4fc6e0659f1e8d54de2ed213",
+      "oldBytes": 2333,
+      "newBytes": 2299
+    },
+    {
+      "file": "b210d3d7b85054d2c7d8e50ec754dda0881f42b87df48d4642fc01d4fe9861b6.txt",
+      "oldSha256": "b210d3d7b85054d2c7d8e50ec754dda0881f42b87df48d4642fc01d4fe9861b6",
+      "newSha256": "158f0a94385c15697226051e2d10abe25b684d4803b5502963c4e9876ced4bee",
+      "oldBytes": 53703,
+      "newBytes": 53713
+    },
+    {
+      "file": "b2e8c83e27ebd2705eb41ed5c49b2645b5427445b16698935b4f13b5806ce9fa.txt.gz",
+      "oldSha256": "b2e8c83e27ebd2705eb41ed5c49b2645b5427445b16698935b4f13b5806ce9fa",
+      "newSha256": "dcf718977fa7d68b57f74a875c1846fe6658b56bac92052f57f8d329fb88ce3e",
+      "oldBytes": 2541747,
+      "newBytes": 2541754
+    },
+    {
+      "file": "b39b379427237e4af94c2c8795d9307dd49ae436e9ccd61fc68496354a866b81.txt",
+      "oldSha256": "b39b379427237e4af94c2c8795d9307dd49ae436e9ccd61fc68496354a866b81",
+      "newSha256": "96e2faff7b33929bc68a8f0ac36c637e18b6e7205151401b00dc179cb908e653",
+      "oldBytes": 4640,
+      "newBytes": 4635
+    },
+    {
+      "file": "ba8b061ca06d349af5bb14c5932f6017a5ad426f5aa7c81e22a48bdd5b54d2f8.txt",
+      "oldSha256": "ba8b061ca06d349af5bb14c5932f6017a5ad426f5aa7c81e22a48bdd5b54d2f8",
+      "newSha256": "1ee59b1e786bf8ad977f5c260662c2f6920844381d6131f61918a6b0069dceb2",
+      "oldBytes": 23779,
+      "newBytes": 23763
+    },
+    {
+      "file": "bff4e167b26f45f5130475dfd7311910403e946c3b384edc343cc8656098e66e.txt.gz",
+      "oldSha256": "bff4e167b26f45f5130475dfd7311910403e946c3b384edc343cc8656098e66e",
+      "newSha256": "1c7f3c17c2f0d15e5640d602d4a39ebe93bfbfbeeaa8f8dca280008c3e45d9d4",
+      "oldBytes": 64867,
+      "newBytes": 64877
+    },
+    {
+      "file": "ca587eba1d10fe1a009196078cd5a029129a2eb24663e938abe0b9f6671a8420.txt",
+      "oldSha256": "ca587eba1d10fe1a009196078cd5a029129a2eb24663e938abe0b9f6671a8420",
+      "newSha256": "249ab3562f9d0132e129a2cd08c7b52070f4f3d0fd98b53817494fdd7d9c79a2",
+      "oldBytes": 13091,
+      "newBytes": 13090
+    },
+    {
+      "file": "ce1eb46544a238b2b2461c83c80bb41d193ffb18c5745c229b19d68456fdbb94.txt",
+      "oldSha256": "ce1eb46544a238b2b2461c83c80bb41d193ffb18c5745c229b19d68456fdbb94",
+      "newSha256": "523ea60324a397a71512dbbea5b4bbd859c3701a096f0d98b09f98c611856677",
+      "oldBytes": 8881,
+      "newBytes": 8880
+    },
+    {
+      "file": "da20eddbc4e515f61401756bed511a178c23de5deaabd610519bd3b48c02fb06.txt",
+      "oldSha256": "da20eddbc4e515f61401756bed511a178c23de5deaabd610519bd3b48c02fb06",
+      "newSha256": "f0a7437d44aac23a4040eca861803d8dbee49e287c4f1a7ae0f3f0c1d0287753",
+      "oldBytes": 9798,
+      "newBytes": 9803
+    },
+    {
+      "file": "e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f.txt",
+      "oldSha256": "e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f",
+      "newSha256": "8d269ac0fa123d7faf6825693d36a3877422708a1e21826d5b54c859ff976d71",
+      "oldBytes": 75692,
+      "newBytes": 75066
+    },
+    {
+      "file": "e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f.txt.gz",
+      "oldSha256": "e47633edb98a55e77060ee50ae4518a8b1129dc84aed73939123a98f4c8db05f",
+      "newSha256": "8d269ac0fa123d7faf6825693d36a3877422708a1e21826d5b54c859ff976d71",
+      "oldBytes": 75692,
+      "newBytes": 75066
+    },
+    {
+      "file": "e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc.txt",
+      "oldSha256": "e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc",
+      "newSha256": "36e7e8e5b87d242455d98a6149d9ae99883c030baf81041786f314c5a7620144",
+      "oldBytes": 125685,
+      "newBytes": 125684
+    },
+    {
+      "file": "e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc.txt.gz",
+      "oldSha256": "e7c44905b56909479b0c15e537a20c506d62f0a41499563ae2d4f8a9373638dc",
+      "newSha256": "36e7e8e5b87d242455d98a6149d9ae99883c030baf81041786f314c5a7620144",
+      "oldBytes": 125685,
+      "newBytes": 125684
+    },
+    {
+      "file": "fe143a9c8c74a826569b8547ee47cd93b3ee1af21e72a28d11989ad3b7f04d03.txt",
+      "oldSha256": "fe143a9c8c74a826569b8547ee47cd93b3ee1af21e72a28d11989ad3b7f04d03",
+      "newSha256": "b288611236022d4c4d9c56d2a655d31ade85b9feaf60584a547b80c799fca955",
+      "oldBytes": 224344,
+      "newBytes": 223718
+    },
+    {
+      "file": "fe143a9c8c74a826569b8547ee47cd93b3ee1af21e72a28d11989ad3b7f04d03.txt.gz",
+      "oldSha256": "fe143a9c8c74a826569b8547ee47cd93b3ee1af21e72a28d11989ad3b7f04d03",
+      "newSha256": "b288611236022d4c4d9c56d2a655d31ade85b9feaf60584a547b80c799fca955",
+      "oldBytes": 224344,
+      "newBytes": 223718
+    },
+    {
+      "file": "fe5187b26208b09be6b92655f8861433581ab32888929949db05ee79acf70973.txt.gz",
+      "oldSha256": "fe5187b26208b09be6b92655f8861433581ab32888929949db05ee79acf70973",
+      "newSha256": "78e211da0923290a97b1bc7eaeaf5ff355653773c1af07c4ab2a2da60eb6f658",
+      "oldBytes": 65879,
+      "newBytes": 65889
+    },
+    {
+      "file": "ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19.txt",
+      "oldSha256": "ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19",
+      "newSha256": "88f312e7d24b6e2408cbdcd700a522a441a06b184501b5983a48860af17fc0b3",
+      "oldBytes": 143823,
+      "newBytes": 143825
+    },
+    {
+      "file": "ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19.txt.gz",
+      "oldSha256": "ff3012630584ea8cc489c07a47a8986e75ce88a1c4b2f9fde55096104db54a19",
+      "newSha256": "88f312e7d24b6e2408cbdcd700a522a441a06b184501b5983a48860af17fc0b3",
+      "oldBytes": 143823,
+      "newBytes": 143825
+    }
+  ],
+  "ruleRecords": [
+    {
+      "file": "research/rules-mining/jawnarch-axioms/registry-rules.json",
+      "sourceKey": "axiomData/federal-baseline:fr_us_ssi_disability_disabled_criterion",
+      "oldSourcePayloadSha256": "1278a042766a7434ae24a8e8181e4836aa725b82d2885db0cc68e9e66c77a530",
+      "newSourcePayloadSha256": "d38dd9a387a01304f5242b796023007d9ca1275c0b6f75c9252bfd88ff6cf674",
+      "oldRecordSha256": "9dad1e2566122176464a75442a6a5072c8d2f29d4243f6cf017c61945c096b20",
+      "newRecordSha256": "5ceba9611a977b745665b1a3334cb17c729160b4a6a1e2d1ef7e6bf381b817fa"
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/registry-rules.json",
+      "sourceKey": "axiomData/federal-baseline:fr_us_ssi_resource_asset_eligible_limit",
+      "oldSourcePayloadSha256": "8b9841b832c3eeeb0d23d73708b64cb357eeae77482e66c35f58ba85cbb91823",
+      "newSourcePayloadSha256": "c7ec47db8c8cdbfcb5ed302ceb563342c746c9b18ef054eabf956f1c5777ec59",
+      "oldRecordSha256": "a37083018216635bf34e8d33cd79eb3c9271f8f7d2be22ef1ee0fdbb1bbf4b0c",
+      "newRecordSha256": "bfdeefe7059654d08a313db6a316a010964b17d1c15a933d97b81663192b4193"
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/registry-rules.json",
+      "sourceKey": "axiomData/federal-baseline:fr_us_ssi_age_aged_eligibility_gate",
+      "oldSourcePayloadSha256": "c64f4f9f5811272a6071d1ea2faca861b9b7e8923b94c79a244a9bb661247e99",
+      "newSourcePayloadSha256": "8b2303494fbded61183a82df7f6dd4238b8483cb7968e7116853927bd6cdebb0",
+      "oldRecordSha256": "be8b2fc1f4e9e5f18931a2f846198242f9b2abd0fb3c317497f558f8fd6e2b96",
+      "newRecordSha256": "07253282d758c75a20cfcc63dbf292f06460d3242284af680e81b7e617d1f74d"
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/registry-rules.json",
+      "sourceKey": "axiomData/federal-baseline:fr_us_ssi_resource_asset_eligible_limit",
+      "oldSourcePayloadSha256": "aa1845f20043f736040aebdc7b2a49b15e47ef506efe68bc84ed7bc24a8ab129",
+      "newSourcePayloadSha256": "ab707298382b5b7ac03aeefe03f37648a9afb1cdb5c0828dfbb86882003a24d2",
+      "oldRecordSha256": "bfc8a1689ce89859aee5e886ebe94b55c83ceedd625e3ce888a58e3bea556611",
+      "newRecordSha256": "f4ab1ba01f5ec227f162815224c6bf4513e5ccbe5879761e3d2a41cdbb4e97da"
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/registry-rules.json",
+      "sourceKey": "axiomData/federal-baseline:fr_us_ssi_statutory_blind_eligibility",
+      "oldSourcePayloadSha256": "dc33345a311ca559ac25ded5534c46c3d1b527ff88fbe5ab99faef9e0a918732",
+      "newSourcePayloadSha256": "b868ebd915d2667f2f66e4f2aec2c49a1c6b753a4863a494e41ab6de7522d108",
+      "oldRecordSha256": "d5a0ae484428b60d42a9303f2578de8a58a84346f68f46789623c043f945ad9c",
+      "newRecordSha256": "f54d1f98b294b5b4abd75408a3fee85461ae914354d1fa56cedefe9150fbab2b"
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/workbook-z3-axioms-8f6fb8be0ba4.json",
+      "sourceKey": "jawn_iee.workbook.z3:fr_us_ssi_resource_asset_eligible_limit:d6e1dfd43690b5f4970123c0b22d027656101dd77128e07cfdef79479d8f7f42",
+      "oldSourceDigest": "694b4158068c2e29ff52c0e3f734b066df9a1078209b6ea0cd62c765514b1ecc",
+      "newSourceDigest": "d6e1dfd43690b5f4970123c0b22d027656101dd77128e07cfdef79479d8f7f42"
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/workbook-z3-axioms-8f6fb8be0ba4.json",
+      "sourceKey": "jawn_iee.workbook.z3:fr_us_ssi_disability_disabled_criterion:e5bd5bd042fc9506662bb7daef1fff05d7fc3dd3513b3725c7edfc8afbfe995f",
+      "oldSourceDigest": "5e552a682d43e513a431d8d7d57c37e91ad9d3d3e609042abe28ecb0fd66f177",
+      "newSourceDigest": "e5bd5bd042fc9506662bb7daef1fff05d7fc3dd3513b3725c7edfc8afbfe995f"
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/workbook-z3-axioms-8f6fb8be0ba4.json",
+      "sourceKey": "jawn_iee.workbook.z3:fr_us_ssi_statutory_blind_eligibility:56f7f474c6395399ad7e50ba889f49fd598cc37a60cf6b61c1f10c0f2d7aa40b",
+      "oldSourceDigest": "c27fdd11f5bc2375a34f18228fff48a2efd9f17247a8ec5d5a3be2134de80d75",
+      "newSourceDigest": "56f7f474c6395399ad7e50ba889f49fd598cc37a60cf6b61c1f10c0f2d7aa40b"
+    },
+    {
+      "file": "research/rules-mining/jawnarch-axioms/workbook-z3-axioms-8f6fb8be0ba4.json",
+      "sourceKey": "jawn_iee.workbook.z3:fr_us_ssi_age_aged_eligibility_gate:54cd62e9eb99c07278f9ffefe0001d39bc63b7454bc4dd35b8baacf9305f4c27",
+      "oldSourceDigest": "2108cd33d660fd578fe2ea4e116a451934c87b258e9bf2f1a2a75371d5aa5bef",
+      "newSourceDigest": "54cd62e9eb99c07278f9ffefe0001d39bc63b7454bc4dd35b8baacf9305f4c27"
+    }
+  ],
+  "renamedFiles": [
+    {
+      "from": "research/rules-mining/jawnarch-axioms/workbook-z3-axioms-8f6fb8be0ba4.json",
+      "to": "research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json"
+    },
+    {
+      "from": "research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-8f6fb8be0ba4.json",
+      "to": "research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-ae6da139aef0.json"
+    }
+  ],
+  "renamedLabels": [
+    {
+      "what": "Two workbook file names in jawnarch's earlier rule source inventory",
+      "now": [
+        "outside-library-candidate-corpus.xlsx",
+        "outside-library-policy-tests.xlsx"
+      ],
+      "note": "Only the names changed; the recorded workbook fingerprints are unchanged."
+    }
+  ],
+  "removedEntries": [
+    {
+      "file": "research/rules-inventory/repository-census/external-references.json",
+      "count": 2,
+      "note": "Two outside repositories; candidateCount went from 15 to 13."
+    },
+    {
+      "file": "research/sources.json",
+      "count": 2,
+      "note": "Two sources about the outside project's repositories."
+    }
+  ],
+  "reRunWarning": "tools/dev/capture_repository_sources.py and the jawnarch extractors copy jawnarch text verbatim. A re-run brings the name back unless it is taken out again (see .handoff/backlog.md)."
+}

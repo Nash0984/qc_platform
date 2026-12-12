@@ -1,0 +1,300 @@
+/**
+ * Seed: case_notes
+ *
+ * Inserts 2–4 realistic eligibility worker notes per seeded case.
+ * - Queries all `cases` rows (no limit) — full caseload coverage.
+ * - Rotates authorship across seeded eligibility_worker / supervisor users.
+ * - Timestamps distributed across each case's created_at → now window.
+ * - Idempotent: skips cases that already have at least one note (per-case check).
+ *
+ * 7 CFR 273.2(f)(9) — case record documentation requirement.
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+type NoteTemplate = {
+  noteType: string;
+  subject: string;
+  content: string;
+  isInternal: boolean;
+  authorRole: string;
+};
+
+const INTAKE_NOTES: NoteTemplate[] = [
+  {
+    noteType: 'intake_summary',
+    subject: 'Initial intake completed',
+    content:
+      'Initial intake interview completed. Applicant provided proof of identity (state-issued ID), ' +
+      'current lease agreement, and two months of pay stubs. Household composition confirmed as stated ' +
+      'on application. Expedited screening performed — standard processing timeline applies.',
+    isInternal: false,
+    authorRole: 'eligibility_worker',
+  },
+  {
+    noteType: 'intake_summary',
+    subject: 'Application received — expedited review flagged',
+    content:
+      'Application submitted via online portal. Household reports gross monthly income below 130% FPL ' +
+      'for household size. Expedited criteria assessed per 7 CFR 273.2(i). Application routed to ' +
+      'priority queue. Interview scheduled within 3 business days per timeliness requirement.',
+    isInternal: false,
+    authorRole: 'eligibility_worker',
+  },
+  {
+    noteType: 'intake_summary',
+    subject: 'Walk-in application — intake note',
+    content:
+      'Client presented in-person at district office. Assisted with completing Form DS-101. ' +
+      'Language access services not required — English primary. Household composition: 1 adult, 2 minors. ' +
+      'Income sources identified: wages ($1,240/mo), no unearned income reported. Identity and ' +
+      'residency documents collected and scanned.',
+    isInternal: false,
+    authorRole: 'eligibility_worker',
+  },
+];
+
+const VERIFICATION_NOTES: NoteTemplate[] = [
+  {
+    noteType: 'verification_request',
+    subject: 'Income verification requested — employer contact',
+    content:
+      'Applicant reported self-employment income. Standard wage stubs insufficient — contacted employer ' +
+      'on record for verification of wages. Third-party verification form (DS-120) mailed to employer. ' +
+      'Awaiting response within 10-day window per agency policy. Application held pending receipt.',
+    isInternal: true,
+    authorRole: 'eligibility_worker',
+  },
+  {
+    noteType: 'verification_request',
+    subject: 'Residency verification — discrepancy noted',
+    content:
+      'Address on application (2847 Park Ave, Unit 3) does not match address on utility bill provided ' +
+      '(2847 Park Ave, Unit 5). Contacted applicant by phone — confirmed Unit 5 is correct; Unit 3 ' +
+      'was a typographical error. Updated application record. Utility bill accepted as residency verification.',
+    isInternal: true,
+    authorRole: 'eligibility_worker',
+  },
+  {
+    noteType: 'verification_request',
+    subject: 'SAVE immigration status verification initiated',
+    content:
+      'Non-citizen applicant — SAVE (Systematic Alien Verification for Entitlements) query submitted. ' +
+      'Document type: Permanent Resident Card. Verification pending USCIS response. Case placed in ' +
+      'pending status. Applicant notified of expected 5-business-day timeline.',
+    isInternal: true,
+    authorRole: 'eligibility_worker',
+  },
+];
+
+const SUPERVISOR_NOTES: NoteTemplate[] = [
+  {
+    noteType: 'supervisor_review',
+    subject: 'Supervisor review — categorical eligibility determination',
+    content:
+      'Reviewed determination for categorical eligibility via TANF cash assistance receipt. ' +
+      'Gross income test waived per 7 CFR 273.2(j)(2)(i). Net income test confirmed not required. ' +
+      'Asset test waived. Determination approved as documented. Worker accuracy check: PASS. ' +
+      'No corrective action required.',
+    isInternal: true,
+    authorRole: 'supervisor',
+  },
+  {
+    noteType: 'supervisor_review',
+    subject: 'QC pre-issuance review flagged',
+    content:
+      'Case flagged by automated QC risk gate for supervisor pre-issuance review. ' +
+      'Reviewed income calculation: net income correctly computed. Utility deduction applied — SUA ' +
+      '($412) verified against jurisdiction rate table. Benefit amount recalculated: $487/month. ' +
+      'Original calculation correct. Releasing to issuance.',
+    isInternal: true,
+    authorRole: 'supervisor',
+  },
+];
+
+const DETERMINATION_NOTES: NoteTemplate[] = [
+  {
+    noteType: 'determination_rationale',
+    subject: 'Eligibility determination — APPROVED',
+    content:
+      'Household approved for SNAP benefits. Gross income test: PASS ($1,580/mo < $2,311 limit for ' +
+      'household of 3 at 130% FPL). Net income test: PASS ($892/mo < $1,778 net limit). Standard ' +
+      'utility allowance applied ($412). Benefit amount: $487/month. Certification period: ' +
+      '12 months. Next recertification due date set. NOA mailed within 30-day processing window.',
+    isInternal: false,
+    authorRole: 'eligibility_worker',
+  },
+  {
+    noteType: 'determination_rationale',
+    subject: 'Eligibility determination — DENIED',
+    content:
+      'Household denied — gross income exceeds 130% FPL limit. Household of 2: reported gross monthly ' +
+      'income $3,180. Limit for household of 2: $1,869. Excess: $1,311. Categorical eligibility not ' +
+      'applicable — household not receiving TANF or SSI. Notice of Adverse Action mailed. ' +
+      'Fair hearing rights explained. Appeal deadline: 90 days from NOA date per 7 CFR 273.15.',
+    isInternal: false,
+    authorRole: 'eligibility_worker',
+  },
+  {
+    noteType: 'determination_rationale',
+    subject: 'Recertification — continued eligibility confirmed',
+    content:
+      'Recertification completed. Income verified via IEVS (Income Eligibility Verification System) — ' +
+      'no unreported income sources identified. Household composition unchanged. Shelter costs updated: ' +
+      'rent increased to $950/mo. Recalculated net income: $834/mo — within limits. Benefit adjusted ' +
+      'from $423 to $498/month reflecting updated deductions. New certification period: 12 months.',
+    isInternal: false,
+    authorRole: 'eligibility_worker',
+  },
+];
+
+function pickNotes(caseStatus: string, caseIndex: number): NoteTemplate[] {
+  const notes: NoteTemplate[] = [];
+  notes.push(INTAKE_NOTES[caseIndex % INTAKE_NOTES.length]);
+  notes.push(VERIFICATION_NOTES[caseIndex % VERIFICATION_NOTES.length]);
+  if (
+    caseStatus === 'approved' ||
+    caseStatus === 'denied' ||
+    caseStatus === 'determined'
+  ) {
+    notes.push(DETERMINATION_NOTES[caseIndex % DETERMINATION_NOTES.length]);
+  }
+  if (caseIndex % 3 === 0) {
+    notes.push(SUPERVISOR_NOTES[caseIndex % SUPERVISOR_NOTES.length]);
+  }
+  return notes;
+}
+
+export async function seedCaseNotes(): Promise<void> {
+  const db = getDb();
+
+  const casesResult = await db.execute<{
+    id: number;
+    status: string;
+    assigned_eligibility_worker_id: string | null;
+    created_at: Date;
+  }>(
+    sql`SELECT id, status, assigned_eligibility_worker_id, created_at
+        FROM cases
+        ORDER BY created_at ASC`,
+  );
+
+  if (casesResult.rows.length === 0) {
+    logger.warn(
+      '[seedCaseNotes] No cases found in DB — skipping case_notes seed',
+    );
+    return;
+  }
+
+  const alreadySeededResult = await db.execute<{ case_id: number }>(
+    sql`SELECT case_id FROM case_notes GROUP BY case_id HAVING COUNT(*) >= 2`,
+  );
+  const alreadySeededCaseIds = new Set(
+    alreadySeededResult.rows.map((r) => r.case_id as number),
+  );
+
+  const casesToSeed = casesResult.rows.filter(
+    (c) => !alreadySeededCaseIds.has(c.id as number),
+  );
+
+  if (casesToSeed.length === 0) {
+    logger.info(
+      `[seedCaseNotes] All ${casesResult.rows.length} cases already have ≥2 notes — skipping`,
+    );
+    return;
+  }
+
+  let workersResult = await db.execute<{
+    id: string;
+    full_name: string | null;
+    role: string;
+  }>(
+    sql`SELECT id, full_name, role FROM users
+        WHERE role IN ('eligibility_worker', 'supervisor')
+        ORDER BY created_at ASC
+        LIMIT 10`,
+  );
+
+  if (workersResult.rows.length === 0) {
+    logger.warn(
+      '[seedCaseNotes] No eligibility_worker/supervisor users — falling back to any active user',
+    );
+    workersResult = await db.execute<{
+      id: string;
+      full_name: string | null;
+      role: string;
+    }>(
+      sql`SELECT id, full_name, role FROM users
+          WHERE is_active = true
+          ORDER BY created_at ASC
+          LIMIT 5`,
+    );
+  }
+
+  if (workersResult.rows.length === 0) {
+    logger.warn('[seedCaseNotes] No users found — skipping case_notes seed');
+    return;
+  }
+
+  const workers = workersResult.rows;
+  let inserted = 0;
+
+  for (let i = 0; i < casesToSeed.length; i++) {
+    const c = casesToSeed[i];
+    const caseId = c.id as number;
+    const caseStatus = (c.status as string) ?? 'draft';
+    const caseCreatedAt = new Date(c.created_at as string | Date);
+
+    const notesToInsert = pickNotes(caseStatus, i);
+
+    for (let n = 0; n < notesToInsert.length; n++) {
+      const tmpl = notesToInsert[n];
+      const worker = workers[(i * 4 + n) % workers.length];
+      const workerRole =
+        (worker.role as string) === 'supervisor'
+          ? 'supervisor'
+          : 'eligibility_worker';
+      const authorName =
+        (worker.full_name as string | null) ?? 'JAWN EligibilityWorker';
+
+      const noteDate = new Date(
+        caseCreatedAt.getTime() + (n + 1) * (3 + (i % 5)) * 24 * 60 * 60 * 1000,
+      );
+      if (noteDate > new Date()) {
+        noteDate.setTime(Date.now() - 1000 * 60 * 60);
+      }
+
+      await db.execute(sql`
+        INSERT INTO case_notes (
+          case_id, author_id, author_name, author_role,
+          note_type, subject, content,
+          is_private, is_internal,
+          attachments, tags,
+          created_at, updated_at
+        ) VALUES (
+          ${caseId},
+          ${worker.id as string},
+          ${authorName},
+          ${workerRole},
+          ${tmpl.noteType},
+          ${tmpl.subject},
+          ${tmpl.content},
+          false,
+          ${tmpl.isInternal},
+          '[]'::jsonb,
+          '[]'::jsonb,
+          ${noteDate},
+          ${noteDate}
+        )
+      `);
+      inserted++;
+    }
+  }
+
+  logger.info(
+    `[seedCaseNotes] Done — inserted ${inserted} notes across ${casesToSeed.length} cases ` +
+      `(${alreadySeededCaseIds.size} already had ≥2 notes, skipped)`,
+  );
+}

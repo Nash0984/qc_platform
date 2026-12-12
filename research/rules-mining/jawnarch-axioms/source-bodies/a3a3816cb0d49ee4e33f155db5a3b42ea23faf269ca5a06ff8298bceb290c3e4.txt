@@ -1,0 +1,47 @@
+/**
+ * Low-Bandwidth Middleware — Task #759
+ *
+ * When a request carries `?lowBandwidth=1` or the `X-Low-Bandwidth: 1` header,
+ * this middleware:
+ *   1. Sets `req.lowBandwidth = true` and `res.locals.lowBandwidth = true`
+ *      so downstream route handlers can opt-in to lighter queries (e.g. skip
+ *      expensive JOINs, reduce pagination page-size, skip attachment embedding).
+ *   2. Sets `X-Low-Bandwidth: 1` on the response for observability/CDN.
+ *   3. Sets `Vary: X-Low-Bandwidth` so proxy/CDN caches maintain separate
+ *      cached copies for low-bandwidth vs full requests.
+ *
+ * Route handlers are responsible for their own payload shaping; this middleware
+ * intentionally does NOT monkey-patch `res.json()` — doing so globally risks
+ * silently altering list cardinality for any endpoint and is unsafe.
+ */
+
+import type { Request, Response, NextFunction } from 'express';
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      lowBandwidth?: boolean;
+    }
+  }
+}
+
+export function lowBandwidthMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const flag =
+    req.query.lowBandwidth === '1' || req.headers['x-low-bandwidth'] === '1';
+  if (!flag) {
+    next();
+    return;
+  }
+
+  req.lowBandwidth = true;
+  res.locals.lowBandwidth = true;
+  res.setHeader('X-Low-Bandwidth', '1');
+  res.setHeader('Vary', 'X-Low-Bandwidth');
+
+  next();
+}

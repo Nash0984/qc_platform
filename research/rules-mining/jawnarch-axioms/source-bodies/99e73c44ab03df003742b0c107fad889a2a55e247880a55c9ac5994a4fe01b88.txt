@@ -1,0 +1,165 @@
+/**
+ * tx.rules.ts — Z3 SMT-LIB formal rules for Texas (TX) benefit programs.
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Texas conforms to the federal 130% FPL gross income standard. Texas has
+ *   NOT adopted Broad-Based Categorical Eligibility (BBCE); the standard resource
+ *   test applies ($2,750 standard / $4,250 elderly-or-disabled per 7 CFR 273.8(b)).
+ *   Authority: 7 CFR 273.9; 7 U.S.C. § 2014.
+ *
+ * TANF: Texas HHSC administers TANF-funded cash assistance under 1 Tex. Admin.
+ *   Code §§ 372.301–372.334. Texas conforms to the federal 60-month lifetime limit
+ *   with no shorter state limit. The payment standard is approximately 17% FPL for
+ *   a family of three — one of the most restrictive nationally, frozen at FY1996
+ *   levels per HHSC policy. Texas does not impose a state asset test on TANF.
+ *   Authority: 1 Tex. Admin. Code § 372.303; 42 USC 608(a)(7); 45 CFR 264.0.
+ *
+ * MEDICAID: Texas has NOT adopted ACA Medicaid expansion
+ *   (42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)). Texas Medicaid (STAR managed care)
+ *   covers parents with dependent children at approximately 15% FPL — the lowest
+ *   parent threshold nationally, set by the Texas Legislature. Childless adults are
+ *   generally ineligible for full Medicaid benefits absent pregnancy, disability, or
+ *   aged/blind status. Children are covered at higher CHIP thresholds.
+ *   Authority: 1 Tex. Admin. Code § 354.1081; 42 CFR 435.110; Tex. Gov't Code § 531.
+ *
+ * INTEGER-MATH MANDATE (ADR-006)
+ * All monetary comparisons use the cross-multiply Z3 pattern to avoid
+ * floating-point arithmetic:  (assert (<= (* 100 var) (* M federalPovertyLevel)))
+ *
+ * @see engine/z3/jurisdictionRules/tx.rules.ts (documentation mirror)
+ * @see api/db/seeds/seedCaTxFlOhPaZ3Axioms.ts (seeds these axioms into the DB)
+ */
+
+import type { StateAxiomSeed } from './ga.rules';
+import { FY2026 } from './ga.rules';
+
+/**
+ * Texas Z3 SMT-LIB axioms.
+ * Covers: tx_snap (3), tx_tanf (2), tx_medicaid (1).
+ * Total: 6 core axioms.
+ */
+export const TX_AXIOMS: StateAxiomSeed[] = [
+  // ── TEXAS SNAP (tx_snap) ──────────────────────────────────────────────────
+  {
+    id: 'fr_tx_snap_gross_130fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_snap',
+    ruleName: 'Texas SNAP — Standard 130% FPL Gross Income Test (7 CFR 273.9)',
+    description:
+      'Texas SNAP uses the standard federal 130% FPL gross income test — no BBCE waiver. ' +
+      'Texas has not elected Broad-Based Categorical Eligibility. The standard resource test ' +
+      'applies ($2,750 standard; $4,250 elderly-or-disabled per 7 CFR 273.8(b)). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.9(a); 7 U.S.C. § 2014(c)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_snap',
+    ruleName: 'Texas SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Texas SNAP net monthly income (after all allowable deductions) must not exceed 100% of ' +
+      'the Federal Poverty Level. Texas applies the standard federal net income test. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 7 U.S.C. § 2014(e)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_snap_resource_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_snap',
+    ruleName:
+      'Texas SNAP — Standard Resource Test ($2,750 / $4,250; 7 CFR 273.8(b))',
+    description:
+      'Texas SNAP does not operate BBCE; the federal resource test applies. ' +
+      'Countable liquid and non-liquid resources must not exceed $2,750 for standard households ' +
+      'or $4,250 for households with an elderly (60+) or disabled member ' +
+      '(7 CFR 273.8(b); 7 U.S.C. § 2014(g)). ' +
+      'Z3 encodes the standard limit in cents per ADR-006: resourceCents ≤ 275000 ' +
+      '(the $4,250 elderly/disabled threshold is handled via a separate conditional axiom if needed).',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= resourceCents 275000))',
+    statutoryCitation: '7 CFR 273.8(b); 7 U.S.C. § 2014(g)',
+    effectiveDate: FY2026,
+  },
+
+  // ── TEXAS TANF (tx_tanf) ──────────────────────────────────────────────────
+  {
+    id: 'fr_tx_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — Federal 60-Month Lifetime Limit (1 Tex. Admin. Code § 372.314)',
+    description:
+      'Texas conforms to the federal 60-month lifetime limit for TANF-funded cash assistance. ' +
+      'Texas does not impose a shorter state time limit; countable months include all months ' +
+      'of TANF-funded assistance under any state plan. ' +
+      '42 USC 608(a)(7) prohibits exceeding the federal ceiling.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.314; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_tx_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_tanf',
+    ruleName:
+      'Texas TANF — Gross Income Test Against Payment Standard (1 Tex. Admin. Code § 372.303)',
+    description:
+      'Texas TANF gross monthly income must not exceed the payment standard for the household size. ' +
+      'The Texas payment standard is the income limit — one of the most restrictive nationally ' +
+      '(approximately 17% FPL), frozen at FY1996 levels per HHSC policy. ' +
+      'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation:
+      '1 Tex. Admin. Code § 372.303; 42 USC 602; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── TEXAS MEDICAID — NON-EXPANSION (tx_medicaid) ──────────────────────────
+  {
+    id: 'fr_tx_medicaid_non_expansion_parents_15fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'tx',
+    programCode: 'tx_medicaid',
+    ruleName:
+      'Texas Medicaid — Non-Expansion; Parents Income Test (~15% FPL; 1 Tex. Admin. Code § 354.1081)',
+    description:
+      'Texas has NOT adopted ACA Medicaid expansion (42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)). ' +
+      'Texas Medicaid (STAR managed care) covers parents and caretaker relatives with dependent ' +
+      'children at approximately 15% of the Federal Poverty Level MAGI — the lowest parent ' +
+      'Medicaid threshold nationally, set by the Texas Legislature. Childless adults are generally ' +
+      'ineligible for full Medicaid benefits absent pregnancy, disability, or aged/blind status. ' +
+      'Children are covered at higher thresholds via CHIP (≤201% FPL under 1 Tex. Admin. Code ' +
+      '§ 370.309 and 42 U.S.C. § 1397bb(b)(1)). This axiom encodes the binding adult-parent ' +
+      'income ceiling per HHSC Medicaid eligibility policy and 1 Tex. Admin. Code § 354.1081. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 15 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 15 federalPovertyLevel)))',
+    statutoryCitation:
+      "1 Tex. Admin. Code § 354.1081; Tex. Gov't Code § 531.021; 42 CFR 435.110; 42 U.S.C. § 1396a",
+    effectiveDate: FY2026,
+  },
+];

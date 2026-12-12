@@ -1,0 +1,233 @@
+/**
+ * Seed: FNS SNAP Model Notice Toolkit — 7 new English-language templates (Task #327)
+ *
+ * Sources:
+ *   FNS SNAP Model Notices Toolkit (Dec 2022), 7 CFR §§ 273.2, 273.7, 273.10, 273.13, 273.14
+ *   Plain Writing Act of 2010 (PL 111-274), Grade 6–8 authoring target
+ *
+ * Run: npx tsx server/db/seeds/seedSnapNoticeTemplates.ts
+ */
+import { getDb } from '../../infrastructure/database';
+import { noticeGenerationTemplates } from '../../../users/auth/schema/platform.schema';
+import { eq, and } from 'drizzle-orm';
+import { type ProgramCode } from '../../../shared/schema/programs';
+
+const db = getDb();
+
+const SNAP_EN_TEMPLATES = [
+  {
+    noticeType: 'SNAP_INTERVIEW_SCHEDULING',
+    title: 'Notice of Interview Scheduling',
+    formNumber: 'DHS/FIA 361',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    languageCode: 'en',
+    appealRights: false,
+    timelyFilingDays: 10,
+    federalCitations: ['7 CFR § 273.2(e)', '7 CFR § 273.2(e)(1)'],
+    stateCitations: [],
+    requiredFields: { readabilityGrade: 6 },
+    headerTemplate: 'SNAP INTERVIEW NOTICE',
+    bodyTemplate: [
+      'You must complete an interview to apply for SNAP food benefits.',
+      'Your interview has been scheduled. Please see the date and time above.',
+      'If you cannot keep this appointment, call us right away to reschedule.',
+      'Missing your interview without calling may result in denial of your SNAP application.',
+    ].join('\n'),
+    footerTemplate:
+      'If you need language help or have a disability, call us and we will assist you at no cost.',
+    plainLanguageSummary:
+      'This notice tells you about your SNAP interview. You must attend or call to reschedule.',
+    active: true,
+  },
+  {
+    noticeType: 'SNAP_MISSED_INTERVIEW',
+    title: 'Notice of Missed Interview (NOMI)',
+    formNumber: 'DHS/FIA 362',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    languageCode: 'en',
+    appealRights: false,
+    timelyFilingDays: 10,
+    federalCitations: ['7 CFR § 273.2(h)(2)', '7 CFR § 273.2(e)'],
+    stateCitations: [],
+    requiredFields: { readabilityGrade: 6 },
+    headerTemplate: 'NOTICE OF MISSED INTERVIEW',
+    bodyTemplate: [
+      'Our records show that you missed your scheduled SNAP interview.',
+      'You have 30 days from your application date to complete an interview.',
+      'Call us within 10 days of this notice to reschedule.',
+      'If we do not hear from you, your application may be denied.',
+      'This notice is required by federal regulations at 7 CFR § 273.2(h)(2).',
+    ].join('\n'),
+    footerTemplate:
+      'To reschedule, contact your local office. Language and disability help is available at no cost.',
+    plainLanguageSummary:
+      'You missed your SNAP interview. Call within 10 days to reschedule or your benefits may be denied.',
+    active: true,
+  },
+  {
+    noticeType: 'SNAP_EXPIRATION',
+    title: 'Notice of Expiration — SNAP Certification Ending',
+    formNumber: 'DHS/FIA 363',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    languageCode: 'en',
+    appealRights: false,
+    timelyFilingDays: 30,
+    federalCitations: ['7 CFR § 273.10(f)(3)', '7 CFR § 273.14'],
+    stateCitations: [],
+    requiredFields: { readabilityGrade: 6 },
+    headerTemplate: 'YOUR SNAP BENEFITS ARE ENDING SOON',
+    bodyTemplate: [
+      'Your SNAP benefit approval period will end on the date shown above.',
+      'To keep getting SNAP food benefits, you must complete the renewal process before your end date.',
+      'If you do not renew before your benefits end, you will stop receiving SNAP.',
+      'You can renew by contacting your local office or completing the renewal form online.',
+    ].join('\n'),
+    footerTemplate: 'Act now to avoid a gap in your SNAP benefits.',
+    plainLanguageSummary:
+      'Your SNAP certification is ending. Renew now to keep your food benefits.',
+    active: true,
+  },
+  {
+    noticeType: 'SNAP_REQUIRED_VERIFICATION',
+    title: 'Notice of Required Verification',
+    formNumber: 'DHS/FIA 364',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    languageCode: 'en',
+    appealRights: false,
+    timelyFilingDays: 10,
+    federalCitations: ['7 CFR § 273.2(f)(1)', '7 CFR § 273.2(c)'],
+    stateCitations: [],
+    requiredFields: { readabilityGrade: 6 },
+    headerTemplate: 'REQUIRED DOCUMENTS NOTICE',
+    bodyTemplate: [
+      'To process your SNAP application or renewal, we need certain documents from you.',
+      'Please provide the items listed below within 10 days of this notice.',
+      'If we do not receive these documents, your application may be denied or your benefits may stop.',
+      'This is required by federal regulations at 7 CFR § 273.2(f)(1).',
+    ].join('\n'),
+    footerTemplate:
+      'If you need help getting documents, contact your local office. We can sometimes help.',
+    plainLanguageSummary:
+      'We need specific papers from you within 10 days or your SNAP benefits may stop.',
+    active: true,
+  },
+  {
+    noticeType: 'SNAP_REQUESTED_VERIFICATION',
+    title: 'Notice of Requested Verification',
+    formNumber: 'DHS/FIA 365',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    languageCode: 'en',
+    appealRights: false,
+    timelyFilingDays: 10,
+    federalCitations: ['7 CFR § 273.2(f)(5)', '7 CFR § 273.2(c)'],
+    stateCitations: [],
+    requiredFields: { readabilityGrade: 6 },
+    headerTemplate: 'REQUEST FOR ADDITIONAL VERIFICATION',
+    bodyTemplate: [
+      'To make sure your SNAP benefit amount is correct, we are asking for some additional information.',
+      'Providing this information is not required, but it helps us give you the most accurate benefit amount.',
+      'Please respond within 10 days if you choose to provide these items.',
+      'We will still process your case even if you do not provide these documents.',
+    ].join('\n'),
+    footerTemplate: 'Questions? Contact your local office.',
+    plainLanguageSummary:
+      'We are requesting (not requiring) extra documents to verify your benefit amount.',
+    active: true,
+  },
+  {
+    noticeType: 'SNAP_GENERAL_WORK_REQUIREMENTS',
+    title: 'Notice of General Work Requirements',
+    formNumber: 'DHS/FIA 366',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    languageCode: 'en',
+    appealRights: true,
+    timelyFilingDays: 90,
+    federalCitations: ['7 CFR § 273.7', '7 CFR § 273.7(c)'],
+    stateCitations: [],
+    requiredFields: { readabilityGrade: 6 },
+    headerTemplate: 'SNAP WORK REQUIREMENTS NOTICE',
+    bodyTemplate: [
+      'Federal law requires that most able-bodied adults meet work requirements to receive SNAP benefits.',
+      'You must: (1) register for work, (2) not voluntarily quit a job without good cause, (3) accept a job if offered to you, and (4) participate in work or training programs if assigned.',
+      'If you do not follow these requirements, you may lose your SNAP benefits.',
+      'Exemptions may apply if you are: caring for a child under age 6, pregnant, physically or mentally unable to work, or already working at least 30 hours per week.',
+      'These rules are set by 7 CFR § 273.7.',
+    ].join('\n'),
+    footerTemplate:
+      'If you believe you are exempt from work requirements, contact your local office right away.',
+    plainLanguageSummary:
+      'This notice explains the work rules you must follow to keep your SNAP benefits.',
+    active: true,
+  },
+  {
+    noticeType: 'SNAP_ADVERSE_ACTION_TERMINATION',
+    title: 'Notice That SNAP Benefits Will Stop',
+    formNumber: 'DHS/FIA 367',
+    jurisdictionCode: 'us',
+    programCode: 'SNAP',
+    languageCode: 'en',
+    appealRights: true,
+    timelyFilingDays: 90,
+    federalCitations: ['7 CFR § 273.13', '7 CFR § 273.13(a)'],
+    stateCitations: [],
+    requiredFields: { readabilityGrade: 6 },
+    headerTemplate: 'IMPORTANT: NOTICE THAT BENEFITS WILL STOP',
+    bodyTemplate: [
+      'NOTICE: Your SNAP food benefits are scheduled to be TERMINATED.',
+      'This action will take effect on the date shown above.',
+      'If you request a fair hearing BEFORE your benefits end, your benefits may continue until a hearing decision is made.',
+      'You have 90 days from the date of this notice to request a fair hearing.',
+      'To request a hearing, contact your local office, call the hearing line, or submit a written request.',
+      'This decision is authorized by 7 CFR § 273.13.',
+    ].join('\n'),
+    footerTemplate:
+      'ACT NOW: If you disagree with this decision, request a hearing before your benefit end date to keep receiving SNAP while your case is reviewed.',
+    plainLanguageSummary:
+      'Your SNAP benefits will be stopped. You have 90 days to appeal and may be able to keep benefits during the appeal.',
+    active: true,
+  },
+];
+
+export async function seedSnapNoticeTemplates() {
+  console.log(
+    '[seedSnapNoticeTemplates] Seeding 7 SNAP English notice templates…',
+  );
+  let inserted = 0;
+  let skipped = 0;
+
+  for (const t of SNAP_EN_TEMPLATES) {
+    const existing = await db
+      .select({ id: noticeGenerationTemplates.id })
+      .from(noticeGenerationTemplates)
+      .where(
+        and(
+          eq(noticeGenerationTemplates.noticeType, t.noticeType),
+          eq(noticeGenerationTemplates.jurisdictionCode, t.jurisdictionCode),
+          eq(noticeGenerationTemplates.languageCode, t.languageCode),
+        ),
+      )
+      .limit(1);
+
+    if (existing.length > 0) {
+      console.log(`  skip (exists): ${t.noticeType}`);
+      skipped++;
+      continue;
+    }
+
+    await db
+      .insert(noticeGenerationTemplates)
+      .values({ ...t, programCode: t.programCode as ProgramCode });
+    console.log(`  inserted: ${t.noticeType}`);
+    inserted++;
+  }
+
+  console.log(
+    `[seedSnapNoticeTemplates] Done — ${inserted} inserted, ${skipped} skipped (already existed).`,
+  );
+}

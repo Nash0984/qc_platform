@@ -1,0 +1,97 @@
+/**
+ * GET /api/admin/tanf-staleness-alert
+ *
+ * Checks the audit_logs table for a recent TANF_PAYMENT_STANDARD_STALENESS_ALERT
+ * entry (logged by the nightly tanf-payment-standard-staleness-check job).
+ *
+ * Returns whether a staleness alert fired within the last 48 hours so the
+ * operator dashboard can surface a banner without requiring admins to query
+ * audit logs manually.
+ *
+ * Response shape:
+ * {
+ *   hasStalenessAlert: boolean,
+ *   latestAlert: {
+ *     id: string,
+ *     createdAt: string,       // ISO-8601
+ *     issue: string | null,    // TABLE_EMPTY | STALE_EFFECTIVE_DATE | PRE_FFY_EFFECTIVE_DATE
+ *     errorMessage: string | null,
+ *     maxEffectiveDate: string | null,
+ *     ageMonths: number | null,
+ *   } | null,
+ *   checkedAt: string,         // ISO-8601
+ * }
+ *
+ * Guard: program_admin (minimum) — supervisor+ can also see the banner.
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { asyncHandler } from '../middleware/errorHandler';
+import { db } from '../db';
+import { auditLogs } from '../../compliance/audit/auditLog.schema';
+import { and, eq, gte, desc } from 'drizzle-orm';
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('program_admin'));
+
+const LOOKBACK_HOURS = 48;
+
+/** @apiDoc {"title":"TANF Staleness Alert Status","auth":"program_admin","description":"Returns whether a TANF_PAYMENT_STANDARD_STALENESS_ALERT fired in the last 48 hours, enabling the operator dashboard to show a banner without requiring manual audit log queries."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response): Promise<unknown> => {
+    const since = new Date(Date.now() - LOOKBACK_HOURS * 60 * 60 * 1000);
+
+    const rows = await db
+      .select({
+        id: auditLogs.id,
+        createdAt: auditLogs.createdAt,
+        details: auditLogs.details,
+        errorMessage: auditLogs.errorMessage,
+      })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, 'TANF_PAYMENT_STANDARD_STALENESS_ALERT'),
+          eq(auditLogs.success, false),
+          gte(auditLogs.createdAt, since),
+        ),
+      )
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(1);
+
+    const latest = rows[0] ?? null;
+
+    if (!latest) {
+      return res.json({
+        hasStalenessAlert: false,
+        latestAlert: null,
+        checkedAt: new Date().toISOString(),
+      });
+    }
+
+    const details = latest.details as Record<string, unknown> | null;
+
+    return res.json({
+      hasStalenessAlert: true,
+      latestAlert: {
+        id: latest.id,
+        createdAt: latest.createdAt.toISOString(),
+        issue: typeof details?.issue === 'string' ? details.issue : null,
+        errorMessage: latest.errorMessage ?? null,
+        maxEffectiveDate:
+          typeof details?.maxEffectiveDate === 'string'
+            ? details.maxEffectiveDate
+            : null,
+        ageMonths:
+          typeof details?.ageMonths === 'number' ? details.ageMonths : null,
+      },
+      checkedAt: new Date().toISOString(),
+    });
+  }),
+);
+
+export default router;

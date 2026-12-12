@@ -1,0 +1,150 @@
+/**
+ * Seed: education_credit_config
+ * ================================
+ * Idempotent seed for AOC (American Opportunity Credit) and LLC
+ * (Lifetime Learning Credit) federal parameters.
+ *
+ * All monetary values stored in integer cents (Integer-Cents Mandate).
+ *
+ * Statutory references:
+ *  - AOC: 26 USC § 25A(a)(1); phase-out § 25A(d)(2)
+ *  - LLC: 26 USC § 25A(c); phase-out § 25A(d)(2)
+ *
+ * Uses tenantId="US" (federal default, max 10 chars, references tenants.id).
+ * The seed ensures a "US" tenant row exists before inserting credit config.
+ *
+ * Idempotency: ON CONFLICT (tenant_id, tax_year, credit_type) DO UPDATE SET
+ * via the education_credit_config_unique unique index.
+ */
+
+import { db } from '../../infrastructure/database';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { educationCreditConfig } from '../../../integrations/state/schema/taxVita.schema';
+import { eq, sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+const FEDERAL_TENANT_ID = 'US';
+
+const ROWS = [
+  // ── TY2024 ──────────────────────────────────────────────────────────────
+  {
+    tenantId: FEDERAL_TENANT_ID,
+    jurisdictionId: 'US',
+    taxYear: 2024,
+    creditType: 'AOC',
+    maxCredit: 250000,
+    expenseLimit: 400000,
+    refundablePortion: 0.4,
+    phaseOutStartSingle: 8000000,
+    phaseOutEndSingle: 9000000,
+    phaseOutStartMfj: 16000000,
+    phaseOutEndMfj: 18000000,
+    perStudent: true,
+    maxYears: 4,
+    statutoryCitation: '26 USC § 25A(a)(1), § 25A(d)(2)',
+    isActive: true,
+  },
+  {
+    tenantId: FEDERAL_TENANT_ID,
+    jurisdictionId: 'US',
+    taxYear: 2024,
+    creditType: 'LLC',
+    maxCredit: 200000,
+    expenseLimit: 1000000,
+    refundablePortion: 0.0,
+    phaseOutStartSingle: 8000000,
+    phaseOutEndSingle: 9000000,
+    phaseOutStartMfj: 16000000,
+    phaseOutEndMfj: 18000000,
+    perStudent: false,
+    maxYears: null,
+    statutoryCitation: '26 USC § 25A(c), § 25A(d)(2)',
+    isActive: true,
+  },
+  // ── TY2025 ──────────────────────────────────────────────────────────────
+  {
+    tenantId: FEDERAL_TENANT_ID,
+    jurisdictionId: 'US',
+    taxYear: 2025,
+    creditType: 'AOC',
+    maxCredit: 250000,
+    expenseLimit: 400000,
+    refundablePortion: 0.4,
+    phaseOutStartSingle: 8000000,
+    phaseOutEndSingle: 9000000,
+    phaseOutStartMfj: 16000000,
+    phaseOutEndMfj: 18000000,
+    perStudent: true,
+    maxYears: 4,
+    statutoryCitation: '26 USC § 25A(a)(1), § 25A(d)(2)',
+    isActive: true,
+  },
+  {
+    tenantId: FEDERAL_TENANT_ID,
+    jurisdictionId: 'US',
+    taxYear: 2025,
+    creditType: 'LLC',
+    maxCredit: 200000,
+    expenseLimit: 1000000,
+    refundablePortion: 0.0,
+    phaseOutStartSingle: 8000000,
+    phaseOutEndSingle: 9000000,
+    phaseOutStartMfj: 16000000,
+    phaseOutEndMfj: 18000000,
+    perStudent: false,
+    maxYears: null,
+    statutoryCitation: '26 USC § 25A(c), § 25A(d)(2)',
+    isActive: true,
+  },
+];
+
+export async function seedEducationCreditConfig(): Promise<void> {
+  const existingTenant = await db
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(eq(tenants.id, FEDERAL_TENANT_ID))
+    .limit(1);
+
+  if (existingTenant.length === 0) {
+    await db.insert(tenants).values({
+      id: FEDERAL_TENANT_ID,
+      slug: 'us',
+      name: 'US Federal',
+      type: 'federal',
+      status: 'active',
+    });
+    logger.info(
+      '[seed] Created US federal tenant row for educationCreditConfig FK',
+    );
+  }
+
+  const _result = await db
+    .insert(educationCreditConfig)
+    .values(ROWS)
+    .onConflictDoUpdate({
+      target: [
+        educationCreditConfig.tenantId,
+        educationCreditConfig.taxYear,
+        educationCreditConfig.creditType,
+      ],
+      set: {
+        jurisdictionId: sql`EXCLUDED.jurisdiction_id`,
+        maxCredit: sql`EXCLUDED.max_credit`,
+        expenseLimit: sql`EXCLUDED.expense_limit`,
+        refundablePortion: sql`EXCLUDED.refundable_portion`,
+        phaseOutStartSingle: sql`EXCLUDED.phase_out_start_single`,
+        phaseOutEndSingle: sql`EXCLUDED.phase_out_end_single`,
+        phaseOutStartMfj: sql`EXCLUDED.phase_out_start_mfj`,
+        phaseOutEndMfj: sql`EXCLUDED.phase_out_end_mfj`,
+        perStudent: sql`EXCLUDED.per_student`,
+        maxYears: sql`EXCLUDED.max_years`,
+        statutoryCitation: sql`EXCLUDED.statutory_citation`,
+        isActive: sql`EXCLUDED.is_active`,
+        updatedAt: sql`EXCLUDED.updated_at`,
+      },
+    }); // tenant-guard-ok: tenantId is already present in every ROWS element (FEDERAL_TENANT_ID = 'US')
+
+  logger.info(
+    `[seed] educationCreditConfig: batch insert complete (onConflictDoUpdate), rows attempted=${ROWS.length}`,
+  );
+}

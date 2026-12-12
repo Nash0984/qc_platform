@@ -1,0 +1,379 @@
+/**
+ * Higher-level AI orchestration for eligibility interpretation.
+ * Provides: geminiService singleton with interpretForEligibility(), extractDocumentData(), etc.
+ *
+ * All text-generation, vision-analysis, and embedding calls are routed through
+ * the shared AI provider abstraction (aiProvider.service.ts) so the underlying
+ * LLM/embedding backend can be swapped via environment variables without
+ * touching call sites. See ADR-063.
+ *
+ * Related: ./gemini.service.ts — Low-level AI API utilities (embeddings, image analysis).
+ * Both are intentionally separate per the three-layer neuro-symbolic architecture:
+ *   - gemini.service.ts: Neural Layer utilities
+ *   - This file: Neural Layer orchestration for eligibility workflows
+ */
+interface EligibilityRequest {
+  program: string;
+  householdData: {
+    householdSize: number;
+    monthlyIncome: number;
+    assets?: number;
+    address?: { state?: string };
+    members?: Array<{
+      age?: number;
+      isElderly?: boolean;
+      isDisabled?: boolean;
+      employmentStatus?: string;
+    }>;
+  };
+}
+import { createLogger } from '../shared/logger.service';
+import { getFederalPovertyLevel } from '../../shared/config/regulatory';
+import {
+  getTextProvider,
+  getEmbedProvider,
+  type ITextProvider,
+} from './aiProvider.service';
+
+const log = createLogger('geminiService');
+
+// ─── Supported MIME type helper ───────────────────────────────────────────────
+// ITextProvider.analyzeImage() accepts a narrowed union. Callers sometimes pass
+// an arbitrary string; this helper normalises it, defaulting to image/jpeg.
+
+function toSupportedMimeType(
+  mimeType: string,
+): 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf' {
+  if (
+    mimeType === 'image/png' ||
+    mimeType === 'image/webp' ||
+    mimeType === 'application/pdf'
+  ) {
+    return mimeType;
+  }
+  return 'image/jpeg';
+}
+
+class GeminiService implements ITextProvider {
+  // ── ITextProvider ──────────────────────────────────────────────────────────
+
+  async analyzeImage(
+    base64: string,
+    prompt: string,
+    mimeType: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf',
+  ): Promise<string> {
+    return getTextProvider().analyzeImage(base64, prompt, mimeType);
+  }
+
+  // ── Eligibility helpers ────────────────────────────────────────────────────
+
+  async extractFacts(
+    request: EligibilityRequest,
+  ): Promise<Record<string, unknown>> {
+    const prompt = `Analyze this household data for ${request.program.toUpperCase()} benefits eligibility and extract relevant facts:
+
+Household Size: ${request.householdData.householdSize}
+Monthly Income: $${request.householdData.monthlyIncome}
+Assets: ${request.householdData.assets ? `$${request.householdData.assets}` : 'Not provided'}
+State: ${request.householdData.address?.state || 'Not provided'}
+
+Members:
+${
+  request.householdData.members
+    ?.map(
+      (m, i) =>
+        `- Member ${i + 1}: Age ${m.age || 'unknown'}, Disabled: ${m.isDisabled || false}, Employment: ${m.employmentStatus || 'unknown'}`,
+    )
+    .join('\n') || 'No member details provided'
+}
+
+Return a JSON object with these extracted facts:
+{
+  "federalPovertyLevel": <calculated FPL for household size>,
+  "incomeAsPercentFPL": <income as percentage of FPL>,
+  "hasMinorChildren": <boolean>,
+  "hasElderlyMembers": <boolean>,
+  "hasDisabledMembers": <boolean>,
+  "hasEarnedIncome": <boolean>,
+  "citizenshipMet": <boolean based on any member meeting requirements>
+}
+
+Only return valid JSON, no explanation.`;
+
+    try {
+      const text = await getTextProvider().generateText(prompt);
+
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+        return parsed;
+      }
+
+      return this.extractFactsWithoutAI(request);
+    } catch (error) {
+      log.error('AI extraction error:', { error });
+      return this.extractFactsWithoutAI(request);
+    }
+  }
+
+  private extractFactsWithoutAI(
+    request: EligibilityRequest,
+  ): Record<string, unknown> {
+    const { householdData } = request;
+
+    const fpl = getFederalPovertyLevel(householdData.householdSize);
+    const annualIncome = householdData.monthlyIncome * 12;
+
+    return {
+      federalPovertyLevel: fpl,
+      incomeAsPercentFPL: (annualIncome / fpl) * 100,
+      hasMinorChildren:
+        householdData.members?.some((m) => m.age !== undefined && m.age < 18) ||
+        false,
+      hasElderlyMembers:
+        householdData.members?.some(
+          (m) => m.isElderly || (m.age !== undefined && m.age >= 65),
+        ) || false,
+      hasDisabledMembers:
+        householdData.members?.some((m) => m.isDisabled) || false,
+      hasEarnedIncome:
+        householdData.members?.some(
+          (m) =>
+            m.employmentStatus === 'employed' ||
+            m.employmentStatus === 'self_employed',
+        ) || true,
+      citizenshipMet: true,
+    };
+  }
+
+  async generateExplanation(
+    program: string,
+    isEligible: boolean,
+    facts: Record<string, unknown>,
+    citations: string[],
+  ): Promise<string> {
+    const prompt = `Generate a clear, plain-language explanation of this ${program.toUpperCase()} eligibility determination:
+
+Eligible: ${isEligible}
+Facts: ${JSON.stringify(facts, null, 2)}
+Statutory Citations: ${citations.join(', ')}
+
+Write 2-3 sentences explaining the determination in simple terms that a non-expert can understand. Reference the relevant rules but keep it accessible.`;
+
+    try {
+      const result = await getTextProvider().generateText(prompt);
+
+      if (result) {
+        return result;
+      }
+
+      return this.generateBasicExplanation(program, isEligible, facts);
+    } catch (error) {
+      log.error('AI explanation error:', { error });
+      return this.generateBasicExplanation(program, isEligible, facts);
+    }
+  }
+
+  private generateBasicExplanation(
+    program: string,
+    isEligible: boolean,
+    facts: Record<string, unknown>,
+  ): string {
+    const programName = program.replace('_', ' ').toUpperCase();
+
+    if (isEligible) {
+      return `Based on the information provided, you appear to meet the requirements for ${programName} benefits. Your household income is ${(facts.incomeAsPercentFPL as number | undefined)?.toFixed(0) || 'within'}% of the Federal Poverty Level. A eligibility worker will review your application to make a final determination.`;
+    } else {
+      return `Based on the information provided, you may not currently meet all requirements for ${programName} benefits. Your household income is ${(facts.incomeAsPercentFPL as number | undefined)?.toFixed(0) || 'above'}% of the Federal Poverty Level. Please review your application or contact a eligibility worker for assistance.`;
+    }
+  }
+
+  async generateText(prompt: string): Promise<string> {
+    try {
+      const result = await getTextProvider().generateText(prompt);
+
+      return result;
+    } catch (error) {
+      log.error('AI generateText error:', { error });
+      return '';
+    }
+  }
+
+  async extractFromDocument(
+    fileBuffer: Buffer,
+    mimeType: string,
+  ): Promise<{
+    success: boolean;
+    data?: {
+      grossPay?: number;
+      payFrequency?: string;
+      employerName?: string;
+      documentType?: string;
+      rawText?: string;
+    };
+    error?: string;
+  }> {
+    const prompt = `Analyze this document image carefully. 
+
+If it is a PAYSTUB or pay statement:
+- Extract the Gross Pay (total earnings before deductions)
+- Extract the Pay Frequency (WEEKLY, BIWEEKLY, SEMIMONTHLY, or MONTHLY)
+- Extract the Employer Name
+
+If it is a UTILITY BILL:
+- Extract the Total Amount Due
+- Extract the Provider/Company Name
+- Extract the Service Address
+
+If it is a BANK STATEMENT:
+- Extract the Account Holder Name
+- Extract the Ending Balance
+- Extract the Statement Period
+
+Return ONLY valid JSON in this exact format:
+{
+  "documentType": "PAYSTUB" | "UTILITY_BILL" | "BANK_STATEMENT" | "OTHER",
+  "grossPay": <number or null>,
+  "payFrequency": "WEEKLY" | "BIWEEKLY" | "SEMIMONTHLY" | "MONTHLY" | null,
+  "employerName": "<string or null>",
+  "utilityAmount": <number or null>,
+  "utilityProvider": "<string or null>",
+  "bankBalance": <number or null>,
+  "rawText": "<key text extracted from document>"
+}
+
+Only return the JSON object, no other text.`;
+
+    try {
+      const base64Data = fileBuffer.toString('base64');
+      const text = await getTextProvider().analyzeImage(
+        base64Data,
+        prompt,
+        toSupportedMimeType(mimeType),
+      );
+
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]) as {
+          grossPay?: number;
+          payFrequency?: string;
+          employerName?: string;
+          documentType?: string;
+          rawText?: string;
+        };
+        const successResult = { success: true, data: parsed };
+        return successResult;
+      }
+
+      return {
+        success: false,
+        error: 'Could not parse document extraction response',
+      };
+    } catch (error) {
+      log.error('AI vision extraction error:', { error });
+      return {
+        success: false,
+        error:
+          error instanceof Error ? error.message : 'Vision extraction failed',
+      };
+    }
+  }
+
+  async generateEmbedding(text: string): Promise<number[]> {
+    try {
+      const result = await getEmbedProvider().generateEmbedding(text);
+      if (result.length > 0) {
+        return result;
+      }
+      return this.generateSimpleEmbedding(text);
+    } catch (error) {
+      log.error('AI generateEmbedding error:', { error });
+      return this.generateSimpleEmbedding(text);
+    }
+  }
+
+  private generateSimpleEmbedding(text: string): number[] {
+    const words = text.toLowerCase().split(/\s+/);
+    const embedding = new Array(128).fill(0);
+
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
+      for (let j = 0; j < word.length && j < 128; j++) {
+        const charCode = word.charCodeAt(j);
+        embedding[(i + j) % 128] += (charCode - 96) * 0.01;
+      }
+    }
+
+    const norm =
+      Math.sqrt(embedding.reduce((sum, val) => sum + val * val, 0)) || 1;
+    return embedding.map((val) => val / norm);
+  }
+
+  async extractDocumentText(
+    base64Content: string,
+    mimeType: string,
+  ): Promise<{ text: string; metadata?: Record<string, unknown> }> {
+    const prompt = `Extract all text content from this document. 
+Preserve the document structure including:
+- Section headers and titles
+- Numbered lists and bullet points  
+- Tables (formatted as plain text)
+- Citations and references
+
+Return ONLY the extracted text content, maintaining readability and structure.
+Do not add commentary or analysis.`;
+
+    try {
+      const extractedText = await getTextProvider().analyzeImage(
+        base64Content,
+        prompt,
+        toSupportedMimeType(mimeType),
+      );
+
+      const result = {
+        text: extractedText,
+        metadata: {
+          extractionMethod: 'ai-provider',
+          characterCount: extractedText.length,
+          extractedAt: new Date().toISOString(),
+        },
+      };
+      return result;
+    } catch (error) {
+      log.error('AI document extraction error:', { error });
+      return {
+        text: `[Extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}]`,
+        metadata: { extractionMethod: 'failed', error: String(error) },
+      };
+    }
+  }
+
+  async analyzeDocument(
+    fileBuffer: Buffer,
+    mimeType: string,
+    prompt: string,
+  ): Promise<string> {
+    try {
+      const base64Data = fileBuffer.toString('base64');
+
+      const result = await getTextProvider().analyzeImage(
+        base64Data,
+        prompt,
+        toSupportedMimeType(mimeType),
+      );
+
+      return result;
+    } catch (error) {
+      log.error('AI document analysis error:', { error });
+      return JSON.stringify({
+        documentType: 'unknown',
+        confidence: 0.2,
+        extractedData: {},
+        riskFlags: ['analysis_error', String(error)],
+      });
+    }
+  }
+}
+
+export const geminiService = new GeminiService();

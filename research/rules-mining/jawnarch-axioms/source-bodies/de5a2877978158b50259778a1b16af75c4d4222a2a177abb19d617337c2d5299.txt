@@ -1,0 +1,40 @@
+/**
+ * Facade Registry — breaks the circular import between rulesEngine.service and facade.
+ *
+ * Problem:
+ *   facade.ts → neuroSymbolicEngine/index.ts → rulesEngine.service.ts → facade.ts
+ *
+ * Solution (registry / inversion-of-control):
+ *   • facade.ts calls registerFacadeAdjudicate() at module-init time.
+ *   • rulesEngine.service.ts imports getRegisteredFacadeAdjudicate() from here —
+ *     never from facade.ts.
+ *   • This file imports ONLY from hybridGateway/types (no facade import needed).
+ *
+ * The registration happens before any eligibility call because facade.ts is loaded
+ * eagerly at server start via app.ts → routes → rulesEngineAdapter → facade.
+ * The try/catch in calculateEligibilityWithHybridVerification handles the null case
+ * gracefully (warns and falls back to deterministic result).
+ */
+import type { AdjudicationRequest, AdjudicationResponse } from './facadeTypes';
+
+type FacadeAdjudicateFn = (
+  request: AdjudicationRequest,
+) => Promise<AdjudicationResponse>;
+
+let _registeredAdjudicate: FacadeAdjudicateFn | null = null;
+
+/**
+ * Called by facade.ts at module-init to register the adjudication function.
+ * Must be called before any rulesEngine.calculateEligibilityWithHybridVerification() invocations.
+ */
+export function registerFacadeAdjudicate(fn: FacadeAdjudicateFn): void {
+  _registeredAdjudicate = fn;
+}
+
+/**
+ * Used by rulesEngine.service.ts to call adjudication without creating an import cycle.
+ * Returns null if the facade has not been registered yet (server cold-start race).
+ */
+export function getRegisteredFacadeAdjudicate(): FacadeAdjudicateFn | null {
+  return _registeredAdjudicate;
+}

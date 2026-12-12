@@ -1,0 +1,133 @@
+import { db } from '../../api/db';
+import { partnerOrganizations } from '../auth/schema/tenancy.schema';
+import { userProfiles } from '../auth/schema/platform.schema';
+import { eq, and } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+
+const log = createLogger('organizationService');
+
+export interface OrganizationContext {
+  organizationId: number | null;
+  organizationName: string | null;
+  organizationType: string | null;
+  tenantId: string | null;
+  allowedPrograms: string[];
+  jurisdictions: string[];
+  isActive: boolean;
+}
+
+export const organizationService = {
+  async getOrganizationContext(
+    userId: string,
+  ): Promise<OrganizationContext | null> {
+    try {
+      const profile = await db.query.userProfiles.findFirst({
+        where: eq(userProfiles.userId, userId),
+      });
+
+      if (!profile?.organizationId) {
+        return null;
+      }
+
+      const org = await db.query.partnerOrganizations.findFirst({
+        where: eq(partnerOrganizations.id, profile.organizationId),
+      });
+
+      if (!org) {
+        return null;
+      }
+
+      return {
+        organizationId: org.id,
+        organizationName: org.name,
+        organizationType: org.type,
+        tenantId: org.tenantId,
+        allowedPrograms: (org.allowedPrograms as string[]) || ['snap'],
+        jurisdictions: (org.jurisdictions as string[]) || ['md'],
+        isActive: org.isActive ?? true,
+      };
+    } catch (error) {
+      log.error('[OrganizationService] Error fetching organization context:', {
+        error,
+      });
+      return null;
+    }
+  },
+
+  async getUserOrganization(userId: string) {
+    try {
+      const profile = await db.query.userProfiles.findFirst({
+        where: eq(userProfiles.userId, userId),
+      });
+
+      if (!profile?.organizationId) {
+        return null;
+      }
+
+      return db.query.partnerOrganizations.findFirst({
+        where: eq(partnerOrganizations.id, profile.organizationId),
+      });
+    } catch (error) {
+      log.error('[OrganizationService] Error fetching user organization:', {
+        error,
+      });
+      return null;
+    }
+  },
+
+  async getOrganizationById(orgId: number) {
+    try {
+      return db.query.partnerOrganizations.findFirst({
+        where: eq(partnerOrganizations.id, orgId),
+      });
+    } catch (error) {
+      log.error('[OrganizationService] Error fetching organization:', {
+        error,
+      });
+      return null;
+    }
+  },
+
+  async listOrganizations(tenantId?: string) {
+    try {
+      if (tenantId) {
+        return db.query.partnerOrganizations.findMany({
+          where: and(
+            eq(partnerOrganizations.tenantId, tenantId),
+            eq(partnerOrganizations.isActive, true),
+          ),
+        });
+      }
+      return db.query.partnerOrganizations.findMany({
+        where: eq(partnerOrganizations.isActive, true),
+      });
+    } catch (error) {
+      log.error('[OrganizationService] Error listing organizations:', {
+        error,
+      });
+      return [];
+    }
+  },
+
+  async assignNavigatorToOrganization(userId: string, organizationId: number) {
+    try {
+      await db
+        .update(userProfiles)
+        .set({ organizationId })
+        .where(eq(userProfiles.userId, userId));
+      return true;
+    } catch (error) {
+      log.error('[OrganizationService] Error assigning navigator:', { error });
+      return false;
+    }
+  },
+
+  async validateNavigatorOrganizationAccess(
+    navigatorUserId: string,
+    targetOrganizationId: number,
+  ): Promise<boolean> {
+    const context = await this.getOrganizationContext(navigatorUserId);
+    if (!context) return false;
+    return context.organizationId === targetOrganizationId && context.isActive;
+  },
+};

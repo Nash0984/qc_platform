@@ -1,0 +1,393 @@
+/**
+ * Medicaid Payment Error Prediction Service
+ *
+ * Implements a weighted-element composite model for predicting Medicaid
+ * payment errors based on CMS PERM FY2022-2023 data and 42 CFR § 431 Subpart Q.
+ *
+ * Element weights (M01–M10) are derived from CMS PERM improper payment research,
+ * MACPAC T-MSIS data quality analyses FY2021-2023, and CMS MEQC findings.
+ *
+ * Regulatory basis:
+ *   42 CFR § 431 Subpart Q — Medicaid MEQC program
+ *   CMS PERM Report FY2023 (Medicaid improper payment rate 8.5%)
+ *   MACPAC T-MSIS data quality analyses FY2021-2023
+ */
+
+import { getTenantDb, tenantContextStore } from '../../api/db';
+import { predictionHistory } from './schema/mlPlatform.schema';
+import { insertPredictionHistoryRow } from './insertPredictionHistoryRow';
+import { featureEngineeringService } from './featureEngineering.service';
+import { qcModelConfigService } from './qcModelConfig.service';
+import { z3SolverService } from '../../engine/z3/z3Solver.service';
+import { createLogger } from '../../api/shared/logger.service';
+import { lookupFnsElement } from './fnsElementLookup';
+import type { SolverJurisdictionCode } from '../../shared/schema/engineCodes';
+import {
+  deriveErrorDirection,
+  type ErrorDirection,
+} from './deriveErrorDirection';
+
+const logger = createLogger('medicaidErrorPrediction');
+const SERVICE_TAG = '[MedicaidErrorPrediction]';
+
+const MODEL_VERSION = 'medicaid_error_v1_perm_2022_2023';
+const MODEL_NAME = 'MedicaidErrorPredictionModel';
+const CITED_RESEARCH =
+  'CMS PERM Report FY2023 (Medicaid improper payment rate 8.5%); MACPAC T-MSIS data quality analyses FY2021-2023; 42 CFR § 431 Subpart Q MEQC';
+
+/**
+ * Element weights for Medicaid composite error probability.
+ * Derived from CMS PERM improper payment analyses and MACPAC T-MSIS findings.
+ * Weights are normalized so sum = 1.0 and Bayesian calibration can blend them
+ * with empirical labeled-outcome data via qcWeightCalibration.service.ts.
+ *
+ * M01 — MAGI Income Determination           (highest PERM driver)
+ * M02 — Household Composition (MAGI)
+ * M03 — Immigration / Citizenship Status
+ * M04 — Residency Verification
+ * M05 — MAGI Deductions / Self-Employment
+ * M06 — Renewal / Redetermination Lapse     (second-highest PERM driver)
+ * M07 — Benefit Amount Calculation
+ * M08 — Timely Action
+ * M09 — Notice / Due Process
+ * M10 — Third-Party Liability
+ */
+const MEDICAID_ELEMENT_WEIGHTS: Record<string, number> = {
+  M01: 0.22,
+  M02: 0.16,
+  M03: 0.13,
+  M04: 0.1,
+  M05: 0.09,
+  M06: 0.17,
+  M07: 0.06,
+  M08: 0.04,
+  M09: 0.02,
+  M10: 0.01,
+};
+
+export interface MedicaidErrorPredictionResult {
+  predictedErrorAmountCents: number;
+  errorRiskBand: 'low' | 'medium' | 'high' | 'unknown';
+  predictionStatus: 'available' | 'unavailable';
+  errorDirection: ErrorDirection;
+  compositeErrorProbability: number;
+  confidence: number;
+  topPredictors: Array<{ feature: string; contribution: string }>;
+  fnsElementAttribution: Array<{
+    code: string;
+    probability: number;
+    description: string;
+    citation: string;
+    riskWeight?: number;
+    affectsOverissuance: boolean;
+    affectsUnderissuance: boolean;
+  }>;
+  z3Confirmation: boolean | null;
+  programCode: 'MEDICAID';
+  modelVersion: string;
+  citedResearch: string;
+}
+
+function defaultResult(): MedicaidErrorPredictionResult {
+  return {
+    predictedErrorAmountCents: 0,
+    errorRiskBand: 'unknown',
+    predictionStatus: 'unavailable',
+    errorDirection: 'unknown',
+    compositeErrorProbability: 0,
+    confidence: 0,
+    topPredictors: [],
+    fnsElementAttribution: [],
+    z3Confirmation: null,
+    programCode: 'MEDICAID',
+    modelVersion: MODEL_VERSION,
+    citedResearch: CITED_RESEARCH,
+  };
+}
+
+export interface MedicaidPurePredictionInput {
+  elements: Array<{ code: string; probability: number }>;
+  incomeChangesLast60Days?: number;
+  features: Record<string, unknown>;
+  threshold?: number;
+}
+
+export interface MedicaidPurePredictionOutput {
+  compositeErrorProbability: number;
+  errorRiskBand: 'low' | 'medium' | 'high';
+  predictedErrorAmountCents: number;
+  confidence: number;
+}
+
+export class MedicaidErrorPredictionService {
+  async predictMedicaidPaymentError(
+    caseId: string,
+  ): Promise<MedicaidErrorPredictionResult> {
+    try {
+      const features = await featureEngineeringService.extractProgramFeatures(
+        Number(caseId),
+        'medicaid',
+      );
+
+      if (!features) {
+        logger.debug(
+          `${SERVICE_TAG} No features for caseId=${caseId} — returning default`,
+        );
+        return defaultResult();
+      }
+
+      const config = await qcModelConfigService.getConfig();
+
+      const elements: Array<{
+        code: string;
+        probability: number;
+        description: string;
+        citation: string;
+        riskWeight?: number;
+        affectsOverissuance: boolean;
+        affectsUnderissuance: boolean;
+      }> = (features.elements ?? []).map((el) => {
+        const spec = lookupFnsElement(el.code);
+        return {
+          code: el.code,
+          probability: el.probability,
+          description: spec?.description ?? el.description,
+          citation: spec?.citation ?? el.citation,
+          riskWeight: spec?.riskWeight,
+          affectsOverissuance: spec?.affectsOverissuance ?? false,
+          affectsUnderissuance: spec?.affectsUnderissuance ?? false,
+        };
+      });
+
+      const incomeChangesLast60Days =
+        typeof (features as Record<string, unknown>)[
+          'incomeChangesLast60Days'
+        ] === 'number'
+          ? ((features as Record<string, unknown>)[
+              'incomeChangesLast60Days'
+            ] as number)
+          : 0;
+      const compositeErrorProbability = this.computeComposite(
+        elements,
+        incomeChangesLast60Days,
+      );
+      const errorRiskBand = this.computeRiskBand(
+        compositeErrorProbability,
+        config.medicaidRiskThresholdHigh,
+      );
+      const predictedErrorAmountCents = this.computeErrorAmount(
+        compositeErrorProbability,
+        features,
+      );
+      const confidence = this.computeConfidence(compositeErrorProbability);
+
+      const topPredictors = elements
+        .slice()
+        .sort((a, b) => {
+          const wa = MEDICAID_ELEMENT_WEIGHTS[a.code] ?? 0.05;
+          const wb = MEDICAID_ELEMENT_WEIGHTS[b.code] ?? 0.05;
+          return wb * b.probability - wa * a.probability;
+        })
+        .slice(0, 3)
+        .map((el) => ({
+          feature: el.code,
+          contribution: `${el.description} (p=${el.probability.toFixed(2)})`,
+        }));
+
+      let z3Confirmation: boolean | null = null;
+      if (compositeErrorProbability >= config.medicaidZ3ConfidenceFloor) {
+        try {
+          const featuresUnknown: unknown = features;
+          const jurisdictionCode =
+            ((featuresUnknown as Record<string, unknown>)
+              .jurisdictionCode as string) ?? '';
+          if (!jurisdictionCode)
+            throw new Error('jurisdictionCode missing — skipping Z3');
+          const z3Result = await z3SolverService.verifyCaseEligibility(
+            caseId,
+            jurisdictionCode as SolverJurisdictionCode,
+            'MEDICAID',
+          );
+          // ERROR means the solver did not run: no confirmation either way.
+          if (z3Result?.result === 'ERROR') {
+            logger.warn(`${SERVICE_TAG} Z3 did not run — z3Confirmation=null`, {
+              caseId,
+              reason: z3Result.errorReason,
+            });
+            z3Confirmation = null;
+          } else {
+            z3Confirmation = z3Result?.result === 'UNSAT';
+          }
+        } catch (z3Err) {
+          logger.warn(
+            `${SERVICE_TAG} Z3 verification failed — z3Confirmation=null`,
+            {
+              caseId,
+              error: z3Err instanceof Error ? z3Err.message : String(z3Err),
+            },
+          );
+          z3Confirmation = null;
+        }
+      }
+
+      const result: MedicaidErrorPredictionResult = {
+        predictedErrorAmountCents,
+        errorRiskBand,
+        predictionStatus: 'available',
+        errorDirection: deriveErrorDirection(elements),
+        compositeErrorProbability,
+        confidence,
+        topPredictors,
+        fnsElementAttribution: elements,
+        z3Confirmation,
+        programCode: 'MEDICAID',
+        modelVersion: MODEL_VERSION,
+        citedResearch: CITED_RESEARCH,
+      };
+
+      await insertPredictionHistoryRow(getTenantDb(), {
+        tenantId: tenantContextStore.getStore()?.tenantId ?? '',
+        predictionType: 'medicaid_error_prediction',
+        entityType: 'case',
+        entityId: caseId,
+        prediction: result as typeof predictionHistory.$inferInsert.prediction,
+        confidence: result.confidence,
+        features: features as typeof predictionHistory.$inferInsert.features,
+        modelName: MODEL_NAME,
+        modelVersion: MODEL_VERSION,
+        metadata: {
+          programCode: 'MEDICAID',
+          compositeErrorProbability,
+          z3Confirmation,
+          citedResearch: CITED_RESEARCH,
+        },
+      });
+
+      return result;
+    } catch (err) {
+      logger.error(`${SERVICE_TAG} Prediction failed — returning default`, {
+        caseId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return defaultResult();
+    }
+  }
+
+  computeComposite(
+    elements: Array<{ code: string; probability: number }>,
+    incomeChangesLast60Days: number = 0,
+  ): number {
+    if (!elements.length) return 0;
+    let composite = 0;
+    for (const el of elements) {
+      const weight = MEDICAID_ELEMENT_WEIGHTS[el.code] ?? 0.05;
+      composite += weight * el.probability;
+    }
+    // Income volatility probability delta — consistent with SNAP LAM factor weights.
+    // CMS PERM FY2023 findings show income-change events are a leading driver of MAGI
+    // re-determination errors (M01). ≥4 income changes (60-day window): +0.07; 2-3: +0.04.
+    if (incomeChangesLast60Days >= 4) {
+      composite += 0.07;
+    } else if (incomeChangesLast60Days >= 2) {
+      composite += 0.04;
+    }
+    return Math.min(0.99, Math.round(composite * 1000) / 1000);
+  }
+
+  computeRiskBand(
+    composite: number,
+    threshold: number,
+  ): 'low' | 'medium' | 'high' {
+    if (composite >= threshold) return 'high';
+    if (composite >= threshold * 0.7) return 'medium';
+    return 'low';
+  }
+
+  computeErrorAmount(
+    composite: number,
+    features: Record<string, unknown>,
+  ): number {
+    let base: number;
+    if (composite >= 0.78) base = 13200;
+    else if (composite >= 0.55) base = 7800;
+    else if (composite >= 0.35) base = 3600;
+    else base = 900;
+
+    const magiIncomeCents =
+      (features.magiIncomeCents as number | null) ??
+      (features.totalGrossIncomeCents as number) ??
+      0;
+    if (magiIncomeCents > 300000) base = Math.round(base * 1.2);
+
+    const householdSize = (features.householdSize as number) ?? 1;
+    if (householdSize >= 4) base = Math.round(base * 1.15);
+
+    const renewalDueDays = features.renewalDueDays as number | null;
+    if (
+      renewalDueDays !== null &&
+      renewalDueDays !== undefined &&
+      renewalDueDays < 0
+    ) {
+      base = Math.round(base * 1.35);
+    }
+
+    // Income volatility: frequent income changes in the last 60 days elevate
+    // Medicaid PERM error risk. CMS PERM FY2023 findings show income-change
+    // events are a leading driver of MAGI re-determination errors (M01). Thresholds
+    // follow the Asset 5 LAM income-variance flag convention used across JAWN programs.
+    const incomeChangesLast60Days =
+      typeof features.incomeChangesLast60Days === 'number'
+        ? features.incomeChangesLast60Days
+        : 0;
+    if (incomeChangesLast60Days >= 4) {
+      base = Math.round(base * 1.2);
+    } else if (incomeChangesLast60Days >= 2) {
+      base = Math.round(base * 1.1);
+    }
+
+    const benefitAmountCents =
+      (features.benefitAmountCents as number) ?? Infinity;
+    return Math.min(base, benefitAmountCents);
+  }
+
+  computeConfidence(composite: number): number {
+    const raw = 0.55 + composite * 0.37;
+    return Math.min(0.92, Math.round(raw * 1000) / 1000);
+  }
+}
+
+export const medicaidErrorPredictionService =
+  new MedicaidErrorPredictionService();
+
+export function evaluateMedicaidPurePrediction(
+  input: MedicaidPurePredictionInput,
+): MedicaidPurePredictionOutput {
+  const service = new MedicaidErrorPredictionService();
+  const compositeErrorProbability = service.computeComposite(
+    input.elements,
+    input.incomeChangesLast60Days ?? 0,
+  );
+  const errorRiskBand = service.computeRiskBand(
+    compositeErrorProbability,
+    input.threshold ?? 0.55,
+  );
+  const predictedErrorAmountCents = service.computeErrorAmount(
+    compositeErrorProbability,
+    input.features,
+  );
+  const confidence = service.computeConfidence(compositeErrorProbability);
+  const output = {
+    compositeErrorProbability,
+    errorRiskBand,
+    predictedErrorAmountCents,
+    confidence,
+  };
+  if (
+    !Number.isFinite(output.compositeErrorProbability) ||
+    !Number.isFinite(output.predictedErrorAmountCents) ||
+    !Number.isFinite(output.confidence)
+  ) {
+    throw new Error('NON_FINITE_MEDICAID_PREDICTION');
+  }
+  return output;
+}

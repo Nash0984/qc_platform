@@ -1,0 +1,473 @@
+/**
+ * Env-Health Alert Service
+ * ========================
+ * Runs `envSchema.safeParse(process.env)` and alerts platform admins when the
+ * environment configuration has validation errors.
+ *
+ * Two call sites:
+ *
+ *   1. `logEnvHealthErrors()` — synchronous, called in `server/app.ts` BEFORE
+ *      `validateEnv()`.  When `validateEnv()` detects a fatal misconfiguration
+ *      and calls `process.exit(1)`, this call site has already written a
+ *      structured WARN log to stderr so the error is surfaced even when the
+ *      async path (email / Slack) never gets a chance to run.
+ *
+ *   2. `runEnvHealthCheck()` — async, called from `server/index.ts` after the
+ *      server is listening.  Handles non-fatal misconfigs (optional env vars
+ *      with invalid format that somehow survived `validateEnv`) and runtime
+ *      config drift (env vars changed without a restart).  Sends Slack / email
+ *      alerts and deduplicates via an in-process boolean.
+ *
+ * Notification routing reads directly from `process.env` — NOT via `getEnv()`.
+ * `getEnv()` re-enters strict validation and can call `process.exit(1)`, which
+ * would defeat the purpose of an error-path alert service.
+ *
+ * Channels:
+ *   1. Structured logger — always; every detected error is logged at WARN level.
+ *   2. Slack — process.env.SLACK_WEBHOOK_URL when set.
+ *   3. Email — resolved from:
+ *                a. process.env.ADMIN_EMAILS (always included, comma-separated)
+ *                b. process.env.SECURITY_CONTACT_EMAILS (when set — DB skipped)
+ *                c. platform_admin / security_admin users in DB (fallback)
+ *
+ * Deduplication:
+ *   `_alertedThisBoot` ensures the async alert fires at most once per boot.
+ *   Pass `{ force: true }` to override (e.g. from an admin-triggered re-check).
+ *
+ * Email / Slack failures are swallowed so a missing SMTP config never breaks
+ * the startup sequence.
+ */
+
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import {
+  emailService,
+  EmailNotConfiguredError,
+} from '../../communications/notifications/email.service';
+import { createLogger } from '../shared/logger.service';
+import { envSchema } from '../infrastructure/envConfig.service';
+import { envHealthChecks } from '../../compliance/reporting/schema/envHealthChecks.schema';
+
+const log = createLogger('envHealthAlert');
+
+export interface EnvHealthError {
+  field: string;
+  message: string;
+  code: string;
+}
+
+export interface EnvHealthCheckResult {
+  ok: boolean;
+  errorCount: number;
+  errors: EnvHealthError[];
+  checkedAt: string;
+  alertSent: boolean;
+  slackSent: boolean;
+  emailsSent: number;
+}
+
+/** In-process dedup flag — reset to false only on process restart / new boot. */
+let _alertedThisBoot = false;
+
+// ── Helpers — read from process.env directly, never via getEnv() ────────────
+
+/**
+ * Parse env schema and return errors. Reads `process.env` directly so it is
+ * safe to call even when schema validation has already failed.
+ */
+function parseEnvErrors(): EnvHealthError[] {
+  const result = envSchema.safeParse(process.env);
+  if (result.success) return [];
+  return result.error.issues.map((issue) => ({
+    field: issue.path.join('.') || '(root)',
+    message: issue.message,
+    code: issue.code,
+  }));
+}
+
+/**
+ * Resolve admin email addresses to notify.
+ *
+ * Reads directly from `process.env` — NOT via `getEnv()` — so this function
+ * is safe to call when `envSchema` validation has failed and `getEnv()` would
+ * re-enter strict validation / call `process.exit(1)`.
+ *
+ * Priority:
+ *   1. process.env.ADMIN_EMAILS (always included)
+ *   2. process.env.SECURITY_CONTACT_EMAILS (when set — DB query skipped)
+ *   3. platform_admin / security_admin users from DB (fallback)
+ */
+async function resolveAdminEmails(): Promise<string[]> {
+  const emails = new Set<string>();
+
+  const adminEmailsRaw = process.env['ADMIN_EMAILS'];
+  if (adminEmailsRaw) {
+    for (const addr of adminEmailsRaw.split(',')) {
+      const trimmed = addr.trim();
+      if (trimmed) emails.add(trimmed);
+    }
+  }
+
+  const securityContactRaw = process.env['SECURITY_CONTACT_EMAILS'];
+  if (securityContactRaw) {
+    for (const addr of securityContactRaw.split(',')) {
+      const trimmed = addr.trim();
+      if (trimmed) emails.add(trimmed);
+    }
+    log.info(
+      '[envHealthAlert] SECURITY_CONTACT_EMAILS set — skipping DB admin query',
+      {
+        count: emails.size,
+      },
+    );
+  } else {
+    try {
+      const rows = await db.execute<{ email: string }>(sql`
+        SELECT DISTINCT email FROM users
+        WHERE role IN ('platform_admin', 'security_admin')
+          AND email IS NOT NULL
+          AND email <> ''
+          AND deleted_at IS NULL
+      `);
+      for (const row of rows.rows) {
+        if (row.email) emails.add(row.email);
+      }
+    } catch (dbErr) {
+      log.warn(
+        '[envHealthAlert] DB query for admin emails failed — using env only',
+        {
+          error: dbErr instanceof Error ? dbErr.message : String(dbErr),
+        },
+      );
+    }
+  }
+
+  return Array.from(emails);
+}
+
+function buildSlackPayload(
+  errors: EnvHealthError[],
+  checkedAt: string,
+): object {
+  const fields = errors.slice(0, 10).map((e) => ({
+    type: 'mrkdwn',
+    text: `*${e.field}:*\n${e.message}`,
+  }));
+
+  const truncationNote =
+    errors.length > 10
+      ? `\n_…and ${errors.length - 10} more error(s). Check server logs._`
+      : '';
+
+  return {
+    blocks: [
+      {
+        type: 'header',
+        text: {
+          type: 'plain_text',
+          text: ':warning: JAWN — Environment Config Validation Errors',
+          emoji: true,
+        },
+      },
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text:
+            `*${errors.length} environment variable error(s) detected* (${checkedAt}).\n` +
+            'These misconfigured variables may cause degraded functionality or security gaps. ' +
+            'Fix them and redeploy.' +
+            truncationNote,
+        },
+      },
+      ...(fields.length > 0
+        ? [
+            {
+              type: 'section',
+              fields,
+            },
+          ]
+        : []),
+      {
+        type: 'context',
+        elements: [
+          {
+            type: 'mrkdwn',
+            text: 'Review via: Command Center → Admin → Env Health (`/admin/env-health`)',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Send a Slack alert. Reads `process.env.SLACK_WEBHOOK_URL` directly.
+ * Errors are swallowed so callers are never interrupted.
+ */
+async function sendSlackAlert(
+  errors: EnvHealthError[],
+  checkedAt: string,
+): Promise<boolean> {
+  const webhookUrl = process.env['SLACK_WEBHOOK_URL'];
+
+  if (!webhookUrl) {
+    log.info('[envHealthAlert] No SLACK_WEBHOOK_URL set — Slack alert skipped');
+    return false;
+  }
+
+  try {
+    const response = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildSlackPayload(errors, checkedAt)),
+    });
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      log.warn('[envHealthAlert] Slack webhook returned non-OK status', {
+        status: response.status,
+        body,
+      });
+      return false;
+    }
+
+    log.info('[envHealthAlert] Slack alert sent', {
+      errorCount: errors.length,
+    });
+    return true;
+  } catch (err) {
+    log.warn('[envHealthAlert] Slack webhook request failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return false;
+  }
+}
+
+function buildEmailHtml(errors: EnvHealthError[], checkedAt: string): string {
+  const rows = errors
+    .map(
+      (e) => `
+    <tr>
+      <td style="padding:6px 12px;border-bottom:1px solid #e5e7eb;font-family:monospace;font-size:13px">${e.field}</td>
+      <td style="padding:6px 12px;border-bottom:1px solid #e5e7eb;font-size:13px">${e.message}</td>
+    </tr>`,
+    )
+    .join('');
+
+  return `
+<!DOCTYPE html>
+<html>
+<body style="font-family:Arial,sans-serif;color:#111;margin:0;padding:20px">
+  <h2 style="color:#b91c1c">&#9888;&#65039; JAWN — Environment Config Validation Errors</h2>
+  <p>
+    <strong>${errors.length} environment variable error(s)</strong> were detected
+    on <strong>${checkedAt}</strong>.
+  </p>
+  <p>
+    These misconfigured variables may cause degraded functionality or security gaps.
+    Review and correct them, then redeploy.
+  </p>
+  <table style="border-collapse:collapse;width:100%;margin-top:16px">
+    <thead>
+      <tr style="background:#f3f4f6">
+        <th style="padding:8px 12px;text-align:left;font-size:13px">Variable</th>
+        <th style="padding:8px 12px;text-align:left;font-size:13px">Error</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <p style="margin-top:20px;font-size:12px;color:#6b7280">
+    Review via Command Center &#8594; Admin &#8594; Env Health (<code>/admin/env-health</code>).
+  </p>
+</body>
+</html>`;
+}
+
+async function sendEmailAlerts(
+  errors: EnvHealthError[],
+  checkedAt: string,
+): Promise<number> {
+  const recipients = await resolveAdminEmails();
+  if (recipients.length === 0) {
+    log.info(
+      '[envHealthAlert] No admin email addresses resolved — email alert skipped',
+    );
+    return 0;
+  }
+
+  const subject = `[JAWN] Environment Config Errors Detected (${errors.length} issue${errors.length === 1 ? '' : 's'})`;
+  const html = buildEmailHtml(errors, checkedAt);
+  const text = [
+    `JAWN — Environment Config Validation Errors`,
+    `Detected at: ${checkedAt}`,
+    ``,
+    ...errors.map((e) => `  ${e.field}: ${e.message}`),
+    ``,
+    `Review via Command Center -> Admin -> Env Health (/admin/env-health).`,
+  ].join('\n');
+
+  let sent = 0;
+  for (const to of recipients) {
+    try {
+      await emailService.sendEmail({ to, subject, html, text });
+      sent++;
+    } catch (err) {
+      if (err instanceof EmailNotConfiguredError) {
+        log.info('[envHealthAlert] SMTP not configured — email alert skipped', {
+          to,
+        });
+        break;
+      }
+      log.warn('[envHealthAlert] Failed to send email alert', {
+        to,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  if (sent > 0) {
+    log.info('[envHealthAlert] Email alerts sent', {
+      sent,
+      total: recipients.length,
+    });
+  }
+  return sent;
+}
+
+// ── Public API ──────────────────────────────────────────────────────────────
+
+/**
+ * Synchronous pre-exit log.
+ *
+ * Called in `server/app.ts` BEFORE `validateEnv()` so that structured
+ * validation errors are logged to stderr even if `validateEnv()` subsequently
+ * calls `process.exit(1)` before the async alert path has a chance to run.
+ *
+ * This is intentionally synchronous and fire-and-forget — it only writes to
+ * the logger (no network I/O) so it is always safe to call at module load time.
+ */
+export function logEnvHealthErrors(): void {
+  const errors = parseEnvErrors();
+  if (errors.length === 0) return;
+
+  log.warn(
+    '[envHealthAlert] PRE-BOOT: environment config validation errors detected — admins will not receive async alerts if the process exits',
+    {
+      errorCount: errors.length,
+      errors: errors.map((e) => ({ field: e.field, message: e.message })),
+    },
+  );
+}
+
+/**
+ * Async env-health check with Slack + email alerts.
+ *
+ * Called from `server/index.ts` after the server is listening.  Handles
+ * non-fatal optional-field misconfigs and runtime config drift (env vars
+ * changed without a restart).
+ *
+ * @param opts.force  When true, bypass the per-boot dedup flag and re-alert
+ *                    even if an alert was already sent this boot.
+ */
+export async function runEnvHealthCheck(
+  opts: { force?: boolean } = {},
+): Promise<EnvHealthCheckResult> {
+  const checkedAt = new Date().toISOString();
+  const errors = parseEnvErrors();
+
+  if (errors.length === 0) {
+    log.info('[envHealthAlert] Environment config OK — no validation errors');
+    return {
+      ok: true,
+      errorCount: 0,
+      errors: [],
+      checkedAt,
+      alertSent: false,
+      slackSent: false,
+      emailsSent: 0,
+    };
+  }
+
+  log.warn(
+    '[envHealthAlert] Environment config validation FAILED — misconfigured variables detected',
+    {
+      errorCount: errors.length,
+      errors: errors.map((e) => ({ field: e.field, message: e.message })),
+      checkedAt,
+    },
+  );
+
+  if (_alertedThisBoot && !opts.force) {
+    log.info(
+      '[envHealthAlert] Alert already sent this boot — skipping duplicate notification (pass force:true to override)',
+    );
+    return {
+      ok: false,
+      errorCount: errors.length,
+      errors,
+      checkedAt,
+      alertSent: false,
+      slackSent: false,
+      emailsSent: 0,
+    };
+  }
+
+  _alertedThisBoot = true;
+
+  const [slackSent, emailsSent] = await Promise.all([
+    sendSlackAlert(errors, checkedAt),
+    sendEmailAlerts(errors, checkedAt),
+  ]);
+
+  return {
+    ok: false,
+    errorCount: errors.length,
+    errors,
+    checkedAt,
+    alertSent: true,
+    slackSent,
+    emailsSent,
+  };
+}
+
+/**
+ * Persist a startup crash event to `env_health_checks`.
+ *
+ * Called from the `server/index.ts` catch block when `runEnvHealthCheck()`
+ * throws unexpectedly (e.g. DB unavailable during startup). The crash is
+ * recorded as a dedicated row so platform admins can discover it from the
+ * Command Center without needing log-aggregator access.
+ *
+ * Only "<ErrorName>: <message>" is stored — no stack trace, no env values.
+ * Failures are swallowed so the startup sequence is never blocked.
+ */
+export async function recordStartupCrash(err: Error): Promise<void> {
+  const crashError = `${err.name}: ${err.message}`;
+  try {
+    await db.insert(envHealthChecks).values({
+      ok: false,
+      errorCount: 0,
+      failedFields: null,
+      checkType: 'startup_crash',
+      crashError,
+      checkedAt: new Date(),
+    });
+    log.info('[envHealthAlert] Startup crash recorded to env_health_checks', {
+      crashError,
+    });
+  } catch (dbErr) {
+    log.warn('[envHealthAlert] Failed to persist startup crash event', {
+      crashError,
+      error: dbErr instanceof Error ? dbErr.message : String(dbErr),
+    });
+  }
+}
+
+/**
+ * Reset the per-boot dedup flag.  Intended for testing only.
+ * @internal
+ */
+export function _resetAlertedThisBoot(): void {
+  _alertedThisBoot = false;
+}

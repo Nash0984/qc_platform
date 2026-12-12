@@ -1,0 +1,21 @@
+import type { StateAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const STATE_ENERGY_DC_SNAP_RULES: StateAxiom[] = [
+  {
+    id: 'fr_dc_snap_gross_income_200fpl',
+    jurisdictionCode: 'dc',
+    programCode: 'dc_snap',
+    ruleName:
+      'District of Columbia SNAP — Gross Income Test (200% FPL BBCE; DCMR 29 § 3900)',
+    description:
+      'District of Columbia SNAP broad-based categorical eligibility (BBCE) gross monthly income must not exceed 200% of the Federal Poverty Level. ' +
+      'DC adopted BBCE at 200% FPL per 7 CFR 273.2(j). ' +
+      'The cross-multiply form avoids floating-point arithmetic: 100 * monthlyGrossIncome ≤ 200 * federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'DCMR 29 § 3900; 7 CFR 273.2(j); 7 CFR 273.10(e)(1)(i)',
+  },
+];

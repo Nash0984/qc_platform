@@ -1,0 +1,302 @@
+/**
+ * Restaurant Meals Program (RMP) auto-grant notice service.
+ *
+ * Task #10449 / ADR-078 Decision 2. The moment a household's SNAP
+ * determination (initial or renewal) evaluates as eligible AND the
+ * household qualifies under 7 CFR § 278.1(m) — elderly (60+), disabled, or
+ * homeless — this service:
+ *   1. Records a first-detection row in rmp_eligibility_events (idempotent
+ *      via a unique (household_id, case_id) constraint — repeat renewal
+ *      determinations do not re-trigger the notice/SMS).
+ *   2. Generates and persists an informational `rmp_auto_grant_notice`
+ *      (SNAP_RMP_INFO NoticeType — consolidated with the ADR-078 RMP notice
+ *      already established upstream, see below) via the same generatedNotices
+ *      + diskNoticeStorage pipeline used for all other determination notices,
+ *      falling back to a portal-only audit record on failure — mirroring
+ *      the ADVERSE_ACTION_NOTICE_FALLBACK pattern in eligibility.routes.ts.
+ *   3. On notice failure, fires a warning-severity supervisor alert
+ *      (`rmp_notice_generation_failure`) via api/middleware/rmpNoticeAlert.ts.
+ *   4. Sends a one-time SMS via programs/rmp/rmpSmsOutreach.service.ts
+ *      (fire-and-forget — SMS delivery is a convenience channel, not the
+ *      compliance-of-record channel, which is the generated_notices row).
+ *
+ * NOTE: this task originally introduced a distinct `RMP_AUTO_GRANT` NoticeType.
+ * During rebase, an upstream ADR-078 commit was found to have already added an
+ * equivalent `SNAP_RMP_INFO` NoticeType (same legal notice, more complete
+ * per-state citations, and a reference to the portal restaurant locator). The
+ * two were consolidated onto `SNAP_RMP_INFO` to avoid two notice types for the
+ * same legal requirement — see communications/notices/noticeGeneration.service.ts.
+ *
+ * SNAP_RMP_INFO is never an adverse action — no appeal rights, no timely-
+ * filing deadline (see FEDERAL_CITATIONS.SNAP_RMP_INFO in
+ * communications/notices/noticeGeneration.service.ts).
+ *
+ * Homelessness detection reuses the same intake field already consulted by
+ * quality-control/prediction/featureEngineering.service.ts for the FNS-310
+ * homeless-shelter-deduction element (appData.housingType / housing_type) —
+ * per ADR-078 Decision 2, no new intake question is required.
+ */
+import { db } from '../../api/db';
+import { createLogger } from '../../api/shared/logger.service';
+import { sql } from 'drizzle-orm';
+import { generatedNotices } from '../../communications/notices/schema/generatedNotices.schema';
+import {
+  noticeGenerationService,
+  type NoticeContent,
+} from '../../communications/notices/noticeGeneration.service';
+import { diskNoticeStorage } from '../../communications/notices/noticeStorage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { fireRmpNoticeGenerationFailureAlert } from '../../api/middleware/rmpNoticeAlert';
+import { sendRmpAutoGrantSms } from './rmpSmsOutreach.service';
+import { explicitTenantScopeId } from '../../api/middleware/explicitTenantScope';
+
+const log = createLogger('rmpAutoGrantNotice.service');
+
+export type RmpQualifyingBasis =
+  'elderly' | 'disabled' | 'homeless' | 'elderly_and_disabled' | 'multiple';
+
+/**
+ * Reuses the exact same homeless-housing-type detection logic as
+ * quality-control/prediction/featureEngineering.service.ts (FNS-310 Element
+ * 362) so the two checks never drift apart.
+ */
+export function isHomelessHousingType(rawHousingType: unknown): boolean {
+  const normalized = String(rawHousingType ?? '').toLowerCase();
+  return (
+    normalized === 'homeless_shelter' ||
+    normalized === 'homeless' ||
+    normalized.startsWith('homeless')
+  );
+}
+
+export function deriveRmpQualifyingBasis(flags: {
+  isElderly: boolean;
+  isDisabled: boolean;
+  isHomeless: boolean;
+}): RmpQualifyingBasis | null {
+  const { isElderly, isDisabled, isHomeless } = flags;
+  const qualifyingCount = [isElderly, isDisabled, isHomeless].filter(
+    Boolean,
+  ).length;
+  if (qualifyingCount === 0) return null;
+  if (qualifyingCount === 1) {
+    if (isElderly) return 'elderly';
+    if (isDisabled) return 'disabled';
+    return 'homeless';
+  }
+  if (isElderly && isDisabled && !isHomeless) return 'elderly_and_disabled';
+  return 'multiple';
+}
+
+export interface RmpEligibilityCheckParams {
+  caseId: number;
+  householdId: number;
+  jurisdictionCode: string;
+  tenantId: string | null;
+  /** True when the SNAP determination itself resolved to eligible. */
+  snapEligible: boolean;
+  hasElderly: boolean;
+  hasDisabled: boolean;
+  /** Raw housing-type intake value (appData.housingType / housing_type). */
+  housingType?: unknown;
+}
+
+/**
+ * Evaluate the ADR-078 RMP trigger predicate and, on first-time detection,
+ * generate the notice + fire the SMS. Safe to call on every SNAP
+ * determination/renewal — idempotency is enforced at the database level via
+ * the rmp_eligibility_events unique constraint, so repeat calls for the same
+ * household+case are no-ops after the first.
+ *
+ * Never throws — all failures are logged/alerted, never propagated to the
+ * caller, so a bug in this ancillary-benefit flow can never block the
+ * primary SNAP determination response.
+ */
+export async function evaluateAndNotifyRmpEligibility(
+  params: RmpEligibilityCheckParams,
+): Promise<void> {
+  const {
+    caseId,
+    householdId,
+    jurisdictionCode,
+    tenantId,
+    snapEligible,
+    hasElderly,
+    hasDisabled,
+    housingType,
+  } = params;
+  const explicitTenantId = explicitTenantScopeId(tenantId);
+
+  try {
+    if (!snapEligible || caseId <= 0 || householdId <= 0) return;
+    if (!explicitTenantId) {
+      log.error(
+        '[rmpAutoGrantNotice] Tenant context is required; refusing to create tenant-scoped eligibility records',
+        { caseId, householdId },
+      );
+      return;
+    }
+
+    const isHomeless = isHomelessHousingType(housingType);
+    const basis = deriveRmpQualifyingBasis({
+      isElderly: hasElderly,
+      isDisabled: hasDisabled,
+      isHomeless,
+    });
+    if (!basis) return;
+
+    const insertResult = await db.execute(sql`
+      INSERT INTO rmp_eligibility_events (household_id, case_id, jurisdiction_code, qualifying_basis, tenant_id)
+      VALUES (${householdId}, ${caseId}, ${jurisdictionCode}, ${basis}, ${explicitTenantId})
+      ON CONFLICT ON CONSTRAINT uq_rmp_eligibility_events_household_case DO NOTHING
+      RETURNING id
+    `);
+
+    const wasFirstDetection =
+      (insertResult.rows as { id: number }[]).length > 0;
+    if (!wasFirstDetection) {
+      log.debug('[rmpAutoGrantNotice] Household already notified — skipping', {
+        caseId,
+        householdId,
+      });
+      return;
+    }
+
+    log.info(
+      '[rmpAutoGrantNotice] RMP eligibility first detected — generating notice',
+      {
+        caseId,
+        householdId,
+        jurisdictionCode,
+        basis,
+      },
+    );
+
+    let noticeGenerationSucceeded = false;
+    try {
+      const content: NoticeContent = {
+        noticeType: 'SNAP_RMP_INFO',
+        caseId,
+        householdId,
+        program: 'SNAP',
+        jurisdictionCode,
+        recipientName: 'Applicant',
+        recipientAddress: {
+          line1: 'See Case File',
+          city: '',
+          state: jurisdictionCode,
+          zipCode: '',
+        },
+        caseNumber: `CASE-${caseId}`,
+        effectiveDate: new Date().toLocaleDateString('en-US'),
+        reasonCodes: [],
+      };
+      const { pdf } = await noticeGenerationService.generateNotice(content, {
+        saveToDatabase: false,
+        jurisdictionCode,
+        tenantId: explicitTenantId,
+      });
+      const filePath = await diskNoticeStorage.save(
+        explicitTenantId,
+        'SNAP_RMP_INFO',
+        pdf,
+      );
+      await db.insert(generatedNotices).values({
+        tenantId: explicitTenantId,
+        caseId,
+        noticeType: 'SNAP_RMP_INFO',
+        filePath,
+      });
+      noticeGenerationSucceeded = true;
+
+      await auditLogService
+        .log({
+          action: 'RMP_AUTO_GRANT_NOTICE_GENERATED',
+          resource: 'generated_notices',
+          resourceId: String(caseId),
+          details: {
+            caseId,
+            householdId,
+            jurisdictionCode,
+            qualifyingBasis: basis,
+            citation: '7 CFR § 278.1(m)',
+          },
+          success: true,
+        })
+        .catch((err) => {
+          log.warn('[rmpAutoGrantNotice] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    } catch (err) {
+      const fallbackReason = err instanceof Error ? err.message : String(err);
+      log.warn(
+        '[rmpAutoGrantNotice] RMP notice generation failed — portal-only fallback',
+        {
+          caseId,
+          householdId,
+          jurisdictionCode,
+          error: fallbackReason,
+        },
+      );
+      await auditLogService
+        .log({
+          action: 'RMP_AUTO_GRANT_NOTICE_FALLBACK_PORTAL_ONLY',
+          resource: 'generated_notices',
+          resourceId: String(caseId),
+          details: {
+            caseId,
+            householdId,
+            jurisdictionCode,
+            qualifyingBasis: basis,
+            fallbackReason,
+            portalOnly: true,
+            citation: '7 CFR § 278.1(m)',
+          },
+          success: false,
+        })
+        .catch((err) => {
+          log.warn('[rmpAutoGrantNotice] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      void fireRmpNoticeGenerationFailureAlert({
+        caseId,
+        householdId,
+        jurisdictionCode,
+        qualifyingBasis: basis,
+        fallbackReason,
+      });
+    }
+
+    // Fire-and-forget SMS — a convenience delivery channel, not the channel
+    // of compliance record. Never blocks or fails the notice-generation path.
+    void sendRmpAutoGrantSms({ caseId, householdId, tenantId }).catch(
+      (smsErr) => {
+        log.warn('[rmpAutoGrantNotice] RMP SMS send failed (non-blocking)', {
+          caseId,
+          householdId,
+          error: smsErr instanceof Error ? smsErr.message : String(smsErr),
+        });
+      },
+    );
+
+    log.info('[rmpAutoGrantNotice] RMP auto-grant notice flow complete', {
+      caseId,
+      householdId,
+      jurisdictionCode,
+      basis,
+      noticeGenerationSucceeded,
+    });
+  } catch (outerErr) {
+    log.error(
+      '[rmpAutoGrantNotice] Unhandled error in RMP eligibility evaluation (non-blocking)',
+      {
+        caseId,
+        householdId,
+        error: outerErr instanceof Error ? outerErr.message : String(outerErr),
+      },
+    );
+  }
+}

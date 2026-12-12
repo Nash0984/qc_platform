@@ -1,0 +1,89 @@
+import type { Request } from 'express';
+
+export interface AuditLogOptions {
+  userId?: string;
+  action: string;
+  resource: string;
+  resourceId?: string;
+  details?: Record<string, unknown>;
+  changesBefore?: Record<string, unknown>;
+  changesAfter?: Record<string, unknown>;
+  sensitiveDataAccessed?: boolean;
+  piiFields?: string[];
+  success?: boolean;
+  errorMessage?: string;
+  req?: Request;
+}
+
+export interface AuditLogEntry {
+  action: string;
+  entityType?: string;
+  entityId?: string;
+  userId?: string;
+  metadata?: Record<string, unknown>;
+  timestamp?: Date;
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+export interface ErrorLogEntry {
+  message: string;
+  statusCode: number;
+  method: string;
+  path: string;
+  body?: Record<string, unknown>;
+  query?: Record<string, unknown>;
+  ip?: string;
+  userAgent?: string;
+  userId?: string;
+  stack?: string;
+  details?: Record<string, unknown>;
+}
+
+export interface RequestLogEntry {
+  requestId: string;
+  timestamp: Date;
+  method: string;
+  path: string;
+  query?: Record<string, unknown>;
+  statusCode: number;
+  responseTime: number;
+  ip?: string;
+  userAgent?: string;
+  userId?: string;
+  headers?: Record<string, string>;
+  error?: string;
+}
+
+export interface PerformanceLogEntry {
+  type: string;
+  path: string;
+  method: string;
+  duration: number;
+  threshold: number;
+  userId?: string;
+}
+
+export interface AuditQuery {
+  userId?: string;
+  resource?: string;
+  action?: string;
+  startDate?: Date;
+  endDate?: Date;
+  sensitiveOnly?: boolean;
+  limit?: number;
+}
+
+export interface DateRange {
+  start: Date;
+  end: Date;
+}
+
+export interface IAuditService {
+  log(entry: AuditLogOptions): Promise<void>;
+  logEvent(entry: AuditLogEntry): Promise<void>;
+  logError(entry: ErrorLogEntry): Promise<void>;
+  logRequest(entry: RequestLogEntry): Promise<void>;
+  logPerformance(entry: PerformanceLogEntry): Promise<void>;
+  queryAuditLogs(filters: AuditQuery): Promise<unknown[]>;
+}

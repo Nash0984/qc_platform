@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+
+const transactionClients: Array<Record<string, unknown>> = [];
+let committedRows: Array<Record<string, unknown>> = [];
+
+const db = {
+  transaction: async (callback: (tx: Record<string, unknown>) => Promise<unknown>) => {
+    const state = { inserts: 0, updates: 0 };
+    const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => committedRows,
+          }),
+        }),
+      }),
+      insert: () => {
+        state.inserts += 1;
+        return {
+          values: () => ({
+            returning: async () => {
+              if (state.inserts === 1)
+                return [{ id: 9, householdId: 9 }];
+              if (state.inserts === 2) return [{ id: 41 }];
+              if (state.inserts === 3) return [{ id: 101, householdId: 9 }];
+              return [];
+            },
+          }),
+        };
+      },
+      update: () => {
+        state.updates += 1;
+        return { set: () => ({ where: async () => undefined }) };
+      },
+    };
+    transactionClients.push(tx);
+    const result = await callback(tx);
+    const resultCase = (result as { newCase?: Record<string, unknown> }).newCase;
+    committedRows = [
+      {
+        id: 101,
+        householdId: 41,
+        tenantId: 'tenant-a',
+        submissionIdempotencyKey: 'key-a',
+        submissionRequestHash: 'hash-a',
+        submissionOutcome: resultCase?.submissionOutcome,
+      },
+    ];
+    return result;
+  },
+};
+
+mock.module('../../api/db', { namedExports: { db } });
+mock.module('../../compliance/pii/piiFieldEncryption.service', {
+  namedExports: {
+    computeDobBlindIndex: () => 'dob',
+    encryptDOB: () => null,
+    encryptIncomeAmount: () => null,
+    hmacBlindIndex: () => 'ssn',
+  },
+});
+mock.module('../determinations/caseDelegations.service', {
+  namedExports: { createDelegationRecord: async () => undefined },
+});
+mock.module('../../engine/hybrid/eligibilityEngine/autoEvaluate.service', {
+  namedExports: { triggerAutoEvaluate: () => undefined },
+});
+mock.module('../../communications/channels/ncoaVerification.service', {
+  namedExports: { verifyAddressWithNcoa: async () => ({ status: 'match' }) },
+});
+mock.module('../../api/shared/logger.service', {
+  namedExports: { logger: { warn: () => undefined, error: () => undefined } },
+});
+
+test('atomic Section 8 contract uses one transaction client and committed identity on replay', async () => {
+  const {
+    applicationSubmissionService,
+    hashSubmissionPayload,
+  } = await import('./applicationSubmission.service');
+  assert.equal(
+    hashSubmissionPayload({ program: 'section_8', submittedAt: '2026-01-01' }),
+    hashSubmissionPayload({ program: 'section_8', submittedAt: '2026-02-01' }),
+  );
+  const first = await applicationSubmissionService.submitSection8Atomically({
+    primaryUserId: 'public_applicant',
+    tenantId: 'tenant-a',
+    idempotencyKey: 'key-a',
+    requestHash: 'hash-a',
+    address: 'PA',
+    householdSize: 1,
+    totalMonthlyIncome: '0',
+    head: { firstName: 'A', lastName: 'B' },
+    additionalMembers: [],
+    applicationData: { program: 'section_8' },
+    outcome: { success: true, status: 'submitted' },
+  });
+  assert.equal(transactionClients.length, 1);
+  const committedConfirmation =
+    first.newCase.submissionOutcome?.confirmationNumber;
+  assert.match(String(committedConfirmation), /^SEC8-101-/);
+  assert.equal(
+    committedRows[0].submissionOutcome.confirmationNumber,
+    committedConfirmation,
+  );
+  const replay = await applicationSubmissionService.submitSection8Atomically({
+    primaryUserId: 'public_applicant',
+    tenantId: 'tenant-a',
+    idempotencyKey: 'key-a',
+    requestHash: 'hash-a',
+    address: 'PA',
+    householdSize: 1,
+    totalMonthlyIncome: '0',
+    head: { firstName: 'A', lastName: 'B' },
+    additionalMembers: [],
+    applicationData: { program: 'section_8' },
+    outcome: { success: true, status: 'submitted' },
+  });
+  assert.equal(replay.replayed, true);
+  assert.equal(
+    replay.newCase.submissionOutcome?.confirmationNumber,
+    committedConfirmation,
+  );
+});

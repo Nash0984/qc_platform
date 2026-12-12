@@ -1,0 +1,641 @@
+/**
+ * Form 8879 VITA E-Signature Service
+ *
+ * IRS Publication 1345 — Handbook for Authorized IRS e-file Providers:
+ *   §4.2.2 Form 8879 — IRS e-file Signature Authorization
+ *
+ * Two-party signing ceremony required before MeF transmission:
+ *   1. Taxpayer reviews and signs the return with IRS-mandated consent language.
+ *   2. ERO (Electronic Return Originator) enters a self-selected 5-digit PIN
+ *      (10,000–99,999) and attests to the preparer declaration.
+ *
+ * IRC § 6695(b) — Failure to sign/obtain taxpayer signature: civil penalty.
+ * IRS Pub 1345 §4.2.2 — ERO PIN must be 5 digits, 10000–99999 (inclusive).
+ *
+ * NIST 800-53:
+ *   SC-28 — ERO PIN stored AES-256-GCM encrypted via encryptionService.
+ *   AU-2  — Ceremony events logged to signatureAuditLogs.
+ *   AC-2  — preparerUserId binds attestation to authenticated eligibility-worker.
+ */
+
+import crypto from 'crypto';
+import { db } from '../../api/db';
+import {
+  federalTaxReturns,
+  type FederalTaxReturn,
+} from '../../integrations/state/schema/taxVita.schema';
+import { vitaEroAttestations } from '../../integrations/state/schema/vitaEroAttestation.schema';
+import { eq, and } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { signatureService } from '../../compliance/pii/signature.service';
+import { encryptionService } from '../../compliance/pii/encryption.service';
+import { castTo } from './../../api/utils/castTo.ts';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import {
+  createForm8879ReturnSnapshot,
+  isForm8879RequestBoundToReturn,
+} from './form8879.returnSnapshot';
+
+/**
+ * IRS-mandated Form 8879 taxpayer consent declaration.
+ * Source: IRS Form 8879 (2024) — Declaration of Taxpayer.
+ *
+ * IRS Pub 1345 §4.2.2 requires this exact class of language:
+ * "Under penalties of perjury, I declare that I have examined a copy of my
+ *  tax return and accompanying schedules and statements for the tax year
+ *  shown above, and to the best of my knowledge and belief, they are true,
+ *  correct, and complete..."
+ */
+export const IRS_FORM_8879_TAXPAYER_CONSENT =
+  'Under penalties of perjury, I declare that I have examined a copy of my ' +
+  'income tax return (federal Form 1040 series) for the tax year shown on this ' +
+  'form and accompanying schedules and statements, and to the best of my knowledge ' +
+  'and belief, they are true, correct, and complete. I further declare that the ' +
+  'amounts in Part I above are the amounts shown on the copy of my electronic ' +
+  'income tax return. I consent to allow my intermediate service provider, ' +
+  'transmitter, or electronic return originator (ERO) to send my return to the ' +
+  'IRS and to receive from the IRS (a) an acknowledgment of receipt or reason for ' +
+  'rejection of the transmission, (b) the reason for any delay in processing the ' +
+  'return or refund, and (c) the date of any refund. If applicable, I authorize ' +
+  'the U.S. Treasury and its designated Financial Agent to initiate an ACH ' +
+  'electronic funds withdrawal (direct debit) entry to the financial institution ' +
+  'account indicated in the tax preparation software for payment of my Federal ' +
+  'taxes owed on this return and/or a payment of estimated tax, and the financial ' +
+  'institution to debit the entry to this account. This authorization is to ' +
+  'remain in full force and effect until I notify the U.S. Treasury Financial ' +
+  'Agent to terminate the authorization. To revoke (cancel) a payment, I must ' +
+  'contact the U.S. Treasury Financial Agent at 1-888-353-4537. Payment ' +
+  'cancellation requests must be received no later than 2 business days prior to ' +
+  'the payment (settlement) date. I also authorize the financial institutions ' +
+  'involved in the processing of the electronic payment of taxes to receive ' +
+  'confidential information necessary to answer inquiries and resolve issues ' +
+  'related to the payment. (IRS Form 8879, Rev. 2024 — Declaration of Taxpayer)';
+
+export interface Form8879Status {
+  federalReturnId: string;
+  status: 'pending_taxpayer' | 'pending_ero' | 'complete' | 'not_started';
+  taxpayerSigned: boolean;
+  taxpayerSignedAt?: Date;
+  taxpayerTypedName?: string;
+  eroAttested: boolean;
+  attestedAt?: Date;
+  preparerUserId?: string;
+  attestationId?: string;
+}
+
+export interface CreateTaxpayerSignatureResult {
+  signatureRequestId: string;
+  signingUrl: string;
+  expiresAt: Date;
+  attestationId: string;
+  consentText: string;
+}
+
+export interface EroAttestInput {
+  returnId: string;
+  eroPin: number;
+  preparerUserId: string;
+  preparerName: string;
+  ipAddress: string;
+  userAgent: string;
+}
+
+export interface EroAttestResult {
+  success: boolean;
+  attestationId?: string;
+  error?: string;
+}
+
+class Form8879Service {
+  private async getFederalReturn(
+    returnId: string,
+  ): Promise<FederalTaxReturn | null> {
+    const [returnRecord] = await db
+      .select()
+      .from(federalTaxReturns)
+      .where(eq(federalTaxReturns.id, returnId))
+      .limit(1);
+    return returnRecord ?? null;
+  }
+
+  private async getAmendedOriginalReturn(
+    returnRecord: FederalTaxReturn,
+  ): Promise<FederalTaxReturn | null> {
+    if (!returnRecord.isAmended || !returnRecord.originalReturnId) return null;
+    return this.getFederalReturn(returnRecord.originalReturnId);
+  }
+
+  private async getBoundTaxpayerSignature(
+    attestation: typeof vitaEroAttestations.$inferSelect,
+    returnRecord: FederalTaxReturn,
+    verifySignature: boolean,
+    amendedOriginalReturn?: FederalTaxReturn | null,
+  ) {
+    if (!attestation.taxpayerSignatureRequestId) return null;
+    const signatureRequest = await signatureService.getSignatureRequest(
+      attestation.taxpayerSignatureRequestId,
+    );
+    const originalReturn =
+      amendedOriginalReturn === undefined
+        ? await this.getAmendedOriginalReturn(returnRecord)
+        : amendedOriginalReturn;
+
+    if (!signatureRequest) return null;
+    if (
+      returnRecord.isAmended &&
+      (!originalReturn || !originalReturn.efileSubmittedAt)
+    ) {
+      return null;
+    }
+    if (
+      !isForm8879RequestBoundToReturn({
+        returnId: returnRecord.id,
+        returnRecord,
+        amendedOriginalReturn: originalReturn,
+        signatureRequest,
+        taxpayerUserId: returnRecord.userId,
+        expectedConsentText: IRS_FORM_8879_TAXPAYER_CONSENT,
+      })
+    ) {
+      return null;
+    }
+
+    if (verifySignature) {
+      const verification = await signatureService.verifySignature(
+        signatureRequest.id,
+        createForm8879ReturnSnapshot(returnRecord, originalReturn),
+      );
+      if (!verification.isValid) return null;
+    }
+
+    return signatureRequest;
+  }
+
+  /**
+   * Validate ERO PIN range: IRS Pub 1345 §4.2.2 requires 5 digits, 10000–99999.
+   */
+  validateEroPin(pin: number): { valid: boolean; error?: string } {
+    if (!Number.isInteger(pin)) {
+      return { valid: false, error: 'ERO PIN must be an integer' };
+    }
+    if (pin < 10000 || pin > 99999) {
+      return {
+        valid: false,
+        error:
+          'ERO PIN must be a 5-digit number between 10000 and 99999 (IRS Pub 1345 §4.2.2)',
+      };
+    }
+    return { valid: true };
+  }
+
+  /**
+   * Step 1 of the Form 8879 ceremony:
+   * Create (or return existing) a taxpayer signature request with IRS-mandated consent language.
+   * Also creates (or retrieves) the vita_ero_attestations record.
+   *
+   * IRS Pub 1345 §4.2.2 — Taxpayer must sign before ERO can attest.
+   */
+  async createTaxpayerSignatureRequest(
+    returnId: string,
+    signerEmail: string,
+    signerName: string,
+    signerId: string,
+    tenantId?: string,
+  ): Promise<CreateTaxpayerSignatureResult> {
+    const returnRecord = await this.getFederalReturn(returnId);
+    if (!returnRecord) {
+      throw new Error('Federal tax return not found for Form 8879 signing');
+    }
+    if (!returnRecord.userId || returnRecord.userId !== signerId) {
+      throw new Error(
+        'Form 8879 signer must be the taxpayer account linked to this return',
+      );
+    }
+    const amendedOriginalReturn =
+      await this.getAmendedOriginalReturn(returnRecord);
+    if (
+      returnRecord.isAmended &&
+      (!amendedOriginalReturn || !amendedOriginalReturn.efileSubmittedAt)
+    ) {
+      throw new Error(
+        'Amended Form 8879 requires the linked original return and its e-file submission date.',
+      );
+    }
+
+    const existing = await db
+      .select()
+      .from(vitaEroAttestations)
+      .where(eq(vitaEroAttestations.federalReturnId, returnId))
+      .limit(1);
+
+    if (existing.length > 0) {
+      const rec = existing[0];
+      if (rec.status === 'complete') {
+        throw new Error(
+          'Form 8879 ceremony is complete and its ERO attestation is retained. ' +
+            'If the return changed after signing, an authorized correction is required.',
+        );
+      }
+      if (rec.taxpayerSignatureRequestId) {
+        const sigReq = await signatureService.getSignatureRequest(
+          rec.taxpayerSignatureRequestId,
+        );
+        const currentSignature = await this.getBoundTaxpayerSignature(
+          rec,
+          returnRecord,
+          false,
+          amendedOriginalReturn,
+        );
+        if (rec.status === 'pending_ero' && currentSignature) {
+          throw new Error(
+            'Taxpayer has signed the current return. Form 8879 is awaiting ERO attestation.',
+          );
+        }
+        if (
+          currentSignature &&
+          currentSignature.status !== 'expired' &&
+          currentSignature.status !== 'voided'
+        ) {
+          return {
+            signatureRequestId: rec.taxpayerSignatureRequestId,
+            signingUrl: `/sign/${rec.taxpayerSignatureRequestId}`,
+            expiresAt: currentSignature.expiresAt,
+            attestationId: rec.id,
+            consentText: IRS_FORM_8879_TAXPAYER_CONSENT,
+          };
+        }
+        if (
+          sigReq &&
+          (sigReq.status === 'pending' || sigReq.status === 'viewed')
+        ) {
+          await signatureService.voidSignatureRequest(
+            sigReq.id,
+            'Federal return content changed before taxpayer signing',
+            'system',
+          );
+        }
+      }
+    }
+
+    const sigResult = await signatureService.createSignatureRequest({
+      documentType: 'tax_authorization',
+      documentId: `form8879-${returnId}`,
+      documentContent: createForm8879ReturnSnapshot(
+        returnRecord,
+        amendedOriginalReturn,
+      ),
+      signerEmail,
+      signerName,
+      signerRole: 'applicant',
+      signerId,
+      expirationHours: 72,
+      customConsentText: IRS_FORM_8879_TAXPAYER_CONSENT,
+      tenantId: tenantId ?? returnRecord.tenantId ?? '',
+    });
+
+    const attestationId = `ero_${crypto.randomBytes(16).toString('hex')}`;
+
+    if (existing.length > 0) {
+      await db
+        .update(vitaEroAttestations)
+        .set({
+          taxpayerSignatureRequestId: sigResult.requestId,
+          status: 'pending_taxpayer',
+          taxpayerSignedAt: null,
+          taxpayerTypedName: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(vitaEroAttestations.federalReturnId, returnId));
+
+      return {
+        signatureRequestId: sigResult.requestId,
+        signingUrl: sigResult.signingUrl,
+        expiresAt: sigResult.expiresAt,
+        attestationId: existing[0].id,
+        consentText: IRS_FORM_8879_TAXPAYER_CONSENT,
+      };
+    }
+
+    await db.insert(vitaEroAttestations).values({
+      id: attestationId,
+      federalReturnId: returnId,
+      tenantId: tenantId || null,
+      status: 'pending_taxpayer',
+      taxpayerSignatureRequestId: sigResult.requestId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    logger.info('[Form8879Service] Created taxpayer signature request', {
+      returnId,
+      attestationId,
+      signatureRequestId: sigResult.requestId,
+    });
+
+    return {
+      signatureRequestId: sigResult.requestId,
+      signingUrl: sigResult.signingUrl,
+      expiresAt: sigResult.expiresAt,
+      attestationId,
+      consentText: IRS_FORM_8879_TAXPAYER_CONSENT,
+    };
+  }
+
+  /**
+   * Step 2 of the Form 8879 ceremony:
+   * ERO enters self-selected 5-digit PIN and attests to preparer declaration.
+   *
+   * IRS Pub 1345 §4.2.2 — ERO PIN must be 5 digits (10000–99999).
+   * Validates that taxpayer has already signed before allowing ERO attestation.
+   */
+  async recordEroAttestation(input: EroAttestInput): Promise<EroAttestResult> {
+    const pinValidation = this.validateEroPin(input.eroPin);
+    if (!pinValidation.valid) {
+      return { success: false, error: pinValidation.error };
+    }
+
+    const attestations = await db
+      .select()
+      .from(vitaEroAttestations)
+      .where(eq(vitaEroAttestations.federalReturnId, input.returnId))
+      .limit(1);
+
+    if (attestations.length === 0) {
+      return {
+        success: false,
+        error:
+          'Form 8879 taxpayer signature not yet initiated for this return. Complete Step 1 first.',
+      };
+    }
+
+    const attestation = attestations[0];
+
+    if (attestation.status === 'complete') {
+      return {
+        success: false,
+        error:
+          'Form 8879 ceremony is already complete for this return (duplicate signing rejected)',
+      };
+    }
+
+    const returnRecord = await this.getFederalReturn(input.returnId);
+    if (!returnRecord) {
+      return {
+        success: false,
+        error: 'Federal tax return was not found for Form 8879 verification.',
+      };
+    }
+
+    const taxpayerSignature = await this.getBoundTaxpayerSignature(
+      attestation,
+      returnRecord,
+      true,
+    );
+    if (!taxpayerSignature) {
+      return {
+        success: false,
+        error:
+          'Taxpayer signature does not match the current return content or required consent. ' +
+          'Issue a new Form 8879 request before ERO attestation.',
+      };
+    }
+
+    if (
+      attestation.status === 'pending_taxpayer' ||
+      attestation.status === 'pending_ero'
+    ) {
+      // Advance to pending_ero when we confirm taxpayer has signed.
+      // This makes the FSM state explicit: not_started → pending_taxpayer → pending_ero → complete.
+      if (attestation.status === 'pending_taxpayer') {
+        await db
+          .update(vitaEroAttestations)
+          .set({ status: 'pending_ero', updatedAt: new Date() })
+          .where(eq(vitaEroAttestations.federalReturnId, input.returnId));
+      }
+    }
+
+    const encryptedPin = encryptionService.encrypt(String(input.eroPin));
+    const now = new Date();
+
+    await db
+      .update(vitaEroAttestations)
+      .set({
+        eroPinEncrypted: castTo<Record<string, unknown>>(encryptedPin),
+        preparerAttestation: true,
+        preparerUserId: input.preparerUserId,
+        preparerName: input.preparerName,
+        attestedAt: now,
+        status: 'complete',
+        updatedAt: now,
+      })
+      .where(eq(vitaEroAttestations.federalReturnId, input.returnId));
+
+    await db
+      .update(vitaEroAttestations)
+      .set({
+        taxpayerTypedName: taxpayerSignature.signatureData?.typedName,
+        taxpayerSignedAt: taxpayerSignature.signedAt,
+        updatedAt: now,
+      })
+      .where(eq(vitaEroAttestations.federalReturnId, input.returnId));
+
+    logger.info('[Form8879Service] ERO attestation recorded', {
+      returnId: input.returnId,
+      attestationId: attestation.id,
+      preparerUserId: input.preparerUserId,
+    });
+
+    return { success: true, attestationId: attestation.id };
+  }
+
+  /**
+   * Get the current Form 8879 ceremony status for a return.
+   */
+  async getForm8879Status(returnId: string): Promise<Form8879Status> {
+    const attestations = await db
+      .select()
+      .from(vitaEroAttestations)
+      .where(eq(vitaEroAttestations.federalReturnId, returnId))
+      .limit(1);
+
+    if (attestations.length === 0) {
+      return {
+        federalReturnId: returnId,
+        status: 'not_started',
+        taxpayerSigned: false,
+        eroAttested: false,
+      };
+    }
+
+    const att = attestations[0];
+
+    let taxpayerSigned = false;
+    let taxpayerSignedAt: Date | undefined;
+    let taxpayerTypedName: string | undefined;
+    let effectiveStatus = att.status as Form8879Status['status'];
+
+    const returnRecord = await this.getFederalReturn(returnId);
+    if (returnRecord) {
+      const sigReq = await this.getBoundTaxpayerSignature(
+        att,
+        returnRecord,
+        false,
+      );
+      if (sigReq) {
+        taxpayerSigned = true;
+        taxpayerSignedAt = sigReq.signedAt;
+        taxpayerTypedName =
+          att.taxpayerTypedName ||
+          (sigReq.signatureData as { typedName?: string } | undefined)
+            ?.typedName;
+
+        // Lazily advance FSM: pending_taxpayer → pending_ero when we detect taxpayer has signed.
+        // This keeps DB state consistent with the signing provider without requiring a webhook.
+        if (att.status === 'pending_taxpayer') {
+          effectiveStatus = 'pending_ero';
+          await db
+            .update(vitaEroAttestations)
+            .set({ status: 'pending_ero', updatedAt: new Date() })
+            .where(eq(vitaEroAttestations.federalReturnId, returnId))
+            .catch((err) => {
+              logger.warn('[form8879] operation failed', {
+                error: err instanceof Error ? err.message : String(err),
+              });
+            });
+        }
+      }
+    }
+
+    return {
+      federalReturnId: returnId,
+      status: effectiveStatus,
+      taxpayerSigned,
+      taxpayerSignedAt: att.taxpayerSignedAt ?? taxpayerSignedAt,
+      taxpayerTypedName: att.taxpayerTypedName ?? taxpayerTypedName,
+      eroAttested: att.preparerAttestation,
+      attestedAt: att.attestedAt ?? undefined,
+      preparerUserId: att.preparerUserId ?? undefined,
+      attestationId: att.id,
+    };
+  }
+
+  /**
+   * Check if a return has a completed Form 8879 (both taxpayer + ERO).
+   * Called by eFileQueue.service.ts as a transmission gate.
+   */
+  async isTaxpayerSignatureCurrent(
+    returnId: string,
+    returnSnapshot?: FederalTaxReturn,
+    amendedOriginalReturn?: FederalTaxReturn | null,
+  ): Promise<boolean> {
+    const [attestation] = await db
+      .select()
+      .from(vitaEroAttestations)
+      .where(eq(vitaEroAttestations.federalReturnId, returnId))
+      .limit(1);
+    const returnRecord =
+      returnSnapshot ?? (await this.getFederalReturn(returnId));
+    if (!attestation || !returnRecord) return false;
+
+    return Boolean(
+      await this.getBoundTaxpayerSignature(
+        attestation,
+        returnRecord,
+        false,
+        amendedOriginalReturn,
+      ),
+    );
+  }
+
+  async isForm8879Complete(
+    returnId: string,
+    returnSnapshot?: FederalTaxReturn,
+    amendedOriginalReturn?: FederalTaxReturn | null,
+  ): Promise<boolean> {
+    const [attestation] = await db
+      .select()
+      .from(vitaEroAttestations)
+      .where(eq(vitaEroAttestations.federalReturnId, returnId))
+      .limit(1);
+    const returnRecord =
+      returnSnapshot ?? (await this.getFederalReturn(returnId));
+
+    if (
+      !attestation ||
+      attestation.status !== 'complete' ||
+      !returnRecord ||
+      !attestation.preparerAttestation ||
+      !attestation.preparerUserId ||
+      !attestation.eroPinEncrypted ||
+      !attestation.attestedAt
+    ) {
+      return false;
+    }
+
+    return Boolean(
+      await this.getBoundTaxpayerSignature(
+        attestation,
+        returnRecord,
+        true,
+        amendedOriginalReturn,
+      ),
+    );
+  }
+
+  /**
+   * Get the ERO attestation record for MeF XML AuthorizationRecord embedding.
+   * Returns decrypted ERO PIN for XML use only — never logged.
+   * preparerEFIN is sourced from MEF_EFIN env var (IRS Pub 1084 §4.1 / IRC § 6695(b)).
+   */
+  async getEroAttestationForXml(returnId: string): Promise<{
+    taxpayerTypedName: string;
+    eroPin: string;
+    signatureDate: string;
+    preparerName: string;
+    preparerEFIN: string | null;
+  } | null> {
+    if (!(await this.isForm8879Complete(returnId))) return null;
+
+    const attestations = await db
+      .select()
+      .from(vitaEroAttestations)
+      .where(
+        and(
+          eq(vitaEroAttestations.federalReturnId, returnId),
+          eq(vitaEroAttestations.status, 'complete'),
+        ),
+      )
+      .limit(1);
+
+    if (attestations.length === 0) return null;
+
+    const att = attestations[0];
+
+    if (!att.eroPinEncrypted || !att.attestedAt) return null;
+
+    try {
+      const decryptedPin = encryptionService.decrypt(
+        att.eroPinEncrypted as Parameters<typeof encryptionService.decrypt>[0],
+      );
+      if (!decryptedPin) return null;
+
+      const preparerEFIN = getEnv().MEF_EFIN ?? null;
+
+      return {
+        taxpayerTypedName: att.taxpayerTypedName || '',
+        eroPin: decryptedPin,
+        signatureDate: att.attestedAt.toISOString().split('T')[0],
+        preparerName: att.preparerName || '',
+        preparerEFIN,
+      };
+    } catch (error) {
+      logger.error('[Form8879Service] Failed to decrypt ERO PIN for XML', {
+        returnId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return null;
+    }
+  }
+}
+
+export const form8879Service = new Form8879Service();

@@ -1,0 +1,46 @@
+/**
+ * Public compliance/trust badges — no authentication required.
+ *
+ * Task #10507, ADR-079 §5. Returns active compliance/trust badge rows for
+ * display on marketing-adjacent and product surfaces (proof panel, footer
+ * badge strip, etc). The standalone jawn_qc policy control UI proxies this endpoint
+ * server-side (see jawn-qc/source/routes/trustBadges.routes.ts) rather than
+ * calling it directly from the browser.
+ *
+ * GET /api/public/trust-badges
+ */
+import { Router, Request, Response } from 'express';
+import { eq } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import { db } from '../db';
+import { complianceTrustBadges } from '../../compliance/reporting/schema/complianceTrustBadges.schema';
+import { logger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const router = Router();
+
+/** @apiDoc {"title":"List Public Trust Badges","auth":"none","description":"Returns active compliance/trust badge rows ordered by sort_order. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const rows = await db
+        .select()
+        .from(complianceTrustBadges)
+        .where(eq(complianceTrustBadges.active, true))
+        .orderBy(complianceTrustBadges.sortOrder);
+      return res.json({ success: true, data: rows });
+    } catch (err) {
+      logger.error('[publicTrustBadges] Failed to load trust badges', {
+        error: safeError(err, 'Failed to load trust badges'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to load trust badges',
+        data: [],
+      });
+    }
+  }),
+);
+
+export default router;

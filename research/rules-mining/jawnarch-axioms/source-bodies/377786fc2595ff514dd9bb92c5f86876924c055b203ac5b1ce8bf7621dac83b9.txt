@@ -1,0 +1,143 @@
+/**
+ * Eligibility Change Event Adapter
+ *
+ * Sits between the external data source stubs (FDSH, employment verification,
+ * SSA DMF) and the proactive re-evaluation pipeline. When an external data
+ * change event arrives, this adapter checks the proactive_outreach feature
+ * flag for the affected jurisdiction and — if enabled — triggers a Z3
+ * re-evaluation of the affected case through the hybridGateway choke points
+ * (ADR-009: neuroSymbolicHybridGateway is the sole authoritative engine).
+ *
+ * Out of scope per task spec:
+ *   - Activating live ex parte data connections (organizational dependency)
+ *   - Automatic enrollment without HITL confirmation
+ *
+ * 7 CFR 273.2(j) — Agency responsibility to identify and help households
+ *   access all programs they may be eligible for.
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { adminConfigService } from '../../api/infrastructure/adminConfig.service';
+import { triggerProactiveReEvaluation } from '../../engine/hybrid/hybridGateway/proactiveReEvaluation';
+
+export type ExternalDataChangeSource =
+  'WAGE_DB_UPDATE' | 'SSA_STATUS_CHANGE' | 'FDSH_HOUSEHOLD_CHANGE';
+
+export interface ExternalDataChangeEvent {
+  caseId: number;
+  jurisdictionCode: string;
+  tenantId: string;
+  source: ExternalDataChangeSource;
+  /**
+   * The specific facts that changed, in the same shape as HouseholdFactsInput
+   * fields. These are merged onto the case's existing application_data before
+   * the re-evaluation runs. Only the changed fields need to be supplied.
+   */
+  changedFacts: Record<string, unknown>;
+  detectedAt: string;
+}
+
+export interface EligibilityChangeEventResult {
+  triggered: boolean;
+  caseId: number;
+  reason?: string;
+}
+
+const SOURCE_LABELS: Record<ExternalDataChangeSource, string> = {
+  WAGE_DB_UPDATE: 'State Wage Database — employer or income change',
+  SSA_STATUS_CHANGE: 'SSA — benefit status or amount change',
+  FDSH_HOUSEHOLD_CHANGE: 'FDSH — household composition change',
+};
+
+/**
+ * Handle an incoming external data change event.
+ *
+ * Called by stub adapters (fdshAdapter, employmentVerification, ssaDmf) when
+ * they detect a change in external data for a case. In production, the same
+ * function is called by live adapter callbacks once those connections are
+ * activated — no code change required, only credential/flag activation.
+ *
+ * Safe to call in stub mode: the function logs the event but performs no
+ * re-evaluation when the proactive_outreach flag is off for the jurisdiction.
+ */
+export async function handleExternalDataChange(
+  event: ExternalDataChangeEvent,
+): Promise<EligibilityChangeEventResult> {
+  const {
+    caseId,
+    jurisdictionCode,
+    tenantId,
+    source,
+    changedFacts,
+    detectedAt,
+  } = event;
+
+  logger.info('[EligibilityChangeEventAdapter] External data change received', {
+    service: 'EligibilityChangeEventAdapter',
+    caseId,
+    jurisdictionCode,
+    source,
+    detectedAt,
+  });
+
+  try {
+    // Prefer the jurisdiction-scoped row; fall back to the US global flag.
+    // Per-jurisdiction rows are seeded by migration task5440. The fallback
+    // ensures the adapter still respects the master switch even when called
+    // for a jurisdictionCode that has no dedicated row yet.
+    const allProactiveFlags =
+      await adminConfigService.getAllFlagsByKey('proactive_outreach');
+    const proactiveFlag =
+      allProactiveFlags.find((f) => f.jurisdictionCode === jurisdictionCode) ??
+      allProactiveFlags.find((f) => f.jurisdictionCode === 'US');
+
+    if (!proactiveFlag?.enabled) {
+      logger.info(
+        '[EligibilityChangeEventAdapter] proactive_outreach flag off for jurisdiction — skipping',
+        {
+          jurisdictionCode,
+          caseId,
+          resolvedJurisdiction: proactiveFlag?.jurisdictionCode ?? 'none',
+        },
+      );
+      return {
+        triggered: false,
+        caseId,
+        reason: `proactive_outreach disabled for jurisdiction ${jurisdictionCode}`,
+      };
+    }
+
+    await triggerProactiveReEvaluation({
+      caseId,
+      jurisdictionCode,
+      tenantId,
+      triggerSource: SOURCE_LABELS[source],
+      changedFacts,
+    });
+
+    logger.info('[EligibilityChangeEventAdapter] Re-evaluation triggered', {
+      service: 'EligibilityChangeEventAdapter',
+      caseId,
+      jurisdictionCode,
+      source,
+    });
+
+    return { triggered: true, caseId };
+  } catch (err) {
+    logger.error(
+      '[EligibilityChangeEventAdapter] Failed to handle data change event',
+      {
+        service: 'EligibilityChangeEventAdapter',
+        caseId,
+        jurisdictionCode,
+        source,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return {
+      triggered: false,
+      caseId,
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
+}

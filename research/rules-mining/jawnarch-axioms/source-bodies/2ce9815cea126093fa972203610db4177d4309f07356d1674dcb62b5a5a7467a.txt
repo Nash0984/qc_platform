@@ -1,0 +1,511 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { formalRulesService } from '../../engine/policy/rules/formalRules.service';
+import { logger } from '../shared/logger.service';
+import { requireAuth } from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import {
+  getStateName,
+  isValidJurisdiction,
+} from '../../shared/config/jurisdictionStaticData';
+import type { SupportedJurisdictionCode } from '../../shared/schema/enums';
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+import { getEnv } from '../infrastructure/envConfig.service';
+
+const ChatPostSchema = z.object({
+  query: z.string(),
+  context: z.string().optional(),
+  benefitProgramId: z.string().optional(),
+  jurisdictionCode: z.string().optional(),
+});
+
+const router = Router();
+
+router.use(requireAuth);
+
+/**
+ * JAWN v9.0.0 Federal Standard - Tenant-aware chat routing
+ * Extracts and validates state code from user session or request body
+ */
+function extractStateCode(
+  _req: Request,
+  bodyStateCode?: string,
+): SupportedJurisdictionCode {
+  const jurisdictionCode = (bodyStateCode || 'US').toUpperCase().trim();
+  if (isValidJurisdiction(jurisdictionCode)) {
+    return jurisdictionCode;
+  }
+  return 'US';
+}
+
+async function getGeminiClient() {
+  const apiKey = getEnv().GEMINI_API_KEY;
+  if (!apiKey) return null;
+  const { GoogleGenAI } = await import('@google/genai');
+  return new GoogleGenAI({ apiKey });
+}
+
+async function extractKeywords(query: string): Promise<string[]> {
+  const stopWords = new Set([
+    'a',
+    'an',
+    'the',
+    'is',
+    'are',
+    'was',
+    'were',
+    'be',
+    'been',
+    'being',
+    'have',
+    'has',
+    'had',
+    'do',
+    'does',
+    'did',
+    'will',
+    'would',
+    'could',
+    'should',
+    'may',
+    'might',
+    'must',
+    'shall',
+    'can',
+    'need',
+    'dare',
+    'ought',
+    'used',
+    'to',
+    'of',
+    'in',
+    'for',
+    'on',
+    'with',
+    'at',
+    'by',
+    'from',
+    'as',
+    'into',
+    'through',
+    'during',
+    'before',
+    'after',
+    'above',
+    'below',
+    'between',
+    'under',
+    'again',
+    'further',
+    'then',
+    'once',
+    'here',
+    'there',
+    'when',
+    'where',
+    'why',
+    'how',
+    'all',
+    'each',
+    'few',
+    'more',
+    'most',
+    'other',
+    'some',
+    'such',
+    'no',
+    'nor',
+    'not',
+    'only',
+    'own',
+    'same',
+    'so',
+    'than',
+    'too',
+    'very',
+    'just',
+    'and',
+    'but',
+    'if',
+    'or',
+    'because',
+    'until',
+    'while',
+    'although',
+    'since',
+    'unless',
+    'what',
+    'which',
+    'who',
+    'whom',
+    'this',
+    'that',
+    'these',
+    'those',
+    'am',
+    'i',
+    'me',
+    'my',
+    'myself',
+    'we',
+    'our',
+    'ours',
+    'ourselves',
+    'you',
+    'your',
+    'yours',
+    'yourself',
+    'yourselves',
+    'he',
+    'him',
+    'his',
+    'himself',
+    'she',
+    'her',
+    'hers',
+    'herself',
+    'it',
+    'its',
+    'itself',
+    'they',
+    'them',
+    'their',
+    'theirs',
+    'themselves',
+  ]);
+
+  const words = query
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !stopWords.has(w));
+
+  const priorityTerms = [
+    'income',
+    'asset',
+    'limit',
+    'threshold',
+    'eligible',
+    'eligibility',
+    'snap',
+    'medicaid',
+    'tanf',
+    'liheap',
+    'ssi',
+    'eitc',
+    'ctc',
+    'household',
+    'dependent',
+    'child',
+    'elderly',
+    'disabled',
+    'citizen',
+    'resident',
+    'work',
+    'employment',
+    'verification',
+    'documentation',
+    'deduction',
+    'shelter',
+    'utility',
+    'medical',
+    'gross',
+    'net',
+    'categorical',
+    'expedited',
+    'recertification',
+    'interview',
+    'application',
+    'document',
+    'proof',
+    'paystub',
+    'bank',
+    'bill',
+    'rent',
+    'benefit',
+    'requirement',
+    'apply',
+    'qualify',
+    'program',
+  ];
+
+  const keywords = words.filter((w) =>
+    priorityTerms.some((t) => w.includes(t) || t.includes(w)),
+  );
+
+  if (keywords.length === 0) {
+    return words.slice(0, 5);
+  }
+
+  return Array.from(new Set(keywords)).slice(0, 8);
+}
+
+async function queryPolicyDatabase(
+  keywords: string[],
+  benefitProgramId?: string,
+  jurisdictionCode?: SupportedJurisdictionCode,
+): Promise<Record<string, unknown>[]> {
+  if (!jurisdictionCode || !isValidJurisdiction(jurisdictionCode)) {
+    logger.warn(
+      'queryPolicyDatabase: No valid state code provided, querying all jurisdictions',
+    );
+  }
+
+  try {
+    return await formalRulesService.searchPolicyChatRules({
+      keywords,
+      programCode: benefitProgramId,
+      jurisdictionCode:
+        jurisdictionCode && isValidJurisdiction(jurisdictionCode)
+          ? jurisdictionCode
+          : undefined,
+    });
+  } catch (error) {
+    logger.error('Chat policy database query error', { error });
+    return [];
+  }
+}
+
+function generateFallbackAnswer(
+  query: string,
+  policyData: Record<string, unknown>[],
+): string {
+  if (policyData.length === 0) {
+    return `I couldn't find specific policy guidance for your question about "${query.substring(0, 50)}..." in the current policy database. For authoritative guidance, please consult your state's Department of Human Services Policy Manual or contact your local office.`;
+  }
+
+  const relevantRules = policyData.slice(0, 3);
+  let answer = `Based on the available policy documentation:\n\n`;
+
+  relevantRules.forEach((rule, i) => {
+    if (rule.natural_language) {
+      answer += `${i + 1}. ${rule.natural_language}\n\n`;
+    } else if (rule.fragment_content) {
+      answer += `${i + 1}. ${String(rule.fragment_content).substring(0, 300)}\n\n`;
+    }
+  });
+
+  answer += `This response is based on ${policyData.length} matching policy reference(s). For complex questions, please verify with official sources.`;
+
+  return answer;
+}
+
+async function generateAnswer(
+  query: string,
+  policyData: Record<string, unknown>[],
+  jurisdictionCode?: SupportedJurisdictionCode,
+  context?: { page?: string; documentType?: string; requirementId?: string },
+): Promise<string> {
+  const genai = await getGeminiClient();
+
+  if (!genai) {
+    return generateFallbackAnswer(query, policyData);
+  }
+
+  try {
+    const contextText = policyData
+      .map(
+        (p: Record<string, unknown>) =>
+          `[${p.source_name || 'Policy'}] ${p.natural_language || p.fragment_content || ''}`,
+      )
+      .join('\n\n');
+
+    const stateName = getStateName(jurisdictionCode || '');
+
+    let contextHint = '';
+    if (context?.page) {
+      contextHint = `\nUSER CONTEXT: The user is currently on the "${context.page}" page.`;
+    }
+    if (context?.documentType) {
+      contextHint += ` They are asking about document type: ${context.documentType}.`;
+    }
+
+    const prompt = `You are a helpful policy assistant for the ${stateName} welfare and benefits programs.
+Your task is to answer questions about ${stateName} welfare policy based on the official policy information provided.
+Use clear, plain language that any citizen can understand (aim for a 6th-8th grade reading level).
+If the policy data doesn't contain enough information to answer fully, say so clearly and suggest where to find more help.
+Focus specifically on ${stateName} regulations and requirements, not other states.
+${contextHint}
+
+QUESTION: ${query}
+
+RELEVANT POLICY DATA:
+${contextText || 'No specific policy data found for this query.'}
+
+Provide a clear, helpful answer in 2-3 paragraphs. Include specific thresholds, limits, or requirements when available.`;
+
+    const response = await genai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+    });
+
+    return response.text || generateFallbackAnswer(query, policyData);
+  } catch (error) {
+    logger.error('Chat Gemini answer generation error', { error });
+    return generateFallbackAnswer(query, policyData);
+  }
+}
+
+/** @apiDoc {"title":"Create Ask","auth":"user","description":"Creates a new ask record. No authentication required.","requestShape":{"query":"required","context":"required","benefitProgramId":"required","jurisdictionCode":"required"}} */
+router.post(
+  '/ask',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _parsedBody175 = ChatPostSchema.safeParse(req.body);
+    if (!_parsedBody175.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _parsedBody175.error.issues,
+      });
+
+    const startTime = Date.now();
+
+    try {
+      const {
+        query,
+        context,
+        benefitProgramId,
+        jurisdictionCode: bodyStateCode,
+      } = req.body as {
+        query: string;
+        context?: {
+          page?: string;
+          documentType?: string;
+          requirementId?: string;
+        };
+        benefitProgramId?: string;
+        jurisdictionCode?: string;
+      };
+
+      if (!query || query.trim().length < 3) {
+        return res.status(400).json({
+          success: false,
+          error: 'Please provide a valid question (at least 3 characters).',
+        });
+      }
+
+      // Extract and validate state code for tenant awareness
+      const jurisdictionCode = extractStateCode(req, bodyStateCode);
+      const stateName = getStateName(jurisdictionCode);
+
+      const keywords = await extractKeywords(query);
+      const policyData = await queryPolicyDatabase(
+        keywords,
+        benefitProgramId || undefined,
+        jurisdictionCode,
+      );
+      const answer = await generateAnswer(
+        query,
+        policyData,
+        jurisdictionCode,
+        context,
+      );
+
+      const citations = policyData.map((p, idx) => ({
+        sectionNumber: String(
+          p.section_number || p.legal_citation || `Section ${idx + 1}`,
+        ),
+        sectionTitle: String(
+          p.source_name ||
+            (typeof p.natural_language === 'string'
+              ? p.natural_language.substring(0, 80)
+              : '') ||
+            'Policy Reference',
+        ),
+        sourceUrl: p.source_url ? String(p.source_url) : undefined,
+        relevanceScore: Math.max(0.5, 1 - idx * 0.1),
+      }));
+
+      const sources = policyData.map((p) => ({
+        documentId: String(p.id || 'unknown'),
+        filename: String(p.source_name || 'Policy Document'),
+        content: String(
+          p.natural_language || p.fragment_content || '',
+        ).substring(0, 500),
+        relevanceScore: p.section_number ? 0.9 : 0.7,
+      }));
+
+      // Calculate processing time
+      const processingTime = Date.now() - startTime;
+
+      // Calculate average confidence score from citations
+      const confidenceScore =
+        citations.length > 0
+          ? citations.reduce((sum, c) => sum + c.relevanceScore, 0) /
+            citations.length
+          : 0;
+
+      // Log comprehensive audit trail for policy chat queries
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'POLICY_CHAT_QUERY',
+          resource: 'chat_query',
+          resourceId: req.user?.id,
+          details: {
+            jurisdictionCode,
+            stateName,
+            role: req.user?.role || 'unknown',
+            question: query.substring(0, 1000),
+            answer: answer.substring(0, 2000),
+            citationCount: citations.length,
+            citations: citations.map((c) => ({
+              sectionNumber: c.sectionNumber,
+              relevanceScore: c.relevanceScore,
+            })),
+            processingTime,
+            confidenceScore: Math.round(confidenceScore * 100) / 100,
+            benefitProgramId: benefitProgramId || undefined,
+            timestamp: new Date().toISOString(),
+          },
+          req,
+        });
+      } catch (auditError) {
+        logger.error('Failed to log chat audit trail', {
+          error: auditError,
+          userId: req.user?.id,
+        });
+      }
+
+      res.json({
+        answer,
+        citations,
+        sources,
+        disclaimer: `This response is generated by AI and does not constitute a legal eligibility determination or official policy guidance. Information provided is for general reference only. Final eligibility and policy interpretations are determined by the administering agency. Please verify with official sources or contact your local ${stateName} Department of Human Services.`,
+        verificationStatus: 'ai_generated',
+      });
+    } catch (error) {
+      logger.error('Chat ask error', { error });
+
+      // Log errors to audit trail
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'POLICY_CHAT_QUERY',
+          resource: 'chat_query',
+          details: {
+            error: safeError(error, 'Internal server error'),
+            processingTime: Date.now() - startTime,
+          },
+          success: false,
+          errorMessage:
+            error instanceof Error ? error.message : 'Unknown error',
+          req,
+        });
+      } catch (auditError) {
+        logger.error('Failed to log chat error to audit trail', {
+          error: auditError,
+        });
+      }
+
+      res.status(500).json({
+        success: false,
+        error: 'Failed to process your question. Please try again.',
+      });
+    }
+  }),
+);
+
+export default router;

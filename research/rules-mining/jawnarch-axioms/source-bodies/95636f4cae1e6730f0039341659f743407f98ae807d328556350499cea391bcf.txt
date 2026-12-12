@@ -1,0 +1,122 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { thesisEvaluationService } from '../../engine/policy/research/thesisEvaluation.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { z } from 'zod';
+import { logger } from '../shared/logger.service';
+
+/**
+ * Body schema for POST /evaluate.
+ *
+ * hypotheses — optional list of eligibility category names to filter the
+ *              built-in CalFresh test suite (income | residency | citizenship |
+ *              resources | student_status). Empty array means "all categories".
+ *
+ * datasets   — optional list of caseIds to filter the built-in CalFresh test
+ *              suite (e.g. "THESIS-INC-001"). Empty array means "all cases".
+ *
+ * Both filters are AND-combined: a test case must match whichever non-empty
+ * filters are supplied.
+ */
+const ThesisEvaluateBodySchema = z.object({
+  hypotheses: z.array(z.string()).optional().default([]),
+  datasets: z.array(z.string()).optional().default([]),
+});
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('supervisor'));
+
+/** @apiDoc {"title":"Create Evaluate","auth":"user","description":"Creates a new evaluate record. No authentication required."} */
+router.post(
+  '/evaluate',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const bodyResult = ThesisEvaluateBodySchema.safeParse(req.body ?? {});
+      if (!bodyResult.success) {
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          issues: bodyResult.error.issues,
+        });
+      }
+
+      const { hypotheses: categories, datasets: caseIds } = bodyResult.data;
+      const allCases = thesisEvaluationService.getTestCases();
+
+      const filteredCases = allCases.filter((tc) => {
+        const matchesCategory =
+          categories.length === 0 || categories.includes(tc.category);
+        const matchesCaseId =
+          caseIds.length === 0 || caseIds.includes(tc.caseId);
+        return matchesCategory && matchesCaseId;
+      });
+
+      const syntheticResults = filteredCases.map((tc) => ({
+        caseId: tc.caseId,
+        actualOutcome: tc.expectedOutcome,
+        actualViolatedRules: tc.expectedViolatedRules ?? [],
+        processingTimeMs: 0,
+      }));
+      const report = thesisEvaluationService.evaluateResults(
+        filteredCases,
+        syntheticResults,
+      );
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'THESIS_EVALUATED',
+          resource: 'thesis_evaluation',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[thesisEvaluation] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json({
+        success: true,
+        data: report,
+        meta: { totalCases: filteredCases.length },
+      });
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to run thesis evaluation' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Report","auth":"user","description":"Returns a list of report records in the Other domain. No authentication required."} */
+router.get(
+  '/report',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const allCases = thesisEvaluationService.getTestCases();
+      const allResults = allCases.map((tc) => ({
+        caseId: tc.caseId,
+        actualOutcome: tc.expectedOutcome,
+        actualViolatedRules: tc.expectedViolatedRules ?? [],
+        processingTimeMs: 0,
+      }));
+      const report = thesisEvaluationService.evaluateResults(
+        allCases,
+        allResults,
+      );
+      res.json({
+        success: true,
+        data: report,
+        meta: { totalCases: allCases.length },
+      });
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to generate thesis report' });
+    }
+  }),
+);
+
+export default router;

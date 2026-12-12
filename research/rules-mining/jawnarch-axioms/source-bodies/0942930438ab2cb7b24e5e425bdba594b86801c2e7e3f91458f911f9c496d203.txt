@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import express from 'express';
+
+const lookups: string[] = [];
+const results = [
+  {
+    success: true,
+    veteranStatus: 'confirmed',
+    isConfirmedVeteran: true,
+    combinedDisabilityRating: 70,
+    individualRatings: [],
+    isExemptFromWorkRequirement: true,
+    sourceEnvironment: 'live',
+    durationMs: 13,
+  },
+  {
+    success: true,
+    veteranStatus: 'not_confirmed',
+    isConfirmedVeteran: false,
+    combinedDisabilityRating: null,
+    individualRatings: [],
+    isExemptFromWorkRequirement: false,
+    sourceEnvironment: 'live',
+    durationMs: 17,
+  },
+];
+
+const allowRequest: RequestHandler = (
+  _req: Request,
+  _res: Response,
+  next: NextFunction,
+) => next();
+
+mock.module('../../integrations/federal/vaLighthouse.service', {
+  namedExports: {
+    vaLighthouseService: {
+      async verifyVeteran(icn: string) {
+        lookups.push(icn);
+        return results[lookups.length - 1]!;
+      },
+    },
+  },
+});
+mock.module('../middleware/auth', {
+  namedExports: {
+    requireAuth: allowRequest,
+    requireMinimumRole: () => allowRequest,
+  },
+});
+
+const { default: vaLighthouseRouter } = await import('./vaLighthouse.routes');
+
+test('each VA verification POST runs a fresh lookup and no result-read routes exist', async (t) => {
+  lookups.length = 0;
+  const app = express();
+  app.use(express.json());
+  app.use('/api/benefits/veteran-verify', vaLighthouseRouter);
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+      server.closeAllConnections();
+    });
+  });
+
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const baseUrl = `http://127.0.0.1:${address.port}/api/benefits/veteran-verify`;
+  const caseId = '11111111-1111-4111-8111-111111111111';
+
+  const firstResponse = await fetch(baseUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ icn: '1012667145V762142', caseId }),
+  });
+  const first = await firstResponse.json();
+  const secondResponse = await fetch(baseUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ icn: '1012667145V762143', caseId }),
+  });
+  const second = await secondResponse.json();
+
+  assert.equal(firstResponse.status, 200);
+  assert.equal(secondResponse.status, 200);
+  assert.equal(first.veteranStatus, 'confirmed');
+  assert.equal(second.veteranStatus, 'not_confirmed');
+  assert.deepEqual(lookups, ['1012667145V762142', '1012667145V762143']);
+
+  const cachedStatus = await fetch(`${baseUrl}/${caseId}/status`);
+  const adminListing = await fetch(`${baseUrl}/admin`);
+  assert.equal(cachedStatus.status, 404);
+  assert.equal(adminListing.status, 404);
+  assert.equal(lookups.length, 2);
+});

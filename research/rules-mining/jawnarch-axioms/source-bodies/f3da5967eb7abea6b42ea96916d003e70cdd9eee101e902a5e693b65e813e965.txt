@@ -1,0 +1,115 @@
+// @control(HIPAA/164.312-b): Read path for employee-eligibility audit data; enforces append-only audit ledger semantics
+import { getDb } from './../../api/infrastructure/database.ts';
+import { eeDatasets, eeDatasetFiles, eeClients, type EeDataset, type InsertEeDataset, type EeDatasetFile, type InsertEeDatasetFile, type EeClient, type InsertEeClient } from '../../quality-control/prediction/schema/eligibilityEngineEvaluation.schema';
+import { eq, and } from 'drizzle-orm';
+
+// ============================================================================
+// EE DATASETS
+// ============================================================================
+
+export async function createEeDataset(
+  data: InsertEeDataset,
+): Promise<EeDataset> {
+  const [dataset] = await getDb().insert(eeDatasets).values(data).returning();
+  return dataset;
+}
+
+export async function getEeDataset(id: string): Promise<EeDataset | null> {
+  const [dataset] = await getDb()
+    .select()
+    .from(eeDatasets)
+    .where(eq(eeDatasets.id, id))
+    .limit(1);
+  return dataset || null;
+}
+
+export async function getEeDatasets(filters?: {
+  dataSource?: string;
+  isActive?: boolean;
+}): Promise<EeDataset[]> {
+  const conditions = [];
+  if (filters?.dataSource)
+    conditions.push(eq(eeDatasets.dataSource, filters.dataSource));
+  if (filters?.isActive !== undefined)
+    conditions.push(eq(eeDatasets.isActive, filters.isActive));
+  return getDb()
+    .select()
+    .from(eeDatasets)
+    .where(conditions.length > 0 ? and(...conditions) : undefined);
+}
+
+export async function updateEeDataset(
+  id: string,
+  data: Partial<InsertEeDataset>,
+): Promise<EeDataset | null> {
+  const [updated] = await getDb()
+    .update(eeDatasets)
+    .set({ ...data, updatedAt: new Date() })
+    .where(eq(eeDatasets.id, id))
+    .returning();
+  return updated || null;
+}
+
+export async function deleteEeDataset(id: string): Promise<boolean> {
+  const [deleted] = await getDb()
+    .delete(eeDatasets)
+    .where(eq(eeDatasets.id, id))
+    .returning();
+  return !!deleted;
+}
+
+// ============================================================================
+// EE DATASET FILES
+// ============================================================================
+
+export async function createEeDatasetFile(
+  data: InsertEeDatasetFile,
+): Promise<EeDatasetFile> {
+  const [file] = await getDb().insert(eeDatasetFiles).values(data).returning();
+  return file;
+}
+
+// ============================================================================
+// EE CLIENTS
+// ============================================================================
+
+export async function createEeClient(data: InsertEeClient): Promise<EeClient> {
+  const [client] = await getDb().insert(eeClients).values(data).returning();
+  return client;
+}
+
+export async function getEeClient(id: string): Promise<EeClient | null> {
+  const [client] = await getDb()
+    .select()
+    .from(eeClients)
+    .where(eq(eeClients.id, id))
+    .limit(1);
+  return client || null;
+}
+
+export async function getEeClients(filters: {
+  datasetId?: string;
+  matchStatus?: string;
+}): Promise<EeClient[]> {
+  const conditions = [];
+  if (filters.datasetId)
+    conditions.push(eq(eeClients.datasetId, filters.datasetId));
+  if (filters.matchStatus)
+    conditions.push(eq(eeClients.matchStatus, filters.matchStatus));
+  return getDb()
+    .select()
+    .from(eeClients)
+    .where(conditions.length > 0 ? and(...conditions) : undefined);
+}
+
+export async function updateEeClient(
+  id: string,
+  data: Partial<InsertEeClient>,
+): Promise<EeClient | null> {
+  const [updated] = await getDb()
+    .update(eeClients)
+    .set({ ...data, updatedAt: new Date() })
+    .where(eq(eeClients.id, id))
+    .returning();
+  return updated || null;
+}

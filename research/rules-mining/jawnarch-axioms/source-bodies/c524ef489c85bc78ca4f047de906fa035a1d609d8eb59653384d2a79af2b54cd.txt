@@ -1,0 +1,28 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_UT_LIHEAP_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_ut_liheap_60smi',
+    tenantId: 'us',
+    jurisdictionCode: 'ut',
+    programCode: 'LIHEAP',
+    ruleName:
+      'UT HEAT Income Test — 60% State Median Income (Utah Admin. Code R986-900)',
+    description:
+      'Utah Home Energy Assistance Target (HEAT) Program: household gross income must not ' +
+      'exceed 60% of the CY2025 Utah State Median Income (SMI) for the household size. ' +
+      'The federal LIHEAP ceiling is 150% FPL (42 U.S.C. § 8624(b)(2)); Utah has adopted ' +
+      'the 60% SMI alternative per Utah Admin. Code R986-900 and the UT DWS HEAT State Plan ' +
+      'CY2025. The Z3 integer cross-multiply pattern avoids floating-point arithmetic (ADR-006): ' +
+      '100 × grossIncomeCents ≤ 60 × smiMonthlyCents. ' +
+      'smiMonthlyCents is injected at runtime by DerivedAssertionProvider using the national ' +
+      'CCDF CY2025 SMI table. Categorical eligibility applies for SSI/SNAP/TANF households.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 grossIncomeCents) (* 60 smiMonthlyCents)))',
+    statutoryCitation:
+      'Utah Admin. Code R986-900; Utah Code Ann. § 35A-3-401; 42 U.S.C. § 8624(b)(2)',
+    effectiveDate: FY2026,
+  },
+];

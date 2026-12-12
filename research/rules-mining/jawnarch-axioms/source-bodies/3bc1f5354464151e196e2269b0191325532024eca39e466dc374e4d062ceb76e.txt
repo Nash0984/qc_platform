@@ -1,0 +1,81 @@
+/**
+ * seedCaPrograms — California benefit_programs rows
+ *
+ * Single source of truth for every benefit_programs row with jurisdiction='ca'.
+ * Parallel to seedMdPrograms (md), seedDcPrograms (dc), seedPaPrograms (pa),
+ * seedNycPrograms (nyc), seedPhiladelphiaPrograms (phl), seedChicagoPrograms (chi),
+ * seedFederalPrograms (us).
+ *
+ * Programs seeded:
+ *   CA_CALEITC  — California Earned Income Tax Credit (Cal. Rev. & Tax. Code § 17052)
+ *   CA_RMP      — California Restaurant Meals Program (7 CFR § 278.1(m))
+ *                 (seeded via seedRestaurantMealsPrograms; listed here for reference)
+ *
+ * All inserts are idempotent (ON CONFLICT (code) DO UPDATE SET name, description).
+ */
+
+import { db } from '../../infrastructure/database';
+import { benefitPrograms } from '../../../programs/catalog/benefitPrograms.schema';
+import { logger } from '../../shared/logger.service';
+import { assertProgramJurisdictions } from './seedUtils';
+
+interface BenefitProgramSeed {
+  code: string;
+  name: string;
+  description: string;
+  jurisdiction: string;
+  programType: string;
+}
+
+const CA_PROGRAMS: BenefitProgramSeed[] = [
+  {
+    code: 'CA_CALEITC',
+    name: 'California Earned Income Tax Credit (CalEITC)',
+    description:
+      'California state EITC supplement. Refundable credit for low-income Californians earning ' +
+      'less than $31,950. Ranges from $255 (no children) to $3,529 (3+ children) for TY2024. ' +
+      'Cal. Rev. & Tax. Code § 17052.',
+    jurisdiction: 'ca',
+    programType: 'eitc',
+  },
+];
+
+export async function seedCaPrograms(): Promise<void> {
+  let inserted = 0;
+
+  for (const prog of CA_PROGRAMS) {
+    const rows = await db
+      .insert(benefitPrograms)
+      .values({
+        tenantId: 'us',
+        code: prog.code,
+        name: prog.name,
+        description: prog.description,
+        jurisdiction:
+          prog.jurisdiction as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+        isActive: true,
+        programType:
+          prog.programType as (typeof benefitPrograms.$inferInsert)['programType'],
+        hasBenefitVerification: true,
+      })
+      .onConflictDoUpdate({
+        target: benefitPrograms.code,
+        set: {
+          name: prog.name,
+          description: prog.description,
+        },
+      })
+      .returning({ id: benefitPrograms.id });
+    if (rows.length > 0) inserted++;
+  }
+
+  logger.info(
+    `[seedCaPrograms] ${CA_PROGRAMS.length} CA program rows attempted, ` +
+      `${inserted} upserted (${CA_PROGRAMS.length - inserted} already present). ` +
+      `Programs: ${CA_PROGRAMS.map((p) => p.code).join(', ')}.`,
+  );
+
+  await assertProgramJurisdictions('seedCaPrograms', [
+    { prefix: 'CA_', expectedJurisdiction: 'ca' },
+  ]);
+}

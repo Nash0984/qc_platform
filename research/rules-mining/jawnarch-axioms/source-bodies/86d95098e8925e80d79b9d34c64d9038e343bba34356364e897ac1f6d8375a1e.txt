@@ -1,0 +1,258 @@
+export interface ProgramDefinition {
+  code: string;
+  label: string;
+  fullName: string;
+  agency: string;
+}
+
+export const PROGRAM_DEFINITIONS: ProgramDefinition[] = [
+  {
+    code: 'SNAP',
+    label: 'SNAP',
+    fullName: 'Supplemental Nutrition Assistance Program',
+    agency: 'USDA FNS',
+  },
+  {
+    code: 'MEDICAID',
+    label: 'Medicaid',
+    fullName: 'Medicaid (Adult/Family)',
+    agency: 'CMS',
+  },
+  {
+    code: 'CHIP',
+    label: 'CHIP',
+    fullName: "Children's Health Insurance Program",
+    agency: 'CMS',
+  },
+  {
+    code: 'TANF',
+    label: 'TANF',
+    fullName: 'Temporary Assistance for Needy Families',
+    agency: 'ACF',
+  },
+  {
+    code: 'LIHEAP',
+    label: 'LIHEAP',
+    fullName: 'Low Income Home Energy Assistance Program',
+    agency: 'DHHS',
+  },
+  {
+    code: 'WIC',
+    label: 'WIC',
+    fullName: 'Women, Infants, and Children',
+    agency: 'USDA FNS',
+  },
+  {
+    code: 'CCDF',
+    label: 'Child Care',
+    fullName: 'Child Care and Development Fund',
+    agency: 'ACF',
+  },
+  {
+    code: 'VITA',
+    label: 'VITA',
+    fullName: 'Volunteer Income Tax Assistance (Free Tax Filing)',
+    agency: 'IRS',
+  },
+  {
+    code: 'SEBT',
+    label: 'Summer EBT',
+    fullName: 'Summer EBT (SUN Bucks) — $40/child/month Jun–Aug',
+    agency: 'USDA FNS',
+  },
+  {
+    code: 'SSI',
+    label: 'SSI',
+    fullName: 'Supplemental Security Income',
+    agency: 'SSA',
+  },
+  {
+    code: 'SECTION8',
+    label: 'Section 8',
+    fullName: 'Housing Choice Voucher Program (Section 8)',
+    agency: 'HUD',
+  },
+  {
+    code: 'EITC',
+    label: 'EITC',
+    fullName: 'Earned Income Tax Credit',
+    agency: 'IRS',
+  },
+  { code: 'CTC', label: 'CTC', fullName: 'Child Tax Credit', agency: 'IRS' },
+  {
+    code: 'NSLP',
+    label: 'NSLP',
+    fullName: 'National School Lunch Program (Free/Reduced Meals)',
+    agency: 'USDA FNS',
+  },
+  {
+    code: 'LIFELINE',
+    label: 'Lifeline',
+    fullName: 'FCC Lifeline Broadband & Phone Subsidy',
+    agency: 'FCC',
+  },
+  {
+    code: 'CDCC',
+    label: 'CDCC',
+    fullName: 'Child and Dependent Care Credit',
+    agency: 'IRS',
+  },
+  {
+    code: 'AOTC',
+    label: 'AOTC',
+    fullName: 'American Opportunity Tax Credit',
+    agency: 'IRS',
+  },
+  {
+    code: 'TAX_AOC',
+    label: 'AOC (Tax)',
+    fullName: 'American Opportunity Credit — Tax Filing Path',
+    agency: 'IRS / VITA',
+  },
+  {
+    code: 'TAX_LLC',
+    label: 'LLC (Tax)',
+    fullName: 'Lifetime Learning Credit — Tax Filing Path',
+    agency: 'IRS / VITA',
+  },
+  {
+    code: 'TAX_SAVERS_CREDIT',
+    label: "Saver's Credit",
+    fullName: "Retirement Savings Contributions Credit (Saver's Credit)",
+    agency: 'IRS',
+  },
+  {
+    code: 'TAX_DEPENDENT_CARE',
+    label: 'Dependent Care (Tax)',
+    fullName: 'Child and Dependent Care Credit — Tax Filing Path',
+    agency: 'IRS / VITA',
+  },
+  {
+    code: 'CA_CALEITC',
+    label: 'CalEITC',
+    fullName: 'California Earned Income Tax Credit (CalEITC)',
+    agency: 'CA FTB',
+  },
+  {
+    code: 'DC_EITC',
+    label: 'DC EITC',
+    fullName: 'District of Columbia Earned Income Tax Credit',
+    agency: 'DC OTR',
+  },
+  {
+    code: 'VA_EITC',
+    label: 'VA EITC',
+    fullName: 'Virginia Earned Income Tax Credit',
+    agency: 'VA Tax',
+  },
+  {
+    code: 'IN_EITC',
+    label: 'IN EITC',
+    fullName: 'Indiana Earned Income Tax Credit',
+    agency: 'INDOR',
+  },
+  {
+    code: 'MI_EITC',
+    label: 'MI EITC',
+    fullName: 'Michigan Earned Income Tax Credit',
+    agency: 'MI Treasury',
+  },
+  {
+    code: 'NM_EITC',
+    label: 'NM EITC',
+    fullName: 'New Mexico Earned Income Tax Credit',
+    agency: 'NM TRD',
+  },
+  {
+    code: 'PA_EITC',
+    label: 'PA EITC',
+    fullName: 'Pennsylvania EITC (VITA Referral Path)',
+    agency: 'PA DOR',
+  },
+  {
+    code: 'PHL_BSRP',
+    label: 'PHL BSRP',
+    fullName: 'Philadelphia Basic Systems Repair Program',
+    agency: 'PHLa / PHDC',
+  },
+  {
+    code: 'PHL_CITY_ID',
+    label: 'PHL City ID',
+    fullName: 'Philadelphia City ID Program',
+    agency: 'PHLa',
+  },
+  {
+    code: 'PHL_SPLASH',
+    label: 'PHL SPLASH',
+    fullName: 'Philadelphia SPLASH Water Assistance Program',
+    agency: 'PWD',
+  },
+  {
+    code: 'PHL_UESF',
+    label: 'PHL UESF',
+    fullName: 'Philadelphia Utility Emergency Services Fund',
+    agency: 'PHLa',
+  },
+  {
+    code: 'PHL_TAX_FREEZE',
+    label: 'PHL Tax Freeze',
+    fullName: 'Philadelphia Property Tax Freeze (Low-Income Senior)',
+    agency: 'PHLa',
+  },
+  {
+    code: 'PHL_HOMESTEAD',
+    label: 'PHL Homestead',
+    fullName: 'Philadelphia Homestead Exemption',
+    agency: 'PHLa / OPA',
+  },
+  {
+    code: 'PHL_LOOP',
+    label: 'PHL LOOP',
+    fullName: 'Philadelphia Low-Income Owner-Occupant Program (LOOP)',
+    agency: 'PHLa / PHDC',
+  },
+  {
+    code: 'PHL_SENIOR_FREEZE',
+    label: 'PHL Senior Freeze',
+    fullName: 'Philadelphia Senior Property Tax Freeze',
+    agency: 'PHLa / OPA',
+  },
+  {
+    code: 'PHL_TAP',
+    label: 'PHL TAP',
+    fullName: 'Philadelphia Tiered Assistance Program (TAP)',
+    agency: 'PWD',
+  },
+  {
+    code: 'PHL_WRAP',
+    label: 'PHL WRAP',
+    fullName: 'Philadelphia Water Revenue Assistance Program (WRAP)',
+    agency: 'PWD',
+  },
+  {
+    code: 'PHL_WAGE_TAX_REFUND',
+    label: 'PHL Wage Tax Refund',
+    fullName: 'Philadelphia Wage Tax Refund',
+    agency: 'PHLa / Revenue',
+  },
+  {
+    code: 'PHL_BIRT_EXEMPT',
+    label: 'PHL BIRT Exempt',
+    fullName: 'Philadelphia Business Income & Receipts Tax Exemption',
+    agency: 'PHLa / Revenue',
+  },
+  {
+    code: 'PA_PACE',
+    label: 'PA PACE/PACENET',
+    fullName: 'Pennsylvania PACE/PACENET (Senior Drug Cost Reduction)',
+    agency: 'PA DHS / PACE',
+  },
+];
+
+export const ALLOWED_PROGRAM_CODES: Set<string> = new Set(
+  PROGRAM_DEFINITIONS.map((p) => p.code),
+);
+
+export const PROGRAM_NAMES: Record<string, string> = Object.fromEntries(
+  PROGRAM_DEFINITIONS.map((p) => [p.code, p.fullName]),
+);

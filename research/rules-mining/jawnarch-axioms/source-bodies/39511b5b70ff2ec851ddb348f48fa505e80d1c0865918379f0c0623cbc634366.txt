@@ -1,0 +1,420 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFEarnedIncomeDisregardFlatCentsFromDB,
+  loadTANFEarnedIncomeDisregardRemainderDivisorFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  regulationReference,
+} from '../jurisdictionRulesEngines.shared';
+import { getTanfLimitsFromParams } from '../../tanfLimitLookup.service';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// IL — Illinois Rules Engine (IDHS TANF; BBCE SNAP)
+//
+// TANF authority: 89 Ill. Adm. Code § 112.64 (IDHS); 305 ILCS 5/4-17
+//   Time limit: federal 60-month lifetime cap (no shorter IL state limit).
+//   Earned income disregard: $200/month + 1/3 of remainder (89 Ill. Adm. Code § 112.90).
+// SNAP: BBCE at 165% FPL (305 ILCS 5/11-16.1).
+// Medicaid: expanded under ACA (138% FPL adults); 305 ILCS 5/5-2.
+// ═══════════════════════════════════════════════════════════════════════════
+
+export class IllinoisRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    const snapData = await loadSNAPDataBundle(
+      'IL',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+      input.asOfDate,
+    );
+
+    breakdown.push(`Illinois SNAP Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(`Data source: ${snapData.dataSource}`);
+
+    // IL uses BBCE at 165% FPL (305 ILCS 5/11-16.1)
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('IL');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+
+    breakdown.push(
+      `Gross income limit (165% FPL - BBCE; 305 ILCS 5/11-16.1): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (100% FPL): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 165% FPL BBCE limit`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses) {
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    }
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      const halfIncome = Math.floor(incomeAfterDeductions / 2);
+      const excessShelter = Math.max(0, input.shelterCosts - halfIncome);
+      const shelterCap =
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap;
+      shelterDeduction = Math.min(excessShelter, shelterCap);
+    }
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment -
+          Math.floor(netIncome * snapData.netIncomeAllotmentRate),
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'IL',
+      stateProgramName: 'Illinois SNAP',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Illinois SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '305 ILCS 5/11-16.1',
+          title: 'Illinois SNAP (BBCE)',
+          description: 'Illinois uses BBCE with 165% FPL gross income limit',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Illinois TANF Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+
+    // ADR-010 fail-closed: max benefit loaded from tanf_income_limits DB table.
+    // @source-cited, pending-fy2026-verification — 89 Ill. Adm. Code § 112.64 amounts.
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'IL',
+      input.householdSize,
+    );
+
+    // Migrated from tanf_income_limits to program_parameters (Task #11800)
+    const ilLimits = await getTanfLimitsFromParams(
+      'IL',
+      Math.min(Math.max(input.householdSize, 1), 8),
+    );
+    if (!ilLimits || ilLimits.maxGrossIncome == null) {
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: No active TANF income limit row for jurisdictionCode=IL householdSize=${input.householdSize}. ` +
+          `Seed program_parameters (TANF). (89 Ill. Adm. Code § 112.64) — manualReviewRequired`,
+      );
+    }
+
+    const incomeLimit = ilLimits.maxGrossIncome;
+    breakdown.push(
+      `Maximum benefit (payment standard): $${(maxBenefit / 100).toFixed(2)} (DB: tanf_income_limits jurisdictionCode=IL)`,
+    );
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}`);
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(
+        `Gross income exceeds IL TANF payment standard`,
+      );
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(
+        `TANF requires dependent children or pregnancy`,
+      );
+      breakdown.push(`✗ Must have dependent children or be pregnant`);
+    }
+
+    const isEligible: boolean = incomePassed && hasChildren;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      // Earned income disregard: flat + 1/3 of remainder (DB-driven, ADR-010; 89 Ill. Adm. Code § 112.90)
+      const eidFlatCentsIL =
+        await loadTANFEarnedIncomeDisregardFlatCentsFromDB('IL');
+      const eidRemDivisorIL =
+        await loadTANFEarnedIncomeDisregardRemainderDivisorFromDB('IL');
+      const baseDisregard = Math.min(input.earnedIncome, eidFlatCentsIL);
+      const remaining = Math.max(0, input.earnedIncome - eidFlatCentsIL);
+      const earnedDisregard =
+        baseDisregard + Math.floor(remaining / eidRemDivisorIL);
+      const countableIncome = Math.max(
+        0,
+        input.grossMonthlyIncome - earnedDisregard,
+      );
+      monthlyBenefit = Math.max(0, maxBenefit - countableIncome);
+      breakdown.push(
+        `Earned income disregard: $${(earnedDisregard / 100).toFixed(2)} ($${(eidFlatCentsIL / 100).toFixed(0)} + 1/3 remainder; 89 Ill. Adm. Code § 112.90)`,
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'IL',
+      stateProgramName: 'Illinois TANF',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Illinois TANF'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '89 Ill. Adm. Code § 112.64; 305 ILCS 5/4-17',
+          title: 'Illinois TANF',
+          description:
+            'Federal 60-month lifetime limit; $200 + 1/3 earned income disregard',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`Illinois Medicaid Eligibility Calculation`);
+
+    let incomeLimit: number;
+    let category: string;
+
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('IL'),
+        )) * 100;
+      category = 'Pregnant Women (305 ILCS 5/5-2)';
+    } else if ((input.childrenUnder18 || 0) > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('IL'),
+        )) * 100;
+      category = 'Children — All Kids (305 ILCS 5/5-2)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('IL'),
+        )) * 100;
+      category = 'Adult Expansion (305 ILCS 5/5-2; ACA Medicaid)';
+    }
+
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}/month`);
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`MAGI income: $${(magiIncome / 100).toFixed(2)}`);
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'IL',
+      stateProgramName: 'Illinois Medicaid',
+      reason: incomePassed
+        ? `Eligible for ${category}`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '305 ILCS 5/5-2; 42 CFR § 435.119',
+          title: 'Illinois Medicaid',
+          description: 'ACA expansion state; 138% FPL adult MAGI threshold',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'IL' });
+  }
+
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'IL' });
+  }
+
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'IL' });
+  }
+
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'IL' });
+  }
+
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const threshold60SmiCents =
+      await regulationReference.getLIHEAPIncomeLimitCents(
+        input.jurisdictionCode,
+        input.householdSize,
+        input.asOfDate ?? '',
+      );
+    const incomePassed = input.grossMonthlyIncome <= threshold60SmiCents;
+    const breakdown: string[] = [
+      'Illinois IHAP / LIHEAP Eligibility — 60% SMI Threshold (89 Ill. Adm. Code § 130.230)',
+      `Household size: ${input.householdSize}`,
+      `60% SMI monthly threshold: $${(threshold60SmiCents / 100).toFixed(2)}`,
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+      incomePassed ? '✓ Income test passed' : '✗ Income test failed',
+    ];
+    return {
+      isEligible: incomePassed,
+      program: 'LIHEAP',
+      jurisdictionCode: 'IL',
+      stateProgramName: 'Illinois IHAP',
+      monthlyBenefit: 0,
+      reason: incomePassed
+        ? 'Eligible for Illinois IHAP'
+        : 'Gross income exceeds 60% SMI threshold',
+      ineligibilityReasons: incomePassed
+        ? undefined
+        : [
+            'Gross income exceeds 60% SMI threshold (89 Ill. Adm. Code § 130.230)',
+          ],
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: threshold60SmiCents,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: '89 Ill. Adm. Code § 130.230; 42 U.S.C. § 8624',
+          title: 'Illinois IHAP Income Test — 60% SMI',
+          description:
+            'Illinois IHAP gross income must not exceed 60% State Median Income',
+        },
+      ],
+    };
+  }
+}
+
+export const illinoisRulesEngine = new IllinoisRulesEngine();

@@ -1,0 +1,692 @@
+// @adr ADR-055
+import { db } from '../../api/db';
+import { federalPovertyLevels } from '../snap/schema/benefits.schema';
+import { smiThresholds } from '../snap/schema/programRules.schema';
+import { getSnapLimitsFromParams } from '../../engine/policy/snapLimitLookup.service';
+import { getMedicaidLimitsFromParams } from '../../engine/policy/medicaidLimitLookup.service';
+import { eq, and, desc, lte, gte, or, isNull } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { isDbConnectivityError } from '../../api/shared/dbConnectivityError';
+import {
+  FPL_2025_BASE_AMOUNTS,
+  FPL_2025_ADDITIONAL_PERSON,
+} from '../../shared/config/regulatory';
+import {
+  SMI_CY2025_MONTHLY_DOLLARS,
+  SMI_CY2025_MONTHLY_DOLLARS_VA,
+  SMI_CY2025_MONTHLY_DOLLARS_PA,
+  SMI_CY2025_MONTHLY_DOLLARS_DC,
+  SMI_CY2025_MONTHLY_DOLLARS_NM,
+  SMI_CY2025_MONTHLY_DOLLARS_CA,
+  SMI_CY2025_MONTHLY_DOLLARS_IL,
+  SMI_CY2025_MONTHLY_DOLLARS_NY,
+} from '../../api/config/smiThresholds';
+
+/**
+ * Database-Driven Limits Service
+ * Provides database-first lookups for FPL, SNAP, Medicaid income limits
+ * with fallback to specification values for initial deployment
+ */
+
+// SMI specification fallback constants — compiled from smiThresholds.ts.
+// Used ONLY when the DB is genuinely unreachable (isDbConnectivityError).
+// Do NOT use for runtime eligibility decisions; those read from smi_thresholds via this service.
+// Monthly values in integer cents (ADR-006). Per-person increment: $250 × 100 = 25000 cents.
+const SMI_SPECIFICATION_MONTHLY_CENTS: Record<
+  string,
+  Record<number, number>
+> = {
+  US: Object.fromEntries(
+    Object.entries(SMI_CY2025_MONTHLY_DOLLARS).map(([k, v]) => [
+      parseInt(k),
+      v * 100,
+    ]),
+  ),
+  VA: Object.fromEntries(
+    Object.entries(SMI_CY2025_MONTHLY_DOLLARS_VA).map(([k, v]) => [
+      parseInt(k),
+      v * 100,
+    ]),
+  ),
+  PA: Object.fromEntries(
+    Object.entries(SMI_CY2025_MONTHLY_DOLLARS_PA).map(([k, v]) => [
+      parseInt(k),
+      v * 100,
+    ]),
+  ),
+  DC: Object.fromEntries(
+    Object.entries(SMI_CY2025_MONTHLY_DOLLARS_DC).map(([k, v]) => [
+      parseInt(k),
+      v * 100,
+    ]),
+  ),
+  NM: Object.fromEntries(
+    Object.entries(SMI_CY2025_MONTHLY_DOLLARS_NM).map(([k, v]) => [
+      parseInt(k),
+      v * 100,
+    ]),
+  ),
+  CA: Object.fromEntries(
+    Object.entries(SMI_CY2025_MONTHLY_DOLLARS_CA).map(([k, v]) => [
+      parseInt(k),
+      v * 100,
+    ]),
+  ),
+  IL: Object.fromEntries(
+    Object.entries(SMI_CY2025_MONTHLY_DOLLARS_IL).map(([k, v]) => [
+      parseInt(k),
+      v * 100,
+    ]),
+  ),
+  NY: Object.fromEntries(
+    Object.entries(SMI_CY2025_MONTHLY_DOLLARS_NY).map(([k, v]) => [
+      parseInt(k),
+      v * 100,
+    ]),
+  ),
+};
+
+// FPL specification derived from shared/config/regulatory.ts → FPL_2025_BASE_AMOUNTS
+const FPL_SPECIFICATION_2025 = Object.fromEntries(
+  FPL_2025_BASE_AMOUNTS.map((amount, i) => [
+    i + 1,
+    {
+      annual: amount,
+      monthly: Math.round(amount / 12),
+      ...(i === 0 ? { additionalPerson: FPL_2025_ADDITIONAL_PERSON } : {}),
+    },
+  ]),
+) as Record<
+  number,
+  { annual: number; monthly: number; additionalPerson?: number }
+>;
+
+const SNAP_INCOME_LIMITS_SPECIFICATION_2024: Record<
+  number,
+  { gross: number; net: number }
+> = {
+  1: { gross: 1580, net: 1215 },
+  2: { gross: 2137, net: 1644 },
+  3: { gross: 2890, net: 2223 },
+  4: { gross: 3443, net: 2648 },
+  5: { gross: 3996, net: 3073 },
+  6: { gross: 4549, net: 3499 },
+  7: { gross: 5102, net: 3924 },
+  8: { gross: 5655, net: 4350 },
+};
+
+const MEDICAID_INCOME_LIMITS_SPECIFICATION: Record<string, number> = {
+  children: 318,
+  pregnant: 264,
+  parents: 138,
+  adults: 138,
+  elderly: 100,
+  disabled: 100,
+};
+
+export interface FPLResult {
+  year: number;
+  householdSize: number;
+  annualAmount: number;
+  monthlyAmount: number;
+  source: 'database' | 'specification';
+}
+
+export interface SNAPIncomeLimitResult {
+  householdSize: number;
+  grossMonthlyLimit: number;
+  netMonthlyLimit: number;
+  percentOfPoverty: number;
+  source: 'database' | 'specification';
+}
+
+export interface MedicaidIncomeLimitResult {
+  category: string;
+  householdSize: number;
+  percentOfFPL: number;
+  monthlyIncomeLimit: number;
+  source: 'database' | 'specification';
+}
+
+export interface SMIThresholdResult {
+  jurisdictionCode: string;
+  fiscalYear: number;
+  householdSize: number;
+  /** Monthly SMI in integer cents (ADR-006). */
+  monthlyAmountCents: number;
+  source: 'database' | 'specification';
+}
+
+class DatabaseDrivenLimitsService {
+  /**
+   * Get Federal Poverty Level for a given year and household size
+   * Database-first with fallback to specification
+   */
+  async getFPL(
+    year: number,
+    householdSize: number,
+    region: string = 'continental',
+  ): Promise<FPLResult> {
+    const now = new Date();
+
+    // Effective-date precedence is the authority; the `year` column is informational metadata
+    // (e.g. "FY2025"), not a selection key. FY2025 rows seeded with effectiveDate=2024-10-01
+    // are the correct rows to use in calendar year 2026 until FY2026 rows are pre-loaded.
+    const queryBestActive = async () => {
+      const [dbResult] = await db
+        .select()
+        .from(federalPovertyLevels)
+        .where(
+          and(
+            eq(federalPovertyLevels.householdSize, householdSize),
+            lte(federalPovertyLevels.effectiveDate, now),
+            or(
+              isNull(federalPovertyLevels.expirationDate),
+              gte(federalPovertyLevels.expirationDate, now),
+            ),
+          ),
+        )
+        .orderBy(desc(federalPovertyLevels.effectiveDate))
+        .limit(1);
+      return dbResult ?? null;
+    };
+
+    try {
+      const current = await queryBestActive();
+      if (current) {
+        const result: FPLResult = {
+          year: current.year,
+          householdSize,
+          // DB stores integer cents; normalize to dollars for caller compatibility
+          annualAmount: Math.round(current.annualAmount / 100),
+          monthlyAmount: Math.round(current.monthlyAmount / 100),
+          source: 'database',
+        };
+        try {
+          // audit: DB-source only (ADR-055)
+          await auditLogService.log({
+            action: 'BENEFIT_LIMIT_LOOKUP',
+            resource: 'benefit_limits',
+            details: {
+              program: 'FPL',
+              jurisdictionCode: region,
+              limitType: 'federal_poverty_level',
+              limitValue: result.monthlyAmount,
+              householdSize,
+              year,
+              source: 'database',
+            },
+          });
+        } catch (_e) {}
+        return result;
+      }
+
+      // No active effective row — no row has effectiveDate <= today with a valid expiry.
+      // This is a configuration gap: seed the table or add a row via Admin > Benefit Parameters > FPL.
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: federal_poverty_levels has no active effective row for householdSize=${householdSize} as of ${now.toISOString()}. Seed via db:seed or add via Admin > Benefit Parameters > FPL Guidelines. — manualReviewRequired`,
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw error;
+      if (!isDbConnectivityError(error)) throw error;
+      // Genuine DB connectivity failure only — fall back to specification constants
+      logger.warn(
+        '[FPL] DB connectivity failure, using specification fallback:',
+        {
+          error: msg,
+          year,
+          householdSize,
+        },
+      );
+    }
+
+    // Specification fallback used ONLY when DB is genuinely unreachable (connectivity failure)
+    const baseSize = Math.min(
+      householdSize,
+      8,
+    ) as keyof typeof FPL_SPECIFICATION_2025;
+    const base = FPL_SPECIFICATION_2025[baseSize];
+
+    if (!base) {
+      const fallback = FPL_SPECIFICATION_2025[1];
+      return {
+        year,
+        householdSize,
+        annualAmount: fallback.annual,
+        monthlyAmount: fallback.monthly,
+        source: 'specification',
+      };
+    }
+
+    let annualAmount = base.annual;
+    let monthlyAmount = base.monthly;
+
+    if (householdSize > 8) {
+      const additionalPersons = householdSize - 8;
+      const additionalAmount =
+        additionalPersons *
+        (FPL_SPECIFICATION_2025[1]?.additionalPerson ?? 5140);
+      annualAmount = FPL_SPECIFICATION_2025[8].annual + additionalAmount;
+      monthlyAmount = Math.floor(annualAmount / 12);
+    }
+
+    const fplResult = {
+      year,
+      householdSize,
+      annualAmount,
+      monthlyAmount,
+      source: 'specification' as const,
+    };
+    // audit: DB-source only (ADR-055) — specification fallback reached only on
+    // genuine DB connectivity failure; audit suppressed (no DB access occurred).
+    return fplResult;
+  }
+
+  /**
+   * Get FPL at a specific percentage (e.g., 130% for SNAP gross income test)
+   */
+  async getFPLAtPercent(
+    year: number,
+    householdSize: number,
+    percent: number,
+  ): Promise<number> {
+    const fpl = await this.getFPL(year, householdSize);
+    return Math.floor((fpl.monthlyAmount * percent) / 100);
+  }
+
+  /**
+   * Get SNAP income limits for a household size
+   * Database-first with fallback to specification
+   */
+  async getSNAPIncomeLimits(
+    householdSize: number,
+  ): Promise<SNAPIncomeLimitResult> {
+    try {
+      // Migrated from snap_income_limits to program_parameters (Task #11800)
+      // Look up exact household size in DB first.
+      const snapRow = await getSnapLimitsFromParams(householdSize);
+      const [dbResult] = snapRow
+        ? [
+            {
+              grossMonthlyLimit: snapRow.grossMonthlyCents,
+              netMonthlyLimit: snapRow.netMonthlyCents,
+              percentOfPoverty: snapRow.percentOfPoverty,
+            },
+          ]
+        : [];
+
+      if (dbResult) {
+        const dbSnapResult = {
+          householdSize,
+          grossMonthlyLimit: dbResult.grossMonthlyLimit / 100,
+          netMonthlyLimit: dbResult.netMonthlyLimit / 100,
+          percentOfPoverty: dbResult.percentOfPoverty,
+          source: 'database' as const,
+        };
+        try {
+          // audit: DB-source only (ADR-055)
+          await auditLogService.log({
+            action: 'BENEFIT_LIMIT_LOOKUP',
+            resource: 'benefit_limits',
+            details: {
+              program: 'SNAP',
+              limitType: 'income_limit',
+              limitValue: dbSnapResult.grossMonthlyLimit,
+              householdSize,
+              source: 'database',
+            },
+          });
+        } catch (_e) {}
+        return dbSnapResult;
+      }
+
+      // No exact row. For households larger than 8, derive from the DB size-8 row plus
+      // the per-additional-person increment (7 CFR 273.9(a)).  This respects any admin
+      // edit to the size-8 row without requiring operators to manually seed every
+      // possible large household size. If no size-8 row exists either, fall through to
+      // the DATABASE_CONFIG_ERROR so operators know the table needs seeding.
+      if (householdSize > 8) {
+        const base8Snap = await getSnapLimitsFromParams(8);
+        const [base8Row] = base8Snap
+          ? [
+              {
+                grossMonthlyLimit: base8Snap.grossMonthlyCents,
+                netMonthlyLimit: base8Snap.netMonthlyCents,
+                percentOfPoverty: base8Snap.percentOfPoverty,
+              },
+            ]
+          : [];
+
+        if (base8Row) {
+          const additionalPersons = householdSize - 8;
+          // Per-additional-person increments (7 CFR 273.9(a), FY2025):
+          // gross ≈ $557/month (130% FPL per-person), net ≈ $429/month (100% FPL per-person).
+          const GROSS_INCREMENT_DOLLARS = 557;
+          const NET_INCREMENT_DOLLARS = 429;
+          const derivedResult = {
+            householdSize,
+            grossMonthlyLimit:
+              base8Row.grossMonthlyLimit / 100 +
+              additionalPersons * GROSS_INCREMENT_DOLLARS,
+            netMonthlyLimit:
+              base8Row.netMonthlyLimit / 100 +
+              additionalPersons * NET_INCREMENT_DOLLARS,
+            percentOfPoverty: base8Row.percentOfPoverty,
+            source: 'database' as const,
+          };
+          try {
+            // audit: DB-source only (ADR-055)
+            await auditLogService.log({
+              action: 'BENEFIT_LIMIT_LOOKUP',
+              resource: 'benefit_limits',
+              details: {
+                program: 'SNAP',
+                limitType: 'income_limit_derived',
+                limitValue: derivedResult.grossMonthlyLimit,
+                householdSize,
+                derivedFromSize: 8,
+                source: 'database',
+              },
+            });
+          } catch (_e) {}
+          return derivedResult;
+        }
+      }
+
+      // No row found for this size (and no base-8 row for derivation) — configuration gap.
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: program_parameters has no active SNAP income limit row for householdSize=${householdSize}. Seed via db:seed or add via Admin > Benefit Parameters. — manualReviewRequired`,
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw error;
+      if (!isDbConnectivityError(error)) throw error;
+      logger.warn(
+        '[SNAP] DB connectivity failure for income limits, using specification fallback:',
+        {
+          error: msg,
+          householdSize,
+        },
+      );
+    }
+
+    // DB connectivity fallback — use specification constants.
+    const size = Math.min(
+      householdSize,
+      8,
+    ) as keyof typeof SNAP_INCOME_LIMITS_SPECIFICATION_2024;
+    const spec = SNAP_INCOME_LIMITS_SPECIFICATION_2024[size];
+
+    if (!spec) {
+      const base = SNAP_INCOME_LIMITS_SPECIFICATION_2024[8];
+      const additionalPersons = householdSize - 8;
+      return {
+        householdSize,
+        grossMonthlyLimit: base.gross + additionalPersons * 557,
+        netMonthlyLimit: base.net + additionalPersons * 429,
+        percentOfPoverty: 130,
+        source: 'specification',
+      };
+    }
+
+    return {
+      householdSize,
+      grossMonthlyLimit: spec.gross,
+      netMonthlyLimit: spec.net,
+      percentOfPoverty: 130,
+      source: 'specification' as const,
+    };
+  }
+
+  /**
+   * Get Medicaid income limits for a category and household size
+   * Database-first with fallback to specification
+   */
+  async getMedicaidIncomeLimits(
+    category: string,
+    householdSize: number,
+  ): Promise<MedicaidIncomeLimitResult> {
+    try {
+      // Migrated from medicaid_income_limits to program_parameters (Task #11800)
+      const medRow = await getMedicaidLimitsFromParams(category, householdSize);
+      const [dbResult] = medRow
+        ? [
+            {
+              percentOfFPL: medRow.percentOfFPL,
+              monthlyIncomeLimit: medRow.monthlyIncomeLimitCents,
+            },
+          ]
+        : [];
+
+      if (dbResult) {
+        const dbMedicaidResult = {
+          category,
+          householdSize,
+          percentOfFPL: dbResult.percentOfFPL,
+          monthlyIncomeLimit: dbResult.monthlyIncomeLimit / 100,
+          source: 'database' as const,
+        };
+        try {
+          // audit: DB-source only (ADR-055)
+          await auditLogService.log({
+            action: 'BENEFIT_LIMIT_LOOKUP',
+            resource: 'benefit_limits',
+            details: {
+              program: 'MEDICAID',
+              limitType: 'income_limit',
+              limitValue: dbMedicaidResult.monthlyIncomeLimit,
+              householdSize,
+              category,
+              source: 'database',
+            },
+          });
+        } catch (_e) {}
+        return dbMedicaidResult;
+      }
+      // No row found — this is a configuration gap, not a connectivity failure.
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: program_parameters has no active MEDICAID income limit row for category=${category} householdSize=${householdSize}. Seed via db:seed or add via Admin > Benefit Parameters. — manualReviewRequired`,
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw error;
+      if (!isDbConnectivityError(error)) throw error;
+      logger.warn(
+        '[Medicaid] DB connectivity failure for income limits, using specification fallback:',
+        {
+          error: msg,
+          category,
+          householdSize,
+        },
+      );
+    }
+
+    const normalizedCategory = category.toLowerCase();
+    const percentOfFPL =
+      MEDICAID_INCOME_LIMITS_SPECIFICATION[normalizedCategory] || 138;
+
+    const currentYear = new Date().getFullYear();
+    const fpl = await this.getFPL(currentYear, householdSize);
+    const monthlyIncomeLimit = Math.floor(
+      (fpl.monthlyAmount * percentOfFPL) / 100,
+    );
+
+    return {
+      category,
+      householdSize,
+      percentOfFPL,
+      monthlyIncomeLimit,
+      source: 'specification' as const,
+    };
+  }
+
+  /**
+   * Get all FPL values for a year (all household sizes 1-8)
+   */
+  async getAllFPLForYear(year: number): Promise<FPLResult[]> {
+    const results: FPLResult[] = [];
+
+    for (let size = 1; size <= 8; size++) {
+      const fpl = await this.getFPL(year, size);
+      results.push(fpl);
+    }
+
+    return results;
+  }
+
+  async getAllSNAPIncomeLimits(): Promise<SNAPIncomeLimitResult[]> {
+    const results: SNAPIncomeLimitResult[] = [];
+
+    for (let size = 1; size <= 8; size++) {
+      const limit = await this.getSNAPIncomeLimits(size);
+      results.push(limit);
+    }
+
+    return results;
+  }
+
+  /**
+   * Check if database has FPL data for a year
+   */
+  async hasFPLData(year: number): Promise<boolean> {
+    try {
+      const [result] = await db
+        .select()
+        .from(federalPovertyLevels)
+        .where(eq(federalPovertyLevels.year, year))
+        .limit(1);
+      return !!result;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Check if database has SNAP income limit data
+   */
+  async hasSNAPData(): Promise<boolean> {
+    // Migrated from snap_income_limits to program_parameters (Task #11800)
+    try {
+      const row = await getSnapLimitsFromParams(1);
+      return row != null;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Get State Median Income threshold for a given state, fiscal year, and household size.
+   *
+   * Lookup order:
+   *   1. smi_thresholds row for (jurisdictionCode, fiscalYear, householdSize) where is_active=true
+   *   2. smi_thresholds row for ('US', fiscalYear, householdSize) — national baseline fallback
+   *      (used when state has no dedicated row: MD, IN, UT, MI)
+   *   3. Compiled specification constants (SMI_SPECIFICATION_MONTHLY_CENTS) — reached ONLY
+   *      on genuine DB connectivity failure (isDbConnectivityError). Emits a warning log.
+   *
+   * Throws DATABASE_CONFIG_ERROR if active rows exist but not for this key combination —
+   * indicates a seeding gap that must be remediated (see seedSMIThresholds).
+   *
+   * Regulatory basis: 42 U.S.C. § 8624(b)(2) LIHEAP 60% SMI; 45 CFR 98.20 CCDF 85% SMI.
+   * ADR-010: DB-driven policy parameters with fail-explicit error semantics.
+   */
+  async getSMIThreshold(
+    jurisdictionCode: string,
+    fiscalYear: number,
+    householdSize: number,
+  ): Promise<SMIThresholdResult> {
+    try {
+      const [stateRow] = await db
+        .select()
+        .from(smiThresholds)
+        .where(
+          and(
+            eq(smiThresholds.jurisdictionCode, jurisdictionCode),
+            eq(smiThresholds.fiscalYear, fiscalYear),
+            eq(smiThresholds.householdSize, householdSize),
+            eq(smiThresholds.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      if (stateRow) {
+        return {
+          jurisdictionCode: jurisdictionCode,
+          fiscalYear,
+          householdSize,
+          monthlyAmountCents: stateRow.monthlyAmountCents,
+          source: 'database',
+        };
+      }
+
+      if (jurisdictionCode !== 'US') {
+        const [usRow] = await db
+          .select()
+          .from(smiThresholds)
+          .where(
+            and(
+              eq(smiThresholds.jurisdictionCode, 'US'),
+              eq(smiThresholds.fiscalYear, fiscalYear),
+              eq(smiThresholds.householdSize, householdSize),
+              eq(smiThresholds.isActive, true),
+            ),
+          )
+          .limit(1);
+
+        if (usRow) {
+          logger.debug('[SMI] Using US national baseline fallback', {
+            jurisdictionCode,
+            fiscalYear,
+            householdSize,
+          });
+          return {
+            jurisdictionCode: jurisdictionCode,
+            fiscalYear,
+            householdSize,
+            monthlyAmountCents: usRow.monthlyAmountCents,
+            source: 'database',
+          };
+        }
+      }
+
+      throw new Error(
+        `DATABASE_CONFIG_ERROR: smi_thresholds has no active row for jurisdictionCode=${jurisdictionCode} fiscalYear=${fiscalYear} householdSize=${householdSize}. ` +
+          `No controlled publisher is currently registered for this missing limit; route it for manual review. — manualReviewRequired`,
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw error;
+      if (!isDbConnectivityError(error)) throw error;
+
+      logger.warn(
+        '[SMI] DB connectivity failure — using specification fallback constants (smiThresholds.ts)',
+        {
+          error: msg,
+          jurisdictionCode,
+          fiscalYear,
+          householdSize,
+        },
+      );
+    }
+
+    const specTable =
+      SMI_SPECIFICATION_MONTHLY_CENTS[jurisdictionCode] ??
+      SMI_SPECIFICATION_MONTHLY_CENTS['US'];
+    const size = Math.min(Math.max(householdSize, 1), 8);
+    const baseCents = specTable[size] ?? specTable[8] ?? 442000;
+    const monthlyAmountCents =
+      householdSize > 8 ? baseCents + (householdSize - 8) * 25000 : baseCents;
+
+    return {
+      jurisdictionCode: jurisdictionCode,
+      fiscalYear,
+      householdSize,
+      monthlyAmountCents,
+      source: 'specification',
+    };
+  }
+}
+
+export const databaseDrivenLimitsService = new DatabaseDrivenLimitsService();

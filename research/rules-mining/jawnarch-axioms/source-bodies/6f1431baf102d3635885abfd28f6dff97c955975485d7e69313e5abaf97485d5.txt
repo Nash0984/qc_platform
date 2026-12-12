@@ -1,0 +1,332 @@
+/**
+ * Seed community_resource_search_terms from the legacy hardcoded
+ * PROGRAM_TO_SEARCH_TERMS constant in
+ * integrations/state/communityResources.service.ts.
+ *
+ * ADR-002 (Database-Driven Configuration) and ADR-028 (program-agency
+ * mapping DB pattern) established that runtime-configurable values belong
+ * in the database.  This seed migrates the hardcoded search term map into
+ * the new community_resource_search_terms table.
+ *
+ * This script is idempotent: it uses ON CONFLICT (program_code) DO UPDATE SET so it can be
+ * re-run safely without duplicating rows.  Admins can override individual
+ * rows via the admin API (/api/admin/community-resource-search-terms)
+ * after the seed runs.
+ */
+
+import { db } from '../../db';
+import { sql } from 'drizzle-orm';
+import { communityResourceSearchTerms } from '../../../integrations/state/schema/communityResourceSearchTerms.schema';
+import { logger } from '../../shared/logger.service';
+
+const SEED_SOURCE = 'seedCommunityResourceSearchTerms';
+
+const INITIAL_TERMS: Array<{
+  programCode: string;
+  searchTerms: string[];
+  notes: string;
+}> = [
+  {
+    programCode: 'SNAP',
+    searchTerms: ['food pantry', 'food bank', 'groceries', 'meals'],
+    notes:
+      'Core federal nutrition program — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'TANF',
+    searchTerms: ['financial assistance', 'emergency cash', 'family services'],
+    notes:
+      'Temporary Assistance for Needy Families — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'MEDICAID',
+    searchTerms: ['health care', 'medical clinic', 'free health services'],
+    notes:
+      'Medicaid health coverage — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'LIHEAP',
+    searchTerms: ['energy assistance', 'utility bill help', 'heating cooling'],
+    notes:
+      'Low Income Home Energy Assistance Program — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'SSI',
+    searchTerms: [
+      'disability services',
+      'supplemental income',
+      'disability support',
+    ],
+    notes:
+      'Supplemental Security Income — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'CCDF',
+    searchTerms: ['child care assistance', 'childcare subsidy', 'daycare'],
+    notes:
+      'Child Care and Development Fund — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'WIC',
+    searchTerms: ['women infants children', 'WIC nutrition', 'baby formula'],
+    notes:
+      'Women, Infants, and Children nutrition program — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'SEBT',
+    searchTerms: ['summer meals', 'school meals', 'youth food program'],
+    notes: 'Summer EBT — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'NSLP',
+    searchTerms: ['school lunch', 'free reduced lunch', 'school meals program'],
+    notes:
+      'National School Lunch Program — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'CHIP',
+    searchTerms: ['children health insurance', 'CHIP', 'kids health coverage'],
+    notes:
+      "Children's Health Insurance Program — seeded from PROGRAM_TO_SEARCH_TERMS constant.",
+  },
+  {
+    programCode: 'ACA',
+    searchTerms: [
+      'health insurance navigator',
+      'marketplace enrollment',
+      'APTC subsidy',
+      'health coverage assistance',
+    ],
+    notes: 'ACA Marketplace — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'SECTION_8',
+    searchTerms: ['housing assistance', 'rental subsidy', 'housing voucher'],
+    notes:
+      'Section 8 / Housing Choice Voucher — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'EITC',
+    searchTerms: ['tax filing', 'earned income credit', 'free tax preparation'],
+    notes:
+      'Earned Income Tax Credit — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'VITA',
+    searchTerms: ['tax filing', 'free tax preparation', 'VITA tax help'],
+    notes:
+      'Volunteer Income Tax Assistance — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'CTC',
+    searchTerms: [
+      'child tax credit',
+      'tax prep families',
+      'free tax preparation',
+    ],
+    notes: 'Child Tax Credit — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'CDCC',
+    searchTerms: [
+      'child care tax credit',
+      'dependent care',
+      'free tax preparation',
+    ],
+    notes:
+      'Child and Dependent Care Credit — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'AOTC',
+    searchTerms: [
+      'education tax credit',
+      'college financial aid',
+      'free tax preparation',
+    ],
+    notes:
+      'American Opportunity Tax Credit — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'TAX_LLC',
+    searchTerms: [
+      'lifetime learning credit',
+      'education assistance',
+      'free tax preparation',
+    ],
+    notes:
+      'Lifetime Learning Credit — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'TAX_SAVERS_CREDIT',
+    searchTerms: [
+      'retirement savings assistance',
+      'saver credit',
+      'free tax preparation',
+    ],
+    notes: "Saver's Credit — seeded from PROGRAM_TO_SEARCH_TERMS constant.",
+  },
+  {
+    programCode: 'TAX_CREDITS',
+    searchTerms: [
+      'tax filing',
+      'free tax preparation',
+      'tax credit assistance',
+    ],
+    notes:
+      'General tax credits — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'LIFELINE',
+    searchTerms: [
+      'phone assistance',
+      'low-income phone plan',
+      'Lifeline wireless',
+      'affordable connectivity',
+    ],
+    notes:
+      'Lifeline telecommunications benefit — seeded from PROGRAM_TO_SEARCH_TERMS constant. ' +
+      'Note: "affordable connectivity" term may be outdated after ACP program ended; update via admin UI.',
+  },
+  {
+    programCode: 'PHL_LOOP',
+    searchTerms: [
+      'homeowner assistance',
+      'property tax relief',
+      'longtime owner Philadelphia',
+    ],
+    notes:
+      'Philadelphia LOOP program — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'PHL_TAX_FREEZE',
+    searchTerms: [
+      'senior property tax',
+      'tax freeze Philadelphia',
+      'senior homeowner assistance',
+    ],
+    notes:
+      'Philadelphia Senior Tax Freeze — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'PHL_BSRP',
+    searchTerms: [
+      'home repair Philadelphia',
+      'basic systems repair',
+      'housing rehabilitation',
+    ],
+    notes:
+      'Philadelphia Basic Systems Repair Program — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'PHL_CITY_ID',
+    searchTerms: [
+      'municipal ID Philadelphia',
+      'city identification card',
+      'ID assistance',
+    ],
+    notes:
+      'Philadelphia City ID — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'PHL_WAGE_TAX_REFUND',
+    searchTerms: [
+      'wage tax refund Philadelphia',
+      'low-income tax refund',
+      'Philadelphia wage tax',
+    ],
+    notes:
+      'Philadelphia Wage Tax Refund — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'PHL_SPLASH',
+    searchTerms: [
+      'water bill assistance Philadelphia',
+      'SPLASH utility',
+      'water affordability',
+    ],
+    notes:
+      'Philadelphia SPLASH water assistance — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'PHL_UESF',
+    searchTerms: [
+      'utility emergency fund Philadelphia',
+      'UESF assistance',
+      'utility shutoff prevention',
+    ],
+    notes:
+      'Philadelphia Utility Emergency Services Fund — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'PHL_HOMESTEAD',
+    searchTerms: [
+      'homestead exemption Philadelphia',
+      'property tax exemption',
+      'homeowner tax relief',
+    ],
+    notes:
+      'Philadelphia Homestead Exemption — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'NYC_SNA',
+    searchTerms: [
+      'safety net assistance NYC',
+      'NYC cash assistance',
+      'emergency financial help',
+    ],
+    notes:
+      'NYC Safety Net Assistance — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+  {
+    programCode: 'NYC_EMERGENCY_AID',
+    searchTerms: [
+      'one-shot deal NYC',
+      'NYC emergency assistance',
+      'eviction prevention emergency',
+    ],
+    notes:
+      'NYC Emergency Aid (One-Shot Deal) — seeded from PROGRAM_TO_SEARCH_TERMS constant.',
+  },
+];
+
+export async function seedCommunityResourceSearchTerms(): Promise<void> {
+  logger.info(
+    `[${SEED_SOURCE}] Seeding community_resource_search_terms (${INITIAL_TERMS.length} programs)…`,
+  );
+
+  let inserted = 0;
+  let skipped = 0;
+
+  for (const entry of INITIAL_TERMS) {
+    const result = await db
+      .insert(communityResourceSearchTerms)
+      .values({
+        programCode: entry.programCode,
+        searchTerms: entry.searchTerms,
+        isActive: true,
+        notes: entry.notes,
+        updatedBy: SEED_SOURCE,
+      })
+      .onConflictDoUpdate({
+        target: communityResourceSearchTerms.programCode,
+        set: {
+          searchTerms: sql`EXCLUDED.search_terms`,
+          isActive: sql`EXCLUDED.is_active`,
+          notes: sql`EXCLUDED.notes`,
+          updatedAt: sql`EXCLUDED.updated_at`,
+          updatedBy: sql`EXCLUDED.updated_by`,
+        },
+      })
+      .returning({ id: communityResourceSearchTerms.id });
+
+    if (result.length > 0) {
+      inserted++;
+    } else {
+      skipped++;
+    }
+  }
+
+  logger.info(
+    `[${SEED_SOURCE}] Done — inserted ${inserted}, skipped ${skipped} (already existed).`,
+  );
+}

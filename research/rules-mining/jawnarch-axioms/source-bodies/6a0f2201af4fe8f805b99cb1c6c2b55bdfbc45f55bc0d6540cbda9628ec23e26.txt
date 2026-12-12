@@ -1,0 +1,442 @@
+/**
+ * MissouriFAMISAdapter — Family Assistance Management Information System
+ *
+ * IBM COBOL mainframe system operated by the Missouri Department of Social
+ * Services (DSS), Family Support Division (FSD). FAMIS is one of the oldest
+ * continuously running state eligibility systems in the U.S. — built in the
+ * 1970s and expanded through the 1990s. Covers SNAP, Medicaid, TANF,
+ * Children's Health Insurance Program (CHIP), and MO HealthNet (state Medicaid).
+ * REST gateway (FAMIS-Connect) wraps CICS transactions for modern API access.
+ *
+ * Incoming data sources (per Beeck Center / FSD documentation):
+ *   • FDSH (Federal Data Services Hub) — SSN, income, citizenship, SAVE
+ *   • SSA BENDEX / SDEX — Social Security and disability benefit data
+ *   • Missouri Division of Employment Security (MODES) — wage/employment data
+ *   • MO Dept of Revenue — state tax and income data
+ *   • NDNH (National Directory of New Hires) — employment verification
+ *   • PARIS (Public Assistance Reporting Information System) — cross-state match
+ *   • MO Division of Child Support Enforcement — child support data
+ *   • MO Vital Records — birth/death verification
+ *   • eDRS (Missouri Electronic Death Registration System) — death notifications
+ *
+ * Outgoing data needs:
+ *   • EBT issuance to Conduent (MO SNAP card issuer) — daily settlement feeds
+ *   • MO HealthNet Division — Medicaid enrollment and claims eligibility
+ *   • TANF Employment & Training providers (via FSD case management feed)
+ *   • ACF TANF Data Reporting System — federal work participation reporting
+ *   • MO DSS Child Welfare Division — cross-program family data
+ *   • CHIP enrollment data to CMS — Title XXI quarterly reports
+ *
+ * STATUS: STUB — no MO_FAMIS_API_KEY configured.
+ *   Returns realistic stub data in dev/test mode.
+ *   Fails closed (throws AdapterNotConfiguredError) when credentials absent in production.
+ *
+ * PRODUCTION requirements:
+ *   MO_FAMIS_API_URL      — base URL of the FAMIS-Connect REST gateway
+ *   MO_FAMIS_API_KEY      — API key issued by MO DSS FSD IT Operations
+ *   MO_FAMIS_DISTRICT     — FSD district code (optional, e.g. 'STL' / 'KC')
+ *   MO_FAMIS_BATCH_QUEUE  — CICS transaction queue ID for batch operations (optional)
+ *   Signed data-sharing agreement with Missouri DSS FSD
+ *   Connection via MO Statewide Technology infrastructure (VPN tunnel required)
+ *
+ * Protocol: REST / JSON over HTTPS (FAMIS-Connect gateway) wrapping CICS transactions
+ * systemCode: MO_FAMIS
+ * jurisdiction: MO
+ * isLegacy: true  (1970s COBOL mainframe, REST gateway overlay)
+ */
+
+import crypto from 'crypto';
+import { logger } from '../../../../api/shared/logger.service';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { AdapterNotConfiguredError } from './mdThink.adapter';
+import { getEnv } from '../../../../api/infrastructure/envConfig.service';
+import {
+  isCircuitOpen,
+  recordFailure,
+  recordSuccess,
+  type CircuitBreakerState,
+  type ResilienceConfig,
+} from '../../../../api/infrastructure/resilience.primitives';
+import type {
+  StateLegacySystemAdapter,
+  CircuitBreakerConfig,
+  CaseSearchParams,
+  EECaseSearchResult,
+  EECaseHistory,
+  EEEligibilityParams,
+  EEEligibilityResult,
+  EEBenefitParams,
+  EEBenefitResult,
+  EECaseSubmission,
+  EESubmissionResult,
+  EEConnectionStatus,
+} from '../adapter.interface';
+import type { AdapterVersionMeta } from '../adapter.interface';
+
+function redactKey(key: string): string {
+  if (!key || key.length < 8) return '***';
+  return key.slice(0, 4) + '***';
+}
+
+/**
+ * Upstream-to-JAWN field name mapping for MO_FAMIS.
+ * Use applyFieldMap(raw, FIELD_MAP) in mapping methods.
+ */
+export const FIELD_MAP: Record<string, string> = {
+  caseNo: 'caseNumber',
+  caseNumber: 'caseNumber',
+  clientFullName: 'clientName',
+  clientName: 'clientName',
+  programCode: 'program',
+  program: 'program',
+  caseStatus: 'status',
+  status: 'status',
+  countyName: 'county',
+  county: 'county',
+  workerCode: 'assignedWorker',
+  lastUpdateDate: 'lastUpdated',
+  eligibilityIndicator: 'eligible',
+  eligible: 'eligible',
+  benefitAmount: 'benefitAmount',
+  benefitAmt: 'benefitAmount',
+  certPeriod: 'certificationPeriod',
+  certificationPeriod: 'certificationPeriod',
+  denialReason: 'denialReason',
+  legalCitation: 'legalCitation',
+};
+
+class MissouriFAMISAdapter implements StateLegacySystemAdapter {
+  readonly systemCode = 'MO_FAMIS';
+  readonly systemName =
+    'Missouri Family Assistance Management Information System';
+  readonly jurisdiction = 'MO';
+  readonly isLegacy = true;
+  readonly versionMeta: AdapterVersionMeta = {
+    adapterVersion: '1.0.0',
+    targetApiVersion: 'v1',
+    lastVerified: '2026-06-04',
+    protocol: 'REST',
+  };
+  readonly circuitBreaker: CircuitBreakerConfig = {
+    timeoutMs: 60000,
+    maxRetries: 3,
+    retryBaseDelayMs: 3000,
+    circuitBreakerThreshold: 4,
+    circuitBreakerResetMs: 120000,
+  };
+
+  private cbState: CircuitBreakerState = {
+    failures: 0,
+    lastFailureTime: 0,
+    isOpen: false,
+    lastSuccessTime: 0,
+  };
+  private get resilienceConfig(): ResilienceConfig {
+    return { ...this.circuitBreaker, serviceName: this.systemCode };
+  }
+
+  private get apiUrl(): string {
+    return getEnv().MO_FAMIS_API_URL ?? '';
+  }
+  private get apiKey(): string {
+    return getEnv().MO_FAMIS_API_KEY ?? '';
+  }
+  private get district(): string {
+    return getEnv().MO_FAMIS_DISTRICT ?? 'MO-FSD';
+  }
+  private get isStubMode(): boolean {
+    return !this.apiKey;
+  }
+
+  private requireConfig(): void {
+    const missing: string[] = [];
+    if (!this.apiUrl) missing.push('MO_FAMIS_API_URL');
+    if (!this.apiKey) missing.push('MO_FAMIS_API_KEY');
+    if (missing.length > 0)
+      throw new AdapterNotConfiguredError('MissouriFAMISAdapter', missing);
+  }
+
+  private async callApi<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
+    this.requireConfig();
+    if (isCircuitOpen(this.cbState, this.resilienceConfig))
+      throw new Error(`Circuit breaker open for ${this.systemCode}`);
+
+    const url = `${this.apiUrl}${path}`;
+    const startMs = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      this.circuitBreaker.timeoutMs,
+    );
+
+    let success = false;
+    let errorMsg: string | undefined;
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': this.apiKey,
+          'X-FSD-District': this.district,
+          'X-System-Code': this.systemCode,
+          'X-State': 'MO',
+        },
+        signal: controller.signal,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        errorMsg = `HTTP ${res.status}`;
+        recordFailure(this.cbState, this.resilienceConfig);
+        throw new Error(
+          `MO FAMIS API error: HTTP ${res.status} ${res.statusText}`,
+        );
+      }
+      success = true;
+      recordSuccess(this.cbState, this.resilienceConfig);
+      return (await res.json()) as T;
+    } catch (err) {
+      clearTimeout(timer);
+      if (success) throw err;
+      if (!errorMsg) {
+        errorMsg = err instanceof Error ? err.message : String(err);
+        recordFailure(this.cbState, this.resilienceConfig);
+      }
+      throw err;
+    } finally {
+      await auditLogService
+        .logExternalService({
+          service: this.systemCode,
+          action: path,
+          success,
+          responseTime: Date.now() - startMs,
+          error: errorMsg,
+          metadata: {
+            method,
+            district: this.district,
+            apiKeyPrefix: redactKey(this.apiKey),
+          },
+        })
+        .catch((err) => {
+          logger.warn('[missouriFAMIS.adapter] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    }
+  }
+
+  async searchCase(params: CaseSearchParams): Promise<EECaseSearchResult> {
+    if (this.isStubMode) {
+      logger.warn(
+        '[MissouriFAMISAdapter] searchCase: STUB MODE — MO_FAMIS_API_KEY not set',
+      );
+      return {
+        success: true,
+        results: [
+          {
+            caseNumber: params.caseNumber ?? `MO-FAMIS-STUB-${Date.now()}`,
+            clientName: `${params.lastName ?? 'DOE'}, JANE`,
+            program: 'SNAP',
+            status: 'ACTIVE',
+            county: 'Jackson',
+            assignedWorker: 'stub-worker-mo-001',
+            lastUpdated: new Date().toISOString().split('T')[0],
+          },
+        ],
+        stub: true,
+      };
+    }
+    if (isCircuitOpen(this.cbState, this.resilienceConfig))
+      throw new Error(`Circuit breaker open for ${this.systemCode}`);
+    try {
+      const data = await this.callApi<{
+        clients: EECaseSearchResult['results'];
+        message?: string;
+      }>('POST', '/famis/v1/clients/search', params);
+      return {
+        success: true,
+        results: data.clients ?? [],
+        message: data.message,
+      };
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      return {
+        success: false,
+        results: [],
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async getCaseHistory(caseNumber: string): Promise<EECaseHistory> {
+    if (this.isStubMode) {
+      return {
+        caseNumber,
+        events: [
+          {
+            date: new Date().toISOString().split('T')[0],
+            action: 'APPLICATION',
+            worker: 'stub-mo-001',
+            notes: 'SNAP/MO HealthNet application submitted — STUB DATA',
+          },
+          {
+            date: new Date().toISOString().split('T')[0],
+            action: 'FDSH_INCOME_MATCH',
+            worker: 'FAMIS-BATCH',
+            notes: 'Federal income verification via FDSH — STUB DATA',
+          },
+        ],
+        currentStatus: 'ACTIVE',
+        stub: true,
+      };
+    }
+    try {
+      const data = await this.callApi<{
+        history: EECaseHistory['events'];
+        status: string;
+      }>('GET', `/famis/v1/clients/${encodeURIComponent(caseNumber)}/history`);
+      return {
+        caseNumber,
+        events: data.history ?? [],
+        currentStatus: data.status ?? 'UNKNOWN',
+      };
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      return {
+        caseNumber,
+        events: [],
+        currentStatus: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async checkEligibility(
+    params: EEEligibilityParams,
+  ): Promise<EEEligibilityResult> {
+    if (this.isStubMode) {
+      return {
+        eligible: true,
+        program: params.program,
+        benefitAmount: 291,
+        certificationPeriod: '12 months',
+        legalCitation:
+          'Missouri Revised Statutes § 208.010 — public assistance eligibility',
+        stub: true,
+      };
+    }
+    try {
+      return await this.callApi<EEEligibilityResult>(
+        'POST',
+        '/famis/v1/eligibility/determine',
+        params,
+      );
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      return {
+        eligible: false,
+        program: params.program,
+        denialReason: err instanceof Error ? err.message : String(err),
+        legalCitation: 'System error',
+      };
+    }
+  }
+
+  async calculateBenefits(params: EEBenefitParams): Promise<EEBenefitResult> {
+    if (this.isStubMode) {
+      const today = new Date().toISOString().split('T')[0];
+      const end = new Date();
+      end.setFullYear(end.getFullYear() + 1);
+      return {
+        program: params.program,
+        monthlyBenefit: 291,
+        certificationStart: today,
+        certificationEnd: end.toISOString().split('T')[0],
+        allotmentDetails: {
+          baseAllotment: 291,
+          deductions: 0,
+          netBenefit: 291,
+        },
+        stub: true,
+      };
+    }
+    try {
+      return await this.callApi<EEBenefitResult>(
+        'POST',
+        '/famis/v1/benefits/calculate',
+        params,
+      );
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      const today = new Date().toISOString().split('T')[0];
+      return {
+        program: params.program,
+        monthlyBenefit: 0,
+        certificationStart: today,
+        certificationEnd: today,
+        allotmentDetails: { baseAllotment: 0, deductions: 0, netBenefit: 0 },
+      };
+    }
+  }
+
+  async submitCase(submission: EECaseSubmission): Promise<EESubmissionResult> {
+    if (this.isStubMode) {
+      return {
+        success: true,
+        referenceId: `MO-FAMIS-STUB-${crypto.randomUUID()}`,
+        message: `Case ${submission.caseNumber} submitted to MO FAMIS (stub)`,
+        stub: true,
+      };
+    }
+    try {
+      return await this.callApi<EESubmissionResult>(
+        'POST',
+        '/famis/v1/clients/submit',
+        submission,
+      );
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      return {
+        success: false,
+        referenceId: '',
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  getConnectionStatus(): EEConnectionStatus {
+    return {
+      connected: !this.cbState.isOpen && !!this.apiUrl && !!this.apiKey,
+      endpoint:
+        this.apiUrl || 'https://famis.dss.mo.gov/connect/api (not configured)',
+      hasCredentials: !!this.apiUrl && !!this.apiKey,
+      lastCheck: new Date().toISOString(),
+      stub: this.isStubMode,
+    };
+  }
+
+  isServiceAvailable(): boolean {
+    return !this.cbState.isOpen && !this.isStubMode;
+  }
+
+  async ping(): Promise<{
+    status: 'up' | 'down' | 'degraded';
+    latencyMs: number;
+  }> {
+    if (this.isStubMode) return { status: 'degraded', latencyMs: 0 };
+    if (this.cbState.isOpen) return { status: 'down', latencyMs: 0 };
+    const start = Date.now();
+    try {
+      await this.callApi('GET', '/famis/v1/health');
+      return { status: 'up', latencyMs: Date.now() - start };
+    } catch {
+      return { status: 'down', latencyMs: Date.now() - start };
+    }
+  }
+}
+
+export const missouriFAMISAdapter = new MissouriFAMISAdapter();

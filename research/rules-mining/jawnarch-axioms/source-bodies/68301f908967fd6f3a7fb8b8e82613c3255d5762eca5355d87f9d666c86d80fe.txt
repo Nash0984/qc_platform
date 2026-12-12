@@ -1,0 +1,647 @@
+import { db } from '../../../api/db';
+import { eq, desc } from 'drizzle-orm';
+import { transactionLogs, hitlReviewQueue } from '../../../quality-control/prediction/schema/ai.schema';
+import { eligibilityDeterminations } from '../../determinations/schema/eligibility.schema';
+import { logger } from '../../../api/shared/logger.service';
+
+export interface ParsedSaveResponse {
+  isEligible: boolean;
+  verificationNumber: string;
+  requiresSecondaryVerification: boolean;
+  rawCode: string;
+}
+
+export interface SecondaryVerificationResult {
+  taskId: number;
+  status: 'PENDING_IMMIGRATION_VERIFICATION';
+}
+
+interface ImmigrationStatus {
+  statusCode: string;
+  statusName: string;
+  isQualifiedAlien: boolean;
+  programEligibility: {
+    snap: boolean;
+    medicaid: boolean;
+    tanf: boolean;
+    ssi: boolean;
+  };
+  waitingPeriod: {
+    required: boolean;
+    yearsRequired: number;
+    startDate?: string;
+    endDate?: string;
+  };
+  legalCitation: string;
+}
+
+interface QualifiedAlienResult {
+  isQualified: boolean;
+  eligiblePrograms: string[];
+  ineligiblePrograms: string[];
+  immigrationStatus: ImmigrationStatus;
+  requiresVerification: boolean;
+  verificationMethod: string;
+  recommendations: string[];
+}
+
+const IMMIGRATION_STATUS_MAP: Record<string, ImmigrationStatus> = {
+  LPR: {
+    statusCode: 'LPR',
+    statusName: 'Lawful Permanent Resident (Green Card)',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: true,
+    },
+    waitingPeriod: {
+      required: true,
+      yearsRequired: 5,
+    },
+    legalCitation: '8 USC 1641(b)(1) - Qualified alien definition',
+  },
+  REFUGEE: {
+    statusCode: 'REFUGEE',
+    statusName: 'Refugee',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: true,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1641(b)(3) - Refugee status',
+  },
+  ASYLEE: {
+    statusCode: 'ASYLEE',
+    statusName: 'Asylee',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: true,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1641(b)(2) - Asylee status',
+  },
+  CUBAN_HAITIAN: {
+    statusCode: 'CUBAN_HAITIAN',
+    statusName: 'Cuban/Haitian Entrant',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: true,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1641(b)(7) - Cuban/Haitian entrant',
+  },
+  VAWA: {
+    statusCode: 'VAWA',
+    statusName: 'VAWA Self-Petitioner (Domestic Violence)',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: false,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1641(c) - Battered spouse/child',
+  },
+  PAROLEE: {
+    statusCode: 'PAROLEE',
+    statusName: 'Parolee (1+ year)',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: false,
+      ssi: false,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1641(b)(4) - Parolee for 1+ year',
+  },
+  CONDITIONAL_ENTRANT: {
+    statusCode: 'CONDITIONAL_ENTRANT',
+    statusName: 'Conditional Entrant',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: true,
+    },
+    waitingPeriod: {
+      required: true,
+      yearsRequired: 5,
+    },
+    legalCitation: '8 USC 1641(b)(5) - Conditional entrant',
+  },
+  WITHHOLDING_DEPORTATION: {
+    statusCode: 'WITHHOLDING_DEPORTATION',
+    statusName: 'Withholding of Deportation/Removal',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: true,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1641(b)(6) - Withholding of deportation',
+  },
+  US_CITIZEN: {
+    statusCode: 'US_CITIZEN',
+    statusName: 'U.S. Citizen',
+    isQualifiedAlien: false,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: true,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: 'No immigration restriction - U.S. citizen',
+  },
+  T_VISA: {
+    statusCode: 'T_VISA',
+    statusName: 'T Nonimmigrant (Trafficking Victim)',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: true,
+      medicaid: true,
+      tanf: true,
+      ssi: true,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1641(b)(8) - T nonimmigrant status (TVPA)',
+  },
+  U_VISA: {
+    statusCode: 'U_VISA',
+    statusName: 'U Nonimmigrant (Crime Victim)',
+    isQualifiedAlien: true,
+    programEligibility: {
+      snap: false,
+      medicaid: true,
+      tanf: false,
+      ssi: false,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1641(c)(1) - U nonimmigrant status (state option)',
+  },
+  PENDING: {
+    statusCode: 'PENDING',
+    statusName: 'Status Pending Verification',
+    isQualifiedAlien: false,
+    programEligibility: {
+      snap: false,
+      medicaid: false,
+      tanf: false,
+      ssi: false,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation:
+      'Routed to pending_review per SAVE G-845 verification process',
+  },
+  NOT_FOUND: {
+    statusCode: 'NOT_FOUND',
+    statusName: 'No SAVE Record Found',
+    isQualifiedAlien: false,
+    programEligibility: {
+      snap: false,
+      medicaid: false,
+      tanf: false,
+      ssi: false,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation:
+      'Adverse action required; eligibility worker review per 8 CFR 103.2(b)',
+  },
+  EXPIRED: {
+    statusCode: 'EXPIRED',
+    statusName: 'Status Expired or Lapsed',
+    isQualifiedAlien: false,
+    programEligibility: {
+      snap: false,
+      medicaid: false,
+      tanf: false,
+      ssi: false,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation:
+      'Ineligible until status renewed; adverse action workflow required',
+  },
+  NOT_QUALIFIED: {
+    statusCode: 'NOT_QUALIFIED',
+    statusName: 'Not a Qualified Alien',
+    isQualifiedAlien: false,
+    programEligibility: {
+      snap: false,
+      medicaid: false,
+      tanf: false,
+      ssi: false,
+    },
+    waitingPeriod: {
+      required: false,
+      yearsRequired: 0,
+    },
+    legalCitation: '8 USC 1611 - Ineligible for federal public benefits',
+  },
+};
+
+class ImmigrationScreenerService {
+  async screenForEligibility(
+    householdMemberId: number,
+    immigrationStatusCode: string,
+    entryDate?: string,
+  ): Promise<QualifiedAlienResult> {
+    const status =
+      IMMIGRATION_STATUS_MAP[immigrationStatusCode] ||
+      IMMIGRATION_STATUS_MAP['NOT_QUALIFIED'];
+
+    if (immigrationStatusCode === 'US_CITIZEN') {
+      return {
+        isQualified: true,
+        eligiblePrograms: ['SNAP', 'Medicaid', 'TANF', 'SSI'],
+        ineligiblePrograms: [],
+        immigrationStatus: status,
+        requiresVerification: false,
+        verificationMethod: 'Self-attestation or birth certificate',
+        recommendations: [],
+      };
+    }
+
+    const eligiblePrograms: string[] = [];
+    const ineligiblePrograms: string[] = [];
+    const recommendations: string[] = [];
+
+    let waitingPeriodMet = true;
+    if (status.waitingPeriod.required && entryDate) {
+      const entry = new Date(entryDate);
+      const yearsInUS =
+        (Date.now() - entry.getTime()) / (1000 * 60 * 60 * 24 * 365);
+      waitingPeriodMet = yearsInUS >= status.waitingPeriod.yearsRequired;
+
+      if (!waitingPeriodMet) {
+        const endDate = new Date(entry);
+        endDate.setFullYear(
+          endDate.getFullYear() + status.waitingPeriod.yearsRequired,
+        );
+        status.waitingPeriod.startDate = entryDate;
+        status.waitingPeriod.endDate = endDate.toISOString().split('T')[0];
+        recommendations.push(
+          `5-year waiting period ends on ${status.waitingPeriod.endDate}`,
+        );
+      }
+    }
+
+    if (
+      status.programEligibility.snap &&
+      (waitingPeriodMet || !status.waitingPeriod.required)
+    ) {
+      eligiblePrograms.push('SNAP');
+    } else if (status.programEligibility.snap) {
+      ineligiblePrograms.push('SNAP (waiting period)');
+      recommendations.push('May be eligible for SNAP after waiting period');
+    } else {
+      ineligiblePrograms.push('SNAP');
+    }
+
+    if (
+      status.programEligibility.medicaid &&
+      (waitingPeriodMet || !status.waitingPeriod.required)
+    ) {
+      eligiblePrograms.push('Medicaid');
+    } else if (status.programEligibility.medicaid) {
+      ineligiblePrograms.push('Medicaid (waiting period)');
+    } else {
+      ineligiblePrograms.push('Medicaid');
+    }
+
+    if (
+      status.programEligibility.tanf &&
+      (waitingPeriodMet || !status.waitingPeriod.required)
+    ) {
+      eligiblePrograms.push('TANF');
+    } else {
+      ineligiblePrograms.push('TANF');
+    }
+
+    if (
+      status.programEligibility.ssi &&
+      (waitingPeriodMet || !status.waitingPeriod.required)
+    ) {
+      eligiblePrograms.push('SSI');
+    } else {
+      ineligiblePrograms.push('SSI');
+    }
+
+    await db.insert(transactionLogs).values({
+      userId: 1,
+      actionType: 'IMMIGRATION_SCREENING',
+      description: `Immigration screening: ${immigrationStatusCode} for member ${householdMemberId}`,
+      metadata: {
+        householdMemberId,
+        immigrationStatusCode,
+        isQualified: status.isQualifiedAlien,
+        eligiblePrograms,
+        ineligiblePrograms,
+        waitingPeriodMet,
+        legalCitation: status.legalCitation,
+      },
+    });
+
+    logger.info('Immigration screening completed', {
+      householdMemberId,
+      immigrationStatusCode,
+      isQualified: status.isQualifiedAlien,
+      eligiblePrograms,
+      legalCitation: status.legalCitation,
+      traceId: entryDate
+        ? `IM-${householdMemberId}-${entryDate}`
+        : `IM-${householdMemberId}`,
+    });
+
+    return {
+      isQualified: status.isQualifiedAlien,
+      eligiblePrograms,
+      ineligiblePrograms,
+      immigrationStatus: status,
+      requiresVerification: true,
+      verificationMethod: this.getVerificationMethod(immigrationStatusCode),
+      recommendations,
+    };
+  }
+
+  getVerificationMethod(statusCode: string): string {
+    const methods: Record<string, string> = {
+      LPR: 'I-551 (Green Card) or I-94 with ADIT stamp',
+      REFUGEE: 'I-94 with refugee stamp or I-571 travel document',
+      ASYLEE: 'I-94 with asylum stamp or asylum approval letter',
+      CUBAN_HAITIAN: 'I-551 or I-94 with Cuban/Haitian Entrant stamp',
+      VAWA: 'VAWA approval notice or I-797',
+      PAROLEE: 'I-94 with parole stamp (1+ year)',
+      CONDITIONAL_ENTRANT: 'I-94 with conditional entry stamp',
+      WITHHOLDING_DEPORTATION: 'Court order for withholding',
+      US_CITIZEN: 'Birth certificate, passport, or naturalization certificate',
+    };
+    return methods[statusCode] || 'USCIS documentation required';
+  }
+
+  getSupportedStatuses(): Array<{
+    code: string;
+    name: string;
+    description: string;
+  }> {
+    return Object.entries(IMMIGRATION_STATUS_MAP).map(([code, status]) => ({
+      code,
+      name: status.statusName,
+      description: status.legalCitation,
+    }));
+  }
+
+  async saveSaveResult(
+    caseId: number,
+    householdMemberId: number,
+    result: QualifiedAlienResult,
+    performedBy: string,
+  ): Promise<boolean> {
+    try {
+      await db.insert(transactionLogs).values({
+        userId: parseInt(performedBy) || 1,
+        actionType: 'IMMIGRATION_SCREENING',
+        description: `Immigration screening: ${result.immigrationStatus.statusCode}`,
+        metadata: {
+          caseId,
+          householdMemberId,
+          isQualified: result.isQualified,
+          eligiblePrograms: result.eligiblePrograms,
+          ineligiblePrograms: result.ineligiblePrograms,
+          legalCitation: result.immigrationStatus.legalCitation,
+          requiresVerification: result.requiresVerification,
+          verificationMethod: result.verificationMethod,
+        },
+      });
+      return true;
+    } catch (error) {
+      logger.error('Failed to save immigration screening result', {
+        caseId,
+        error: error instanceof Error ? error.message : 'Unknown',
+      });
+      return false;
+    }
+  }
+
+  calculateResidencyDuration(entryDateStr: string): {
+    yearsInUS: number;
+    fiveYearBarMet: boolean;
+  } {
+    const entryDate = new Date(entryDateStr);
+    const yearsInUS =
+      (Date.now() - entryDate.getTime()) / (365.25 * 24 * 3600 * 1000);
+    return {
+      yearsInUS: Math.floor(yearsInUS),
+      fiveYearBarMet: yearsInUS >= 5,
+    };
+  }
+
+  /**
+   * Parse a raw USCIS SAVE API response into a structured result.
+   * Implements the "Second Step" verification trigger logic per 8 USC 1642.
+   *
+   * Response code mapping:
+   *   AUTHORIZED                       → isEligible: true
+   *   NOT_AUTHORIZED                   → isEligible: false (fail-closed)
+   *   INSTITUTE_SECONDARY_VERIFICATION → isEligible: false, requiresSecondaryVerification: true
+   *   Unknown codes                    → isEligible: false (fail-closed)
+   */
+  parseSaveResponse(rawResponse: Record<string, unknown>): ParsedSaveResponse {
+    const rawCode = String(
+      rawResponse?.responseCode ?? rawResponse?.status ?? 'UNKNOWN',
+    );
+    const verificationNumber = String(
+      rawResponse?.verificationNumber ?? rawResponse?.caseNumber ?? 'UNKNOWN',
+    );
+
+    switch (rawCode) {
+      case 'AUTHORIZED':
+        return {
+          isEligible: true,
+          verificationNumber,
+          requiresSecondaryVerification: false,
+          rawCode,
+        };
+
+      case 'INSTITUTE_SECONDARY_VERIFICATION':
+        logger.warn(
+          '[ImmigrationScreener] SAVE returned INSTITUTE_SECONDARY_VERIFICATION — eligibility worker task required',
+          {
+            verificationNumber,
+            rawCode,
+          },
+        );
+        return {
+          isEligible: false,
+          verificationNumber,
+          requiresSecondaryVerification: true,
+          rawCode,
+        };
+
+      case 'NOT_AUTHORIZED':
+        return {
+          isEligible: false,
+          verificationNumber,
+          requiresSecondaryVerification: false,
+          rawCode,
+        };
+
+      default:
+        logger.warn(
+          '[ImmigrationScreener] Unknown SAVE response code — fail-closed',
+          { rawCode },
+        );
+        return {
+          isEligible: false,
+          verificationNumber,
+          requiresSecondaryVerification: false,
+          rawCode,
+        };
+    }
+  }
+
+  /**
+   * Trigger a secondary SAVE verification eligibility worker task.
+   * Inserts into hitlReviewQueue and sets the case to PENDING_IMMIGRATION_VERIFICATION.
+   * Per 8 USC 1642: secondary verification must be completed before benefits are granted.
+   */
+  async triggerSecondaryVerification(
+    caseId: number,
+    verificationNumber: string,
+  ): Promise<SecondaryVerificationResult> {
+    // ONT-T002: This placeholder pattern is compliant with the NOT NULL
+    // hitlReviewQueue.determinationId constraint.
+    let determinationId: number;
+
+    const [latestDetermination] = await db
+      .select({ id: eligibilityDeterminations.id })
+      .from(eligibilityDeterminations)
+      .where(eq(eligibilityDeterminations.caseId, caseId))
+      .orderBy(desc(eligibilityDeterminations.id))
+      .limit(1);
+
+    if (latestDetermination) {
+      determinationId = latestDetermination.id;
+    } else {
+      const [newDetermination] = await db
+        .insert(eligibilityDeterminations)
+        .values({
+          caseId,
+          program: 'snap' as const,
+          humanReviewRequired: true,
+          humanReviewNotes:
+            'Placeholder created for SAVE secondary verification HITL task',
+        })
+        .returning({ id: eligibilityDeterminations.id });
+      determinationId = newDetermination.id;
+    }
+
+    const [inserted] = await db
+      .insert(hitlReviewQueue)
+      .values({
+        caseId,
+        determinationId,
+        reason: `SAVE secondary verification required — verificationNumber: ${verificationNumber}`,
+        priority: 3,
+        status: 'pending',
+        tenantId: 'US',
+      })
+      .returning({ id: hitlReviewQueue.id });
+
+    logger.info(
+      '[ImmigrationScreener] Secondary verification HITL task created',
+      {
+        caseId,
+        determinationId,
+        taskId: inserted.id,
+        verificationNumber,
+      },
+    );
+
+    return { taskId: inserted.id, status: 'PENDING_IMMIGRATION_VERIFICATION' };
+  }
+
+  performScreeningSync(
+    immigrationStatusCode: string,
+    entryDate?: string,
+  ): { isEligible: boolean; isQualified: boolean; waitingPeriodMet: boolean } {
+    const status =
+      IMMIGRATION_STATUS_MAP[immigrationStatusCode] ||
+      IMMIGRATION_STATUS_MAP['NOT_QUALIFIED'];
+
+    if (immigrationStatusCode === 'US_CITIZEN') {
+      return { isEligible: true, isQualified: true, waitingPeriodMet: true };
+    }
+
+    if (!status || !status.isQualifiedAlien) {
+      return { isEligible: false, isQualified: false, waitingPeriodMet: false };
+    }
+
+    let waitingPeriodMet = true;
+    if (status.waitingPeriod.required && entryDate) {
+      const { fiveYearBarMet } = this.calculateResidencyDuration(entryDate);
+      waitingPeriodMet = fiveYearBarMet;
+    } else if (status.waitingPeriod.required && !entryDate) {
+      waitingPeriodMet = false;
+    }
+
+    return {
+      isEligible: status.isQualifiedAlien && waitingPeriodMet,
+      isQualified: status.isQualifiedAlien,
+      waitingPeriodMet,
+    };
+  }
+}
+
+export const immigrationScreenerService = new ImmigrationScreenerService();

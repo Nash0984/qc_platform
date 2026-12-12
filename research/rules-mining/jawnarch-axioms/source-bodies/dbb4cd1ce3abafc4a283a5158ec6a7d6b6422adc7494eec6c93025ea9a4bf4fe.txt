@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  FPL_CY2026_BASE_AMOUNTS,
+  fplGuidelineYearFor,
+  getFederalPovertyLevel,
+} from './regulatory';
+
+// HHS effective dates: 89 FR 2961 (2024-01-11), 90 FR 5917 (2025-01-15),
+// 91 FR 1797 (2026-01-13).
+void test('picks the guideline year in effect on the given day', () => {
+  assert.equal(fplGuidelineYearFor(new Date('2024-06-01T12:00:00Z')), 'FY2025');
+  assert.equal(fplGuidelineYearFor(new Date('2025-01-14T12:00:00Z')), 'FY2025');
+  assert.equal(fplGuidelineYearFor(new Date('2025-01-15T12:00:00Z')), 'CY2025');
+  assert.equal(fplGuidelineYearFor(new Date('2026-01-12T12:00:00Z')), 'CY2025');
+  assert.equal(fplGuidelineYearFor(new Date('2026-01-13T12:00:00Z')), 'CY2026');
+  assert.equal(fplGuidelineYearFor(new Date('2026-11-08T12:00:00Z')), 'CY2026');
+});
+
+void test('callers that pass no year get the guidelines in effect today', () => {
+  const householdOfFour = 4;
+  const expected =
+    fplGuidelineYearFor() === 'CY2026'
+      ? FPL_CY2026_BASE_AMOUNTS[householdOfFour - 1]
+      : getFederalPovertyLevel(
+          householdOfFour,
+          undefined,
+          fplGuidelineYearFor(),
+        );
+  assert.equal(getFederalPovertyLevel(householdOfFour), expected);
+});
+
+void test('an explicit year still wins over the default', () => {
+  const householdOfOne = 1;
+  assert.notEqual(
+    getFederalPovertyLevel(householdOfOne, undefined, 'FY2025'),
+    getFederalPovertyLevel(householdOfOne, undefined, 'CY2026'),
+  );
+});

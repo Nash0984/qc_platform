@@ -1,0 +1,608 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Signature API Routes
+ * JAWN v8.0.0 Sovereign E-Signature Service
+ *
+ * IRS Publication 1075 — Federal Tax Information (FTI) Safeguards
+ * NIST 800-53 Rev 5 Control Families:
+ *   AC-2  Access Control (RBAC enforcement for signature operations)
+ *   AU-2  Audit Events (signature creation, viewing, signing, voiding logged)
+ *   AU-3  Content of Audit Records (signer identity, IP, timestamp, document hash)
+ *   SC-13 Cryptographic Protection (HMAC-SHA256 document integrity, FIPS 140 refs)
+ *   SC-28 Protection of Information at Rest (signed document storage safeguards)
+ *
+ * Tax form signatures (IRS Form 8879, 13614-C) require IRS Pub 1075 §7.3.2
+ * compliance for e-signature on FTI documents.
+ * ESIGN Act (15 U.S.C. § 7001), UETA, eIDAS (EU 910/2014), and IRS e-file authorization standards apply.
+ *
+ * ESIGN Act Compliance Enforcement (route-level):
+ *   § 7001(a) Intent to Sign — POST /sign enforces consentAccepted === true
+ *   § 7001(c) Consumer Disclosure — ESIGN_CONSUMER_DISCLOSURE included in createSignatureRequest response; client MUST present before user executes signature
+ *   § 7001(d) Record Retention — GET /audit returns immutable audit trail
+ *   UETA § 9 Attribution — IP address and user-agent captured on all signing operations
+ */
+
+import { Router, Request, Response } from 'express';
+import {
+  signatureService,
+  ESIGN_CONSUMER_DISCLOSURE,
+} from '../../compliance/pii/signature.service';
+import { logger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import {
+  requireAuth,
+  requireStaff,
+  requireMinimumRole,
+} from '../middleware/auth';
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+
+const SignaturePostSchema = z.object({
+  documentType: z.string(),
+  documentId: z.string(),
+  documentContent: z.string(),
+  signerEmail: z.string(),
+  signerName: z.string(),
+  signerRole: z.string(),
+  signerId: z.string().optional(),
+  expirationHours: z.string().optional(),
+  customConsentText: z.string().optional(),
+});
+
+const SignaturePostSchema2 = z.object({
+  token: z.string(),
+});
+
+const SignaturePostSchema3 = z.object({
+  signatureData: z.string(),
+});
+
+const SignaturePostSchema4 = z.object({
+  documentContent: z.string(),
+});
+
+const SignaturePostSchema5 = z.object({
+  reason: z.string(),
+});
+
+const router = Router();
+
+router.use(requireAuth, requireStaff);
+router.use(requireMinimumRole('platform_admin'));
+
+/**
+ * List all signature requests
+ * GET /api/signatures/requests
+ */
+/** @apiDoc {"title":"List Requests","auth":"none","description":"Returns a list of requests records in the Other domain. No authentication required."} */
+router.get(
+  '/requests',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const requests = await signatureService.listSignatureRequests();
+      res.json(
+        requests.map((r) => ({
+          id: r.id,
+          documentType: r.documentType,
+          documentTitle: `${r.documentType.replace(/_/g, ' ')} — ${r.documentId}`,
+          signerName: r.signerName,
+          status: r.status,
+          createdAt: r.createdAt.toISOString(),
+          signedAt: r.signedAt?.toISOString() ?? null,
+        })),
+      );
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to list signature requests', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to list signature requests' });
+    }
+  }),
+);
+
+/**
+ * Get signature statistics
+ * GET /api/signatures/stats
+ */
+/** @apiDoc {"title":"List Stats","auth":"none","description":"Returns a list of stats records in the Other domain. No authentication required."} */
+router.get(
+  '/stats',
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const stats = await signatureService.getSignatureStats();
+      res.json(stats);
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to get signature stats', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get signature stats' });
+    }
+  }),
+);
+
+/**
+ * Get pending signatures for a document
+ * GET /api/signatures/document/:documentId/pending
+ */
+/** @apiDoc {"title":"Get Pending","auth":"none","description":"Returns a single pending record by the provided identifier. No authentication required."} */
+router.get(
+  '/document/:documentId/pending',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const documentId = String(req.params.documentId);
+      const pending = await signatureService.getPendingSignatures(documentId);
+
+      res.json({
+        success: true,
+        pendingSignatures: pending,
+      });
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to get pending signatures', {
+        documentId: String(req.params.documentId),
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to get pending signatures',
+      });
+    }
+  }),
+);
+
+/**
+ * Create a new signature request
+ * POST /api/signatures/request
+ */
+/** @apiDoc {"title":"Create Request","auth":"none","description":"Creates a new request record. No authentication required.","requestShape":{"documentType":"required","documentId":"required","documentContent":"required","signerEmail":"required","signerName":"required","signerRole":"required","signerId":"required","expirationHours":"required","customConsentText":"required"}} */
+router.post(
+  '/request',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _parsed0 = SignaturePostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const {
+        documentType,
+        documentId,
+        documentContent,
+        signerEmail,
+        signerName,
+        signerRole,
+        signerId,
+        expirationHours,
+        customConsentText,
+      } = req.body;
+
+      if (
+        !documentType ||
+        !documentId ||
+        !documentContent ||
+        !signerEmail ||
+        !signerName ||
+        !signerRole
+      ) {
+        return res.status(400).json({
+          success: false,
+          error:
+            'Missing required fields: documentType, documentId, documentContent, signerEmail, signerName, signerRole',
+        });
+      }
+
+      const result = await signatureService.createSignatureRequest({
+        documentType,
+        documentId,
+        documentContent: Buffer.from(documentContent, 'base64'),
+        signerEmail,
+        signerName,
+        signerRole,
+        signerId,
+        expirationHours,
+        customConsentText,
+        tenantId: req.user?.tenantId ?? req.tenant?.tenant?.id ?? 'unknown',
+      });
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ESIGNATURE_REQUEST',
+          resource: 'signature_request',
+          resourceId: result.requestId,
+          details: {
+            documentType,
+            documentId,
+            signerEmail,
+            signerName,
+            signerRole,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        ...result,
+        esignConsumerDisclosure: ESIGN_CONSUMER_DISCLOSURE,
+      });
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to create signature request', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to create signature request',
+      });
+    }
+  }),
+);
+
+/**
+ * Get signature request details
+ * GET /api/signatures/:requestId
+ */
+/** @apiDoc {"title":"Get ","auth":"none","description":"Returns a single signature record by the provided identifier. No authentication required."} */
+router.get(
+  '/:requestId',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const requestId = String(req.params.requestId);
+      const request = await signatureService.getSignatureRequest(requestId);
+
+      if (!request) {
+        return res.status(404).json({
+          success: false,
+          error: 'Signature request not found',
+        });
+      }
+
+      res.json({
+        success: true,
+        request,
+      });
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to get signature request', {
+        requestId: String(req.params.requestId),
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to get signature request',
+      });
+    }
+  }),
+);
+
+/**
+ * Validate and view a signature request (for signing page)
+ * POST /api/signatures/:requestId/validate
+ */
+/** @apiDoc {"title":"Validate","auth":"none","description":"Validates the supplied validate payload and returns a result. No authentication required.","requestShape":{"token":"required"}} */
+router.post(
+  '/:requestId/validate',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const requestId = String(req.params.requestId);
+      const _parsed1 = SignaturePostSchema2.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const { token } = req.body;
+      const ipAddress = String(req.ip || req.socket.remoteAddress || 'unknown');
+      const userAgent = String(req.headers['user-agent'] || 'unknown');
+
+      if (!token) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing signing token',
+        });
+      }
+
+      const result = await signatureService.validateAndViewRequest(
+        requestId,
+        token,
+        ipAddress,
+        userAgent,
+      );
+
+      if (!result.valid) {
+        return res.status(400).json({
+          success: false,
+          error: result.error,
+        });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ESIGNATURE_VALIDATE',
+          resource: 'signature_request',
+          resourceId: requestId,
+          details: { valid: result.valid },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        request: result.request,
+      });
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to validate signature request', {
+        requestId: req.params.requestId,
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to validate signature request',
+      });
+    }
+  }),
+);
+
+/**
+ * Sign a document
+ * POST /api/signatures/:requestId/sign
+ */
+/** @apiDoc {"title":"Create Sign","auth":"none","description":"Creates a new sign record. No authentication required.","requestShape":{"signatureData":"required"}} */
+router.post(
+  '/:requestId/sign',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const requestId = String(req.params.requestId);
+      const _parsed2 = SignaturePostSchema3.safeParse(req.body);
+      if (!_parsed2.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed2.error.issues,
+        });
+      const { signatureData } = req.body;
+      const ipAddress = String(req.ip || req.socket.remoteAddress || 'unknown');
+      const userAgent = String(req.headers['user-agent'] || 'unknown');
+
+      if (!signatureData) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing signature data',
+        });
+      }
+
+      if (!signatureData.typedName || !signatureData.consentAccepted) {
+        return res.status(400).json({
+          success: false,
+          error: 'Signature must include typed name and consent acceptance',
+        });
+      }
+
+      const result = await signatureService.signDocument({
+        requestId,
+        signatureData: {
+          ...signatureData,
+          timestamp: new Date().toISOString(),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+        ipAddress,
+        userAgent,
+      });
+
+      if (!result.success) {
+        return res.status(400).json({
+          success: false,
+          error: result.error,
+        });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ESIGNATURE_SIGN',
+          resource: 'signature_request',
+          resourceId: requestId,
+          details: { signatureId: result.signatureId },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        signatureId: result.signatureId,
+        certificate: result.certificate,
+      });
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to sign document', {
+        requestId: String(req.params.requestId),
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to sign document',
+      });
+    }
+  }),
+);
+
+/**
+ * Verify a signature
+ * POST /api/signatures/:requestId/verify
+ */
+/** @apiDoc {"title":"Verify","auth":"none","description":"Validates the supplied verify payload and returns a result. No authentication required.","requestShape":{"documentContent":"required"}} */
+router.post(
+  '/:requestId/verify',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const requestId = String(req.params.requestId);
+      const _parsed3 = SignaturePostSchema4.safeParse(req.body);
+      if (!_parsed3.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed3.error.issues,
+        });
+      const { documentContent } = req.body;
+
+      const content = documentContent
+        ? Buffer.from(documentContent, 'base64')
+        : undefined;
+
+      const result = await signatureService.verifySignature(requestId, content);
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ESIGNATURE_VERIFY',
+          resource: 'signature_request',
+          resourceId: requestId,
+          details: {
+            verified: result.isValid,
+            hasDocumentContent: !!documentContent,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        verification: result,
+      });
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to verify signature', {
+        requestId: String(req.params.requestId),
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to verify signature',
+      });
+    }
+  }),
+);
+
+/**
+ * Get audit trail for a signature
+ * GET /api/signatures/:requestId/audit
+ */
+/** @apiDoc {"title":"Get Audit","auth":"none","description":"Returns a single audit record by the provided identifier. No authentication required."} */
+router.get(
+  '/:requestId/audit',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const requestId = String(req.params.requestId);
+      const auditTrail = await signatureService.getAuditTrail(requestId);
+
+      res.json({
+        success: true,
+        auditTrail,
+      });
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to get audit trail', {
+        requestId: String(req.params.requestId),
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to get audit trail',
+      });
+    }
+  }),
+);
+
+/**
+ * Void a signature request
+ * POST /api/signatures/:requestId/void
+ */
+/** @apiDoc {"title":"Create Void","auth":"none","description":"Creates a new void record. No authentication required.","requestShape":{"reason":"required"}} */
+router.post(
+  '/:requestId/void',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const requestId = String(req.params.requestId);
+      const _parsed4 = SignaturePostSchema5.safeParse(req.body);
+      if (!_parsed4.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed4.error.issues,
+        });
+      const { reason } = req.body;
+      const userId = req.user?.id || 'system';
+
+      if (!reason) {
+        return res.status(400).json({
+          success: false,
+          error: 'Void reason is required',
+        });
+      }
+
+      const success = await signatureService.voidSignatureRequest(
+        requestId,
+        reason,
+        userId,
+      );
+
+      if (!success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Failed to void signature request',
+        });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'ESIGNATURE_VOID',
+          resource: 'signature_request',
+          resourceId: requestId,
+          details: { reason },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'Signature request voided',
+      });
+    } catch (error) {
+      logger.error('[SignatureRoutes] Failed to void signature request', {
+        requestId: String(req.params.requestId),
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to void signature request',
+      });
+    }
+  }),
+);
+
+export default router;

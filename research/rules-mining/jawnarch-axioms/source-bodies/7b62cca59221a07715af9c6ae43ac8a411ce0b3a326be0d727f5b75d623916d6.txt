@@ -1,0 +1,198 @@
+/**
+ * seedTerritoryJurisdictions.data.ts — pure-data module, no DB imports
+ *
+ * Exports the TERRITORY_ROWS array so it can be imported by both:
+ *   - seedTerritoryJurisdictions.ts  (the actual DB seed runner)
+ *   - tests/unit/seedTerritoryJurisdictionsCoverage.test.ts (static CI gate)
+ *
+ * Keeping the data here prevents the test from triggering the DB connection
+ * that `seedTerritoryJurisdictions.ts` opens at module-load time.
+ *
+ * FIPS codes: PR=72, GU=66, VI=78, AS=60, MP=69 (per Census Bureau)
+ * ISO 3166-1 alpha-2: PR, GU, VI, AS, MP
+ */
+
+export const TERRITORY_ROWS = [
+  {
+    code: 'pr',
+    name: 'Puerto Rico',
+    type: 'territory',
+    administrativeLayer: 'territory',
+    isActive: false,
+    fipsCode: '72',
+    isoAlpha2: 'PR',
+    region: 'Caribbean',
+    notes: 'US territory — VITA puerto_rico cert tier required (IRC § 7526A)',
+    associatedAgencies: JSON.stringify([
+      {
+        name: 'Puerto Rico Department of the Family',
+        abbreviation: 'PR ADSEF',
+        url: 'https://www.adsef.pr.gov',
+      },
+    ]),
+  },
+  {
+    code: 'gu',
+    name: 'Guam',
+    type: 'territory',
+    administrativeLayer: 'territory',
+    isActive: false,
+    fipsCode: '66',
+    isoAlpha2: 'GU',
+    region: 'Pacific',
+    notes: 'US territory — federal VITA rules apply',
+    associatedAgencies: JSON.stringify([
+      {
+        name: 'Guam Department of Public Health and Social Services',
+        abbreviation: 'Guam DPHSS',
+        url: 'https://dphss.guam.gov',
+      },
+    ]),
+  },
+  {
+    code: 'vi',
+    name: 'US Virgin Islands',
+    type: 'territory',
+    administrativeLayer: 'territory',
+    isActive: false,
+    fipsCode: '78',
+    isoAlpha2: 'VI',
+    region: 'Caribbean',
+    notes: 'US territory — federal VITA rules apply',
+    associatedAgencies: JSON.stringify([
+      {
+        name: 'Virgin Islands Department of Human Services',
+        abbreviation: 'VI DHS',
+        url: 'https://dhs.vi.gov',
+      },
+    ]),
+  },
+  {
+    code: 'as',
+    name: 'American Samoa',
+    type: 'territory',
+    administrativeLayer: 'territory',
+    isActive: false,
+    fipsCode: '60',
+    isoAlpha2: 'AS',
+    region: 'Pacific',
+    notes: 'US territory — federal VITA rules apply',
+    associatedAgencies: JSON.stringify([
+      {
+        name: 'American Samoa Department of Human and Social Services',
+        abbreviation: 'AS DHSS',
+        url: 'https://www.americansamoa.gov/dhss',
+      },
+    ]),
+  },
+  {
+    code: 'mp',
+    name: 'Northern Mariana Islands',
+    type: 'territory',
+    administrativeLayer: 'territory',
+    isActive: false,
+    fipsCode: '69',
+    isoAlpha2: 'MP',
+    region: 'Pacific',
+    notes: 'US territory — federal VITA rules apply',
+    associatedAgencies: JSON.stringify([
+      {
+        name: 'CNMI Department of Community and Cultural Affairs',
+        abbreviation: 'CNMI DCCA',
+        url: 'https://www.cnmigov.mp/dcca',
+      },
+    ]),
+  },
+  {
+    code: 'navajo',
+    name: 'Navajo Nation',
+    type: 'tribal',
+    administrativeLayer: 'tribal',
+    isActive: false,
+    fipsCode: null,
+    isoAlpha2: null,
+    region: 'Southwest',
+    notes: 'Navajo Nation tribal jurisdiction — cross-state (AZ, NM, UT)',
+    associatedAgencies: JSON.stringify([
+      {
+        name: 'Navajo Nation Division of Social Services',
+        abbreviation: 'Navajo DSS',
+        url: 'https://www.nndss.org',
+      },
+    ]),
+  },
+  {
+    code: 'nyc',
+    name: 'New York City',
+    type: 'local_district',
+    administrativeLayer: 'local_district',
+    isActive: true,
+    fipsCode: null,
+    isoAlpha2: null,
+    region: 'Northeast',
+    notes:
+      'Local social services district (NY SSL § 62) — NYC HRA/DSS administers SNAP (flat 200% FPL BBCE per OTDA 16-ADM-06; 7 CFR 273.2(j)), Medicaid (42 U.S.C. § 1396a; 138% FPL), and Safety Net Assistance (NY SSL §§ 157–165) independently with near-state autonomy. Separate from NY state OTDA. NycRulesEngine activated Task #6997.',
+    associatedAgencies: JSON.stringify([
+      {
+        name: 'New York City Human Resources Administration',
+        abbreviation: 'NYC HRA',
+        url: 'https://www.nyc.gov/site/hra/index.page',
+      },
+      {
+        name: 'New York City Department of Social Services',
+        abbreviation: 'NYC DSS',
+        url: 'https://www.nyc.gov/site/dss/index.page',
+      },
+    ]),
+  },
+  {
+    code: 'chi',
+    name: 'Chicago',
+    type: 'city',
+    administrativeLayer: 'local_district',
+    isActive: true,
+    fipsCode: '1714000',
+    isoAlpha2: null,
+    region: 'Midwest',
+    notes:
+      'City of Chicago home-rule municipal jurisdiction (Ill. Const. art. VII, § 6). DFSS (MCC § 2-35-010 et seq.) administers city benefit programs (UBR, CityKey, SNAP outreach) independent of IL state DHS. Cook County Assessor administers county-level property tax exemptions (35 ILCS 200/15-168, /15-170, /15-172, /15-175).',
+    associatedAgencies: JSON.stringify([
+      {
+        name: 'Chicago Department of Family and Support Services',
+        abbreviation: 'Chicago DFSS',
+        url: 'https://www.chicago.gov/city/en/depts/fss.html',
+      },
+      {
+        name: 'Cook County Assessor',
+        abbreviation: 'Cook County Assessor',
+        url: 'https://www.cookcountyassessor.com',
+      },
+    ]),
+  },
+  // Cook County — county-level jurisdiction (ADR-094; closes ADR-026 Gap 2).
+  // Must be present before seedJurisdictionTenants runs (tenants.jurisdiction_code FK).
+  // seedCookCountyJurisdiction (seed-critical step 4) will update parent_jurisdiction_code='il'
+  // and upsert the canonical COOK tenant (id='COOK', type='county').
+  {
+    code: 'cook',
+    name: 'Cook County, Illinois',
+    type: 'county',
+    administrativeLayer: 'county',
+    isActive: true,
+    fipsCode: '17031',
+    isoAlpha2: null,
+    region: 'Midwest',
+    notes:
+      "Cook County Assessor's Office property tax exemption programs (35 ILCS 200). " +
+      'County-level jurisdiction implementing ADR-094 universal sub-state framework.',
+    associatedAgencies: JSON.stringify([
+      {
+        name: "Cook County Assessor's Office",
+        abbreviation: 'CCAO',
+        url: 'https://www.cookcountyassessor.com',
+      },
+    ]),
+  },
+] as const;
+
+export type TerritoryRow = (typeof TERRITORY_ROWS)[number];

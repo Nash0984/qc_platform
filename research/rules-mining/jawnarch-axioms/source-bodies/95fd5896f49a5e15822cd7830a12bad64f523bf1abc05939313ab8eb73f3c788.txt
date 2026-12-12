@@ -1,0 +1,34 @@
+export { pqaAuditorService } from './pqaAuditor.service';
+export type {
+  PQAErrorType,
+  PQAErrorCategory,
+  PQAPriority,
+  PQAStatus,
+  PQAQueueItem,
+  PQAScanResult,
+  PQACorrectionInput,
+  QCStandards,
+  RootCauseCategory,
+} from './types';
+export { ROOT_CAUSE_TAXONOMY } from './types';
+export {
+  getCorrectionDeadlines,
+  getPriorityThresholds,
+  getQCVerificationStandards,
+} from './pqaConfig.service';
+export {
+  analyzeErrorType,
+  calculatePriority,
+  mapViolationToErrorType,
+  mapRowToQueueItem,
+} from './helpers';
+
+import { incomeVerificationService } from '../../cases/determinations/incomeVerification.service';
+
+export { incomeVerificationService };
+
+// Note: 9 stub classes (PreSubmissionValidatorService, DuplicateClaimDetectorService,
+// ExplainableNudgeService, PermReportingService, PaymentErrorReductionService,
+// PredictiveRiskScoringService, PqaComplianceAuditService, LdssLeagueService,
+// AutoAdjudicationService) and their service singletons were removed — they had zero
+// route consumers. getLocalOfficeLeague is served by pqaAnalyticsService instead.

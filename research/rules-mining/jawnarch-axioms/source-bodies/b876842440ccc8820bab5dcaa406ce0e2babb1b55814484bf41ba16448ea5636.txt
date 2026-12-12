@@ -1,0 +1,130 @@
+/**
+ * Public Eligibility Check Hints Routes — Applicant-Facing Determination Accuracy Hints (Task #755)
+ *
+ * POST /api/intake-hints/eligibility-check
+ *   Public endpoint — no auth or role requirement. Returns only info-severity
+ *   hints from the eligibility check engine so applicants can see constructive
+ *   guidance during self-service intake without exposing eligibility-worker-level
+ *   blocker/warning diagnostics.
+ *
+ *   Blockers and warnings are suppressed. Only actionable info hints and
+ *   per-program eligibility signals (green/amber only) are returned.
+ */
+
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { eligibilityCheckService } from '../../engine/hybrid/eligibility-check/eligibilityCheck.service';
+import { logger } from '../shared/logger.service';
+import { z } from 'zod';
+
+const router = Router();
+
+const EligibilityCheckHintsRequestSchema = z.object({
+  programs: z.array(z.string().min(1).max(32)).min(1).max(10).default(['SNAP']),
+  householdSize: z.coerce.number().int().min(1).max(50).optional().default(1),
+  monthlyGrossIncomeCents: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(100_000_00)
+    .optional()
+    .default(0),
+  monthlyEarnedIncomeCents: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(100_000_00)
+    .optional()
+    .default(0),
+  shelterCostsCents: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(100_000_00)
+    .optional()
+    .default(0),
+  utilityCostsCents: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(100_000_00)
+    .optional()
+    .default(0),
+  hasChildren: z.boolean().optional().default(false),
+  hasElderly: z.boolean().optional().default(false),
+  hasDisabled: z.boolean().optional().default(false),
+  jurisdictionCode: z
+    .string()
+    .min(2)
+    .max(2)
+    .toUpperCase()
+    .optional()
+    .default('US'),
+});
+
+/** @apiDoc {"title":"Get Eligibility Check Hints","auth":"none","description":"Returns plain-language eligibility hints from partial household information.","requestShape":{"programs":"required","householdSize":"required","monthlyGrossIncomeCents":"required","monthlyEarnedIncomeCents":"required","shelterCostsCents":"required","utilityCostsCents":"required","hasChildren":"required","hasElderly":"required","hasDisabled":"required","jurisdictionCode":"required"}} */
+router.post(
+  '/eligibility-check',
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = EligibilityCheckHintsRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid hints request',
+        details: parsed.error.issues,
+      });
+    }
+
+    const result = await eligibilityCheckService.runEligibilityCheck({
+      programs: parsed.data.programs,
+      householdSize: parsed.data.householdSize,
+      monthlyGrossIncomeCents: parsed.data.monthlyGrossIncomeCents,
+      monthlyEarnedIncomeCents: parsed.data.monthlyEarnedIncomeCents,
+      shelterCostsCents: parsed.data.shelterCostsCents,
+      utilityCostsCents: parsed.data.utilityCostsCents,
+      hasChildren: parsed.data.hasChildren,
+      hasElderly: parsed.data.hasElderly,
+      hasDisabled: parsed.data.hasDisabled,
+      jurisdictionCode: parsed.data.jurisdictionCode,
+    });
+
+    const infoHints = result.riskFlags
+      .filter((f) => f.severity === 'info')
+      .map((f) => ({
+        id: f.id,
+        program: f.program,
+        message: f.message,
+        citation: f.citation,
+      }));
+
+    const programSignals: Record<
+      string,
+      { probability: number; label: string }
+    > = {};
+    for (const [prog, data] of Object.entries(result.programs)) {
+      const prob = data.approvalProbability;
+      programSignals[prog] = {
+        probability: prob,
+        label:
+          prob >= 75
+            ? 'Looking good based on what you entered'
+            : 'A few things to check before you submit',
+      };
+    }
+
+    logger.info('[eligibilityCheckHints] Applicant hints served', {
+      programs: parsed.data.programs,
+      infoHintCount: infoHints.length,
+      jurisdictionCode: parsed.data.jurisdictionCode,
+    });
+
+    return res.json({
+      success: true,
+      programSignals,
+      infoHints,
+      suggestedActions: result.suggestedActions,
+    });
+  }),
+);
+
+export default router;

@@ -1,0 +1,352 @@
+import { logger } from '../../../api/shared/logger.service';
+import { getEnv } from '../../../api/infrastructure/envConfig.service';
+import { getDb } from './../../../api/infrastructure/database.ts';
+import {
+  policySources,
+  policyDocuments,
+  manualSections,
+} from '../schema/policy.schema';
+import { eq, and, gte, lte, desc, sql } from 'drizzle-orm';
+
+const legacyStubFlag = getEnv().PRIMARY_SOURCE_MONITOR_STUB;
+if (legacyStubFlag !== undefined && legacyStubFlag !== 'false') {
+  logger.warn(
+    '[DEPRECATED] PRIMARY_SOURCE_MONITOR_STUB env flag is set but the stub has been removed (task #272). Real DB queries are active. Remove this environment variable.',
+  );
+}
+
+export interface ExtractedRule {
+  id?: string;
+  ruleType?: string;
+  description?: string;
+  condition?: string;
+  action?: string;
+  [key: string]: unknown;
+}
+
+/** Shape stored in `manual_sections.metadata` for SNAP manual sections. */
+interface ManualSectionMetadata {
+  category?: string;
+  sourceUrl?: string;
+  rulesCount?: number;
+  status?: string;
+}
+
+export interface MonitoringStatus {
+  sourceId: string;
+  sourceName: string;
+  sourceType: string;
+  jurisdiction: string;
+  lastSyncAt: Date | null;
+  nextScheduledSync: Date | null;
+  status: 'healthy' | 'stale' | 'error' | 'pending_review';
+  documentsCount: number;
+  pendingReviewCount: number;
+  lastError?: string;
+}
+
+export interface TransmittalDocument {
+  id: string;
+  documentId: string;
+  title: string;
+  documentType: 'AT' | 'IM';
+  effectiveDate: Date;
+  program: string;
+  status: 'pending_review' | 'active' | 'superseded';
+  sourceUrl: string;
+  extractedRules: ExtractedRule[];
+  reviewedBy?: string;
+  reviewedAt?: Date;
+  createdAt: Date;
+}
+
+export interface ManualSection {
+  sectionNumber: string;
+  title: string;
+  category: string;
+  sourceUrl: string;
+  lastModified: Date;
+  rulesCount: number;
+  status: 'synced' | 'pending' | 'outdated';
+}
+
+export class PrimarySourceMonitor {
+  private computeNextSync(
+    lastSyncAt: Date | null,
+    syncSchedule: string | null,
+  ): Date | null {
+    if (!lastSyncAt || !syncSchedule || syncSchedule === 'off') return null;
+    const d = new Date(lastSyncAt);
+    if (syncSchedule === 'daily') d.setDate(d.getDate() + 1);
+    else if (syncSchedule === 'weekly') d.setDate(d.getDate() + 7);
+    else if (syncSchedule === 'monthly') d.setMonth(d.getMonth() + 1);
+    else return null;
+    return d;
+  }
+
+  private mapSyncStatus(
+    rawStatus: string | null,
+    lastSuccessfulSyncAt: Date | null,
+  ): MonitoringStatus['status'] {
+    if (rawStatus === 'error') return 'error';
+    if (rawStatus === 'stale') return 'stale';
+    if (rawStatus === 'success' && lastSuccessfulSyncAt) return 'healthy';
+    return 'pending_review';
+  }
+
+  async getMonitoringStatus(): Promise<MonitoringStatus[]> {
+    // Use explicit column selection to avoid referencing schema columns that
+    // may not exist in the live DB (e.g. last_sync_status / last_sync_error
+    // which were added to the schema but not yet in the DB via db:push).
+    const sources = await getDb()
+      .select({
+        id: policySources.id,
+        name: policySources.name,
+        sourceType: policySources.sourceType,
+        jurisdiction: policySources.jurisdiction,
+        lastSyncAt: policySources.lastSyncAt,
+        lastSuccessfulSyncAt: policySources.lastSuccessfulSyncAt,
+        syncStatus: policySources.syncStatus,
+        syncError: policySources.syncError,
+        documentCount: policySources.documentCount,
+        hasNewData: policySources.hasNewData,
+        syncSchedule: policySources.syncSchedule,
+        isActive: policySources.isActive,
+      })
+      .from(policySources)
+      .where(eq(policySources.isActive, true));
+
+    return sources.map((s) => ({
+      sourceId: String(s.id),
+      sourceName: s.name,
+      sourceType: s.sourceType,
+      jurisdiction: s.jurisdiction,
+      lastSyncAt: s.lastSyncAt ?? null,
+      nextScheduledSync: this.computeNextSync(
+        s.lastSyncAt ?? null,
+        s.syncSchedule ?? null,
+      ),
+      status: this.mapSyncStatus(
+        s.syncStatus ?? null,
+        s.lastSuccessfulSyncAt ?? null,
+      ),
+      documentsCount: s.documentCount ?? 0,
+      pendingReviewCount: s.hasNewData ? 1 : 0,
+      lastError: s.syncError ?? undefined,
+    }));
+  }
+
+  async getActionTransmittals(
+    options: {
+      year?: number;
+      status?: string;
+      program?: string;
+      limit?: number;
+    } = {},
+  ): Promise<TransmittalDocument[]> {
+    const { year, status, program, limit = 50 } = options;
+
+    const conditions = [eq(policyDocuments.documentType, 'AT')];
+    if (status) conditions.push(eq(policyDocuments.status, status));
+    if (program) conditions.push(eq(policyDocuments.program, program));
+    if (year) {
+      conditions.push(gte(policyDocuments.effectiveDate, new Date(year, 0, 1)));
+      conditions.push(
+        lte(policyDocuments.effectiveDate, new Date(year, 11, 31)),
+      );
+    }
+
+    const rows = await getDb()
+      .select()
+      .from(policyDocuments)
+      .where(and(...conditions))
+      .orderBy(desc(policyDocuments.effectiveDate))
+      .limit(limit);
+
+    return rows.map((r) => ({
+      id: String(r.id),
+      documentId: r.documentId,
+      title: r.title,
+      documentType: 'AT' as const,
+      effectiveDate: r.effectiveDate,
+      program: r.program,
+      status: r.status as TransmittalDocument['status'],
+      sourceUrl: r.sourceUrl,
+      extractedRules: (r.extractedRules as ExtractedRule[]) ?? [],
+      reviewedBy: r.reviewedBy ?? undefined,
+      reviewedAt: r.reviewedAt ?? undefined,
+      createdAt: r.createdAt ?? new Date(),
+    }));
+  }
+
+  async getInformationMemos(
+    options: {
+      year?: number;
+      status?: string;
+      program?: string;
+      limit?: number;
+    } = {},
+  ): Promise<TransmittalDocument[]> {
+    const { year, status, program, limit = 50 } = options;
+
+    const conditions = [eq(policyDocuments.documentType, 'IM')];
+    if (status) conditions.push(eq(policyDocuments.status, status));
+    if (program) conditions.push(eq(policyDocuments.program, program));
+    if (year) {
+      conditions.push(gte(policyDocuments.effectiveDate, new Date(year, 0, 1)));
+      conditions.push(
+        lte(policyDocuments.effectiveDate, new Date(year, 11, 31)),
+      );
+    }
+
+    const rows = await getDb()
+      .select()
+      .from(policyDocuments)
+      .where(and(...conditions))
+      .orderBy(desc(policyDocuments.effectiveDate))
+      .limit(limit);
+
+    return rows.map((r) => ({
+      id: String(r.id),
+      documentId: r.documentId,
+      title: r.title,
+      documentType: 'IM' as const,
+      effectiveDate: r.effectiveDate,
+      program: r.program,
+      status: r.status as TransmittalDocument['status'],
+      sourceUrl: r.sourceUrl,
+      extractedRules: (r.extractedRules as ExtractedRule[]) ?? [],
+      reviewedBy: r.reviewedBy ?? undefined,
+      reviewedAt: r.reviewedAt ?? undefined,
+      createdAt: r.createdAt ?? new Date(),
+    }));
+  }
+
+  async getSNAPManualSections(): Promise<ManualSection[]> {
+    // Explicit column selection guards against schema/DB drift on columns that
+    // may exist in the Drizzle schema but not yet in the live database.
+    const rows = await getDb()
+      .select({
+        id: manualSections.id,
+        sectionNumber: manualSections.sectionNumber,
+        sectionTitle: manualSections.sectionTitle,
+        sortOrder: manualSections.sortOrder,
+        metadata: manualSections.metadata,
+        updatedAt: manualSections.updatedAt,
+      })
+      .from(manualSections)
+      .orderBy(manualSections.sortOrder, manualSections.sectionNumber);
+
+    return rows.map((r) => {
+      const rawMeta: unknown = r.metadata ?? {};
+      const meta: ManualSectionMetadata =
+        rawMeta !== null && typeof rawMeta === 'object'
+          ? (rawMeta as ManualSectionMetadata)
+          : {};
+      const status = meta.status;
+      const resolvedStatus: ManualSection['status'] =
+        status === 'outdated'
+          ? 'outdated'
+          : status === 'synced'
+            ? 'synced'
+            : 'pending';
+      return {
+        sectionNumber: r.sectionNumber ?? '',
+        title: r.sectionTitle ?? '',
+        category: meta.category ?? 'General',
+        sourceUrl: meta.sourceUrl ?? '',
+        lastModified: r.updatedAt ?? new Date(),
+        rulesCount: typeof meta.rulesCount === 'number' ? meta.rulesCount : 0,
+        status: resolvedStatus,
+      };
+    });
+  }
+
+  async reviewTransmittal(
+    documentId: string,
+    reviewerId: string,
+    approved: boolean,
+    notes?: string,
+  ): Promise<boolean> {
+    try {
+      const newStatus = approved ? 'active' : 'superseded';
+      const numericId = parseInt(documentId, 10);
+      if (isNaN(numericId)) {
+        logger.warn(
+          `reviewTransmittal: non-numeric documentId '${documentId}', skipping DB update`,
+        );
+        return false;
+      }
+      const [updated] = await getDb()
+        .update(policyDocuments)
+        .set({
+          status: newStatus,
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(policyDocuments.id, numericId))
+        .returning({ id: policyDocuments.id });
+      logger.info(
+        `Reviewed transmittal ${documentId} by ${reviewerId}, approved: ${approved}`,
+        {
+          notes,
+        },
+      );
+      return !!updated;
+    } catch (error) {
+      logger.error(`Error reviewing transmittal ${documentId}: ${error}`);
+      return false;
+    }
+  }
+
+  async getStats(): Promise<{
+    totalSources: number;
+    healthySources: number;
+    staleSources: number;
+    errorSources: number;
+    pendingReviews: number;
+    totalRules: number;
+    lastGlobalSync: Date | null;
+  }> {
+    const [statusData, memos, transmittals, rulesResult] = await Promise.all([
+      this.getMonitoringStatus(),
+      this.getInformationMemos(),
+      this.getActionTransmittals(),
+      getDb().execute(sql`
+        SELECT COUNT(*)::int AS value
+        FROM jawn_iee.rac_rules
+        WHERE status = 'approved'
+          AND effective_date <= NOW()
+          AND (expiration_date IS NULL OR expiration_date > NOW())
+      `),
+    ]);
+
+    const pendingReviews =
+      memos.filter((m) => m.status === 'pending_review').length +
+      transmittals.filter((t) => t.status === 'pending_review').length;
+
+    const lastSyncs = statusData
+      .map((s) => s.lastSyncAt)
+      .filter((d): d is Date => d !== null);
+
+    return {
+      totalSources: statusData.length,
+      healthySources: statusData.filter((s) => s.status === 'healthy').length,
+      staleSources: statusData.filter((s) => s.status === 'stale').length,
+      errorSources: statusData.filter((s) => s.status === 'error').length,
+      pendingReviews,
+      totalRules: Number(
+        (rulesResult.rows?.[0] as { value?: number | string } | undefined)
+          ?.value ?? 0,
+      ),
+      lastGlobalSync:
+        lastSyncs.length > 0
+          ? new Date(Math.max(...lastSyncs.map((d) => d.getTime())))
+          : null,
+    };
+  }
+
+}
+
+export const primarySourceMonitor = new PrimarySourceMonitor();

@@ -1,0 +1,68 @@
+/**
+ * Policy embedding refresh.
+ *
+ * The approved RAC projection intentionally has no embedding column.  Until an
+ * external embedding index is provisioned, this service is therefore a
+ * non-mutating, explicit no-op.  In particular it must never attempt to
+ * retrofit vectors into a legacy policy table.
+ */
+import { createLogger } from '../../../api/shared/logger.service';
+
+const log = createLogger('policyEmbeddingRefresh');
+
+export interface EmbeddingRefreshResult extends Record<string, unknown> {
+  formalRulesEmbedded: number;
+  ruleFragmentsEmbedded: number;
+  skipped: number;
+  errors: number;
+  abortedEarly: boolean;
+}
+
+/**
+ * Retained for callers of the old hook. RAC records are projected without
+ * embeddings, so there is no supported write target.
+ */
+export async function embedFormalRuleById(id: string): Promise<boolean> {
+  log.info(
+    '[policy_embedding_refresh] skipped unsupported RAC embedding write',
+    {
+      id,
+      reason:
+        'jawn_iee.rac_rules has no embedding column; external index unavailable',
+    },
+  );
+  return false;
+}
+
+/** Legacy fragment hook, also deliberately non-mutating. */
+export async function embedRuleFragmentById(id: string): Promise<boolean> {
+  log.info(
+    '[policy_embedding_refresh] skipped unsupported RAC embedding write',
+    {
+      id,
+      reason:
+        'approved RAC projections have no embedding column; external index unavailable',
+    },
+  );
+  return false;
+}
+
+/**
+ * No-op until an external/non-mutating embedding sink is available. Counts
+ * remain explicit so schedulers and operators can distinguish this from work.
+ */
+export async function refreshPolicyEmbeddings(
+  lastRun?: Date,
+): Promise<EmbeddingRefreshResult> {
+  log.info('[policy_embedding_refresh] no-op: RAC has no embedding column', {
+    watermark: lastRun?.toISOString() ?? 'none',
+    action: 'no_mutating_embedding_sink',
+  });
+  return {
+    formalRulesEmbedded: 0,
+    ruleFragmentsEmbedded: 0,
+    skipped: 0,
+    errors: 0,
+    abortedEarly: false,
+  };
+}

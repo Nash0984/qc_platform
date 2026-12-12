@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {resolveProgramIncomeZ3Rules} from './programIncomeZ3ParameterBinding';
+import type {PolicySnapshotRule} from './types';
+
+const ccdfRule: PolicySnapshotRule & {z3Logic: string} = {
+  ruleId: 'fr_mi_ccdf_150fpl',
+  description: 'Michigan CCDF monthly income limit',
+  statutoryCitation: 'Michigan CCDF State Plan',
+  regulatoryText: 'Household income must not exceed the effective limit.',
+  fieldName: 'ccdf.income_limit',
+  operator: 'formal',
+  value:
+    '(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel)))',
+  z3Logic:
+    '(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel)))',
+  source: 'state',
+  effectiveDate: '2026-01-01',
+};
+
+test('replaces CCDF policy literals with the exact monthly parameter predicate', () => {
+  const resolved = resolveProgramIncomeZ3Rules(
+    [ccdfRule],
+    'MI',
+    'CCDF',
+    '2026-01-01',
+    {gross: 625000},
+  );
+
+  assert.equal(
+    resolved[0]?.z3Logic,
+    '(assert (<= GrossMonthlyIncome ccdfGrossIncomeLimitCents))',
+  );
+  assert.equal(
+    resolved[0]?.fieldName,
+    'ccdf.gross_income_limit.parameterized',
+  );
+});
+
+test('requires manual review when the exact CCDF parameter is missing', () => {
+  assert.throws(
+    () =>
+      resolveProgramIncomeZ3Rules(
+        [ccdfRule],
+        'MI',
+        'CCDF',
+        '2026-01-01',
+      ),
+    ManualReviewRequiredError,
+  );
+});

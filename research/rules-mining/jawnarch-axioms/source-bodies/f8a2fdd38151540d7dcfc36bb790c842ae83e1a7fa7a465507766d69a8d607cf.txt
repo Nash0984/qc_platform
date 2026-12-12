@@ -1,0 +1,111 @@
+/**
+ * Ohio SWICA Adapter — OH Department of Job and Family Services (ODJFS)
+ *
+ * STUB MODE (default — OH_SWICA_API_KEY not set):
+ *   Returns synthetic wage records; SSN is NOT transmitted.
+ *
+ * LIVE MODE (OH_SWICA_API_KEY set):
+ *   Queries the ODJFS WRIS2 wage-record web service (REST/JSON) which
+ *   holds quarterly employer wage reports filed under the OH Unemployment
+ *   Compensation Law. Live access requires a signed SVES/SWICA MOU.
+ *
+ * Reference: 7 CFR 273.24(b)(2); ORC § 4141 (OH Unemployment Compensation Law)
+ */
+
+import { logger } from '../../../../api/shared/logger.service';
+import { getEnv } from '../../../../api/infrastructure/envConfig.service';
+import type {
+  SwicaAdapter,
+  WageRecord,
+  QuarterRange,
+} from '../swica.interface';
+
+const LOG_TAG = '[OhSwicaAdapter]';
+
+class OhioSwicaAdapter implements SwicaAdapter {
+  readonly jurisdictionCode = 'OH';
+
+  async lookupWageRecord(
+    ssn: string,
+    jurisdictionCode: string,
+    quarterRange: QuarterRange,
+  ): Promise<WageRecord[]> {
+    const env = getEnv();
+    const apiKey = env.OH_SWICA_API_KEY;
+    const apiUrl = env.OH_SWICA_API_URL ?? 'https://jfs.ohio.gov/api/swica/v1';
+
+    if (!apiKey) {
+      logger.warn(
+        `${LOG_TAG} STUB — OH ODJFS WRIS2 live integration not configured. ` +
+          `Set OH_SWICA_API_KEY to enable live cross-match.`,
+        { jurisdictionCode, quarterRange, stubMode: true },
+      );
+
+      return [
+        {
+          jurisdictionCode: 'OH',
+          employerName: 'The Kroger Co',
+          employerFein: '31-STUB001',
+          quarterYear: quarterRange.startQuarter,
+          wagesEarned: 2_860.0,
+          hoursWorked: 229,
+          stub: true,
+        },
+        {
+          jurisdictionCode: 'OH',
+          employerName: 'Procter & Gamble Co',
+          employerFein: '31-STUB002',
+          quarterYear: quarterRange.endQuarter,
+          wagesEarned: 6_200.0,
+          hoursWorked: 468,
+          stub: true,
+        },
+      ];
+    }
+
+    logger.info(`${LOG_TAG} Querying OH ODJFS WRIS2 wage-record API`, {
+      jurisdictionCode,
+      quarterRange,
+    });
+
+    const response = await fetch(`${apiUrl}/wages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ssn, jurisdictionCode, quarterRange }),
+    });
+
+    if (!response.ok) {
+      logger.error(`${LOG_TAG} OH ODJFS WRIS2 wage lookup failed`, {
+        status: response.status,
+        jurisdictionCode,
+        quarterRange,
+      });
+      throw new Error(`OH SWICA lookup failed: HTTP ${response.status}`);
+    }
+
+    const data = (await response.json()) as {
+      wageRecords?: Array<{
+        employerName: string;
+        employerFein?: string;
+        quarterYear: string;
+        wagesEarned: number;
+        hoursWorked?: number;
+      }>;
+    };
+
+    return (data.wageRecords ?? []).map((r) => ({
+      jurisdictionCode: 'OH',
+      employerName: r.employerName,
+      employerFein: r.employerFein,
+      quarterYear: r.quarterYear,
+      wagesEarned: r.wagesEarned,
+      hoursWorked: r.hoursWorked,
+      stub: false,
+    }));
+  }
+}
+
+export const ohSwicaAdapter: SwicaAdapter = new OhioSwicaAdapter();

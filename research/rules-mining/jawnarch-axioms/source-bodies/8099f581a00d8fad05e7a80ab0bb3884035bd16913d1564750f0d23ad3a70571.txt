@@ -1,0 +1,657 @@
+/**
+ * HSDS Ingestion Service — task-5925
+ * ====================================
+ * Scheduled ingestion of Open Referral HSDS v3.0 community resource data
+ * from the findhelp.org API (primary) or Open211 network (fallback).
+ *
+ * Responsible for:
+ *   1. Pulling HSDS-formatted partner data on a configurable schedule
+ *   2. Normalising HSDS v3.0 schema fields to JAWN's community_partner_orgs model
+ *   3. Upserting records into community_partner_orgs (idempotent by org_name + zip_code)
+ *   4. Writing sync results to hsds_sync_log for the admin health dashboard
+ *
+ * HSDS v3.0 entities consumed:
+ *   Organization  → community_partner_orgs (org_name, org_type, contact_*, address, etc.)
+ *   Service       → allowed_activity_types
+ *   Location      → address, city, state_code, zip_code
+ *   Eligibility   → stored in metadata jsonb
+ *   Phone         → contact_phone
+ *
+ * Data sources:
+ *   PRIMARY   findhelp.org partner API   (FINDHELP_API_KEY required)
+ *   FALLBACK  Open211 public API         (no key required)
+ *
+ * Admin health:
+ *   GET /api/admin/integration-health surfaces the last sync entry from
+ *   hsds_sync_log per source, with is_live=true when a real API key is present.
+ */
+
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const LOG_TAG = '[HSDSIngestion]';
+
+const FINDHELP_BASE_URL = 'https://api.findhelp.com/v1';
+const OPEN211_BASE_URL = 'https://api.211.org/api/v1';
+const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_RESULTS_PER_PAGE = 50;
+
+export type HsdsSyncSource = 'findhelp' | 'open211';
+
+export interface HsdsSyncResult {
+  syncId: string;
+  source: HsdsSyncSource;
+  status: 'success' | 'partial' | 'failed';
+  recordsFetched: number;
+  recordsUpserted: number;
+  recordsSkipped: number;
+  isLive: boolean;
+  durationMs: number;
+  errorMessage?: string;
+}
+
+interface HsdsOrganization {
+  id: string;
+  name: string;
+  description?: string;
+  email?: string;
+  url?: string;
+  tax_status?: string;
+  tax_id?: string;
+  year_incorporated?: number;
+  legal_status?: string;
+}
+
+interface HsdsService {
+  id: string;
+  organization_id: string;
+  name: string;
+  status?: string;
+  description?: string;
+  application_process?: string;
+  eligibility_description?: string;
+  fees_description?: string;
+}
+
+interface HsdsLocation {
+  id: string;
+  organization_id?: string;
+  name?: string;
+  address?: {
+    address_1?: string;
+    city?: string;
+    state_province?: string;
+    postal_code?: string;
+    country?: string;
+  };
+}
+
+interface HsdsPhone {
+  id: string;
+  number: string;
+  type?: string;
+}
+
+interface HsdsOrganizationRecord {
+  organization: HsdsOrganization;
+  services?: HsdsService[];
+  locations?: HsdsLocation[];
+  phones?: HsdsPhone[];
+  categories?: Array<{ name?: string; taxonomy_term?: string }>;
+  distance?: number;
+}
+
+class HsdsIngestionService {
+  private readonly findhelpApiKey = getEnv().FINDHELP_API_KEY;
+  private readonly findhelpBaseUrl =
+    getEnv().FINDHELP_API_BASE_URL ?? FINDHELP_BASE_URL;
+  private readonly timeoutMs =
+    getEnv().FINDHELP_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS;
+
+  private async fetchWithTimeout(
+    url: string,
+    options: RequestInit,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private mapOrgTypeFromCategories(categories: string[]): string {
+    const lower = categories.map((c) => c.toLowerCase()).join(' ');
+    if (
+      lower.includes('food') ||
+      lower.includes('pantry') ||
+      lower.includes('meal')
+    )
+      return 'food_bank';
+    if (lower.includes('legal') || lower.includes('law')) return 'legal_aid';
+    if (
+      lower.includes('health') ||
+      lower.includes('medical') ||
+      lower.includes('clinic')
+    )
+      return 'health_services';
+    if (lower.includes('hous') || lower.includes('shelter')) return 'housing';
+    if (
+      lower.includes('child') ||
+      lower.includes('daycare') ||
+      lower.includes('care')
+    )
+      return 'childcare';
+    if (
+      lower.includes('employ') ||
+      lower.includes('workforce') ||
+      lower.includes('job')
+    )
+      return 'workforce';
+    if (lower.includes('immigrant') || lower.includes('refugee'))
+      return 'immigrant_services';
+    if (
+      lower.includes('energy') ||
+      lower.includes('utility') ||
+      lower.includes('heat')
+    )
+      return 'energy_assistance';
+    if (lower.includes('government') || lower.includes('agency'))
+      return 'government';
+    return 'nonprofit';
+  }
+
+  private mapProgramToCategories(category: string): string[] {
+    const map: Record<string, string[]> = {
+      SNAP: ['food pantry', 'food bank'],
+      LIHEAP: ['energy assistance', 'utility assistance'],
+      CCDF: ['child care'],
+      MEDICAID: ['health services'],
+      WIC: ['nutrition', 'WIC'],
+      TANF: ['financial assistance'],
+      SSI: ['disability services'],
+    };
+    return map[category] ?? ['community services'];
+  }
+
+  private async writeSyncLog(params: {
+    syncId: string;
+    source: HsdsSyncSource;
+    status: 'running' | 'success' | 'partial' | 'failed';
+    recordsFetched?: number;
+    recordsUpserted?: number;
+    recordsSkipped?: number;
+    isLive?: boolean;
+    errorMessage?: string;
+    finishedAt?: boolean;
+    zipCodesSynced?: number;
+    triggeredBy?: string;
+  }): Promise<void> {
+    try {
+      if (!params.finishedAt) {
+        await db.execute(sql`
+          INSERT INTO hsds_sync_log (
+            id, sync_source, status, records_fetched, records_upserted,
+            records_skipped, is_live, error_message, zip_codes_synced, triggered_by
+          ) VALUES (
+            ${params.syncId}, ${params.source}, ${params.status},
+            ${params.recordsFetched ?? 0}, ${params.recordsUpserted ?? 0},
+            ${params.recordsSkipped ?? 0}, ${params.isLive ?? false},
+            ${params.errorMessage ?? null}, ${params.zipCodesSynced ?? 0},
+            ${params.triggeredBy ?? 'scheduler'}
+          )
+        `);
+      } else {
+        await db.execute(sql`
+          UPDATE hsds_sync_log SET
+            status = ${params.status},
+            records_fetched = ${params.recordsFetched ?? 0},
+            records_upserted = ${params.recordsUpserted ?? 0},
+            records_skipped = ${params.recordsSkipped ?? 0},
+            is_live = ${params.isLive ?? false},
+            error_message = ${params.errorMessage ?? null},
+            sync_finished_at = now(),
+            zip_codes_synced = ${params.zipCodesSynced ?? 0}
+          WHERE id = ${params.syncId}
+        `);
+      }
+    } catch (err) {
+      logger.warn(`${LOG_TAG} Could not write sync log`, {
+        error: String(err),
+      });
+    }
+  }
+
+  private async upsertPartnerFromHsds(
+    record: HsdsOrganizationRecord,
+    tenantId: string,
+    _source: HsdsSyncSource,
+  ): Promise<'upserted' | 'skipped'> {
+    const org = record.organization;
+    const primaryLocation = record.locations?.[0];
+    const primaryPhone = record.phones?.[0];
+    const categories = (record.categories ?? [])
+      .map((c) => c.name ?? c.taxonomy_term ?? '')
+      .filter(Boolean);
+    const services = (record.services ?? []).map((s) => s.name).filter(Boolean);
+    const orgType = this.mapOrgTypeFromCategories(categories);
+
+    const address = primaryLocation?.address?.address_1 ?? null;
+    const city = primaryLocation?.address?.city ?? null;
+    const jurisdictionCode = primaryLocation?.address?.state_province ?? null;
+    const zipCode = primaryLocation?.address?.postal_code ?? null;
+
+    if (!org.name) return 'skipped';
+
+    try {
+      const activityJson = JSON.stringify(
+        services.length > 0 ? services : categories,
+      );
+
+      await db.execute(sql`
+        INSERT INTO community_partner_orgs (
+          org_name, org_type, contact_email, contact_phone,
+          address, city, jurisdiction_code, zip_code, status,
+          tenant_id, is_verified, scheduled_for_deletion,
+          allowed_activity_types
+        ) VALUES (
+          ${org.name}, ${orgType}, ${org.email ?? null},
+          ${primaryPhone?.number ?? null},
+          ${address}, ${city}, ${jurisdictionCode}, ${zipCode},
+          'active', ${tenantId}, true, false,
+          ${activityJson}::jsonb
+        )
+        ON CONFLICT (org_name, tenant_id) DO UPDATE SET
+          org_type              = EXCLUDED.org_type,
+          contact_email         = EXCLUDED.contact_email,
+          contact_phone         = EXCLUDED.contact_phone,
+          address               = EXCLUDED.address,
+          city                  = EXCLUDED.city,
+          jurisdiction_code     = EXCLUDED.jurisdiction_code,
+          zip_code              = EXCLUDED.zip_code,
+          status                = EXCLUDED.status,
+          is_verified           = EXCLUDED.is_verified,
+          allowed_activity_types = EXCLUDED.allowed_activity_types,
+          updated_at            = NOW()
+      `);
+
+      return 'upserted';
+    } catch (err) {
+      logger.warn(`${LOG_TAG} Upsert failed for org`, {
+        name: org.name,
+        error: String(err),
+      });
+      return 'skipped';
+    }
+  }
+
+  private async fetchFromFindhelp(
+    program: string,
+    zipCode: string,
+    page: number,
+  ): Promise<HsdsOrganizationRecord[]> {
+    const categories = this.mapProgramToCategories(program);
+    const query = categories[0];
+    const url = new URL(`${this.findhelpBaseUrl}/resources/search`);
+    url.searchParams.set('postal_code', zipCode);
+    url.searchParams.set('query', query);
+    url.searchParams.set('radius', '30');
+    url.searchParams.set('per_page', String(DEFAULT_RESULTS_PER_PAGE));
+    url.searchParams.set('page', String(page));
+
+    const resp = await this.fetchWithTimeout(url.toString(), {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${this.findhelpApiKey}`,
+        Accept: 'application/json',
+      },
+    });
+
+    if (!resp.ok) throw new Error(`findhelp HTTP ${resp.status}`);
+
+    const data = (await resp.json()) as {
+      resources?: Array<{
+        id: string;
+        name: string;
+        description?: string;
+        email?: string;
+        url?: string;
+        addresses?: Array<{
+          address_1?: string;
+          city?: string;
+          state?: string;
+          postal_code?: string;
+        }>;
+        phones?: Array<{ number?: string }>;
+        categories?: Array<{ name?: string }>;
+        distance?: number;
+      }>;
+    };
+
+    return (data.resources ?? []).map((r) => ({
+      organization: {
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        email: r.email,
+        url: r.url,
+      },
+      locations: r.addresses?.map((a) => ({
+        id: r.id,
+        address: {
+          address_1: a.address_1,
+          city: a.city,
+          state_province: a.state,
+          postal_code: a.postal_code,
+        },
+      })),
+      phones: (r.phones ?? []).map((p, i) => ({
+        id: `${r.id}-${i}`,
+        number: p.number ?? '',
+      })),
+      categories: (r.categories ?? []).map((c) => ({ name: c.name })),
+      distance: r.distance,
+    }));
+  }
+
+  private async fetchFromOpen211(
+    program: string,
+    zipCode: string,
+  ): Promise<HsdsOrganizationRecord[]> {
+    const categories = this.mapProgramToCategories(program);
+    const keyword = categories[0];
+    const url = new URL(`${OPEN211_BASE_URL}/resources`);
+    url.searchParams.set('zip', zipCode);
+    url.searchParams.set('keyword', keyword);
+    url.searchParams.set('radius', '30');
+    url.searchParams.set('limit', String(DEFAULT_RESULTS_PER_PAGE));
+
+    const resp = await this.fetchWithTimeout(url.toString(), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!resp.ok) throw new Error(`Open211 HTTP ${resp.status}`);
+
+    const data = (await resp.json()) as {
+      resources?: Array<{
+        id?: string;
+        agency_name?: string;
+        program_name?: string;
+        description?: string;
+        address?: string;
+        city?: string;
+        state?: string;
+        zip?: string;
+        phone?: string;
+        website?: string;
+        email?: string;
+        categories?: string[];
+      }>;
+    };
+
+    return (data.resources ?? []).map((r, idx) => ({
+      organization: {
+        id: r.id ?? `open211-${idx}`,
+        name: r.program_name ?? r.agency_name ?? 'Community Resource',
+        description: r.description,
+        email: r.email,
+        url: r.website,
+      },
+      locations: [
+        {
+          id: `loc-${idx}`,
+          address: {
+            address_1: r.address,
+            city: r.city,
+            state_province: r.state,
+            postal_code: r.zip,
+          },
+        },
+      ],
+      phones: r.phone ? [{ id: `phone-${idx}`, number: r.phone }] : [],
+      categories: (r.categories ?? []).map((c) => ({ name: c })),
+    }));
+  }
+
+  async runSync(params: {
+    programs?: string[];
+    zipCodes?: string[];
+    tenantId: string;
+    triggeredBy?: string;
+  }): Promise<HsdsSyncResult> {
+    const { nanoid } = await import('nanoid');
+    const syncId = nanoid(16);
+    const start = Date.now();
+    const programs = params.programs ?? [
+      'SNAP',
+      'LIHEAP',
+      'MEDICAID',
+      'CCDF',
+      'TANF',
+      'WIC',
+      'SSI',
+    ];
+    const zipCodes = params.zipCodes ?? [];
+    const isLive = !!this.findhelpApiKey;
+    const source: HsdsSyncSource = isLive ? 'findhelp' : 'open211';
+
+    logger.info(`${LOG_TAG} Starting HSDS sync`, {
+      syncId,
+      source,
+      zipCodeCount: zipCodes.length,
+    });
+
+    await this.writeSyncLog({
+      syncId,
+      source,
+      status: 'running',
+      isLive,
+      triggeredBy: params.triggeredBy,
+    });
+
+    if (!isLive && zipCodes.length === 0) {
+      const durationMs = Date.now() - start;
+      logger.info(
+        `${LOG_TAG} No API key and no ZIP codes — sync skipped (stub mode)`,
+      );
+      await this.writeSyncLog({
+        syncId,
+        source,
+        status: 'success',
+        recordsFetched: 0,
+        recordsUpserted: 0,
+        recordsSkipped: 0,
+        isLive: false,
+        zipCodesSynced: 0,
+        finishedAt: true,
+        triggeredBy: params.triggeredBy,
+      });
+      return {
+        syncId,
+        source,
+        status: 'success',
+        recordsFetched: 0,
+        recordsUpserted: 0,
+        recordsSkipped: 0,
+        isLive: false,
+        durationMs,
+      };
+    }
+
+    let totalFetched = 0;
+    let totalUpserted = 0;
+    let totalSkipped = 0;
+    let hadError = false;
+    let lastError = '';
+
+    for (const program of programs) {
+      for (const zipCode of zipCodes) {
+        try {
+          let records: HsdsOrganizationRecord[] = [];
+
+          if (isLive) {
+            let page = 1;
+            const MAX_PAGES = 10;
+            while (page <= MAX_PAGES) {
+              const pageRecords = await this.fetchFromFindhelp(
+                program,
+                zipCode,
+                page,
+              );
+              if (pageRecords.length === 0) break;
+              records = records.concat(pageRecords);
+              if (pageRecords.length < DEFAULT_RESULTS_PER_PAGE) break;
+              page++;
+            }
+          } else {
+            records = await this.fetchFromOpen211(program, zipCode);
+          }
+
+          totalFetched += records.length;
+
+          for (const record of records) {
+            const outcome = await this.upsertPartnerFromHsds(
+              record,
+              params.tenantId,
+              source,
+            );
+            if (outcome === 'upserted') totalUpserted++;
+            else totalSkipped++;
+          }
+        } catch (err) {
+          hadError = true;
+          lastError = String(err);
+          logger.warn(`${LOG_TAG} Sync error for program/zip`, {
+            program,
+            zipCode,
+            error: lastError,
+          });
+        }
+      }
+    }
+
+    const durationMs = Date.now() - start;
+    const status =
+      hadError && totalUpserted === 0
+        ? 'failed'
+        : hadError
+          ? 'partial'
+          : 'success';
+
+    await this.writeSyncLog({
+      syncId,
+      source,
+      status,
+      recordsFetched: totalFetched,
+      recordsUpserted: totalUpserted,
+      recordsSkipped: totalSkipped,
+      isLive,
+      errorMessage: lastError || undefined,
+      zipCodesSynced: zipCodes.length,
+      finishedAt: true,
+      triggeredBy: params.triggeredBy,
+    });
+
+    try {
+      await auditLogService.log({
+        action: 'hsds_sync_completed',
+        resource: 'hsds_sync_log',
+        resourceId: syncId,
+        details: {
+          source,
+          status,
+          totalFetched,
+          totalUpserted,
+          isLive,
+          durationMs,
+        },
+        success: status !== 'failed',
+      });
+    } catch (auditErr) {
+      logger.warn(`${LOG_TAG} Audit log write failed`, {
+        syncId,
+        error: auditErr instanceof Error ? auditErr.message : String(auditErr),
+      });
+    }
+
+    logger.info(`${LOG_TAG} Sync complete`, {
+      syncId,
+      status,
+      totalFetched,
+      totalUpserted,
+      totalSkipped,
+      durationMs,
+    });
+
+    return {
+      syncId,
+      source,
+      status,
+      recordsFetched: totalFetched,
+      recordsUpserted: totalUpserted,
+      recordsSkipped: totalSkipped,
+      isLive,
+      durationMs,
+      ...(lastError ? { errorMessage: lastError } : {}),
+    };
+  }
+
+  async getLastSyncStatus(): Promise<{
+    findhelp: {
+      lastSync: string | null;
+      status: string | null;
+      isLive: boolean;
+    };
+    open211: {
+      lastSync: string | null;
+      status: string | null;
+      isLive: boolean;
+    };
+  }> {
+    try {
+      const rows = await db.execute<{
+        sync_source: string;
+        sync_started_at: string;
+        status: string;
+        is_live: boolean;
+      }>(sql`
+        SELECT DISTINCT ON (sync_source)
+          sync_source, sync_started_at, status, is_live
+        FROM hsds_sync_log
+        ORDER BY sync_source, sync_started_at DESC
+      `);
+
+      const findhelp = rows.rows.find((r) => r.sync_source === 'findhelp');
+      const open211 = rows.rows.find((r) => r.sync_source === 'open211');
+
+      return {
+        findhelp: {
+          lastSync: findhelp?.sync_started_at ?? null,
+          status: findhelp?.status ?? null,
+          isLive: findhelp?.is_live ?? !!this.findhelpApiKey,
+        },
+        open211: {
+          lastSync: open211?.sync_started_at ?? null,
+          status: open211?.status ?? null,
+          isLive: open211?.is_live ?? false,
+        },
+      };
+    } catch {
+      return {
+        findhelp: {
+          lastSync: null,
+          status: null,
+          isLive: !!this.findhelpApiKey,
+        },
+        open211: { lastSync: null, status: null, isLive: false },
+      };
+    }
+  }
+}
+
+export const hsdsIngestionService = new HsdsIngestionService();

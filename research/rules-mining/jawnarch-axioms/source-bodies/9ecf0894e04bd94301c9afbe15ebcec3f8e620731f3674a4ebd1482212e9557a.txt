@@ -1,0 +1,155 @@
+// @control(7CFR/273.2-j): New York SNAP broad-based categorical eligibility (BBCE) — statewide waiver (OTDA 16-ADM-06) with three-tier gross income test: Tier A 200% FPL, Tier B 150% FPL, Tier C 130% FPL; asset test eliminated per 7 CFR 273.2(j)
+// @control(42CFR/435.912): New York Medicaid — ACA expansion state; adults 138% FPL under NY Pub. Health Law § 369-ee and 42 CFR 435.912
+// @control(42USC/608a7): New York TANF (Family Assistance) — 60-month federal lifetime limit; benefit standards per NY OTDA state plan (Social Services Law § 350-f; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): New York jurisdiction record scopes all eligibility workers to NY cases only; NYC sub-jurisdiction inherits from NY but operates through HRA with near-state autonomy
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/NY.ts
+ *
+ * New York State — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   New York OTDA (Office of Temporary and Disability Assistance) administers SNAP,
+ *   Family Assistance (TANF), and Safety Net Assistance through the 58 local social
+ *   services districts (57 counties plus NYC). New York DOH (Department of Health)
+ *   administers Medicaid (New York Medicaid) and CHIP (Child Health Plus). NYSERDA
+ *   and local CAAs administer LIHEAP (HEAP).
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — NewYorkRulesEngine):
+ *   SNAP     — BBCE statewide waiver (OTDA 16-ADM-06) with three-tier gross income test:
+ *              Tier A 200% FPL (elderly/disabled/households with children),
+ *              Tier B 150% FPL (households with earned income, no Tier-A markers),
+ *              Tier C 130% FPL (all other households); asset test eliminated; 7 CFR 273.2(j)
+ *              Note: NYC HRA applies 200% FPL flat across all tiers — see NYC.ts
+ *   TANF     — Family Assistance (FA); 60-month federal limit; Safety Net Assistance (SNA)
+ *              for households exceeding 60-month FA limit (Social Services Law § 350-f)
+ *   MEDICAID — ACA expansion state; adults 138% FPL (NY Pub. Health Law § 369-ee; ACA § 2001)
+ *              Children <19: 400% FPL (Child Health Plus / CHIP); Pregnant: 223% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child care subsidy; income ceiling per NY state plan (45 CFR 98.20)
+ *   LIHEAP   — NY Home Energy Assistance Program (HEAP) administered through local CAAs
+ *
+ * Sub-jurisdiction note:
+ *   NYC (New York City HRA) is a municipal sub-jurisdiction of NY with near-state autonomy.
+ *   NYC applies the BBCE waiver at 200% FPL universally (no tier split). NYC also administers
+ *   Safety Net Assistance independently. See jurisdictions/states/NYC.ts for the NYC record.
+ *   New York has 62 counties; county-level records are planned (ADR-026 gap #2).
+ */
+
+/** Base JurisdictionRecord for New York State — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_NY',
+  code: 'NY',
+  name: 'New York',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * New York SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * New York holds a statewide BBCE waiver (OTDA 16-ADM-06) applied through a three-tier
+ * gross income test. Asset test eliminated for all participating households.
+ * Net income test (100% FPL) still applies.
+ *
+ * For NYC, the engine applies 200% FPL universally (no tier split) — see NycRulesEngine.
+ *
+ * Citation: OTDA 16-ADM-06; 7 CFR 273.2(j).
+ */
+export const NY_SNAP_OVERRIDES = {
+  bbceEnabled: true,
+  /**
+   * Tier A gross income limit (elderly, disabled, households with children).
+   * NYC applies this limit universally across all households.
+   */
+  tierAGrossIncomeLimitFplPct: 200,
+  /** Tier B gross income limit (earned income households without Tier-A markers). */
+  tierBGrossIncomeLimitFplPct: 150,
+  /** Tier C gross income limit (all other households). */
+  tierCGrossIncomeLimitFplPct: 130,
+  /** Net income limit remains standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test waived under BBCE. */
+  assetTestWaived: true,
+  citations: ['OTDA 16-ADM-06', '7 CFR 273.2(j)'],
+} as const;
+
+/**
+ * New York TANF (Family Assistance) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: NewYorkRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Family Assistance (FA) is NY's TANF-funded programme subject to the 60-month federal limit.
+ * After exhausting FA, households may qualify for Safety Net Assistance (SNA), a state-funded
+ * program for two-parent families and single adults (Social Services Law § 157).
+ * Benefit standards are DB-backed per ADR-010 fail-closed policy.
+ *
+ * Citation: Social Services Law § 350-f; 42 U.S.C. § 608(a)(7).
+ */
+export const NY_TANF_OVERRIDES = {
+  programName: 'New York Family Assistance (FA)',
+  /** Income limit as FPL percentage (benefit schedule DB-backed). */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months (federal 60-month; NY applies full federal limit for FA). */
+  lifetimeMonthLimit: 60,
+  /**
+   * Safety Net Assistance (SNA) continues after FA exhaustion under state funds.
+   * SNA is not a TANF programme but extends income support beyond the federal 60-month limit.
+   */
+  safetyNetAssistanceAvailable: true,
+  citations: ['Social Services Law § 350-f', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * New York Medicaid programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: NewYorkRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * New York is an ACA expansion state. NY Medicaid covers adults 19–64 at or below 138% FPL.
+ * Children are covered through Child Health Plus (CHIP) at very high income thresholds.
+ *
+ * Citations: NY Pub. Health Law § 369-ee; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const NY_MEDICAID_OVERRIDES = {
+  programName: 'New York Medicaid',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (Child Health Plus / CHIP). */
+  childrenFplPct: 400,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 223,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['NY Pub. Health Law § 369-ee', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * New York LIHEAP (Home Energy Assistance Program) overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: NewYorkRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * NY HEAP is administered by OTDA through local social services districts and CAAs.
+ * Regular and Emergency benefit components available.
+ *
+ * Citation: 42 U.S.C. § 8624; New York HEAP State Plan.
+ */
+export const NY_LIHEAP_OVERRIDES = {
+  programName: 'New York Home Energy Assistance Program (HEAP)',
+  administeredBy: 'NY OTDA / Local Social Services Districts',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'New York HEAP State Plan'],
+} as const;

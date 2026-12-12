@@ -1,0 +1,1333 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import {
+  Router,
+  type Request,
+  type Response,
+  type NextFunction,
+} from 'express';
+import { v4 as uuidv4 } from 'uuid';
+import { createLogger } from '../shared/logger.service';
+import { requireAuth, requireStaff, requireRole } from '../middleware/auth';
+import { parsePagination } from '../middleware/pagination';
+import { eligibilityEngineFacade } from '../../engine/hybrid/eligibilityEngine/facade';
+import { aiOrchestrator } from '../../cases/determinations/aiOrchestrator.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { trainingService } from '../infrastructure/training.service';
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+
+const lessonVerificationSchema = z.object({
+  engine: z
+    .enum(['z3_prover', 'gemini_ai', 'dual_engine', 'manual'])
+    .optional()
+    .default('dual_engine'),
+});
+
+const completionUpdateSchema = z.object({
+  progressPercent: z.number().int().min(0).max(100).optional(),
+  completedAt: z.string().datetime().optional().nullable(),
+  score: z.number().min(0).max(100).optional(),
+  notes: z.string().max(2000).optional(),
+  status: z
+    .enum(['not_started', 'in_progress', 'completed', 'failed'])
+    .optional(),
+});
+
+const createModuleSchema = z.object({
+  name: z.string().min(1).max(500).optional(),
+  description: z.string().max(5000).optional(),
+  category: z.string().max(100).optional(),
+  difficulty: z.enum(['beginner', 'intermediate', 'advanced']).optional(),
+  estimatedDuration: z.number().int().min(1).max(480).optional(),
+  passingScore: z.number().int().min(0).max(100).optional(),
+  status: z
+    .enum(['draft', 'active', 'archived', 'published', 'verified'])
+    .optional(),
+});
+
+const createLessonSchema = z.object({
+  moduleId: z.string().min(1),
+  title: z.string().max(500).optional(),
+  content: z.unknown().optional(),
+  contentType: z.string().max(100).optional(),
+  contentBody: z.unknown().optional(),
+  policyStatements: z.array(z.unknown()).optional(),
+  cfrCitations: z.array(z.string()).optional(),
+  statutoryReferences: z.array(z.unknown()).optional(),
+  keyTermsDefinitions: z.unknown().optional(),
+  practiceScenarios: z.array(z.unknown()).optional(),
+  assessmentQuestions: z.array(z.unknown()).optional(),
+  interactiveElements: z.unknown().optional(),
+});
+
+const startCompletionSchema = z.object({
+  moduleId: z.string().min(1),
+  attemptNumber: z.number().int().min(1).optional(),
+});
+
+const routeLogger = createLogger('training');
+
+const router = Router();
+
+const _TrainingModuleCreateSchema = z
+  .object({
+    title: z.string().optional(),
+    contentType: z.string().optional(),
+    contentBody: z.string().optional(),
+    policyStatements: z.array(z.string()).optional(),
+    cfrCitations: z.array(z.string()).optional(),
+    statutoryReferences: z.array(z.string()).optional(),
+    keyTermsDefinitions: z.record(z.string()).optional(),
+    practiceScenarios: z.array(z.string()).optional(),
+    assessmentQuestions: z.array(z.record(z.unknown())).optional(),
+    interactiveElements: z.boolean().optional(),
+  })
+  .passthrough();
+
+router.use(requireAuth, requireStaff);
+router.use(
+  requireRole(
+    'training_staff',
+    'eligibility_worker',
+    'qc_reviewer',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'platform_admin',
+  ),
+);
+
+function getUserId(req: Request): string {
+  return req.user?.id || 'system';
+}
+
+async function verifyWithZ3(
+  lessonContent: Record<string, unknown>,
+  req?: Request,
+): Promise<Record<string, unknown>> {
+  const startTime = Date.now();
+
+  const policyStatements = (lessonContent.policyStatements as unknown[]) || [];
+  const cfrCitations = (lessonContent.cfrCitations as string[]) || [];
+
+  try {
+    const explanationParts: string[] = [];
+    for (const statement of policyStatements) {
+      const s = statement as { text?: string };
+      if (s.text) {
+        explanationParts.push(s.text);
+      }
+    }
+    for (const citation of cfrCitations) {
+      if (citation) {
+        explanationParts.push(`Policy reference: ${citation}`);
+      }
+    }
+
+    const syntheticFacts = {
+      applicant_submitted_training_content: true,
+      content_has_policy_statements: policyStatements.length > 0,
+      content_has_cfr_citations: cfrCitations.length > 0,
+      cfr_citation_count: cfrCitations.length,
+      policy_statement_count: policyStatements.length,
+    };
+
+    const verificationResult = await eligibilityEngineFacade.runFullPipeline(
+      String(req?.user?.id || 'system_training'),
+      'training_lesson_verification',
+      syntheticFacts,
+      explanationParts.join('\n'),
+      req,
+    );
+
+    const violations: string[] = [];
+    if (!verificationResult.z3Result?.satisfiable) {
+      if (cfrCitations.length === 0)
+        violations.push('No CFR citations found in lesson content');
+      if (policyStatements.length === 0)
+        violations.push('No policy statements found in lesson content');
+    }
+
+    const isCompliant =
+      violations.length === 0 &&
+      (verificationResult.z3Result?.satisfiable ?? true);
+
+    return {
+      satisfiabilityStatus: isCompliant ? 'SAT' : 'UNSAT',
+      policyCompliance: isCompliant,
+      violations,
+      fallbackUsed: false,
+      processingTimeMs: Date.now() - startTime,
+      proofTrace: verificationResult.z3Result || {
+        engine: 'neuro_symbolic_hybrid',
+        rulesChecked: policyStatements.length + cfrCitations.length,
+        timestamp: new Date().toISOString(),
+      },
+    };
+  } catch (error) {
+    routeLogger.warn('Z3 verification failed, using fallback heuristic', {
+      error: safeError(error, 'Internal server error'),
+    });
+
+    const violations: string[] = [];
+    if (cfrCitations.length === 0)
+      violations.push('No CFR citations found in lesson content');
+    if (policyStatements.length === 0)
+      violations.push('No policy statements found in lesson content');
+
+    const invalidCitations = cfrCitations.filter(
+      (c: string) => !c.match(/\d+\s+CFR\s+\d+/i),
+    );
+    if (invalidCitations.length > 0) {
+      violations.push(
+        `Invalid CFR citation format: ${invalidCitations.join(', ')}`,
+      );
+    }
+
+    const isCompliant = violations.length === 0;
+
+    return {
+      satisfiabilityStatus: isCompliant ? 'SAT' : 'UNSAT',
+      policyCompliance: isCompliant,
+      violations,
+      // Callers and UI should surface this flag — Z3 was unavailable and
+      // only regex citation-format checks ran. The verdict is weaker than a
+      // real SMT proof.
+      fallbackUsed: true,
+      processingTimeMs: Date.now() - startTime,
+      proofTrace: {
+        engine: 'fallback_string_matching',
+        rulesChecked: policyStatements.length + cfrCitations.length,
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+}
+
+async function verifyWithGemini(
+  lessonContent: Record<string, unknown>,
+  tenantId?: string,
+): Promise<Record<string, unknown>> {
+  const startTime = Date.now();
+
+  const contentBody = (lessonContent.contentBody as string) || '';
+  const title = (lessonContent.title as string) || '';
+
+  const wordCount = contentBody.split(/\s+/).length;
+  const hasExamples =
+    contentBody.toLowerCase().includes('example') ||
+    contentBody.toLowerCase().includes('scenario');
+  const hasKeyTerms =
+    ((lessonContent.keyTermsDefinitions as unknown[]) || []).length > 0;
+  const hasAssessment =
+    ((lessonContent.assessmentQuestions as unknown[]) || []).length > 0;
+
+  try {
+    const prompt = `You are an expert training content reviewer for government benefits programs (SNAP/food stamps).
+Analyze the following training lesson for accuracy, clarity, and completeness.
+
+Title: ${title}
+Content: ${contentBody.substring(0, 3000)}
+Key Terms Defined: ${hasKeyTerms ? 'Yes' : 'No'}
+Assessment Questions Included: ${hasAssessment ? 'Yes' : 'No'}
+Number of Examples/Scenarios: ${hasExamples ? 'Present' : 'None'}
+
+Respond with ONLY a JSON object (no markdown, no code fences) with these exact fields:
+{
+  "contentScore": <number 0-100, how thorough and complete the content is>,
+  "accuracyScore": <number 0-100, how accurate the policy information is>,
+  "clarityScore": <number 0-100, how clear and readable the content is>,
+  "suggestions": [<array of specific improvement suggestions as strings>]
+}`;
+
+    const aiResponse = await aiOrchestrator.generateText(prompt, {
+      feature: 'training_content_verification',
+      priority: 'normal',
+      tenantId,
+    });
+
+    const jsonMatch = aiResponse.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      let parsed;
+      try {
+        parsed = JSON.parse(jsonMatch[0]);
+      } catch {
+        throw new Error('Failed to parse AI response as JSON');
+      }
+      const contentScore = Math.min(
+        100,
+        Math.max(0, Number(parsed.contentScore) || 70),
+      );
+      const accuracyScore = Math.min(
+        100,
+        Math.max(0, Number(parsed.accuracyScore) || 75),
+      );
+      const clarityScore = Math.min(
+        100,
+        Math.max(0, Number(parsed.clarityScore) || 70),
+      );
+      const suggestions = Array.isArray(parsed.suggestions)
+        ? parsed.suggestions
+        : [];
+
+      return {
+        contentScore,
+        accuracyScore,
+        clarityScore,
+        overallScore: Math.round(
+          (contentScore + accuracyScore + clarityScore) / 3,
+        ),
+        suggestions,
+        analysisDetails: {
+          wordCount,
+          hasExamples,
+          hasKeyTerms,
+          hasAssessment,
+          engine: 'gemini',
+          processingTimeMs: Date.now() - startTime,
+        },
+      };
+    }
+
+    throw new Error('Failed to parse AI response as JSON');
+  } catch (error) {
+    routeLogger.warn(
+      'Gemini content verification failed, using fallback heuristic scoring',
+      {
+        error: safeError(error, 'Internal server error'),
+      },
+    );
+
+    let contentScore = 70;
+    let accuracyScore = 75;
+    let clarityScore = 70;
+
+    if (wordCount > 200) contentScore += 10;
+    if (wordCount > 500) contentScore += 5;
+    if (hasExamples) contentScore += 10;
+    if (hasKeyTerms) accuracyScore += 15;
+    if (hasAssessment) contentScore += 5;
+
+    const suggestions: string[] = [];
+    if (!hasExamples)
+      suggestions.push(
+        'Add practical examples or scenarios to improve understanding',
+      );
+    if (!hasKeyTerms) suggestions.push('Define key terms to ensure clarity');
+    if (!hasAssessment)
+      suggestions.push('Add assessment questions to verify learning');
+    if (wordCount < 100)
+      suggestions.push('Expand content for better coverage of the topic');
+
+    const readabilityScore = Math.min(
+      100,
+      60 +
+        (hasExamples ? 15 : 0) +
+        (hasKeyTerms ? 10 : 0) +
+        Math.min(15, wordCount / 50),
+    );
+    clarityScore = Math.round(readabilityScore);
+
+    return {
+      contentScore: Math.min(100, contentScore),
+      accuracyScore: Math.min(100, accuracyScore),
+      clarityScore: Math.min(100, clarityScore),
+      overallScore: Math.round(
+        (contentScore + accuracyScore + clarityScore) / 3,
+      ),
+      suggestions,
+      analysisDetails: {
+        wordCount,
+        hasExamples,
+        hasKeyTerms,
+        hasAssessment,
+        engine: 'fallback_heuristic',
+        processingTimeMs: Date.now() - startTime,
+      },
+    };
+  }
+}
+
+/** @apiDoc {"title":"List Error Reports","auth":"none","description":"Returns a list of error reports records in the Training domain. No authentication required."} */
+router.get(
+  '/error-reports',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const reports = await trainingService.getErrorReports(100);
+
+      const response = reports.map((r: Record<string, unknown>) => ({
+        id: r.id,
+        category: r.errorCategory,
+        subcategory: r.errorSubcategory,
+        severity: r.severity,
+        description: r.description,
+        caseId: r.caseId,
+        status: r.remediationStatus,
+        createdAt: r.createdAt,
+      }));
+
+      res.json({ success: true, data: response, total: response.length });
+    } catch (error) {
+      routeLogger.error('Error fetching error reports', {
+        action: 'fetchErrorReports',
+        route: '/api/training/error-reports',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"none","description":"Returns a list of stats records in the Training domain. No authentication required."} */
+router.get(
+  '/stats',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const stats = await trainingService.getStats();
+      res.json(stats);
+    } catch (error) {
+      routeLogger.error('Error fetching training stats', {
+        action: 'fetchStats',
+        route: '/api/training/stats',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Lessons","auth":"none","description":"Returns a list of lessons records in the Training domain. Supports ?fallbackOnly=true to return only lessons where z3_fallback_used is true."} */
+router.get(
+  '/lessons',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const pagination = parsePagination(req);
+      const fallbackOnly = req.query.fallbackOnly === 'true';
+      const lessons = await trainingService.getLessonPlans(
+        pagination,
+        fallbackOnly ? { fallbackOnly: true } : undefined,
+      );
+
+      const response = lessons.map((l: Record<string, unknown>) => {
+        return {
+          ...l,
+          content: {
+            objectives: l.policyStatements || [],
+            policyStatements: l.policyStatements || [],
+            cfrCitations: l.cfrCitations || [],
+          },
+          z3Score: l.geminiQualityScore ? Number(l.geminiQualityScore) : null,
+          geminiScore: l.geminiQualityScore
+            ? Number(l.geminiQualityScore)
+            : null,
+          z3FallbackUsed:
+            l.z3FallbackUsed != null ? Boolean(l.z3FallbackUsed) : null,
+          lastVerifiedAt: l.lastVerifiedAt ?? null,
+          createdBy: 'system',
+        };
+      });
+
+      res.json({ success: true, data: response, total: response.length });
+    } catch (error) {
+      routeLogger.error('Error fetching lessons', {
+        action: 'fetchLessons',
+        route: '/api/training/lessons',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Module By Error Category","auth":"supervisor","description":"Returns the best-match published/verified training module for a given QC error category."} */
+router.get(
+  '/modules/by-category/:category',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const category = String(req.params.category);
+      const module = await trainingService.findModuleByErrorCategory(category);
+      if (!module) {
+        return res.status(404).json({
+          success: false,
+          error: 'No published module for this category',
+        });
+      }
+      res.json({
+        success: true,
+        data: {
+          ...module,
+          name: module.title,
+          category: module.errorCategory,
+          difficulty: module.difficultyLevel,
+          estimatedDuration: module.estimatedDurationMinutes,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Error fetching module by category', {
+        action: 'fetchModuleByCategory',
+        route: '/api/training/modules/by-category/:category',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Modules","auth":"none","description":"Returns a list of modules records in the Training domain. No authentication required."} */
+router.get(
+  '/modules',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const codeFilter = req.query.code as string | undefined;
+      const pagination = parsePagination(req);
+      const modules = await trainingService.getModules(
+        codeFilter ? { code: codeFilter } : undefined,
+        pagination,
+      );
+
+      const response = modules.map((m: Record<string, unknown>) => ({
+        ...m,
+        name: m.title,
+        category: m.errorCategory,
+        difficulty: m.difficultyLevel,
+        estimatedDuration: m.estimatedDurationMinutes,
+        isActive: m.status === 'published' || m.status === 'verified',
+      }));
+
+      res.json({ success: true, data: response, total: response.length });
+    } catch (error) {
+      routeLogger.error('Error fetching training modules', {
+        action: 'fetchModules',
+        route: '/api/training/modules',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Module","auth":"none","description":"Returns a single modules record by the provided identifier. No authentication required."} */
+router.get(
+  '/modules/:id',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id);
+      const module = await trainingService.getModuleById(id);
+
+      if (!module) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Module not found' });
+      }
+
+      const lessons = await trainingService.getLessonsByModule(id);
+      res.json({ ...module, lessons });
+    } catch (error) {
+      routeLogger.error('Error fetching training module', {
+        action: 'fetchModule',
+        route: '/api/training/modules/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Module","auth":"none","description":"Creates a new modules record. No authentication required.","requestShape":{"name":"required","description":"required","category":"required","difficulty":"required","estimatedDuration":"required"}} */
+router.post(
+  '/modules',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const moduleParseResult = createModuleSchema.safeParse(req.body);
+      if (!moduleParseResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Validation failed',
+          details: moduleParseResult.error.flatten(),
+        });
+      }
+      const {
+        name,
+        description,
+        category,
+        difficulty,
+        estimatedDuration,
+        passingScore,
+        status: rawStatus,
+      } = moduleParseResult.data;
+
+      const statusMap: Record<string, string> = {
+        active: 'published',
+        draft: 'draft',
+        archived: 'archived',
+        published: 'published',
+        verified: 'verified',
+      };
+      const resolvedStatus = (rawStatus ? statusMap[rawStatus] : 'draft') as
+        | 'draft'
+        | 'published'
+        | 'archived'
+        | 'pending_verification'
+        | 'verified';
+
+      const moduleData = {
+        id: uuidv4(),
+        code: `MOD-${Date.now().toString(36).toUpperCase()}`,
+        title: name || 'Untitled Module',
+        description: description || '',
+        errorCategory: category || 'snap_policy',
+        difficultyLevel: difficulty || 'intermediate',
+        estimatedDurationMinutes: estimatedDuration || 60,
+        passingScore: passingScore ?? 80,
+        createdBy: userId,
+        status: resolvedStatus,
+      };
+
+      const newModule = await trainingService.createModule(moduleData);
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'TRAINING_MODULE_CREATE',
+          resource: 'training_module',
+          resourceId: String(newModule.id),
+          details: {
+            title: moduleData.title,
+            category: moduleData.errorCategory,
+            difficulty: moduleData.difficultyLevel,
+          },
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[training] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const response = {
+        ...newModule,
+        name: newModule.title,
+        category: newModule.errorCategory,
+        difficulty: newModule.difficultyLevel,
+        estimatedDuration: newModule.estimatedDurationMinutes,
+        isActive:
+          newModule.status === 'published' || newModule.status === 'verified',
+      };
+
+      res.status(201).json(response);
+    } catch (error) {
+      routeLogger.error('Error creating training module', {
+        action: 'createModule',
+        route: '/api/training/modules',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+const updateModuleSchema = z.object({
+  title: z.string().min(1).max(500).optional(),
+  description: z.string().max(5000).optional(),
+  category: z.string().max(100).optional(),
+  difficulty: z.enum(['beginner', 'intermediate', 'advanced']).optional(),
+  estimatedDuration: z.number().int().min(1).max(480).optional(),
+  passingScore: z.number().int().min(0).max(100).optional(),
+  status: z
+    .enum(['draft', 'active', 'archived', 'published', 'verified'])
+    .optional(),
+});
+
+/** @apiDoc {"title":"Update Module","auth":"training_staff","description":"Updates an existing training module by id."} */
+router.patch(
+  '/modules/:id',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id);
+      const parseResult = updateModuleSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Validation failed',
+          details: parseResult.error.flatten(),
+        });
+      }
+
+      const {
+        title,
+        description,
+        category,
+        difficulty,
+        estimatedDuration,
+        passingScore,
+        status,
+      } = parseResult.data;
+
+      const updateData: Record<string, unknown> = {};
+      if (title !== undefined) updateData.title = title;
+      if (description !== undefined) updateData.description = description;
+      if (category !== undefined) updateData.errorCategory = category;
+      if (difficulty !== undefined) updateData.difficultyLevel = difficulty;
+      if (estimatedDuration !== undefined)
+        updateData.estimatedDurationMinutes = estimatedDuration;
+      if (passingScore !== undefined) updateData.passingScore = passingScore;
+      if (status !== undefined) {
+        const statusMap: Record<string, string> = {
+          active: 'published',
+          draft: 'draft',
+          archived: 'archived',
+          published: 'published',
+          verified: 'verified',
+        };
+        updateData.status = statusMap[status] ?? status;
+      }
+
+      const updated = await trainingService.updateModule(
+        id,
+        updateData as never,
+      );
+      if (!updated) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Module not found' });
+      }
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'TRAINING_MODULE_UPDATE',
+          resource: 'training_module',
+          resourceId: id,
+          details: updateData,
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[training] audit log failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const response = {
+        ...updated,
+        name: updated.title,
+        category: updated.errorCategory,
+        difficulty: updated.difficultyLevel,
+        estimatedDuration: updated.estimatedDurationMinutes,
+        isActive:
+          updated.status === 'published' || updated.status === 'verified',
+      };
+
+      res.json({ success: true, data: response });
+    } catch (error) {
+      routeLogger.error('Error updating training module', {
+        action: 'updateModule',
+        route: '/api/training/modules/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+const _TrainingLessonSchema = z
+  .object({
+    title: z.string(),
+    contentType: z.string().optional(),
+    contentBody: z.string().optional(),
+    policyStatements: z.array(z.string()).optional(),
+    cfrCitations: z.array(z.string()).optional(),
+    statutoryReferences: z.array(z.string()).optional(),
+    keyTermsDefinitions: z.record(z.string()).optional(),
+    practiceScenarios: z.array(z.string()).optional(),
+    assessmentQuestions: z.array(z.record(z.unknown())).optional(),
+    interactiveElements: z.record(z.unknown()).optional(),
+  })
+  .passthrough();
+
+/** @apiDoc {"title":"Create Lesson","auth":"none","description":"Creates a new lessons record. No authentication required.","requestShape":{"title":"required","contentType":"required","contentBody":"required","policyStatements":"required","cfrCitations":"required","statutoryReferences":"required","keyTermsDefinitions":"required","practiceScenarios":"required","assessmentQuestions":"required","interactiveElements":"required"}} */
+router.post(
+  '/modules/:id/lessons',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const _sp = _TrainingLessonSchema.safeParse(req.body);
+      if (!_sp.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _sp.error.issues,
+        });
+      const moduleId = String(req.params.id);
+      const lessonCount = await trainingService.getLessonCount(moduleId);
+
+      const {
+        title,
+        contentType,
+        contentBody,
+        policyStatements,
+        cfrCitations,
+        statutoryReferences,
+        keyTermsDefinitions,
+        practiceScenarios,
+        assessmentQuestions,
+        interactiveElements,
+      } = req.body;
+
+      const lessonData = {
+        id: uuidv4(),
+        moduleId,
+        sequenceOrder: lessonCount + 1,
+        title,
+        contentType,
+        contentBody,
+        policyStatements,
+        cfrCitations,
+        statutoryReferences,
+        keyTermsDefinitions,
+        practiceScenarios,
+        assessmentQuestions,
+        interactiveElements,
+        verificationStatus: 'pending',
+      };
+
+      const newLesson = await trainingService.createLesson(lessonData);
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'TRAINING_LESSON_CREATE',
+          resource: 'lesson_plan',
+          resourceId: String(newLesson.id),
+          details: { moduleId, sequenceOrder: lessonData.sequenceOrder },
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[training] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.status(201).json(newLesson);
+    } catch (error) {
+      routeLogger.error('Error creating lesson plan', {
+        action: 'createModuleLesson',
+        route: '/api/training/modules/:id/lessons',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Lesson","auth":"none","description":"Creates a new lessons record. No authentication required.","requestShape":{"moduleId":"required","title":"required","content":"required","contentType":"required","contentBody":"required","policyStatements":"required","cfrCitations":"required","statutoryReferences":"required","keyTermsDefinitions":"required","practiceScenarios":"required","assessmentQuestions":"required","interactiveElements":"required"}} */
+router.post(
+  '/lessons',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const lessonParseResult = createLessonSchema.safeParse(req.body);
+      if (!lessonParseResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Validation failed',
+          details: lessonParseResult.error.flatten(),
+        });
+      }
+      const { moduleId, title, content } = lessonParseResult.data;
+      const lessonCount = await trainingService.getLessonCount(moduleId);
+
+      const lessonData = {
+        id: uuidv4(),
+        moduleId,
+        title,
+        content,
+        sequenceOrder: lessonCount + 1,
+        verificationStatus: 'pending' as const,
+      };
+
+      const newLesson = await trainingService.createLesson(
+        lessonData as Parameters<typeof trainingService.createLesson>[0],
+      );
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'TRAINING_LESSON_CREATE',
+          resource: 'lesson_plan',
+          resourceId: String(newLesson.id),
+          details: { moduleId, title, sequenceOrder: lessonData.sequenceOrder },
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[training] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.status(201).json(newLesson);
+    } catch (error) {
+      routeLogger.error('Error creating lesson plan', {
+        action: 'createLesson',
+        route: '/api/training/lessons',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Verify Lesson","auth":"none","description":"Validates the supplied verify payload and returns a result. No authentication required.","requestShape":{"engine":"required"}} */
+router.post(
+  '/lessons/:id/verify',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const verifyParseResult = lessonVerificationSchema.safeParse(req.body);
+      if (!verifyParseResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Validation failed',
+          details: verifyParseResult.error.flatten(),
+        });
+      }
+      const lessonId = String(req.params.id);
+      const { engine = 'dual_engine' } = verifyParseResult.data;
+      const userId = getUserId(req);
+
+      const lesson = await trainingService.getLessonById(lessonId);
+
+      if (!lesson) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Lesson not found' });
+      }
+
+      const verificationRunId = uuidv4();
+      let z3Result = null;
+      let geminiResult = null;
+      let overallPassed = false;
+      let dualEngineVerdict = 'pending';
+
+      if (engine === 'z3_prover' || engine === 'dual_engine') {
+        z3Result = await verifyWithZ3(lesson, req);
+      }
+
+      if (engine === 'gemini_ai' || engine === 'dual_engine') {
+        geminiResult = await verifyWithGemini(
+          lesson,
+          req.tenantId ?? req.user?.tenantId ?? undefined,
+        );
+      }
+
+      if (engine === 'dual_engine' && z3Result && geminiResult) {
+        const z3Pass = z3Result.policyCompliance;
+        const geminiPass =
+          ((geminiResult as Record<string, unknown>).overallScore as number) >=
+          70;
+
+        if (z3Pass && geminiPass) {
+          dualEngineVerdict = 'APPROVED';
+          overallPassed = true;
+        } else if (!z3Pass && !geminiPass) {
+          dualEngineVerdict = 'REJECTED';
+        } else if (!z3Pass) {
+          dualEngineVerdict = 'POLICY_ISSUES';
+        } else {
+          dualEngineVerdict = 'CONTENT_ISSUES';
+        }
+      } else if (z3Result) {
+        dualEngineVerdict = z3Result.policyCompliance
+          ? 'Z3_APPROVED'
+          : 'Z3_REJECTED';
+        overallPassed = Boolean(z3Result.policyCompliance);
+      } else if (geminiResult) {
+        dualEngineVerdict =
+          ((geminiResult as Record<string, unknown>).overallScore as number) >=
+          70
+            ? 'AI_APPROVED'
+            : 'AI_REJECTED';
+        overallPassed =
+          ((geminiResult as Record<string, unknown>).overallScore as number) >=
+          70;
+      }
+
+      const verificationRecord = {
+        lessonPlanId: lessonId,
+        verificationRunId,
+        engineUsed: engine as
+          'z3_prover' | 'gemini_ai' | 'dual_engine' | 'manual',
+        z3ProofResult: z3Result,
+        z3SatisfiabilityStatus: z3Result?.satisfiabilityStatus as
+          string | null | undefined,
+        z3UnsatCore: z3Result?.violations
+          ? { violations: z3Result.violations }
+          : null,
+        z3PolicyCompliance: z3Result?.policyCompliance as
+          boolean | null | undefined,
+        geminiAnalysisResult: geminiResult,
+        geminiContentScore: geminiResult?.contentScore?.toString(),
+        geminiAccuracyScore: geminiResult?.accuracyScore?.toString(),
+        geminiClarityScore: geminiResult?.clarityScore?.toString(),
+        geminiSuggestions: geminiResult?.suggestions,
+        dualEngineVerdict,
+        policyViolationsFound: z3Result?.violations || [],
+        contentIssuesFound: geminiResult?.suggestions || [],
+        overallPassed,
+        reviewedBy: userId,
+        processingTimeMs:
+          ((z3Result?.processingTimeMs as number | undefined) ?? 0) +
+          (((
+            (geminiResult as Record<string, unknown> | null)
+              ?.analysisDetails as Record<string, unknown> | null
+          )?.processingTimeMs as number | undefined) ?? 0),
+      };
+
+      const verification =
+        await trainingService.recordVerification(verificationRecord);
+
+      await trainingService.updateLesson(lessonId, {
+        verificationStatus: overallPassed ? 'verified' : 'needs_revision',
+        lastVerifiedAt: new Date(),
+        z3ValidationResult: z3Result,
+        z3FallbackUsed:
+          z3Result != null ? Boolean(z3Result.fallbackUsed) : null,
+        geminiQualityScore: geminiResult?.overallScore?.toString(),
+        dualEngineConsensus: engine === 'dual_engine' ? overallPassed : null,
+        updatedAt: new Date(),
+      } as Parameters<typeof trainingService.updateLesson>[1]);
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'TRAINING_LESSON_VERIFY',
+          resource: 'lesson_plan',
+          resourceId: String(lessonId),
+          details: {
+            engine,
+            verdict: dualEngineVerdict,
+            passed: overallPassed,
+            verificationRunId,
+          },
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[training] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.json({
+        verification,
+        z3Result,
+        geminiResult,
+        verdict: dualEngineVerdict,
+        passed: overallPassed,
+        // true when Z3 was unreachable and only regex citation checks ran.
+        // UI should display a degraded-verification badge in that case.
+        z3FallbackUsed: Boolean(z3Result?.fallbackUsed),
+      });
+    } catch (error) {
+      routeLogger.error('Error verifying lesson', {
+        action: 'verifyLesson',
+        route: '/api/training/lessons/:id/verify',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Error Trends","auth":"none","description":"Returns a list of error trends records in the Training domain. No authentication required."} */
+router.get(
+  '/error-trends',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { errorTrends, previousTrends } =
+        await trainingService.getErrorTrends();
+
+      const previousMap = new Map(
+        previousTrends.map((t: Record<string, unknown>) => [
+          t.category,
+          t.count,
+        ]),
+      );
+
+      const trendsWithDirection = errorTrends.map(
+        (trend: Record<string, unknown>) => {
+          const previousCount =
+            (previousMap.get(trend.category as string) as number | undefined) ||
+            0;
+          const currentCount = trend.count as number;
+
+          let direction: 'up' | 'down' | 'stable' = 'stable';
+          if (currentCount > previousCount * 1.1) direction = 'up';
+          else if (currentCount < previousCount * 0.9) direction = 'down';
+
+          let priority: 'high' | 'medium' | 'low' = 'low';
+          if (currentCount > 20) priority = 'high';
+          else if (currentCount > 10) priority = 'medium';
+
+          return {
+            category: trend.category,
+            count: currentCount,
+            trend: direction,
+            priority,
+            previousCount,
+          };
+        },
+      );
+
+      if (trendsWithDirection.length === 0) {
+        // No real error-report data yet. Return an empty array so the UI can
+        // show an "insufficient data" state. Never synthesise fake trend rows
+        // — that would train staff on non-existent patterns.
+        return res.json([]);
+      }
+
+      res.json(trendsWithDirection);
+    } catch (error) {
+      routeLogger.error('Error fetching error trends', {
+        action: 'fetchErrorTrends',
+        route: '/api/training/error-trends',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Completions","auth":"none","description":"Returns a list of completions records in the Training domain. No authentication required."} */
+router.get(
+  '/completions',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const pagination = parsePagination(req);
+      const completions = await trainingService.getCompletions(
+        userId,
+        pagination,
+      );
+      res.json({ success: true, data: completions, total: completions.length });
+    } catch (error) {
+      routeLogger.error('Error fetching training completions', {
+        action: 'fetchCompletions',
+        route: '/api/training/completions',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+const pushToTeamSchema = z.object({
+  eligibilityWorkerIds: z
+    .array(z.string().min(1))
+    .min(1, 'At least one eligibility worker ID required'),
+});
+
+/** @apiDoc {"title":"Push Module To Team","auth":"supervisor","description":"Supervisor pushes a training module to one or more eligibility workers. Creates pending training completions for each eligibility-worker. Idempotent — already-assigned eligibility workers are skipped."} */
+router.post(
+  '/modules/:id/push-to-team',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const moduleId = String(req.params.id);
+      const module = await trainingService.getModuleById(moduleId);
+      if (!module) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Module not found' });
+      }
+
+      const parseResult = pushToTeamSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Validation failed',
+          details: parseResult.error.flatten(),
+        });
+      }
+
+      const supervisorId = getUserId(req);
+      const supervisorTenantId = req.user?.tenantId ?? null;
+      const { eligibilityWorkerIds } = parseResult.data;
+
+      const validationError =
+        await trainingService.validateEligibilityWorkerIds(
+          eligibilityWorkerIds,
+          supervisorTenantId,
+        );
+      if (validationError) {
+        return res.status(400).json({ success: false, error: validationError });
+      }
+
+      const result = await trainingService.pushModuleToTeam(
+        moduleId,
+        supervisorId,
+        eligibilityWorkerIds,
+      );
+
+      auditLogService
+        .log({
+          userId: supervisorId,
+          action: 'TRAINING_MODULE_PUSH_TO_TEAM',
+          resource: 'training_module',
+          resourceId: moduleId,
+          details: {
+            moduleTitle: module.title,
+            eligibilityWorkerIds: result.eligibilityWorkerIds,
+            pushed: result.pushed,
+            skipped: result.skipped,
+          },
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[training] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.json({ success: true, ...result });
+    } catch (error) {
+      routeLogger.error('Error pushing training module to team', {
+        action: 'pushModuleToTeam',
+        route: '/api/training/modules/:id/push-to-team',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Push Log","auth":"supervisor","description":"Returns supervisor-push event log for a training module — one row per eligibility worker the module was pushed to."} */
+router.get(
+  '/modules/:id/push-log',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const moduleId = String(req.params.id);
+      const log = await trainingService.getPushLog(moduleId);
+      res.json({ success: true, data: log, total: log.length });
+    } catch (error) {
+      routeLogger.error('Error fetching push log', {
+        action: 'fetchPushLog',
+        route: '/api/training/modules/:id/push-log',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Completion","auth":"none","description":"Creates a new completions record. No authentication required.","requestShape":{"moduleId":"required","attemptNumber":"required"}} */
+router.post(
+  '/completions',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const completionStartResult = startCompletionSchema.safeParse(req.body);
+      if (!completionStartResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Validation failed',
+          details: completionStartResult.error.flatten(),
+        });
+      }
+      const { moduleId } = completionStartResult.data;
+
+      const existing = await trainingService.getExistingCompletion(
+        userId,
+        moduleId,
+      );
+      const attemptNumber = existing ? (existing.attemptNumber || 0) + 1 : 1;
+
+      const completion = await trainingService.recordCompletion({
+        userId,
+        moduleId,
+        attemptNumber,
+        progressPercent: 0,
+        lessonsCompleted: [],
+        assessmentScores: [],
+      } as Parameters<typeof trainingService.recordCompletion>[0]);
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'TRAINING_COMPLETION_CREATE',
+          resource: 'training_completion',
+          resourceId: String(completion.id),
+          details: { moduleId, attemptNumber },
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[training] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.status(201).json(completion);
+    } catch (error) {
+      routeLogger.error('Error starting training', {
+        action: 'startTraining',
+        route: '/api/training/completions',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update Completion","auth":"none","description":"Partially updates the completions record identified by the path parameter. No authentication required.","requestShape":{"progressPercent":"required","completedAt":"required","score":"required","notes":"required","status":"required"}} */
+router.patch(
+  '/completions/:id',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id);
+      const completionUpdateResult = completionUpdateSchema.safeParse(req.body);
+      if (!completionUpdateResult.success) {
+        return res.status(400).json({
+          success: false,
+          error: 'Validation failed',
+          details: completionUpdateResult.error.flatten(),
+        });
+      }
+      const updates: Record<string, unknown> = {
+        ...completionUpdateResult.data,
+      };
+
+      if (updates.progressPercent === 100 && !updates.completedAt) {
+        updates.completedAt = new Date();
+      }
+
+      const updated = await trainingService.updateCompletion(
+        parseInt(id),
+        updates,
+      );
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'TRAINING_COMPLETION_UPDATE',
+          resource: 'training_completion',
+          resourceId: String(id),
+          details: {
+            progressPercent: updates.progressPercent,
+            completed: updates.progressPercent === 100,
+          },
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[training] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Error updating training completion', {
+        action: 'updateCompletion',
+        route: '/api/training/completions/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+export default router;

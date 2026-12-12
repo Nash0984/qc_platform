@@ -1,0 +1,142 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { logger } from '../shared/logger.service';
+import { requireAuth } from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { caseDataService } from '../../cases/determinations/caseData.service';
+import { formalRulesService } from '../../engine/policy/rules/formalRules.service';
+
+const router = Router();
+
+router.use(requireAuth);
+
+/** @apiDoc {"title":"Search Cases","auth":"user","description":"Full-text search across cases visible to the authenticated user. Returns matching case IDs, titles, and statuses."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<unknown> => {
+    try {
+      const query = ((req.query.q as string) || '').trim();
+      if (!query) return res.json({ results: [] });
+      auditLogService
+        .logSensitiveAccess(
+          req.user?.id || 'anonymous',
+          'case_search_read',
+          'cases',
+          ['id', 'status'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[search] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      const caseResults = await caseDataService.searchCases(
+        query,
+        req.user?.tenantId ?? undefined,
+      );
+      res.json({
+        results: caseResults.map((c: Record<string, unknown>) => ({
+          type: 'case',
+          id: c.id,
+          title: `Case #${c.id}`,
+          status: c.status,
+        })),
+      });
+    } catch (error) {
+      logger.error('Search failed', { error });
+      res.json({ results: [] });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Search Policies","auth":"user","description":"Keyword search across the policy rule database. Returns matching policy fragments with source citations."} */
+router.get(
+  '/policies',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const query = ((req.query.q as string) || '').trim();
+      const jurisdictionCode = (req.query.state as string) || undefined;
+      const programCode = (req.query.program as string) || undefined;
+
+      if (!query) return res.json({ results: [] });
+
+      const keywords = query
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((w) => w.length > 2)
+        .slice(0, 8);
+
+      const policyResults = await formalRulesService.searchPolicyChatRules({
+        keywords,
+        programCode,
+        jurisdictionCode: jurisdictionCode as Parameters<
+          typeof formalRulesService.searchPolicyChatRules
+        >[0]['jurisdictionCode'],
+      });
+
+      res.json({
+        results: policyResults.map((p: Record<string, unknown>) => ({
+          type: 'policy',
+          id: p.id,
+          citation: p.legal_citation || p.section_number,
+          source: p.source_name,
+          excerpt: String(
+            p.natural_language || p.fragment_content || '',
+          ).substring(0, 300),
+          sourceUrl: p.source_url || null,
+        })),
+        total: policyResults.length,
+      });
+    } catch (error) {
+      logger.error('Policy search failed', { error });
+      res.json({ results: [], total: 0 });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Search Suggestions","auth":"user","description":"Returns autocomplete keyword suggestions for the search box based on a partial query string."} */
+router.get(
+  '/suggest',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const partial = ((req.query.q as string) || '').trim().toLowerCase();
+      if (partial.length < 2) return res.json({ suggestions: [] });
+
+      const commonTerms = [
+        'SNAP eligibility',
+        'Medicaid income limits',
+        'TANF requirements',
+        'LIHEAP application',
+        'SSI disability criteria',
+        'WIC qualifications',
+        'Section 8 housing',
+        'EITC earned income',
+        'child tax credit',
+        'household size',
+        'gross income limit',
+        'net income test',
+        'asset threshold',
+        'categorical eligibility',
+        'expedited service',
+        'recertification deadline',
+        'shelter deduction',
+        'medical deduction',
+        'work requirement',
+        'verification documents',
+      ];
+
+      const suggestions = commonTerms
+        .filter((t) => t.toLowerCase().includes(partial))
+        .slice(0, 8);
+
+      res.json({ suggestions });
+    } catch (error) {
+      logger.error('Search suggest failed', { error });
+      res.json({ suggestions: [] });
+    }
+  }),
+);
+
+export default router;
+
+export { router as searchRouter };

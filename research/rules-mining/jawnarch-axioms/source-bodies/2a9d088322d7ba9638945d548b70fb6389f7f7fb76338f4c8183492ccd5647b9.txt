@@ -1,0 +1,28 @@
+SET search_path TO jawn_iee, pg_catalog;
+
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+ALTER TABLE jawn_iee.program_parameters
+  DROP CONSTRAINT IF EXISTS program_parameters_approved_period_exclusion;
+
+DROP INDEX IF EXISTS jawn_iee.program_parameters_approved_lookup_idx;
+CREATE INDEX program_parameters_approved_lookup_idx
+  ON jawn_iee.program_parameters (
+    program_code,
+    parameter_key,
+    tenant_id,
+    jurisdiction_code,
+    effective_date
+  )
+  WHERE status = 'approved' AND superseded_at IS NULL;
+
+ALTER TABLE jawn_iee.program_parameters
+  ADD CONSTRAINT program_parameters_approved_period_exclusion
+  EXCLUDE USING gist (
+    program_code WITH =,
+    parameter_key WITH =,
+    coalesce(tenant_id, '*') WITH =,
+    coalesce(jurisdiction_code, '*') WITH =,
+    daterange(effective_date, coalesce(expires_at, 'infinity'::date), '[)') WITH &&
+  )
+  WHERE (status = 'approved' AND superseded_at IS NULL);

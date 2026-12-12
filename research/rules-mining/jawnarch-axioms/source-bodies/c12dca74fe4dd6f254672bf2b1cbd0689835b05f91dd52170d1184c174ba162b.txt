@@ -1,0 +1,126 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { asyncHandler } from '../../middleware/errorHandler';
+import { requireMinimumRole } from '../../middleware/auth';
+import { documentStateMachineService } from '../../../documents/classification/documentStateMachine.service';
+import { queryStr } from '../../utils/headerStr';
+
+export const documentStateRouter = Router();
+
+const VALID_DOC_STATUSES = [
+  'uploaded',
+  'classifying',
+  'extracting',
+  'validating',
+  'auto_accepted',
+  'needs_review',
+  'accepted',
+  'rejected',
+  'filed',
+  'extraction_failed',
+  'unclassifiable',
+] as const;
+
+const DocTransitionSchema = z
+  .object({
+    newStatus: z.string(),
+    decision: z.string().optional(),
+    notes: z.string().optional(),
+  })
+  .passthrough();
+
+/** @apiDoc {"title":"Get Document Status","auth":"mount-level","description":"Returns documents in the given processing status. Authentication is enforced at mount level; this router is not publicly accessible."} */
+documentStateRouter.get(
+  '/status/:status',
+  asyncHandler(async (req, res) => {
+    const status = String(req.params.status);
+    if (!(VALID_DOC_STATUSES as readonly string[]).includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: `Invalid status '${status}'. Valid values: ${VALID_DOC_STATUSES.join(', ')}`,
+      });
+    }
+    try {
+      const docs = await documentStateMachineService.listByStatus(
+        status,
+        queryStr(req.query.jurisdictionCode),
+        queryStr(req.query.programType),
+      );
+      res.json(docs);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to list documents by status' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Document Processing Summary","auth":"mount-level","description":"Returns aggregate processing statistics for documents. Authentication is enforced at mount level; this router is not publicly accessible."} */
+documentStateRouter.get(
+  '/stats/summary',
+  asyncHandler(async (req, res) => {
+    try {
+      const stats = await documentStateMachineService.getStats(
+        queryStr(req.query.jurisdictionCode),
+        queryStr(req.query.programType),
+      );
+      res.json(stats);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get processing stats' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Document State","auth":"mount-level","description":"Returns the processing state for a specific document. Authentication is enforced at mount level; this router is not publicly accessible."} */
+documentStateRouter.get(
+  '/:documentId',
+  asyncHandler(async (req, res) => {
+    try {
+      const state = await documentStateMachineService.getProcessingState(
+        String(req.params.documentId),
+      );
+      if (!state)
+        return res
+          .status(404)
+          .json({ success: false, error: 'No processing state found' });
+      res.json(state);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get processing state' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Transition Document State","auth":"min_role:eligibility_worker","description":"Transitions a document to a new processing state. Requires eligibility_worker role or higher; authentication enforced at both mount level and this handler.","requestShape":{"newStatus":"required","decision":"optional","notes":"optional"}} */
+documentStateRouter.post(
+  '/:documentId/transition',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req, res) => {
+    const _p = DocTransitionSchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const { newStatus, decision, notes, ...processingData } = _p.data;
+      const result = await documentStateMachineService.transitionDocument(
+        String(req.params.documentId),
+        newStatus,
+        { id: req.user?.id, role: req.user?.role, decision, notes },
+        processingData,
+      );
+      if (!result.success)
+        return res.status(400).json({ success: false, error: result.error });
+      res.json(result.state);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to transition document' });
+    }
+  }),
+);

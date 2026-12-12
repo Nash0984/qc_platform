@@ -1,0 +1,1083 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { wizardFlowConfigService } from '../../cases/applications/wizardFlowConfig.service';
+import { dataProvenanceService } from '../../engine/policy/research/dataProvenance.service';
+import type { ProvenanceEntry } from '../../engine/policy/research/dataProvenance.service';
+import { snapAdapterConformanceService } from '../../programs/snap/snapAdapterConformance.service';
+import { multiProgramAdapterConformanceService } from '../../engine/hybrid/multiProgramAdapterConformance.service';
+import type { ProgramType } from '../../engine/hybrid/multiProgramAdapterConformance.service';
+import { mefSessionPoolService } from '../../programs/vita/modernizedEFileSessionPool.service';
+import { jurisdictionRoutingService } from '../../cases/determinations/jurisdictionRouting.service';
+import { jurisdictionEligibilityAdapterService } from '../../engine/policy/adapters/jurisdictionEligibilityAdapter.service';
+import { caseEventTrackingService } from '../../cases/determinations/caseEventTracking.service';
+import type { CaseEventInput } from '../../cases/determinations/caseEventTracking.service';
+import { researchPatternsStorage } from '../infrastructure/storage/researchPatterns.storage';
+import { createLogger } from '../shared/logger.service';
+import { queryStr } from '../utils/headerStr';
+import { asType } from '../utils/typeUtils';
+import type { InsertWizardFlowConfig, InsertJurisdictionRoutingConfig, InsertProgramCatalogEntry } from '../../cases/determinations/schema/workflowPatterns.schema';
+import type {
+  InsertJurisdictionEligibilityAdapter,
+  InsertSnapTestCase,
+} from '../infrastructure/storage/researchPatterns.types';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const GenericBodySchema = z.record(z.unknown());
+
+const WizardNextStepSchema = z.object({
+  configId: z.string().optional(),
+  currentStep: z.string().optional(),
+  formState: z.record(z.unknown()).optional(),
+  programType: z.string().optional(),
+  jurisdictionCode: z.string().optional(),
+});
+
+const ProvenanceCompletenessSchema = z.object({
+  requiredFields: z.array(z.string()).optional(),
+});
+
+const ProvenanceVerifySchema = z.object({
+  caseId: z.coerce.number().int().positive(),
+  fieldPath: z.string(),
+});
+
+const SnapTestRunSchema = z.object({
+  jurisdictionCode: z.string().optional(),
+});
+
+const MultiProgramTestRunSchema = z.object({
+  programType: z.string().optional(),
+  jurisdictionCode: z.string().optional(),
+});
+
+const CaseEventSchema = z
+  .object({
+    eventType: z.string().optional(),
+    caseId: z.union([z.string(), z.number()]).optional(),
+  })
+  .passthrough();
+
+const logger = createLogger('research-patterns');
+
+export const wizardFlowRouter = Router();
+export const provenanceRouter = Router();
+export const snapTestRouter = Router();
+export const multiProgramTestRouter = Router();
+export const mefPoolRouter = Router();
+export const routingRouter = Router();
+export const eligibilityAdapterRouter = Router();
+export const caseEventsRouter = Router();
+export const programCatalogRouter = Router();
+
+/** @apiDoc {"title":"List Resolve","auth":"none","description":"Returns a list of resolve records in the Policy domain. No authentication required."} */
+wizardFlowRouter.get(
+  '/resolve',
+  asyncHandler(async (req, res) => {
+    try {
+      const { programType, jurisdictionCode, tenantId, flowType } = req.query;
+      if (!programType)
+        return res
+          .status(400)
+          .json({ success: false, error: 'programType required' });
+      const config = await wizardFlowConfigService.resolveFlow(
+        queryStr(programType),
+        queryStr(jurisdictionCode),
+        queryStr(tenantId),
+        queryStr(flowType),
+      );
+      if (!config)
+        return res
+          .status(404)
+          .json({ success: false, error: 'No flow config found' });
+      res.json(config);
+    } catch (err) {
+      logger.error('Error resolving wizard flow', { error: err });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to resolve wizard flow' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Next Step","auth":"none","description":"Creates a new next step record. No authentication required.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+wizardFlowRouter.post(
+  '/next-step',
+  asyncHandler(async (req, res) => {
+    const _p = WizardNextStepSchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const {
+        configId,
+        currentStep,
+        formState,
+        programType,
+        jurisdictionCode,
+      } = _p.data;
+      let config;
+      if (configId) {
+        const configs = await wizardFlowConfigService.listConfigs();
+        config = configs.find((c) => c.id === Number(configId));
+      } else if (programType) {
+        config = await wizardFlowConfigService.resolveFlow(
+          programType,
+          jurisdictionCode,
+        );
+      }
+      if (!config)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Flow config not found' });
+      const nextStep = await wizardFlowConfigService.resolveNextStep(
+        config,
+        currentStep ?? '',
+        formState || {},
+      );
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'RESEARCH_PATTERN_EXECUTED',
+          resource: 'research_pattern',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[researchPatterns] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json({ nextStep });
+    } catch (err) {
+      logger.error('Error resolving next step', { error: err });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to resolve next step' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List","auth":"min_role:supervisor","description":"Returns a list of list records in the Policy domain. Requires minimum supervisor role."} */
+wizardFlowRouter.get(
+  '/list',
+  asyncHandler(async (req, res) => {
+    try {
+      const configs = await wizardFlowConfigService.listConfigs(
+        queryStr(req.query.programType),
+        queryStr(req.query.jurisdictionCode),
+      );
+      res.json(configs);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to list wizard flow configs' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create ","auth":"min_role:supervisor","description":"Creates a new researchpatterns record. Requires minimum supervisor role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+wizardFlowRouter.post(
+  '/',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const config = await wizardFlowConfigService.createConfig(
+        asType<InsertWizardFlowConfig>(_p.data),
+      );
+      res.status(201).json(config);
+    } catch (err) {
+      logger.error('Error creating wizard flow config', { error: err });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create config' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Replace ","auth":"min_role:supervisor","description":"Replaces the researchpatterns record identified by the path parameter. Requires minimum supervisor role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+wizardFlowRouter.put(
+  '/:id',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const config = await wizardFlowConfigService.updateConfig(
+        parseInt(String(req.params.id)),
+        asType<Partial<InsertWizardFlowConfig>>(_p.data),
+      );
+      if (!config)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Config not found' });
+      res.json(config);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update config' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Version","auth":"none","description":"Returns a single versions record by the provided identifier. No authentication required."} */
+wizardFlowRouter.get(
+  '/versions/:name/:programType',
+  asyncHandler(async (req, res) => {
+    try {
+      const history = await wizardFlowConfigService.getVersionHistory(
+        String(req.params.name),
+        String(req.params.programType),
+        queryStr(req.query.jurisdictionCode),
+      );
+      res.json(history);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get version history' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Case","auth":"none","description":"Returns a single case record by the provided identifier. No authentication required."} */
+provenanceRouter.get(
+  '/case/:caseId',
+  asyncHandler(async (req, res) => {
+    try {
+      const records = await dataProvenanceService.getProvenanceForCase(
+        parseInt(String(req.params.caseId)),
+      );
+      res.json(records);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get provenance' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Field","auth":"none","description":"Returns a single field record by the provided identifier. No authentication required."} */
+provenanceRouter.get(
+  '/case/:caseId/field/:fieldPath',
+  asyncHandler(async (req, res) => {
+    try {
+      const records = await dataProvenanceService.getFieldProvenance(
+        parseInt(String(req.params.caseId)),
+        decodeURIComponent(String(req.params.fieldPath)),
+      );
+      res.json(records);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get field provenance' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Chain","auth":"none","description":"Returns a single chain record by the provided identifier. No authentication required."} */
+provenanceRouter.get(
+  '/case/:caseId/chain/:fieldPath',
+  asyncHandler(async (req, res) => {
+    try {
+      const chain = await dataProvenanceService.getProvenanceChain(
+        parseInt(String(req.params.caseId)),
+        decodeURIComponent(String(req.params.fieldPath)),
+      );
+      res.json(chain);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get provenance chain' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Completenes","auth":"none","description":"Creates a new completeness record. No authentication required.","requestShape":{"requiredFields":"required"}} */
+provenanceRouter.post(
+  '/case/:caseId/completeness',
+  asyncHandler(async (req, res) => {
+    const _p = ProvenanceCompletenessSchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const result = await dataProvenanceService.getProvenanceCompleteness(
+        parseInt(String(req.params.caseId)),
+        _p.data.requiredFields || [],
+      );
+      res.json(result);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to check completeness' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Provenance","auth":"min_role:eligibility_worker","description":"Creates a new provenance record. Requires minimum eligibility_worker role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+provenanceRouter.post(
+  '/record',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const record = await dataProvenanceService.recordProvenance(
+        asType<ProvenanceEntry>(_p.data),
+      );
+      res.status(201).json(record);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to record provenance' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Verify","auth":"min_role:eligibility_worker","description":"Validates the supplied verify payload and returns a result. Requires minimum eligibility_worker role.","requestShape":{"caseId":"required","fieldPath":"required"}} */
+provenanceRouter.post(
+  '/verify',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req, res) => {
+    const _p = ProvenanceVerifySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const { caseId, fieldPath } = _p.data;
+      const record = await dataProvenanceService.verifyProvenance(
+        caseId,
+        fieldPath,
+        req.user?.id || 'system',
+      );
+      if (!record)
+        return res
+          .status(404)
+          .json({ success: false, error: 'No provenance found to verify' });
+      res.json(record);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to verify provenance' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Cases","auth":"min_role:supervisor","description":"Returns a list of cases records in the Policy domain. Requires minimum supervisor role."} */
+snapTestRouter.get(
+  '/cases',
+  asyncHandler(async (req, res) => {
+    try {
+      const cases = await snapAdapterConformanceService.listTestCases(
+        queryStr(req.query.jurisdictionCode),
+      );
+      res.json(cases);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to list test cases' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Case","auth":"min_role:supervisor","description":"Creates a new cases record. Requires minimum supervisor role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+snapTestRouter.post(
+  '/cases',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const testCase = await snapAdapterConformanceService.createTestCase(
+        asType<InsertSnapTestCase>(_p.data),
+      );
+      res.status(201).json(testCase);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create test case' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Run","auth":"min_role:supervisor","description":"Creates a new run record. Requires minimum supervisor role.","requestShape":{"jurisdictionCode":"required"}} */
+snapTestRouter.post(
+  '/run',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = SnapTestRunSchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const result = await snapAdapterConformanceService.runTestSuite(
+        _p.data.jurisdictionCode,
+      );
+      res.json(result);
+    } catch (err) {
+      logger.error('Error running SNAP test suite', { error: err });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to run test suite' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"none","description":"Returns a list of stats records in the Policy domain. No authentication required."} */
+snapTestRouter.get(
+  '/stats',
+  asyncHandler(async (req, res) => {
+    try {
+      const stats = await snapAdapterConformanceService.getStats();
+      res.json(stats);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get test stats' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Cases","auth":"none","description":"Returns a list of cases records in the Policy domain. No authentication required."} */
+multiProgramTestRouter.get(
+  '/cases',
+  asyncHandler(async (req, res) => {
+    try {
+      const rawProgramType = queryStr(req.query.programType);
+      const programType: ProgramType | undefined = rawProgramType
+        ? (rawProgramType as ProgramType)
+        : undefined;
+      const jurisdictionCode =
+        queryStr(req.query.jurisdictionCode) || undefined;
+      const cases = await multiProgramAdapterConformanceService.getTestCases(
+        programType,
+        jurisdictionCode,
+      );
+      res.json(cases);
+    } catch (_err) {
+      res.status(500).json({
+        success: false,
+        error: 'Failed to list multi-program test cases',
+      });
+    }
+  }),
+);
+
+
+/** @apiDoc {"title":"Run","auth":"min_role:supervisor","description":"Creates a new run record. Requires minimum supervisor role.","requestShape":{"programType":"required","jurisdictionCode":"required"}} */
+multiProgramTestRouter.post(
+  '/run',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = MultiProgramTestRunSchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const result = await multiProgramAdapterConformanceService.runTestSuite(
+        _p.data.programType as ProgramType | undefined,
+        _p.data.jurisdictionCode,
+      );
+      res.json(result);
+    } catch (err) {
+      logger.error(
+        'Multi-program test suite error',
+        err instanceof Error ? err : undefined,
+      );
+      res.status(500).json({
+        success: false,
+        error: 'Failed to run multi-program test suite',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"min_role:supervisor","description":"Returns a list of stats records in the Policy domain. Requires minimum supervisor role."} */
+multiProgramTestRouter.get(
+  '/stats',
+  asyncHandler(async (req, res) => {
+    try {
+      const stats = await multiProgramAdapterConformanceService.getStats();
+      res.json(stats);
+    } catch (_err) {
+      res.status(500).json({
+        success: false,
+        error: 'Failed to get multi-program test stats',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Status","auth":"min_role:supervisor","description":"Returns a list of status records in the Policy domain. Requires minimum supervisor role."} */
+mefPoolRouter.get(
+  '/status',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    try {
+      const status = await mefSessionPoolService.getPoolStatus();
+      res.json(status);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get pool status' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Depth","auth":"min_role:supervisor","description":"Returns a list of depth records in the Policy domain. Requires minimum supervisor role."} */
+mefPoolRouter.get(
+  '/queue/depth',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    try {
+      const depth = await mefSessionPoolService.getQueueDepth();
+      res.json(depth);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get queue depth' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Queue","auth":"user","description":"Creates a new queue record. Requires authentication.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+mefPoolRouter.post(
+  '/queue',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const submission = await mefSessionPoolService.enqueueSubmission(
+        asType<{
+          returnId: string;
+          returnType: string;
+          tenantId?: string;
+          priority?: number;
+          xmlPayloadHash?: string;
+          webhookUrl?: string;
+        }>(_p.data),
+      );
+      res.status(201).json(submission);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to enqueue submission' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Submissions","auth":"min_role:supervisor","description":"Returns a list of submissions records in the Policy domain. Requires minimum supervisor role."} */
+mefPoolRouter.get(
+  '/submissions',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    try {
+      const submissions = await mefSessionPoolService.getSubmissions({
+        status: queryStr(req.query.status),
+        tenantId: queryStr(req.query.tenantId),
+        limit: parseInt(queryStr(req.query.limit)) || 50,
+      });
+      res.json(submissions);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get submissions' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Process Next","auth":"min_role:supervisor","description":"Creates a new process next record. Requires minimum supervisor role."} */
+mefPoolRouter.post(
+  '/process-next',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    try {
+      const result = await mefSessionPoolService.processNextSubmission();
+      res.json(result);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to process submission' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Resolve","auth":"none","description":"Returns a list of resolve records in the Policy domain. No authentication required."} */
+routingRouter.get(
+  '/resolve',
+  asyncHandler(async (req, res) => {
+    try {
+      const { jurisdictionCode, countyFips, programType } = req.query;
+      if (!jurisdictionCode || !countyFips || !programType) {
+        return res.status(400).json({
+          success: false,
+          error: 'jurisdictionCode, countyFips, and programType required',
+        });
+      }
+      const result = await jurisdictionRoutingService.resolveOffice(
+        queryStr(jurisdictionCode),
+        queryStr(countyFips),
+        queryStr(programType),
+      );
+      if (!result)
+        return res
+          .status(404)
+          .json({ success: false, error: 'No routing found' });
+      res.json(result);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to resolve routing' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get State","auth":"none","description":"Returns a single state record by the provided identifier. No authentication required."} */
+routingRouter.get(
+  '/state/:jurisdictionCode',
+  asyncHandler(async (req, res) => {
+    try {
+      const offices = await jurisdictionRoutingService.getCountyOffices(
+        String(req.params.jurisdictionCode),
+      );
+      res.json(offices);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get county offices' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Coverage","auth":"min_role:supervisor","description":"Returns a single coverage record by the provided identifier. Requires minimum supervisor role."} */
+routingRouter.get(
+  '/coverage/:jurisdictionCode',
+  asyncHandler(async (req, res) => {
+    try {
+      const coverage = await jurisdictionRoutingService.getCoverageMatrix(
+        String(req.params.jurisdictionCode),
+      );
+      res.json(coverage);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get coverage matrix' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create ","auth":"min_role:supervisor","description":"Creates a new researchpatterns record. Requires minimum supervisor role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+routingRouter.post(
+  '/',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const config = await jurisdictionRoutingService.createRouting(
+        asType<InsertJurisdictionRoutingConfig>(_p.data),
+      );
+      res.status(201).json(config);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create routing config' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Replace ","auth":"min_role:supervisor","description":"Replaces the researchpatterns record identified by the path parameter. Requires minimum supervisor role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+routingRouter.put(
+  '/:id',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const config = await jurisdictionRoutingService.updateRouting(
+        parseInt(String(req.params.id)),
+        asType<Partial<InsertJurisdictionRoutingConfig>>(_p.data),
+      );
+      if (!config)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Routing config not found' });
+      res.json(config);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update routing config' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"none","description":"Returns a list of stats records in the Policy domain. No authentication required."} */
+routingRouter.get(
+  '/stats',
+  asyncHandler(async (req, res) => {
+    try {
+      const stats = await jurisdictionRoutingService.getRoutingStats(
+        queryStr(req.query.jurisdictionCode),
+      );
+      res.json(stats);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get routing stats' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Resolve","auth":"none","description":"Returns a list of resolve records in the Policy domain. No authentication required."} */
+eligibilityAdapterRouter.get(
+  '/resolve',
+  asyncHandler(async (req, res) => {
+    try {
+      const { jurisdictionCode, programType, version } = req.query;
+      if (!jurisdictionCode || !programType) {
+        return res.status(400).json({
+          success: false,
+          error: 'jurisdictionCode and programType required',
+        });
+      }
+      const resolved =
+        await jurisdictionEligibilityAdapterService.resolveAdapter(
+          queryStr(jurisdictionCode),
+          queryStr(programType),
+          queryStr(version) ? parseInt(queryStr(version)) : undefined,
+        );
+      if (!resolved)
+        return res
+          .status(404)
+          .json({ success: false, error: 'No adapter found' });
+      res.json(resolved);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to resolve adapter' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List","auth":"min_role:supervisor","description":"Returns a list of list records in the Policy domain. Requires minimum supervisor role."} */
+eligibilityAdapterRouter.get(
+  '/list',
+  asyncHandler(async (req, res) => {
+    try {
+      const adapters = await jurisdictionEligibilityAdapterService.listAdapters(
+        queryStr(req.query.jurisdictionCode),
+        queryStr(req.query.programType),
+      );
+      res.json(adapters);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to list adapters' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create ","auth":"min_role:supervisor","description":"Creates a new researchpatterns record. Requires minimum supervisor role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+eligibilityAdapterRouter.post(
+  '/',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const adapter = await jurisdictionEligibilityAdapterService.createAdapter(
+        asType<InsertJurisdictionEligibilityAdapter>(_p.data),
+      );
+      res.status(201).json(adapter);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create adapter' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Replace ","auth":"min_role:supervisor","description":"Replaces the researchpatterns record identified by the path parameter. Requires minimum supervisor role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+eligibilityAdapterRouter.put(
+  '/:id',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const adapter = await jurisdictionEligibilityAdapterService.updateAdapter(
+        parseInt(String(req.params.id)),
+        asType<Partial<InsertJurisdictionEligibilityAdapter>>(_p.data),
+      );
+      if (!adapter)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Adapter not found' });
+      res.json(adapter);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update adapter' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Coverage","auth":"none","description":"Returns a list of coverage records in the Policy domain. No authentication required."} */
+eligibilityAdapterRouter.get(
+  '/coverage',
+  asyncHandler(async (req, res) => {
+    try {
+      const coverage =
+        await jurisdictionEligibilityAdapterService.getAdapterCoverage();
+      res.json(coverage);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get adapter coverage' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Version","auth":"none","description":"Returns a single versions record by the provided identifier. No authentication required."} */
+eligibilityAdapterRouter.get(
+  '/versions/:jurisdictionCode/:programType/:adapterName',
+  asyncHandler(async (req, res) => {
+    try {
+      const history =
+        await jurisdictionEligibilityAdapterService.getVersionHistory(
+          String(req.params.jurisdictionCode),
+          String(req.params.programType),
+          String(req.params.adapterName),
+        );
+      res.json(history);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get version history' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get ","auth":"none","description":"Returns a single researchpatterns record by the provided identifier. No authentication required."} */
+caseEventsRouter.get(
+  '/:caseId',
+  asyncHandler(async (req, res) => {
+    try {
+      const events = await caseEventTrackingService.getCaseTimeline(
+        String(req.params.caseId),
+      );
+      res.json(events);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get case events' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create ","auth":"min_role:supervisor","description":"Creates a new researchpatterns record. Requires minimum supervisor role.","requestShape":{"eventType":"required","caseId":"required"}} */
+caseEventsRouter.post(
+  '/',
+  asyncHandler(async (req, res) => {
+    const _p = CaseEventSchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const event = await caseEventTrackingService.recordEvent(
+        asType<CaseEventInput>(_p.data),
+      );
+      res.status(201).json(event);
+    } catch (_err) {
+      res.status(500).json({ success: false, error: 'Failed to record event' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Type","auth":"min_role:supervisor","description":"Returns a single type record by the provided identifier. Requires minimum supervisor role."} */
+caseEventsRouter.get(
+  '/type/:eventType',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req, res) => {
+    try {
+      const events = await caseEventTrackingService.getEventsByType(
+        String(req.params.eventType),
+        queryStr(req.query.tenantId),
+      );
+      res.json(events);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get events by type' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List ","auth":"none","description":"Returns a list of researchpatterns records in the Policy domain. No authentication required."} */
+programCatalogRouter.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    try {
+      const jurisdictionCode =
+        queryStr(req.query.jurisdictionCode) || undefined;
+      const programs =
+        await researchPatternsStorage.listActiveProgramCatalog(
+          jurisdictionCode,
+        );
+      res.json(programs);
+    } catch (err) {
+      logger.error(
+        'Failed to list program catalog',
+        err instanceof Error ? err : undefined,
+      );
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to list program catalog' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get ","auth":"min_role:program_admin","description":"Returns a single researchpatterns record by the provided identifier. Requires minimum program_admin role."} */
+programCatalogRouter.get(
+  '/:programId',
+  asyncHandler(async (req, res) => {
+    try {
+      const entry = await researchPatternsStorage.getProgramCatalogEntry(
+        String(req.params.programId),
+      );
+      if (!entry)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Program not found' });
+      res.json(entry);
+    } catch (_err) {
+      res.status(500).json({ success: false, error: 'Failed to get program' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create ","auth":"min_role:program_admin","description":"Creates a new researchpatterns record. Requires minimum program_admin role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+programCatalogRouter.post(
+  '/',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const entry = await researchPatternsStorage.createProgramCatalogEntry(
+        asType<InsertProgramCatalogEntry>(_p.data),
+      );
+      res.status(201).json(entry);
+    } catch (err) {
+      logger.error(
+        'Failed to create program catalog entry',
+        err instanceof Error ? err : undefined,
+      );
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create program' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Replace ","auth":"min_role:program_admin","description":"Replaces the researchpatterns record identified by the path parameter. Requires minimum program_admin role.","requestShape":{"configId":"required","currentStep":"required","formState":"required","programType":"required","jurisdictionCode":"required"}} */
+programCatalogRouter.put(
+  '/:programId',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req, res) => {
+    const _p = GenericBodySchema.safeParse(req.body);
+    if (!_p.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _p.error.issues,
+      });
+    try {
+      const updated = await researchPatternsStorage.updateProgramCatalogEntry(
+        String(req.params.programId),
+        asType<Partial<InsertProgramCatalogEntry>>(_p.data),
+      );
+      if (!updated)
+        return res
+          .status(404)
+          .json({ success: false, error: 'Program not found' });
+      res.json(updated);
+    } catch (_err) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update program' });
+    }
+  }),
+);
+

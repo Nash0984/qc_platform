@@ -1,0 +1,40 @@
+import {
+  pgTable,
+  serial,
+  varchar,
+  text,
+  boolean,
+  integer,
+  timestamp,
+} from 'drizzle-orm/pg-core';
+
+/**
+ * compliance_trust_badges — Admin-editable compliance/trust badges (Task #10871)
+ *
+ * A single, admin-managed source of truth for the compliance and trust
+ * signals (e.g. "WCAG 2.1 AA", "IRS Pub 1075") displayed across
+ * marketing-adjacent and product surfaces. Platform admins can add,
+ * edit, reorder, and deactivate badges without a code deploy.
+ *
+ * READ: active rows via GET /api/public/trust-badges (unauthenticated)
+ * ADMIN: full CRUD via GET/POST/PATCH/DELETE /api/admin/trust-badges (platform_admin)
+ * jawn_qc: read-only proxy at GET /api/admin/trust-badges (jawn-qc server.ts)
+ *
+ * Legal basis: WCAG 2.1 (CVAA § 255); Section 508 (29 U.S.C. § 794d);
+ *              IRS Pub 1075 § 9.4 (audit disclosure); NIST SP 800-53 (SI-12).
+ */
+export const complianceTrustBadges = pgTable('compliance_trust_badges', {
+  id: serial('id').primaryKey(),
+  label: varchar('label', { length: 100 }).notNull(),
+  description: text('description'),
+  category: varchar('category', { length: 50 }).notNull().default('compliance'),
+  active: boolean('active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  evidenceUrl: text('evidence_url'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+export type ComplianceTrustBadge = typeof complianceTrustBadges.$inferSelect;
+export type InsertComplianceTrustBadge =
+  typeof complianceTrustBadges.$inferInsert;

@@ -1,0 +1,15 @@
+ccdf.federal_ceiling_smi_pct:
+  description: CCDF federal_ceiling_smi_pct
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        ACF CCDF Eligibility Policy — federal income ceiling: 85% SMI
+        (childcare.gov) FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 45 CFR 98.20(a)(1); 42 U.S.C. § 9858c(a)(1)(A)
+      value_cents: null
+      value_percent: 85
+      value_text: null

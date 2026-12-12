@@ -1,0 +1,642 @@
+// @control(OMB/M-24-10): Routes AI-flagged determinations to human reviewers per OMB M-24-10 §5(b) mandatory human oversight
+/**
+ * BC-01 CaseManagement — Human-in-the-Loop (HITL) Review Service
+ *
+ * Domain boundary for HITL review queue operations. All eligibility
+ * determinations are queued for mandatory human review per:
+ *
+ *   7 CFR § 273.10(g) — SNAP mandatory notice and review requirements.
+ *   42 CFR § 431.206 — Medicaid fair hearing rights and adverse action.
+ */
+import { db, type TenantRlsContext } from '../../api/db';
+import { hitlReviewQueue } from '../../quality-control/prediction/schema/ai.schema';
+import { cases } from './schema/eligibility.schema';
+import { eligibilityDeterminations } from './schema/eligibility.schema';
+import { eq, and, desc, sql } from 'drizzle-orm';
+import { assertHumanReviewer } from './assertHumanReviewer';
+import { predictionHistory } from '../../quality-control/prediction/schema/mlPlatform.schema';
+import { logger } from '../../api/shared/logger.service';
+
+export type HitlReviewItem = typeof hitlReviewQueue.$inferSelect;
+
+/** Sentinel appended to hitl_review_queue.reason by buildHitlReason (Task #2508). */
+const STUB_SOURCES_MARKER = '|STUB_SOURCES:';
+
+class HitlReviewService {
+  async getQueue(pagination: { limit: number; offset: number }) {
+    const rows = await db
+      .select({
+        id: hitlReviewQueue.id,
+        caseId: hitlReviewQueue.caseId,
+        determinationId: hitlReviewQueue.determinationId,
+        reason: hitlReviewQueue.reason,
+        priority: hitlReviewQueue.priority,
+        status: hitlReviewQueue.status,
+        reviewedBy: hitlReviewQueue.completedBy,
+        reviewedAt: hitlReviewQueue.completedAt,
+        decision: hitlReviewQueue.decision,
+        notes: hitlReviewQueue.notes,
+        createdAt: hitlReviewQueue.createdAt,
+        caseNumber: cases.caseNumber,
+        programType: cases.program,
+        caseStatus: cases.status,
+      })
+      .from(hitlReviewQueue)
+      .leftJoin(cases, eq(hitlReviewQueue.caseId, cases.id))
+      .where(eq(hitlReviewQueue.status, 'pending'))
+      .orderBy(hitlReviewQueue.priority, hitlReviewQueue.createdAt)
+      .limit(pagination.limit)
+      .offset(pagination.offset);
+
+    return rows.map((row) => {
+      const rawReason = row.reason ?? '';
+      const markerIdx = rawReason.indexOf(STUB_SOURCES_MARKER);
+      return {
+        ...row,
+        reason:
+          markerIdx >= 0 ? rawReason.slice(0, markerIdx) : rawReason || null,
+        stubSources:
+          markerIdx >= 0
+            ? rawReason
+                .slice(markerIdx + STUB_SOURCES_MARKER.length)
+                .split(',')
+                .filter(Boolean)
+            : ([] as string[]),
+      };
+    });
+  }
+
+  /**
+   * Returns all pending HITL queue items that were created by the RPA no-touch
+   * pipeline (notes.source === 'rpa_fast_track').  These are priority-1 items
+   * that need fast eligibility worker confirmation before a case can be approved.
+   *
+   * 7 CFR § 273.2(g); APA § 554.
+   */
+  async getRpaFastTrackQueue(): Promise<
+    Array<
+      typeof hitlReviewQueue.$inferSelect & {
+        caseNumber: string | null;
+        programType: string | null;
+        caseStatus: string | null;
+        rpaMetadata: {
+          confidenceScore: number | null;
+          riskScore: number | null;
+          riskAvailable: boolean;
+          manualReviewRequired: boolean;
+          z3Result: string | null;
+          rpaRecommendation: string | null;
+          legalCitation: string | null;
+        };
+      }
+    >
+  > {
+    const rows = await db
+      .select({
+        id: hitlReviewQueue.id,
+        tenantId: hitlReviewQueue.tenantId,
+        determinationId: hitlReviewQueue.determinationId,
+        caseId: hitlReviewQueue.caseId,
+        priority: hitlReviewQueue.priority,
+        reason: hitlReviewQueue.reason,
+        assignedTo: hitlReviewQueue.assignedTo,
+        status: hitlReviewQueue.status,
+        dueDate: hitlReviewQueue.dueDate,
+        completedAt: hitlReviewQueue.completedAt,
+        completedBy: hitlReviewQueue.completedBy,
+        decision: hitlReviewQueue.decision,
+        notes: hitlReviewQueue.notes,
+        createdAt: hitlReviewQueue.createdAt,
+        updatedAt: hitlReviewQueue.updatedAt,
+        caseNumber: cases.caseNumber,
+        programType: cases.program,
+        caseStatus: cases.status,
+      })
+      .from(hitlReviewQueue)
+      .leftJoin(cases, eq(hitlReviewQueue.caseId, cases.id))
+      .where(
+        and(
+          eq(hitlReviewQueue.status, 'pending'),
+          sql`${hitlReviewQueue.notes}::jsonb->>'source' = 'rpa_fast_track'`,
+        ),
+      )
+      .orderBy(hitlReviewQueue.createdAt);
+
+    return rows.map((row) => {
+      let rpaMetadata: {
+        confidenceScore: number | null;
+        riskScore: number | null;
+        riskAvailable: boolean;
+        manualReviewRequired: boolean;
+        z3Result: string | null;
+        rpaRecommendation: string | null;
+        legalCitation: string | null;
+      } = {
+        confidenceScore: null,
+        riskScore: null,
+        riskAvailable: false,
+        manualReviewRequired: true,
+        z3Result: null,
+        rpaRecommendation: null,
+        legalCitation: null,
+      };
+      if (row.notes) {
+        try {
+          const parsed = JSON.parse(row.notes as string) as Record<
+            string,
+            unknown
+          >;
+          rpaMetadata = {
+            confidenceScore:
+              typeof parsed.confidenceScore === 'number'
+                ? parsed.confidenceScore
+                : null,
+            riskScore:
+              typeof parsed.riskScore === 'number' ? parsed.riskScore : null,
+            riskAvailable:
+              typeof parsed.riskScore === 'number' &&
+              Number.isFinite(parsed.riskScore),
+            manualReviewRequired: !(
+              typeof parsed.riskScore === 'number' &&
+              Number.isFinite(parsed.riskScore)
+            ),
+            z3Result:
+              typeof parsed.z3Result === 'string' ? parsed.z3Result : null,
+            rpaRecommendation:
+              typeof parsed.rpaRecommendation === 'string'
+                ? parsed.rpaRecommendation
+                : null,
+            legalCitation:
+              typeof parsed.legalCitation === 'string'
+                ? parsed.legalCitation
+                : null,
+          };
+        } catch {
+          logger.warn(
+            '[HitlReview] Failed to parse notes JSON for rpa-fast-track row',
+            {
+              id: row.id,
+            },
+          );
+        }
+      }
+      return {
+        ...row,
+        caseNumber: row.caseNumber ?? null,
+        programType: row.programType ?? null,
+        caseStatus: row.caseStatus ?? null,
+        rpaMetadata,
+      };
+    });
+  }
+
+  /**
+   * Returns the most recent rpa_fast_track HITL queue entry for a specific case,
+   * regardless of queue status (pending or completed). Returns null when no such
+   * entry exists — callers use this to decide whether to surface the RPA panel.
+   *
+   * 7 CFR § 273.2(g); APA § 554.
+   */
+  async getRpaRecommendationForCase(
+    caseId: number,
+    queryDb: TenantRlsContext['rlsDb'] | typeof db = db,
+  ): Promise<{
+    confidenceScore: number | null;
+    riskScore: number | null;
+    riskAvailable: boolean;
+    manualReviewRequired: boolean;
+    z3Result: string | null;
+    rpaRecommendation: string | null;
+    legalCitation: string | null;
+    queuedAt: Date | null;
+    queueStatus: string | null;
+    resolvedThresholds: Record<string, unknown> | null;
+    thresholdProvenance: {
+      jurisdictionCode: string | null;
+      usedStateOverride: boolean;
+      stateOverriddenKeys: string[];
+    } | null;
+    conformalGate: {
+      passesGate: boolean;
+      method: 'ICP' | 'SCALAR_FALLBACK';
+      featureFlag: boolean;
+      reason: string;
+      fieldCount: number;
+      ambiguousFieldCount: number;
+    } | null;
+    conformalFieldResults: Array<{
+      verificationType: string;
+      confidenceScore: number;
+      isAmbiguous: boolean;
+      pValueVerified: number;
+      pValueNotVerified: number;
+      predictionSet: string[];
+      alpha: number;
+      method: 'ICP' | 'SCALAR_FALLBACK';
+      fallbackReason?: string;
+    }> | null;
+  } | null> {
+    const [row] = await queryDb
+      .select({
+        notes: hitlReviewQueue.notes,
+        createdAt: hitlReviewQueue.createdAt,
+        status: hitlReviewQueue.status,
+        determinationId: hitlReviewQueue.determinationId,
+      })
+      .from(hitlReviewQueue)
+      .where(
+        and(
+          eq(hitlReviewQueue.caseId, caseId),
+          sql`${hitlReviewQueue.notes}::jsonb->>'source' = 'rpa_fast_track'`,
+        ),
+      )
+      .orderBy(desc(hitlReviewQueue.createdAt))
+      .limit(1);
+
+    if (!row) return null;
+
+    let confidenceScore: number | null = null;
+    let riskScore: number | null = null;
+    let riskAvailable = false;
+    let manualReviewRequired = true;
+    let z3Result: string | null = null;
+    let rpaRecommendation: string | null = null;
+    let legalCitation: string | null = null;
+    let conformalGate: {
+      passesGate: boolean;
+      method: 'ICP' | 'SCALAR_FALLBACK';
+      featureFlag: boolean;
+      reason: string;
+      fieldCount: number;
+      ambiguousFieldCount: number;
+    } | null = null;
+    let conformalFieldResults: Array<{
+      verificationType: string;
+      confidenceScore: number;
+      isAmbiguous: boolean;
+      pValueVerified: number;
+      pValueNotVerified: number;
+      predictionSet: string[];
+      alpha: number;
+      method: 'ICP' | 'SCALAR_FALLBACK';
+      fallbackReason?: string;
+    }> | null = null;
+
+    if (row.notes) {
+      try {
+        const parsed = JSON.parse(row.notes as string) as Record<
+          string,
+          unknown
+        >;
+        confidenceScore =
+          typeof parsed.confidenceScore === 'number'
+            ? parsed.confidenceScore
+            : null;
+        riskScore =
+          typeof parsed.riskScore === 'number' ? parsed.riskScore : null;
+        riskAvailable =
+          typeof parsed.riskScore === 'number' &&
+          Number.isFinite(parsed.riskScore);
+        manualReviewRequired = !riskAvailable;
+        z3Result = typeof parsed.z3Result === 'string' ? parsed.z3Result : null;
+        rpaRecommendation =
+          typeof parsed.rpaRecommendation === 'string'
+            ? parsed.rpaRecommendation
+            : null;
+        legalCitation =
+          typeof parsed.legalCitation === 'string'
+            ? parsed.legalCitation
+            : null;
+        if (parsed.conformalGate && typeof parsed.conformalGate === 'object') {
+          const cg = parsed.conformalGate as Record<string, unknown>;
+          conformalGate = {
+            passesGate: cg.passesGate === true,
+            method:
+              cg.method === 'ICP' || cg.method === 'SCALAR_FALLBACK'
+                ? cg.method
+                : 'SCALAR_FALLBACK',
+            featureFlag: cg.featureFlag === true,
+            reason: typeof cg.reason === 'string' ? cg.reason : '',
+            fieldCount: typeof cg.fieldCount === 'number' ? cg.fieldCount : 0,
+            ambiguousFieldCount:
+              typeof cg.ambiguousFieldCount === 'number'
+                ? cg.ambiguousFieldCount
+                : 0,
+          };
+        }
+        if (Array.isArray(parsed.conformalFieldResults)) {
+          conformalFieldResults = (
+            parsed.conformalFieldResults as Array<Record<string, unknown>>
+          ).map((fr) => ({
+            verificationType:
+              typeof fr.verificationType === 'string'
+                ? fr.verificationType
+                : '',
+            confidenceScore:
+              typeof fr.confidenceScore === 'number' ? fr.confidenceScore : 0,
+            isAmbiguous: fr.isAmbiguous === true,
+            pValueVerified:
+              typeof fr.pValueVerified === 'number' ? fr.pValueVerified : 0,
+            pValueNotVerified:
+              typeof fr.pValueNotVerified === 'number'
+                ? fr.pValueNotVerified
+                : 0,
+            predictionSet: Array.isArray(fr.predictionSet)
+              ? (fr.predictionSet as string[])
+              : [],
+            alpha: typeof fr.alpha === 'number' ? fr.alpha : 0.05,
+            method:
+              fr.method === 'ICP' || fr.method === 'SCALAR_FALLBACK'
+                ? fr.method
+                : 'SCALAR_FALLBACK',
+            fallbackReason:
+              typeof fr.fallbackReason === 'string'
+                ? fr.fallbackReason
+                : undefined,
+          }));
+        }
+      } catch {
+        logger.warn(
+          '[HitlReview] Failed to parse notes JSON for getRpaRecommendationForCase',
+          {
+            caseId,
+          },
+        );
+      }
+    }
+
+    let resolvedThresholds: Record<string, unknown> | null = null;
+    let thresholdProvenance: {
+      jurisdictionCode: string | null;
+      usedStateOverride: boolean;
+      stateOverriddenKeys: string[];
+    } | null = null;
+
+    if (row.determinationId != null) {
+      try {
+        const [det] = await queryDb
+          .select({
+            z3VerificationResult:
+              eligibilityDeterminations.z3VerificationResult,
+          })
+          .from(eligibilityDeterminations)
+          .where(eq(eligibilityDeterminations.id, row.determinationId))
+          .limit(1);
+
+        if (det?.z3VerificationResult) {
+          const z3 = det.z3VerificationResult as Record<string, unknown>;
+          if (
+            z3.resolvedThresholds &&
+            typeof z3.resolvedThresholds === 'object'
+          ) {
+            resolvedThresholds = z3.resolvedThresholds as Record<
+              string,
+              unknown
+            >;
+          }
+          if (
+            z3.thresholdProvenance &&
+            typeof z3.thresholdProvenance === 'object'
+          ) {
+            const prov = z3.thresholdProvenance as Record<string, unknown>;
+            thresholdProvenance = {
+              jurisdictionCode:
+                typeof prov.jurisdictionCode === 'string'
+                  ? prov.jurisdictionCode
+                  : null,
+              usedStateOverride: prov.usedStateOverride === true,
+              stateOverriddenKeys: Array.isArray(prov.stateOverriddenKeys)
+                ? (prov.stateOverriddenKeys as string[])
+                : [],
+            };
+          }
+        }
+      } catch {
+        logger.warn(
+          '[HitlReview] Failed to fetch threshold provenance from eligibilityDeterminations',
+          { caseId, determinationId: row.determinationId },
+        );
+      }
+    }
+
+    return {
+      confidenceScore,
+      riskScore,
+      riskAvailable,
+      manualReviewRequired,
+      z3Result,
+      rpaRecommendation,
+      legalCitation,
+      queuedAt: row.createdAt,
+      queueStatus: row.status,
+      resolvedThresholds,
+      thresholdProvenance,
+      conformalGate,
+      conformalFieldResults,
+    };
+  }
+
+  async getById(reviewId: number): Promise<HitlReviewItem | undefined> {
+    const [row] = await db
+      .select()
+      .from(hitlReviewQueue)
+      .where(eq(hitlReviewQueue.id, reviewId));
+    return row;
+  }
+
+  async create(data: {
+    determinationId: number;
+    caseId: number;
+    priority: number;
+    reason: string;
+    status?: string;
+    notes?: string | null;
+    tenantId: string;
+  }): Promise<HitlReviewItem> {
+    if (!data.tenantId) {
+      throw new Error(
+        'HITL queue insert requires a resolved tenantId from the authenticated session context. ' +
+          'Callers must supply tenantId from req.user.tenantId or the case record — ' +
+          'silent fallback to a default tenant is not permitted (tenant isolation policy).',
+      );
+    }
+    const [row] = await db
+      .insert(hitlReviewQueue)
+      .values({
+        determinationId: data.determinationId,
+        caseId: data.caseId,
+        priority: data.priority,
+        reason: data.reason,
+        status: (data.status ??
+          'pending') as typeof hitlReviewQueue.$inferInsert.status,
+        notes: data.notes ?? null,
+        tenantId: data.tenantId,
+      })
+      .returning();
+    return row;
+  }
+
+  /**
+   * hasCompletedReview — HITL pre-condition check for FSM approval gate.
+   *
+   * Returns `true` when the case has at least one HITL queue item with
+   * status='completed' AND a `completedBy` value that passes the UUID
+   * identity check (assertHumanReviewer).  Returns `false` in all other
+   * cases — no row, null reviewer, or sentinel value.
+   *
+   * Callers MUST invoke this method and pass the result as `hitlVerified`
+   * in the TransitionContext before calling requestTransition() with
+   * targetStatus='approved'.
+   *
+   * 7 CFR § 273.10(g) — SNAP determination must be by an eligibility worker.
+   * APA § 554          — Human decision-maker required for benefit actions.
+   */
+  async hasCompletedReview(caseId: number): Promise<boolean> {
+    const rows = await db
+      .select({ completedBy: hitlReviewQueue.completedBy })
+      .from(hitlReviewQueue)
+      .where(
+        and(
+          eq(hitlReviewQueue.caseId, caseId),
+          eq(hitlReviewQueue.status, 'completed'),
+        ),
+      )
+      .limit(10);
+
+    for (const row of rows) {
+      if (!row.completedBy) continue;
+      try {
+        assertHumanReviewer(row.completedBy);
+        return true;
+      } catch {
+        // completedBy did not pass UUID check — keep scanning
+      }
+    }
+
+    return false;
+  }
+
+  async completeReview(
+    reviewId: number,
+    data: {
+      completedBy: string;
+      decision: string;
+      notes?: string | null;
+    },
+  ): Promise<HitlReviewItem> {
+    const existing = await this.getById(reviewId);
+
+    const [row] = await db
+      .update(hitlReviewQueue)
+      .set({
+        status: 'completed' as typeof hitlReviewQueue.$inferInsert.status,
+        completedAt: new Date(),
+        completedBy: data.completedBy,
+        decision: data.decision,
+        notes: data.notes ?? null,
+      })
+      .where(eq(hitlReviewQueue.id, reviewId))
+      .returning();
+
+    // -----------------------------------------------------------------------
+    // ML FEEDBACK LOOP — write HITL decision back to prediction_history
+    //
+    // Only runs when the queue item was created by the SNAP error gate
+    // (notes.source === 'snap_error_gate'). This prevents non-gate HITL
+    // items (e.g., standard risk-score holds) from contaminating model
+    // training labels with unrelated supervisor decisions.
+    //
+    // When confirmed as a gate-sourced hold, we update the most recent
+    // snap_error_prediction entry for this case with:
+    //   actualOutcome.decision — supervisor verdict
+    //   actualOutcome.reviewedBy — reviewer identity
+    //   predictionAccuracy     — 1.0 if model predicted correctly (blocked
+    //                            and error was confirmed), 0.0 otherwise
+    // -----------------------------------------------------------------------
+    const isSnapErrorGateItem = (() => {
+      if (!existing?.notes) return false;
+      try {
+        const parsed = JSON.parse(existing.notes as string);
+        return parsed?.source === 'snap_error_gate';
+      } catch {
+        return false;
+      }
+    })();
+
+    if (existing?.caseId && isSnapErrorGateItem) {
+      setImmediate(async () => {
+        try {
+          const [latestPrediction] = await db
+            .select({
+              id: predictionHistory.id,
+              prediction: predictionHistory.prediction,
+            })
+            .from(predictionHistory)
+            .where(
+              and(
+                eq(predictionHistory.entityType, 'case'),
+                eq(predictionHistory.entityId, String(existing.caseId)),
+                eq(predictionHistory.predictionType, 'snap_error_prediction'),
+              ),
+            )
+            .orderBy(desc(predictionHistory.createdAt))
+            .limit(1);
+
+          if (latestPrediction) {
+            // Treat 'approved_with_correction' or 'error_confirmed' as the model
+            // being correct. All other decisions (approved, overridden, false_positive)
+            // are treated as false positives (accuracy = 0).
+            const errorConfirmedDecisions = [
+              'approved_with_correction',
+              'error_confirmed',
+              'correction_required',
+            ];
+            const predictionAccuracy = errorConfirmedDecisions.includes(
+              data.decision,
+            )
+              ? 1.0
+              : 0.0;
+
+            await db
+              .update(predictionHistory)
+              .set({
+                actualOutcome: {
+                  decision: data.decision,
+                  reviewedBy: data.completedBy,
+                  notes: data.notes ?? null,
+                  recordedAt: new Date().toISOString(),
+                },
+                outcomeRecordedAt: new Date(),
+                predictionAccuracy,
+              })
+              .where(eq(predictionHistory.id, latestPrediction.id));
+
+            logger.info(
+              '[HitlReview] ML feedback loop — prediction_history actualOutcome written',
+              {
+                reviewId,
+                caseId: existing.caseId,
+                predictionHistoryId: latestPrediction.id,
+                decision: data.decision,
+                predictionAccuracy,
+              },
+            );
+          }
+        } catch (fbErr) {
+          logger.warn(
+            '[HitlReview] ML feedback loop write failed — non-fatal',
+            {
+              reviewId,
+              caseId: existing?.caseId,
+              error: fbErr instanceof Error ? fbErr.message : String(fbErr),
+            },
+          );
+        }
+      });
+    }
+
+    return row;
+  }
+}
+
+export const hitlReviewService = new HitlReviewService();

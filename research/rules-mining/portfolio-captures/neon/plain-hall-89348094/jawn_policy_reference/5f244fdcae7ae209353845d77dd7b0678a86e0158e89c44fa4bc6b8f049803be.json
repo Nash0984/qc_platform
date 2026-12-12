@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "plain-hall-89348094",
+    "branchId": "br-small-violet-b7zncnmm",
+    "database": "jawn_policy_reference"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/plain-hall-89348094/jawn_policy_reference-250.json",
+  "rawCaptureSha256": "5f244fdcae7ae209353845d77dd7b0678a86e0158e89c44fa4bc6b8f049803be",
+  "sourceObjectCount": 265,
+  "offset": 250,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "citation.authority_manage",
+      "signature": "authority_manage",
+      "definition": "{\"roles\": [\"jawn_policy_reference_authority\"], \"using\": \"true\", \"command\": \"ALL\", \"withCheck\": \"true\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "2ed744fb1b1bc5cf188a0f4877d51097cd862542f5d1952fc924f2b3729bf359",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "citation.runtime_read",
+      "signature": "runtime_read",
+      "definition": "{\"roles\": [\"jawn_policy_reference_runtime\"], \"using\": \"true\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "3a4704008b27a15e8ee0af677d3dfebf253f0b13dfa47ab3f9482d1c4319ab70",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "comparison_snapshot.runtime_read",
+      "signature": "runtime_read",
+      "definition": "{\"roles\": [\"jawn_policy_reference_runtime\"], \"using\": \"true\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "3a4704008b27a15e8ee0af677d3dfebf253f0b13dfa47ab3f9482d1c4319ab70",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "content_fragment.authority_manage",
+      "signature": "authority_manage",
+      "definition": "{\"roles\": [\"jawn_policy_reference_authority\"], \"using\": \"true\", \"command\": \"ALL\", \"withCheck\": \"true\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "2ed744fb1b1bc5cf188a0f4877d51097cd862542f5d1952fc924f2b3729bf359",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "content_fragment.runtime_read",
+      "signature": "runtime_read",
+      "definition": "{\"roles\": [\"jawn_policy_reference_runtime\"], \"using\": \"true\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "3a4704008b27a15e8ee0af677d3dfebf253f0b13dfa47ab3f9482d1c4319ab70",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication.authority_manage",
+      "signature": "authority_manage",
+      "definition": "{\"roles\": [\"jawn_policy_reference_authority\"], \"using\": \"true\", \"command\": \"ALL\", \"withCheck\": \"true\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "2ed744fb1b1bc5cf188a0f4877d51097cd862542f5d1952fc924f2b3729bf359",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication.runtime_read",
+      "signature": "runtime_read",
+      "definition": "{\"roles\": [\"jawn_policy_reference_runtime\"], \"using\": \"true\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "3a4704008b27a15e8ee0af677d3dfebf253f0b13dfa47ab3f9482d1c4319ab70",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_limit.runtime_read",
+      "signature": "runtime_read",
+      "definition": "{\"roles\": [\"jawn_policy_reference_runtime\"], \"using\": \"true\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "3a4704008b27a15e8ee0af677d3dfebf253f0b13dfa47ab3f9482d1c4319ab70",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision.authority_manage",
+      "signature": "authority_manage",
+      "definition": "{\"roles\": [\"jawn_policy_reference_authority\"], \"using\": \"true\", \"command\": \"ALL\", \"withCheck\": \"true\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "2ed744fb1b1bc5cf188a0f4877d51097cd862542f5d1952fc924f2b3729bf359",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "publication_revision.runtime_read",
+      "signature": "runtime_read",
+      "definition": "{\"roles\": [\"jawn_policy_reference_runtime\"], \"using\": \"true\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "3a4704008b27a15e8ee0af677d3dfebf253f0b13dfa47ab3f9482d1c4319ab70",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "source_locator.authority_manage",
+      "signature": "authority_manage",
+      "definition": "{\"roles\": [\"jawn_policy_reference_authority\"], \"using\": \"true\", \"command\": \"ALL\", \"withCheck\": \"true\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "2ed744fb1b1bc5cf188a0f4877d51097cd862542f5d1952fc924f2b3729bf359",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "source_locator.runtime_read",
+      "signature": "runtime_read",
+      "definition": "{\"roles\": [\"jawn_policy_reference_runtime\"], \"using\": \"true\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "3a4704008b27a15e8ee0af677d3dfebf253f0b13dfa47ab3f9482d1c4319ab70",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "source_snapshot.authority_manage",
+      "signature": "authority_manage",
+      "definition": "{\"roles\": [\"jawn_policy_reference_authority\"], \"using\": \"true\", \"command\": \"ALL\", \"withCheck\": \"true\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "2ed744fb1b1bc5cf188a0f4877d51097cd862542f5d1952fc924f2b3729bf359",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "source_snapshot.runtime_read",
+      "signature": "runtime_read",
+      "definition": "{\"roles\": [\"jawn_policy_reference_runtime\"], \"using\": \"true\", \"command\": \"SELECT\", \"withCheck\": null, \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "3a4704008b27a15e8ee0af677d3dfebf253f0b13dfa47ab3f9482d1c4319ab70",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    },
+    {
+      "object_kind": "trigger",
+      "schema_name": "jawn_policy_reference",
+      "object_name": "source_snapshot_immutable",
+      "signature": "16960",
+      "definition": "CREATE TRIGGER source_snapshot_immutable BEFORE DELETE OR UPDATE ON jawn_policy_reference.source_snapshot FOR EACH ROW EXECUTE FUNCTION jawn_policy_reference.reject_source_snapshot_mutation()",
+      "definitionSha256": "005649364db515831d71efe1e7c0f1d08ca009b6eb96024595c9a2914616fba8",
+      "observedAt": "2026-11-12T22:48:46.280Z",
+      "transactionSnapshot": "55297:55297:"
+    }
+  ]
+}

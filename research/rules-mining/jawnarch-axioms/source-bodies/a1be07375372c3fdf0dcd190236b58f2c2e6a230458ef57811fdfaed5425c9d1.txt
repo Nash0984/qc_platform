@@ -1,0 +1,225 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * MAGI Eligibility Routes
+ * ========================
+ * REST endpoint for the DB-backed MAGI Composite Computation Engine.
+ *
+ * Authentication is enforced at the router mount point — NOT duplicated per-route:
+ *   app.use("/api/medicaid", requireAuth, medicaidMagiRouter)   in server/index.ts
+ *
+ * Endpoint:
+ *   POST /api/medicaid/magi-household  — Fetch members by householdId, parse
+ *                                        composition, run MAGI income test
+ *                                        Auth: requireMinimumRole('eligibility_worker')
+ *
+ * Governing authority:
+ *   42 CFR § 435.603; 26 U.S.C. § 36B(d)(2); 42 CFR § 435.603(d)(3)
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { eq } from 'drizzle-orm';
+import { db } from '../db';
+import { householdMembers } from '../../cases/determinations/schema/household.schema';
+import {
+  calculateMagi,
+  IncomeFrequency,
+  type MAGIIncomeComponents,
+} from '../../programs/medicaid/calculateMagi';
+import {
+  parseMagiHousehold,
+  type MAGIHouseholdMember,
+} from '../../programs/medicaid/magiHouseholdParser.service';
+import { logger } from '../shared/logger.service';
+import { requireMinimumRole } from '../middleware/auth';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { decryptDOB } from '../../compliance/pii/piiFieldEncryption.service';
+
+// ── Zod schemas ────────────────────────────────────────────────────────────────
+
+const MAGIIncomeSchema = z.object({
+  adjustedGrossIncomeCents: z.number().int().nonnegative(),
+  nonTaxableSocialSecurityCents: z.number().int().nonnegative().optional(),
+  taxExemptInterestCents: z.number().int().nonnegative().optional(),
+  foreignIncomeCents: z.number().int().nonnegative().optional(),
+  lumpSumInclusionCents: z.number().int().nonnegative().optional(),
+  /**
+   * Income reporting frequency. All components are at this frequency; the engine
+   * normalizes to annual (× 1|12|26|52) before the MAGI test. Defaults to ANNUAL
+   * so pre-Task #72 callers that omit this field are unaffected.
+   */
+  frequency: z.nativeEnum(IncomeFrequency).default(IncomeFrequency.ANNUAL),
+});
+
+const MedicaidMagiHouseholdRequestSchema = z.object({
+  /** Household ID (FK to households.id) whose members will be fetched. */
+  householdId: z.number().int().positive(),
+  /** Structured MAGI income components per 26 U.S.C. § 36B(d)(2). All fields integer cents. */
+  incomeComponents: MAGIIncomeSchema,
+  /**
+   * ID of the specific household member to evaluate. When absent, the member with
+   * the largest adjusted household size is selected (most conservative path).
+   */
+  targetMemberId: z.number().int().optional(),
+});
+
+// ── /api/medicaid Router ────────────────────────────────────────────────────
+// Mounted at app.use("/api/medicaid", requireAuth, medicaidMagiRouter) in server/index.ts
+
+export const medicaidMagiRouter = Router();
+
+/**
+ * POST /api/medicaid/magi-household
+ *
+ * DB-backed MAGI eligibility pipeline:
+ *   1. Fetch household_members by householdId (42 CFR § 435.603(f))
+ *   2. parseMagiHousehold() — three household types + pregnancy adjustment
+ *   3. calculateMagi()       — 138% FPL + 5% disregard (integer math)
+ *   4. Return composition breakdown + income test result
+ *
+ * Role guard: requireMinimumRole('eligibility_worker') — eligibility staff and above may invoke.
+ * Governing authority: 42 CFR § 435.603; 26 U.S.C. § 36B(d)(2); 42 CFR § 435.603(d)(3)
+ */
+
+/** @apiDoc {"title":"Create Magi Household","auth":"min_role:eligibility_worker","description":"Creates a new magi household record. Requires minimum eligibility_worker role.","requestShape":{"householdId":"required","incomeComponents":"required","targetMemberId":"required"}} */
+medicaidMagiRouter.post(
+  '/magi-household',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = MedicaidMagiHouseholdRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'VALIDATION_ERROR',
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const { householdId, incomeComponents, targetMemberId } = parsed.data;
+
+    // ── Step 1: Fetch household members from DB ──────────────────────────────
+    let dbMembers: (typeof householdMembers.$inferSelect)[];
+    try {
+      dbMembers = await db
+        .select()
+        .from(householdMembers)
+        .where(eq(householdMembers.householdId, householdId));
+    } catch (err) {
+      const message = safeError(err, 'Internal server error');
+      logger.error('[MEDICAID] /magi-household DB error', {
+        householdId,
+        error: message,
+        service: 'medicaidMagiRouter',
+      });
+      return res.status(503).json({ error: 'DATABASE_ERROR', message });
+    }
+
+    if (dbMembers.length === 0) {
+      return res.status(404).json({
+        error: 'HOUSEHOLD_NOT_FOUND',
+        message: `No household members found for householdId=${householdId}`,
+      });
+    }
+
+    // ── Step 2: Map DB rows → MAGIHouseholdMember ────────────────────────────
+    // isTaxFiler and isDependent columns carry 42 CFR § 435.603(f) household type.
+    // isChildUnder19 is derived from dateOfBirth for non-filer household construction
+    // per 42 CFR § 435.603(f)(3): non-filer household = self + children under 19 in home.
+    // claimedDependentIds / spouseId are not in the DB schema — parser infers from flags.
+    const now = Date.now();
+    const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
+    const members: MAGIHouseholdMember[] = dbMembers.map((m) => {
+      const dob = m.dateOfBirthEncrypted
+        ? decryptDOB(m.dateOfBirthEncrypted)
+        : null;
+      return {
+        id: m.id,
+        isTaxFiler: m.isTaxFiler ?? false,
+        isDependent: m.isDependent ?? false,
+        // Compute age from dateOfBirth; treat absent DOB as ≥19 (conservative for non-filer sizing)
+        isChildUnder19: dob
+          ? Math.floor((now - new Date(dob).getTime()) / MS_PER_YEAR) < 19
+          : false,
+      };
+    });
+
+    // ── Step 3: Parse household composition per 42 CFR § 435.603(f) ──────────
+    let householdResult;
+    try {
+      householdResult = parseMagiHousehold(members);
+    } catch (err) {
+      const message = safeError(err, 'Internal server error');
+      logger.error('[MEDICAID] /magi-household parse error', {
+        householdId,
+        error: message,
+        service: 'medicaidMagiRouter',
+      });
+      return res.status(422).json({ error: 'HOUSEHOLD_PARSE_ERROR', message });
+    }
+
+    // ── Step 4: Select adjusted household size for target member ─────────────
+    let adjustedHouseholdSize: number;
+    if (targetMemberId != null) {
+      const targetComposition = householdResult.compositions.find(
+        (c) => c.memberId === targetMemberId,
+      );
+      if (!targetComposition) {
+        return res.status(400).json({
+          error: 'TARGET_MEMBER_NOT_FOUND',
+          message: `No composition for targetMemberId=${targetMemberId} in householdId=${householdId}`,
+        });
+      }
+      adjustedHouseholdSize = targetComposition.adjustedHouseholdSize;
+    } else {
+      adjustedHouseholdSize = householdResult.maxAdjustedHouseholdSize;
+    }
+
+    // ── Step 5: Run MAGI income test per 42 CFR § 435.603 ────────────────────
+    try {
+      const incomeResult = calculateMagi(
+        incomeComponents as MAGIIncomeComponents,
+        adjustedHouseholdSize,
+      );
+
+      logger.info('[MEDICAID] /magi-household', {
+        householdId,
+        memberCount: dbMembers.length,
+        adjustedHouseholdSize,
+        magiAnnualCents: incomeResult.magiAnnualCents,
+        percentOfFPL: incomeResult.percentOfFPL,
+        isEligibleAt138Pct: incomeResult.isEligibleAt138Pct,
+        service: 'medicaidMagiRouter',
+      });
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'MAGI_HOUSEHOLD_COMPUTED',
+          resource: 'medicaid_magi_determination',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[magi] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return res.json({
+        success: true,
+        householdId,
+        memberCount: dbMembers.length,
+        householdComposition: householdResult,
+        incomeTest: incomeResult,
+        citation:
+          '42 CFR § 435.603; 26 U.S.C. § 36B(d)(2); 42 CFR § 435.603(d)(3)',
+      });
+    } catch (err) {
+      const message = safeError(err, 'Internal server error');
+      logger.error('[MEDICAID] /magi-household calc error', {
+        householdId,
+        error: message,
+        service: 'medicaidMagiRouter',
+      });
+      return res.status(422).json({ error: 'MAGI_CALCULATION_ERROR', message });
+    }
+  }),
+);

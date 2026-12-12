@@ -1,0 +1,122 @@
+/**
+ * or.rules.ts — Z3 SMT-LIB formal rules for Oregon (OR) benefit programs.
+ * Layer 2 rules for Task #6269 (closes GAP-JUR-012).
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Oregon operates BBCE raising the gross income limit to 185% FPL.
+ *   The resource test is eliminated for BBCE households.
+ *   Authority: OAR 461-135-0570; 7 CFR 273.2(j).
+ *
+ * TANF (Oregon Works): Oregon's TANF program income ceiling is approximately
+ *   60% FPL. 60-month federal lifetime limit; Oregon does not impose a shorter
+ *   state limit.
+ *   Authority: ORS 412.006; OAR 461-135-0070.
+ *
+ * MEDICAID (Oregon Health Plan / OHP): Oregon adopted full ACA Medicaid expansion.
+ *   Adults 19-64 covered at 138% FPL MAGI via the Oregon Health Plan.
+ *   Authority: ORS 414.025; OAR 410-200-0015; 42 CFR 435.603.
+ *
+ * @see server/db/seeds/seedMnWiOrWvKyMoLaScAlArZ3Axioms.ts
+ * @see server/domain/policyAndRules/adapters/jurisdictionRulesEngines.service.ts (OregonRulesEngine)
+ */
+
+import type { StateAxiomSeed } from './ga.rules';
+import { FY2026 } from './ga.rules';
+
+/**
+ * Oregon Z3 SMT-LIB axioms.
+ * Covers: or_snap (2), or_tanf (2), or_medicaid (1).
+ */
+export const OR_AXIOMS: StateAxiomSeed[] = [
+  // ── OREGON SNAP (or_snap) ─────────────────────────────────────────────────
+  {
+    id: 'fr_or_snap_gross_income_185fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'or',
+    programCode: 'or_snap',
+    ruleName:
+      'Oregon SNAP — Gross Income Test (185% FPL BBCE; OAR 461-135-0570)',
+    description:
+      'Oregon SNAP gross monthly income test under broad-based categorical eligibility ' +
+      '(BBCE): income must not exceed 185% of the Federal Poverty Level. Oregon expanded ' +
+      'the federal 130% FPL floor via BBCE statewide, waiving the resource test for BBCE ' +
+      'households. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation: 'OAR 461-135-0570; ORS 411.816; 7 CFR 273.2(j)(2)(i)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_or_snap_resource_waived_bbce',
+    tenantId: 'us',
+    jurisdictionCode: 'or',
+    programCode: 'or_snap',
+    ruleName: 'Oregon SNAP — Resource Test Waived under BBCE',
+    description:
+      'Oregon SNAP BBCE policy waives the standard resource test for households with income ' +
+      'at or below 185% FPL. Encoded as a formal axiom for audit completeness.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= resourceCents 999999999))',
+    statutoryCitation: 'OAR 461-135-0570; 7 CFR 273.2(j)(2)(i)',
+    effectiveDate: FY2026,
+  },
+
+  // ── OREGON TANF / OREGON WORKS (or_tanf) ──────────────────────────────────
+  {
+    id: 'fr_or_tanf_lifetime_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'or',
+    programCode: 'or_tanf',
+    ruleName: 'Oregon Works — 60-Month Federal Lifetime Limit (ORS 412.006)',
+    description:
+      'Oregon Works (TANF) countable months must not exceed 60 months over a lifetime, ' +
+      'conforming to the federal ceiling (45 CFR 264.0(b)(1)). Oregon does not impose a ' +
+      'shorter state-funded time limit beyond the 60-month ceiling.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation: 'ORS 412.006; OAR 461-135-0070; 45 CFR 264.0(b)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_or_tanf_income_60fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'or',
+    programCode: 'or_tanf',
+    ruleName: 'Oregon Works — Income Screen (~60% FPL; OAR 461-135-0070)',
+    description:
+      'Oregon Works (TANF) income ceiling: gross monthly income must not exceed approximately ' +
+      '60% of the Federal Poverty Level per the Oregon DHS benefit need standard (OAR 461-135-0070). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 60 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 60 federalPovertyLevel)))',
+    statutoryCitation: 'ORS 412.006; OAR 461-135-0070; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── OREGON MEDICAID / OREGON HEALTH PLAN (or_medicaid) ────────────────────
+  {
+    id: 'fr_or_medicaid_magi_138fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'or',
+    programCode: 'or_medicaid',
+    ruleName: 'Oregon Health Plan — MAGI Income Test (138% FPL; ORS 414.025)',
+    description:
+      'Oregon Health Plan (Medicaid) ACA expansion: MAGI must not exceed 138% of the Federal ' +
+      'Poverty Level for adults 19-64. Oregon adopted full ACA Medicaid expansion in 2014. ' +
+      'The 5% income disregard is folded into the 138% threshold per CMS guidance. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation: 'ORS 414.025; OAR 410-200-0015; 42 CFR 435.603(d)(3)',
+    effectiveDate: FY2026,
+  },
+];

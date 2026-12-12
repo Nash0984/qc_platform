@@ -1,0 +1,90 @@
+/**
+ * seedHearingProgramConfig — Idempotent seed for hearing_program_config
+ *
+ * Inserts default rows for the federal demo tenant (`US`) × (snap, medicaid, tanf)
+ * with the legally-conservative posture mandated by:
+ *   - 7 CFR § 273.15 (SNAP) — 10-day statutory window, separate-decider
+ *   - 42 CFR § 431.244 (Medicaid) — separate hearing officer required
+ *   - 45 CFR § 205.10 (TANF) — separate hearing officer required
+ *   - APA § 554 — separation of decider from prosecutor
+ *
+ * Defaults:
+ *   - HO may schedule + mark-held; may NOT issue preliminary decisions.
+ *   - ALJ may decide; may NOT schedule (separation enforced by default).
+ *   - require_separate_decider = true
+ *   - statutory_window_days = 10
+ *   - max_continuances = 3
+ *
+ * Idempotent via ON CONFLICT (tenant_id, jurisdiction_code, program_code).
+ * Task #4236: Rationalized from Maryland to federal demo tenant ('federal').
+ * Task #5498: Removed stale Maryland UUID; now targets federal demo tenant.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+// Federal demo tenant (Task #4236: rationalized to federal + phl only).
+// Hearing program config defaults now target the federal demo tenant.
+const FEDERAL_TENANT_ID = 'us';
+// Jurisdiction code stored uppercase to match the FK target in `jurisdictions`.
+const JURISDICTION_CODE = 'US';
+const PROGRAMS = ['snap', 'medicaid', 'tanf'] as const;
+
+export async function seedHearingProgramConfig(): Promise<void> {
+  const tenantCheck = await db.execute(
+    sql`SELECT id FROM tenants WHERE id = ${FEDERAL_TENANT_ID} LIMIT 1`,
+  );
+  if (tenantCheck.rows.length === 0) {
+    logger.warn(
+      '[seedHearingProgramConfig] Federal demo tenant not found; skipping seed',
+      {
+        tenantId: FEDERAL_TENANT_ID,
+      },
+    );
+    return;
+  }
+
+  const jurCheck = await db.execute(
+    sql`SELECT code FROM jurisdictions WHERE code = ${JURISDICTION_CODE} LIMIT 1`,
+  );
+  if (jurCheck.rows.length === 0) {
+    logger.warn(
+      "[seedHearingProgramConfig] Jurisdiction 'US' not found; skipping seed",
+      {},
+    );
+    return;
+  }
+
+  for (const program of PROGRAMS) {
+    await db.execute(sql`
+      INSERT INTO hearing_program_config
+        (tenant_id, jurisdiction_code, program_code,
+         hearing_officer_can_schedule, hearing_officer_can_mark_held, hearing_officer_can_issue_preliminary,
+         alj_can_schedule, alj_can_decide,
+         require_separate_decider, statutory_window_days, max_continuances,
+         is_active, created_by)
+      VALUES
+        (${FEDERAL_TENANT_ID}, ${JURISDICTION_CODE}, ${program},
+         true, true, false,
+         false, true,
+         true, 10, 3,
+         true, 'system:seed')
+      ON CONFLICT (tenant_id, jurisdiction_code, program_code) DO UPDATE SET
+    hearing_officer_can_schedule         = EXCLUDED.hearing_officer_can_schedule,
+    hearing_officer_can_mark_held        = EXCLUDED.hearing_officer_can_mark_held,
+    hearing_officer_can_issue_preliminary = EXCLUDED.hearing_officer_can_issue_preliminary,
+    alj_can_schedule                     = EXCLUDED.alj_can_schedule,
+    alj_can_decide                       = EXCLUDED.alj_can_decide,
+    require_separate_decider             = EXCLUDED.require_separate_decider,
+    statutory_window_days                = EXCLUDED.statutory_window_days,
+    max_continuances                     = EXCLUDED.max_continuances,
+    is_active                            = EXCLUDED.is_active,
+    created_by                           = EXCLUDED.created_by
+    `);
+  }
+
+  logger.info(
+    '[seedHearingProgramConfig] Seeded federal demo tenant × (SNAP/Medicaid/TANF) defaults',
+  );
+}

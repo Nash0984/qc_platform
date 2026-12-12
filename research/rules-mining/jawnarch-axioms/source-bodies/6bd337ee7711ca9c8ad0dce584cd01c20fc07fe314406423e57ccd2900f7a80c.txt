@@ -1,0 +1,168 @@
+// @control(7CFR/273.2-j): Pennsylvania SNAP broad-based categorical eligibility (BBCE) — gross income limit raised to 160% FPL, asset test eliminated, per 55 Pa. Code Chapter 501 and 7 CFR 273.2(j)
+// @control(42CFR/435.912): Pennsylvania Medicaid (Medical Assistance) — ACA expansion state; MAGI adults 138% FPL per 55 Pa. Code § 140 and 42 CFR 435.912
+// @control(45CFR/286.1): Pennsylvania TANF Tribal exclusion — members of federally recognized tribes with approved TTANF plans are ineligible for state Cash Assistance per 45 CFR § 286.1
+// @control(NIST-800-53/AC-4): Pennsylvania jurisdiction record scopes eligibility workers to PA cases; PHL municipal sub-jurisdiction inherits from PA but operates through Philadelphia DHS
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/PA.ts
+ *
+ * Pennsylvania — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Pennsylvania DHS (Department of Human Services) administers SNAP, Cash Assistance (TANF),
+ *   Medical Assistance (Medicaid), and LIHEAP through a network of County Assistance Offices (CAOs).
+ *   There are 67 counties served by CAOs. Philadelphia operates Philadelphia DHS, which administers
+ *   city-funded programmes independently while routing federal/state programmes through the PA engine.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — PennsylvaniaRulesEngine):
+ *   SNAP  — BBCE at 160% FPL; asset test eliminated (55 Pa. Code Chapter 501; 7 CFR 273.2(j))
+ *   TANF  — Cash Assistance; income limit 200% FPL; asset limit $1,000; 60-month federal limit
+ *            (55 Pa. Code § 165; 42 U.S.C. § 608(a)(7))
+ *            Tribal TANF exclusion per 45 CFR § 286.1
+ *   MEDICAID — Medical Assistance (MA); ACA expansion state (eff. 2015, Healthypa.com portal)
+ *              Adults 19–64: 138% FPL (55 Pa. Code § 140; ACA § 2001)
+ *              Children <19: 300% FPL (PA CHIP — CHIP Act, Act 4 of 1992)
+ *              Pregnant: 185% FPL (55 Pa. Code § 140)
+ *   WIC   — Income test ≤185% FPL (7 CFR 246.7(d)(1)); CHIP adjunct qualifier
+ *   CCDF  — Child care subsidy (subsidy portal: PA Compass); income ceiling per PA state plan
+ *   LIHEAP — Low Income Home Energy Assistance Program through CAOs (42 U.S.C. § 8624)
+ *
+ * Sub-jurisdiction note:
+ *   Philadelphia (PHL) is a municipal sub-jurisdiction of PA. For federal/state programmes
+ *   (SNAP, Medicaid, TANF administered through PA COMPASS), Philadelphia County cases route
+ *   through the PA state rules engine. City-funded programmes (HELP, PHL EBT top-ups) are
+ *   administered by Philadelphia DHS independently (PhiladelphiaRulesEngine extends PennsylvaniaRulesEngine).
+ *   See SUPPORTED_JURISDICTIONS entry for 'PHL' in jurisdictionRulesEngines.service.ts.
+ *
+ *   Pennsylvania has 67 counties, each served by a County Assistance Office (CAO).
+ *   County-level CAO records are planned but not yet onboarded (ADR-026 gap #2).
+ */
+
+/** Base JurisdictionRecord for Pennsylvania — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_PA',
+  code: 'PA',
+  name: 'Pennsylvania',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Pennsylvania SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ * They exist to give the compliance scanner and human reviewers a single
+ * typed, annotated record of Pennsylvania's SNAP policy position.
+ *
+ * Authoritative runtime sources:
+ *   - Calculation logic: PennsylvaniaRulesEngine.calculateSNAPEligibility() in
+ *     engine/policy/adapters/jurisdictionRulesEngines.service.ts (hardcodes 160% FPL)
+ *   - Cross-enrollment service: resolveSnapBbcePercent('PA') reads
+ *     jurisdiction_profiles.features.snap_bbce_percent from the DB (seeded to 160).
+ * If the policy threshold changes, BOTH of those locations must also be updated.
+ *
+ * BBCE (Broad-Based Categorical Eligibility) waiver under 7 CFR 273.2(j):
+ *   Pennsylvania holds a statewide BBCE waiver that raises the gross income test to
+ *   160% FPL and eliminates the asset test.
+ *   Net income test (100% FPL) still applies.
+ *
+ * Citation: 55 Pa. Code Chapter 501; USDA FNS PA State Plan approval letter.
+ */
+export const PA_SNAP_OVERRIDES = {
+  bbceEnabled: true,
+  /** Gross income limit as a FPL percentage multiplier. */
+  grossIncomeLimitFplPct: 160,
+  /** Net income limit remains standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test waived under BBCE. */
+  assetTestWaived: true,
+  citations: ['55 Pa. Code Chapter 501', '7 CFR 273.2(j)'],
+} as const;
+
+/**
+ * Pennsylvania TANF (Cash Assistance) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: PennsylvaniaRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ * DB-backed max-benefit amounts are loaded via loadTANFMaxBenefitFromDB('PA').
+ *
+ * Citation: 55 Pa. Code § 165; 42 U.S.C. § 608(a)(7).
+ *
+ * Tribal TANF exclusion: Members of federally recognized tribes with approved
+ * Tribal TANF (TTANF) plans are ineligible for state Cash Assistance per 45 CFR § 286.1.
+ * The rules engine returns an ineligibility determination with a referral to the
+ * tribe's TTANF office; it does NOT apply state benefit calculation logic.
+ */
+export const PA_TANF_OVERRIDES = {
+  programName: 'Cash Assistance (CA)',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 200,
+  /** Asset limit in cents. */
+  assetLimitCents: 100_000,
+  /** Lifetime limit in months (federal 60-month; PA applies full federal limit). */
+  lifetimeMonthLimit: 60,
+  /**
+   * Tribal TANF sovereign exclusion.
+   * When tribalTanfEnrolled=true on the input, the rules engine returns ineligible
+   * and routes the applicant to their tribe's TTANF office — no further calculation.
+   * Statutory basis: 45 CFR § 286.1; Social Security Act § 412.
+   */
+  tribalTanfExclusionEnforced: true,
+  citations: ['55 Pa. Code § 165', '42 U.S.C. § 608(a)(7)', '45 CFR § 286.1'],
+} as const;
+
+/**
+ * Pennsylvania Medicaid (Medical Assistance) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: PennsylvaniaRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ * Income limits are fetched via getMonthlyFPLPercent() at runtime.
+ *
+ * Pennsylvania is an ACA expansion state (eff. January 2015, Healthy PA waiver transitioned).
+ * Administered through HealthChoices (managed care) for most categories.
+ *
+ * Citations: 55 Pa. Code § 140; ACA § 2001; 42 U.S.C. § 1396a; Act 4 of 1992 (PA CHIP Act).
+ */
+export const PA_MEDICAID_OVERRIDES = {
+  programName: 'Pennsylvania Medical Assistance (MA)',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (PA CHIP — Act 4 of 1992). */
+  childrenFplPct: 300,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 185,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: [
+    '55 Pa. Code § 140',
+    'ACA § 2001',
+    '42 U.S.C. § 1396a',
+    'Act 4 of 1992 (PA CHIP Act)',
+  ],
+} as const;
+
+/**
+ * Pennsylvania LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: PennsylvaniaRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * LIHEAP is administered through County Assistance Offices (CAOs) using a
+ * three-component grant structure: Heating Assistance, Cooling Assistance,
+ * and Crisis Assistance.
+ *
+ * Citation: 42 U.S.C. § 8624; PA State LIHEAP Plan.
+ */
+export const PA_LIHEAP_OVERRIDES = {
+  programName: 'Pennsylvania LIHEAP',
+  administeredBy: 'County Assistance Offices (CAOs)',
+  citations: ['42 U.S.C. § 8624', 'PA State LIHEAP Plan'],
+} as const;

@@ -1,0 +1,3 @@
+/** Historical federal program payloads, kept for read-only reference review. */
+export { LEGACY_FEDERAL_PROGRAM_CANDIDATES } from '../authority/referenceCandidateCorpus';
+export type { LegacyFederalProgram } from '../authority/referenceCandidateCorpus';

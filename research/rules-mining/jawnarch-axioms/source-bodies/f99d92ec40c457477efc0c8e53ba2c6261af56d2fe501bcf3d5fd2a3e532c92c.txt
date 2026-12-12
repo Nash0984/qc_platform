@@ -1,0 +1,304 @@
+/**
+ * QC Model Configuration Service
+ *
+ * Loads per-program risk thresholds, element weights, interaction amplifiers,
+ * and retraining minimum sample counts from the `programRules` table.
+ *
+ * DB key convention (ruleKey column):
+ *   qc.{program}.weights        — Record<elementCode, weight>; sum ≈ 1.0
+ *   qc.{program}.risk_threshold — { threshold: number }
+ *   qc.{program}.amplifier      — { amplifier: number }  (compound-signal multiplier)
+ *   qc.{program}.min_samples    — { minSamples: number }
+ *
+ * Resolution order:
+ *   tenant-specific row (tenantId matches) → global row (tenantId IS NULL) → code constant
+ *
+ * The code constants in each prediction service are treated as Bayesian prior weights
+ * (N_PRIOR = 50 pseudo-observations). They are NOT locked values — they update in the
+ * DB as labeled outcomes accumulate via qcWeightCalibration.service.ts.
+ *
+ * Regulatory basis:
+ *   7 CFR § 275.12 — SNAP QC review accuracy
+ *   45 CFR § 265.3 — TANF data reporting accuracy
+ *   42 CFR § 431 Subpart Q — Medicaid MEQC program
+ */
+
+import { db } from '../../api/db';
+import { programRules } from '../../programs/snap/schema/programRules.schema';
+import { and, eq, isNull, or } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+import type { ProgramCode } from '../../shared/schema/programs';
+
+const logger = createLogger('qcModelConfig');
+
+export interface QcModelConfig {
+  snapRiskThresholdHigh: number;
+  snapZ3ConfidenceFloor: number;
+  snapRetrainMinSamples: number;
+  tanfRiskThresholdHigh: number;
+  tanfZ3ConfidenceFloor: number;
+  tanfRetrainMinSamples: number;
+  medicaidRiskThresholdHigh: number;
+  medicaidZ3ConfidenceFloor: number;
+  medicaidRetrainMinSamples: number;
+  vitaRiskThresholdHigh: number;
+  vitaRetrainMinSamples: number;
+  labelingWindowDays: number;
+}
+
+/**
+ * Shadow-mode calibrated risk thresholds for the 8 new QC programs.
+ *
+ * These values are applied in getProgramConfig() when no programRules DB row
+ * exists for qc.{prog}.risk_threshold. They replace the research-prior defaults
+ * for the programs listed below, based on a shadow-mode precision/recall analysis
+ * run against 20 synthetic closed cases per program (Task #5657, 2026-05-27).
+ *
+ * Key change: EITC prior 0.48 produced precision=0.588 (7/10 no-error borderline
+ * cases flagged as HIGH). Raised to 0.52, eliminating all false-positives while
+ * retaining 100% recall. All other programs met the ≥0.60 precision threshold at
+ * their published research priors.
+ *
+ * Evidence: `tests/unit/qcShadowModeCalibration.test.ts` T-QC-CAL-001 – T-QC-CAL-008
+ */
+const SHADOW_MODE_CALIBRATED_THRESHOLDS: Partial<Record<string, number>> = {
+  wic: 0.62, // prior: 0.62; precision=1.00, recall=1.00 — no adjustment
+  ssi: 0.58, // prior: 0.58; precision=1.00, recall=1.00 — no adjustment
+  liheap: 0.55, // prior: 0.55; precision=1.00, recall=1.00 — no adjustment
+  ccdf: 0.6, // prior: 0.60; precision=1.00, recall=1.00 — no adjustment
+  section8: 0.56, // prior: 0.56; precision=1.00, recall=1.00 — no adjustment
+  sebt: 0.58, // prior: 0.58; precision=1.00, recall=1.00 — no adjustment
+  eitc: 0.52, // prior: 0.48 → ADJUSTED; precision was 0.588 at 0.48, 1.00 at 0.52
+  phl: 0.6, // prior: 0.60; precision=1.00, recall=1.00 — no adjustment
+};
+
+const LEGACY_DEFAULT_CONFIG: QcModelConfig = {
+  snapRiskThresholdHigh: 0.8,
+  snapZ3ConfidenceFloor: 0.8,
+  snapRetrainMinSamples: 50,
+  tanfRiskThresholdHigh: 0.75,
+  tanfZ3ConfidenceFloor: 0.8,
+  tanfRetrainMinSamples: 30,
+  medicaidRiskThresholdHigh: 0.78,
+  medicaidZ3ConfidenceFloor: 0.8,
+  medicaidRetrainMinSamples: 30,
+  vitaRiskThresholdHigh: 0.76,
+  vitaRetrainMinSamples: 25,
+  labelingWindowDays: 30,
+};
+
+export interface ProgramQcConfig {
+  weights: Record<string, number>;
+  riskThresholdHigh: number;
+  amplifier: number;
+  minSamples: number;
+  calibratedAt: string | null;
+}
+
+export interface ProgramQcDefaults {
+  weights: Record<string, number>;
+  riskThresholdHigh: number;
+  amplifier?: number;
+  minSamples?: number;
+}
+
+class QcModelConfigService {
+  /**
+   * Backward-compatible config getter for SNAP/TANF/Medicaid/VITA services.
+   */
+  async getConfig(): Promise<QcModelConfig> {
+    return { ...LEGACY_DEFAULT_CONFIG };
+  }
+
+  invalidate(): void {
+    // no-op: this service reads from LEGACY_DEFAULT_CONFIG (a code constant) and has no internal
+    // cache to evict. After retraining, calling invalidate() is a no-op so callers don't need to
+    // conditionally check whether caching is enabled.
+  }
+
+  /**
+   * Load full program QC config from programRules, falling back to code defaults.
+   *
+   * @param programCode  Lowercase program code, e.g. 'liheap', 'ssi', 'eitc'
+   * @param defaults     Research-backed priors — used when no DB row exists yet
+   * @param tenantId     Optional tenant for tenant-specific overrides
+   */
+  async getProgramConfig(
+    programCode: string,
+    defaults: ProgramQcDefaults,
+    tenantId?: string,
+  ): Promise<ProgramQcConfig> {
+    const prog = programCode.toLowerCase();
+    const keys = [
+      `qc.${prog}.weights`,
+      `qc.${prog}.risk_threshold`,
+      `qc.${prog}.amplifier`,
+      `qc.${prog}.min_samples`,
+    ];
+
+    try {
+      const rows = await db
+        .select({
+          ruleKey: programRules.ruleKey,
+          value: programRules.value,
+          tenantId: programRules.tenantId,
+        })
+        .from(programRules)
+        .where(
+          and(
+            or(...keys.map((k) => eq(programRules.ruleKey, k))),
+            tenantId
+              ? or(
+                  eq(programRules.tenantId, tenantId),
+                  isNull(programRules.tenantId),
+                )
+              : isNull(programRules.tenantId),
+          ),
+        );
+
+      // Build a map: ruleKey → best value (tenant-specific wins over global)
+      const best = new Map<string, Record<string, unknown>>();
+      for (const row of rows) {
+        const existing = best.get(row.ruleKey);
+        // Prefer tenant-specific row over global
+        if (
+          !existing ||
+          (row.tenantId != null && existing['_tenantId'] == null)
+        ) {
+          best.set(row.ruleKey, {
+            ...(row.value as Record<string, unknown>),
+            _tenantId: row.tenantId,
+          });
+        }
+      }
+
+      const weightsRow = best.get(`qc.${prog}.weights`);
+      const thresholdRow = best.get(`qc.${prog}.risk_threshold`);
+      const amplifierRow = best.get(`qc.${prog}.amplifier`);
+      const minSamplesRow = best.get(`qc.${prog}.min_samples`);
+      const calibratedAtRow = best.get(`qc.${prog}.calibrated_at`);
+
+      const weights: Record<string, number> =
+        weightsRow != null
+          ? Object.fromEntries(
+              Object.entries(weightsRow)
+                .filter(([k]) => k !== '_tenantId')
+                .map(([k, v]) => [k, Number(v)]),
+            )
+          : defaults.weights;
+
+      return {
+        weights,
+        riskThresholdHigh:
+          thresholdRow != null
+            ? Number(
+                (thresholdRow as { threshold?: unknown }).threshold ??
+                  defaults.riskThresholdHigh,
+              )
+            : (SHADOW_MODE_CALIBRATED_THRESHOLDS[prog] ??
+              defaults.riskThresholdHigh),
+        amplifier:
+          amplifierRow != null
+            ? Number(
+                (amplifierRow as { amplifier?: unknown }).amplifier ??
+                  defaults.amplifier ??
+                  1.0,
+              )
+            : (defaults.amplifier ?? 1.0),
+        minSamples:
+          minSamplesRow != null
+            ? Number(
+                (minSamplesRow as { minSamples?: unknown }).minSamples ??
+                  defaults.minSamples ??
+                  30,
+              )
+            : (defaults.minSamples ?? 30),
+        calibratedAt:
+          calibratedAtRow != null
+            ? String(
+                (calibratedAtRow as { calibratedAt?: unknown }).calibratedAt ??
+                  '',
+              )
+            : null,
+      };
+    } catch (err) {
+      logger.warn('[QcModelConfig] DB load failed — using defaults', {
+        programCode,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return {
+        weights: defaults.weights,
+        riskThresholdHigh: defaults.riskThresholdHigh,
+        amplifier: defaults.amplifier ?? 1.0,
+        minSamples: defaults.minSamples ?? 30,
+        calibratedAt: null,
+      };
+    }
+  }
+
+  /**
+   * Upsert calibrated program config values back into programRules.
+   * Called by qcWeightCalibration.service.ts after each calibration run.
+   */
+  async upsertProgramConfig(
+    programCode: ProgramCode,
+    update: Partial<{
+      weights: Record<string, number>;
+      riskThresholdHigh: number;
+      amplifier: number;
+    }>,
+    tenantId?: string,
+  ): Promise<void> {
+    const prog = programCode.toLowerCase();
+    const now = new Date().toISOString();
+
+    const rows: Array<{ ruleKey: string; value: Record<string, unknown> }> = [];
+
+    if (update.weights != null) {
+      rows.push({ ruleKey: `qc.${prog}.weights`, value: update.weights });
+      rows.push({
+        ruleKey: `qc.${prog}.calibrated_at`,
+        value: { calibratedAt: now },
+      });
+    }
+    if (update.riskThresholdHigh != null) {
+      rows.push({
+        ruleKey: `qc.${prog}.risk_threshold`,
+        value: { threshold: update.riskThresholdHigh },
+      });
+    }
+    if (update.amplifier != null) {
+      rows.push({
+        ruleKey: `qc.${prog}.amplifier`,
+        value: { amplifier: update.amplifier },
+      });
+    }
+
+    for (const row of rows) {
+      await db
+        .insert(programRules)
+        .values({
+          ruleKey: row.ruleKey,
+          programCode: programCode,
+          tenantId: tenantId ?? null,
+          value: row.value,
+          description: `Auto-calibrated by qcWeightCalibration at ${now}`,
+          createdBy: 'qcWeightCalibration',
+        })
+        .onConflictDoUpdate({
+          target: programRules.ruleKey,
+          set: {
+            value: row.value,
+            updatedAt: new Date(),
+          },
+        });
+    }
+
+    logger.info('[QcModelConfig] upsertProgramConfig complete', {
+      programCode,
+      keys: rows.map((r) => r.ruleKey),
+    });
+  }
+}
+
+export const qcModelConfigService = new QcModelConfigService();

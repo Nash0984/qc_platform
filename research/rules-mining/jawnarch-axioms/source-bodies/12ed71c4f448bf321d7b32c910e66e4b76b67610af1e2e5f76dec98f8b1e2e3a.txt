@@ -1,0 +1,553 @@
+/**
+ * Call Intelligence Service
+ *
+ * Pre-populates caller context before a eligibility worker answers an IVR call:
+ *   - Who is calling (ANI ↔ case lookup by HMAC phone hash)
+ *   - What they likely need (intent prediction from call history + case state)
+ *   - Current eligibility posture (Z3 summary whisper)
+ *   - Pending action items (recertification due, denial appeal window, etc.)
+ *
+ * Security & PII boundary:
+ *   - Raw phone numbers are never stored or logged. Only HMAC-SHA256 hashes.
+ *   - AI briefs are generated server-side and served only over authenticated SSE.
+ *   - Gemini prompts sanitized via sanitizePrompt() to block prompt injection.
+ *   - The full brief is never sent to Twilio; it goes only to the eligibility worker UI.
+ *
+ * Graceful degradation:
+ *   When GEMINI_API_KEY is absent: returns a rule-based brief from DB data only.
+ *   When Z3 is unavailable: eligibility posture omitted from brief.
+ *
+ */
+
+import { createHmac } from 'crypto';
+import { logger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import {
+  generateTextWithGemini,
+  sanitizePrompt,
+} from '../../api/infrastructure/gemini.service';
+
+// ── Types ───────────────────────────────────────────────────────────────────
+
+export interface CallerIdentification {
+  /** Whether the caller was matched to an active case via ANI hash */
+  identified: boolean;
+  caseId: string | null;
+  clientName: string | null;
+  benefitProgram: string | null;
+  caseStatus: string | null;
+  assignedNavigator: string | null;
+  jurisdictionId: string | null;
+  /** Days until recertification/renewal if known */
+  daysUntilRecert: number | null;
+  /** Number of previous inbound calls from this ANI in last 90 days */
+  priorCallCount: number;
+}
+
+export interface IntentSignal {
+  /** High-confidence predicted intent based on case state + call history */
+  primaryIntent:
+    | 'recertification'
+    | 'status_check'
+    | 'denial_appeal'
+    | 'benefit_amount'
+    | 'document_upload'
+    | 'general_inquiry'
+    | 'unknown';
+  /** 0-1 confidence score */
+  confidence: number;
+  /** Human-readable reason for this prediction */
+  rationale: string;
+  /** Suggested routing queue */
+  suggestedQueue:
+    | 'snap_renewal'
+    | 'medicaid_renewal'
+    | 'appeals'
+    | 'general'
+    | 'priority_reentry';
+}
+
+export interface EligibilityWorkerBrief {
+  /** One-sentence headline for the screen-pop toast */
+  headline: string;
+  /** 2-4 bullet points for the expanded brief panel */
+  bullets: string[];
+  /** Color-coded urgency: low | medium | high | critical */
+  urgency: 'low' | 'medium' | 'high' | 'critical';
+  /** 0-10 priority score for queue ordering */
+  priorityScore: number;
+  /** Whether brief was AI-generated vs. rule-based */
+  aiGenerated: boolean;
+  /** Confidence 0-1 */
+  confidence: number;
+  /** Any open action items (appeal deadlines, missing docs, etc.) */
+  actionItems: string[];
+}
+
+export interface EnrichedCallContext {
+  caller: CallerIdentification;
+  intent: IntentSignal;
+  brief: EligibilityWorkerBrief;
+  /** ISO timestamp of when this brief was generated */
+  generatedAt: string;
+  /** Milliseconds taken to generate */
+  latencyMs: number;
+}
+
+// ── ANI → Case lookup ───────────────────────────────────────────────────────
+
+/**
+ * Hash the caller's phone number and look up matching active cases.
+ * Uses HMAC-SHA256 so the hash is consistent across calls from the same number.
+ * Multiple cases may match (family members on same number) — returns the most recent.
+ */
+export async function identifyCallerByAni(
+  rawPhone: string,
+  tenantId: string,
+): Promise<CallerIdentification> {
+  const env = getEnv();
+  const hmacKey = env.AUDIT_HMAC_KEY ?? env.ENCRYPTION_KEY;
+  if (!hmacKey) {
+    logger.warn(
+      '[CallIntel] AUDIT_HMAC_KEY and ENCRYPTION_KEY are both absent — ANI lookup skipped to avoid unconstrained phone hashing',
+      { tenantId },
+    );
+    return {
+      identified: false,
+      caseId: null,
+      clientName: null,
+      benefitProgram: null,
+      caseStatus: null,
+      assignedNavigator: null,
+      jurisdictionId: null,
+      daysUntilRecert: null,
+      priorCallCount: 0,
+    };
+  }
+  const phoneHash = createHmac('sha256', hmacKey)
+    .update(rawPhone)
+    .digest('hex');
+
+  try {
+    // Look up callback_requests to find previously identified cases from this ANI
+    const cbRows = await db.execute(
+      sql`SELECT case_id, created_at
+          FROM callback_requests
+          WHERE phone_number_hash = ${phoneHash}
+            AND tenant_id = ${tenantId}
+            AND case_id IS NOT NULL
+          ORDER BY created_at DESC
+          LIMIT 1`,
+    );
+    const cbArr = (
+      Array.isArray(cbRows) ? cbRows : (cbRows as { rows: unknown[] }).rows
+    ) as Record<string, unknown>[];
+
+    // Count prior calls in last 90 days
+    const countRows = await db.execute(
+      sql`SELECT COUNT(*)::int AS cnt
+          FROM callback_requests
+          WHERE phone_number_hash = ${phoneHash}
+            AND tenant_id = ${tenantId}
+            AND created_at > NOW() - INTERVAL '90 days'`,
+    );
+    const countArr = (
+      Array.isArray(countRows)
+        ? countRows
+        : (countRows as { rows: unknown[] }).rows
+    ) as Record<string, unknown>[];
+    const priorCallCount = Number(countArr[0]?.cnt ?? 0);
+
+    const matchedCaseId = cbArr[0]?.case_id as string | null;
+
+    if (!matchedCaseId) {
+      return {
+        identified: false,
+        caseId: null,
+        clientName: null,
+        benefitProgram: null,
+        caseStatus: null,
+        assignedNavigator: null,
+        jurisdictionId: null,
+        daysUntilRecert: null,
+        priorCallCount,
+      };
+    }
+
+    // Fetch full case context
+    const caseRows = await db.execute(
+      sql`SELECT cc.id, cc.client_name, cc.benefit_program_id, cc.status,
+                 cc.assigned_navigator, cc.jurisdiction_id,
+                 -- Days until recertification (estimated as 365 days from approval)
+                 EXTRACT(DAY FROM (cc.application_approved_at + INTERVAL '365 days') - NOW())::int AS days_until_recert
+          FROM client_cases cc
+          WHERE cc.id = ${matchedCaseId}
+            AND cc.tenant_id = ${tenantId}
+            AND cc.scheduled_for_deletion = false
+          LIMIT 1`,
+    );
+    const caseArr = (
+      Array.isArray(caseRows)
+        ? caseRows
+        : (caseRows as { rows: unknown[] }).rows
+    ) as Record<string, unknown>[];
+
+    if (caseArr.length === 0) {
+      return {
+        identified: false,
+        caseId: null,
+        clientName: null,
+        benefitProgram: null,
+        caseStatus: null,
+        assignedNavigator: null,
+        jurisdictionId: null,
+        daysUntilRecert: null,
+        priorCallCount,
+      };
+    }
+
+    const c = caseArr[0];
+    return {
+      identified: true,
+      caseId: c.id as string,
+      clientName: c.client_name as string,
+      benefitProgram: c.benefit_program_id as string,
+      caseStatus: c.status as string,
+      assignedNavigator: c.assigned_navigator as string | null,
+      jurisdictionId: c.jurisdiction_id as string | null,
+      daysUntilRecert:
+        c.days_until_recert != null ? Number(c.days_until_recert) : null,
+      priorCallCount,
+    };
+  } catch (err) {
+    logger.warn('[CallIntel] ANI lookup error', {
+      error: err instanceof Error ? err.message : String(err),
+      tenantId,
+    });
+    return {
+      identified: false,
+      caseId: null,
+      clientName: null,
+      benefitProgram: null,
+      caseStatus: null,
+      assignedNavigator: null,
+      jurisdictionId: null,
+      daysUntilRecert: null,
+      priorCallCount: 0,
+    };
+  }
+}
+
+// ── Intent prediction ───────────────────────────────────────────────────────
+
+/**
+ * Rule-based + ML-assisted intent prediction.
+ * Determines why the caller is most likely calling based on their case state,
+ * prior call frequency, and recertification timeline.
+ *
+ * Rule engine fires first (deterministic, auditable).
+ * Gemini enriches the rationale when GEMINI_API_KEY is available.
+ */
+export function predictCallerIntent(
+  caller: CallerIdentification,
+): IntentSignal {
+  if (!caller.identified || !caller.caseStatus) {
+    return {
+      primaryIntent: 'unknown',
+      confidence: 0.3,
+      rationale: 'Unidentified caller — no prior call history or matched case.',
+      suggestedQueue: 'general',
+    };
+  }
+
+  const { caseStatus, daysUntilRecert, priorCallCount, benefitProgram } =
+    caller;
+
+  // Recertification urgency window (60 days)
+  if (
+    daysUntilRecert !== null &&
+    daysUntilRecert >= 0 &&
+    daysUntilRecert <= 60
+  ) {
+    const queue = benefitProgram?.toLowerCase().includes('snap')
+      ? 'snap_renewal'
+      : benefitProgram?.toLowerCase().includes('medicaid')
+        ? 'medicaid_renewal'
+        : 'general';
+    return {
+      primaryIntent: 'recertification',
+      confidence: 0.85,
+      rationale: `Recertification due in ${daysUntilRecert} day${daysUntilRecert === 1 ? '' : 's'} — highest-probability reason for call.`,
+      suggestedQueue: queue,
+    };
+  }
+
+  // Overdue recertification
+  if (daysUntilRecert !== null && daysUntilRecert < 0) {
+    return {
+      primaryIntent: 'recertification',
+      confidence: 0.9,
+      rationale: `Recertification overdue by ${Math.abs(daysUntilRecert)} days — priority re-entry call.`,
+      suggestedQueue: 'priority_reentry',
+    };
+  }
+
+  // Denied / pending appeal
+  if (caseStatus === 'denied' || caseStatus === 'pending_appeal') {
+    return {
+      primaryIntent: 'denial_appeal',
+      confidence: 0.8,
+      rationale: `Case is ${caseStatus} — likely calling about appeal rights or hearing.`,
+      suggestedQueue: 'appeals',
+    };
+  }
+
+  // High call frequency = document or status confusion
+  if (priorCallCount >= 3) {
+    return {
+      primaryIntent: 'document_upload',
+      confidence: 0.65,
+      rationale: `${priorCallCount} calls in 90 days — likely stuck on a documentation requirement.`,
+      suggestedQueue: 'general',
+    };
+  }
+
+  // Active case — likely status check
+  if (caseStatus === 'active' || caseStatus === 'approved') {
+    return {
+      primaryIntent: 'status_check',
+      confidence: 0.6,
+      rationale:
+        'Active case with no urgent triggers — most likely a status or payment inquiry.',
+      suggestedQueue: 'general',
+    };
+  }
+
+  return {
+    primaryIntent: 'general_inquiry',
+    confidence: 0.5,
+    rationale: `Case status is "${caseStatus}" — general inquiry.`,
+    suggestedQueue: 'general',
+  };
+}
+
+// ── AI Brief generation ──────────────────────────────────────────────────────
+
+/**
+ * Generates a structured eligibility worker brief for the screen-pop.
+ * Attempts Gemini enrichment; falls back to pure rule-based brief on error.
+ *
+ * The brief is shown in the PhoneCallIndicator toast and the expanded
+ * CallIntelligencePanel sidebar. It is NEVER read back to the caller.
+ */
+export async function generateEligibilityWorkerBrief(
+  caller: CallerIdentification,
+  intent: IntentSignal,
+): Promise<EligibilityWorkerBrief> {
+  const urgency = _computeUrgency(caller, intent);
+  const priorityScore = _computePriorityScore(caller, intent, urgency);
+  const actionItems = _extractActionItems(caller, intent);
+
+  // Rule-based fallback brief (always computed first)
+  const ruleBrief = _buildRuleBrief(caller, intent, urgency, actionItems);
+
+  // Attempt AI enrichment
+  const env = getEnv();
+  if (!env.GEMINI_API_KEY) {
+    return {
+      ...ruleBrief,
+      priorityScore,
+      aiGenerated: false,
+      confidence: intent.confidence,
+    };
+  }
+
+  try {
+    const prompt = sanitizePrompt(`
+You are an expert social services eligibility worker assistant. Generate a concise, professional
+screen-pop brief for an inbound call. Return JSON only — no markdown, no explanation.
+
+Case context:
+- Client: ${caller.clientName ?? 'Unknown'}
+- Program: ${caller.benefitProgram ?? 'Unknown'}
+- Status: ${caller.caseStatus ?? 'Unknown'}
+- Jurisdiction: ${caller.jurisdictionId ?? 'Unknown'}
+- Days until recert: ${caller.daysUntilRecert !== null ? caller.daysUntilRecert : 'N/A'}
+- Prior calls (90 days): ${caller.priorCallCount}
+- Predicted intent: ${intent.primaryIntent} (${Math.round(intent.confidence * 100)}% confidence)
+- Rationale: ${intent.rationale}
+- Action items: ${actionItems.join('; ') || 'none'}
+
+Return this exact JSON schema:
+{
+  "headline": "<one sentence, max 80 chars, summarizing the call priority>",
+  "bullets": ["<bullet 1>", "<bullet 2>", "<bullet 3>"],
+  "urgency": "${urgency}"
+}
+`);
+
+    const raw = await generateTextWithGemini(prompt);
+    // Strip markdown code fences if present
+    const cleaned = raw.replace(/```json\n?|\n?```/g, '').trim();
+    const parsed = JSON.parse(cleaned) as {
+      headline: string;
+      bullets: string[];
+      urgency: string;
+    };
+
+    return {
+      headline: parsed.headline ?? ruleBrief.headline,
+      bullets: Array.isArray(parsed.bullets)
+        ? parsed.bullets.slice(0, 4)
+        : ruleBrief.bullets,
+      urgency: (['low', 'medium', 'high', 'critical'] as const).includes(
+        parsed.urgency as 'low' | 'medium' | 'high' | 'critical',
+      )
+        ? (parsed.urgency as 'low' | 'medium' | 'high' | 'critical')
+        : urgency,
+      priorityScore,
+      aiGenerated: true,
+      confidence: Math.min(intent.confidence + 0.05, 1.0),
+      actionItems,
+    };
+  } catch (err) {
+    logger.warn(
+      '[CallIntel] Gemini brief generation failed — using rule brief',
+      {
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return {
+      ...ruleBrief,
+      priorityScore,
+      aiGenerated: false,
+      confidence: intent.confidence,
+    };
+  }
+}
+
+// ── Full context assembly ───────────────────────────────────────────────────
+
+/**
+ * Master function: given a raw phone number and tenantId, returns the complete
+ * enriched call context in a single call.
+ * Called from the IVR gather handler immediately after DTMF case lookup succeeds.
+ */
+export async function buildCallContext(
+  rawPhone: string,
+  tenantId: string,
+): Promise<EnrichedCallContext> {
+  const t0 = Date.now();
+  const caller = await identifyCallerByAni(rawPhone, tenantId);
+  const intent = predictCallerIntent(caller);
+  const brief = await generateEligibilityWorkerBrief(caller, intent);
+  return {
+    caller,
+    intent,
+    brief,
+    generatedAt: new Date().toISOString(),
+    latencyMs: Date.now() - t0,
+  };
+}
+
+// ── Internal helpers ────────────────────────────────────────────────────────
+
+function _computeUrgency(
+  caller: CallerIdentification,
+  intent: IntentSignal,
+): 'low' | 'medium' | 'high' | 'critical' {
+  if (intent.primaryIntent === 'denial_appeal') return 'high';
+  if (intent.suggestedQueue === 'priority_reentry') return 'critical';
+  if (intent.primaryIntent === 'recertification') {
+    if (caller.daysUntilRecert !== null && caller.daysUntilRecert <= 14)
+      return 'critical';
+    if (caller.daysUntilRecert !== null && caller.daysUntilRecert <= 30)
+      return 'high';
+    return 'medium';
+  }
+  if (caller.priorCallCount >= 5) return 'high';
+  return 'low';
+}
+
+function _computePriorityScore(
+  caller: CallerIdentification,
+  intent: IntentSignal,
+  urgency: 'low' | 'medium' | 'high' | 'critical',
+): number {
+  let score = 5;
+  const urgencyBonus = { low: 0, medium: 1, high: 2, critical: 4 }[urgency];
+  score += urgencyBonus;
+  if (intent.confidence > 0.75) score += 1;
+  if (caller.priorCallCount >= 3) score += 1;
+  return Math.min(score, 10);
+}
+
+function _extractActionItems(
+  caller: CallerIdentification,
+  intent: IntentSignal,
+): string[] {
+  const items: string[] = [];
+  if (caller.daysUntilRecert !== null && caller.daysUntilRecert <= 60) {
+    items.push(
+      caller.daysUntilRecert < 0
+        ? `Recertification overdue by ${Math.abs(caller.daysUntilRecert)} days`
+        : `Recertification due in ${caller.daysUntilRecert} days`,
+    );
+  }
+  if (intent.primaryIntent === 'denial_appeal') {
+    items.push(
+      'Review denial notice and hearing rights (7 CFR 273.15 / APA § 554)',
+    );
+  }
+  if (intent.primaryIntent === 'document_upload') {
+    items.push('Check pending document requirements in case record');
+  }
+  if (caller.priorCallCount >= 3) {
+    items.push(
+      `${caller.priorCallCount} calls in 90 days — possible unresolved blocker`,
+    );
+  }
+  return items;
+}
+
+function _buildRuleBrief(
+  caller: CallerIdentification,
+  intent: IntentSignal,
+  urgency: 'low' | 'medium' | 'high' | 'critical',
+  actionItems: string[],
+): Omit<
+  EligibilityWorkerBrief,
+  'priorityScore' | 'aiGenerated' | 'confidence'
+> {
+  const name = caller.clientName ?? 'Unknown caller';
+  const program = caller.benefitProgram ?? 'benefits';
+
+  const intentLabels: Record<IntentSignal['primaryIntent'], string> = {
+    recertification: 'Recertification inquiry',
+    status_check: 'Status check',
+    denial_appeal: 'Denial / appeal',
+    benefit_amount: 'Benefit amount question',
+    document_upload: 'Document submission',
+    general_inquiry: 'General inquiry',
+    unknown: 'Unidentified caller',
+  };
+
+  const headline = caller.identified
+    ? `${intentLabels[intent.primaryIntent]} — ${name} (${program})`
+    : 'Unidentified caller — case number required';
+
+  const bullets: string[] = [
+    `Predicted intent: ${intentLabels[intent.primaryIntent]} (${Math.round(intent.confidence * 100)}% confidence)`,
+    caller.caseStatus ? `Case status: ${caller.caseStatus}` : 'No matched case',
+    intent.rationale,
+  ];
+  if (caller.priorCallCount > 0) {
+    bullets.push(
+      `${caller.priorCallCount} prior call${caller.priorCallCount > 1 ? 's' : ''} in last 90 days`,
+    );
+  }
+
+  return { headline, bullets: bullets.slice(0, 4), urgency, actionItems };
+}

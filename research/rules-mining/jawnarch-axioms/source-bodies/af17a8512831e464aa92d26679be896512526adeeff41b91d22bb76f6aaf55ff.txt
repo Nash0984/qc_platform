@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getUploadMessage } from './helpers';
+
+test('AI document extraction is described as pending human review', () => {
+  assert.equal(
+    getUploadMessage(
+      {
+        category: 'INCOME_VERIFICATION',
+        subType: 'PAYSTUB',
+      },
+      null,
+      'READY',
+    ),
+    'PAYSTUB received - pending human review',
+  );
+});
+
+test('an automated result cannot change the review-pending message', () => {
+  assert.equal(
+    getUploadMessage(
+      {
+        category: 'INCOME_VERIFICATION',
+        subType: 'PAYSTUB',
+      },
+      { id: 'legacy-income-record' },
+      'NEEDS_REVIEW',
+    ),
+    'PAYSTUB received - pending human review',
+  );
+});

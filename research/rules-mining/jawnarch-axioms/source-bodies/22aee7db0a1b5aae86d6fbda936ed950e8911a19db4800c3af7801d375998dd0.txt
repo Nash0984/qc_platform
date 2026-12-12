@@ -1,0 +1,159 @@
+/**
+ * ks.rules.ts — Z3 SMT-LIB formal rules for Kansas (KS) benefit programs.
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Kansas applies the federal standard 130% FPL gross income test. Kansas
+ *   has NOT adopted Broad-Based Categorical Eligibility (BBCE) and the resource
+ *   test therefore applies ($2,750 standard / $4,250 elderly-or-disabled per
+ *   7 CFR 273.8(b)). Authority: K.A.R. 30-4-44; 7 CFR 273.9.
+ *
+ *   NOTE ON RECONCILIATION: seedStateSnapOptions.ts records hasBbce: true at
+ *   185% FPL citing K.A.R. 30-33-1 (a Standard Utility Allowance provision).
+ *   The authoritative SNAP income-standards rule is K.A.R. 30-4-44, which
+ *   establishes the federal 130% FPL standard with no BBCE income expansion.
+ *   This Z3 axiom uses the K.A.R. 30-4-44 value per the task directive and
+ *   is consistent with KS.ts and supportedJurisdictions.ts.
+ *
+ * TANF: Kansas DCF administers HOPE (Helping Opportunities for Parents to Excel),
+ *   Kansas's TANF-funded cash assistance program. Kansas conforms to the 60-month
+ *   federal lifetime limit (45 CFR 264.0(b)(1)). The HOPE payment standard for a
+ *   family of three corresponds to approximately 38% of FPL.
+ *   Authority: K.S.A. § 39-709; K.A.R. 30-4-101; 45 CFR 260.30.
+ *
+ * MEDICAID: Kansas has NOT adopted ACA Medicaid expansion (KanCare managed care
+ *   program). Adults without dependents are not covered. Parents with dependent
+ *   children are covered at approximately 33% FPL (K.S.A. § 39-709; 42 CFR 435.110).
+ *   Children are covered at higher thresholds via KanCare CHIP (≤206% FPL).
+ *   This is confirmed by seedProgramParameters (medicaidStateRow KS: 33% FPL).
+ *
+ * INTEGER-MATH MANDATE (ADR-006)
+ * All monetary comparisons use the cross-multiply Z3 pattern to avoid
+ * floating-point arithmetic:  (assert (<= (* 100 var) (* M federalPovertyLevel)))
+ *
+ * @see api/db/seeds/seedCtIaKsMsNeNvOkZ3Axioms.ts (seeds these axioms into the DB)
+ */
+
+import type { StateAxiomSeed } from './ga.rules';
+export { FY2026 } from './ga.rules';
+import { FY2026 } from './ga.rules';
+
+/**
+ * Kansas Z3 SMT-LIB axioms.
+ * Covers: ks_snap (2), ks_tanf (2), ks_medicaid (1).
+ * Total: 5 axioms.
+ */
+export const KS_AXIOMS: StateAxiomSeed[] = [
+  // ── KANSAS SNAP — STANDARD 130% FPL, NO BBCE (ks_snap) ───────────────────
+  {
+    id: 'fr_ks_snap_gross_income_130fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ks',
+    programCode: 'ks_snap',
+    ruleName:
+      'Kansas SNAP — Gross Income Test (130% FPL; K.A.R. 30-4-44; No BBCE)',
+    description:
+      'Kansas SNAP gross monthly income must not exceed 130% of the Federal Poverty Level. ' +
+      'Kansas conforms to the federal gross income standard (7 CFR 273.10(e)(1)(i)) without ' +
+      'Broad-Based Categorical Eligibility. The resource test applies ($2,750 standard / ' +
+      '$4,250 elderly-or-disabled; see fr_ks_snap_resource_limit). ' +
+      'Authority: K.A.R. 30-4-44 (Kansas Economic and Employment Services Manual, KEESM). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: 'K.A.R. 30-4-44; 7 CFR 273.10(e)(1)(i); 7 CFR 273.9',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ks_snap_resource_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'ks',
+    programCode: 'ks_snap',
+    ruleName:
+      'Kansas SNAP — Resource Limit ($2,750; K.A.R. 30-4-44; 7 CFR 273.8(b)(1))',
+    description:
+      'Kansas SNAP countable liquid and non-liquid resources must not exceed $2,750 for standard ' +
+      'households (integer cents: 275000). Households with an elderly (≥60) or disabled member ' +
+      'qualify for the $4,250 limit (425000 cents) per 7 CFR 273.8(b)(2). Kansas does not ' +
+      'operate BBCE, so the federal resource test applies. Value encoded as integer cents per ' +
+      'ADR-006.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= resourceCents 275000))',
+    statutoryCitation: 'K.A.R. 30-4-44; 7 CFR 273.8(b)(1)',
+    effectiveDate: FY2026,
+  },
+
+  // ── KANSAS TANF / HOPE (ks_tanf) ──────────────────────────────────────────
+  {
+    id: 'fr_ks_tanf_lifetime_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'ks',
+    programCode: 'ks_tanf',
+    ruleName:
+      'Kansas HOPE — 60-Month Federal Lifetime Limit (K.S.A. § 39-709; 45 CFR 264.0(b)(1))',
+    description:
+      'Kansas HOPE (Helping Opportunities for Parents to Excel) countable months of TANF-funded ' +
+      'assistance must not exceed 60 months over a lifetime, conforming to the federal ceiling ' +
+      '(45 CFR 264.0(b)(1); 42 U.S.C. § 608(a)(7)). K.S.A. § 39-709 governs HOPE eligibility. ' +
+      'Kansas also imposes a 36-month state limit on adults without minor children (K.S.A. ' +
+      '§ 39-709c); the more restrictive limit applies to that subgroup. The 60-month axiom ' +
+      'encodes the federal ceiling applicable to families with dependent children.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation:
+      'K.S.A. § 39-709; K.S.A. § 39-709c; K.A.R. 30-4-101; 45 CFR 264.0(b)(1); 42 U.S.C. § 608(a)(7)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ks_tanf_income_38fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ks',
+    programCode: 'ks_tanf',
+    ruleName:
+      'Kansas HOPE — Gross Income Screen (~38% FPL; Kansas DCF HOPE Payment Standard; K.S.A. § 39-709)',
+    description:
+      'Kansas HOPE gross income ceiling: gross monthly income must not exceed the Kansas DCF ' +
+      'HOPE payment standard, which for a family of three corresponds to approximately 38% of ' +
+      'the Federal Poverty Level ($2,072/month at 100% FPL for a 3-person household in 2025). ' +
+      'HOPE grants are differential payments: benefit = standard − income. Income at or above ' +
+      'the standard produces zero benefit and categorical ineligibility. Actual amount is ' +
+      'DB-backed at runtime per ADR-010 (fail-closed). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 38 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 38 federalPovertyLevel)))',
+    statutoryCitation:
+      'K.S.A. § 39-709; K.A.R. 30-4-101; Kansas DCF HOPE Policy Manual; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── KANSAS MEDICAID — NON-EXPANSION (ks_medicaid) ─────────────────────────
+  {
+    id: 'fr_ks_medicaid_non_expansion_parents_33fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ks',
+    programCode: 'ks_medicaid',
+    ruleName:
+      'Kansas KanCare Medicaid — Non-Expansion; Parents Income Test (33% FPL; K.S.A. § 39-709; 42 CFR 435.110)',
+    description:
+      'Kansas has NOT adopted ACA Medicaid expansion (42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)). ' +
+      'KanCare (managed care Medicaid) covers parents with dependent children at approximately ' +
+      '33% of the Federal Poverty Level MAGI — one of the lowest parent thresholds nationally. ' +
+      'Childless adults are generally ineligible for full Medicaid benefits absent a disability. ' +
+      'Children are covered at higher thresholds via KanCare CHIP (≤206% FPL under K.S.A. ' +
+      '§ 38-2001 and 42 U.S.C. § 1397bb(b)(1)). This axiom encodes the binding adult-parent ' +
+      'income ceiling; confirmed by seedProgramParameters Medicaid state parameters (KS: 33% FPL). ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 33 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 33 federalPovertyLevel)))',
+    statutoryCitation:
+      'K.S.A. § 39-709; K.A.R. 30-6-27; 42 CFR 435.110; 42 U.S.C. § 1396a',
+    effectiveDate: FY2026,
+  },
+];

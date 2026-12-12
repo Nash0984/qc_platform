@@ -1,0 +1,300 @@
+// @adr ADR-037
+/**
+ * Key Management Service — JAWN Federal Standard
+ *
+ * Implements a 3-tier key hierarchy:
+ *   Platform MK  (Master Key)      — environment secret, never stored in DB
+ *   Tenant KEK   (Key Enc. Key)    — per-tenant AES-256-GCM key, derived from MK + tenantId
+ *   Record DEK   (Data Enc. Key)   — per-record key, encrypted by the tenant KEK
+ *
+ * Standards:
+ *   IRS Pub 1075 §4.1 — FIPS 140-2 validated encryption for FTI
+ *   IRS Pub 1075 §8.1 — Crypto-shred with legal-hold gate before disposal
+ *   CMS MARS-E 2.2 SC-12 — Cryptographic Key Establishment and Management
+ *   CMS MARS-E 2.2 SC-28 — Protection of Information at Rest
+ *   OWASP ASVS 4.0 §8.3 — Sensitive Private Data
+ *   NASCIO Cyber Disruption §3.2 — Data isolation and key rotation on incident
+ *
+ * All encryption uses AES-256-GCM (authenticated encryption).
+ * All key derivation uses HKDF-SHA-256 over the platform master key.
+ *
+ * Shredding guard: `pg_advisory_xact_lock` prevents concurrent shred of the
+ * same tenant key; legal hold and IRS 7-year FTI retention are checked before
+ * any crypto-shred operation proceeds.
+ */
+
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  createHmac,
+} from 'node:crypto';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../shared/logger.service';
+import { getEnv } from './envConfig.service';
+
+const ALGORITHM = 'aes-256-gcm' as const;
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
+const KEY_BYTES = 32;
+
+function getMasterKey(): Buffer {
+  const raw = getEnv().KMS_MASTER_KEY;
+  if (!raw) {
+    throw new Error(
+      'FATAL: KMS_MASTER_KEY is required for cryptographic operations',
+    );
+  }
+  const key = Buffer.from(raw, 'hex');
+  if (key.length !== KEY_BYTES) {
+    throw new Error(
+      `KMS_MASTER_KEY must be ${KEY_BYTES * 2} hex chars (${KEY_BYTES} bytes)`,
+    );
+  }
+  return key;
+}
+
+async function isTenantShredded(tenantId: string): Promise<boolean> {
+  try {
+    const rows = await db.execute(sql`
+      SELECT 1 FROM kms_key_shreds
+      WHERE tenant_id = ${tenantId}
+      LIMIT 1
+    `);
+    return (rows.rows?.length ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+function deriveTenantKEK(tenantId: string): Buffer {
+  const masterKey = getMasterKey();
+  const hmac = createHmac('sha256', masterKey);
+  hmac.update(`kek:${tenantId}`);
+  return hmac.digest();
+}
+
+async function deriveTenantKEKGuarded(tenantId: string): Promise<Buffer> {
+  if (await isTenantShredded(tenantId)) {
+    throw new Error(
+      `[KMS] KEK derivation refused for tenant ${tenantId}: tenant has been crypto-shredded`,
+    );
+  }
+  return deriveTenantKEK(tenantId);
+}
+
+function encryptWithKey(plaintext: Buffer, key: Buffer): string {
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv(ALGORITHM, key, iv, { authTagLength: 16 });
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return Buffer.concat([iv, authTag, ciphertext]).toString('base64');
+}
+
+function decryptWithKey(encoded: string, key: Buffer): Buffer {
+  const buf = Buffer.from(encoded, 'base64');
+  const iv = buf.subarray(0, IV_BYTES);
+  const authTag = buf.subarray(IV_BYTES, IV_BYTES + TAG_BYTES);
+  const ciphertext = buf.subarray(IV_BYTES + TAG_BYTES);
+  const decipher = createDecipheriv(ALGORITHM, key, iv);
+  decipher.setAuthTag(authTag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+}
+
+class KMSService {
+  /**
+   * Generate a fresh DEK for a new record and encrypt it with the tenant KEK.
+   * Calls deriveTenantKEKGuarded to enforce shred-state check before any key use.
+   *
+   * @returns { dek, encryptedDEK }
+   *   dek           — plaintext 256-bit DEK (use immediately, discard after use)
+   *   encryptedDEK  — base64 ciphertext to store alongside the record
+   */
+  async generateDEK(
+    tenantId: string,
+  ): Promise<{ dek: Buffer; encryptedDEK: string }> {
+    const dek = randomBytes(KEY_BYTES);
+    const kek = await deriveTenantKEKGuarded(tenantId);
+    const encryptedDEK = encryptWithKey(dek, kek);
+    return { dek, encryptedDEK };
+  }
+
+  /**
+   * Encrypt a DEK blob for a record using the tenant KEK.
+   * Use when rotating keys or re-wrapping an existing DEK.
+   * Shred-state guard enforced before derivation.
+   */
+  async encryptDEK(rawDek: Buffer, tenantId: string): Promise<string> {
+    const kek = await deriveTenantKEKGuarded(tenantId);
+    return encryptWithKey(rawDek, kek);
+  }
+
+  /**
+   * Decrypt a stored encryptedDEK to recover the plaintext DEK.
+   * Never log or store the returned DEK.
+   * Shred-state guard enforced before derivation.
+   */
+  async decryptDEK(encryptedDEK: string, tenantId: string): Promise<Buffer> {
+    const kek = await deriveTenantKEKGuarded(tenantId);
+    return decryptWithKey(encryptedDEK, kek);
+  }
+
+  /**
+   * Encrypt arbitrary plaintext using the tenant KEK directly.
+   * For field-level encryption of PII at rest (MARS-E SC-28).
+   * Shred-state guard enforced before derivation.
+   */
+  async encryptField(plaintext: string, tenantId: string): Promise<string> {
+    const kek = await deriveTenantKEKGuarded(tenantId);
+    return encryptWithKey(Buffer.from(plaintext, 'utf8'), kek);
+  }
+
+  /**
+   * Decrypt a field-level ciphertext.
+   * Shred-state guard enforced before derivation — shredded tenant data
+   * cannot be decrypted (permanent access denial, IRS Pub 1075 §8.1).
+   */
+  async decryptField(ciphertext: string, tenantId: string): Promise<string> {
+    const kek = await deriveTenantKEKGuarded(tenantId);
+    return decryptWithKey(ciphertext, kek).toString('utf8');
+  }
+
+  /**
+   * Platform-level synchronous field encryption using the KMS master key directly.
+   * No tenant KEK — use this when tenant context is unavailable (e.g., intake PII).
+   * Format: base64(iv[12] || authTag[16] || ciphertext).
+   *
+   * This is the lowest tier of the 3-tier hierarchy (MK-direct).
+   * MARS-E 2.2 SC-28 / IRS Pub 1075 §9.3.16.6.
+   * For per-tenant isolation use encryptField(plaintext, tenantId) instead.
+   */
+  platformEncryptField(plaintext: string): string {
+    const key = getMasterKey();
+    return encryptWithKey(Buffer.from(plaintext, 'utf8'), key);
+  }
+
+  /**
+   * Decrypt a value produced by platformEncryptField().
+   * Format: base64(iv[12] || authTag[16] || ciphertext).
+   * Throws on auth-tag mismatch (tamper/corruption detected).
+   */
+  platformDecryptField(ciphertext: string): string {
+    const key = getMasterKey();
+    return decryptWithKey(ciphertext, key).toString('utf8');
+  }
+
+  /**
+   * Crypto-shred a tenant KEK — makes all records encrypted under that key
+   * permanently inaccessible.
+   *
+   * Gate requirements (IRS Pub 1075 §8.1 / MARS-E SC-12):
+   *   1. No active legal hold for the tenant.
+   *   2. IRS 7-year FTI retention window must have cleared.
+   *
+   * Uses pg_advisory_xact_lock to prevent concurrent shreds of the same tenant.
+   *
+   * @param tenantId  — tenant to shred
+   * @param actorId   — actor requesting shred (for audit log)
+   * @param reason    — statutory or policy reason
+   */
+  async shredKey(
+    tenantId: string,
+    actorId: string,
+    reason: string,
+  ): Promise<void> {
+    await db.transaction(async (tx) => {
+      // SECURITY: Use SQL-side hashtext to derive a deterministic 64-bit lock key
+      // without any JS Number coercion (which loses precision for values > 2^53-1).
+      // hashtext() is a PostgreSQL built-in returning int4; combining two calls gives
+      // a stable 64-bit advisory key derived purely from the tenant UUID string.
+      // (IRS Pub 1075 §8.1 / MARS-E SC-12 concurrency guard)
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(
+        (hashtext(${tenantId}::text)::bigint << 32) | (hashtext(reverse(${tenantId}::text))::bigint & x'ffffffff'::bigint)
+      )`);
+
+      const holdRows = await tx
+        .execute(
+          sql`
+        SELECT COUNT(*) AS cnt
+        FROM legal_holds
+        WHERE tenant_id = ${tenantId}
+          AND status = 'active'
+        LIMIT 1
+      `,
+        )
+        .catch(() => null);
+
+      const holdCount = holdRows
+        ? Number((holdRows.rows[0] as Record<string, unknown>)?.cnt ?? 0)
+        : 0;
+
+      if (holdCount > 0) {
+        throw new Error(
+          `[KMS] Shred blocked for tenant ${tenantId}: active legal hold exists (IRS Pub 1075 §8.1)`,
+        );
+      }
+
+      const retentionRows = await tx
+        .execute(
+          sql`
+        SELECT COUNT(*) AS cnt
+        FROM ai_intake_sessions
+        WHERE tenant_id = ${tenantId}
+          AND created_at > NOW() - INTERVAL '7 years'
+        LIMIT 1
+      `,
+        )
+        .catch(() => null);
+
+      const withinRetention = retentionRows
+        ? Number((retentionRows.rows[0] as Record<string, unknown>)?.cnt ?? 0) >
+          0
+        : false;
+
+      if (withinRetention) {
+        throw new Error(
+          `[KMS] Shred blocked for tenant ${tenantId}: IRS 7-year FTI retention window has not cleared (IRS Pub 1075 §8.1)`,
+        );
+      }
+
+      // Persist the shred tombstone so isTenantShredded() can enforce access denial
+      await tx.execute(sql`
+        CREATE TABLE IF NOT EXISTS kms_key_shreds (
+          tenant_id   text        PRIMARY KEY,
+          shredded_at timestamptz NOT NULL DEFAULT NOW(),
+          actor_id    text        NOT NULL,
+          reason      text        NOT NULL
+        )
+      `);
+      await tx.execute(sql`
+        INSERT INTO kms_key_shreds (tenant_id, actor_id, reason)
+        VALUES (${tenantId}, ${actorId}, ${reason})
+        ON CONFLICT (tenant_id) DO UPDATE
+          SET shredded_at = NOW(),
+              actor_id    = EXCLUDED.actor_id,
+              reason      = EXCLUDED.reason
+      `);
+
+      logger.info(
+        '[KMS] Crypto-shred authorized — KEK shred tombstone persisted',
+        {
+          tenantId,
+          actorId,
+          reason,
+        },
+      );
+    });
+
+    logger.warn(
+      '[KMS] Tenant KEK shredded — all records encrypted under prior KEK are permanently inaccessible',
+      {
+        tenantId,
+        actorId,
+        reason,
+      },
+    );
+  }
+}
+
+export const kmsService = new KMSService();

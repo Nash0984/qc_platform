@@ -1,0 +1,233 @@
+/**
+ * Hearing Compliance Deadline Service
+ *
+ * Creates compliance deadline rows when an ALJ records AGENCY_REVERSED or REMANDED.
+ * due_date = decision_date + 30 days per 7 CFR § 273.15(j).
+ *
+ * Also inserts a supervisor_alerts row immediately so the supervisor cockpit
+ * badge reflects the new obligation without waiting for the daily job.
+ */
+
+import { db } from '../../api/db';
+import { eq, and, isNull } from 'drizzle-orm';
+// eq alias imported at top to avoid dynamic import inside async function
+import { hearingComplianceDeadlines } from '../determinations/schema/fairHearing.schema';
+import {
+  supervisorAlerts,
+  cases,
+} from '../determinations/schema/eligibility.schema';
+import { logger } from '../../api/shared/logger.service';
+
+export class DeadlineNotFoundError extends Error {
+  code = 'DEADLINE_NOT_FOUND';
+  constructor(id: number) {
+    super(`Compliance deadline ${id} not found.`);
+  }
+}
+
+export class DeadlineAlreadyCompletedError extends Error {
+  code = 'ALREADY_COMPLETED';
+  constructor(id: number) {
+    super(`Compliance deadline ${id} is already completed.`);
+  }
+}
+
+export interface CreateComplianceDeadlineInput {
+  hearingDecisionId: number;
+  docketId: number;
+  caseId: number;
+  outcome: 'AGENCY_REVERSED' | 'REMANDED';
+  decisionDate: Date;
+}
+
+export interface ComplianceDeadlineResult {
+  deadlineId: number;
+  docketId: number;
+  caseId: number;
+  dueDate: Date;
+  outcome: string;
+}
+
+const COMPLIANCE_WINDOW_DAYS = 30;
+const STATUTORY_CITATION = '7 CFR § 273.15(j)';
+
+/**
+ * createComplianceDeadline — Called immediately after recording REVERSED/REMANDED.
+ * Inserts hearing_compliance_deadlines row and a supervisor_alerts row.
+ *
+ * @deprecated The decision route handler (POST /docket/:docketId/decision) inserts the
+ * compliance deadline inside its own transaction for atomicity, bypassing this function.
+ * This function hardcodes COMPLIANCE_WINDOW_DAYS = 30 and cites only 7 CFR § 273.15(j),
+ * which is incorrect for MEDICAID cases (90 days, 42 CFR § 431.244(f)).
+ * Do NOT call this function for new code — use the inline transaction in the route handler
+ * which delegates to getComplianceWindowDays() for program-specific windows.
+ * This function is retained only because it is called by an integration test fixture.
+ */
+export async function createComplianceDeadline(
+  input: CreateComplianceDeadlineInput,
+): Promise<ComplianceDeadlineResult> {
+  const dueDate = new Date(input.decisionDate);
+  dueDate.setUTCDate(dueDate.getUTCDate() + COMPLIANCE_WINDOW_DAYS);
+
+  const [deadline] = await db
+    .insert(hearingComplianceDeadlines)
+    .values({
+      hearingDecisionId: input.hearingDecisionId,
+      docketId: input.docketId,
+      caseId: input.caseId,
+      outcome: input.outcome,
+      dueDate,
+      statutoryCitation: STATUTORY_CITATION,
+    })
+    .returning();
+
+  await db.insert(supervisorAlerts).values({
+    caseId: input.caseId,
+    alertType: 'HEARING_COMPLIANCE_DEADLINE',
+    severity: 'high',
+    title: `Corrective action required by ${dueDate.toISOString().slice(0, 10)}`,
+    body:
+      `ALJ decision of ${input.outcome} requires corrective action within 30 days. ` +
+      `Docket #${input.docketId}, Case #${input.caseId}. ` +
+      `Deadline: ${dueDate.toISOString().slice(0, 10)}.`,
+    statutoryCitation: STATUTORY_CITATION,
+    triggeredBy: 'hearingDecision',
+    metadata: {
+      docketId: input.docketId,
+      hearingDecisionId: input.hearingDecisionId,
+      complianceDeadlineId: deadline.id,
+      outcome: input.outcome,
+    },
+  });
+
+  logger.info('[HearingCompliance] Compliance deadline created', {
+    deadlineId: deadline.id,
+    docketId: input.docketId,
+    caseId: input.caseId,
+    dueDate: dueDate.toISOString(),
+    outcome: input.outcome,
+  });
+
+  return {
+    deadlineId: deadline.id,
+    docketId: input.docketId,
+    caseId: input.caseId,
+    dueDate,
+    outcome: input.outcome,
+  };
+}
+
+/**
+ * markDeadlineComplete — Sets completed_at and completed_by on a deadline row.
+ *
+ * Throws DeadlineNotFoundError (404) if the row does not exist.
+ * Throws DeadlineAlreadyCompletedError (409) if already completed.
+ * Scoped by tenantId when provided (joins cases table).
+ */
+export async function markDeadlineComplete(
+  deadlineId: number,
+  completedByUserId: string,
+  tenantId?: string,
+): Promise<typeof hearingComplianceDeadlines.$inferSelect> {
+  // Fetch the row first so we can enforce already-completed and tenant checks.
+  let row: typeof hearingComplianceDeadlines.$inferSelect | undefined;
+
+  if (tenantId) {
+    const [found] = await db
+      .select({
+        id: hearingComplianceDeadlines.id,
+        tenantId: hearingComplianceDeadlines.tenantId,
+        hearingDecisionId: hearingComplianceDeadlines.hearingDecisionId,
+        docketId: hearingComplianceDeadlines.docketId,
+        caseId: hearingComplianceDeadlines.caseId,
+        outcome: hearingComplianceDeadlines.outcome,
+        dueDate: hearingComplianceDeadlines.dueDate,
+        completedAt: hearingComplianceDeadlines.completedAt,
+        completedBy: hearingComplianceDeadlines.completedBy,
+        notes: hearingComplianceDeadlines.notes,
+        alertCreatedAt: hearingComplianceDeadlines.alertCreatedAt,
+        statutoryCitation: hearingComplianceDeadlines.statutoryCitation,
+        createdAt: hearingComplianceDeadlines.createdAt,
+      })
+      .from(hearingComplianceDeadlines)
+      .innerJoin(cases, eq(cases.id, hearingComplianceDeadlines.caseId))
+      .where(
+        and(
+          eq(hearingComplianceDeadlines.id, deadlineId),
+          eq(cases.tenantId, tenantId),
+        ),
+      )
+      .limit(1);
+    row = found;
+  } else {
+    const [found] = await db
+      .select()
+      .from(hearingComplianceDeadlines)
+      .where(eq(hearingComplianceDeadlines.id, deadlineId))
+      .limit(1);
+    row = found;
+  }
+
+  if (!row) {
+    throw new DeadlineNotFoundError(deadlineId);
+  }
+
+  if (row.completedAt !== null) {
+    throw new DeadlineAlreadyCompletedError(deadlineId);
+  }
+
+  const now = new Date();
+  const [updated] = await db
+    .update(hearingComplianceDeadlines)
+    .set({ completedAt: now, completedBy: completedByUserId })
+    .where(eq(hearingComplianceDeadlines.id, deadlineId))
+    .returning();
+
+  logger.info('[HearingCompliance] Compliance deadline marked complete', {
+    deadlineId,
+    completedByUserId,
+    completedAt: now.toISOString(),
+  });
+
+  return updated;
+}
+
+/**
+ * getOpenComplianceDeadlines — Returns all open (not completed) compliance deadlines.
+ * When tenantId is provided, scopes results to that tenant via a join to cases.
+ * Used by the SupervisorCockpit overdue card.
+ */
+export async function getOpenComplianceDeadlines(tenantId?: string) {
+  if (!tenantId) {
+    return db
+      .select()
+      .from(hearingComplianceDeadlines)
+      .where(isNull(hearingComplianceDeadlines.completedAt))
+      .orderBy(hearingComplianceDeadlines.dueDate);
+  }
+
+  return db
+    .select({
+      id: hearingComplianceDeadlines.id,
+      hearingDecisionId: hearingComplianceDeadlines.hearingDecisionId,
+      docketId: hearingComplianceDeadlines.docketId,
+      caseId: hearingComplianceDeadlines.caseId,
+      outcome: hearingComplianceDeadlines.outcome,
+      dueDate: hearingComplianceDeadlines.dueDate,
+      completedAt: hearingComplianceDeadlines.completedAt,
+      completedBy: hearingComplianceDeadlines.completedBy,
+      alertCreatedAt: hearingComplianceDeadlines.alertCreatedAt,
+      notes: hearingComplianceDeadlines.notes,
+      statutoryCitation: hearingComplianceDeadlines.statutoryCitation,
+      createdAt: hearingComplianceDeadlines.createdAt,
+    })
+    .from(hearingComplianceDeadlines)
+    .innerJoin(cases, eq(cases.id, hearingComplianceDeadlines.caseId))
+    .where(
+      and(
+        isNull(hearingComplianceDeadlines.completedAt),
+        eq(cases.tenantId, tenantId),
+      ),
+    )
+    .orderBy(hearingComplianceDeadlines.dueDate);
+}

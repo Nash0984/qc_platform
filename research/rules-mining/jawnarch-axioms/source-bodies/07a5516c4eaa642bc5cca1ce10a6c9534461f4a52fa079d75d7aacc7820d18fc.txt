@@ -1,0 +1,163 @@
+/**
+ * Canonical executable eligibility-rule data.
+ *
+ * This module owns formal rule records only. It does not write formal_rules;
+ * approved reconciliation is implemented in the lifecycle authority path.
+ */
+
+import {
+  AXIOM_ENRICHMENTS,
+  CHI_CITY_AXIOMS,
+  FEDERAL_AXIOMS,
+  MD_STATE_PROGRAM_AXIOMS,
+  PA_STATE_PROGRAM_AXIOMS,
+  PHL_CITY_AXIOMS,
+  STATE_ENERGY_AXIOMS,
+  STATE_TAX_CREDIT_AXIOMS,
+  type FederalAxiom,
+  type StateAxiom,
+} from '../authority/sources/seedZ3FormalRules';
+
+import type { AuthorityStatus } from './benefitProgramReferences';
+
+export interface FormalEligibilityRule {
+  id: string;
+  jurisdictionCode: string;
+  programCode: string;
+  ruleName: string;
+  description: string;
+  eligibilityDomain: string;
+  ruleType: string;
+  z3Logic: string;
+  statutoryCitation: string;
+  effectiveDate: string | null;
+  expirationDate: string | null;
+  authorityId: string | null;
+  authorityStatus: AuthorityStatus | null;
+  sourceFamily: string;
+}
+
+function isoDate(value: Date | undefined): string | null {
+  return value ? value.toISOString().slice(0, 10) : null;
+}
+
+function federalRule(
+  rule: FederalAxiom,
+  sourceFamily: string,
+): FormalEligibilityRule {
+  return {
+    id: rule.id,
+    jurisdictionCode: rule.jurisdictionCode,
+    programCode: rule.programCode,
+    ruleName: rule.ruleName,
+    description: rule.description,
+    eligibilityDomain: rule.eligibilityDomain,
+    ruleType: rule.ruleType,
+    z3Logic: rule.z3Logic,
+    statutoryCitation: rule.statutoryCitation,
+    effectiveDate: isoDate(rule.effectiveDate),
+    expirationDate: null,
+    authorityId: null,
+    authorityStatus: null,
+    sourceFamily,
+  };
+}
+
+function jurisdictionRule(
+  rule: StateAxiom,
+  sourceFamily: string,
+): FormalEligibilityRule {
+  return {
+    id: rule.id,
+    jurisdictionCode: rule.jurisdictionCode,
+    programCode: rule.programCode,
+    ruleName: rule.ruleName,
+    description: rule.description,
+    eligibilityDomain: rule.eligibilityDomain,
+    ruleType: rule.ruleType,
+    z3Logic: rule.z3Logic,
+    statutoryCitation: rule.statutoryCitation,
+    // StateAxiom has no effective-date field. A tax year is not a calendar
+    // effective date and must not be converted into one.
+    effectiveDate: null,
+    expirationDate: null,
+    authorityId: null,
+    authorityStatus: null,
+    sourceFamily,
+  };
+}
+
+export const FORMAL_ELIGIBILITY_RULES: FormalEligibilityRule[] = [
+  ...FEDERAL_AXIOMS.map((rule) => federalRule(rule, 'federal')),
+  ...STATE_TAX_CREDIT_AXIOMS.map((rule) =>
+    jurisdictionRule(rule, 'jurisdiction-tax-credit'),
+  ),
+  ...STATE_ENERGY_AXIOMS.map((rule) =>
+    jurisdictionRule(rule, 'jurisdiction-energy'),
+  ),
+  ...PHL_CITY_AXIOMS.map((rule) => jurisdictionRule(rule, 'phl-municipal')),
+  ...MD_STATE_PROGRAM_AXIOMS.map((rule) =>
+    jurisdictionRule(rule, 'maryland-program'),
+  ),
+  ...CHI_CITY_AXIOMS.map((rule) => jurisdictionRule(rule, 'chicago-municipal')),
+  ...PA_STATE_PROGRAM_AXIOMS.map((rule) =>
+    jurisdictionRule(rule, 'pennsylvania-program'),
+  ),
+];
+
+export interface FormalEligibilityRuleValidation {
+  valid: boolean;
+  errors: string[];
+  counts: {
+    records: number;
+    missingCitations: number;
+    missingEffectiveDates: number;
+    missingAuthority: number;
+  };
+}
+
+export function validateFormalEligibilityRules(
+  records: readonly FormalEligibilityRule[] = FORMAL_ELIGIBILITY_RULES,
+): FormalEligibilityRuleValidation {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  let missingCitations = 0;
+  let missingEffectiveDates = 0;
+  let missingAuthority = 0;
+
+  for (const record of records) {
+    if (ids.has(record.id))
+      errors.push(`Duplicate formal eligibility rule ID: ${record.id}`);
+    ids.add(record.id);
+    if (!record.statutoryCitation.trim()) {
+      missingCitations++;
+      errors.push(`Missing statutory citation: ${record.id}`);
+    }
+    if (!record.effectiveDate) missingEffectiveDates++;
+    if (record.authorityStatus !== 'approved' || !record.authorityId)
+      missingAuthority++;
+  }
+
+  if (missingEffectiveDates > 0)
+    errors.push(
+      `${missingEffectiveDates} formal rules have no effective date.`,
+    );
+  if (missingAuthority > 0)
+    errors.push(
+      `${missingAuthority} formal rules have no approved authority record.`,
+    );
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    counts: {
+      records: records.length,
+      missingCitations,
+      missingEffectiveDates,
+      missingAuthority,
+    },
+  };
+}
+
+// Keep the existing enrichment corpus in this domain's dependency graph.
+void AXIOM_ENRICHMENTS;

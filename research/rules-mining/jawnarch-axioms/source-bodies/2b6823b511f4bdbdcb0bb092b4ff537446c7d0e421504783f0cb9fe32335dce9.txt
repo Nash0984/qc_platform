@@ -1,0 +1,89 @@
+/**
+ * coverageGapReports.schema — Drizzle ORM table definition
+ *
+ * Stores one row per regulatory-season coverage gap harness run.
+ * Replaces the flat-file archive under quality-control/generated/coverage-gap-reports/
+ * with live DB-backed storage queryable by the policy history API.
+ *
+ * RLS: tenant_id VARCHAR(255) NOT NULL — app_current_tenant_matches(tenant_id)
+ *      Enforced at DB layer via api/db/rls-policies.sql (same pattern as
+ *      vita_intake_sessions, ai_intake_sessions).
+ *
+ * @see api/routes/policyCoverageGapHistory.routes.ts — reads this table
+ * @see scripts/send-policy-review-email.ts            — writes to this table
+ */
+
+import {
+  pgTable,
+  varchar,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  serial,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+
+export const coverageGapReports = pgTable(
+  'coverage_gap_reports',
+  {
+    id: serial('id').primaryKey(),
+
+    tenantId: varchar('tenant_id', { length: 255 })
+      .notNull()
+      .references(() => tenants.id),
+
+    reportName: varchar('report_name', { length: 200 }).notNull(),
+
+    seasonLabel: varchar('season_label', { length: 50 }).notNull(),
+
+    generatedAt: timestamp('generated_at').notNull(),
+
+    harnessVersion: varchar('harness_version', { length: 50 }).notNull(),
+
+    qcPolicyControlEnabled: boolean('qc_policy_control_enabled')
+      .notNull()
+      .default(false),
+
+    approvedAxiomCount: integer('approved_axiom_count').notNull().default(0),
+
+    priorReportDate: timestamp('prior_report_date'),
+
+    newGapCount: integer('new_gap_count').notNull().default(0),
+
+    status: varchar('status', { length: 50 }).notNull(),
+
+    totalGaps: integer('total_gaps').notNull().default(0),
+
+    highCount: integer('high_count').notNull().default(0),
+
+    mediumCount: integer('medium_count').notNull().default(0),
+
+    lowCount: integer('low_count').notNull().default(0),
+
+    programsWithGaps: jsonb('programs_with_gaps').notNull().default([]),
+
+    summary: jsonb('summary').notNull(),
+
+    gaps: jsonb('gaps').notNull().default([]),
+
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_coverage_gap_reports_report_name').on(table.reportName),
+    index('idx_coverage_gap_reports_tenant_id').on(table.tenantId),
+    index('idx_coverage_gap_reports_generated_at').on(table.generatedAt),
+    index('idx_coverage_gap_reports_season_label').on(table.seasonLabel),
+  ],
+);
+
+export const insertCoverageGapReportSchema =
+  createInsertSchema(coverageGapReports);
+export const selectCoverageGapReportSchema =
+  createSelectSchema(coverageGapReports);
+
+export type CoverageGapReport = typeof coverageGapReports.$inferSelect;
+export type NewCoverageGapReport = typeof coverageGapReports.$inferInsert;
