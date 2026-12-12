@@ -1,3 +1,0 @@
-# Credential inventory from /code-modernization:modernize-assess and patches from /modernize-harden; never committed.
-SECRETS.local.md
-*.local.patch
