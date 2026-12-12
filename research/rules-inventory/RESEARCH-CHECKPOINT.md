@@ -108,7 +108,7 @@ this does not count as reading their application code.
 Current GitHub heads for JAWNarch, JAWNmono1, og2 and ogqc1 match the saved
 corpus repository revisions. QC Platform, income-verification-screens and
 apsllccode have advanced. Exact path/object comparisons were performed for
-those three; their counts are saved in `checkpoint.json`.
+those three; their counts were recorded in the removed `checkpoint.json` and are no longer kept in the repository (see git history).
 
 The local QC Platform checkout is on `fix/verification-formatting`, not main.
 At this checkpoint it had four main-only commits and nine workspace-only
