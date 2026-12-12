@@ -58,7 +58,9 @@ export function bucketAccessFromEnv(
 /** The object address in path style, which Neon object storage requires: endpoint, bucket, then the key with each part escaped. */
 export function objectUrl(access: BucketAccess, objectKey: string): string {
   const key = objectKey.split('/').map(encodeURIComponent).join('/');
-  return `${access.endpoint.replace(/\/+$/, '')}/${encodeURIComponent(access.bucket)}/${key}`;
+  let endpoint = access.endpoint;
+  while (endpoint.endsWith('/')) endpoint = endpoint.slice(0, -1);
+  return `${endpoint}/${encodeURIComponent(access.bucket)}/${key}`;
 }
 
 export interface FetchArchiveOptions {

@@ -8,26 +8,19 @@
  * Data handled: reads the reference files and the archive named on the command line; writes only the manifest.
  * Access: run by a developer or CI from the repository root; needs read access and no credentials.
  */
-import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync, statSync, writeFileSync} from 'node:fs';
 import {describeReferenceFiles} from '../server/reference_data_storage/hash_reference_files.js';
 import {
   parseReferenceManifest,
-  REFERENCE_DATA_ROOTS,
   type ReferenceManifest,
 } from '../server/reference_data_storage/reference_manifest.js';
 
 const MANIFEST = 'settings/reference_data_manifest.json';
 
-/** The reference files git tracks. A file a test run left in the working tree (an ignored output) is not part of the archive. */
+/** The reference files git tracks, read from standard input as NUL separated paths (`git ls-files -z`, piped in by the package.json script). A file a test run left in the working tree (an ignored output) is not on the list, so it is not part of the archive. The script runs no program itself, so it does not depend on the PATH variable. */
 function trackedReferenceFiles(): Set<string> {
-  const out = execFileSync(
-    'git',
-    ['ls-files', '-z', '--', ...REFERENCE_DATA_ROOTS],
-    {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
-  );
-  return new Set(out.split('\0').filter(Boolean));
+  return new Set(readFileSync(0, 'utf8').split('\0').filter(Boolean));
 }
 
 function argument(name: string): string | undefined {
@@ -46,6 +39,12 @@ async function main() {
     process.exit(2);
   }
   const tracked = trackedReferenceFiles();
+  if (tracked.size === 0) {
+    console.error(
+      'No tracked files arrived on standard input. Run it as npm run reference:manifest, which pipes in git ls-files.',
+    );
+    process.exit(2);
+  }
   const archive = readFileSync(archivePath);
   const manifest: ReferenceManifest = {
     archive: {
