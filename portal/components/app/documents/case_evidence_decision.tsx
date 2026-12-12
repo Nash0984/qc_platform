@@ -259,8 +259,8 @@ export function EvidenceDecision({
         <legend className="font-medium">Record or revise a verification</legend>
         <p className="text-sm">
           Attach every pay record or employer contact you relied on, including
-          evidence from other pay cycles. If an employer corrects a prior
-          contact and the monthly figure is no longer verified, record an
+          evidence from other pay cycles. Suppose an employer corrects a prior
+          contact and the monthly figure is no longer verified. Then record an
           insufficient or contradictory decision to flag it for re-verification.
         </p>
         {!revision && statuses && !outdated && (

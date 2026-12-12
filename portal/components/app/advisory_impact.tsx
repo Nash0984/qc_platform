@@ -1546,11 +1546,11 @@ function StudyCard({
             className="space-y-5 border-t border-border pt-4"
           >
             <p className="rounded-md border border-border p-3 text-sm">
-              No directional result is possible until a separate reviewer
-              verifies the follow-up assignment file, an independent reviewer
-              attests blinded closed-random-QC labels, and a different analyst
-              matches both files. The software checks the file digests and
-              separation of duties.
+              No directional result is possible until three steps are done. A
+              separate reviewer verifies the follow-up assignment file. An
+              independent reviewer attests blinded closed-random-QC labels. A
+              different analyst matches both files. The software checks the file
+              digests and separation of duties.
             </p>
             {canConfigure && (
               <>

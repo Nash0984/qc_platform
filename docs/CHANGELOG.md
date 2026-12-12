@@ -12,6 +12,16 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-12 Copy check holds screens to the 25 word sentence limit
+
+- New `npm run check:copy` (`scripts/check_copy.ts`), a step of `npm run verify`. It fails any screen sentence over 25 words (docs/COPY_STANDARD.md, "Reading level and sentences"). It reads JSX text, the attributes `title`, `aria-label`, `alt`, `placeholder`, `label`, `description` and `hint`, and strings that read as a sentence, in `portal/` outside `portal/components/ui/`.
+- The same check counts sentences over 25 words and the words "e.g.", "i.e.", "etc.", "simply", "just" and "click here" in the pages of `docs/`. The counts start at the numbers in `scripts/copy_baseline.json` (173 and 2) and may only fall. The changelog and `docs/task-history/` are skipped.
+- Six screen sentences were over the limit and are now shorter: the Extra check list guidance and public reference notes, the advisory impact steps, the document evidence decision hint, the rule versions description and the source inventory note.
+- `server/domain/reading_level.ts` gains `sentences`, `wordCount` and `MAX_SENTENCE_WORDS`. A web address no longer counts toward the grade, so the length of a configured address cannot change a letter's result.
+- ESLint (`eslint.config.js`) now fails the claim words "calibrated", "FNS-certified", "FNA-approved", "market-ready" and "proven" in portal text. The portal has none today. `docs/COPY_STANDARD.md` adds the rule under "Words to avoid".
+- Built on the idea of `scripts/ci/check-screen-wording.ts` in jawnarch at `7540418`. The rules there (tenant, jawn.gov, Z3 proof) are JAWN's, and the first was already in ESLint here. The web address rule comes from `artifacts/jawn-iee/source/engine/policy/research/readability.service.ts` in the same commit.
+- `test/copy_guard.test.ts` is new.
+
 ## 2026-12-12 Agencies start with a federal default for how old income proof may be
 
 - New setting `documents.requirementDefaults` (`server/config.ts`, values in `settings/policy/base.json`). Each default carries a code, title, plain words, accepted document types, `maxAgeDays`, a citation and a quote from a stored source. The first one is `INCOME.RECENT_30`: pay stubs and other income proof go stale after 30 days, from 7 CFR 273.10(c)(1)(ii) ("Income received during the past 30 days shall be used as an indicator of the income that is and will be available to the household").

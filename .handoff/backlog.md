@@ -26,6 +26,10 @@ Every open work item for qc_platform: defects found outside the file being chang
 
 ## Docs and copy
 
+- [P6] `docs/` pages hold 173 sentences over 25 words (`scripts/copy_baseline.json`, `longSentenceDoc`; most in `CONVENTIONS.md` 25, `DESIGN_TOKENS.md` 20, `WORKSPACE_PERFORMANCE.md` 20, `AUTH_DESIGN.md` 17, `ROLE_MODEL.md` 13). Shorten them and lower the baseline with `npm run check:copy -- --write-baseline`. `docs/COPY_STANDARD.md` "Names decided" holds 8 of its own. Found 2026-12-12.
+- [P6] Plain language checks still missing from `server/domain/reading_level.ts` (jawnarch `artifacts/jawn-iee/source/engine/policy/research/readability.service.ts` and `compliance/notices/plainLanguageCompliance.service.ts` at `7540418`): the Gunning Fog, SMOG, ARI and Coleman-Liau grades, a Spanish score (Fernandez-Huerta) for letters in other languages, the share of passive sentences, and a jargon list with plain replacements read from a setting. Bring them with tests whose expected values come from the published formulas. Do not copy the JAWN rewrite helper: it swaps "household" for "family" and "eligibility" for "qualify", which changes legal meaning. Its target grade also differs between the analyzer (6) and the improver (7). Found 2026-12-12.
+- [P6] The copy check does not read server messages (API errors, letters in `server/domain/letters.ts`) or portal strings that are not sentence-like. Needs a list of which strings are shown text. Found 2026-12-12.
+
 - [P4] `docs/NIST_800_53_MAP.md`: 9 control titles differ from the OSCAL 5.2.0 catalog (AC-11, AT-2, AU-6, CP-10, IA-2, IA-8, SC-5 shortened; AU-10 and CA-8 are not in the Moderate baseline).
 - [P6] `server/domain/security_review.ts` header and `server/auth/service.ts` `localSignInRefusal` still say "State" where the copy standard wants "jurisdiction".
 - [P6] "tenant" appears in `docs/AUTH0.md`, `AUTH_DESIGN.md`, `CHANGELOG.md`, `DATABASE.md`, `OKTA.md`, `PROVISIONING.md`, `TEST_MAP.md` and 7 research files.
